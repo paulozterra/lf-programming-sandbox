@@ -111,7 +111,8 @@ def build_lint(root,area):
   except (OSError,subprocess.TimeoutExpired):
    out.append({"check":label,"command":argv,"result":"BLOCKED","reason_code":"CP37_TOOLCHAIN_UNAVAILABLE"})
  return out
-def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=build_lint,stage_runner=run_stage):
+def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=build_lint,stage_runner=run_stage,
+             baseline_receipts=(),baseline_lots=(),pg05_source=None):
  if not SHA.fullmatch(merge_sha) or not isinstance(packet,dict):
   raise ValueError("CP37_BAD_MERGE_OR_PACKET")
  if packet.get("schema_version")!="CP37_EVIDENCE_INPUTS_V1" or packet.get("lot_id")!=lot["id"]:
@@ -123,6 +124,10 @@ def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=b
  report={"schema_version":"CP37_LOT_EVIDENCE_V1","request_id":request,"lot_id":lot["id"],"merge_sha":merge_sha,"changed_paths":sorted(changed),"analysis_sha256":digest(analysis),"packet_sha256":digest(packet),"production_authority":False,"handoff_allowed":False,"requirements":None,"stages":{}}
  try:report["requirements"]=trace_requirements(analysis,packet,changed)
  except ValueError as e:report["requirements"]={"status":"BLOCKED","reason_code":str(e)}
+ pg06_packet=packet
+ if baseline_receipts:
+  from pilot.orchestrator.pg06_baseline import packet_with_observations
+  pg06_packet=packet_with_observations(packet,baseline_lots,pg05_source,baseline_receipts)
  for stage in ["PG-06","PG-07","PG-08","PG-09","PG-10","PG-11","PG-12","PG-13","PG-14"]:
   try:
    if stage=="PG-07":
@@ -140,13 +145,22 @@ def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=b
    else:
     if stage=="PG-11" and report["requirements"].get("status")=="BLOCKED":
      raise ValueError("CP37_REQUIREMENT_TRACE_BLOCKED")
-    value=stage_runner(stage,packet)
+    value=stage_runner(stage,pg06_packet if stage=="PG-06" else packet)
     status="LOCAL_TEST_PASS_ONLY" if stage in ("PG-12","PG-13","PG-14") else "PINNED_SOURCE_CANDIDATE_ONLY"
     if stage=="PG-14" and value.get("verdict")!="ACCEPT":
      raise ValueError("CP37_LOCAL_RECEIVER_BLOCKED")
    report["stages"][stage]={"status":status,"evidence_sha256":digest(value),"evidence":value,"production_authority":False}
   except (ValueError,AssertionError,OSError,KeyError,subprocess.TimeoutExpired) as e:
    report["stages"][stage]={"status":"BLOCKED","reason_code":str(e).splitlines()[0][:160],"production_authority":False}
+ if baseline_receipts:
+  from pilot.orchestrator.pg06_baseline import candidate_receipt_match, lot_receipts
+  command_receipts=lot_receipts(lot,baseline_receipts)
+  if command_receipts:
+   candidate=report["stages"]["PG-06"].get("evidence",{}).get("baseline_candidate")
+   report["pg06_command_readback"]={
+    "command_receipts":command_receipts,
+    "candidate_corroborated":candidate_receipt_match(candidate,lot,baseline_receipts),
+    "production_authority":False}
  report["complete"]=all(x["status"] not in ("BLOCKED","LOCAL_CHECKS_PASS_PINNED_INPUT_BLOCKED") for x in report["stages"].values()) and report["requirements"].get("status")!="BLOCKED"
  report["evidence_sha256"]=digest(report)
  return report
@@ -177,6 +191,13 @@ def render(request,rows):
   lines += [f"### {r['lot_id']}",f"Huella: `{r['evidence_sha256']}`","Requisitos A9: "+(", ".join("`"+x+"`" for x in r["requirements"].get("requirements_from_analysis",[])) or "SIN_TRAZA_VERIFICABLE"),"","| Etapa | Estado | Código |","|---|---|---|"]
   for stage,e in sorted(r["stages"].items()):
    lines.append(f"| {stage} | {e['status']} | {e.get('reason_code','sin autoridad')} |")
+  if "pg06_command_readback" in r:
+   readback=r["pg06_command_readback"]
+   lines.append("Recibos de comandos del baseline: " +
+                ("C4 corroborado externamente; sin autoridad" if readback["candidate_corroborated"]
+                 else "lectura parcial; C4 no corroborado"))
+   for receipt in readback["command_receipts"]:
+    lines.append(f"- {receipt['kind']} {receipt['result']} — exit {receipt['exit_code']} · `{receipt['head_sha']}` · {receipt['receipt_ref']}")
   lines.append("")
  lines+=["## Límites","", "No se ejecutan oráculos ocultos, Supabase productivo ni Testing real. La ausencia de entradas originales permanece BLOCKED.", ""]
  return "\n".join(lines)

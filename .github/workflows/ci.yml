@@ -127,11 +127,11 @@ jobs:
           grep -q "maven-central.storage-download.googleapis.com" "$maven_home/conf/settings.xml"
       - name: STD-BE-05 Spotless/Palantir (required for time-service)
         working-directory: .
-        run: mvn -U -B -q -f apps/time-service/pom.xml spotless:check
+        run: python3 pilot/orchestrator/pg06_baseline.py --capture time-service-lint -- mvn -U -B -q -f apps/time-service/pom.xml spotless:check
       - run: python3 ../standards/tools/stack_checks.py run --set spring-boot --check-id spring-verify
       - name: Compile and run staged reminders visible tests (no model)
         working-directory: .
-        run: mvn -U -B -q -f apps/time-service/pom.xml test
+        run: python3 pilot/orchestrator/pg06_baseline.py --capture time-service-build -- mvn -U -B -q -f apps/time-service/pom.xml test
       - name: DATA template psql in isolated Worker (disposable PostgreSQL)
         working-directory: .
         env:
@@ -166,6 +166,25 @@ jobs:
         working-directory: .
         run: mvn -B -q -f apps/time-service/pom.xml spring-boot:stop || true
 
+      - name: Publish PG06 baseline time-service-lint
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pg06-baseline-time-service-lint-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pg06-baseline/time-service-lint.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Publish PG06 baseline time-service-build
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pg06-baseline-time-service-build-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pg06-baseline/time-service-build.json
+          if-no-files-found: ignore
+          retention-days: 90
+
   frontend:
     name: frontend (lint, tipos, build)
     runs-on: ubuntu-24.04
@@ -194,9 +213,30 @@ jobs:
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
           python3 -m pilot.workflow_entrypoint pilot/orchestrator/contract_validate.py --check-client .
           python3 -m pilot.workflow_entrypoint pilot/orchestrator/contract_validate.py --check-frontend .
-      - run: python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-lint
+      - name: Run python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-lint
+        run: python3 ../pilot/orchestrator/pg06_baseline.py --capture next-lint -- python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-lint
       - run: python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-typecheck
-      - run: python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-build
+      - name: Run python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-build
+        run: python3 ../pilot/orchestrator/pg06_baseline.py --capture next-build -- python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-build
+
+      - name: Publish PG06 baseline next-lint
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pg06-baseline-next-lint-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pg06-baseline/next-lint.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Publish PG06 baseline next-build
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pg06-baseline-next-build-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pg06-baseline/next-build.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   standards-catalog:
     name: estándares (catálogo y checks)

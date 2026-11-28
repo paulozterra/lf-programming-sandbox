@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish CP3.7 per-request H_REPORT draft after a verified Train merge."""
 from __future__ import annotations
-import argparse,json,os
+import argparse,json,os,subprocess
 from pathlib import Path
 import chain_lots
 from pilot.orchestrator.request_lifecycle import request_state, RequestStateError, OPEN, inactive_reason, require_open
@@ -59,6 +59,20 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
     # verified Train merge before including them in the aggregate.
     records=[]
     new=[]
+    baseline_receipts = []
+    # The genuine command artifacts predate intake; readback is not execution
+    # and doesn't change the already-verified merge or lifecycle admission.
+    try:
+     from pilot.orchestrator.intervention_report import _intake
+     from pilot.orchestrator.pg06_baseline import readback, actions_archive
+     from pilot.orchestrator.request_lifecycle import github_issue_api
+     if os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+      first_parent=chain_lots.run("git","rev-list","--first-parent",head,cwd=root).splitlines()
+      intake, baseline, _ = _intake(request,head,first_parent,root=root)
+      baseline_receipts=readback(root,baseline,intake,api=github_issue_api,archive_reader=actions_archive)
+    except (ValueError,RequestStateError,OSError,KeyError,TypeError,subprocess.SubprocessError):
+     baseline_receipts=[]
+
     for lot in lots["lots"]:
      receipt=completed.get(lot["id"])
      if receipt is None:continue
@@ -79,7 +93,9 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
      exists=pfile.is_file()
      packet=json.loads(pfile.read_text("utf-8")) if exists else {
       "schema_version":"CP37_EVIDENCE_INPUTS_V1","lot_id":lot["id"],"producer_inputs":{},"requirement_links":[]}
-     evidence=evidence_generator(root,request,lot,receipt["merge_sha"],changed,packet,analysis)
+     options={"baseline_receipts":baseline_receipts,
+              "baseline_lots":lots["lots"],"pg05_source":lots.get("pg06_source_inputs")} if baseline_receipts else {}
+     evidence=evidence_generator(root,request,lot,receipt["merge_sha"],changed,packet,analysis,**options)
      if not exists:
       evidence["input_status"]="BLOCKED_CP37_EVIDENCE_INPUTS_MISSING"
       evidence["complete"]=False

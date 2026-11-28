@@ -10,16 +10,18 @@ on:
   schedule:
     - cron: '13 */2 * * *'
   workflow_dispatch:
-permissions:
-  contents: read
-  pull-requests: read
-  issues: write
-  actions: write
 concurrency:
   group: t9-request-finalize
   cancel-in-progress: false
 jobs:
-  finalize:
+  prepare:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -31,10 +33,15 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
+      - name: Pin report revision
+        id: revision
+        run: git rev-parse HEAD | sed 's/^/sha=/' >> "$GITHUB_OUTPUT"
       - name: Generate reports for terminal request states only
         env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_finalize.py --out "$RUNNER_TEMP/t9-reports"
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/intervention_report.py --prepare-terminal-reports "$RUNNER_TEMP/t9-reports"
       - name: Publish intervention reports before closing any issue
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -42,7 +49,35 @@ jobs:
           path: ${{ runner.temp }}/t9-reports
           retention-days: 90
           if-no-files-found: error
+  finalize:
+    needs: prepare
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+      actions: write
+    steps:
+      - if: needs.prepare.result == 'success'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - if: needs.prepare.result == 'success'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Read previously published reports from this run
+        if: needs.prepare.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: t9-intervention-reports
+          path: ${{ runner.temp }}/t9-reports
       - name: Notify submitter with terminal state and report link, then close
+        if: needs.prepare.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -50,7 +85,10 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_finalize.py --out "$RUNNER_TEMP/t9-reports" --close
       - name: Wake watchdog without relying on bot-triggered workflow_run
-        if: failure() || cancelled()  # CHG-0252: success needs no watchdog
+        if: failure() || cancelled() || needs.prepare.result != 'success'  # CHG-0252: success needs no watchdog
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run request-failure-watchdog.yml --repo "$GITHUB_REPOSITORY" --ref main -f source_run_id="$GITHUB_RUN_ID"
+      - name: Preserve preparation failure
+        if: always() && needs.prepare.result != 'success'
+        run: exit 1

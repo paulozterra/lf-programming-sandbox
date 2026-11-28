@@ -845,6 +845,21 @@ def plan(root: Path, run: str) -> dict:
         "lots":lots,"topological_order":[lot["id"] for lot in lots],
         "production_authority":False,"handoff_allowed":False,
         "worker_invoked":False,"pg07_projection_status":"PENDING_ROLE_AND_SKILL_BINDING_CP3_4"}
+    # Preserve the exact already-produced PG05 exit, rather than only its
+    # digest, in the existing plan. This does not rebind its target to the
+    # historical intake predecessor or create a second planning registry.
+    existing = folder/"lots.json"
+    if existing.is_symlink():
+        blocked("LOTES_OUTPUT_DRIFT")
+    preserve = generated and (not existing.exists() or
+        "pg06_source_inputs" in json.loads(existing.read_text("utf-8")))
+    if preserve:
+        document["pg06_source_inputs"] = {
+            "pg05_exit": outputs["PG05_EXIT"],
+            "pg01_intake": state["pg01"],
+            "production_authority": False,
+            "currentness_binding_status": "PG01_CURRENTNESS_AUTHORITY_UNAVAILABLE",
+        }
     state_next=dict(state,stage="LOTS_PLANNED",lots_sha256=hashlib.sha256(canonical(document)).hexdigest(),
                     lot_count=len(lots),production_authority=False,
                     handoff_allowed=False,downstream_authorized=False,
