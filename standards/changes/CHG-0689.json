@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0689",
+  "title": "F1.D: consolidar informe terminal T0 y CP3.7 con evidencia verificable",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Owner: reanudación F1.D tras acta F1.C #935, comentario 7258096651; plan maestro F1.D/D03; autorización acotada R1/R2/R3/R4 sobre HEAD 2cbe359dd45665d1a87fedb0e8e9b9dfee52ec58, dictamen #947 comentario 7258546592; autorización de residuos R2-a/R2-c/R4 sobre HEAD 5ad7292a12ab558d380707d8c31b2f60271df30c, dictamen #947 comentario 7259522764"
+  },
+  "reason": "Corregir D03 en T0/T9: habilitar lectura de etiquetas, paginación, Ready, estados y reintentos humanos con límite temporal y procedencia; no transformar evidencia ausente en cero. Consolidar resultado, cobertura de lotes y referencias CP3.7 con el verificador F1.B existente, conservar H_REPORT histórico, distinguir tiempo calendario y coste incremental nativo autenticado por artefacto de suscripción o coste total no acreditado. Reutilizar la lectura de Actions y ZIP público existente; proofs observacionales no modifican intentos efectivos. Aislamiento de ledger compartido y regresiones sintéticas; no tocar guardas, productores fijados, pedidos, exámenes, Supabase ni F1.E/F2–F6. Candidato pendiente CI y revisión independiente. Clasificación C9 EDITORIAL: no modifica artefactos normativos versionados ni herramientas protegidas; CI 46279891389 detectó clase efectiva EDITORIAL (flags vacíos) y rechazó declaración ADDITIVE. No altera C9. Residuales R1-R4: distinguir estado y exhaustion efectivos de cada lote, vida de plan y sucesores, objetivo y referencias públicas; verificar propiedad de ramas T7 sin merge por ascendencia/delta de árboles, proyectar políticas/inputs propios y no atribuir sweeps o rutas compartidas sin causalidad; decisión terminal y cierre administrativo por evento separados, intervalos observados de jobs sin sumar solapamientos; contrato público Worker proof/status/feedback/cost y preflight cuando disponible, paquete histórico y ventana de artefacto, aceptar FAIL auténtico y conservar desconocido. Regresiones de los contraejemplos del dictamen; sin cambios a autoridad F1.B/F1.C, presupuestos, guardas, productores, workflows ni H_REPORT. Corrección residual exclusiva: snapshots temporales de plataforma para PR T7 y propiedad por SHA, sin atribuir eventos anteriores mediante el HEAD actual; asociación exacta de PR/run/intento, observación y cobertura parcial si no hay prueba. Detección de causalidad mixta en todos los namespaces por pedido, conservando entradas propias y observación funcional no atribuida. Ventana fuente/productor/upload/publicación por artefacto del intento exacto, incluido NO_ATTEMPT previo al Worker por fallo de formato. Regresiones de cambio posterior al evento/corte, commit mixto y orden/timestamps. R1/R3 y aspectos conformes ratificados preservados.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/CP3_7.md",
+      "pilot/orchestrator/intervention_report.py",
+      "pilot/orchestrator/request_finalize.py",
+      "pilot/orchestrator/test_intervention_report.py",
+      "pilot/orchestrator/test_request_finalize.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0689.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/947"
+  }
+}

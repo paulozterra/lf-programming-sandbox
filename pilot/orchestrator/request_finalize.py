@@ -377,7 +377,7 @@ def prepare(out: Path):
         try:
             outcome = terminal_outcome(LocalView(ROOT), slug)
             try:
-                r = report(slug, rev=revision, with_labels=False)
+                r = report(slug, rev=revision, with_labels=True)
             except SystemExit as exc:
                 # The producer reports absent intake history with this exact code.
                 # Other exits (including successful exit codes) are not local errors.
