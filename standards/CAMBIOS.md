@@ -336,4 +336,4 @@
 | CHG-0665 | EDITORIAL | D22: mantenimiento protegido del Train (tramo 2/2) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/876 |
 | CHG-0669 | EDITORIAL | F1.B: cierre formal terminal y evidencia incremental por reutilización |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/927 |
 | CHG-0677 | ADDITIVE | F1.C: congelación verificable de condiciones del ejercicio por reutilización |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/935 |
-| CHG-0689 | ADDITIVE | F1.D: consolidar informe terminal T0 y CP3.7 con evidencia verificable |  | paulozterra |  |
+| CHG-0689 | ADDITIVE | F1.D: consolidar informe terminal T0 y CP3.7 con evidencia verificable |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/947 |
