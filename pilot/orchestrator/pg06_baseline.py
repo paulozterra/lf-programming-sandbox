@@ -25,6 +25,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pilot.orchestrator.pg37_evidence import canonical, digest
 from pilot.train_handoff import REPO, main_ci_gate_config, main_ci_run
+from pilot.config import project_config
+
+BACKEND_AREA="BACKEND"
+FRONTEND_AREA="FRONTEND"
+BACKEND_JOB=BACKEND_AREA.lower()
+FRONTEND_JOB=FRONTEND_AREA.lower()
+BACKEND_COMPONENT=project_config.area_component(BACKEND_AREA,"maven")
+FRONTEND_COMPONENT=project_config.area_component(FRONTEND_AREA,"npm")
+BACKEND_ROOT=BACKEND_COMPONENT["root"]
+FRONTEND_ROOT=FRONTEND_COMPONENT["root"]
+# Public product source only; no private metadata, worker/exams or provider
+# operations. The component roots come from the existing project policy.
+PUBLIC_PREFIXES=tuple(sorted({BACKEND_ROOT+"/",FRONTEND_ROOT+"/",
+    *project_config.area_project_roots(BACKEND_AREA),
+    *project_config.area_project_roots(FRONTEND_AREA),
+    "db/","contracts/","infra/","docker/",".github/workflows/"}))
+
+def public_path(name):
+    return (isinstance(name,str) and re.fullmatch(r"[A-Za-z0-9_./-]+",name)
+            and ".." not in Path(name).parts and not Path(name).is_absolute()
+            and any(name.startswith(prefix) for prefix in PUBLIC_PREFIXES))
 
 SCHEMA = "LF_PG06_CI_COMMAND_RECEIPT_V1"
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
@@ -34,15 +55,15 @@ SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 COMMANDS = {
     "time-service-lint": ("backend", "backend (Maven verify)",
         "STD-BE-05 Spotless/Palantir (required for time-service)", ".",
-        ["mvn", "-U", "-B", "-q", "-f", "apps/time-service/pom.xml", "spotless:check"]),
+        ["mvn", "-U", "-B", "-q", "-f", BACKEND_COMPONENT["build_file"], "spotless:check"]),
     "time-service-build": ("backend", "backend (Maven verify)",
         "Compile and run staged reminders visible tests (no model)", ".",
-        ["mvn", "-U", "-B", "-q", "-f", "apps/time-service/pom.xml", "test"]),
-    "next-lint": ("frontend", "frontend (lint, tipos, build)",
-        "Run python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-lint", "frontend",
+        ["mvn", "-U", "-B", "-q", "-f", BACKEND_COMPONENT["build_file"], "test"]),
+    "next-lint": (FRONTEND_JOB, f"{FRONTEND_JOB} (lint, tipos, build)",
+        "Run python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-lint", FRONTEND_ROOT,
         ["python3", "../standards/tools/stack_checks.py", "run", "--set", "nextjs", "--check-id", "next-lint"]),
-    "next-build": ("frontend", "frontend (lint, tipos, build)",
-        "Run python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-build", "frontend",
+    "next-build": (FRONTEND_JOB, f"{FRONTEND_JOB} (lint, tipos, build)",
+        "Run python3 ../standards/tools/stack_checks.py run --set nextjs --check-id next-build", FRONTEND_ROOT,
         ["python3", "../standards/tools/stack_checks.py", "run", "--set", "nextjs", "--check-id", "next-build"]),
 }
 FIELDS = {"schema_version", "repository", "event", "ref", "workflow_ref",
@@ -609,7 +630,14 @@ def compose_plan_inputs(root,request,document,package,fixture,pg01,pg05,*,a7_ori
     from pilot.orchestrator.request_finalize import decode
     from pilot.orchestrator.plan_lots import digest as planning_digest
     sha=fixture["target_binding"]["base_head_sha"]
-    if pg05.get("target_binding")!=fixture["target_binding"] or fixture["target_binding"]["repo_full_name"]!=REPO:
+    # PG05-C1 adds source_attested=False to the input target. Compare
+    # the original binding to that exact pinned projection, not a rewritten
+    # PG05 exit or an equality that rejects every actual T7 projection.
+    target=fixture["target_binding"]
+    expected_target={**target,"source_attested":False}
+    if (pg05.get("target_binding")!=expected_target
+            or target.get("source_attested",False) is not False
+            or target["repo_full_name"]!=REPO):
         fail("PLAN_TARGET_DRIFT")
     if document["producer_outputs_sha256"]["PG05_EXIT"]!=planning_digest(pg05):
         fail("PG05_SOURCE_DRIFT")
@@ -741,74 +769,128 @@ def _seal(root,request,boundary,api):
     return seal,plan_merge,plan,lots,package,bindings
 
 
-def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=None):
-    """Replay pure pinned source projections only, never checkout/execute
-    historical code or run a request/Worker. If producer source differs,
-    leave it unresolved. A9 sandbox data remains source-only.
+def _historical_source_view(root,sha,dest):
+    """Materialize only public source data required by the existing pure
+    producer. No historical executable is imported, no checkout or network
+    operation, no access to private exam/holdout paths. Temporary Git metadata
+    points to the exact existing objects, not a new commit or registry.
     """
-    from pilot.orchestrator import plan_lots
+    from pilot.audit.historical_evidence import tree_blob
     from pilot.orchestrator.request_finalize import decode
+    from pilot.config import project_config
+    roots=tuple(r for kind,area in (("maven","BACKEND"),("npm","FRONTEND"))
+                for r in project_config.area_component(area,kind)["source_roots"])
+    registry="pilot/registry/implemented.json"
+    config_paths=("pilot/config/active_project.json","pilot/config/projects/sandbox.json")
+    paths=set(git(root,"ls-tree","-r","--name-only",sha,"--","analysis/fixtures",*roots,registry,*config_paths).splitlines())
+    # Index reads only public implementation roots. Registry references to
+    # analysis packages are explicit; never read their templates or exams.
+    ledger=decode(tree_blob(root,sha,registry))
+    for row in ledger.get("entries",[]):
+        slug=row.get("request")
+        if isinstance(slug,str) and re.fullmatch(r"[a-z][a-z0-9_-]{0,63}",slug):
+            name=f"pilot/runs/{slug}/analysis.json"
+            if git(root,"ls-tree","--name-only",sha,"--",name)==name:
+                paths.add(name)
+        for item in row.get("files",[]) or []:
+            name=item.get("path")
+            if (isinstance(name,str) and public_path(name)
+                    and git(root,"ls-tree","--name-only",sha,"--",name)==name):
+                paths.add(name)
+    if len(paths)>10000:
+        fail("SOURCE_VIEW_TOO_LARGE")
+    total=0
+    for name in sorted(paths):
+        data=tree_blob(root,sha,name)
+        total+=len(data)
+        if total>100_000_000:
+            fail("SOURCE_VIEW_TOO_LARGE")
+        target=dest/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(data)
+    # No checkout and no new history. Git metadata is needed by the original
+    # source identity/registry checks; point to the existing objects read-only.
+    subprocess.run(["git","init","-q",str(dest)],check=True,capture_output=True)
+    objects=git(root,"rev-parse","--path-format=absolute","--git-path","objects")
+    alternate=dest/".git/objects/info/alternates"
+    alternate.parent.mkdir(parents=True,exist_ok=True)
+    alternate.write_text(objects+"\n",encoding="utf-8")
+    for args in (("symbolic-ref","HEAD","refs/heads/main"),("update-ref","refs/heads/main",sha),
+                 ("update-ref","refs/remotes/origin/main",sha),("remote","add","origin","https://github.com/"+REPO+".git")):
+        subprocess.run(["git","-C",str(dest),*args],check=True,capture_output=True)
+    return ledger
+
+
+def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=None):
+    """Replay pure pinned source projections only, never execute historical
+    code or run a request/Worker. A9 sandbox data remains source-only.
+    """
+    from pilot.orchestrator import plan_lots,atomize
+    from pilot.orchestrator.request_finalize import decode
+    from pilot.orchestrator.intake import canonical as intake_canonical
+    from pilot.orchestrator.reuse_assessment import assess,index
     from pilot.audit.historical_evidence import tree_blob
     from analysis.a9.package import build as build_a9
     from analysis.host.run_a1_a8_fixture import run_f3
     from analysis.host.run_a1_a9_fixture import make_rule_sources
     from analysis.host.request_catalog import resolve
+    from analysis.host.fixture_readback_host import FixtureHost
     trusted=Path(__file__).resolve().parents[2] if source_root is None else Path(source_root)
-    # Never execute untrusted historical Python. The current trusted source
-    # tree must match the original; a changed producer is unaccredited.
     for name in ("analysis","pilot/lf_producers_pinned","pilot/orchestrator/plan_lots.py",
                  "pilot/orchestrator/atomize.py","pilot/orchestrator/atomize_rules_v1.json","pilot/orchestrator/intake.py",
+                 "pilot/orchestrator/reuse_assessment.py","pilot/config",
                  "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts"):
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)
                 or git(trusted,"status","--porcelain","--untracked-files=all","--",name)):
             fail("HISTORICAL_PRODUCER_VERSION_UNAVAILABLE")
     prefix=f"pilot/runs/{request}/"
     raw=tree_blob(root,seal,prefix+"request.md")
-    _,fixture_dir=resolve(trusted,raw)
-    source=run_f3(fixtures=fixture_dir,request=raw.decode("utf-8").strip())
-    source["rule_sources"]=make_rule_sources(fixture_dir,request=raw.decode("utf-8").strip())
-    if build_a9(source,raw)!=package:
-        fail("A9_SOURCE_REPLAY_DRIFT")
-    if source["a7"]!=_a7_original(package):
-        fail("A7_SOURCE_DRIFT")
     fixture=read_json(root,seal,prefix+"atomized_inputs.json")
     state=read_json(root,seal,prefix+"state.json")
-    from pilot.orchestrator.intake import canonical as intake_canonical
     if (state.get("lots_sha256")!=hashlib.sha256(intake_canonical(lots)).hexdigest()
             or state.get("stage")!="LOTS_PLANNED"):
         fail("PLAN_STATE_SEAL_DRIFT")
     if (fixture["target_binding"]["base_head_sha"]!=source_sha
             or lots["atomized_inputs_sha256"]!=plan_lots.digest(fixture)):
         fail("ATOM_SOURCE_DRIFT")
-    # Reuse the same pre-selector pure producer chain. No SQL, model or
-    # acceptance execution. Materialize only a verified reuse receipt in a
-    # disposable directory if the original active-scope projection needs it.
     with tempfile.TemporaryDirectory(prefix="lf-pg06-readback-") as temp:
-        folder=Path(temp)
+        historical=Path(temp)
+        registry=_historical_source_view(root,source_sha,historical)
+        _,fixture_dir=resolve(historical,raw)
+        request_text=raw.decode("utf-8").strip()
+        source=run_f3(fixtures=fixture_dir,request=request_text)
+        source["rule_sources"]=make_rule_sources(fixture_dir,request=request_text)
+        if build_a9(source,raw)!=package:
+            fail("A9_SOURCE_REPLAY_DRIFT")
+        if source["a7"]!=_a7_original(package):
+            fail("A7_SOURCE_DRIFT")
+        folder=historical/"pilot/runs"/request
+        folder.mkdir(parents=True,exist_ok=True)
         reuse=tree_blob(root,seal,prefix+"reuse_assessment.json",optional=True)
-        if reuse is not None:
-            (folder/"reuse_assessment.json").write_bytes(reuse)
-        # Recompute typed atoms from the actual A9 package and sealed reuse
-        # receipt. Atomize only needs public path existence/migration names.
-        # Do not check out or execute historic code or copy private contents.
-        from pilot.orchestrator import atomize
         ledger=decode(reuse) if reuse is not None else None
+        if ledger is not None:
+            original=FixtureHost(fixture_dir).read_all(request_text)
+            replay=assess(index(historical),package["requirements"],registry=registry,root=historical,
+                          declared_dependencies=original["inventory.json"]["dependencies"])
+            if replay!=ledger:
+                fail("REUSE_SOURCE_REPLAY_DRIFT")
+            (folder/"reuse_assessment.json").write_bytes(reuse)
         migrations=atomize._migrations_root()
         candidates=set(git(root,"ls-tree","-r","--name-only",source_sha,"--",migrations).splitlines())
         for row in (ledger or {}).get("obligations",[]):
             for name in row.get("write_paths",[]):
-                if (not isinstance(name,str) or not re.fullmatch(r"(?:apps|frontend|db)/[A-Za-z0-9_./-]+",name)
-                        or ".." in Path(name).parts):
+                if (not public_path(name)):
                     fail("ATOM_SOURCE_PATH_UNRESOLVED")
                 if git(root,"ls-tree","-r","--name-only",source_sha,"--",name)==name:
                     candidates.add(name)
         for name in candidates:
             if Path(name).is_absolute() or ".." in Path(name).parts:
                 fail("ATOM_SOURCE_PATH_UNRESOLVED")
-            path=folder/name
-            path.parent.mkdir(parents=True,exist_ok=True)
-            path.touch()
-        if atomize.atomize(package,folder,source_sha,run=request,reuse_assessment=ledger)!=fixture:
+            path=historical/name
+            if not path.exists():
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.touch()
+        if atomize.atomize(package,historical,source_sha,run=request,reuse_assessment=ledger)!=fixture:
             fail("ATOM_SOURCE_REPLAY_DRIFT")
         active=plan_lots._active_after_reuse(package,fixture,folder)
         virtual={a["atom_id"] for a in fixture["atoms"] if a.get("area") in ("CONTRATO","INFRA")}
@@ -819,7 +901,6 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
     if any(lots["producer_outputs_sha256"].get(k)!=plan_lots.digest(v) for k,v in outputs.items()):
         fail("PG05_SOURCE_REPLAY_DRIFT")
     return fixture,state["pg01"],outputs["PG05_EXIT"],source["a7"]
-
 
 def _verify_frozen(root,saved,sha,cutoff,api,archive_reader):
     """Read back only the original selected set, not a better later attempt.
@@ -1054,10 +1135,10 @@ def lot_receipts(lot, verified):
     """
     paths=lot["write_paths"]
     if (lot["area"]=="BACKEND" and paths
-            and all(p.startswith("apps/time-service/") for p in paths)):
+            and all(p.startswith(BACKEND_ROOT+"/") for p in paths)):
         mapping={"time-service-build":"BUILD","time-service-lint":"LINT"}
     elif (lot["area"]=="FRONTEND" and paths
-            and all(p.startswith("frontend/") for p in paths)):
+            and all(p.startswith(FRONTEND_ROOT+"/") for p in paths)):
         mapping={"next-build":"BUILD","next-lint":"LINT"}
     else:
         mapping={}
@@ -1168,7 +1249,7 @@ def candidate_receipt_match(candidate, lot, receipts):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--cwd",choices=(".","frontend"),required=True)
+    parser.add_argument("--cwd",choices=(".",FRONTEND_ROOT),required=True)
     parser.add_argument("--capture",choices=tuple(COMMANDS),required=True)
     parser.add_argument("command",nargs=argparse.REMAINDER)
     args=parser.parse_args()
