@@ -685,8 +685,8 @@ def _plan_docs(root,request,rev):
     from pilot.orchestrator.chain_contract import validate_plan
     from pilot.orchestrator.intake import validate,canonical as intake_canonical
     from pilot.audit.historical_evidence import tree_blob
-    prefix=f"pilot/runs/{request}/"
-    names=(prefix+"chain_plan.json",f"pilot/orchestrator/chain_plans/{request}.json")
+    prefix=f"{project_config.repo_storage()['requests_root']}/{request}/"
+    names=(prefix+"chain_plan.json",f"{project_config.repo_storage()['chain_plans_root']}/{request}.json")
     plans=[(path,read_json(root,rev,path,optional=True)) for path in names]
     plans=[(path,value) for path,value in plans if value is not None]
     if len(plans)!=1:
@@ -713,7 +713,7 @@ def _seal(root,request,boundary,api):
     from pilot.orchestrator.plan_retirement import verify_removed,verify_no_execution,tasks_for
     from pilot.orchestrator.request_lifecycle import verify_owner_label
     path,plan,lots,package,bindings=_plan_docs(root,request,boundary)
-    prefix=f"pilot/runs/{request}/"
+    prefix=f"{project_config.repo_storage()['requests_root']}/{request}/"
     history=first_parent(root,boundary)
     adds=[line for line in git(root,"log","--first-parent","--diff-merges=first-parent","--diff-filter=A",
              "--format=%H","--name-only",boundary,"--",path).splitlines() if SHA40.fullmatch(line)]
@@ -789,7 +789,7 @@ def _historical_source_view(root,sha,dest):
     for row in ledger.get("entries",[]):
         slug=row.get("request")
         if isinstance(slug,str) and re.fullmatch(r"[a-z][a-z0-9_-]{0,63}",slug):
-            name=f"pilot/runs/{slug}/analysis.json"
+            name=f"{project_config.repo_storage()['requests_root']}/{slug}/analysis.json"
             if git(root,"ls-tree","--name-only",sha,"--",name)==name:
                 paths.add(name)
         for item in row.get("files",[]) or []:
@@ -843,7 +843,7 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)
                 or git(trusted,"status","--porcelain","--untracked-files=all","--",name)):
             fail("HISTORICAL_PRODUCER_VERSION_UNAVAILABLE")
-    prefix=f"pilot/runs/{request}/"
+    prefix=f"{project_config.repo_storage()['requests_root']}/{request}/"
     raw=tree_blob(root,seal,prefix+"request.md")
     fixture=read_json(root,seal,prefix+"atomized_inputs.json")
     state=read_json(root,seal,prefix+"state.json")
@@ -864,7 +864,7 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
             fail("A9_SOURCE_REPLAY_DRIFT")
         if source["a7"]!=_a7_original(package):
             fail("A7_SOURCE_DRIFT")
-        folder=historical/"pilot/runs"/request
+        folder=project_config.storage_path("requests_root",request,root=historical)
         folder.mkdir(parents=True,exist_ok=True)
         reuse=tree_blob(root,seal,prefix+"reuse_assessment.json",optional=True)
         ledger=decode(reuse) if reuse is not None else None
@@ -950,7 +950,7 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
         fail("LOT_PLAN_OWNER")
     source=lots.get("pg06_source_inputs")
     embedded=isinstance(source,dict) and "packets" in source
-    fixture_doc=read_json(root,seal,f"pilot/runs/{request}/atomized_inputs.json",optional=True)
+    fixture_doc=read_json(root,seal,f"{project_config.repo_storage()['requests_root']}/{request}/atomized_inputs.json",optional=True)
     if not isinstance(fixture_doc,dict):
         fail("PLAN_TARGET_UNAVAILABLE")
     s1=fixture_doc["target_binding"]["base_head_sha"]
@@ -963,9 +963,9 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
         fail("S1_PLAN_PROVENANCE")
     cutoff=platform["merged_at"]
     if merge_sha is not None:
-        if _changes(root,seal,rev,f"pilot/runs/{request}/lots.json",
-                    f"pilot/runs/{request}/chain_plan.json",
-                    f"pilot/orchestrator/chain_plans/{request}.json"):
+        if _changes(root,seal,rev,f"{project_config.repo_storage()['requests_root']}/{request}/lots.json",
+                    f"{project_config.repo_storage()['requests_root']}/{request}/chain_plan.json",
+                    f"{project_config.repo_storage()['chain_plans_root']}/{request}.json"):
             fail("PLAN_CHANGED_AFTER_SEAL")
         integrated=merge_readback(root,merge_sha,api,branch_pattern=r"lf/native-integration/[a-z0-9_-]+")
         if stamp(integrated["merged_at"])<=stamp(cutoff):
