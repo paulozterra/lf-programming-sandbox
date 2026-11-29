@@ -822,10 +822,17 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                                 ("chain_plan.json", "reuse_assessment.json", "atomized_inputs.json")}
         generated.add(f"pilot/orchestrator/chain_plans/{p}.json")
         own = set()
+        # Index plan lifetimes from immutable first-parent history. A mere
+        # task successor retains its original lot seal. Only the existing
+        # verified retirement/replan mechanism may end a plan lifetime.
+        plan_paths = (f"pilot/runs/{p}/chain_plan.json",
+                      f"pilot/orchestrator/chain_plans/{p}.json")
+        seal_events, retire_events = {}, {}
+        active_plan, pending_retirement = None, None
         for sha, paths in reversed(rows):
             if any(path in generated for path in paths):
                 try:
-                    _, bindings = _plan_at(p, sha)
+                    plan_doc, bindings = _plan_at(p, sha)
                 except ValueError as exc:
                     if str(exc) == "AUDIT_PROVENANCE:GIT_UNRESOLVED":
                         raise
@@ -834,15 +841,51 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                 own.update(path for _, binding in bindings.values()
                            for path in (binding["template_path"], binding["holdout_metadata_path"])
                            if path.startswith("pilot/orchestrator/native_inputs/"))
+                present = [path for path in plan_paths
+                           if tree_blob(ROOT,sha,path,optional=True) is not None]
+                if plan_doc is None:
+                    if active_plan is not None and not present and active_plan[0] in paths:
+                        pending_retirement = (sha,active_plan)
+                        active_plan = None
+                    continue
+                if active_plan is None and present:
+                    lot_ids = {lot["id"] for lot,_ in bindings.values()}
+                    if pending_retirement is not None:
+                        retired, (old_path, old_ids) = pending_retirement
+                        verified = False
+                        if api is not None and len(present)==1 and old_path==present[0]:
+                            try:
+                                from pilot.orchestrator.pg06_baseline import _seal
+                                verified = _seal(ROOT,p,sha,api)[0]==sha
+                            except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+                                pass
+                        if verified:
+                            retire_events[retired] = old_ids
+                        else:
+                            result["missing"].append("F1C_PLAN_RETIREMENT_PROVENANCE_UNRESOLVED")
+                        pending_retirement = None
+                    seal_events[sha] = lot_ids
+                    active_plan = (present[0] if len(present)==1 else None,lot_ids)
         own.update(git("ls-tree", "-r", "--name-only", intake, "--",
                        f"pilot/orchestrator/evidence_inputs/{p}/").splitlines())
         first = {}
+        # A packet introduced after its applicable plan was sealed is not an
+        # original condition. Track first valid plan boundaries by lot, even
+        # when no evidence packet was present then. Never reset on a mere
+        # task successor (the original lot/plan remains frozen).
+        lot_seals = {}
+        late_packet_paths = set()
+        evidence_prefix = f"pilot/orchestrator/evidence_inputs/{p}/"
         for path in sorted(own):
             raw = tree_blob(ROOT, intake, path, optional=True)
             if raw is not None:
                 first[path] = {"commit": intake, "sha256": hashlib.sha256(raw).hexdigest()}
         for sha, paths in reversed(rows):
             changed = []
+            for lot_id in retire_events.get(sha,()):
+                lot_seals.pop(lot_id,None)
+            for lot_id in seal_events.get(sha,()):
+                lot_seals.setdefault(lot_id,sha)
             for path in paths:
                 if _control_path(path) or path in fixed:
                     changed.append(path)
@@ -850,6 +893,13 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                         f"pilot/orchestrator/evidence_inputs/{p}/"):
                     if path in first:
                         changed.append(path)
+                    elif path.startswith(evidence_prefix) and (
+                            path in late_packet_paths or (
+                                (lot_id := path[len(evidence_prefix):].removesuffix(".json")) in lot_seals
+                                and lot_seals[lot_id] != sha)):
+                        changed.append(path)
+                        late_packet_paths.add(path)
+                        # Do not record late evidence among original conditions.
                     else:
                         raw = tree_blob(ROOT, sha, path, optional=True)
                         if raw is None:
@@ -922,6 +972,7 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                     raise ValueError("F1C_BASELINE_PLAN_PLATFORM_PROVENANCE_UNAVAILABLE")
                 bound=historical_inputs(ROOT,p,plan_sha,api=api,archive_reader=archive_reader)
                 entry={key:bound[key] for key in ("plan_sha","s0","h","s1","s0_tree","s1_tree","seal_cutoff","handoff_acceptance","composition_status","missing_by_lot")}
+                entry["s0_readback"]=bound.get("s0_readback",{"status":"NOT_ATTESTED"})
                 entry["s1_readback"]=bound.get("s1_readback",{"status":"NOT_ATTESTED"})
                 if "composition_reason" in bound:
                     entry["composition_reason"]=bound["composition_reason"]

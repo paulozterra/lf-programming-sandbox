@@ -13,6 +13,7 @@ import copy
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 from pilot.config.project_config import storage_path
 import re
@@ -874,13 +875,15 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
                 sources=compose_plan_inputs(root,run,document,package_original,fixture,state["pg01"],
                     outputs["PG05_EXIT"],a7_original=a7_original,context=context,
                     packet_source_sha=old_sources.get("packet_source_sha") if old_sources else None)
-            except (ValueError,KeyError,TypeError,OSError) as exc:
+            except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
                 # A missing or inconsistent evidence source is diagnostic,
                 # never a new functional gate on an otherwise valid plan.
                 if a7_original is not None:
                     sources["a7_original"]=a7_original
                     from pilot.orchestrator.pg37_evidence import digest as evidence_digest
                     sources["a7_sha256"]=evidence_digest(a7_original)
+                sources["snapshot_context"]=context
+                sources["s1"]=fixture["target_binding"]["base_head_sha"]
                 sources["composition_status"]="ORIGINAL_INPUTS_UNRESOLVED"
                 sources["composition_reason"]=(str(exc) if str(exc).startswith("F1C_BASELINE_")
                                                else "SOURCE_INPUTS_UNRESOLVED")
@@ -888,6 +891,9 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
             if "a7_original" in old_sources:
                 sources["a7_original"]=old_sources["a7_original"]
                 sources["a7_sha256"]=old_sources["a7_sha256"]
+            for key in ("snapshot_context","s1"):
+                if key in old_sources:
+                    sources[key]=old_sources[key]
             sources["composition_status"]=old_sources["composition_status"]
             sources["composition_reason"]=old_sources["composition_reason"]
         document["pg06_source_inputs"]=sources

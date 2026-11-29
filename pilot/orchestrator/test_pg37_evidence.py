@@ -597,3 +597,275 @@ def test_s1_preseal_original_packet_through_historical_consumers(tmp_path,monkey
     expired=b.historical_inputs(r.root,"req-101",seal,api=api,archive_reader=archive)
     assert expired["s1_readback"]["status"]=="ORIGINAL_RECEIPTS_UNRESOLVED"
     assert len(expired["s1_receipts"])==1
+
+
+@pytest.mark.parametrize("mode",["compatible","invalid","missing","tampered","legacy"])
+def test_t7_pre_target_arguments_and_independent_capture(tmp_path,monkeypatch,mode):
+    """Actual T7/PG02-05/plan seal/replay/CP37/T0. Only external A9 source,
+    SQL selector and Actions metadata are substituted offline. No request,
+    authority, or CI is created remotely; original args predate S1.
+    """
+    import copy,hashlib,io,json,os,subprocess,zipfile
+    from datetime import datetime,timezone,timedelta
+    from pilot.orchestrator import pg06_baseline as b,t7_entry,plan_lots,intake,request_lifecycle
+    from pilot.orchestrator.test_intervention_report import Repo,BOT,load
+    from pilot.orchestrator.pg37_evidence import run_stage
+    from pilot.orchestrator.issue_intake import metadata
+    from analysis.host.request_catalog import resolve
+    from analysis.host.run_a1_a9_fixture import make_rule_sources
+    from analysis.host import run_a1_a8_fixture
+    from analysis.a9 import package as a9
+    repo=Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(repo/"pilot/lf_producers_pinned/pg06_preflight_candidate/tests"))
+    import test_pg06_c1_c5_chain_v1 as external
+    r=Repo()
+    # Only versioned public producer/configuration data, no private paths.
+    public=("analysis","pilot/lf_producers_pinned","pilot/config",
+            "pilot/orchestrator/plan_lots.py","pilot/orchestrator/atomize.py",
+            "pilot/orchestrator/atomize_rules_v1.json","pilot/orchestrator/intake.py",
+            "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/pg06_baseline.py",
+            ".github/workflows/ci.yml",
+            "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts")
+    archive=subprocess.check_output(["git","-C",str(repo),"archive","HEAD",*public])
+    subprocess.run(["tar","-xf","-","-C",str(r.root)],input=archive,check=True)
+    r.git("remote","add","origin","https://github.com/"+b.REPO+".git")
+    slug="req-9999580"
+    prefix="pilot/runs/"+slug+"/"
+    raw=b"Implementa DEMO-FORMAT-CANARY\n"
+    _,fixture_dir=resolve(r.root,raw)
+    source=run_a1_a8_fixture.run_f3(fixtures=fixture_dir,request=raw.decode().strip())
+    source["rule_sources"]=make_rule_sources(fixture_dir,request=raw.decode().strip())
+    package=a9.build(source,raw)
+    # This is the unavailable external A9/PG01/A7 boundary fixture, never
+    # injected into a real A9 or asserted to be authority. Keep normal
+    # package scope/requirements and simulate compatible original A7.
+    current=external.pg01()
+    a7_manifest,plans=external.a7_and_plans({"solutions":[{"solution_id":"SOL-001"}]})
+    original=copy.deepcopy(a7_manifest)
+    original.pop("artifact_sha256")
+    original["currentness_refs"]=[current["pg01_decision_ref"]]
+    original["coverage_fingerprint_sha256"]=b.digest(original)
+    a7_manifest["artifact_sha256"]=b.digest(original)
+    a7_manifest["currentness_refs"]=original["currentness_refs"]
+    snap=package["programming_context_snapshot"]
+    snap["material_front_coverage"]=original
+    snap["source_snapshot_inputs"]["A7"]=b.digest(original)
+    snap["source_snapshot_sha256"]=b.digest(snap["source_snapshot_inputs"])
+    package["source_snapshot_sha256"]=snap["source_snapshot_sha256"]
+    current.update({k:snap[k] for k in ("snapshot_schema_digest_sha256","authority_fingerprint_sha256","source_snapshot_sha256")})
+    current["context_sha256"]=b.digest(snap)
+    next(x for x in package["stage_trace"] if x["stage"]=="A7")["output_sha256"]=b.digest(original)
+    import platform
+    cat={"schema_version":"PG06_TOOLCHAIN_CATALOG_SELECTION_CANDIDATE_V1",
+         "catalog_ref":"fixture://offline-original-catalog","catalog_sha256":"a"*64,
+         "profile_ref":"fixture://offline-profile","target_repo":b.REPO,
+         "requirements":[{"tool_id":"python","component":"backend",
+                           "version_exact":platform.python_version(),
+                           "source_ref":"fixture://offline-catalog/python","applies_to_solution_ids":["SOL-001"]}]}
+    args={"pg01_currentness_binding":current,"toolchain_catalog":cat,
+          "a7_material_front_coverage":a7_manifest,"solution_reversibility_plans":plans}
+    source_packet={"schema_version":"CP37_EVIDENCE_INPUTS_V1","lot_id":"SOL-001",
+                   "requirement_links":[],"producer_inputs":{"PG-06":args}}
+    # No future SHA, PG05 or observed environment appears in this original
+    # packet. Git hashes the independently declared source arguments first.
+    path="pilot/orchestrator/evidence_inputs/"+slug+"/SOL-001.json"
+    base_files={"pilot/registry/implemented.json":json.dumps({"schema_version":"T7_IMPLEMENTED_REGISTRY_V1","entries":[]})}
+    if mode not in ("missing","legacy"):
+        if mode=="invalid":
+            source_packet["producer_inputs"]["PG-06"]["pg05_exit"]={"invalid":True}
+        base_files[path]=b.canonical(source_packet).decode()+"\n"
+    r.commit(BOT,base_files)
+    s0=r.git("rev-parse","HEAD")
+    r.git("checkout","-qb","lf/request/"+slug)
+    r.commit(BOT,{prefix+"request.md":raw.decode(),prefix+"request_meta.json":json.dumps(
+        metadata({"number":9999580,"user":{"login":"offline-test"},"created_at":"2026-01-01T00:00:00Z"}))})
+    r.merge(201)
+    h=r.git("rev-parse","HEAD")
+    s1=h
+    # Synthetic API times and real subprocess command outputs in disposable Git.
+    now=datetime.now(timezone.utc).replace(microsecond=0)
+    def iso(offset):return (now+timedelta(seconds=offset)).isoformat().replace("+00:00","Z")
+    responses={};archives={}
+    def api(route):return responses[route]
+    def archive_reader(route):return archives[int(route.split("/")[2])]
+    def record_merge(number,branch,when):
+        sha=r.git("rev-parse","HEAD")
+        parents=r.git("show","-s","--format=%P",sha).split()
+        responses[f"pulls/{number}"]={"number":number,"merged":True,"merge_commit_sha":sha,"merged_at":iso(when),
+             "base":{"ref":"main","repo":{"full_name":b.REPO}},
+             "head":{"ref":branch,"repo":{"full_name":b.REPO},"sha":parents[1]}}
+        responses["commits/"+sha]={"sha":sha,"parents":[{"sha":v} for v in parents],
+             "commit":{"message":f"Merge PR #{number} via sandbox-train"}}
+        return sha
+    record_merge(201,"lf/request/"+slug,0)
+    bins=tmp_path/"bin";bins.mkdir()
+    maven=bins/"mvn"
+    maven.write_text('#!/bin/sh\nif [ "$1" = "-version" ]; then echo "Apache Maven 3.9.9"; exit 0; fi\n'
+                     'echo offline-command\n'+('exit 3\n' if mode=="invalid" else 'exit 0\n'))
+    maven.chmod(0o755)
+    java=bins/"java";java.write_text('#!/bin/sh\necho \'openjdk version "21.0.5"\' >&2\n');java.chmod(0o755)
+    runner=tmp_path/"runner";runner.mkdir()
+    for k,v in {"PATH":str(bins)+":"+os.environ["PATH"],"GITHUB_WORKSPACE":str(r.root),
+        "GITHUB_REPOSITORY":b.REPO,"GITHUB_REF":"refs/heads/main","GITHUB_EVENT_NAME":"push",
+        "GITHUB_JOB":"backend","GITHUB_SHA":s1,"GITHUB_WORKFLOW_SHA":s1,
+        "GITHUB_WORKFLOW_REF":b.REPO+"/.github/workflows/ci.yml@refs/heads/main",
+        "GITHUB_RUN_ID":"9001","GITHUB_RUN_ATTEMPT":"1","RUNNER_TEMP":str(runner),
+        "RUNNER_OS":"Linux","RUNNER_ARCH":"X64","ImageOS":"ubuntu24","ImageVersion":"offline-fixture"}.items():
+        monkeypatch.setenv(k,v)
+    clock=iter(iso(x) for x in (2,3,4,5))
+    monkeypatch.setattr(b,"now",lambda:next(clock))
+    monkeypatch.chdir(r.root)
+    receipts=[]
+    ids=["time-service-lint"] if mode=="invalid" else ["time-service-lint","time-service-build"]
+    for ident in ids:
+        assert b.capture(ident,b.COMMANDS[ident][4])==(3 if mode=="invalid" else 0)
+        receipts.append(json.loads((runner/"pg06-baseline"/(ident+".json")).read_text()))
+    monkeypatch.chdir(repo)
+    run={"id":9001,"head_sha":s1,"head_branch":"main","event":"push","path":".github/workflows/ci.yml",
+         "repository":{"full_name":b.REPO,"id":42},"head_repository":{"full_name":b.REPO,"id":42},
+         "run_attempt":1,"status":"completed","conclusion":"failure" if mode=="invalid" else "success",
+         "created_at":iso(1),"run_started_at":iso(1)}
+    job={"id":901,"run_id":9001,"run_attempt":1,"head_sha":s1,"name":"backend (Maven verify)",
+         "status":"completed","conclusion":run["conclusion"],"started_at":iso(1),"completed_at":iso(12),"steps":[]}
+    items=[]
+    for i,row in enumerate(receipts,910):
+        ident=row["command_id"]
+        job["steps"] += [{"name":b.COMMANDS[ident][2],"status":"completed",
+                         "conclusion":"success" if not row["exit_code"] else "failure",
+                         "started_at":row["started_at"],"completed_at":row["finished_at"]},
+                        {"name":"Publish PG06 baseline "+ident,"conclusion":"success",
+                         "started_at":iso(6),"completed_at":iso(11)}]
+        z=io.BytesIO()
+        with zipfile.ZipFile(z,"w") as f:f.writestr(ident+".json",json.dumps(row))
+        archives[i]=z.getvalue()
+        items.append({"id":i,"name":"pg06-baseline-"+ident+"-a1","expired":False,
+                      "digest":"sha256:"+hashlib.sha256(archives[i]).hexdigest(),"created_at":iso(8),
+                      "workflow_run":{"id":9001,"head_sha":s1,"head_branch":"main",
+                                      "repository_id":42,"head_repository_id":42}})
+    responses.update({f"actions/workflows/ci.yml/runs?head_sha={s0}&per_page=100":{"total_count":0,"workflow_runs":[]},
+        f"actions/workflows/ci.yml/runs?head_sha={s1}&per_page=100":{"total_count":1,"workflow_runs":[run]},
+        "actions/runs/9001/attempts/1":run,
+        "actions/runs/9001/attempts/1/jobs?per_page=100":{"total_count":1,"jobs":[job]},
+        "actions/runs/9001/artifacts?per_page=100":{"total_count":len(items),"artifacts":items},
+        "actions/runs/9002/attempts/1":{"id":9002,"run_attempt":1,"repository":{"full_name":b.REPO},
+            "head_repository":{"full_name":b.REPO},"head_branch":"main","head_sha":s1,
+            "path":".github/workflows/t7-request.yml","event":"workflow_dispatch",
+            "created_at":iso(15),"run_started_at":iso(16)}})
+    monkeypatch.setenv("GITHUB_RUN_ID","9002")
+    monkeypatch.setenv("GH_TOKEN","offline-fixture")
+    monkeypatch.setattr(request_lifecycle,"github_issue_api",api)
+    monkeypatch.setattr(b,"actions_archive",archive_reader)
+    # Only external A9/PG01/A7 provider replaced; real intake, T7 planning,
+    # atomize, reuse, source chain, chain generator and historical replay run.
+    def offline_a9(root,slug,fixtures):
+        folder=root/prefix
+        (folder/"analysis.json").write_bytes(intake.canonical(package))
+        return {"package":copy.deepcopy(package),"state":intake.accept(root,slug),"source":{"a7":copy.deepcopy(original)}}
+    monkeypatch.setattr(t7_entry,"run_f4",offline_a9)
+    # The readback adapter receives the same offline external package bytes;
+    # it still replays real reuse, atomize and the complete PG02-PG05 chain.
+    monkeypatch.setattr(run_a1_a8_fixture,"run_f3",lambda **kwargs:{"a7":copy.deepcopy(original)})
+    monkeypatch.setattr(a9,"build",lambda *args,**kwargs:copy.deepcopy(package))
+    monkeypatch.setenv("SELECTOR_EXP_DISPOSABLE_DB","YES")
+    monkeypatch.setenv("SELECTOR_EXP_TEST_DSN","postgresql://localhost/selector_exp_test_offline")
+    rules=[{"area":"BACKEND","path_prefix":b.BACKEND_ROOT+"/"}]
+    def sql_selector(dsn,project,area,paths):
+        def prepare(request,project_ref,selected_area,files):
+            return {"status":"READY","request":{"literal_request":request,"project_ref":project_ref,
+                "file_paths":files,"area":selected_area,"project_rules":rules,"downstream_execution_allowed":False,
+                "catalog_sha256":"a"*64,"candidate_profiles":[{"profile_code":"PERFIL-PROG-BACKEND-SPRING-EXP",
+                    "descriptor":{"selection_evidence":[{"kind":"fixture","source_section":"offline"}]}}]}}
+        return prepare,lambda req,draft:{"status":"VALID","result":copy.deepcopy(draft)}
+    monkeypatch.setattr(plan_lots,"_rules",lambda *_:rules)
+    monkeypatch.setattr(plan_lots,"_selector",sql_selector)
+    branch="lf/generated-t7/"+s1[:12]+"-"+slug
+    r.git("checkout","-qb",branch)
+    assert t7_entry.process(r.root,slug,s1)["status"]=="LOTS_PLANNED"
+    lots=json.loads((r.root/prefix/"lots.json").read_text())
+    frozen=lots["pg06_source_inputs"]
+    assert frozen["snapshot_context"]["s1"]==s1
+    assert len(b.selected_receipts(frozen["snapshot_context"]["s1_inventory"]))==len(ids)
+    if mode=="invalid":
+        assert "packets" not in frozen and frozen["composition_status"]=="ORIGINAL_INPUTS_UNRESOLVED"
+    else:
+        assert frozen["packets"]["SOL-001"]["producer_inputs"]["PG-06"]["pg05_exit"]==frozen["pg05_exit"]
+    original_bytes=(r.root/prefix/"lots.json").read_bytes()
+    plan_lots.plan(r.root,slug,a7_original=original)
+    assert (r.root/prefix/"lots.json").read_bytes()==original_bytes
+    if mode in ("tampered","legacy"):
+        # Coherent self-hash of a foreign packet is not source provenance.
+        if mode=="tampered":
+            lots["pg06_source_inputs"]["packets"]["SOL-001"]["producer_inputs"]["PG-06"]["toolchain_catalog"]["catalog_ref"]="fixture://tampered"
+        else:
+            del lots["pg06_source_inputs"]
+        from pilot.orchestrator.native_lot_registration import canonical
+        from pilot.config.project_config import storage_path
+        chain_path=storage_path("chain_plans_root",root=r.root)/(slug+".json")
+        chain_doc=json.loads(chain_path.read_text())
+        state_doc=json.loads((r.root/prefix/"state.json").read_text())
+        chain_doc["lots_sha256"]=state_doc["lots_sha256"]=hashlib.sha256(canonical(lots)).hexdigest()
+        chain_path.write_bytes(canonical(chain_doc))
+        (r.root/prefix/"state.json").write_bytes(intake.canonical(state_doc))
+        (r.root/prefix/"lots.json").write_bytes(intake.canonical(lots))
+    r.commit(BOT,{})
+    r.merge(202);seal=record_merge(202,branch,20)
+    bound=b.historical_inputs(r.root,slug,seal,api=api,archive_reader=archive_reader)
+    lot=lots["lots"][0]
+    effective,summary=b.historical_projection(bound,lot)
+    assert len(summary["command_receipts"])==(0 if mode=="legacy" else len(ids)),(bound,summary)
+    if mode=="compatible":
+        assert effective is not None,summary
+        assert frozen["packet_origins"][lot["id"]]["kind"]=="ORIGINAL_ARGUMENTS_PROJECTION"
+        assert frozen["packet_origins"][lot["id"]]["source_sha"]==s1
+        assert frozen["packet_origins"][lot["id"]]["sha256"]==hashlib.sha256((b.canonical(source_packet)+b"\n")).hexdigest()
+    else:
+        assert effective is None,summary
+        assert summary["composition_status"]!="COMPATIBLE_SOURCE_ONLY_CANDIDATE"
+    if mode=="invalid":
+        assert summary["command_receipts"][0]["result"]=="FAIL"
+        assert "S1_COMMAND_COVERAGE_INCOMPLETE" in summary["missing"]
+    if mode=="tampered":
+        assert bound["composition_reason"]=="F1C_BASELINE_PACKET_SOURCE_REPLAY_DRIFT"
+        assert not bound["packets"]
+    if mode in ("missing","legacy"):
+        # First own legacy source after sealing, followed by removal, must
+        # remain drift even though the sealed plan had no original source.
+        r.commit(BOT,{path:b.canonical(source_packet).decode()+"\n"})
+        late=r.git("rev-parse","HEAD")
+        (r.root/path).unlink()
+        r.commit(BOT,{})
+        removed=r.git("rev-parse","HEAD")
+        for rev in (late,removed):
+            late_bound=b.historical_inputs(r.root,slug,rev,api=api,archive_reader=archive_reader)
+            assert late_bound["composition_reason"]=="F1C_BASELINE_PACKET_LEGACY_DRIFT_OR_LATE",late_bound
+            assert len(b.historical_projection(late_bound,lot)[1]["command_receipts"])==(0 if mode=="legacy" else 2)
+        r.sync()
+        late_result=load(r.root).exercise_conditions(slug,"HEAD",api=api,archive_reader=archive_reader)
+        assert late_result["status"]=="INVALIDATED_CONDITION_DRIFT" and path not in late_result["generated_inputs"]
+        assert {late,removed}<={x["commit"] for x in late_result["drift"] if path in x["paths"]}
+    task=bound["bindings"][lot["id"]]["task_name"]
+    branch="lf/native-integration/"+task+"-run-9020"
+    r.git("checkout","-qb",branch)
+    changed=lot["write_paths"][0]
+    r.commit(BOT,{changed:"offline synthetic change"})
+    r.merge(203);merge=record_merge(203,branch,30)
+    bound=b.historical_inputs(r.root,slug,merge,lot_id=lot["id"],merge_sha=merge,api=api,archive_reader=archive_reader)
+    packet=bound["packets"].get(lot["id"],{"schema_version":"CP37_EVIDENCE_INPUTS_V1",
+             "lot_id":lot["id"],"requirement_links":[],"producer_inputs":{}})
+    report=generate(r.root,slug,lot,merge,{changed},packet,package,
+        build_runner=lambda *_:[],stage_runner=lambda name,p:run_stage(name,p) if name=="PG-06" else stage(name,p),
+        historical_binding=bound)
+    if mode=="legacy":
+        assert "pg06_command_readback" not in report
+    else:
+        assert len(report["pg06_command_readback"]["command_receipts"])==len(ids)
+        assert report["pg06_command_readback"]["candidate_corroborated"]==(mode=="compatible"),report
+    r.commit(BOT,{prefix+"evidence/"+lot["id"]+"-"+merge[:12]+".json":json.dumps(report),
+        prefix+"H_REPORT.md":render(slug,[report]),
+        "pilot/registry/implemented.json":json.dumps({"schema_version":"T7_IMPLEMENTED_REGISTRY_V1",
+            "entries":[{"request":slug,"lot":lot["id"],"merge_sha":merge,"status":"ATTESTED"}]})})
+    r.sync()
+    result=load(r.root).exercise_conditions(slug,"HEAD",api=api,archive_reader=archive_reader)
+    assert bool(result["pg06_command_receipts"])==(mode!="legacy"),result
+    assert result["pg06_baseline_status"]=="BASELINE_EXECUTION_NOT_ATTESTED" and not result["autonomy_certified"]
+    assert bool(result["pg06_candidates"])==(mode=="compatible"),result

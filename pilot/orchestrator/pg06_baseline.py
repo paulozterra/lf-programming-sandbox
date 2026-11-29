@@ -621,6 +621,60 @@ def _a7_original(package):
     return a7
 
 
+def project_original_packet(original, lot, pg05, context, lots):
+    """Project immutable pre-target arguments into the existing packet.
+    A source cannot contain its own Git SHA. Only derive missing target
+    identity and observed tool versions from exact selected S1 receipts;
+    never replace a supplied incompatible value or infer expected versions.
+    """
+    from copy import deepcopy
+    packet_shape(original, lot)
+    packet=deepcopy(original)
+    data=packet["producer_inputs"].setdefault("PG-06", {})
+    if "pg05_exit" in data:
+        return packet_shape(packet,lot,pg05), "LEGACY_ORIGINAL"
+    data["pg05_exit"]=pg05
+    target=pg05["target_binding"]
+    cat=data.get("toolchain_catalog")
+    if isinstance(cat,dict):
+        if cat.get("target_repo")!=target["repo_full_name"]:
+            fail("CATALOG_TARGET_DRIFT")
+        if "target_base_head_sha" in cat and cat["target_base_head_sha"]!=target["base_head_sha"]:
+            fail("CATALOG_TARGET_DRIFT")
+        cat.setdefault("target_base_head_sha",target["base_head_sha"])
+        # Expected catalog versions remain original independent declarations.
+        # Observe only exact command receipts for each covered solution/tool.
+        if "environment_observations" not in data and context is not None:
+            receipts=selected_receipts(context.get("s1_inventory"))
+            observed=[]
+            for tool in cat.get("requirements",[]):
+                code=tool["tool_id"]
+                scoped=[x for x in lots if x["id"] in tool["applies_to_solution_ids"]]
+                command_ids={row["command_id"] for x in scoped for row in lot_receipts(x,receipts)}
+                rows=[r for r in receipts if r["receipt"]["head_sha"]==target["base_head_sha"]
+                      and r["receipt"]["command_id"] in command_ids
+                      and code in r["receipt"]["environment"]["tool_versions"]]
+                if (not scoped or set(x["id"] for x in scoped)!=set(tool["applies_to_solution_ids"])
+                        or any(not any(row["command_id"] in {r["receipt"]["command_id"] for r in rows}
+                                       for row in lot_receipts(x,receipts)) for x in scoped)):
+                    continue
+                versions={r["receipt"]["environment"]["tool_versions"][code].get("reported_version")
+                          for r in rows if r["receipt"]["environment"]["tool_versions"][code].get("exit_code")==0}
+                if len(versions)==1 and None not in versions and len(rows)>0 and all(
+                        r["receipt"]["environment"]["tool_versions"][code].get("exit_code")==0
+                        and r["receipt"]["environment"]["tool_versions"][code].get("reported_version") in versions
+                        for r in rows):
+                    observed.append({"tool_id":code,"reported_version":next(iter(versions)),
+                                     "availability":"AVAILABLE","evidence_ref":rows[0]["receipt_ref"]})
+            if observed:
+                data["environment_observations"]={
+                    "schema_version":"PG06_TOOLCHAIN_ENVIRONMENT_OBSERVATION_CANDIDATE_V1",
+                    "environment_ref":receipts[0]["receipt_ref"],
+                    "observed_target_repo":target["repo_full_name"],
+                    "observed_base_head_sha":target["base_head_sha"],"observations":observed}
+    return packet_shape(packet,lot,pg05), "ORIGINAL_ARGUMENTS_PROJECTION"
+
+
 def compose_plan_inputs(root,request,document,package,fixture,pg01,pg05,*,a7_original=None,context=None,packet_source_sha=None):
     """Deterministic projection of actual source outputs; no invented refs.
     Existing legacy packets may be carried only from the original S1 tree.
@@ -654,10 +708,11 @@ def compose_plan_inputs(root,request,document,package,fixture,pg01,pg05,*,a7_ori
                 "requirement_links":[],"producer_inputs":{"PG-06":{"pg05_exit":pg05}}}
         origins[sid]={"kind":"PG05_SOURCE_PROJECTION","source_sha":sha}
         if raw is not None:
-            packet=packet_shape(decode(raw),lot,pg05)
-            if raw != canonical(packet)+b"\n":
+            original=decode(raw)
+            if raw != canonical(original)+b"\n":
                 fail("PACKET_NONCANONICAL")
-            origins[sid]={"kind":"LEGACY_ORIGINAL","source_sha":source_sha,"path":legacy,
+            packet,kind=project_original_packet(original,lot,pg05,context,document["lots"])
+            origins[sid]={"kind":kind,"source_sha":source_sha,"path":legacy,
                           "blob_sha":git(root,"rev-parse",source_sha+":"+legacy),
                           "sha256":hashlib.sha256(raw).hexdigest()}
         packets[sid]=packet
@@ -954,7 +1009,7 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
     if not isinstance(fixture_doc,dict):
         fail("PLAN_TARGET_UNAVAILABLE")
     s1=fixture_doc["target_binding"]["base_head_sha"]
-    if embedded and source.get("s1")!=s1:
+    if isinstance(source,dict) and (embedded or "s1" in source) and source.get("s1")!=s1:
         fail("S1_PLAN_PROVENANCE")
     if (s1 not in history or history.index(s1)<=history.index(seal)
             or history.index(s1)>history.index(intake)
@@ -988,11 +1043,11 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
         actual,_=attest_merge(merge_sha,pr,lots,bindings,changed)
         if actual!=lot_id:
             fail("LOT_MERGE_OWNER")
-    context=source.get("snapshot_context") if embedded else None
+    context=source.get("snapshot_context") if isinstance(source,dict) else None
     result={"plan_sha":seal,"request_id":request,"s0":s0,"h":intake,"s1":s1,
             "s0_tree":git(root,"rev-parse",s0+"^{tree}"),"s1_tree":git(root,"rev-parse",s1+"^{tree}"),
             "seal_cutoff":cutoff,"lots":lots,"bindings":bindings,"analysis":package,
-            "packets":{},"source":{},"s1_receipts":[],"missing_by_lot":{},
+            "packets":{},"source":{},"s1_receipts":[],"capture_lot_ids":[],"missing_by_lot":{},
             "composition_status":"ORIGINAL_INPUTS_UNRESOLVED",
             "handoff_acceptance":"NOT_ATTESTED"}
     if context is not None:
@@ -1015,6 +1070,20 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
     # is not possible with the currently pinned implementation.
     try:
         fixture,pg01,pg05,a7=(source_replay or reproduce_sources)(root,request,seal,s1,lots,package)
+        # Capture scope is verified independently of any packet. The original
+        # source replay and solution-to-lot binding must both succeed.
+        if (fixture["target_binding"]["base_head_sha"]!=s1
+                or pg05.get("target_binding")!={**fixture["target_binding"],"source_attested":False}):
+            fail("PLAN_TARGET_DRIFT")
+        result["capture_lot_ids"]=sorted(_solution_lots(lots["lots"],pg05))
+        # Detect additions, deletions and reversions even when no packet was
+        # present in the sealed legacy plan. No retroactive backfill.
+        for sid in bindings:
+            path=f"pilot/orchestrator/evidence_inputs/{request}/{sid}.json"
+            if _changes(root,seal,rev,path):
+                fail("PACKET_LEGACY_DRIFT_OR_LATE")
+        if isinstance(source,dict) and source.get("composition_status")=="ORIGINAL_INPUTS_UNRESOLVED":
+            fail("PACKET_ORIGINAL_COMPOSITION_UNRESOLVED")
         source_revision=source.get("packet_source_sha",s1) if embedded else platform["parents"][0]
         if (source_revision not in history or history.index(source_revision)<=history.index(seal)
                 or history.index(source_revision)>history.index(s1)):
@@ -1042,8 +1111,11 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
             latest=tree_blob(root,rev,path,optional=True)
             if old!=frozen or old!=latest or _changes(root,source_revision,rev,path):
                 fail("PACKET_LEGACY_DRIFT_OR_LATE")
-            if old is not None and decode(old)!=packet:
-                fail("PACKET_LAYOUT_CONFLICT")
+            if old is not None:
+                projected,_=project_original_packet(decode(old),next(l for l in lots["lots"] if l["id"]==sid),
+                                                    pg05,context,lots["lots"])
+                if projected!=packet:
+                    fail("PACKET_LAYOUT_CONFLICT")
             if old is not None and source_revision!=s1 and tree_blob(root,origin["parents"][1],path,optional=True)!=old:
                 fail("PACKET_SOURCE_MERGE_DRIFT")
         if lot_id is not None and lot_id not in expected["packets"]:
@@ -1068,10 +1140,14 @@ def historical_projection(binding,lot):
                    original_packet_sha256=digest(packet) if packet is not None else None,
                    derived_packet_sha256=None,
                    source_readback_status=binding.get("s1_readback",{}).get("status","NOT_ATTESTED"),
-                   command_receipts=lot_receipts(lot,receipts) if packet is not None else [],
+                   command_receipts=lot_receipts(lot,receipts) if (
+                       lot["id"] in binding.get("capture_lot_ids",[]) and
+                       any(l==lot for l in binding["lots"]["lots"])) else [],
                    missing=list(binding.get("missing_by_lot",{}).get(lot["id"],[])),
                    production_authority=False)
     if packet is None:
+        if {r["kind"] for r in summary["command_receipts"]}!={"BUILD","LINT"}:
+            summary["missing"].append("S1_COMMAND_COVERAGE_INCOMPLETE")
         summary["missing"].append(binding.get("composition_reason","SEALED_PACKET_ABSENT"))
         return None,summary
     data=packet.get("producer_inputs",{}).get("PG-06",{})
@@ -1098,7 +1174,8 @@ def historical_projection(binding,lot):
                 break
         if pg01.get("pg01_decision_ref") not in original.get("currentness_refs",[]):
             summary["missing"].append("PG01_ORIGINAL_REFERENCE_UNRESOLVED")
-    if binding["source"].get("packet_origins",{}).get(lot["id"],{}).get("kind")!="LEGACY_ORIGINAL":
+    if binding["source"].get("packet_origins",{}).get(lot["id"],{}).get("kind") not in (
+            "LEGACY_ORIGINAL","ORIGINAL_ARGUMENTS_PROJECTION"):
         summary["missing"].append("ORIGINAL_C1_C3_INPUTS_UNAVAILABLE")
     if not receipts:
         summary["missing"].append("S1_RECEIPTS_UNAVAILABLE")
@@ -1109,11 +1186,19 @@ def historical_projection(binding,lot):
         # Environment versions must originate from the selected receipts,
         # not from the catalog expected version.
         for tool in data.get("environment_observations",{}).get("observations",[]):
-            versions={r["receipt"]["environment"]["tool_versions"].get(tool["tool_id"],{}).get("reported_version")
-                      for r in receipts if tool["tool_id"] in r["receipt"]["environment"]["tool_versions"]}
-            if versions!={tool["reported_version"]}:
+            requirement=next(r for r in data["toolchain_catalog"]["requirements"] if r["tool_id"]==tool["tool_id"])
+            scoped=[x for x in binding["lots"]["lots"] if x["id"] in requirement["applies_to_solution_ids"]]
+            for solution in scoped:
+                commands={row["command_id"] for row in lot_receipts(solution,receipts)}
+                versions={r["receipt"]["environment"]["tool_versions"][tool["tool_id"]].get("reported_version")
+                          for r in receipts if r["receipt"]["command_id"] in commands
+                          and tool["tool_id"] in r["receipt"]["environment"]["tool_versions"]
+                          and r["receipt"]["environment"]["tool_versions"][tool["tool_id"]].get("exit_code")==0}
+                if versions!={tool["reported_version"]}:
+                    fail("TOOLCHAIN_OBSERVATION_DRIFT")
+            if not scoped:
                 fail("TOOLCHAIN_OBSERVATION_DRIFT")
-    except (ValueError,KeyError,TypeError,AttributeError) as exc:
+    except (ValueError,KeyError,TypeError,AttributeError,StopIteration) as exc:
         summary["missing"].append(str(exc) if str(exc).startswith("F1C_BASELINE_") else "BASELINE_INPUTS_UNRESOLVED")
     # PG01 authority remains unattested, including in compatible offline
     # composition. This diagnostic is never removed from the report.

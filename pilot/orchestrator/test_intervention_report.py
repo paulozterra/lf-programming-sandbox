@@ -262,12 +262,97 @@ class ExerciseConditions(unittest.TestCase):
         own="pilot/orchestrator/evidence_inputs/req-101/SOL-1.json"
         r.commit(BOT,{foreign:"{}",other:"{}",own:'{"a":1}'})
         first=r.conditions()
-        self.assertEqual(first["status"],"GIT_CONDITIONS_BOUND_BASELINE_UNATTESTED",first)
+        self.assertEqual(first["status"],"INVALIDATED_CONDITION_DRIFT",first)
+        self.assertNotIn(own,first["generated_inputs"])
+        self.assertEqual([x["paths"] for x in first["drift"]],[[own]])
         r.commit(PAULO,{foreign:'{"a":2}',other:'{"a":2}',own:'{"a":2}'})
         r.commit(BOT,{own:'{"a":1}'})
         result=r.conditions()
         self.assertEqual(result["status"],"INVALIDATED_CONDITION_DRIFT",result)
-        self.assertEqual([x["paths"] for x in result["drift"]],[[own],[own]])
+        self.assertEqual([x["paths"] for x in result["drift"]],[[own],[own],[own]])
+        (r.root/own).unlink()
+        r.commit(BOT,{})
+        removed=r.conditions()
+        self.assertEqual([x["paths"] for x in removed["drift"]],[[own],[own],[own],[own]])
+
+    def test_first_packet_after_task_successor_keeps_original_lot_seal(self):
+        r=Repo().exercise(pending=True,legacy=True)
+        own="pilot/orchestrator/evidence_inputs/req-101/SOL-1.json"
+        recovery={"schema_version":"LF_LOT_RECOVERY_V1","recoveries":[
+            {"request_id":"req-101","lot_id":"SOL-1","original_task":"t1","successor_task":"t12",
+             "original_run_ids":[1,2,3],"forgiven_run_ids":[],"max_additional_attempts":1,
+             "blocked_pr":104,"blocked_pr_head":"a"*40}]}
+        r.commit(BOT,{"pilot/orchestrator/lot_recovery.json":json.dumps(recovery)})
+        r.commit(BOT,{own:"{}","pilot/orchestrator/evidence_inputs/req-102/SOL-1.json":"{}"})
+        added=r.git("rev-parse","HEAD")
+        (r.root/own).unlink()
+        r.commit(BOT,{})
+        result=r.conditions()
+        self.assertEqual(result["status"],"INVALIDATED_CONDITION_DRIFT")
+        self.assertNotIn(own,result["generated_inputs"])
+        self.assertIn("t12:TASK_NOT_YET_REGISTERED",result["missing"])
+        self.assertEqual([row["commit"] for row in result["drift"] if own in row["paths"]],
+                         [added,r.git("rev-parse","HEAD")])
+
+    def test_packet_before_verified_replan_uses_new_lot_lifetime(self):
+        from pilot.orchestrator.pg06_baseline import REPO, _seal
+        r=Repo().exercise(pending=True)
+        folder="pilot/runs/req-101/"
+        plan_path=folder+"chain_plan.json"
+        initial=r.git("rev-parse","HEAD")
+        files={path:r.git("show",initial+":"+path) for path in
+               (plan_path,folder+"analysis.json",folder+"lots.json",folder+"state.json",r.template_path)}
+        # Build two actual synthetic Train merges around an owner-approved
+        # retirement. No Worker run, proposal, or external write is involved.
+        intake=r.git("rev-parse",initial+"^")
+        r.git("reset","--hard",intake)
+        responses={}
+        def merged(number,branch,when):
+            r.merge(number)
+            sha=r.git("rev-parse","HEAD")
+            parents=r.git("show","-s","--format=%P",sha).split()
+            responses[f"pulls/{number}"]={"number":number,"merged":True,"merge_commit_sha":sha,
+                "merged_at":when,"base":{"ref":"main","repo":{"full_name":REPO}},
+                "head":{"ref":branch,"sha":parents[1],"repo":{"full_name":REPO}}}
+            responses["commits/"+sha]={"sha":sha,"parents":[{"sha":p} for p in parents],
+                "commit":{"message":f"Merge PR #{number} via sandbox-train"}}
+            return sha
+        branch="lf/generated-t7/"+intake[:12]+"-req-101"
+        r.git("checkout","-qb",branch)
+        r.commit(BOT,files)
+        merged(111,branch,"2026-01-01T01:00:00Z")
+        r.git("checkout","-qb","retire")
+        (r.root/plan_path).unlink()
+        r.commit(BOT,{})
+        merged(112,"lf/retire/req-101","2026-01-01T02:00:00Z")
+        own="pilot/orchestrator/evidence_inputs/req-101/SOL-1.json"
+        r.commit(BOT,{own:"{}"})
+        introduced=r.git("rev-parse","HEAD")
+        branch="lf/generated-t7/"+introduced[:12]+"-req-101"
+        r.git("checkout","-qb",branch)
+        r.commit(BOT,{plan_path:files[plan_path]})
+        seal=merged(113,branch,"2026-01-01T03:00:00Z")
+        responses["issues/112/events?per_page=100&page=1"]=[{"id":1,"event":"labeled",
+            "actor":{"login":"paulozterra"},"label":{"name":"ready-to-merge"},
+            "created_at":"2026-01-01T01:55:00Z"}]
+        def api(path):
+            if path in responses:return responses[path]
+            if path.startswith("actions/workflows/") and "/runs?created=" in path:
+                return {"total_count":0,"workflow_runs":[]}
+            if path.startswith("pulls?state=all&sort=created&direction=desc"):
+                return []
+            raise KeyError(path)
+        self.assertEqual(_seal(r.root,"req-101",seal,api)[0],seal)
+        governed=r.conditions(api)
+        self.assertEqual(governed["generated_inputs"][own]["commit"],introduced)
+        self.assertFalse(any(own in row["paths"] for row in governed["drift"]))
+        unresolved=r.conditions(lambda path: [] if path.startswith("issues/112/events?") else api(path))
+        self.assertNotIn(own,unresolved["generated_inputs"])
+        self.assertIn("F1C_PLAN_RETIREMENT_PROVENANCE_UNRESOLVED",unresolved["missing"])
+        self.assertTrue(any(own in row["paths"] for row in unresolved["drift"]))
+        (r.root/own).unlink()
+        r.commit(BOT,{})
+        self.assertTrue(any(own in row["paths"] for row in r.conditions(api)["drift"]))
 
     def test_legacy_owned_template_drift_and_pending_successor(self):
         r=Repo().exercise(pending=True,legacy=True)
