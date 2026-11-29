@@ -830,6 +830,51 @@ class InterventionReport(unittest.TestCase):
         self.assertEqual(row["attempt_evidence"], "PROOF_OBSERVED_NOT_EFFECTIVE_BUDGET")
         self.assertEqual(row["proposal_hash_corroboration"], "FORMAT_RECEIPT_MATCH")
         self.assertEqual(row["public_result"], "PASS")
+        # A valid upload window alone is insufficient: the producer must
+        # precede it, with timestamps from this exact attempt.
+        def assert_unknown(reason):
+            rejected = result()
+            self.assertIsNone(rejected["incremental_api_usd"], rejected)
+            self.assertEqual(rejected["missing"], reason, rejected)
+        def stamp(minute):
+            return f"2026-01-01T02:{minute:02d}:00Z"
+        def move(step_row, minute):
+            step_row.update(started_at=stamp(minute), completed_at=stamp(minute))
+        move(worker, 15)
+        assert_unknown("ARTIFACT_PRODUCER_UPLOAD_ORDER_UNRESOLVED")
+        move(worker, 9)
+        # Proof still succeeds, but the cost bundle is uploaded too early.
+        bundle_step = job["steps"][-1]
+        move(bundle_step, 8)
+        names[2] = ("native-visible-feedback-and-cost", 8)
+        assert_unknown("ARTIFACT_PRODUCER_UPLOAD_ORDER_UNRESOLVED")
+        move(bundle_step, 12)
+        names[2] = ("native-visible-feedback-and-cost", 12)
+        format_step = job["steps"][1]
+        move(format_step, 6)
+        assert_unknown("ARTIFACT_PRODUCER_UPLOAD_ORDER_UNRESOLVED")
+        move(format_step, 4)
+        for field in ("started_at", "completed_at"):
+            value = worker.pop(field)
+            assert_unknown("ARTIFACT_PRODUCER_TIME_UNRESOLVED")
+            worker[field] = value
+        value = format_step.pop("completed_at")
+        assert_unknown("ARTIFACT_PRODUCER_TIME_UNRESOLVED")
+        format_step["completed_at"] = value
+        source = job["steps"][0]
+        value = source.pop("completed_at")
+        assert_unknown("ARTIFACT_SOURCE_TIME_UNRESOLVED")
+        source["completed_at"] = value
+        move(source, 10)
+        assert_unknown("ARTIFACT_PRODUCER_UPLOAD_ORDER_UNRESOLVED")
+        move(source, 3)
+        # Platform timestamps may be equal to the second.
+        move(worker, 10)
+        self.assertEqual(result()["incremental_api_usd"], 0)
+        move(worker, 9)
+        value = bundle_step.pop("started_at")
+        assert_unknown("ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
+        bundle_step["started_at"] = value
         # Authentic FAIL is also zero incremental API usage, not a success.
         run["conclusion"] = job["conclusion"] = worker["conclusion"] = "failure"
         status["status"] = "FAIL"
@@ -883,6 +928,20 @@ class InterventionReport(unittest.TestCase):
         marker["attempt"] = 2
         blobs[4] = archive({"no-attempt.json": marker})
         self.assertEqual(result()["attempt_evidence"], "UNATTESTED")
+        # Format failure produces NO_ATTEMPT without executing Worker.
+        marker["attempt"] = 1
+        blobs[4] = archive({"no-attempt.json": marker})
+        format_step["conclusion"] = "failure"
+        assert_unknown("FORMAT_NO_ATTEMPT_WORKER_INCOMPATIBLE")
+        job["steps"].remove(worker)
+        row = result()
+        self.assertEqual(row["attempt_evidence"], "NO_ATTEMPT_MARKER", row)
+        self.assertIsNone(row["incremental_api_usd"])
+        move(format_step, 13)
+        assert_unknown("ARTIFACT_PRODUCER_UPLOAD_ORDER_UNRESOLVED")
+        move(format_step, 4)
+        format_step.pop("started_at")
+        assert_unknown("ARTIFACT_PRODUCER_TIME_UNRESOLVED")
 
     def test_terminal_failed_partial_and_cancelled_use_effective_authority(self):
         from unittest.mock import patch
@@ -935,6 +994,9 @@ class InterventionReport(unittest.TestCase):
         r.git("checkout", "-qb", "other-t7", base)
         r.commit(BOT, {"pilot/runs/req-202/lots.json": "{}"})
         other = r.git("rev-parse", "HEAD")
+        # A generic branch originally belonging to B acquires A input later.
+        r.commit(BOT, {"pilot/runs/req-101/lots.json": "{}"})
+        late = r.git("rev-parse", "HEAD")
         r.git("checkout", "-q", "main")
         mod = load(r.root)
         def pr(number, head, branch):
@@ -943,23 +1005,48 @@ class InterventionReport(unittest.TestCase):
                     "head": {"ref": branch, "sha": head, "repo": {"full_name": REPO}}}
         prefix = "lf/generated-t7/" + base[:12]
         prs = [pr(5, own, prefix), pr(6, own, prefix + "-req-101"),
-               pr(7, other, prefix), pr(8, other, prefix + "-req-101")]
-        prs += [{"id": n, "created_at": "2026-01-03T00:00:00Z"} for n in range(100, 196)]
+               pr(7, other, prefix), pr(8, other, prefix + "-req-101"),
+               pr(9, late, prefix), pr(10, late, prefix)]
+        prs += [{"id": n, "created_at": "2026-01-03T00:00:00Z"} for n in range(100, 194)]
         nodes, trees = {}, {}
-        for sha in (own, other):
+        for sha in (own, other, late):
             tree = r.git("show", "-s", "--format=%T", sha)
-            nodes["git/commits/" + sha] = {"sha": sha, "tree": {"sha": tree}, "parents": [{"sha": base}]}
+            nodes["git/commits/" + sha] = {"sha": sha, "tree": {"sha": tree},
+                                           "parents": [{"sha": other if sha == late else base}]}
             rows = []
             for line in r.git("ls-tree", "-r", sha).splitlines():
                 meta, path = line.split("\t")
                 mode, kind, blob = meta.split()
                 rows.append({"path": path, "mode": mode, "type": kind, "sha": blob})
             trees["git/trees/" + tree + "?recursive=1"] = {"sha": tree, "truncated": False, "tree": rows}
+        actor = {"id": 123, "login": "owner", "type": "User"}
+        before = "2026-01-01T02:00:00Z"
+        later = "2026-01-01T03:00:00Z"
+        after = "2026-01-03T00:00:00Z"
+        def platform_event(identifier, number, head, when):
+            current = prs[number - 5]
+            snapshot = dict(current, head=dict(current["head"], sha=head))
+            return {"id": str(identifier), "type": "PullRequestEvent", "created_at": when,
+                    "actor": actor, "payload": {"number": number, "action": "ready_for_review",
+                                                "pull_request": snapshot}}
+        platform = [platform_event(205, 5, own, before), platform_event(206, 6, own, before),
+                    platform_event(207, 7, other, before), platform_event(208, 8, other, before),
+                    platform_event(209, 9, other, before), platform_event(309, 9, late, after),
+                    platform_event(210, 10, other, before), platform_event(310, 10, late, later)]
         def api(path):
             if path.startswith("pulls?"):
                 if path.endswith("page=1"):
                     return prs
                 raise OSError("later page unavailable")
+            if path.startswith("events?"):
+                return platform
+            if path.startswith("issues/") and "/events?" in path:
+                number = int(path.split("/")[1])
+                events = [{"id": 1000 + number, "event": "ready_for_review",
+                           "created_at": before, "actor": actor}]
+                if number == 10:
+                    events.append(dict(events[0], id=2000 + number, created_at=later))
+                return events
             if path in nodes:
                 return nodes[path]
             if path in trees:
@@ -968,10 +1055,65 @@ class InterventionReport(unittest.TestCase):
         found, missing = mod.prs_in_scope("req-101", {"tasks": [], "commits": [],
             "intake_merge_sha": base}, base, api, datetime(2026, 1, 1, tzinfo=timezone.utc),
             datetime(2026, 1, 2, tzinfo=timezone.utc))
-        self.assertEqual([row["number"] for row in found], [5, 6])
+        rows = {row["number"]: row for row in found}
+        self.assertEqual([row["number"] for row in found
+                          if row["ownership_status"] == "HISTORICAL_SNAPSHOT_VERIFIED"], [5, 6, 10])
         self.assertIn("PR_INVENTORY_PARTIAL", missing)
-        self.assertIn("T7_PR_OWNERSHIP_UNRESOLVED:8", missing)
+        self.assertIn("PR_TEMPORAL_OWNERSHIP_UNATTESTED:8", missing)
+        self.assertEqual(rows[9]["head"], late)
+        self.assertEqual(rows[9]["ownership_status"], "UNATTESTED")
+        self.assertEqual(rows[9]["ownership_snapshots"][0]["head"], other)
         self.assertNotIn(own, r.git("rev-list", "--first-parent", base).splitlines())
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        end = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        observations = {e["event_id"]: e for e in mod.label_events(found, api=api, start=start, end=end)}
+        for number in (5, 6):
+            self.assertEqual(observations[1000 + number]["verdict"], "INTERVENTION")
+            self.assertEqual(observations[1000 + number]["ownership_snapshot"]["head"], own)
+        for number in (7, 8, 9, 10):
+            self.assertEqual(observations[1000 + number]["attribution"], "UNATTRIBUTED")
+            self.assertEqual(observations[1000 + number]["code"], "PR_EVENT_TEMPORAL_OWNERSHIP_UNATTESTED")
+        self.assertEqual(observations[2010]["verdict"], "INTERVENTION")
+        self.assertEqual(observations[2010]["ownership_snapshot"]["head"], late)
+        # Missing feed cannot make the current head historical evidence.
+        def unavailable(path):
+            if path.startswith("events?"):
+                raise OSError("unavailable")
+            return api(path)
+        uncertain, missing = mod.prs_in_scope("req-101", {"tasks": [], "commits": [],
+            "intake_merge_sha": base}, base, unavailable, start, end)
+        self.assertIn("PR_EVENT_SNAPSHOT_INVENTORY_UNAVAILABLE", missing)
+        self.assertTrue(all(row["ownership_status"] == "UNATTESTED" for row in uncertain))
+        self.assertTrue(all(event["verdict"] == "UNKNOWN" for event in
+                            mod.label_events(uncertain, api=api, start=start, end=end)))
+        # A historical CI run carries its own exact association. It must not
+        # inherit the later ownership of the PR (even on the same branch).
+        repo = {"full_name": REPO, "id": 1}
+        def ci(number, head):
+            branch = rows[number]["branch"]
+            return {"id": 400 + number, "run_attempt": 1, "display_title": "ci",
+                    "head_sha": head, "head_branch": branch, "repository": repo,
+                    "head_repository": repo, "path": ".github/workflows/ci.yml",
+                    "event": "pull_request", "created_at": before, "run_started_at": before,
+                    "actor": actor, "triggering_actor": actor, "status": "completed", "conclusion": "success",
+                    "pull_requests": [{"id": number, "number": number,
+                                       "head": {"ref": branch, "sha": head, "repo": {"id": 1}},
+                                       "base": {"ref": "main", "repo": {"id": 1}}}]}
+        runs = [ci(5, own), ci(9, other)]
+        def run_api(path):
+            if path.startswith("actions/workflows/"):
+                values = runs if "ci.yml" in path else []
+                return {"total_count": len(values), "workflow_runs": values}
+            if "/jobs?" in path:
+                return {"total_count": 0, "jobs": []}
+            if path.startswith("actions/runs/"):
+                return next(row for row in runs if row["id"] == int(path.split("/")[2]))
+            return api(path)
+        observed, missing = mod.actions_history("req-101", {"tasks": [], "commits": []},
+            found, {}, run_api, None, start, end)
+        self.assertEqual([row["attribution"] for row in observed], ["REQUEST_LINKED", "UNATTRIBUTED"])
+        self.assertEqual(observed[0]["ownership_snapshot"]["head"], own)
+        self.assertIn("RUN_ATTRIBUTION_UNRESOLVED:409:1", missing)
 
     def test_global_t7_rerun_and_unbound_t40_never_become_request_interventions(self):
         from datetime import datetime, timezone
@@ -1028,6 +1170,12 @@ class InterventionReport(unittest.TestCase):
         r.commit(PAULO, {r.template_path: "{}", own_input: "{}", foreign_path: "unrelated",
                          "pilot/orchestrator/evidence_inputs/req-102/SOL-1.json": "{}"})
         path = r.lots["lots"][0]["write_paths"][0]
+        # Exact mixed-commit counterexample: own input + foreign task and
+        # legacy input + shared functional path in the SAME commit.
+        foreign_task = "pilot/worker_v08/native_tasks/foreign.json"
+        r.commit(PAULO, {own_input: "{\"mixed\":true}", foreign_task: "{}",
+                         foreign_path: "mixed foreign", path: "mixed functional change"})
+        mixed = r.git("rev-parse", "HEAD")
         r.commit(PAULO, {path: "standalone shared change"})
         shared = r.git("rev-parse", "HEAD")
         mod = load(r.root)
@@ -1043,6 +1191,12 @@ class InterventionReport(unittest.TestCase):
         self.assertEqual([row["verdict"] for row in matches], ["OBSERVED_SHARED"])
         self.assertNotIn(shared, rows["commits"])
         self.assertEqual(matches[0]["actor_kind"], "GIT_AUTHOR_METADATA")
+        mixed_rows = {row["path"]: row for row in rows["rows"] if row["commit"] == mixed}
+        self.assertEqual(set(mixed_rows), {own_input, path})
+        self.assertEqual(mixed_rows[own_input]["verdict"], "INTERVENTION")
+        self.assertEqual(mixed_rows[path]["verdict"], "OBSERVED_SHARED")
+        self.assertIn(mixed, rows["commits"])
+        self.assertIn("SHARED_FUNCTIONAL_ATTRIBUTION_UNRESOLVED:" + mixed, rows["missing"])
 
     def test_administrative_close_and_unknown_timing_are_separate(self):
         from datetime import datetime, timezone

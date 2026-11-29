@@ -230,8 +230,8 @@ def collect(p: str, rev: str, extra_tasks=(), *, freeze=None) -> dict:
             except _READ_ERRORS:
                 missing.append("SCOPED_DELTA_UNRESOLVED:" + sha + ":" + path)
         explicit = any(owns(path) for path in files) or bool(deltas)
-        foreign = any(path.startswith("pilot/runs/") and not
-                      path.startswith(f"pilot/runs/{p}/") for path in files)
+        foreign = any(path.startswith(foreign_namespaces) and not owns(path)
+                      for path in files)
         shared = set(files) & functional
         if explicit:
             scoped_commits.append(sha)
@@ -405,12 +405,82 @@ def _generated_t7_owner(p, pr, rev, intake, api):
     return True
 
 
+def _snapshot_owner(p, row, head, api):
+    """Check the tree of an independently time-bound platform snapshot."""
+    if not isinstance(head, str) or not _SHA40.fullmatch(head):
+        return False
+    if row["branch"].startswith("lf/generated-t7/"):
+        return _generated_t7_owner(p, {"head": {"ref": row["branch"], "sha": head}},
+                                   row["ownership_cutoff"], row["intake_merge_sha"], api)
+    return head in row.get("scoped_heads", [])
+
+
+def _pr_event_snapshots(api, start, end):
+    """Bounded public platform snapshots, never infer a push date from Git.
+    GitHub repository Events uses decimal string IDs, unlike issue Events.
+    The feed is retention-limited: no matching snapshot is not proof of absence.
+    """
+    from pilot.orchestrator.request_lifecycle import _paged, _stamp
+    def numeric_ids(path):
+        batch = api(path)
+        if not isinstance(batch, list):
+            raise ValueError("PR_EVENT_SNAPSHOT_INVENTORY_UNRESOLVED")
+        rows = []
+        for item in batch:
+            identifier = item.get("id")
+            if isinstance(identifier, str) and re.fullmatch(r"[1-9][0-9]*", identifier):
+                identifier = int(identifier)
+            if type(identifier) is not int or identifier <= 0:
+                raise ValueError("PR_EVENT_SNAPSHOT_ID_UNRESOLVED")
+            rows.append(dict(item, id=identifier))
+        return rows
+    return [item for item in _paged(numeric_ids, "events")
+            if item.get("type") == "PullRequestEvent"
+            and start <= _stamp(item["created_at"]) <= end]
+
+
+def _owned_pr_snapshots(p, row, events, api):
+    from pilot.orchestrator.pg06_baseline import REPO
+    from pilot.orchestrator.request_lifecycle import _stamp
+    result = []
+    for event in events:
+        payload = event.get("payload") or {}
+        if payload.get("number") != row["number"]:
+            continue
+        pr = payload.get("pull_request") or {}
+        head, base = pr.get("head") or {}, pr.get("base") or {}
+        if (pr.get("number") != row["number"] or pr.get("id") != row["pr_id"]
+                or pr.get("created_at") != row["created_at"]
+                or _stamp(event["created_at"]) < _stamp(row["created_at"])
+                or (head.get("repo") or {}).get("full_name") != REPO
+                or (base.get("repo") or {}).get("full_name") != REPO
+                or head.get("ref") != row["branch"] or base.get("ref") != "main"):
+            continue
+        # Retain negative and unresolved snapshots for ambiguity detection;
+        # filtering them first could make an ambiguous event appear unique.
+        try:
+            owned = _snapshot_owner(p, row, head.get("sha"), api)
+        except _READ_ERRORS:
+            owned = None
+        actor = event.get("actor") or {}
+        if type(actor.get("id")) is not int or not isinstance(actor.get("login"), str):
+            continue
+        result.append({"platform_event_id": event["id"], "source_ref": "events",
+                       "created_at": event["created_at"], "action": payload.get("action"),
+                       "actor_id": actor["id"], "actor_login": actor["login"],
+                       "label": (payload.get("label") or {}).get("name"),
+                       "head": head.get("sha"), "owned": owned})
+    return result
+
+
 def prs_in_scope(p, data, rev, api, start, end):
     """Complete bounded PR inventory, including failed and unmerged attempts."""
     from pilot.orchestrator.request_lifecycle import _paged, _stamp
     from pilot.orchestrator.pg06_baseline import REPO
     found, missing, partial = [], [], {}
     commits = set(data["commits"]) | set(data.get("scoped_pr_heads", []))
+    platform_events = None
+    history = None
     # Preserve successfully read rows even if a later page is inaccessible.
     def observe(path):
         batch = api(path)
@@ -437,20 +507,50 @@ def prs_in_scope(p, data, rev, api, start, end):
             direct = (branch == "lf/request/" + p or
                       re.fullmatch(r"lf/(?:chain-complete|chain-blocked|chain-terminal|evidence)/"
                                    + re.escape(p) + r"-[0-9a-f]{12}", branch) is not None)
-            if branch.startswith("lf/generated-t7/"):
-                try:
-                    direct = _generated_t7_owner(p, pr, rev, data.get("intake_merge_sha"), api)
-                except _READ_ERRORS:
+            generated = branch.startswith("lf/generated-t7/")
+            if generated:
+                match = re.fullmatch(r"lf/generated-t7/([0-9a-f]{12})(?:-(req-[1-9][0-9]*))?", branch)
+                if match is None or (match[2] is not None and match[2] != p):
+                    continue
+                if history is None:
+                    history = git("rev-list", "--first-parent", rev).splitlines()
+                intake = data.get("intake_merge_sha")
+                bases = [sha for sha in history if sha.startswith(match[1])]
+                if len(bases) != 1 or intake not in history:
                     missing.append("T7_PR_OWNERSHIP_UNRESOLVED:" + str(pr["number"]))
                     continue
-                if not direct:
+                if history.index(bases[0]) > history.index(intake):
                     continue
             bound_task = _branch_task(branch, data["tasks"])
-            if not direct and bound_task is None and head["sha"] not in commits:
+            if not generated and not direct and bound_task is None and head["sha"] not in commits:
                 continue
-            found.append({"number": pr["number"], "head": head["sha"], "branch": branch,
-                          "task": bound_task, "created_at": pr["created_at"],
-                          "source_ref": f"pulls/{pr['number']}"})
+            row = {"number": pr["number"], "head": head["sha"], "branch": branch,
+                   "task": bound_task, "created_at": pr["created_at"],
+                   "source_ref": f"pulls/{pr['number']}"}
+            # T7 ownership, and fallback ownership by scoped commit, can change
+            # after an event. The listing head is diagnostic metadata only.
+            if generated or (not direct and bound_task is None):
+                row.update(temporal_ownership=True, pr_id=pr["id"],
+                           request_id=p, ownership_cutoff=rev,
+                           intake_merge_sha=data.get("intake_merge_sha"),
+                           ownership_snapshots=[], ownership_status="UNATTESTED")
+                if not generated:
+                    row["scoped_heads"] = sorted(commits)
+                if platform_events is None:
+                    try:
+                        platform_events = _pr_event_snapshots(api, start, end)
+                    except _READ_ERRORS:
+                        platform_events = []
+                        missing.append("PR_EVENT_SNAPSHOT_INVENTORY_UNAVAILABLE")
+                try:
+                    row["ownership_snapshots"] = _owned_pr_snapshots(p, row, platform_events, api)
+                except _READ_ERRORS:
+                    missing.append("PR_EVENT_SNAPSHOT_UNRESOLVED:" + str(pr["number"]))
+                if any(snapshot["owned"] is True for snapshot in row["ownership_snapshots"]):
+                    row["ownership_status"] = "HISTORICAL_SNAPSHOT_VERIFIED"
+                else:
+                    missing.append("PR_TEMPORAL_OWNERSHIP_UNATTESTED:" + str(pr["number"]))
+            found.append(row)
         except _READ_ERRORS:
             missing.append("PR_INVENTORY_ROW_UNRESOLVED")
     return found, sorted(set(missing))
@@ -462,6 +562,7 @@ def label_events(prs, *, api, start, end, request_issue=None):
     """
     from pilot.orchestrator.request_lifecycle import _paged, _stamp
     out = []
+    pr_by_number = {row["number"]: row for row in prs}
     targets = [(row["number"], "pr") for row in prs]
     if request_issue is not None:
         targets.append((request_issue, "issue"))
@@ -490,12 +591,29 @@ def label_events(prs, *, api, start, end, request_issue=None):
                 code = ("MANUAL_LABEL" if action == "labeled" else
                         "MANUAL_READY" if action == "ready_for_review" else
                         "MANUAL_STATE_EVENT")
+                ownership = {}
+                row = pr_by_number.get(number, {}) if kind == "pr" else {}
+                if row.get("temporal_ownership"):
+                    def same_event(snapshot, event):
+                        return (snapshot["created_at"] == event.get("created_at")
+                                and snapshot["action"] == event.get("event")
+                                and snapshot["actor_id"] == (event.get("actor") or {}).get("id")
+                                and snapshot["actor_login"] == (event.get("actor") or {}).get("login")
+                                and snapshot["label"] == (event.get("label") or {}).get("name"))
+                    matched = [snapshot for snapshot in row["ownership_snapshots"] if same_event(snapshot, e)]
+                    if (len(matched) == 1 and matched[0]["owned"] is True
+                            and sum(same_event(matched[0], event) for event in events) == 1):
+                        ownership = {"attribution": "REQUEST_LINKED", "ownership_snapshot": matched[0]}
+                    else:
+                        ownership = {"attribution": "UNATTRIBUTED"}
                 out.append({kind: number, "event_id": e["id"], "event": action,
                             "label": label, "actor": login, "actor_kind": "PLATFORM_BOT" if bot else "PLATFORM_USER",
                             "human_verified": False, "created_at": e["created_at"],
-                            "verdict": "AUTOMATIC" if bot else "INTERVENTION",
+                            "verdict": ("UNKNOWN" if ownership.get("attribution") == "UNATTRIBUTED"
+                                        else "AUTOMATIC" if bot else "INTERVENTION"),
                             "category": "GOVERNANCE" if governance else "OPERATIVE",
-                            "code": "" if bot else code,
+                            "code": ("PR_EVENT_TEMPORAL_OWNERSHIP_UNATTESTED" if ownership.get("attribution") == "UNATTRIBUTED"
+                                     else "" if bot else code), **ownership,
                             "source_ref": f"issues/events/{e['id']}"})
             except _READ_ERRORS:
                 out.append({kind: number, "event_id": e.get("id"), "verdict": "UNKNOWN",
@@ -726,10 +844,45 @@ def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
     inventory = []
     used_ids = set()
     native_job = None
+    source_name = "Independently attest source workflow and exact proposal-only commit"
+    worker_name = "Execute original run_verified_worker using native proposal (single attempt)"
+    format_name = "Prevalidate native proposal format before examiner material"
     upload_steps = {"native-attempt-proof": "Upload CI-generated attempt proof for future run admission",
                     "native-no-attempt": "Upload CI-generated signed NO_ATTEMPT marker for forgivable pre-attempt refusal",
                     "native-visible-feedback-and-cost": "Upload cost and visible-only feedback",
                     "native-format-preflight": "Upload public native format preflight evidence"}
+
+    def step_window(step, reason):
+        try:
+            started, completed = _stamp(step["started_at"]), _stamp(step["completed_at"])
+            if not _stamp(native_job["started_at"]) <= started <= completed <= _stamp(native_job["completed_at"]):
+                raise ValueError(reason)
+            return started, completed
+        except _READ_ERRORS:
+            raise ValueError(reason)
+
+    def producer_before_upload(name, upload):
+        producer_name = format_name if name == "native-format-preflight" else worker_name
+        if name == "native-no-attempt":
+            formats = [step for step in native_job.get("steps", []) if step.get("name") == format_name]
+            if len(formats) > 1:
+                raise ValueError("FORMAT_STEP_AMBIGUOUS")
+            if formats and formats[0].get("conclusion") == "failure":
+                # A format refusal happens before the functional Worker.
+                workers = [step for step in native_job.get("steps", []) if step.get("name") == worker_name]
+                if len(workers) > 1 or (workers and workers[0].get("conclusion") != "skipped"):
+                    raise ValueError("FORMAT_NO_ATTEMPT_WORKER_INCOMPATIBLE")
+                producer_name = format_name
+        source = _step(native_job, source_name)
+        producer = _step(native_job, producer_name)
+        if (source.get("conclusion") != "success"
+                or producer.get("conclusion") not in ("success", "failure")):
+            raise ValueError("ARTIFACT_PRODUCER_NOT_EXECUTED")
+        _, source_end = step_window(source, "ARTIFACT_SOURCE_TIME_UNRESOLVED")
+        producer_start, producer_end = step_window(producer, "ARTIFACT_PRODUCER_TIME_UNRESOLVED")
+        upload_start, _ = step_window(upload, "ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
+        if not source_end <= producer_start <= producer_end <= upload_start:
+            raise ValueError("ARTIFACT_PRODUCER_UPLOAD_ORDER_UNRESOLVED")
 
     def read(name, expected):
         matches = [a for a in inventory if a.get("name") == name]
@@ -742,11 +895,14 @@ def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
             raise ValueError("DUPLICATE_ARTIFACT_ID")
         used_ids.add(a.get("id"))
         step = _step(native_job, upload_steps[name])
-        stamp = _stamp(a["created_at"])
-        if (step.get("conclusion") != "success" or not
-                _stamp(native_job["started_at"]) <= _stamp(step["started_at"]) <= stamp <=
-                _stamp(step["completed_at"]) <= _stamp(native_job["completed_at"])):
+        try:
+            stamp = _stamp(a["created_at"])
+        except _READ_ERRORS:
+            raise ValueError("ARTIFACT_PUBLICATION_TIME_UNRESOLVED")
+        upload_start, upload_end = step_window(step, "ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
+        if step.get("conclusion") != "success" or not upload_start <= stamp <= upload_end:
             raise ValueError("ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
+        producer_before_upload(name, step)
         binding = a["workflow_run"]
         if a.get("expired") is True:
             raise ValueError("ARTIFACT_EXPIRED")
@@ -785,7 +941,7 @@ def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
                 or native_job.get("status") != "completed"
                 or not _stamp(run["run_started_at"]) <= _stamp(native_job["started_at"]) <=
                        _stamp(native_job["completed_at"]) <= end
-                or _step(native_job, "Independently attest source workflow and exact proposal-only commit").get("conclusion") != "success"):
+                or _step(native_job, source_name).get("conclusion") != "success"):
             raise ValueError("NATIVE_JOB_PROVENANCE_UNRESOLVED")
         inventory = _paged(api, f"actions/runs/{run['id']}/artifacts", "artifacts")
         proof = read("native-attempt-proof", {"attempt-proof.json": 4096})
@@ -825,7 +981,7 @@ def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
         canonical = canonical_json_bytes(feedback)
         parse_feedback(canonical, row["attempt"])
         proposal_commit = (run.get("display_title") or "").rsplit("-", 1)[-1]
-        worker_step = _step(native_job, "Execute original run_verified_worker using native proposal (single attempt)")
+        worker_step = _step(native_job, worker_name)
         expected_status = "PASS" if run["conclusion"] == "success" else "FAIL"
         if (not _SHA40.fullmatch(proposal_commit)
                 or not _recognized_run(run, task, sha=proposal_commit, allow_legacy_manual=False)
@@ -854,7 +1010,7 @@ def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
                 or type(cost["total_usd"]) is not int or type(cost["api_calls"]) is not int):
             raise ValueError("NATIVE_COST_UNRESOLVED")
         format_steps = [x for x in native_job.get("steps", [])
-                        if x.get("name") == "Prevalidate native proposal format before examiner material"]
+                        if x.get("name") == format_name]
         if len(format_steps) > 1:
             raise ValueError("FORMAT_STEP_AMBIGUOUS")
         proposal_corroboration = "TRUSTED_WORKER_STATUS_ONLY"
@@ -865,6 +1021,12 @@ def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
             receipt = read("native-format-preflight", {"format-result.json": 32000})
             if receipt is None:
                 raise ValueError("FORMAT_RECEIPT_MISSING")
+            # The workflow uploads the preflight receipt before running the Worker.
+            _, format_upload_end = step_window(_step(native_job, upload_steps["native-format-preflight"]),
+                                               "ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
+            worker_start, _ = step_window(worker_step, "ARTIFACT_PRODUCER_TIME_UNRESOLVED")
+            if format_upload_end > worker_start:
+                raise ValueError("FORMAT_WORKER_ORDER_UNRESOLVED")
             fmt = receipt["format-result.json"]
             if (fmt.get("schema_version") != "LF_NATIVE_FORMAT_RESULT_V2"
                     or fmt.get("status") not in ("PASS", "SKIPPED")
@@ -939,8 +1101,11 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
     from native_run_history import _recognized_run
     rows, missing = [], []
     numbers = {row["number"] for row in prs}
-    branches = {row["branch"] for row in prs}
-    heads = {row["head"] for row in prs}
+    stable_prs = [row for row in prs if not row.get("temporal_ownership")]
+    stable_numbers = {row["number"] for row in stable_prs}
+    stable_branches = {row["branch"] for row in stable_prs}
+    stable_heads = {row["head"] for row in stable_prs}
+    temporal_prs = {row["number"]: row for row in prs if row.get("temporal_ownership")}
     seals = {row["task_id"]: dict(row, request_id=p, history_end_sha=freeze.get("exercise_end_sha"))
              for row in freeze.get("task_seals", [])}
     historical_tasks = {row["task_id"] for row in freeze.get("historical_tasks", [])} | set(seals)
@@ -956,9 +1121,13 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
             try:
                 title = run.get("display_title", "")
                 task = None
-                associated = any(pr.get("number") in numbers for pr in run.get("pull_requests", []))
-                branch = (run.get("event") == "pull_request" and run.get("head_branch") in branches
-                          and run.get("head_sha") in heads)
+                associated = any(pr.get("number") in stable_numbers for pr in run.get("pull_requests", []))
+                branch = (run.get("event") == "pull_request" and run.get("head_branch") in stable_branches
+                          and run.get("head_sha") in stable_heads)
+                temporal_candidate = any(pr.get("number") in temporal_prs
+                                         for pr in run.get("pull_requests", []))
+                temporal_candidate = temporal_candidate or (run.get("event") == "pull_request"
+                    and any(run.get("head_branch") == row["branch"] for row in temporal_prs.values()))
                 linked = associated or branch
                 if workflow == "worker-native.yml":
                     matches = [t for t in data["tasks"] if _recognized_run(dict(run, run_attempt=1), t)]
@@ -974,10 +1143,10 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
                     # validated dispatch, is distinct from a sweep.
                     linked = (run.get("event") == "push" and
                               run.get("head_sha") == freeze.get("intake_merge_sha"))
-                elif workflow == "exam-rehearsal.yml" and not linked and run.get("event") == "workflow_dispatch":
+                elif workflow == "exam-rehearsal.yml" and not linked and not temporal_candidate and run.get("event") == "workflow_dispatch":
                     missing.append("T40_EXPLICIT_TASK_DISPATCH_UNATTRIBUTABLE")
                     continue
-                elif not linked:
+                elif not linked and not temporal_candidate:
                     if workflow != "sandbox-train.yml" or not any(title == f"sandbox-train PR #{n}" for n in numbers):
                         continue
                     # Title-only Train dispatches are observations, not proof.
@@ -1005,6 +1174,32 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
                     login, bot = _platform_actor(attempt["triggering_actor"] if n > 1 else attempt["actor"])
                     jobs = []
                     candidate = linked
+                    temporal_source = None
+                    if temporal_candidate and attempt["event"] == "pull_request":
+                        try:
+                            # The original run and exact attempt bind the PR
+                            # snapshot, not a later listing of the same PR.
+                            for association in attempt.get("pull_requests", []):
+                                row = temporal_prs.get(association.get("number"))
+                                head, base = association.get("head") or {}, association.get("base") or {}
+                                repo_id = attempt["repository"]["id"]
+                                if (row is None or association not in run.get("pull_requests", [])
+                                        or association.get("id") != row["pr_id"]
+                                        or (head.get("repo") or {}).get("id") != repo_id
+                                        or (base.get("repo") or {}).get("id") != repo_id
+                                        or head.get("sha") != attempt["head_sha"]
+                                        or head.get("ref") != row["branch"] or base.get("ref") != "main"
+                                        or attempt.get("head_branch") != row["branch"]
+                                        or not start <= _stamp(attempt["created_at"]) <= when
+                                        or _stamp(row["created_at"]) > _stamp(attempt["created_at"])):
+                                    continue
+                                if _snapshot_owner(p, row, head["sha"], api):
+                                    candidate = True
+                                    temporal_source = {"pr": row["number"], "head": head["sha"],
+                                                       "created_at": attempt["created_at"]}
+                                    break
+                        except _READ_ERRORS:
+                            missing.append("RUN_PR_SNAPSHOT_UNRESOLVED:" + str(run["id"]))
                     # Do not query or assign entire global sweeps to a request.
                     if candidate or task is not None or (workflow == "t7-request.yml"
                             and attempt["event"] == "workflow_dispatch" and title == "T7 " + p):
@@ -1024,6 +1219,8 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
                              "started_at": attempt["run_started_at"], "status": attempt["status"],
                              "conclusion": attempt.get("conclusion"),
                              "source_ref": f"actions/runs/{run['id']}/attempts/{n}"}
+                    if temporal_source is not None:
+                        entry["ownership_snapshot"] = temporal_source
                     if task is not None:
                         # The deterministic task title is only a candidate. An
                         # exact-attempt native job must attest its source and
