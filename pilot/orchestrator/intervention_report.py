@@ -25,7 +25,6 @@ import os
 import re
 import subprocess
 import sys
-import urllib.request
 from urllib.parse import urlencode
 from pathlib import Path
 
@@ -136,7 +135,12 @@ def scope_paths(p: str, tasks: list[str], rev: str = "HEAD") -> list[str]:
              "pilot/registry/implemented.json"] + write_paths(p, tasks, rev)
     for t in tasks:
         paths += [f"pilot/worker_v08/native_tasks/{t}.json", f"pilot/holdouts/{t}.oracle.json.age",
-                  f".lf/worker-context/{t}/"]
+                  f".lf/worker-context/{t}/", f"pilot/holdouts/{t}.reference.json.age",
+                  f"pilot/native_proposals/{t}.json", f"pilot/worker_v08/route_migrations/{t}.json",
+                  *(f"pilot/worker_v08/{kind}/{t}.json" for kind in
+                    ("examiner_defects", "intake_defects", "route_tool_defects")),
+                  *(f"pilot/worker_v08/{kind}/{t}/" for kind in
+                    ("examiner_defects", "intake_defects", "route_tool_defects"))]
     return paths
 
 
@@ -152,6 +156,8 @@ def classify(path: str, who: str, p: str) -> tuple[str, str, str]:
         return "EXAMINER_EXPECTED", "EXAMINER", "Material del examinador independiente"
     if who == "BOT":
         return "AUTOMATIC", "ROUTE", "Producido por la ruta"
+    if re.fullmatch(r"pilot/native_proposals/[a-z][a-z0-9_-]{0,31}[.]json", path):
+        return "CONSTRUCTOR_EXPECTED", "PROPOSAL", "Propuesta nativa prevista; no acredita aprobación"
     if any(fnmatch.fnmatch(path, x) for x in TOOLING):
         return "TOOLING", "ROUTE_TOOLING_CHANGE", "Cambio de herramientas de la ruta (no cuenta para el pedido)"
     for rule, code, desc in FINDINGS:
@@ -208,7 +214,7 @@ def collect(p: str, rev: str, extra_tasks=()) -> dict:
                       path.startswith(f"pilot/runs/{p}/") for path in files)
         explicit = any(path.startswith(f"pilot/runs/{p}/") or
                        any(path == root or (root.endswith("/") and path.startswith(root))
-                           for root in roots if root.startswith((".lf/", "pilot/worker_v08/", "pilot/holdouts/")))
+                           for root in roots if root.startswith((".lf/", "pilot/worker_v08/", "pilot/holdouts/", "pilot/native_proposals/")))
                        for path in files)
         if foreign and not explicit:
             continue
@@ -216,6 +222,8 @@ def collect(p: str, rev: str, extra_tasks=()) -> dict:
         # Preserve related base preparation in the same in-scope commit;
         # do not attribute another request's explicit files to this one.
         for path in files:
+            if not own and path != ledger:
+                continue
             if foreign and path.startswith("pilot/runs/") and not path.startswith(f"pilot/runs/{p}/"):
                 continue
             if foreign and not any(path == root or
@@ -226,7 +234,7 @@ def collect(p: str, rev: str, extra_tasks=()) -> dict:
             verdict, code, desc = classify(path, who, p)
             if verdict == "IGNORED":
                 continue
-            row = {"commit": sha[:12], "actor": who, "subject": subject[:120], "path": path,
+            row = {"commit": sha, "actor": who, "subject": subject[:120], "path": path,
                    "verdict": verdict, "code": code, "description": desc}
             if path == f"pilot/runs/{p}/request.md" and who == "BOT" and requester:
                 row["requester"] = requester
@@ -344,7 +352,7 @@ def label_events(prs, *, api, start, end, request_issue=None):
                             "verdict": "AUTOMATIC" if bot else "INTERVENTION",
                             "category": "GOVERNANCE" if governance else "OPERATIVE",
                             "code": "" if bot else code,
-                            "source_ref": f"issues/{number}/events/{e['id']}"})
+                            "source_ref": f"issues/events/{e['id']}"})
             except _READ_ERRORS:
                 out.append({kind: number, "event_id": e.get("id"), "verdict": "UNKNOWN",
                             "code": "LABEL_EVENT_UNRESOLVED"})
@@ -462,7 +470,7 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
     result = {"attempt_evidence": "UNATTESTED", "incremental_api_usd": None, "refs": []}
     if run["run_attempt"] != 1 or archive_reader is None:
         return result
-    inventory = _paged(api, f"actions/runs/{run['id']}/artifacts", "artifacts")
+    inventory = []
 
     def read(name, expected):
         matches = [a for a in inventory if a.get("name") == name]
@@ -489,6 +497,7 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
         return {k: decode(v) for k, v in files.items()}
 
     try:
+        inventory = _paged(api, f"actions/runs/{run['id']}/artifacts", "artifacts")
         proof = read("native-attempt-proof", {"attempt-proof.json": 4096})
         no_attempt = read("native-no-attempt", {"no-attempt.json": 4096})
         if bool(proof) == bool(no_attempt):
@@ -1419,6 +1428,10 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
     terminal = terminal_projection(p, rev, freeze, api)
     labels, runs = [], []
     missing = list(data["missing"])
+    scope_limitations = ["GLOBAL_SWEEPS_AND_EXTERNAL_INTERVENTIONS_NOT_EXHAUSTIVELY_ATTRIBUTABLE"]
+    missing.extend(x for x in freeze.get("missing", [])
+                   if x.startswith("F1C_TERMINAL_") or "TASK_NOT_YET_REGISTERED" in x
+                   or "PROVENANCE_UNRESOLVED" in x)
     times = terminal["times"]
     if with_labels and api is not None and times:
         from pilot.orchestrator.request_lifecycle import _stamp
@@ -1448,8 +1461,10 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
             summary[r["code"]].append(key)
     native = [row for row in runs if row["workflow"] == "worker-native.yml"]
     cost_missing = [row["source_ref"] for row in native if row.get("incremental_api_usd") is None]
+    native_observed = sum(row.get("incremental_api_usd") == 0 for row in native)
     costs = {"native_incremental_api_usd": 0 if native and not cost_missing and not missing else None,
-             "native_receipts_observed": sum(row.get("incremental_api_usd") == 0 for row in native),
+             "observed_native_incremental_api_usd": 0 if native_observed else None,
+             "native_receipts_observed": native_observed,
              "missing_native_cost_refs": cost_missing,
              "subscription_usd": None, "exercise_total_usd": None,
              "status": "PARTIAL" if native else "UNATTESTED"}
@@ -1458,15 +1473,17 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         "request_id": p, "revision": rev, "exercise_conditions": freeze,
         "exercise_revision": cutoff, "terminal": terminal,
         "tasks": data["tasks"],
-        "intervencion_manual": "SI" if interventions else ("UNKNOWN" if missing else "NO"),
-        "intervention_count": len(interventions) if not missing else None,
+        "intervencion_manual": "SI" if interventions else "UNKNOWN",
+        "intervention_count": None,
+        "bounded_source_count": len(interventions) if not missing else None,
+        "intervention_scope_limitations": scope_limitations,
         "observed_intervention_count": len(interventions),
         "intervention_missing": sorted(set(missing)),
         "by_code": {k: sorted(v) for k, v in sorted(summary.items())},
         "label_events": labels, "actions_history": runs, "costs": costs,
         "rows": data["rows"],
         "notes": ["PAULO_O_GPT: Paulo y GPT comparten identidad de GitHub; no se distinguen.",
-                  "ALLOWED_HUMAN y EXAMINER_EXPECTED no cuentan como intervención.",
+                  "ALLOWED_HUMAN, CONSTRUCTOR_EXPECTED y EXAMINER_EXPECTED no cuentan como intervención.",
                   "Los hallazgos de aprobación prevista se separan de los actos operativos; no todo acto humano es un rescate.",
                   "Los eventos externos, sweeps globales y mantenimiento sin vínculo causal no se atribuyen por coincidencia temporal.",
                   "Los costes nativos observados son incrementales; no acreditan suscripción, consumo externo ni factura.",
@@ -1475,8 +1492,11 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
 
 
 def markdown(r: dict) -> str:
+    count = r["intervention_count"]
+    detail = (f"{count} hallazgos" if count is not None else
+              f"total no acreditado; {r.get('observed_intervention_count', 0)} hallazgos observados")
     lines = [f"# Informe de intervenciones — `{r['request_id']}`", "",
-             f"**INTERVENCION_MANUAL: {r['intervencion_manual']}** ({r['intervention_count']} hallazgos) "
+             f"**INTERVENCION_MANUAL: {r['intervencion_manual']}** ({detail}) "
              f"· revisión `{r['revision'][:12]}` · tareas: {', '.join(r['tasks']) or '—'}", ""]
     freeze = r.get("exercise_conditions")
     if freeze is not None:
@@ -1536,6 +1556,11 @@ def markdown(r: dict) -> str:
                   "Total de hallazgos: " + str(r["intervention_count"]), ""]
         for event in r["label_events"] + r["actions_history"]:
             lines.append("- " + json.dumps(event, ensure_ascii=True, sort_keys=True))
+        for row in r["rows"]:
+            if row["verdict"] == "INTERVENTION":
+                lines.append("- Git: " + json.dumps(row, ensure_ascii=True, sort_keys=True))
+        for reason in r["intervention_scope_limitations"]:
+            lines.append("- Límite de cobertura: " + reason)
         for reason in r["intervention_missing"]:
             lines.append("- Cobertura de intervención pendiente: " + reason)
         lines += ["", "## Costes", "",

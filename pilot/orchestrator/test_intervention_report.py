@@ -651,5 +651,108 @@ class InterventionReport(unittest.TestCase):
         self.assertEqual(rep["terminal"]["stage"], "UNATTESTED")
 
 
+    def test_terminal_projection_retains_partial_lots_and_missing_evidence(self):
+        from unittest.mock import patch
+        from pilot.orchestrator import request_finalize as final
+        r = Repo()
+        mod = load(r.root)
+        rev = r.git("rev-parse", "HEAD")
+        merge = "a" * 40
+        with patch.object(final, "lot_registry", return_value=(["A", "B"], {"A": merge})), \
+                patch.object(final, "read_state", return_value={"stage": "LOTS_PLANNED"}), \
+                patch.object(final.MainView, "read", return_value=json.dumps({"entries": [
+                    {"request": "req-101", "lot": "A", "status": "ATTESTED"}]}).encode()), \
+                patch.object(final, "evidence_records", side_effect=ValueError("missing")), \
+                patch.object(final, "terminal_outcome", return_value=None):
+            result = mod.terminal_projection("req-101", rev, {}, None)
+        self.assertEqual(result["stage"], "NONTERMINAL_OBSERVED")
+        self.assertEqual((result["planned_count"], result["integrated_count"]), (2, 1))
+        self.assertEqual(result["lots"][0]["cp37"], "UNATTESTED")
+        self.assertEqual(result["lots"][1]["implementation"], "NOT_INTEGRATED")
+        self.assertIn("CP37_EVIDENCE_UNRESOLVED:A", result["missing"])
+        self.assertEqual(result["times"], {})
+
+    def test_actions_rerun_actor_is_attempt_specific_and_cutoff_bounded(self):
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        end = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        repo = {"full_name": "paulozterra/lf-programming-sandbox", "id": 1}
+        bot = {"login": "github-actions[bot]", "type": "Bot"}
+        human = {"login": "owner", "type": "User"}
+        run = {"id": 77, "run_attempt": 3, "display_title": "sandbox-train PR #5",
+               "head_sha": "a"*40, "head_branch": "main", "repository": repo,
+               "head_repository": repo, "path": ".github/workflows/sandbox-train.yml"}
+        def api(path):
+            if path.startswith("actions/workflows/"):
+                rows = [run] if "sandbox-train.yml" in path else []
+                return {"total_count": len(rows), "workflow_runs": rows}
+            n = int(path.rsplit("/", 1)[1])
+            return dict(run, run_attempt=n, actor=bot, triggering_actor=human,
+                        event="workflow_dispatch", status="completed", conclusion="failure",
+                        run_started_at="2026-01-01T12:00:00Z" if n < 3 else "2026-01-03T00:00:00Z")
+        rows, missing = mod.actions_history("req-101", {"tasks": [], "commits": []},
+            [{"number": 5, "branch": "lf/request/req-101", "head": "a"*40}],
+            {}, api, None, start, end)
+        self.assertEqual(missing, [])
+        self.assertEqual([x["run_attempt"] for x in rows], [1, 2])
+        self.assertEqual(rows[0]["verdict"], "OBSERVED")
+        self.assertEqual(rows[1]["code"], "MANUAL_RERUN")
+        self.assertEqual(rows[1]["actor"], "owner")
+
+    def test_native_cost_inventory_failure_never_becomes_zero(self):
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        def api(_):
+            raise OSError("unavailable")
+        row = mod._native_artifacts({"id": 3, "run_attempt": 1}, "t1", {},
+                                    api, lambda _: b"", datetime.now(timezone.utc))
+        self.assertIsNone(row["incremental_api_usd"])
+        self.assertEqual(row["attempt_evidence"], "UNATTESTED")
+        self.assertIn("missing", row)
+
+    def test_native_cost_receipt_is_bounded_and_pack_bound(self):
+        import io
+        import zipfile
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        sha, pack = "a"*40, "b"*64
+        run = {"id": 77, "run_attempt": 1, "head_sha": sha, "head_branch": "main",
+               "event": "workflow_dispatch", "display_title": "lf-native-t1-a1",
+               "created_at": "2026-01-01T00:00:00Z", "repository": {"id": 1}}
+        cost = {"schema_version": "LF_NATIVE_INCREMENTAL_API_COST_V1",
+                "cost_scope": "incremental_api", "real_api_usage": False, "api_calls": 0,
+                "total_usd": 0, "subscription_cost": "NOT_EVALUATED", "tokens": "NOT_REPORTED"}
+        status = {"schema_version": "LF_NATIVE_RESULT_SUMMARY_V1", "task_id": "t1",
+                  "attempt": 1, "task_pack_sha256": pack, "production_authority": False,
+                  "receipt_authenticated": False}
+        proof = {"task_id": "t1", "attempt": 1, "task_pack_sha256": pack, "run_id": 77}
+        def archive(values):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as z:
+                for name, value in values.items():
+                    z.writestr(name, json.dumps(value))
+            return data.getvalue()
+        blobs = {1: archive({"attempt-proof.json": proof}),
+                 2: archive({"status.json": status, "feedback.json": {}, "cost.json": cost})}
+        def api(_):
+            rows = [{"id": n, "name": name, "expired": False,
+                     "created_at": "2026-01-01T01:00:00Z",
+                     "digest": "sha256:" + hashlib.sha256(blobs[n]).hexdigest(),
+                     "workflow_run": {"id": 77, "head_sha": sha, "repository_id": 1,
+                                      "head_repository_id": 1, "head_branch": "main"}}
+                    for n, name in ((1, "native-attempt-proof"), (2, "native-visible-feedback-and-cost"))]
+            return {"total_count": 2, "artifacts": rows}
+        end = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        reader = lambda path: blobs[int(path.split("/")[2])]
+        row = mod._native_artifacts(run, "t1", {"task_pack_sha256": pack}, api, reader, end)
+        self.assertEqual(row["incremental_api_usd"], 0, row)
+        self.assertEqual(row["attempt_evidence"], "PROOF_OBSERVED_NOT_EFFECTIVE_BUDGET")
+        wrong = mod._native_artifacts(run, "t1", {"task_pack_sha256": "c"*64}, api, reader, end)
+        self.assertIsNone(wrong["incremental_api_usd"])
+        tampered = mod._native_artifacts(run, "t1", {"task_pack_sha256": pack}, api,
+            lambda path: reader(path) + b"x", end)
+        self.assertIsNone(tampered["incremental_api_usd"])
+
 if __name__ == "__main__":
     unittest.main()
