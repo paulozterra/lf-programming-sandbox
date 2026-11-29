@@ -2,12 +2,12 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0689",
   "title": "F1.D: consolidar informe terminal T0 y CP3.7 con evidencia verificable",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Owner: reanudación F1.D tras acta F1.C #935, comentario 7258096651; plan maestro F1.D/D03"
   },
-  "reason": "Corregir D03 en T0/T9: habilitar lectura de etiquetas, paginación, Ready, estados y reintentos humanos con límite temporal y procedencia; no transformar evidencia ausente en cero. Consolidar resultado, cobertura de lotes y referencias CP3.7 con el verificador F1.B existente, conservar H_REPORT histórico, distinguir tiempo calendario y coste incremental nativo autenticado por artefacto de suscripción o coste total no acreditado. Reutilizar la lectura de Actions y ZIP público existente; proofs observacionales no modifican intentos efectivos. Aislamiento de ledger compartido y regresiones sintéticas; no tocar guardas, productores fijados, pedidos, exámenes, Supabase ni F1.E/F2–F6. Candidato pendiente CI y revisión independiente.",
+  "reason": "Corregir D03 en T0/T9: habilitar lectura de etiquetas, paginación, Ready, estados y reintentos humanos con límite temporal y procedencia; no transformar evidencia ausente en cero. Consolidar resultado, cobertura de lotes y referencias CP3.7 con el verificador F1.B existente, conservar H_REPORT histórico, distinguir tiempo calendario y coste incremental nativo autenticado por artefacto de suscripción o coste total no acreditado. Reutilizar la lectura de Actions y ZIP público existente; proofs observacionales no modifican intentos efectivos. Aislamiento de ledger compartido y regresiones sintéticas; no tocar guardas, productores fijados, pedidos, exámenes, Supabase ni F1.E/F2–F6. Candidato pendiente CI y revisión independiente. Clasificación C9 EDITORIAL: no modifica artefactos normativos versionados ni herramientas protegidas; CI 46279891389 detectó clase efectiva EDITORIAL (flags vacíos) y rechazó declaración ADDITIVE. No altera C9.",
   "artifacts": [],
   "affected": {
     "rule_ids": [],
