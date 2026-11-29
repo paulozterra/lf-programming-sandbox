@@ -239,6 +239,7 @@ class FinalizeTests(unittest.TestCase):
             rows = [("req-17", {"issue":17}, "CHAIN_COMPLETE_VERIFIED"),
                     ("req-18", {"issue":18}, "CHAIN_COMPLETE_VERIFIED")]
             def result(slug, **_kw):
+                self.assertTrue(_kw["with_labels"])
                 if slug == "req-17":
                     raise ValueError("invalid local evidence")
                 return {"intervencion_manual":"NO"}

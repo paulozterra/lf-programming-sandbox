@@ -531,7 +531,9 @@ class InterventionReport(unittest.TestCase):
                           "pilot/holdouts/t1.oracle.json.age": "x"})
         r.commit(BOT, {"pilot/worker_v08/native_tasks/t1.json": "{}", "apps/x/src/main/A.java": "class A{}"})
         rep = self.run_report(r)
-        self.assertEqual(rep["intervencion_manual"], "NO", rep["by_code"])
+        self.assertEqual(rep["intervencion_manual"], "UNKNOWN", rep["by_code"])
+        self.assertIsNone(rep["intervention_count"])
+        self.assertEqual(rep["observed_intervention_count"], 0)
 
     def test_manual_division_contract_base_and_registration_reported(self):
         r = Repo()
@@ -557,7 +559,9 @@ class InterventionReport(unittest.TestCase):
             "pilot/worker_v08/native_tasks/t1.json": "{}",
         })
         rep = self.run_report(r)
-        self.assertEqual(rep["intervencion_manual"], "NO", rep["by_code"])
+        self.assertEqual(rep["intervencion_manual"], "UNKNOWN", rep["by_code"])
+        self.assertIsNone(rep["intervention_count"])
+        self.assertEqual(rep["observed_intervention_count"], 0)
         pack_rows = [row for row in rep["rows"] if
                      "/proposal_requests/" in row["path"]]
         self.assertEqual(len(pack_rows), 2)
@@ -582,7 +586,7 @@ class InterventionReport(unittest.TestCase):
         r.commit(BOT, {"pilot/runs/demo/lots.json":
                        json.dumps({"lots": [{"write_paths": ["apps/x/src/main/A.java"]}]}),
                        "apps/x/src/main/A.java": "new"})
-        self.assertEqual(self.run_report(r)["intervencion_manual"], "NO")
+        self.assertEqual(self.run_report(r)["intervencion_manual"], "UNKNOWN")
 
     def test_manual_code_on_write_path_is_intervention(self):
         r = Repo()
@@ -591,6 +595,60 @@ class InterventionReport(unittest.TestCase):
                        json.dumps({"lots": [{"write_paths": ["apps/x/src/main/A.java"]}]})})
         r.commit(PAULO, {"apps/x/src/main/A.java": "hand written"})
         self.assertIn("MANUAL_CODE", self.run_report(r)["by_code"])
+
+
+    def test_foreign_ledger_only_is_not_a_request_intervention(self):
+        r = Repo()
+        r.commit(PAULO, {"pilot/runs/demo/request.md": "pedido\n"})
+        r.commit(PAULO, {"pilot/registry/implemented.json": json.dumps(
+            {"entries": [{"request": "other", "lot": "X"}]})})
+        rep = self.run_report(r)
+        self.assertEqual(rep["by_code"], {})
+        self.assertEqual(rep["intervencion_manual"], "UNKNOWN")
+
+    def test_manual_event_pages_ready_and_cutoff(self):
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        end = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        first = [{"id": n, "event": "commented"} for n in range(1, 101)]
+        def event(n, action, actor, day=1):
+            return {"id": n, "event": action, "label": {"name": "ready-to-merge"},
+                    "actor": actor, "created_at": f"2026-01-0{day}T12:00:00Z"}
+        bot = {"login": "github-actions[bot]", "type": "Bot"}
+        human = {"login": "owner", "type": "User"}
+        second = [event(101, "labeled", bot), event(102, "ready_for_review", human),
+                  event(103, "labeled", human), event(104, "labeled", human, 3),
+                  event(105, "convert_to_draft", {})]
+        api = lambda path: first if path.endswith("page=1") else second
+        events = mod.label_events([{"number": 5}], api=api, start=start, end=end)
+        self.assertEqual([x["event_id"] for x in events], [101, 102, 103, 105])
+        self.assertEqual([x["verdict"] for x in events],
+                         ["AUTOMATIC", "INTERVENTION", "INTERVENTION", "UNKNOWN"])
+        self.assertEqual(events[1]["category"], "GOVERNANCE")
+        self.assertEqual(events[2]["code"], "MANUAL_LABEL")
+
+    def test_platform_error_is_not_zero(self):
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        def unavailable(_path):
+            raise OSError("unavailable")
+        events = mod.label_events([{"number": 9}], api=unavailable,
+                                  start=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                  end=datetime(2026, 1, 2, tzinfo=timezone.utc))
+        self.assertEqual(events, [{"pr": 9, "verdict": "UNKNOWN", "code": "LABEL_EVENTS_UNAVAILABLE"}])
+
+    def test_report_keeps_manual_findings_when_platform_unavailable(self):
+        r = Repo()
+        r.commit(PAULO, {"pilot/runs/demo/request.md": "pedido\n",
+                         "pilot/runs/demo/planning_fixture.json": "{}"})
+        rep = self.run_report(r)
+        self.assertEqual(rep["intervencion_manual"], "SI")
+        self.assertGreater(rep["observed_intervention_count"], 0)
+        self.assertIsNone(rep["intervention_count"])
+        self.assertIsNone(rep["costs"]["exercise_total_usd"])
+        self.assertIsNone(rep["costs"]["native_incremental_api_usd"])
+        self.assertEqual(rep["terminal"]["stage"], "UNATTESTED")
 
 
 if __name__ == "__main__":
