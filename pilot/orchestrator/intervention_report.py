@@ -166,9 +166,29 @@ def classify(path: str, who: str, p: str) -> tuple[str, str, str]:
     return "INTERVENTION", "MANUAL_OTHER", "Otro cambio manual dentro del pedido"
 
 
-def collect(p: str, rev: str, extra_tasks=()) -> dict:
+def collect(p: str, rev: str, extra_tasks=(), *, freeze=None) -> dict:
     tasks = sorted(set(tasks_of(p, rev)) | set(extra_tasks))
-    roots = scope_paths(p, tasks, rev)
+    freeze = freeze or {}
+    policy_paths = ("pilot/orchestrator/request_lifecycle_control.json",
+                    "pilot/orchestrator/lot_recovery.json",
+                    "pilot/worker_v08/native_format_activation.json")
+    ledger = "pilot/registry/implemented.json"
+    functional = set(write_paths(p, tasks, rev))
+    functional.update(path for row in freeze.get("historical_tasks", [])
+                      for path in row.get("write_paths", []) if "*" not in path)
+    own_inputs = set(freeze.get("owned_inputs", []))
+    own_roots = (set(scope_paths(p, tasks, rev)) - functional - {ledger}) | own_inputs
+    own_roots.add(f"pilot/orchestrator/evidence_inputs/{p}/")
+    roots = sorted(own_roots | functional | set(policy_paths) | {ledger})
+    def owns(path):
+        return any(path == root or (root.endswith("/") and path.startswith(root))
+                   for root in own_roots)
+    foreign_namespaces = ("pilot/runs/", "pilot/orchestrator/native_inputs/",
+                          "pilot/orchestrator/evidence_inputs/", "pilot/orchestrator/chain_plans/",
+                          "pilot/worker_v08/native_tasks/", "pilot/native_proposals/",
+                          ".lf/worker-context/", "pilot/holdouts/",
+                          "pilot/worker_v08/route_migrations/", "pilot/worker_v08/examiner_defects/",
+                          "pilot/worker_v08/intake_defects/", "pilot/worker_v08/route_tool_defects/")
     # Time-bound the request: only from the commit that introduced its request.md.
     first = git("log", rev, "--diff-filter=A", "--format=%H", "--", f"pilot/runs/{p}/request.md").split()
     if not first:
@@ -197,50 +217,83 @@ def collect(p: str, rev: str, extra_tasks=()) -> dict:
     for sha, name, email, subject in commits:
         who = actor(email, name)
         files = git("show", "--no-renames", "--name-only", "--format=", sha).split()
-        ledger = "pilot/registry/implemented.json"
-        own = any(path != ledger and any(
-            path == root or (root.endswith("/") and path.startswith(root))
-            for root in roots) for path in files)
-        if ledger in files and not own:
-            # The shared ledger also changes for unrelated requests. Only
-            # its own entry delta belongs to this report.
+        deltas = set()
+        for path in set(files) & (set(policy_paths) | {ledger}):
             try:
-                if _ledger_entries(p, sha) == _ledger_entries(p, sha + "^"):
-                    continue
-            except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
-                missing.append("LEDGER_DELTA_UNRESOLVED:" + sha)
-                continue
+                before, after = ((_ledger_entries(p, sha + "^"), _ledger_entries(p, sha))
+                                 if path == ledger else
+                                 (_scoped_policy(p, tasks, sha + "^", path),
+                                  _scoped_policy(p, tasks, sha, path)))
+                if before != after:
+                    deltas.add(path)
+            except _READ_ERRORS:
+                missing.append("SCOPED_DELTA_UNRESOLVED:" + sha + ":" + path)
+        explicit = any(owns(path) for path in files) or bool(deltas)
         foreign = any(path.startswith("pilot/runs/") and not
                       path.startswith(f"pilot/runs/{p}/") for path in files)
-        explicit = any(path.startswith(f"pilot/runs/{p}/") or
-                       any(path == root or (root.endswith("/") and path.startswith(root))
-                           for root in roots if root.startswith((".lf/", "pilot/worker_v08/", "pilot/holdouts/", "pilot/native_proposals/")))
-                       for path in files)
-        if foreign and not explicit:
-            continue
-        scoped_commits.append(sha)
-        # Preserve related base preparation in the same in-scope commit;
-        # do not attribute another request's explicit files to this one.
+        shared = set(files) & functional
+        if explicit:
+            scoped_commits.append(sha)
+        # A matching product path is an observation, not causal ownership.
+        # Preserve scoped deltas and explicit paths in mixed commits; do not
+        # assign unrelated policy rows or shared changes to this exercise.
         for path in files:
-            if not own and path != ledger:
-                continue
-            if foreign and path.startswith("pilot/runs/") and not path.startswith(f"pilot/runs/{p}/"):
-                continue
-            if foreign and not any(path == root or
-                                   (root.endswith("/") and path.startswith(root))
-                                   for root in roots):
+            if path in policy_paths or path == ledger:
+                if path not in deltas:
+                    continue
+            elif not owns(path):
+                if path.startswith(foreign_namespaces):
+                    continue
+                if not explicit or foreign or (deltas and not any(owns(x) for x in files)):
+                    if path in shared:
+                        rows.append({"commit": sha, "actor": who,
+                                     "actor_kind": "GIT_AUTHOR_METADATA", "human_verified": False,
+                                     "source_ref": "commits/" + sha, "path": path,
+                                     "subject": subject[:120], "verdict": "OBSERVED_SHARED",
+                                     "code": "SHARED_FUNCTIONAL_CHANGE_UNATTRIBUTED",
+                                     "description": "Coincidencia de write_path sin vínculo causal"})
+                        missing.append("SHARED_FUNCTIONAL_ATTRIBUTION_UNRESOLVED:" + sha)
+                    continue
+            if foreign and not (owns(path) or path in deltas):
                 missing.append("MIXED_REQUEST_COMMIT:" + sha)
                 continue
             verdict, code, desc = classify(path, who, p)
             if verdict == "IGNORED":
                 continue
-            row = {"commit": sha, "actor": who, "subject": subject[:120], "path": path,
+            row = {"commit": sha, "actor": who, "actor_kind": "GIT_AUTHOR_METADATA",
+                   "author_name": name, "human_verified": False, "source_ref": "commits/" + sha,
+                   "subject": subject[:120], "path": path,
                    "verdict": verdict, "code": code, "description": desc}
             if path == f"pilot/runs/{p}/request.md" and who == "BOT" and requester:
                 row["requester"] = requester
             rows.append(row)
+    # A governed PR can have a final CHG-only commit after its scoped
+    # change. Recover the first-parent merge that actually introduced each
+    # scoped commit, rather than requiring that commit to be the PR head.
+    pr_heads = set()
+    if freeze.get("intake_merge_sha"):
+        for sha in scoped_commits:
+            try:
+                merges = git("log", "--first-parent", "--merges", "--ancestry-path",
+                             "--reverse", "--format=%H", sha + ".." + rev).splitlines()
+                if not merges:
+                    continue
+                merged = merges[0]
+                parents = git("show", "-s", "--format=%P", merged).split()
+                if len(parents) != 2 or not re.fullmatch(r"Merge PR #[1-9][0-9]* via sandbox-train",
+                    git("show", "-s", "--format=%s", merged).strip()):
+                    continue
+                in_head = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor",
+                                          sha, parents[1]], capture_output=True, timeout=20)
+                in_base = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor",
+                                          sha, parents[0]], capture_output=True, timeout=20)
+                if in_head.returncode == 0 and in_base.returncode == 1:
+                    pr_heads.add(parents[1])
+            except _READ_ERRORS:
+                missing.append("SCOPED_PR_ANCESTRY_UNRESOLVED:" + sha)
     return {"tasks": tasks, "scope_roots": roots, "rows": rows,
-            "commits": scoped_commits, "missing": sorted(set(missing))}
+            "commits": sorted(set(scoped_commits)), "scoped_pr_heads": sorted(pr_heads),
+            "missing": sorted(set(missing)), "intake_merge_sha": freeze.get("intake_merge_sha")}
 
 
 def _ledger_entries(p, rev):
@@ -282,32 +335,121 @@ def _branch_task(branch, tasks):
     return None
 
 
-def prs_in_scope(p, data, rev, api, start, end):
-    """Complete bounded PR inventory, including failed and unmerged attempts.
-    Bind generated branch families or a request-scoped commit, not PR titles.
+def _generated_t7_owner(p, pr, rev, intake, api):
+    """Read only tree identities, not PR patches or hidden files.
+    The real T7 branch encodes the generation base, which must be on
+    trusted first-parent history after the original intake.
     """
+    branch = pr["head"]["ref"]
+    match = re.fullmatch(r"lf/generated-t7/([0-9a-f]{12})(?:-(req-[1-9][0-9]*))?", branch)
+    if match is None:
+        raise ValueError("T7_BRANCH_UNRESOLVED")
+    if match[2] is not None and match[2] != p:
+        return False
+    history = git("rev-list", "--first-parent", rev).splitlines()
+    bases = [sha for sha in history if sha.startswith(match[1])]
+    if len(bases) != 1 or intake not in history:
+        raise ValueError("T7_BASE_UNRESOLVED")
+    base = bases[0]
+    if history.index(base) > history.index(intake):
+        return False
+    head = pr["head"]["sha"]
+    cursor, tree = head, None
+    # The generated branch can contain further commits. Authenticate the
+    # parent chain to the encoded base without requiring a merge into main.
+    for _ in range(51):
+        if cursor == base:
+            break
+        if not _SHA40.fullmatch(cursor):
+            raise ValueError("T7_HEAD_UNRESOLVED")
+        node = api("git/commits/" + cursor)
+        if node["sha"] != cursor or len(node["parents"]) != 1:
+            raise ValueError("T7_HISTORY_UNRESOLVED")
+        if tree is None:
+            tree = node["tree"]["sha"]
+        cursor = node["parents"][0]["sha"]
+    if cursor != base or tree is None or not _SHA40.fullmatch(tree):
+        raise ValueError("T7_HISTORY_UNRESOLVED")
+    before = {}
+    for entry in git("ls-tree", "-r", "-z", base).split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            mode, kind, sha = meta.split()
+            before[path] = (mode, kind, sha)
+    response = api(f"git/trees/{tree}?recursive=1")
+    if (response.get("sha") != tree or response.get("truncated") is not False
+            or not isinstance(response.get("tree"), list) or len(response["tree"]) > 10000):
+        raise ValueError("T7_TREE_UNRESOLVED")
+    after = {}
+    for entry in response["tree"]:
+        if entry["type"] == "tree":
+            continue
+        path = entry["path"]
+        if path in after:
+            raise ValueError("T7_TREE_DUPLICATE")
+        after[path] = (entry["mode"], entry["type"], entry["sha"])
+    delta = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+    folder = f"pilot/runs/{p}/"
+    generated = {"analysis.json", "lots.json", "state.json", "chain_plan.json",
+                 "atomized_inputs.json", "reuse_assessment.json"}
+    belongs = any(folder + name in delta for name in generated)
+    if not belongs:
+        if match[2] == p or not any(re.fullmatch(r"pilot/runs/req-[1-9][0-9]*/(?:"
+                      + "|".join(re.escape(x) for x in sorted(generated)) + ")", name) for name in delta):
+            raise ValueError("T7_REQUEST_DELTA_UNRESOLVED")
+        return False
+    if any(before.get(folder + name) is None or before.get(folder + name) != after.get(folder + name)
+           for name in ("request.md", "request_meta.json")):
+        raise ValueError("T7_INTAKE_IDENTITY_UNRESOLVED")
+    return True
+
+
+def prs_in_scope(p, data, rev, api, start, end):
+    """Complete bounded PR inventory, including failed and unmerged attempts."""
     from pilot.orchestrator.request_lifecycle import _paged, _stamp
     from pilot.orchestrator.pg06_baseline import REPO
-    found, missing = [], []
-    commits = set(data["commits"])
-    for pr in _paged(api, "pulls?state=all&sort=created&direction=desc"):
+    found, missing, partial = [], [], {}
+    commits = set(data["commits"]) | set(data.get("scoped_pr_heads", []))
+    # Preserve successfully read rows even if a later page is inaccessible.
+    def observe(path):
+        batch = api(path)
+        if isinstance(batch, list) and len(batch) <= 100:
+            for row in batch:
+                if isinstance(row, dict) and type(row.get("id")) is int:
+                    partial.setdefault(row["id"], row)
+        return batch
+    try:
+        inventory = _paged(observe, "pulls?state=all&sort=created&direction=desc")
+    except _READ_ERRORS:
+        inventory = list(partial.values())
+        missing.append("PR_INVENTORY_PARTIAL")
+    for pr in inventory:
         try:
             if _stamp(pr["created_at"]) > end or (pr.get("closed_at") and _stamp(pr["closed_at"]) < start):
                 continue
             head = pr["head"]
             branch = head["ref"]
-            direct = (branch == "lf/request/" + p or
-                      re.fullmatch(r"lf/(?:generated-t7|chain-complete|chain-blocked|chain-terminal|evidence)/"
-                                   + re.escape(p) + r"-[0-9a-f]{12}", branch) is not None)
-            bound_task = _branch_task(branch, data["tasks"])
-            if not direct and bound_task is None and head["sha"] not in commits:
-                continue
             if ((head.get("repo") or {}).get("full_name") != REPO
                     or (pr["base"].get("repo") or {}).get("full_name") != REPO
                     or pr["base"].get("ref") != "main" or type(pr["number"]) is not int):
-                raise ValueError("PR_PROVENANCE_UNRESOLVED")
+                continue
+            direct = (branch == "lf/request/" + p or
+                      re.fullmatch(r"lf/(?:chain-complete|chain-blocked|chain-terminal|evidence)/"
+                                   + re.escape(p) + r"-[0-9a-f]{12}", branch) is not None)
+            if branch.startswith("lf/generated-t7/"):
+                try:
+                    direct = _generated_t7_owner(p, pr, rev, data.get("intake_merge_sha"), api)
+                except _READ_ERRORS:
+                    missing.append("T7_PR_OWNERSHIP_UNRESOLVED:" + str(pr["number"]))
+                    continue
+                if not direct:
+                    continue
+            bound_task = _branch_task(branch, data["tasks"])
+            if not direct and bound_task is None and head["sha"] not in commits:
+                continue
             found.append({"number": pr["number"], "head": head["sha"], "branch": branch,
-                          "task": bound_task, "created_at": pr["created_at"]})
+                          "task": bound_task, "created_at": pr["created_at"],
+                          "source_ref": f"pulls/{pr['number']}"})
         except _READ_ERRORS:
             missing.append("PR_INVENTORY_ROW_UNRESOLVED")
     return found, sorted(set(missing))
@@ -348,7 +490,8 @@ def label_events(prs, *, api, start, end, request_issue=None):
                         "MANUAL_READY" if action == "ready_for_review" else
                         "MANUAL_STATE_EVENT")
                 out.append({kind: number, "event_id": e["id"], "event": action,
-                            "label": label, "actor": login, "created_at": e["created_at"],
+                            "label": label, "actor": login, "actor_kind": "PLATFORM_BOT" if bot else "PLATFORM_USER",
+                            "human_verified": False, "created_at": e["created_at"],
                             "verdict": "AUTOMATIC" if bot else "INTERVENTION",
                             "category": "GOVERNANCE" if governance else "OPERATIVE",
                             "code": "" if bot else code,
@@ -356,7 +499,17 @@ def label_events(prs, *, api, start, end, request_issue=None):
             except _READ_ERRORS:
                 out.append({kind: number, "event_id": e.get("id"), "verdict": "UNKNOWN",
                             "code": "LABEL_EVENT_UNRESOLVED"})
-    return out
+    unique, conflicts = {}, set()
+    for row in out:
+        event_id = row.get("event_id")
+        key = ("event", event_id) if type(event_id) is int else (
+            "unknown", row.get("pr"), row.get("issue"), row.get("code"))
+        if key in unique and unique[key] != row:
+            conflicts.add(key)
+        else:
+            unique.setdefault(key, row)
+    return [row if key not in conflicts else {"event_id": key[1], "verdict": "UNKNOWN",
+             "code": "DUPLICATE_EVENT_ID_CONFLICT"} for key, row in unique.items()]
 
 
 def _merge_time(sha, api):
@@ -387,12 +540,27 @@ def terminal_projection(p, rev, freeze, api):
     from pilot.orchestrator.request_lifecycle import _stamp
     projection = {"stage": "UNATTESTED", "observed_stage": None, "planned_count": None,
                   "integrated_count": None, "lots": [], "report_sha256": None,
-                  "exhaustion": None, "missing": [], "times": {}}
+                  "exhaustion": None, "missing": [], "times": {},
+                  "exercise_id": freeze.get("exercise_id"), "objective": None,
+                  "historical_lots": freeze.get("plan_lifetimes", []),
+                  "historical_tasks": freeze.get("historical_tasks", []),
+                  "recovery_history": freeze.get("recovery_history", []),
+                  "forgiveness_history": freeze.get("forgiveness_history", [])}
     if not re.fullmatch(r"req-[1-9][0-9]*", p):
         projection["missing"].append("LEGACY_TERMINAL_UNATTESTED")
         return projection
     cutoff = freeze.get("exercise_end_sha", rev)
     view = MainView(ROOT, api, cutoff)
+    if freeze.get("intake_merge_sha"):
+        try:
+            path = request_path(p) + "/request.md"
+            raw = MainView(ROOT, api, freeze["intake_merge_sha"]).read(path)
+            if hashlib.sha256(raw).hexdigest() != freeze.get("request_input_sha256", {}).get(path):
+                raise ValueError("OBJECTIVE_HASH_MISMATCH")
+            projection["objective"] = {"text": raw.decode("utf-8"), "source_ref": path,
+                                       "commit": freeze["intake_merge_sha"]}
+        except _READ_ERRORS:
+            projection["missing"].append("OBJECTIVE_UNRESOLVED")
     try:
         ids, merged = lot_registry(view, p)
         state = read_state(view, p)
@@ -403,8 +571,10 @@ def terminal_projection(p, rev, freeze, api):
         registry = decode(view.read("pilot/registry/implemented.json")) if merged else {"entries": []}
         for lot in ids:
             row = {"lot_id": lot, "merge_sha": merged.get(lot),
-                   "implementation": "NOT_INTEGRATED", "cp37": "NOT_APPLICABLE_NO_MERGE"}
+                   "implementation": "NOT_INTEGRATED", "cp37": "NOT_APPLICABLE_NO_MERGE",
+                   "lot_status": "PENDING"}
             if lot in merged:
+                row["lot_status"] = "INTEGRATED"
                 row["implementation"] = next(e["status"] for e in registry["entries"]
                                              if e.get("request") == p and e.get("lot") == lot)
                 try:
@@ -422,11 +592,21 @@ def terminal_projection(p, rev, freeze, api):
             projection["stage"] = "NONTERMINAL_OBSERVED"
         elif (freeze.get("intake_merge_sha") and freeze.get("exercise_end_sha") == cutoff
               and not any(x.startswith("F1C_TERMINAL_") for x in freeze.get("missing", []))):
+            projection["report_sha256"] = verified_report(view, p, ids, merged)
             projection["stage"] = outcome["stage"]
             projection["terminal_fingerprint"] = outcome["fingerprint"]
-            projection["report_sha256"] = verified_report(view, p, ids, merged)
             projection["report_ref"] = request_path(p) + "/H_REPORT.md"
             projection["exhaustion"] = state.get("terminal", {}).get("exhaustion")
+            for row in projection["lots"]:
+                if row["lot_status"] == "INTEGRATED":
+                    continue
+                proof = (projection["exhaustion"] or {}).get(row["lot_id"])
+                if outcome["stage"] == "FAILED_FINAL" and proof is not None:
+                    row.update(lot_status="EXHAUSTED", effective_exhaustion=proof)
+                elif outcome["stage"] == "CANCELLED_FINAL":
+                    row["lot_status"] = "CANCELLED"
+                elif outcome["stage"] == "FAILED_FINAL":
+                    row["lot_status"] = "PENDING_AT_TERMINAL_DECISION"
         else:
             projection["missing"].append("TERMINAL_AUTHORITY_UNRESOLVED")
     except _READ_ERRORS + (StopIteration,):
@@ -452,14 +632,86 @@ def terminal_projection(p, rev, freeze, api):
                  "issue_to_intake_seconds": int((accepted - created).total_seconds())}
         if projection["stage"] in ("CHAIN_COMPLETE_VERIFIED", "FAILED_FINAL", "CANCELLED_FINAL"):
             times.update(issue_to_terminal_seconds=int((stopped - created).total_seconds()),
-                         intake_to_terminal_seconds=int((stopped - accepted).total_seconds()))
+                         intake_to_terminal_seconds=int((stopped - accepted).total_seconds()),
+                         terminal_decision=end,
+                         administrative_close=_administrative_close(issue, stopped, api))
+        times.setdefault("administrative_close", {"status": "NOT_TERMINAL_ATTESTED", "closed_at": None,
+                                                   "decision_to_close_seconds": None})
         projection["times"] = times
     except _READ_ERRORS:
         projection["missing"].append("PLATFORM_TIMES_UNRESOLVED")
     return projection
 
 
-def _native_artifacts(run, task, seal, api, archive_reader, end):
+def _administrative_close(issue, decision, api):
+    from pilot.orchestrator.request_lifecycle import _paged, _stamp
+    result = {"status": "UNATTESTED", "closed_at": None, "decision_to_close_seconds": None}
+    if issue.get("state") == "open" and issue.get("closed_at") is None:
+        return dict(result, status="PENDING_OR_REOPENED")
+    try:
+        if issue["state"] != "closed" or issue.get("pull_request"):
+            raise ValueError("ISSUE_STATE_UNRESOLVED")
+        closed = _stamp(issue["closed_at"])
+        events = [e for e in _paged(api, f"issues/{issue['number']}/events")
+                  if e.get("event") in ("closed", "reopened")]
+        events.sort(key=lambda e: (_stamp(e["created_at"]), e["id"]))
+        last = events[-1]
+        if last["event"] != "closed" or _stamp(last["created_at"]) != closed or closed < decision:
+            raise ValueError("CLOSE_EVENT_MISMATCH")
+        login, bot = _platform_actor(last["actor"])
+        return dict(result, status="OBSERVED", closed_at=issue["closed_at"],
+                    decision_to_close_seconds=int((closed - decision).total_seconds()),
+                    actor=login, actor_kind="PLATFORM_BOT" if bot else "PLATFORM_USER",
+                    human_verified=False, source_ref=f"issues/events/{last['id']}")
+    except _READ_ERRORS + (IndexError,):
+        return dict(result, reason="CLOSE_EVENT_UNRESOLVED")
+
+
+def _attempt_jobs(run, api):
+    from pilot.orchestrator.request_lifecycle import _paged
+    jobs = _paged(api, f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs", "jobs")
+    if any(job.get("run_id") != run["id"] or job.get("run_attempt") != run["run_attempt"]
+           for job in jobs):
+        raise ValueError("JOB_ATTEMPT_UNRESOLVED")
+    return jobs
+
+
+def _step(job, name):
+    matches = [row for row in job.get("steps", []) if row.get("name") == name]
+    if len(matches) != 1:
+        raise ValueError("STEP_IDENTITY_UNRESOLVED")
+    return matches[0]
+
+
+def _publication_for_run(run, task, seal, api):
+    from pilot.orchestrator.request_lifecycle import _stamp
+    from pilot.audit.historical_evidence import tree_blob
+    from pilot.orchestrator.task_pack_publication import paths_for
+    if not seal or seal.get("task_id") != task:
+        raise ValueError("TASK_SEAL_MISSING")
+    publication = _merge_time(seal["sealed_at"], api)
+    if (_stamp(publication["merged_at"]) > _stamp(run["created_at"])
+            or run["head_sha"] not in git("rev-list", "--first-parent", seal["history_end_sha"]).splitlines()
+            or seal["sealed_at"] not in git("rev-list", "--first-parent", run["head_sha"]).splitlines()):
+        raise ValueError("RUN_BEFORE_PACK_PUBLICATION")
+    pack, meta = paths_for(seal["request_id"], task)
+    reg = f"pilot/worker_v08/native_tasks/{task}.json"
+    from pilot.orchestrator.task_pack_publication import verify_published_pair
+    import tempfile
+    # Reuse the publication contract on the immutable public bytes of the run.
+    with tempfile.TemporaryDirectory(prefix="lf-f1d-pack-") as directory:
+        root = Path(directory)
+        for path in (pack, meta, reg):
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(tree_blob(ROOT, run["head_sha"], path))
+        verify_published_pair(root, seal["request_id"], task, seal["task_pack_sha256"])
+        if hashlib.sha256((root / reg).read_bytes()).hexdigest() != seal["registration_sha256"]:
+            raise ValueError("RUN_PACK_VERSION_UNRESOLVED")
+    return publication
+
+
+def _native_artifacts(run, task, seal, api, archive_reader, end, *, jobs=None):
     """Only the existing public Actions artifacts; no patch, exam or private receipt.
     Incremental native API cost is not a subscription bill or exercise total.
     """
@@ -469,8 +721,14 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
     from native_run_history import _recognized_run
     result = {"attempt_evidence": "UNATTESTED", "incremental_api_usd": None, "refs": []}
     if run["run_attempt"] != 1 or archive_reader is None:
-        return result
+        return dict(result, missing="ATTEMPT_ARCHIVE_UNAVAILABLE_OR_AMBIGUOUS")
     inventory = []
+    used_ids = set()
+    native_job = None
+    upload_steps = {"native-attempt-proof": "Upload CI-generated attempt proof for future run admission",
+                    "native-no-attempt": "Upload CI-generated signed NO_ATTEMPT marker for forgivable pre-attempt refusal",
+                    "native-visible-feedback-and-cost": "Upload cost and visible-only feedback",
+                    "native-format-preflight": "Upload public native format preflight evidence"}
 
     def read(name, expected):
         matches = [a for a in inventory if a.get("name") == name]
@@ -479,13 +737,24 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
         if len(matches) != 1:
             raise ValueError("DUPLICATE_ARTIFACT")
         a = matches[0]
+        if a.get("id") in used_ids:
+            raise ValueError("DUPLICATE_ARTIFACT_ID")
+        used_ids.add(a.get("id"))
+        step = _step(native_job, upload_steps[name])
+        stamp = _stamp(a["created_at"])
+        if (step.get("conclusion") != "success" or not
+                _stamp(native_job["started_at"]) <= _stamp(step["started_at"]) <= stamp <=
+                _stamp(step["completed_at"]) <= _stamp(native_job["completed_at"])):
+            raise ValueError("ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
         binding = a["workflow_run"]
+        if a.get("expired") is True:
+            raise ValueError("ARTIFACT_EXPIRED")
         if (a.get("expired") is not False or type(a.get("id")) is not int
                 or binding["id"] != run["id"] or binding["head_sha"] != run["head_sha"]
                 or binding["repository_id"] != run["repository"]["id"]
                 or binding["head_repository_id"] != run["repository"]["id"]
                 or binding["head_branch"] != "main"
-                or not _stamp(run["created_at"]) <= _stamp(a["created_at"]) <= end):
+                or not _stamp(run["run_started_at"]) <= stamp <= end):
             raise ValueError("ARTIFACT_PROVENANCE_UNRESOLVED")
         path = f"actions/artifacts/{a['id']}/zip"
         raw = archive_reader(path)
@@ -497,6 +766,26 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
         return {k: decode(v) for k, v in files.items()}
 
     try:
+        from pilot.orchestrator.pg06_baseline import REPO
+        if (type(run.get("id")) is not int or run["id"] <= 0
+                or run.get("head_branch") != "main"
+                or (run.get("repository") or {}).get("full_name") != REPO
+                or (run.get("head_repository") or {}).get("full_name") != REPO
+                or (run.get("path") or "").split("@")[0] != ".github/workflows/worker-native.yml"
+                or not _recognized_run(run, task)
+                or _stamp(run["created_at"]) > _stamp(run["run_started_at"])):
+            raise ValueError("NATIVE_RUN_IDENTITY_UNRESOLVED")
+        jobs = _attempt_jobs(run, api) if jobs is None else jobs
+        native = [job for job in jobs if job.get("name") == "native"]
+        if len(native) != 1 or native[0].get("run_id") != run["id"] or native[0].get("run_attempt") != 1:
+            raise ValueError("NATIVE_JOB_UNRESOLVED")
+        native_job = native[0]
+        if (run.get("status") != "completed" or run.get("conclusion") not in ("success", "failure")
+                or native_job.get("status") != "completed"
+                or not _stamp(run["run_started_at"]) <= _stamp(native_job["started_at"]) <=
+                       _stamp(native_job["completed_at"]) <= end
+                or _step(native_job, "Independently attest source workflow and exact proposal-only commit").get("conclusion") != "success"):
+            raise ValueError("NATIVE_JOB_PROVENANCE_UNRESOLVED")
         inventory = _paged(api, f"actions/runs/{run['id']}/artifacts", "artifacts")
         proof = read("native-attempt-proof", {"attempt-proof.json": 4096})
         no_attempt = read("native-no-attempt", {"no-attempt.json": 4096})
@@ -508,10 +797,11 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
                     or marker["schema_version"] != "LF_NATIVE_NO_ATTEMPT_V1"
                     or marker["task_id"] != task or marker["run_id"] != run["id"]
                     or type(marker["attempt"]) is not int or not 1 <= marker["attempt"] <= 3
-                    or marker["reason"] not in ("PRE_ATTEMPT", "EXAMINER_CONTROL")):
+                    or marker["reason"] not in ("PRE_ATTEMPT", "EXAMINER_CONTROL")
+                    or not _recognized_run(run, task, attempt=marker["attempt"] if run["event"] == "workflow_dispatch" else None)):
                 raise ValueError("NO_ATTEMPT_PROOF_MISMATCH")
             result.update(attempt_evidence="NO_ATTEMPT_MARKER", attempt=marker["attempt"],
-                          reason=marker["reason"])
+                          reason=marker["reason"], missing="NO_ATTEMPT_COST_UNATTESTED")
             return result
         row = proof["attempt-proof.json"]
         if (set(row) != {"task_id", "attempt", "task_pack_sha256", "run_id"}
@@ -521,14 +811,36 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
                 or not _recognized_run(run, task, attempt=row["attempt"] if run["event"] == "workflow_dispatch" else None)
                 or seal is None or row["task_pack_sha256"] != seal.get("task_pack_sha256")):
             raise ValueError("ATTEMPT_PROOF_MISMATCH")
+        publication = _publication_for_run(run, task, seal, api)
         result.update(attempt_evidence="PROOF_OBSERVED_NOT_EFFECTIVE_BUDGET", attempt=row["attempt"],
-                      task_pack_sha256=row["task_pack_sha256"])
+                      task_pack_sha256=row["task_pack_sha256"], publication=publication)
         bundle = read("native-visible-feedback-and-cost",
                       {"status.json": 32000, "feedback.json": 32000, "cost.json": 32000})
         if bundle is None:
-            return result
-        status, cost = bundle["status.json"], bundle["cost.json"]
-        if (status.get("schema_version") != "LF_NATIVE_RESULT_SUMMARY_V1"
+            return dict(result, missing="NATIVE_COST_BUNDLE_MISSING")
+        status, cost, feedback = bundle["status.json"], bundle["cost.json"], bundle["feedback.json"]
+        from programming_agent_runner.hashutil import canonical_json_bytes
+        from pilot.worker_v08.native_feedback_delivery import parse_feedback
+        canonical = canonical_json_bytes(feedback)
+        parse_feedback(canonical, row["attempt"])
+        proposal_commit = (run.get("display_title") or "").rsplit("-", 1)[-1]
+        worker_step = _step(native_job, "Execute original run_verified_worker using native proposal (single attempt)")
+        expected_status = "PASS" if run["conclusion"] == "success" else "FAIL"
+        if (not _SHA40.fullmatch(proposal_commit)
+                or not _recognized_run(run, task, sha=proposal_commit, allow_legacy_manual=False)
+                or set(status) != {"schema_version", "task_id", "attempt", "proposal_sha256", "task_pack_sha256",
+                                   "feedback_sha256", "status", "authority", "production_authority", "receipt_authenticated"}
+                or status.get("schema_version") != "LF_NATIVE_RESULT_SUMMARY_V1"
+                or status["status"] != expected_status
+                or native_job.get("conclusion") != run["conclusion"]
+                or worker_step.get("conclusion") != run["conclusion"]
+                or status["authority"] != "REAL_SANDBOX_UNAUTHENTICATED"
+                or not _SHA64.fullmatch(status["proposal_sha256"])
+                or status["feedback_sha256"] != hashlib.sha256(canonical).hexdigest()
+                or type(status["attempt"]) is not int
+                or type(feedback["attempt"]) is not int
+                or any(command["status"] not in ("PASS", "FAIL") for command in feedback["commands"])
+                or (expected_status == "PASS" and any(command["status"] != "PASS" for command in feedback["commands"]))
                 or status.get("task_id") != task or status.get("attempt") != row["attempt"]
                 or status.get("task_pack_sha256") != row["task_pack_sha256"]
                 or status.get("production_authority") is not False
@@ -540,10 +852,84 @@ def _native_artifacts(run, task, seal, api, archive_reader, end):
                 or cost["real_api_usage"] is not False
                 or type(cost["total_usd"]) is not int or type(cost["api_calls"]) is not int):
             raise ValueError("NATIVE_COST_UNRESOLVED")
-        result["incremental_api_usd"] = 0
-    except _READ_ERRORS:
-        result["missing"] = "NATIVE_PUBLIC_ARTIFACT_UNRESOLVED"
+        format_steps = [x for x in native_job.get("steps", [])
+                        if x.get("name") == "Prevalidate native proposal format before examiner material"]
+        if len(format_steps) > 1:
+            raise ValueError("FORMAT_STEP_AMBIGUOUS")
+        proposal_corroboration = "TRUSTED_WORKER_STATUS_ONLY"
+        if any(a.get("name") == "native-format-preflight" for a in inventory) or (
+                format_steps and format_steps[0].get("conclusion") == "success"):
+            if len(format_steps) != 1 or format_steps[0].get("conclusion") != "success":
+                raise ValueError("FORMAT_STEP_UNRESOLVED")
+            receipt = read("native-format-preflight", {"format-result.json": 32000})
+            if receipt is None:
+                raise ValueError("FORMAT_RECEIPT_MISSING")
+            fmt = receipt["format-result.json"]
+            if (fmt.get("schema_version") != "LF_NATIVE_FORMAT_RESULT_V2"
+                    or fmt.get("status") not in ("PASS", "SKIPPED")
+                    or fmt.get("task_id") != task or fmt.get("run_id") != run["id"]
+                    or type(fmt.get("next_functional_attempt")) is not int
+                    or fmt.get("next_functional_attempt") != row["attempt"]
+                    or fmt.get("functional_attempt_consumed") is not False
+                    or fmt.get("proposal_commit_sha") != proposal_commit
+                    or fmt.get("proposal_sha256") != status["proposal_sha256"]
+                    or fmt.get("task_pack_sha256") != row["task_pack_sha256"]):
+                raise ValueError("FORMAT_RECEIPT_MISMATCH")
+            proposal_corroboration = "FORMAT_RECEIPT_MATCH"
+        result.update(incremental_api_usd=0, public_result=expected_status,
+                      proposal_hash_corroboration=proposal_corroboration,
+                      proposal_commit_sha=proposal_commit, proposal_sha256=status["proposal_sha256"],
+                      feedback_sha256=status["feedback_sha256"])
+    except _READ_ERRORS as exc:
+        reason = str(exc)
+        result["missing"] = reason if re.fullmatch(r"[A-Z][A-Z_0-9]{0,80}", reason) else "NATIVE_PUBLIC_ARTIFACT_UNRESOLVED"
     return result
+
+
+def _run_intervals(run, jobs, start, end, attributed):
+    from pilot.orchestrator.request_lifecycle import _stamp
+    result = {"execution_intervals": [], "wait_interval": None, "time_missing": []}
+    if not attributed:
+        result["time_missing"].append("RUN_NOT_CAUSALLY_ATTRIBUTED")
+        return result
+    try:
+        when = _stamp(run["run_started_at"])
+        created = _stamp(run["created_at"])
+        if run["run_attempt"] == 1 and start <= created <= when <= end:
+            result["wait_interval"] = [run["created_at"], run["run_started_at"]]
+        else:
+            result["time_missing"].append("ATTEMPT_QUEUE_START_UNATTESTED")
+    except _READ_ERRORS:
+        result["time_missing"].append("ATTEMPT_QUEUE_TIME_UNRESOLVED")
+    if not jobs:
+        result["time_missing"].append("ATTEMPT_JOBS_UNAVAILABLE")
+    for job in jobs:
+        try:
+            a, b = _stamp(job["started_at"]), _stamp(job["completed_at"])
+            if not start <= when <= a <= b <= end:
+                raise ValueError("JOB_TIME_OUTSIDE_BOUNDARY")
+            result["execution_intervals"].append({"job_id": job["id"],
+                "start": job["started_at"], "end": job["completed_at"],
+                "source_ref": f"actions/jobs/{job['id']}"})
+        except _READ_ERRORS + (UnboundLocalError,):
+            result["time_missing"].append("JOB_INTERVAL_UNRESOLVED:" + str(job.get("id")))
+    return result
+
+
+def _union_seconds(intervals):
+    from pilot.orchestrator.request_lifecycle import _stamp
+    pairs = sorted((_stamp(a), _stamp(b)) for a, b in intervals)
+    if not pairs:
+        return None
+    total = 0
+    first, last = pairs[0]
+    for a, b in pairs[1:]:
+        if a <= last:
+            last = max(last, b)
+        else:
+            total += (last - first).total_seconds()
+            first, last = a, b
+    return int(total + (last - first).total_seconds())
 
 
 def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
@@ -554,7 +940,9 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
     numbers = {row["number"] for row in prs}
     branches = {row["branch"] for row in prs}
     heads = {row["head"] for row in prs}
-    seals = {row["task_id"]: row for row in freeze.get("task_seals", [])}
+    seals = {row["task_id"]: dict(row, request_id=p, history_end_sha=freeze.get("exercise_end_sha"))
+             for row in freeze.get("task_seals", [])}
+    historical_tasks = {row["task_id"] for row in freeze.get("historical_tasks", [])} | set(seals)
     query = urlencode({"created": start.strftime("%Y-%m-%dT%H:%M:%SZ") + ".." +
                        end.strftime("%Y-%m-%dT%H:%M:%SZ")})
     for workflow in _WORKFLOWS:
@@ -567,22 +955,31 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
             try:
                 title = run.get("display_title", "")
                 task = None
+                associated = any(pr.get("number") in numbers for pr in run.get("pull_requests", []))
+                branch = (run.get("event") == "pull_request" and run.get("head_branch") in branches
+                          and run.get("head_sha") in heads)
+                linked = associated or branch
                 if workflow == "worker-native.yml":
-                    matches = [t for t in data["tasks"] if _recognized_run(
-                        dict(run, run_attempt=1), t)]
+                    matches = [t for t in data["tasks"] if _recognized_run(dict(run, run_attempt=1), t)]
                     if len(matches) != 1:
                         continue
                     task = matches[0]
+                    linked = False
                 elif workflow == "t7-request.yml":
-                    if title not in ("T7 " + p, "T7 " + freeze.get("intake_merge_sha", "")):
+                    if title not in ("T7 " + p, "T7 " + (freeze.get("intake_merge_sha") or "")):
                         continue
-                else:
-                    associated = any(pr.get("number") in numbers for pr in run.get("pull_requests", []))
-                    train = (workflow == "sandbox-train.yml" and
-                             any(title == f"sandbox-train PR #{n}" for n in numbers))
-                    branch = run.get("head_branch") in branches and run.get("head_sha") in (heads | set(data["commits"]))
-                    if not (associated or train or branch):
+                    # Scheduled T7 can select a different request on this SHA.
+                    # A verified push of the exact intake, or an explicit
+                    # validated dispatch, is distinct from a sweep.
+                    linked = (run.get("event") == "push" and
+                              run.get("head_sha") == freeze.get("intake_merge_sha"))
+                elif workflow == "exam-rehearsal.yml" and not linked and run.get("event") == "workflow_dispatch":
+                    missing.append("T40_EXPLICIT_TASK_DISPATCH_UNATTRIBUTABLE")
+                    continue
+                elif not linked:
+                    if workflow != "sandbox-train.yml" or not any(title == f"sandbox-train PR #{n}" for n in numbers):
                         continue
+                    # Title-only Train dispatches are observations, not proof.
                 if (run["repository"]["full_name"] != REPO
                         or run["head_repository"]["full_name"] != REPO
                         or run["path"].split("@")[0] != ".github/workflows/" + workflow
@@ -593,6 +990,11 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
                     attempt = api(f"actions/runs/{run['id']}/attempts/{n}")
                     if (attempt["id"] != run["id"] or attempt["run_attempt"] != n
                             or attempt["head_sha"] != run["head_sha"]
+                            or attempt["event"] != run["event"]
+                            or attempt.get("head_branch") != run.get("head_branch")
+                            or attempt.get("display_title") != run.get("display_title")
+                            or attempt.get("created_at") != run.get("created_at")
+                            or (attempt.get("head_repository") or {}).get("full_name") != REPO
                             or attempt["path"].split("@")[0] != ".github/workflows/" + workflow
                             or attempt["repository"]["full_name"] != REPO):
                         raise ValueError("RUN_ATTEMPT_UNRESOLVED")
@@ -600,25 +1002,64 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
                     if not start <= when <= end:
                         continue
                     login, bot = _platform_actor(attempt["triggering_actor"] if n > 1 else attempt["actor"])
-                    manual = not bot and (n > 1 or attempt["event"] == "workflow_dispatch")
+                    jobs = []
+                    candidate = linked
+                    # Do not query or assign entire global sweeps to a request.
+                    if candidate or task is not None or (workflow == "t7-request.yml"
+                            and attempt["event"] == "workflow_dispatch" and title == "T7 " + p):
+                        try:
+                            jobs = _attempt_jobs(attempt, api)
+                        except _READ_ERRORS:
+                            missing.append("ATTEMPT_JOBS_UNRESOLVED:" + str(run["id"]) + ":" + str(n))
+                    if workflow == "t7-request.yml" and attempt["event"] == "workflow_dispatch" and title == "T7 " + p:
+                        try:
+                            candidate = any(_step(job, "Validate explicit Train dispatch against trusted main").get("conclusion")
+                                            == "success" for job in jobs if job.get("name") == "admit")
+                        except _READ_ERRORS:
+                            candidate = False
                     entry = {"workflow": workflow, "run_id": run["id"], "run_attempt": n,
-                             "task": task, "actor": login, "event": attempt["event"],
+                             "task": task, "actor": login, "actor_kind": "PLATFORM_BOT" if bot else "PLATFORM_USER",
+                             "human_verified": False, "event": attempt["event"],
                              "started_at": attempt["run_started_at"], "status": attempt["status"],
                              "conclusion": attempt.get("conclusion"),
-                             "verdict": "INTERVENTION" if manual else "OBSERVED",
-                             "category": "OPERATIVE" if manual else "RUN",
-                             "code": ("MANUAL_RERUN" if n > 1 else "MANUAL_DISPATCH") if manual else "",
                              "source_ref": f"actions/runs/{run['id']}/attempts/{n}"}
                     if task is not None:
+                        # The deterministic task title is only a candidate. An
+                        # exact-attempt native job must attest its source and
+                        # live task binding, or expose a compatible public proof.
+                        source_attested = False
+                        try:
+                            native_jobs = [job for job in jobs if job.get("name") == "native"]
+                            proposal_commit = (attempt.get("display_title") or "").rsplit("-", 1)[-1]
+                            if len(native_jobs) == 1 and task in historical_tasks and _SHA40.fullmatch(proposal_commit):
+                                source_attested = (all(_step(native_jobs[0], step).get("conclusion") == "success" for step in (
+                                    "Independently attest source workflow and exact proposal-only commit",
+                                    "Admit live request before native attempt accounting")) and
+                                    _recognized_run(dict(attempt, run_attempt=1), task, sha=proposal_commit,
+                                                    allow_legacy_manual=False))
+                        except _READ_ERRORS:
+                            pass
                         if run["run_attempt"] == 1 and attempt["status"] == "completed":
                             entry.update(_native_artifacts(attempt, task, seals.get(task),
-                                                          api, archive_reader, end))
+                                                          api, archive_reader, end, jobs=jobs))
+                            candidate = source_attested or (task in historical_tasks and entry["attempt_evidence"] in (
+                                "PROOF_OBSERVED_NOT_EFFECTIVE_BUDGET", "NO_ATTEMPT_MARKER"))
                         else:
-                            entry.update(attempt_evidence="UNATTESTED", incremental_api_usd=None)
+                            entry.update(attempt_evidence="UNATTESTED", incremental_api_usd=None,
+                                         missing="ATTEMPT_ARCHIVE_UNAVAILABLE_OR_AMBIGUOUS")
+                            candidate = source_attested
+                    if not candidate:
+                        missing.append("RUN_ATTRIBUTION_UNRESOLVED:" + str(run["id"]) + ":" + str(n))
+                    manual = candidate and not bot and (n > 1 or attempt["event"] == "workflow_dispatch")
+                    entry.update(attribution="REQUEST_LINKED" if candidate else "UNATTRIBUTED",
+                                 verdict="INTERVENTION" if manual else "OBSERVED" if candidate else "OBSERVED_GLOBAL",
+                                 category="OPERATIVE" if manual else "RUN",
+                                 code=("MANUAL_RERUN" if n > 1 else "MANUAL_DISPATCH") if manual else "")
+                    entry.update(_run_intervals(attempt, jobs, start, end, candidate))
                     rows.append(entry)
             except _READ_ERRORS:
                 missing.append("RUN_OR_ATTEMPT_UNRESOLVED:" + workflow + ":" + str(run.get("id")))
-    return rows, sorted(set(missing))
+    return list({(x["run_id"], x["run_attempt"]): x for x in rows}.values()), sorted(set(missing))
 
 
 # The exercise is identified by the existing T9 intake merge, not a second
@@ -819,7 +1260,7 @@ def _public_pack_binding(raw, spec, ctx, base):
         raise ValueError("F1C_PACK_CONTEXT_INCOMPLETE")
 
 
-def _task_conditions(p, rev, history_rows, intake):
+def _task_conditions(p, rev, history_rows, intake, *, projection=None):
     """Read the first committed, complete package, not a later regenerated hash.
     New task identities are allowed; changes to already sealed inputs are not
     silently interpreted as the same evaluation.
@@ -832,6 +1273,7 @@ def _task_conditions(p, rev, history_rows, intake):
     tasks = set(tasks_of(p, rev))
     # Resolve both historical and current plans, including retired bindings.
     planned = {}
+    first_binding = {}
     from pilot.orchestrator.lot_recovery import parse, append_only
     initial_policy = tree_blob(ROOT, intake, "pilot/orchestrator/lot_recovery.json", optional=True)
     previous_policy = parse(initial_policy) if initial_policy is not None else {}
@@ -849,6 +1291,7 @@ def _task_conditions(p, rev, history_rows, intake):
                 if name in planned and planned[name][1] != pair[1]:
                     missing.append(name + ":TASK_PLAN_BINDING_CHANGED")
                 planned.setdefault(name, pair)
+                first_binding.setdefault(name, sha)
     lots, current = _plan_at(p, rev)
     if lots is None:
         missing.append("CHAIN_PLAN_UNAVAILABLE")
@@ -856,6 +1299,16 @@ def _task_conditions(p, rev, history_rows, intake):
         if name in planned and planned[name][1] != pair[1]:
             missing.append(name + ":TASK_PLAN_BINDING_CHANGED")
         planned.setdefault(name, pair)
+        first_binding.setdefault(name, rev)
+    if projection is not None:
+        projection["historical_tasks"] = [{"task_id": name, "lot_id": pair[0]["id"],
+            "original_task_id": pair[1]["task_name"], "first_binding": first_binding[name],
+            "template_ref": pair[1]["template_path"], "write_paths": sorted(pair[0].get("write_paths", [])),
+            "binding_status": "CURRENT" if name in current else "HISTORICAL",
+            "identity_role": ("SUCCESSOR" if name != pair[1]["task_name"] else
+                "SUPERSEDED" if any(t != name and b["task_name"] == name for t, (_, b) in planned.items())
+                else "ORIGINAL"),
+            "pack_status": "NOT_ATTESTED"} for name, pair in sorted(planned.items())]
     tasks.update(planned)
     prefix = f"pilot/runs/{p}/proposal_requests/"
     # Discover retired tasks as well as the current plan. Do not read hidden
@@ -1190,6 +1643,8 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
         if terminal_missing:
             result["missing"].append(terminal_missing)
         result["exercise_end_sha"] = rev
+        result["plan_lifetimes"] = []
+        result["recovery_history"] = []
         fixed = set(input_hashes)
         # Analysis and lots are generated only after intake: freeze the first
         # committed version, not an invented value at the start of the request.
@@ -1205,6 +1660,7 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                       f"pilot/orchestrator/chain_plans/{p}.json")
         seal_events, retire_events = {}, {}
         active_plan, pending_retirement = None, None
+        active_lifetime, pending_lifetime = None, None
         for sha, paths in reversed(rows):
             if any(path in generated for path in paths):
                 try:
@@ -1222,6 +1678,10 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                 if plan_doc is None:
                     if active_plan is not None and not present and active_plan[0] in paths:
                         pending_retirement = (sha,active_plan)
+                        pending_lifetime = active_lifetime
+                        if pending_lifetime is not None:
+                            pending_lifetime.update(status="RETIREMENT_UNRESOLVED", retirement_commit=sha)
+                        active_lifetime = None
                         active_plan = None
                     continue
                 if active_plan is None and present:
@@ -1237,11 +1697,21 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
                                 pass
                         if verified:
                             retire_events[retired] = old_ids
+                            if pending_lifetime is not None:
+                                pending_lifetime.update(status="RETIRED_VERIFIED", successor_plan_sha=sha)
+                                try:
+                                    pending_lifetime["retirement"] = _merge_time(retired, api)
+                                except _READ_ERRORS:
+                                    pending_lifetime["retirement_ref"] = "commits/" + retired
                         else:
                             result["missing"].append("F1C_PLAN_RETIREMENT_PROVENANCE_UNRESOLVED")
                         pending_retirement = None
                     seal_events[sha] = lot_ids
                     active_plan = (present[0] if len(present)==1 else None,lot_ids)
+                    active_lifetime = {"plan_sha": sha, "plan_ref": active_plan[0],
+                        "lot_ids": sorted(lot_ids), "task_ids": sorted(bindings), "status": "CURRENT_OBSERVED"}
+                    result["plan_lifetimes"].append(active_lifetime)
+        result["owned_inputs"] = sorted(own)
         own.update(git("ls-tree", "-r", "--name-only", intake, "--",
                        f"pilot/orchestrator/evidence_inputs/{p}/").splitlines())
         first = {}
@@ -1287,12 +1757,19 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
         if not required <= set(first):
             result["missing"].append("ANALYSIS_OR_LOTS_UNAVAILABLE")
         try:
-            tasks, task_drift, missing = _task_conditions(p, rev, rows, intake)
+            tasks, task_drift, missing = _task_conditions(p, rev, rows, intake, projection=result)
         except ValueError as exc:
             if str(exc) == "AUDIT_PROVENANCE:GIT_UNRESOLVED":
                 raise RuntimeError("F1C_GIT_UNAVAILABLE") from exc
             tasks, task_drift, missing = [], [], ["F1C_PLAN_INCONSISTENT"]
         result.update(task_seals=tasks)
+        seals = {t["task_id"]: t for t in tasks}
+        for row in result.get("historical_tasks", []):
+            if row["task_id"] in seals:
+                row.update(pack_status="SEALED", publication_commit=seals[row["task_id"]]["sealed_at"])
+            else:
+                row["pack_status"] = next((x.split(":", 1)[1] for x in missing
+                    if x.startswith(row["task_id"] + ":")), "NOT_ATTESTED")
         result["drift"].extend(task_drift)
         result["missing"].extend(missing)
         task_names = {t["task_id"] for t in tasks} | set(tasks_of(p, rev))
@@ -1300,12 +1777,20 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
             ("lot_recovery.json", "request_lifecycle_control.json", "native_format_activation.json")))
         policies = {path: _scoped_policy(p, task_names, intake, path) for path in scoped}
         result["initial_scoped_policies"] = dict(policies)
+        if policies.get("pilot/orchestrator/lot_recovery.json"):
+            result["recovery_history"].append({"commit": intake, "source_ref": "pilot/orchestrator/lot_recovery.json",
+                                               "records": policies["pilot/orchestrator/lot_recovery.json"],
+                                               "status": "SCOPED_POLICY_PROJECTION"})
         for sha, paths in reversed(rows):
             for path in set(paths) & set(scoped):
                 observed = _scoped_policy(p, task_names, sha, path)
                 if observed != policies[path]:
                     result["drift"].append({"commit": sha, "paths": [path]})
                     policies[path] = observed
+                    if path.endswith("/lot_recovery.json"):
+                        result["recovery_history"].append({"commit": sha, "source_ref": path,
+                                                           "records": observed,
+                                                           "status": "SCOPED_POLICY_PROJECTION"})
         if not tasks:
             result["missing"].append("NO_SEALED_TASK")
         result["observed_revision"] = rev
@@ -1412,6 +1897,121 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
     return result
 
 
+def _forgiveness_history(p, freeze, cutoff, api):
+    """Project existing public defect authorizations at their historical revision.
+    Verify records, never read the proposal patch or recompute spent attempts.
+    """
+    from pilot.audit.historical_evidence import tree_blob
+    from pilot.orchestrator.request_finalize import decode
+    from pilot.worker_v08.native_examiner_defect import verified_examiner_defects
+    from pilot.worker_v08.native_intake_defect import verified_intake_defects
+    from pilot.worker_v08.native_route_defect import verified_migration
+    from pilot.worker_v08.native_route_tool_defect import verified_route_tool_defects, _verified_preacceptance
+    import tempfile
+    found, missing = {}, []
+    intake = freeze.get("intake_merge_sha")
+    if not intake:
+        return [], ["FORGIVENESS_HISTORY_UNATTESTED"]
+    tasks = {row["task_id"] for row in freeze.get("historical_tasks", [])}
+    tasks.update(row["task_id"] for row in freeze.get("task_seals", []))
+    root = "pilot/worker_v08/"
+    kinds = ("examiner_defects", "intake_defects", "route_tool_defects", "route_migrations")
+    try:
+        changes = list(_history_paths(intake, cutoff, tuple(root + kind for kind in kinds) +
+                                      (root + "native_tasks",)))
+        for sha, paths in reversed(changes):
+            for task in sorted(tasks):
+                reg = root + "native_tasks/" + task + ".json"
+                record_paths = [root + kind + "/" + task + ".json" for kind in kinds]
+                per_run = root + "route_tool_defects/" + task + "/"
+                relevant = [path for path in paths if path in record_paths or path.startswith(per_run)]
+                if not relevant and reg not in paths:
+                    continue
+                try:
+                    raw = tree_blob(ROOT, sha, reg, optional=True)
+                    if raw is None:
+                        if relevant:
+                            missing.append("FORGIVENESS_REGISTRATION_UNRESOLVED:" + task + ":" + sha)
+                        continue
+                    record = decode(raw)
+                    if not isinstance(record, dict):
+                        raise ValueError("REGISTRATION_UNRESOLVED")
+                    with tempfile.TemporaryDirectory(prefix="lf-f1d-defects-") as tmp:
+                        snapshot = Path(tmp)
+                        available = {}
+                        for path in record_paths:
+                            data = tree_blob(ROOT, sha, path, optional=True)
+                            if data is None:
+                                continue
+                            if len(data) > 4096:
+                                raise ValueError("DEFECT_RECORD_OVERSIZE")
+                            available[path] = data
+                            target = snapshot / path
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            target.write_bytes(data)
+                        validated = []
+                        for kind, verifier in (("examiner_defects", verified_examiner_defects),
+                                               ("intake_defects", verified_intake_defects),
+                                               ("route_tool_defects", verified_route_tool_defects)):
+                            path = root + kind + "/" + task + ".json"
+                            if path not in available:
+                                continue
+                            values = verifier(snapshot, task, record)
+                            if not values:
+                                missing.append("FORGIVENESS_RECORD_UNRESOLVED:" + sha + ":" + path)
+                            for run_id, row in values.items():
+                                validated.append((path, run_id, row))
+                        migration_path = root + "route_migrations/" + task + ".json"
+                        if migration_path in available:
+                            row = verified_migration(snapshot, task, record)
+                            if row and type(row.get("source_run_id")) is int and row["source_run_id"] > 0:
+                                validated.append((migration_path, row["source_run_id"], {
+                                    "proposal_commit_sha": row["proposal_commit_sha"],
+                                    "task_pack_sha256": row["legacy_task_pack_sha256"]}))
+                            else:
+                                missing.append("FORGIVENESS_RECORD_UNRESOLVED:" + sha + ":" + migration_path)
+                        for path in git("ls-tree", "-r", "--name-only", sha, "--", per_run).splitlines():
+                            if not re.fullmatch(re.escape(per_run) + r"[1-9][0-9]*[.]json", path):
+                                continue
+                            data = tree_blob(ROOT, sha, path)
+                            if len(data) > 4096:
+                                raise ValueError("DEFECT_RECORD_OVERSIZE")
+                            row = decode(data)
+                            history = git("rev-list", "--first-parent", sha).splitlines()
+                            if row.get("current_control_sha") not in history or row.get("superseded_control_sha") not in history:
+                                raise ValueError("DEFECT_CONTROL_HISTORY_UNRESOLVED")
+                            values = _verified_preacceptance(ROOT, task, record, row)
+                            if len(values) != 1 or str(next(iter(values))) != Path(path).stem:
+                                missing.append("FORGIVENESS_RECORD_UNRESOLVED:" + sha + ":" + path)
+                                continue
+                            for run_id, item in values.items():
+                                validated.append((path, run_id, item))
+                        for path, run_id, row in validated:
+                            record_commit = git("log", "--first-parent", "--diff-merges=first-parent",
+                                                "-1", "--format=%H", sha, "--", path).strip()
+                            if not _SHA40.fullmatch(record_commit):
+                                missing.append("FORGIVENESS_RECORD_ORIGIN_UNRESOLVED:" + path)
+                                continue
+                            merge = None
+                            if api is not None:
+                                try:
+                                    merge = _merge_time(record_commit, api)
+                                except _READ_ERRORS:
+                                    missing.append("FORGIVENESS_PLATFORM_UNRESOLVED:" + record_commit)
+                            key = (task, run_id, path, record_commit, row["proposal_commit_sha"], row["task_pack_sha256"])
+                            found.setdefault(key, dict(row, task_id=task, run_id=run_id,
+                                record_commit=record_commit, verification_snapshot=sha,
+                                source_ref=path, run_ref=f"actions/runs/{run_id}",
+                                status="HISTORICAL_AUTHORIZATION_RECORD_VERIFIED" if merge else
+                                       "RECORD_CONTRACT_VERIFIED_PLATFORM_UNATTESTED",
+                                platform_merge=merge))
+                except _READ_ERRORS:
+                    missing.append("FORGIVENESS_HISTORY_UNRESOLVED:" + task + ":" + sha)
+    except _READ_ERRORS:
+        missing.append("FORGIVENESS_HISTORY_UNRESOLVED")
+    return list(found.values()), sorted(set(missing))
+
+
 def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
            api=None, archive_reader=None) -> dict:
     if not SLUG.fullmatch(p):
@@ -1424,9 +2024,23 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         archive_reader = actions_archive
     freeze = exercise_conditions(p, rev, api=api, archive_reader=archive_reader)
     cutoff = freeze.get("exercise_end_sha", rev)
-    data = collect(p, cutoff, (x["task_id"] for x in freeze.get("task_seals", [])))
+    historical = {x["task_id"] for x in freeze.get("historical_tasks", [])}
+    historical.update(x["task_id"] for x in freeze.get("task_seals", []))
+    data = collect(p, cutoff, historical, freeze=freeze)
+    forgiveness, forgiveness_missing = _forgiveness_history(p, freeze, cutoff, api) if historical else ([], [])
     terminal = terminal_projection(p, rev, freeze, api)
-    labels, runs = [], []
+    terminal["forgiveness_history"] = forgiveness
+    terminal["missing"].extend(forgiveness_missing)
+    for event in terminal["recovery_history"]:
+        event["run_refs"] = sorted({f"actions/runs/{run_id}" for row in event.get("records") or []
+                                    for run_id in row["original_run_ids"] + row["forgiven_run_ids"]})
+    for row in terminal["lots"]:
+        if row.get("merge_sha"):
+            row["merge_ref"] = "commits/" + row["merge_sha"]
+        if row.get("effective_exhaustion"):
+            proof = row["effective_exhaustion"]
+            row["run_refs"] = [f"actions/runs/{run_id}" for run_id in proof["original_run_ids"] + proof["run_ids"]]
+    labels, runs, prs = [], [], []
     missing = list(data["missing"])
     scope_limitations = ["GLOBAL_SWEEPS_AND_EXTERNAL_INTERVENTIONS_NOT_EXHAUSTIVELY_ATTRIBUTABLE"]
     missing.extend(x for x in freeze.get("missing", [])
@@ -1448,11 +2062,33 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
     else:
         missing.append("PLATFORM_INTERVENTIONS_NOT_OBSERVED")
     missing.extend(x["code"] for x in labels if x.get("verdict") == "UNKNOWN")
+    # Keep verified policy records independently from observations of proofs.
+    # A match annotates the evidence, never changes the effective budget.
+    for task in terminal["historical_tasks"]:
+        task["run_refs"] = sorted({row["source_ref"] for row in runs if row.get("task") == task["task_id"]
+                                   and row.get("attribution") == "REQUEST_LINKED"})
+        task["pr_refs"] = sorted({row["source_ref"] for row in prs if row.get("task") == task["task_id"]})
+    for record in forgiveness:
+        matching = [row for row in runs if row.get("run_id") == record["run_id"]
+                    and row.get("task") == record["task_id"] and row.get("conclusion") == "failure"
+                    and row.get("task_pack_sha256") == record["task_pack_sha256"]
+                    and row.get("proposal_commit_sha") == record["proposal_commit_sha"]]
+        record["run_corroboration"] = "PUBLIC_RECEIPT_MATCH" if len(matching) == 1 else "UNATTESTED"
     # No causal relationship to global sweeps, external chat, or tooling-only
     # commits is inferred merely from overlap in time.
     if not times:
         missing.append("INTERVENTION_TIME_WINDOW_UNATTESTED")
     interventions = [r for r in data["rows"] + labels + runs if r.get("verdict") == "INTERVENTION"]
+    execution = [interval for row in runs for interval in row.get("execution_intervals", [])]
+    waits = [row["wait_interval"] for row in runs if row.get("wait_interval") is not None]
+    execution_metrics = {"observed_execution_union_seconds": _union_seconds(
+                            [(x["start"], x["end"]) for x in execution]),
+                         "observed_wait_union_seconds": _union_seconds(waits),
+                         "total_execution_seconds": None, "total_wait_seconds": None,
+                         "human_active_seconds": None,
+                         "status": "PARTIAL" if execution or waits else "UNATTESTED",
+                         "missing": sorted(set(missing + [reason for row in runs for reason in row.get("time_missing", [])] +
+                            ["GLOBAL_AND_EXTERNAL_TIME_UNATTESTED", "HUMAN_ACTIVE_TIME_UNMEASURED"]))}
     summary: dict[str, list[str]] = {}
     for r in interventions:
         summary.setdefault(r["code"], [])
@@ -1460,7 +2096,8 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         if key not in summary[r["code"]]:
             summary[r["code"]].append(key)
     native = [row for row in runs if row["workflow"] == "worker-native.yml"]
-    cost_missing = [row["source_ref"] for row in native if row.get("incremental_api_usd") is None]
+    cost_missing = [{"source_ref": row["source_ref"], "reason": row.get("missing", "COST_UNATTESTED")}
+                    for row in native if row.get("incremental_api_usd") is None]
     native_observed = sum(row.get("incremental_api_usd") == 0 for row in native)
     costs = {"native_incremental_api_usd": 0 if native and not cost_missing and not missing else None,
              "observed_native_incremental_api_usd": 0 if native_observed else None,
@@ -1481,10 +2118,15 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         "intervention_missing": sorted(set(missing)),
         "by_code": {k: sorted(v) for k, v in sorted(summary.items())},
         "label_events": labels, "actions_history": runs, "costs": costs,
+        "pr_history": prs, "execution_metrics": execution_metrics,
+        "finding_units": {"git": "commit/path author metadata", "events": "platform event id",
+                          "runs": "run id / attempt; not a physical person or total actions"},
         "rows": data["rows"],
         "notes": ["PAULO_O_GPT: Paulo y GPT comparten identidad de GitHub; no se distinguen.",
                   "ALLOWED_HUMAN, CONSTRUCTOR_EXPECTED y EXAMINER_EXPECTED no cuentan como intervención.",
                   "Los hallazgos de aprobación prevista se separan de los actos operativos; no todo acto humano es un rescate.",
+                  "Autor Git y cuenta de plataforma son metadatos distintos; no prueban una persona física.",
+                  "Los hallazgos commit/ruta, evento e intento no son unidades equivalentes de acciones humanas.",
                   "Los eventos externos, sweeps globales y mantenimiento sin vínculo causal no se atribuyen por coincidencia temporal.",
                   "Los costes nativos observados son incrementales; no acreditan suscripción, consumo externo ni factura.",
                   "El historial de proofs es observacional; no sustituye el presupuesto efectivo gobernado."],
@@ -1542,8 +2184,13 @@ def markdown(r: dict) -> str:
                   "Estado observado: " + str(terminal["observed_stage"]),
                   "Lotes planificados / integrados: " + str(terminal["planned_count"]) + " / " +
                   str(terminal["integrated_count"]), ""]
+        lines.append("Identidad y objetivo: " + json.dumps({"exercise_id": terminal["exercise_id"],
+                     "objective": terminal["objective"]}, ensure_ascii=True, sort_keys=True))
         for lot in terminal["lots"]:
             lines.append("- Lote: " + json.dumps(lot, ensure_ascii=True, sort_keys=True))
+        for key in ("historical_lots", "historical_tasks", "recovery_history", "forgiveness_history"):
+            for row in terminal[key]:
+                lines.append("- " + key + ": " + json.dumps(row, ensure_ascii=True, sort_keys=True))
         lines += ["H_REPORT SHA-256: " + str(terminal["report_sha256"]),
                   "Presupuesto efectivo terminal (si existe): " +
                   json.dumps(terminal["exhaustion"], ensure_ascii=True, sort_keys=True),
@@ -1554,10 +2201,12 @@ def markdown(r: dict) -> str:
         lines += ["", "## Intervenciones y ejecuciones acreditables", "",
                   "Hallazgos observados: " + str(r["observed_intervention_count"]),
                   "Total de hallazgos: " + str(r["intervention_count"]), ""]
-        for event in r["label_events"] + r["actions_history"]:
+        for event in r["pr_history"] + r["label_events"] + r["actions_history"]:
             lines.append("- " + json.dumps(event, ensure_ascii=True, sort_keys=True))
+        lines.append("Intervalos observados (unión, no suma; totales no acreditados): " +
+                     json.dumps(r["execution_metrics"], ensure_ascii=True, sort_keys=True))
         for row in r["rows"]:
-            if row["verdict"] == "INTERVENTION":
+            if row["verdict"] in ("INTERVENTION", "OBSERVED_SHARED"):
                 lines.append("- Git: " + json.dumps(row, ensure_ascii=True, sort_keys=True))
         for reason in r["intervention_scope_limitations"]:
             lines.append("- Límite de cobertura: " + reason)

@@ -239,6 +239,8 @@ class ExerciseConditions(unittest.TestCase):
         result = r.conditions()
         self.assertIn("t1:TASK_NOT_YET_REGISTERED",result["missing"])
         self.assertEqual(result["status"],"CONDITIONS_UNRESOLVED")
+        self.assertEqual(result["historical_tasks"][0]["task_id"], "t1")
+        self.assertEqual(result["historical_tasks"][0]["pack_status"], "TASK_NOT_YET_REGISTERED")
 
     def test_hash_consistent_empty_pack_rejected(self):
         r = Repo().exercise(malformed_pack=True)
@@ -344,11 +346,19 @@ class ExerciseConditions(unittest.TestCase):
             raise KeyError(path)
         self.assertEqual(_seal(r.root,"req-101",seal,api)[0],seal)
         governed=r.conditions(api)
+        self.assertEqual(len(governed["plan_lifetimes"]), 2)
+        old, current = governed["plan_lifetimes"]
+        self.assertEqual(old["status"], "RETIRED_VERIFIED")
+        self.assertEqual(old["retirement"]["pr"], 112)
+        self.assertEqual(old["successor_plan_sha"], seal)
+        self.assertEqual(current["status"], "CURRENT_OBSERVED")
+        self.assertEqual(old["lot_ids"], current["lot_ids"])
         self.assertEqual(governed["generated_inputs"][own]["commit"],introduced)
         self.assertFalse(any(own in row["paths"] for row in governed["drift"]))
         unresolved=r.conditions(lambda path: [] if path.startswith("issues/112/events?") else api(path))
         self.assertNotIn(own,unresolved["generated_inputs"])
         self.assertIn("F1C_PLAN_RETIREMENT_PROVENANCE_UNRESOLVED",unresolved["missing"])
+        self.assertEqual(unresolved["plan_lifetimes"][0]["status"], "RETIREMENT_UNRESOLVED")
         self.assertTrue(any(own in row["paths"] for row in unresolved["drift"]))
         (r.root/own).unlink()
         r.commit(BOT,{})
@@ -367,6 +377,12 @@ class ExerciseConditions(unittest.TestCase):
         updated=r.conditions()
         self.assertEqual(updated["exercise_id"],initial["exercise_id"])
         self.assertIn("t12:TASK_NOT_YET_REGISTERED",updated["missing"])
+        identities = {x["task_id"]: x for x in updated["historical_tasks"]}
+        self.assertEqual(identities["t1"]["identity_role"], "SUPERSEDED")
+        self.assertEqual(identities["t12"]["identity_role"], "SUCCESSOR")
+        self.assertEqual(identities["t12"]["original_task_id"], "t1")
+        self.assertEqual(identities["t12"]["pack_status"], "TASK_NOT_YET_REGISTERED")
+        self.assertEqual(updated["recovery_history"][-1]["records"][0]["original_run_ids"], [1, 2, 3])
         self.assertEqual(updated["status"],"INVALIDATED_CONDITION_DRIFT")
         original=(r.root/r.template_path).read_text()
         r.commit(PAULO,{r.template_path:'{}',
@@ -593,7 +609,9 @@ class InterventionReport(unittest.TestCase):
         r.commit(PAULO, {"pilot/runs/demo/request.md": "pedido\n"})
         r.commit(BOT, {"pilot/runs/demo/lots.json":
                        json.dumps({"lots": [{"write_paths": ["apps/x/src/main/A.java"]}]})})
-        r.commit(PAULO, {"apps/x/src/main/A.java": "hand written"})
+        # Preserve the positive causal case: this commit also changes its own request evidence.
+        r.commit(PAULO, {"apps/x/src/main/A.java": "hand written",
+                         "pilot/runs/demo/state.json": "{}"})
         self.assertIn("MANUAL_CODE", self.run_report(r)["by_code"])
 
 
@@ -682,11 +700,17 @@ class InterventionReport(unittest.TestCase):
         human = {"login": "owner", "type": "User"}
         run = {"id": 77, "run_attempt": 3, "display_title": "sandbox-train PR #5",
                "head_sha": "a"*40, "head_branch": "main", "repository": repo,
+               "event": "workflow_dispatch", "created_at": "2026-01-01T11:55:00Z",
+               "pull_requests": [{"number": 5}],
                "head_repository": repo, "path": ".github/workflows/sandbox-train.yml"}
         def api(path):
             if path.startswith("actions/workflows/"):
                 rows = [run] if "sandbox-train.yml" in path else []
                 return {"total_count": len(rows), "workflow_runs": rows}
+            if "/jobs?" in path:
+                n = int(path.split("/attempts/")[1].split("/")[0])
+                return {"total_count": 1, "jobs": [{"id": n, "run_id": 77, "run_attempt": n,
+                    "started_at": "2026-01-01T12:01:00Z", "completed_at": "2026-01-01T12:11:00Z"}]}
             n = int(path.rsplit("/", 1)[1])
             return dict(run, run_attempt=n, actor=bot, triggering_actor=human,
                         event="workflow_dispatch", status="completed", conclusion="failure",
@@ -699,6 +723,11 @@ class InterventionReport(unittest.TestCase):
         self.assertEqual(rows[0]["verdict"], "OBSERVED")
         self.assertEqual(rows[1]["code"], "MANUAL_RERUN")
         self.assertEqual(rows[1]["actor"], "owner")
+        self.assertEqual(rows[1]["actor_kind"], "PLATFORM_USER")
+        self.assertFalse(rows[1]["human_verified"])
+        self.assertIsNone(rows[1]["wait_interval"])
+        intervals = [(i["start"], i["end"]) for row in rows for i in row["execution_intervals"]]
+        self.assertEqual(mod._union_seconds(intervals), 600)
 
     def test_native_cost_inventory_failure_never_becomes_zero(self):
         from datetime import datetime, timezone
@@ -715,44 +744,361 @@ class InterventionReport(unittest.TestCase):
         import io
         import zipfile
         from datetime import datetime, timezone
-        mod = load(Repo().root)
-        sha, pack = "a"*40, "b"*64
+        from programming_agent_runner.hashutil import canonical_json_bytes
+        from pilot.orchestrator.pg06_baseline import REPO
+        r = Repo().exercise()
+        mod = load(r.root)
+        sha = r.git("rev-parse", "HEAD")
+        seal = dict(r.conditions()["task_seals"][0], request_id="req-101", history_end_sha=sha)
+        pack = seal["task_pack_sha256"]
+        proposal_commit, proposal_hash = "a"*40, "c"*64
         run = {"id": 77, "run_attempt": 1, "head_sha": sha, "head_branch": "main",
-               "event": "workflow_dispatch", "display_title": "lf-native-t1-a1",
-               "created_at": "2026-01-01T00:00:00Z", "repository": {"id": 1}}
+               "event": "workflow_dispatch", "display_title": "lf-native-t1-a1-" + proposal_commit,
+               "created_at": "2026-01-01T02:00:00Z", "run_started_at": "2026-01-01T02:01:00Z",
+               "status": "completed", "conclusion": "success",
+               "repository": {"id": 1, "full_name": REPO}, "head_repository": {"id": 1, "full_name": REPO},
+               "path": ".github/workflows/worker-native.yml"}
         cost = {"schema_version": "LF_NATIVE_INCREMENTAL_API_COST_V1",
                 "cost_scope": "incremental_api", "real_api_usage": False, "api_calls": 0,
                 "total_usd": 0, "subscription_cost": "NOT_EVALUATED", "tokens": "NOT_REPORTED"}
+        feedback = {"schema_version": "LF_NATIVE_VISIBLE_FEEDBACK_V1", "attempt": 1,
+                    "kind": "VISIBLE_ACCEPTANCE_ONLY", "commands": [
+                        {"name": "visible", "status": "PASS", "reason": None, "returncode": 0,
+                         "stdout_excerpt": "", "stderr_excerpt": ""}]}
         status = {"schema_version": "LF_NATIVE_RESULT_SUMMARY_V1", "task_id": "t1",
                   "attempt": 1, "task_pack_sha256": pack, "production_authority": False,
-                  "receipt_authenticated": False}
+                  "receipt_authenticated": False, "authority": "REAL_SANDBOX_UNAUTHENTICATED",
+                  "status": "PASS", "proposal_sha256": proposal_hash,
+                  "feedback_sha256": hashlib.sha256(canonical_json_bytes(feedback)).hexdigest()}
         proof = {"task_id": "t1", "attempt": 1, "task_pack_sha256": pack, "run_id": 77}
+        fmt = {"schema_version": "LF_NATIVE_FORMAT_RESULT_V2", "task_id": "t1",
+               "proposal_commit_sha": proposal_commit, "run_id": 77, "next_functional_attempt": 1,
+               "functional_attempt_consumed": False, "task_pack_sha256": pack,
+               "proposal_sha256": proposal_hash, "patch_sha256": "d"*64,
+               "status": "PASS", "reason": "OK", "paths": [], "diagnostics": []}
+        def step(name, minute, conclusion="success"):
+            stamp = f"2026-01-01T02:{minute:02d}:00Z"
+            return {"name": name, "conclusion": conclusion, "started_at": stamp, "completed_at": stamp}
+        worker = step("Execute original run_verified_worker using native proposal (single attempt)", 9)
+        job = {"id": 501, "name": "native", "run_id": 77, "run_attempt": 1,
+               "status": "completed", "conclusion": "success",
+               "started_at": "2026-01-01T02:02:00Z", "completed_at": "2026-01-01T02:20:00Z",
+               "steps": [step("Independently attest source workflow and exact proposal-only commit", 3),
+                         step("Prevalidate native proposal format before examiner material", 4),
+                         step("Upload public native format preflight evidence", 5), worker,
+                         step("Upload CI-generated attempt proof for future run admission", 10),
+                         step("Upload CI-generated signed NO_ATTEMPT marker for forgivable pre-attempt refusal", 11),
+                         step("Upload cost and visible-only feedback", 12)]}
         def archive(values):
             data = io.BytesIO()
             with zipfile.ZipFile(data, "w") as z:
                 for name, value in values.items():
                     z.writestr(name, json.dumps(value))
             return data.getvalue()
-        blobs = {1: archive({"attempt-proof.json": proof}),
-                 2: archive({"status.json": status, "feedback.json": {}, "cost.json": cost})}
-        def api(_):
-            rows = [{"id": n, "name": name, "expired": False,
-                     "created_at": "2026-01-01T01:00:00Z",
+        def rebuild():
+            return {1: archive({"attempt-proof.json": proof}),
+                    2: archive({"status.json": status, "feedback.json": feedback, "cost.json": cost}),
+                    3: archive({"format-result.json": fmt})}
+        blobs = rebuild()
+        names = {1: ("native-attempt-proof", 10), 2: ("native-visible-feedback-and-cost", 12),
+                 3: ("native-format-preflight", 5)}
+        expired = set()
+        duplicate = False
+        publication_parents = r.git("show", "-s", "--format=%P", seal["sealed_at"]).split()
+        def api(path):
+            if path == "pulls/102":
+                return {"number": 102, "merged": True, "merge_commit_sha": seal["sealed_at"],
+                        "merged_at": "2026-01-01T01:00:00Z",
+                        "base": {"ref": "main", "repo": {"full_name": REPO}},
+                        "head": {"sha": publication_parents[1], "repo": {"full_name": REPO}}}
+            rows = [{"id": n, "name": name, "expired": n in expired,
+                     "created_at": f"2026-01-01T02:{minute:02d}:00Z",
                      "digest": "sha256:" + hashlib.sha256(blobs[n]).hexdigest(),
                      "workflow_run": {"id": 77, "head_sha": sha, "repository_id": 1,
                                       "head_repository_id": 1, "head_branch": "main"}}
-                    for n, name in ((1, "native-attempt-proof"), (2, "native-visible-feedback-and-cost"))]
-            return {"total_count": 2, "artifacts": rows}
+                    for n, (name, minute) in names.items()]
+            if duplicate:
+                rows.append(dict(rows[0], id=99))
+            return {"total_count": len(rows), "artifacts": rows}
         end = datetime(2026, 1, 2, tzinfo=timezone.utc)
         reader = lambda path: blobs[int(path.split("/")[2])]
-        row = mod._native_artifacts(run, "t1", {"task_pack_sha256": pack}, api, reader, end)
+        def result(*, run_override=None, seal_override=None, read=reader):
+            return mod._native_artifacts(run if run_override is None else run_override, "t1",
+                seal if seal_override is None else seal_override, api, read, end, jobs=[job])
+        row = result()
         self.assertEqual(row["incremental_api_usd"], 0, row)
         self.assertEqual(row["attempt_evidence"], "PROOF_OBSERVED_NOT_EFFECTIVE_BUDGET")
-        wrong = mod._native_artifacts(run, "t1", {"task_pack_sha256": "c"*64}, api, reader, end)
-        self.assertIsNone(wrong["incremental_api_usd"])
-        tampered = mod._native_artifacts(run, "t1", {"task_pack_sha256": pack}, api,
-            lambda path: reader(path) + b"x", end)
-        self.assertIsNone(tampered["incremental_api_usd"])
+        self.assertEqual(row["proposal_hash_corroboration"], "FORMAT_RECEIPT_MATCH")
+        self.assertEqual(row["public_result"], "PASS")
+        # Authentic FAIL is also zero incremental API usage, not a success.
+        run["conclusion"] = job["conclusion"] = worker["conclusion"] = "failure"
+        status["status"] = "FAIL"
+        feedback["commands"][0].update(status="FAIL", reason="EXIT_NONZERO", returncode=1)
+        status["feedback_sha256"] = hashlib.sha256(canonical_json_bytes(feedback)).hexdigest()
+        blobs = rebuild()
+        row = result()
+        self.assertEqual(row["incremental_api_usd"], 0, row)
+        self.assertEqual(row["public_result"], "FAIL")
+        self.assertIsNone(result(seal_override=dict(seal, task_pack_sha256="f"*64))["incremental_api_usd"])
+        self.assertIsNone(result(read=lambda path: reader(path) + b"x")["incremental_api_usd"])
+        self.assertEqual(result(run_override=dict(run, created_at="2026-01-01T00:00:00Z"))["missing"],
+                         "RUN_BEFORE_PACK_PUBLICATION")
+        # Valid ZIP digest but incomplete/inconsistent public receipt.
+        previous = status.pop("authority")
+        blobs = rebuild()
+        self.assertIsNone(result()["incremental_api_usd"])
+        status["authority"] = previous
+        feedback["commands"][0]["reason"] = "different"
+        blobs = rebuild()
+        self.assertIsNone(result()["incremental_api_usd"])
+        feedback["commands"][0]["reason"] = "EXIT_NONZERO"
+        fmt["proposal_sha256"] = "e"*64
+        blobs = rebuild()
+        self.assertEqual(result()["missing"], "FORMAT_RECEIPT_MISMATCH")
+        fmt["proposal_sha256"] = proposal_hash
+        blobs = rebuild()
+        expired.add(2)
+        self.assertIsNone(result()["incremental_api_usd"])
+        expired.clear()
+        duplicate = True
+        self.assertIsNone(result()["incremental_api_usd"])
+        duplicate = False
+        removed = names.pop(2)
+        self.assertEqual(result()["missing"], "NATIVE_COST_BUNDLE_MISSING")
+        names[2] = removed
+        names[2] = (removed[0], 13)
+        self.assertEqual(result()["missing"], "ARTIFACT_UPLOAD_WINDOW_UNRESOLVED")
+        names[2] = removed
+        # NO_ATTEMPT marker does not manufacture zero cost or spend a proof.
+        names.pop(1)
+        names.pop(2)
+        names.pop(3)
+        names[4] = ("native-no-attempt", 11)
+        marker = {"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": "t1",
+                  "run_id": 77, "attempt": 1, "reason": "PRE_ATTEMPT"}
+        blobs[4] = archive({"no-attempt.json": marker})
+        row = result()
+        self.assertEqual(row["attempt_evidence"], "NO_ATTEMPT_MARKER")
+        self.assertIsNone(row["incremental_api_usd"])
+        marker["attempt"] = 2
+        blobs[4] = archive({"no-attempt.json": marker})
+        self.assertEqual(result()["attempt_evidence"], "UNATTESTED")
+
+    def test_terminal_failed_partial_and_cancelled_use_effective_authority(self):
+        from unittest.mock import patch
+        from pilot.orchestrator import request_finalize as final
+        r = Repo()
+        mod = load(r.root)
+        rev = r.git("rev-parse", "HEAD")
+        merge = "a"*40
+        objective = b"Implementar el objetivo\n"
+        freeze = {"exercise_end_sha": rev, "intake_merge_sha": rev, "exercise_id": "req-101@" + rev,
+                  "request_input_sha256": {"pilot/runs/req-101/request.md": hashlib.sha256(objective).hexdigest()},
+                  "plan_lifetimes": [{"plan_sha": "b"*40, "lot_ids": ["OLD"], "status": "RETIRED_VERIFIED"}]}
+        ledger = json.dumps({"entries": [{"request": "req-101", "lot": "A", "status": "ATTESTED"}]}).encode()
+        proof = {"task": "b2", "max_attempts": 1, "run_ids": [44], "original_run_ids": [11, 22, 33]}
+        for stage, exhaustion, expected in (
+                ("FAILED_FINAL", {"B": proof}, ["INTEGRATED", "EXHAUSTED", "PENDING_AT_TERMINAL_DECISION"]),
+                ("CANCELLED_FINAL", {}, ["INTEGRATED", "CANCELLED", "CANCELLED"])):
+            with self.subTest(stage=stage), \
+                    patch.object(final, "lot_registry", return_value=(["A", "B", "C"], {"A": merge})), \
+                    patch.object(final, "read_state", return_value={"stage": stage, "terminal": {"exhaustion": exhaustion}}), \
+                    patch.object(final.MainView, "read", side_effect=lambda path: objective if path.endswith("request.md") else ledger), \
+                    patch.object(final, "evidence_records", return_value=[{"complete": True,
+                        "evidence_sha256": "e"*64, "stages": {"PG-06": {"status": "CANDIDATE"}}}]), \
+                    patch.object(final, "terminal_outcome", return_value={"stage": stage, "fingerprint": "f"*64}), \
+                    patch.object(final, "verified_report", return_value="c"*64):
+                result = mod.terminal_projection("req-101", rev, freeze, None)
+            self.assertEqual(result["stage"], stage)
+            self.assertEqual([row["lot_status"] for row in result["lots"]], expected)
+            self.assertEqual(result["planned_count"], 3)
+            self.assertEqual(result["integrated_count"], 1)
+            self.assertEqual(result["historical_lots"][0]["lot_ids"], ["OLD"])
+            self.assertEqual(result["report_sha256"], "c"*64)
+            self.assertEqual(result["objective"]["text"], objective.decode())
+            self.assertEqual(result["lots"][0]["cp37"], "CANDIDATE_ONLY")
+            if stage == "FAILED_FINAL":
+                self.assertEqual(result["lots"][1]["effective_exhaustion"], proof)
+                self.assertNotIn("effective_exhaustion", result["lots"][2])
+
+    def test_t7_unmerged_branches_require_tree_and_historical_intake(self):
+        from datetime import datetime, timezone
+        from pilot.orchestrator.pg06_baseline import REPO
+        r = Repo()
+        files = {f"pilot/runs/{p}/{name}": "{}" for p in ("req-101", "req-202")
+                 for name in ("request.md", "request_meta.json")}
+        r.commit(BOT, files)
+        base = r.git("rev-parse", "HEAD")
+        r.git("checkout", "-qb", "own-t7")
+        r.commit(BOT, {"pilot/runs/req-101/lots.json": "{}"})
+        own = r.git("rev-parse", "HEAD")
+        r.git("checkout", "-qb", "other-t7", base)
+        r.commit(BOT, {"pilot/runs/req-202/lots.json": "{}"})
+        other = r.git("rev-parse", "HEAD")
+        r.git("checkout", "-q", "main")
+        mod = load(r.root)
+        def pr(number, head, branch):
+            return {"id": number, "number": number, "created_at": "2026-01-01T01:00:00Z",
+                    "base": {"ref": "main", "repo": {"full_name": REPO}},
+                    "head": {"ref": branch, "sha": head, "repo": {"full_name": REPO}}}
+        prefix = "lf/generated-t7/" + base[:12]
+        prs = [pr(5, own, prefix), pr(6, own, prefix + "-req-101"),
+               pr(7, other, prefix), pr(8, other, prefix + "-req-101")]
+        prs += [{"id": n, "created_at": "2026-01-03T00:00:00Z"} for n in range(100, 196)]
+        nodes, trees = {}, {}
+        for sha in (own, other):
+            tree = r.git("show", "-s", "--format=%T", sha)
+            nodes["git/commits/" + sha] = {"sha": sha, "tree": {"sha": tree}, "parents": [{"sha": base}]}
+            rows = []
+            for line in r.git("ls-tree", "-r", sha).splitlines():
+                meta, path = line.split("\t")
+                mode, kind, blob = meta.split()
+                rows.append({"path": path, "mode": mode, "type": kind, "sha": blob})
+            trees["git/trees/" + tree + "?recursive=1"] = {"sha": tree, "truncated": False, "tree": rows}
+        def api(path):
+            if path.startswith("pulls?"):
+                if path.endswith("page=1"):
+                    return prs
+                raise OSError("later page unavailable")
+            if path in nodes:
+                return nodes[path]
+            if path in trees:
+                return trees[path]
+            raise KeyError(path)
+        found, missing = mod.prs_in_scope("req-101", {"tasks": [], "commits": [],
+            "intake_merge_sha": base}, base, api, datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 1, 2, tzinfo=timezone.utc))
+        self.assertEqual([row["number"] for row in found], [5, 6])
+        self.assertIn("PR_INVENTORY_PARTIAL", missing)
+        self.assertIn("T7_PR_OWNERSHIP_UNRESOLVED:8", missing)
+        self.assertNotIn(own, r.git("rev-list", "--first-parent", base).splitlines())
+
+    def test_global_t7_rerun_and_unbound_t40_never_become_request_interventions(self):
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        sha = "a"*40
+        repo = {"full_name": "paulozterra/lf-programming-sandbox", "id": 1}
+        run = {"id": 77, "run_attempt": 2, "display_title": "T7 " + sha,
+               "head_sha": sha, "head_branch": "main", "repository": repo, "head_repository": repo,
+               "path": ".github/workflows/t7-request.yml", "event": "schedule",
+               "created_at": "2026-01-01T11:55:00Z", "run_started_at": "2026-01-01T12:00:00Z",
+               "actor": {"login": "github-actions[bot]", "type": "Bot"},
+               "triggering_actor": {"login": "owner", "type": "User"},
+               "status": "completed", "conclusion": "failure"}
+        t40 = dict(run, id=78, event="workflow_dispatch", path=".github/workflows/exam-rehearsal.yml",
+                   display_title="LF exam rehearsal")
+        def api(path):
+            if path.startswith("actions/workflows/"):
+                rows = [run] if "t7-request.yml" in path else [t40] if "exam-rehearsal.yml" in path else []
+                return {"total_count": len(rows), "workflow_runs": rows}
+            if "/jobs?" in path:
+                self.fail("global job durations must not be assigned")
+            return dict(run, run_attempt=int(path.rsplit("/", 1)[1]))
+        rows, missing = mod.actions_history("req-101", {"tasks": [], "commits": []}, [],
+            {"intake_merge_sha": sha}, api, None, datetime(2026, 1, 1, tzinfo=timezone.utc),
+            datetime(2026, 1, 2, tzinfo=timezone.utc))
+        self.assertEqual([x["verdict"] for x in rows], ["OBSERVED_GLOBAL", "OBSERVED_GLOBAL"])
+        self.assertEqual(rows[1]["actor"], "owner")
+        self.assertTrue(all(not x["execution_intervals"] and x["wait_interval"] is None for x in rows))
+        self.assertIn("T40_EXPLICIT_TASK_DISPATCH_UNATTRIBUTABLE", missing)
+        self.assertIn("RUN_ATTRIBUTION_UNRESOLVED:77:2", missing)
+
+    def test_scoped_policy_inputs_and_standalone_functional_change(self):
+        from pilot.orchestrator.request_lifecycle import SUSPENDED
+        r = Repo().exercise(pending=True, legacy=True)
+        policy = "pilot/orchestrator/request_lifecycle_control.json"
+        recovery = "pilot/orchestrator/lot_recovery.json"
+        other = {"req-102": {"state": SUSPENDED, "authorization_pr": 91}}
+        rec = {"request_id": "req-102", "lot_id": "SOL-9", "original_task": "z1",
+               "successor_task": "z12", "original_run_ids": [1, 2, 3], "forgiven_run_ids": [],
+               "max_additional_attempts": 1, "blocked_pr": 91, "blocked_pr_head": "a"*40}
+        def control(rows):
+            return json.dumps({"schema_version": "LF_REQUEST_LIFECYCLE_CONTROL_V1", "requests": rows})
+        def recover(rows):
+            return json.dumps({"schema_version": "LF_LOT_RECOVERY_V1", "recoveries": rows})
+        foreign_path = "pilot/orchestrator/native_inputs/foreign.task.json"
+        r.commit(PAULO, {policy: control(other), recovery: recover([rec]), foreign_path: "{}"})
+        foreign = r.git("rev-parse", "HEAD")
+        ours = dict(rec, request_id="req-101", lot_id="SOL-1", original_task="t1", successor_task="t12",
+                    blocked_pr=92)
+        r.commit(PAULO, {policy: control(dict(other, **{"req-101": {"state": SUSPENDED, "authorization_pr": 92}})),
+                         recovery: recover([rec, ours])})
+        own = r.git("rev-parse", "HEAD")
+        own_input = "pilot/orchestrator/evidence_inputs/req-101/SOL-1.json"
+        r.commit(PAULO, {r.template_path: "{}", own_input: "{}", foreign_path: "unrelated",
+                         "pilot/orchestrator/evidence_inputs/req-102/SOL-1.json": "{}"})
+        path = r.lots["lots"][0]["write_paths"][0]
+        r.commit(PAULO, {path: "standalone shared change"})
+        shared = r.git("rev-parse", "HEAD")
+        mod = load(r.root)
+        freeze = r.conditions()
+        rows = mod.collect("req-101", shared, [x["task_id"] for x in freeze["historical_tasks"]], freeze=freeze)
+        self.assertFalse(any(row["commit"] == foreign for row in rows["rows"]))
+        self.assertEqual({row["path"] for row in rows["rows"] if row["commit"] == own}, {policy, recovery})
+        self.assertTrue(any(row["path"] == r.template_path and row["verdict"] == "INTERVENTION"
+                            for row in rows["rows"]))
+        self.assertTrue(any(row["path"] == own_input for row in rows["rows"]))
+        self.assertFalse(any(row["path"] == foreign_path or "req-102/" in row["path"] for row in rows["rows"]))
+        matches = [row for row in rows["rows"] if row["commit"] == shared]
+        self.assertEqual([row["verdict"] for row in matches], ["OBSERVED_SHARED"])
+        self.assertNotIn(shared, rows["commits"])
+        self.assertEqual(matches[0]["actor_kind"], "GIT_AUTHOR_METADATA")
+
+    def test_administrative_close_and_unknown_timing_are_separate(self):
+        from datetime import datetime, timezone
+        mod = load(Repo().root)
+        decision = datetime(2026, 1, 1, 10, tzinfo=timezone.utc)
+        issue = {"number": 101, "state": "open", "closed_at": None}
+        def unavailable(_):
+            raise OSError("offline")
+        pending = mod._administrative_close(issue, decision, unavailable)
+        self.assertEqual(pending["status"], "PENDING_OR_REOPENED")
+        self.assertIsNone(pending["closed_at"])
+        issue.update(state="closed", closed_at="2026-01-01T10:15:00Z")
+        event = {"id": 91, "event": "closed", "created_at": issue["closed_at"],
+                 "actor": {"login": "github-actions[bot]", "type": "Bot"}}
+        closed = mod._administrative_close(issue, decision, lambda _: [event])
+        self.assertEqual(closed["decision_to_close_seconds"], 900)
+        self.assertEqual(closed["source_ref"], "issues/events/91")
+        self.assertIsNone(mod._administrative_close(issue, decision, unavailable)["closed_at"])
+        reopen = dict(event, id=92, event="reopened", created_at="2026-01-01T10:20:00Z")
+        self.assertIsNone(mod._administrative_close(issue, decision, lambda _: [event, reopen])["closed_at"])
+        self.assertIsNone(mod._union_seconds([]))
+        self.assertEqual(mod._union_seconds([("2026-01-01T10:00:00Z", "2026-01-01T10:10:00Z"),
+                                            ("2026-01-01T10:05:00Z", "2026-01-01T10:20:00Z")]), 1200)
+
+    def test_existing_public_forgiveness_record_is_retained_without_recount(self):
+        from pilot.orchestrator.pg06_baseline import REPO
+        r = Repo().exercise()
+        mod = load(r.root)
+        path = "pilot/worker_v08/intake_defects/t1.json"
+        data = {"schema_version": "LF_NATIVE_INTAKE_DEFECT_V1", "task": "t1",
+                "code": "NATIVE_PUSH_PATCH_NOT_APPLICABLE", "base_head_sha": r.spec["base_head_sha"],
+                "forgiven": [{"run_id": 77, "proposal_commit_sha": "a"*40,
+                              "task_pack_sha256": r.meta["task_pack_sha256"]}],
+                "reason": "synthetic public record"}
+        r.git("checkout", "-qb", "defect")
+        r.commit(BOT, {path: json.dumps(data)})
+        r.merge(111)
+        recorded = r.git("rev-parse", "HEAD")
+        parents = r.git("show", "-s", "--format=%P", recorded).split()
+        (r.root / path).unlink()
+        r.commit(BOT, {})
+        freeze = r.conditions()
+        def api(route):
+            if route != "pulls/111":
+                raise KeyError(route)
+            return {"number": 111, "merged": True, "merge_commit_sha": recorded,
+                    "merged_at": "2026-01-01T03:00:00Z",
+                    "base": {"ref": "main", "repo": {"full_name": REPO}},
+                    "head": {"sha": parents[1], "repo": {"full_name": REPO}}}
+        rows, missing = mod._forgiveness_history("req-101", freeze, r.git("rev-parse", "HEAD"), api)
+        self.assertEqual(len(rows), 1, (rows, missing))
+        self.assertEqual(rows[0]["record_commit"], recorded)
+        self.assertEqual(rows[0]["run_ref"], "actions/runs/77")
+        self.assertEqual(rows[0]["status"], "HISTORICAL_AUTHORIZATION_RECORD_VERIFIED")
+        self.assertNotIn("effective_attempts", rows[0])
+
 
 if __name__ == "__main__":
     unittest.main()
