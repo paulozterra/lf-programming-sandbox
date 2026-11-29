@@ -13,6 +13,7 @@ import copy
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 from pilot.config.project_config import storage_path
 import re
@@ -773,7 +774,7 @@ def _active_after_reuse(package, fixture, folder):
     return active
 
 
-def plan(root: Path, run: str) -> dict:
+def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> dict:
     from intake import SLUG, normalized_request_bytes
     if not isinstance(run,str) or not SLUG.fullmatch(run):
         blocked("LOTES_RUN_INVALIDO")
@@ -812,6 +813,7 @@ def plan(root: Path, run: str) -> dict:
         if virtual_atoms else fixture)
     # A complete read-only scope must not produce an empty phantom lot.
     # Verify its exact reuse receipt before excluding it from PG02-PG05.
+    package_original=package
     package = _active_after_reuse(package, fixture, folder) if generated else package
     rows=_inputs(package,source_fixture)
     outputs=_source_chain(package,source_fixture,rows,sha,state)
@@ -845,6 +847,56 @@ def plan(root: Path, run: str) -> dict:
         "lots":lots,"topological_order":[lot["id"] for lot in lots],
         "production_authority":False,"handoff_allowed":False,
         "worker_invoked":False,"pg07_projection_status":"PENDING_ROLE_AND_SKILL_BINDING_CP3_4"}
+    # Preserve the exact already-produced PG05 exit, rather than only its
+    # digest, in the existing plan. This does not rebind its target to the
+    # historical intake predecessor or create a second planning registry.
+    existing = folder/"lots.json"
+    if existing.is_symlink():
+        blocked("LOTES_OUTPUT_DRIFT")
+    preserve = generated and (not existing.exists() or
+        "pg06_source_inputs" in json.loads(existing.read_text("utf-8")))
+    if preserve:
+        old_sources=(json.loads(existing.read_text("utf-8")).get("pg06_source_inputs")
+                     if existing.exists() else None)
+        sources={
+            "pg05_exit": outputs["PG05_EXIT"],
+            "pg01_intake": state["pg01"],
+            "production_authority": False,
+            "currentness_binding_status": "PG01_CURRENTNESS_AUTHORITY_UNAVAILABLE",
+        }
+        # Legacy plan replay keeps exactly its original bytes. A replay never
+        # consults a later API inventory, upgrades expired receipts, or fills
+        # absent data in an already frozen plan.
+        if (old_sources is not None and "packets" in old_sources) or (
+                not existing.exists() and a7_original is not None):
+            from pilot.orchestrator.pg06_baseline import compose_plan_inputs
+            context=(old_sources["snapshot_context"] if old_sources is not None else baseline_context)
+            try:
+                sources=compose_plan_inputs(root,run,document,package_original,fixture,state["pg01"],
+                    outputs["PG05_EXIT"],a7_original=a7_original,context=context,
+                    packet_source_sha=old_sources.get("packet_source_sha") if old_sources else None)
+            except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+                # A missing or inconsistent evidence source is diagnostic,
+                # never a new functional gate on an otherwise valid plan.
+                if a7_original is not None:
+                    sources["a7_original"]=a7_original
+                    from pilot.orchestrator.pg37_evidence import digest as evidence_digest
+                    sources["a7_sha256"]=evidence_digest(a7_original)
+                sources["snapshot_context"]=context
+                sources["s1"]=fixture["target_binding"]["base_head_sha"]
+                sources["composition_status"]="ORIGINAL_INPUTS_UNRESOLVED"
+                sources["composition_reason"]=(str(exc) if str(exc).startswith("F1C_BASELINE_")
+                                               else "SOURCE_INPUTS_UNRESOLVED")
+        elif old_sources is not None and "composition_status" in old_sources:
+            if "a7_original" in old_sources:
+                sources["a7_original"]=old_sources["a7_original"]
+                sources["a7_sha256"]=old_sources["a7_sha256"]
+            for key in ("snapshot_context","s1"):
+                if key in old_sources:
+                    sources[key]=old_sources[key]
+            sources["composition_status"]=old_sources["composition_status"]
+            sources["composition_reason"]=old_sources["composition_reason"]
+        document["pg06_source_inputs"]=sources
     state_next=dict(state,stage="LOTS_PLANNED",lots_sha256=hashlib.sha256(canonical(document)).hexdigest(),
                     lot_count=len(lots),production_authority=False,
                     handoff_allowed=False,downstream_authorized=False,

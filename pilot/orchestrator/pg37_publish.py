@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish CP3.7 per-request H_REPORT draft after a verified Train merge."""
 from __future__ import annotations
-import argparse,json,os
+import argparse,json,os,subprocess
 from pathlib import Path
 import chain_lots
 from pilot.orchestrator.request_lifecycle import request_state, RequestStateError, OPEN, inactive_reason, require_open
@@ -72,16 +72,30 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
       records.append(row)
       continue
      afile=folder/"analysis.json"
-     pfile=root/"pilot"/"orchestrator"/"evidence_inputs"/request/(lot["id"]+".json")
-     if not afile.is_file() or afile.is_symlink() or pfile.is_symlink():
+     if not afile.is_file() or afile.is_symlink():
       raise ValueError("CP37_ANALYSIS_MISSING_OR_SYMLINK")
      analysis=json.loads(afile.read_text("utf-8"))
-     exists=pfile.is_file()
-     packet=json.loads(pfile.read_text("utf-8")) if exists else {
-      "schema_version":"CP37_EVIDENCE_INPUTS_V1","lot_id":lot["id"],"producer_inputs":{},"requirement_links":[]}
-     evidence=evidence_generator(root,request,lot,receipt["merge_sha"],changed,packet,analysis)
-     if not exists:
-      evidence["input_status"]="BLOCKED_CP37_EVIDENCE_INPUTS_MISSING"
+     packet={"schema_version":"CP37_EVIDENCE_INPUTS_V1","lot_id":lot["id"],"producer_inputs":{},"requirement_links":[]}
+     options={}
+     status="BLOCKED_CP37_EVIDENCE_INPUTS_MISSING"
+     if os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+      from pilot.orchestrator.pg06_baseline import historical_inputs,actions_archive
+      from pilot.orchestrator.request_lifecycle import github_issue_api
+      try:
+       binding=historical_inputs(root,request,head,lot_id=lot["id"],merge_sha=receipt["merge_sha"],
+                                 api=github_issue_api,archive_reader=actions_archive)
+       if lot["id"] in binding["packets"]:
+        packet=binding["packets"][lot["id"]]
+        status=None
+       else:
+        status=binding.get("composition_reason",status)
+       analysis=binding["analysis"]
+       options={"historical_binding":binding}
+      except (ValueError,RequestStateError,OSError,KeyError,TypeError,subprocess.SubprocessError):
+       status="BLOCKED_CP37_HISTORICAL_INPUTS_UNRESOLVED"
+     evidence=evidence_generator(root,request,lot,receipt["merge_sha"],changed,packet,analysis,**options)
+     if status is not None:
+      evidence["input_status"]=status
       evidence["complete"]=False
       evidence["evidence_sha256"]=digest({k:v for k,v in evidence.items() if k!="evidence_sha256"})
      validate_record(evidence,request,lot["id"],receipt["merge_sha"])
