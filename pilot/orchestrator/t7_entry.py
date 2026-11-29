@@ -13,6 +13,8 @@ from pilot.config.project_config import storage_path, storage
 
 import argparse
 import json
+import os
+import subprocess
 from pathlib import Path
 import re
 import sys
@@ -80,7 +82,24 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         raise EntryBlocked("ATOM_OUTPUT_DRIFT")
     if not target.exists():
         target.write_bytes(content)
-    lots = plan_lots.plan(root, slug)
+    # Capture available, already-executed exact-main CI evidence, before
+    # the existing plan is serialized. No historical CI dispatch or retry.
+    # On replay use the existing sealed bytes, not a fresh API selection.
+    baseline_context = None
+    if (not (folder/"lots.json").exists() and re.fullmatch(r"req-[1-9][0-9]*",slug)
+            and os.environ.get("GITHUB_REPOSITORY")=="paulozterra/lf-programming-sandbox"
+            and (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))):
+        from pilot.orchestrator.pg06_baseline import plan_capture,actions_archive
+        from pilot.orchestrator.request_lifecycle import github_issue_api,RequestStateError
+        try:
+            baseline_context=plan_capture(root,slug,base_sha,api=github_issue_api,
+                archive_reader=actions_archive,run_id=int(os.environ["GITHUB_RUN_ID"]),
+                run_attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))
+        except (ValueError,KeyError,TypeError,OSError,RequestStateError,subprocess.SubprocessError):
+            # Not a gate. Missing proof remains explicitly not attested.
+            baseline_context=None
+    lots = plan_lots.plan(root, slug, a7_original=generated["source"]["a7"],
+                          baseline_context=baseline_context)
     chain = generate_chain.generate(root, slug, lots)
     write_analysis_report(root, slug, source)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",

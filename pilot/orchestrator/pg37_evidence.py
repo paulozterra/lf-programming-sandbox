@@ -112,7 +112,7 @@ def build_lint(root,area):
    out.append({"check":label,"command":argv,"result":"BLOCKED","reason_code":"CP37_TOOLCHAIN_UNAVAILABLE"})
  return out
 def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=build_lint,stage_runner=run_stage,
-             baseline_receipts=(),baseline_lots=(),pg05_source=None):
+             baseline_receipts=(),baseline_lots=(),pg05_source=None,historical_binding=None):
  if not SHA.fullmatch(merge_sha) or not isinstance(packet,dict):
   raise ValueError("CP37_BAD_MERGE_OR_PACKET")
  if packet.get("schema_version")!="CP37_EVIDENCE_INPUTS_V1" or packet.get("lot_id")!=lot["id"]:
@@ -125,7 +125,11 @@ def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=b
  try:report["requirements"]=trace_requirements(analysis,packet,changed)
  except ValueError as e:report["requirements"]={"status":"BLOCKED","reason_code":str(e)}
  pg06_packet=packet
- if baseline_receipts:
+ if historical_binding is not None:
+  from pilot.orchestrator.pg06_baseline import historical_projection
+  pg06_packet,readback=historical_projection(historical_binding,lot)
+  report["pg06_plan_binding"]=readback
+ elif baseline_receipts:
   from pilot.orchestrator.pg06_baseline import packet_with_observations
   pg06_packet=packet_with_observations(packet,baseline_lots,pg05_source,baseline_receipts)
  for stage in ["PG-06","PG-07","PG-08","PG-09","PG-10","PG-11","PG-12","PG-13","PG-14"]:
@@ -143,6 +147,8 @@ def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=b
     except ValueError as e:
      value["pinned_input_blocker"]=str(e);status="LOCAL_CHECKS_PASS_PINNED_INPUT_BLOCKED"
    else:
+    if stage=="PG-06" and pg06_packet is None:
+     raise ValueError("CP37_PG06_ORIGINAL_INPUTS_UNATTESTED")
     if stage=="PG-11" and report["requirements"].get("status")=="BLOCKED":
      raise ValueError("CP37_REQUIREMENT_TRACE_BLOCKED")
     value=stage_runner(stage,pg06_packet if stage=="PG-06" else packet)
@@ -152,9 +158,11 @@ def generate(root,request,lot,merge_sha,changed,packet,analysis,*,build_runner=b
    report["stages"][stage]={"status":status,"evidence_sha256":digest(value),"evidence":value,"production_authority":False}
   except (ValueError,AssertionError,OSError,KeyError,subprocess.TimeoutExpired) as e:
    report["stages"][stage]={"status":"BLOCKED","reason_code":str(e).splitlines()[0][:160],"production_authority":False}
+ if historical_binding is not None:
+  baseline_receipts=historical_binding.get("s1_receipts",[])
  if baseline_receipts:
   from pilot.orchestrator.pg06_baseline import candidate_receipt_match, lot_receipts
-  command_receipts=lot_receipts(lot,baseline_receipts)
+  command_receipts=(readback["command_receipts"] if historical_binding is not None else lot_receipts(lot,baseline_receipts))
   if command_receipts:
    candidate=report["stages"]["PG-06"].get("evidence",{}).get("baseline_candidate")
    report["pg06_command_readback"]={
@@ -191,6 +199,11 @@ def render(request,rows):
   lines += [f"### {r['lot_id']}",f"Huella: `{r['evidence_sha256']}`","Requisitos A9: "+(", ".join("`"+x+"`" for x in r["requirements"].get("requirements_from_analysis",[])) or "SIN_TRAZA_VERIFICABLE"),"","| Etapa | Estado | Código |","|---|---|---|"]
   for stage,e in sorted(r["stages"].items()):
    lines.append(f"| {stage} | {e['status']} | {e.get('reason_code','sin autoridad')} |")
+  if "pg06_plan_binding" in r:
+   bound=r["pg06_plan_binding"]
+   lines.append("S0 / H / S1: " + " / ".join(str(bound[key]) for key in ("s0","h","s1")))
+   lines.append("PG06: "+bound["composition_status"]+"; "+", ".join(bound["missing"]))
+   lines.append("Captura de archivos tracked; hashes de streams no son firmas independientes.")
   if "pg06_command_readback" in r:
    readback=r["pg06_command_readback"]
    lines.append("Recibos de comandos del baseline: " +

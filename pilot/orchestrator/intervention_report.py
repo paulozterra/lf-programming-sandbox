@@ -894,107 +894,76 @@ def exercise_conditions(p, rev, *, api=None, archive_reader=None):
         result["pg06_candidates"] = []
         result["pg06_receipt_status"] = "AUTHENTIC_PREMUTATION_COMMAND_RECEIPTS_UNAVAILABLE"
         result["pg06_command_receipts"] = []
-        receipts = []
-        lot_map = {}
-        lot_document = None
-        if api is not None and archive_reader is not None:
-            from pilot.orchestrator.pg06_baseline import readback, lot_receipts
-            from pilot.orchestrator.request_lifecycle import RequestStateError
-            try:
-                receipts = readback(ROOT, base, intake, api=api, archive_reader=archive_reader)
-                if receipts:
-                    lot_document, _ = _plan_at(p, rev)
-                    if lot_document is not None:
-                        lot_map = {lot["id"]: lot for lot in lot_document["lots"]}
-                        result["pg06_command_receipts"] = [
-                            {"lot_id": lot_id, "receipts": lot_receipts(lot, receipts)}
-                            for lot_id, lot in sorted(lot_map.items())]
-                    result["pg06_receipt_status"] = "AUTHENTIC_EXACT_BASE_COMMAND_RECEIPTS_READ_BACK"
-            except (ValueError, RequestStateError, KeyError, TypeError, OSError, subprocess.SubprocessError):
-                result["pg06_receipt_status"] = "AUTHENTIC_PREMUTATION_COMMAND_RECEIPTS_UNRESOLVED"
-                receipts = []
+        from pilot.orchestrator.pg06_baseline import (
+            s0_inventory, selected_receipts, historical_inputs, historical_projection,
+            lot_receipts, candidate_receipt_match)
+        from pilot.orchestrator.request_lifecycle import RequestStateError
         from pilot.orchestrator.pg37_evidence import digest, run_stage
-        from pilot.orchestrator.request_finalize import decode
+        result["pg06_plan_history"]=[]
+        result["pg06_s0_inventory"]={"status":"NOT_ATTESTED"}
+        if api is not None and archive_reader is not None:
+            try:
+                inventory=s0_inventory(ROOT,base,intake,api=api,archive_reader=archive_reader)
+                result["pg06_s0_inventory"]=inventory
+                if selected_receipts(inventory):
+                    result["pg06_receipt_status"]="AUTHENTIC_EXACT_BASE_COMMAND_RECEIPTS_READ_BACK"
+            except (ValueError,RequestStateError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+                result["pg06_receipt_status"]="AUTHENTIC_PREMUTATION_COMMAND_RECEIPTS_UNRESOLVED"
+        # Resolve each original plan, not only the final plan, and never
+        # substitute S0 observations into S1.
+        for plan_sha,paths in reversed(rows):
+            if not set(paths)&{f"pilot/runs/{p}/chain_plan.json",f"pilot/orchestrator/chain_plans/{p}.json"}:
+                continue
+            try:
+                plan_doc,_=_plan_at(p,plan_sha)
+                if plan_doc is None or not isinstance(plan_doc.get("pg06_source_inputs"),dict):
+                    continue
+                if api is None:
+                    raise ValueError("F1C_BASELINE_PLAN_PLATFORM_PROVENANCE_UNAVAILABLE")
+                bound=historical_inputs(ROOT,p,plan_sha,api=api,archive_reader=archive_reader)
+                entry={key:bound[key] for key in ("plan_sha","s0","h","s1","s0_tree","s1_tree","seal_cutoff","handoff_acceptance","composition_status","missing_by_lot")}
+                entry["s1_readback"]=bound.get("s1_readback",{"status":"NOT_ATTESTED"})
+                if "composition_reason" in bound:
+                    entry["composition_reason"]=bound["composition_reason"]
+                if not any(x.get("plan_sha")==entry["plan_sha"] for x in result["pg06_plan_history"]):
+                    result["pg06_plan_history"].append(entry)
+                for lot in bound["lots"]["lots"]:
+                    _,summary=historical_projection(bound,lot)
+                    if summary["command_receipts"]:
+                        result["pg06_command_receipts"].append({"lot_id":lot["id"],"plan_sha":bound["plan_sha"],"snapshot":"S1","receipts":summary["command_receipts"]})
+            except (ValueError,RequestStateError,KeyError,TypeError,OSError,subprocess.SubprocessError):
+                result["pg06_plan_history"].append({"plan_sha":plan_sha,"status":"PLAN_PROVENANCE_UNRESOLVED"})
         for record in evidence:
-            stage = record["stages"]["PG-06"]
-            payload = stage.get("evidence", {})
-            candidate = payload.get("baseline_candidate") if isinstance(payload, dict) else None
+            stage=record["stages"]["PG-06"]
+            payload=stage.get("evidence",{})
+            candidate=payload.get("baseline_candidate") if isinstance(payload,dict) else None
             if candidate is None:
                 continue
-            if (not isinstance(candidate, dict)
-                    or candidate.get("schema_version") != "PG06_C4_BASELINE_BUILD_LINT_CANDIDATE_V1"
-                    or stage.get("evidence_sha256") != digest(payload)
-                    or candidate.get("production_authority") is not False
-                    or candidate.get("receipts_authenticated") is not False
-                    or candidate.get("unchanged_target_verified") is not False):
-                result["missing"].append("F1C_PG06_CANDIDATE_UNRESOLVED")
-                continue
-            # Do not trust a caller-supplied candidate checksum or a later HEAD.
-            from pilot.lf_producers_pinned.pg06_preflight_candidate.tools.pg06_c4_baseline_capture_candidate_v1 import _digest as pg06_digest
-            target = candidate.get("target_binding", {})
-            allowed = {base}
-            packet_path = f"pilot/orchestrator/evidence_inputs/{p}/{record['lot_id']}.json"
-            source = first.get(packet_path)
-            if source is None:
-                result["missing"].append("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
-                continue
             try:
-                packet = decode(tree_blob(ROOT, source["commit"], packet_path))
-            except ValueError as exc:
-                if str(exc) == "AUDIT_PROVENANCE:GIT_UNRESOLVED":
-                    raise
+                if api is None:
+                    raise ValueError("F1C_PG06_PLAN_PROVENANCE_UNRESOLVED")
+                bound=historical_inputs(ROOT,p,rev,lot_id=record["lot_id"],merge_sha=record["merge_sha"],
+                                        api=api,archive_reader=archive_reader)
+                lot=next(x for x in bound["lots"]["lots"] if x["id"]==record["lot_id"])
+                original=bound["packets"][lot["id"]]
+                effective,summary=historical_projection(bound,lot)
+                if (effective is None or record["packet_sha256"]!=digest(original)
+                        or stage.get("evidence_sha256")!=digest(payload)
+                        or run_stage("PG-06",effective)!=payload
+                        or record.get("pg06_plan_binding")!=summary
+                        or candidate.get("target_binding",{}).get("base_head_sha")!=bound["s1"]
+                        or candidate.get("receipts_authenticated") is not False
+                        or candidate.get("production_authority") is not False):
+                    raise ValueError("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
+                corroborated=(candidate_receipt_match(candidate,lot,bound["s1_receipts"])
+                              and record.get("pg06_command_readback",{}).get("command_receipts")==summary["command_receipts"])
+                result["pg06_candidates"].append({"lot_id":lot["id"],"merge_sha":record["merge_sha"],
+                    "base_head_sha":bound["s1"],"candidate_sha256":candidate["candidate_sha256"],
+                    "baseline_digest":candidate["baseline_digest_recorded"],"packet_commit":bound["plan_sha"],
+                    "packet_sha256":record["packet_sha256"],"receipts_authenticated":False,
+                    "external_command_receipts_corroborated":corroborated})
+            except (ValueError,RequestStateError,KeyError,TypeError,OSError,StopIteration,subprocess.SubprocessError):
                 result["missing"].append("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
-                continue
-            if not isinstance(packet, dict):
-                result["missing"].append("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
-                continue
-            # The original committed packet must predate functional integration,
-            # belong to this lot, and reproduce the original pinned chain.
-            merge_shas = {row["merge_sha"] for row in evidence}
-            if not merge_shas <= set(history):
-                result["missing"].append("F1C_PG06_MERGE_PROVENANCE_UNRESOLVED")
-                continue
-            first_merge = max(merge_shas, key=history.index)
-            if (source["commit"] not in history
-                    or history.index(source["commit"]) <= history.index(first_merge)
-                    or packet.get("lot_id") != record["lot_id"]
-                    or packet.get("schema_version") != "CP37_EVIDENCE_INPUTS_V1"
-                    or record["packet_sha256"] != digest(packet)):
-                result["missing"].append("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
-                continue
-            try:
-                from pilot.orchestrator.pg06_baseline import packet_with_observations
-                effective = packet_with_observations(packet, list(lot_map.values()),
-                    lot_document.get("pg06_source_inputs") if lot_document else None, receipts)
-                reproduced = run_stage("PG-06", effective)
-            except (ValueError, KeyError, TypeError):
-                result["missing"].append("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
-                continue
-            if reproduced != payload:
-                result["missing"].append("F1C_PG06_PACKET_PROVENANCE_UNRESOLVED")
-                continue
-            if (not isinstance(target, dict)
-                    or target.get("repo_full_name") != "paulozterra/lf-programming-sandbox"
-                    or target.get("base_head_sha") not in allowed
-                    or candidate.get("candidate_sha256") != pg06_digest(
-                        {k:v for k,v in candidate.items() if k != "candidate_sha256"})):
-                result["missing"].append("F1C_PG06_BASELINE_BINDING_UNRESOLVED")
-                continue
-            from pilot.orchestrator.pg06_baseline import candidate_receipt_match
-            corroborated = (record["lot_id"] in lot_map
-                            and candidate_receipt_match(candidate, lot_map[record["lot_id"]], receipts)
-                            and record.get("pg06_command_readback",{}).get("candidate_corroborated") is True
-                            and record["pg06_command_readback"].get("command_receipts") ==
-                                next((r["receipts"] for r in result["pg06_command_receipts"]
-                                      if r["lot_id"] == record["lot_id"]),None))
-            result["pg06_candidates"].append({
-                "lot_id": record["lot_id"], "merge_sha": record["merge_sha"],
-                "base_head_sha": target["base_head_sha"],
-                "candidate_sha256": candidate["candidate_sha256"],
-                "baseline_digest": candidate["baseline_digest_recorded"],
-                "packet_commit": source["commit"], "packet_sha256": record["packet_sha256"],
-                "receipts_authenticated": False,
-                "external_command_receipts_corroborated": corroborated})
         # Receipt readback does not grant authority to the original C1-C4
         # producer chain. Missing PG01/C3 inputs and incompatible PG05 target
         # remain unresolved; never promote a partial command observation.
@@ -1068,6 +1037,16 @@ def markdown(r: dict) -> str:
         for seal in freeze.get("task_seals", []):
             lines.append("- Sello de tarea: " + json.dumps(seal, sort_keys=True, ensure_ascii=True))
         lines.append("PG06 receipts: " + freeze.get("pg06_receipt_status", "NO_ACREDITADOS"))
+        s0=freeze.get("pg06_s0_inventory", {})
+        lines.append("- S0 inventario CI: " + s0.get("status","NOT_ATTESTED"))
+        for attempt in s0.get("attempts",[]):
+            lines.append(f"  - Run {attempt['run_id']} / intento {attempt['run_attempt']}: {attempt['status']}")
+        for plan in freeze.get("pg06_plan_history",[]):
+            lines.append("- Plan: " + json.dumps({k:v for k,v in plan.items() if k!="s1_readback"},sort_keys=True,ensure_ascii=True))
+            inv=plan.get("s1_readback",{})
+            lines.append("  - S1 readback: " + inv.get("status","NOT_ATTESTED"))
+            for attempt in inv.get("original",{}).get("attempts",[]):
+                lines.append(f"  - Run {attempt['run_id']} / intento {attempt['run_attempt']}: {attempt['status']}")
         for receipt in freeze.get("pg06_command_receipts", []):
             lines.append("- Recibos CI por lote: " + json.dumps(receipt, sort_keys=True, ensure_ascii=True))
         for baseline in freeze.get("pg06_candidates", []):

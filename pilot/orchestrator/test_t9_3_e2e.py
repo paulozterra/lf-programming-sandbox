@@ -220,6 +220,13 @@ def test_format_canary_original_route_single_backend(tmp_path):
     assert len(atoms) == 1 and atoms[0]["area"] == "BACKEND" and not atoms[0]["depends_on"]
     lots = read("lots.json")
     assert len(lots["lots"]) == 1 and lots["worker_invoked"] is False
+    sources=lots["pg06_source_inputs"]
+    assert sources["a7_original"]==package["programming_context_snapshot"]["material_front_coverage"]
+    assert set(sources["packets"])=={x["id"] for x in lots["lots"]}
+    assert sources["production_authority"] is False
+    assert sources["s1"]==base
+    assert all("PG01_CURRENTNESS_AUTHORITY_UNAVAILABLE" in reasons
+               for reasons in sources["missing_by_lot"].values())
     lot = lots["lots"][0]
     assert lot["area"] == "BACKEND" and lot["depends_on"] == []
     assert lot["requirement_ids"] == [rid]
@@ -249,6 +256,13 @@ def test_format_canary_original_route_single_backend(tmp_path):
         "name": "std-be-05-spotless-check",
         "argv": ["mvn", "-B", "-q", "-f", "apps/time-service/pom.xml", "spotless:check"],
         "timeout_seconds": 600, "max_output_bytes": 16000}
+    # Check source reproduction from a sealed disposable Git object. This is
+    # the existing synthetic T7 route; no request/CI is launched on GitHub.
+    from pilot.orchestrator.pg06_baseline import reproduce_sources
+    git("add","--",str(folder.relative_to(root)))
+    git("-c","user.name=Test","-c","user.email=test@example.invalid","commit","-m","test: seal synthetic T7 inputs")
+    reproduced=reproduce_sources(root,slug,git("rev-parse","HEAD"),base,lots,package,source_root=repo)
+    assert reproduced[2]==sources["pg05_exit"] and reproduced[3]==sources["a7_original"]
     # Persist only generated planning evidence in the existing CI artifact
     # directory. The synthetic test runs never touch the real repository.
     if os.environ.get("T1_ARTIFACT_DIR"):

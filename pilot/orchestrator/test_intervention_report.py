@@ -403,13 +403,10 @@ class ExerciseConditions(unittest.TestCase):
                               folder+"evidence/SOL-1-"+merge[:12]+".json":json.dumps(report)})
                 result=r.conditions()
                 self.assertEqual(result["pg06_baseline_status"],"BASELINE_EXECUTION_NOT_ATTESTED",result)
-                if variant=="historical":
-                    self.assertEqual(len(result["pg06_candidates"]),1,result)
-                    self.assertFalse(result["pg06_candidates"][0]["receipts_authenticated"])
-                    self.assertEqual(result["pg06_candidates"][0]["base_head_sha"],base)
-                else:
-                    self.assertFalse(result["pg06_candidates"],result)
-                    self.assertTrue(any("F1C_PG06_" in e for e in result["missing"]),result)
+                # None of these caller-provided packets has an authenticated
+                # preseal plan source; even the former historical case is late.
+                self.assertFalse(result["pg06_candidates"],result)
+                self.assertTrue(any("F1C_PG06_" in e for e in result["missing"]),result)
 
     def test_t9_prepare_job_has_read_only_permissions(self):
         import yaml

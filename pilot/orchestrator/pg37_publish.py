@@ -59,20 +59,6 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
     # verified Train merge before including them in the aggregate.
     records=[]
     new=[]
-    baseline_receipts = []
-    # The genuine command artifacts predate intake; readback is not execution
-    # and doesn't change the already-verified merge or lifecycle admission.
-    try:
-     from pilot.orchestrator.intervention_report import _intake
-     from pilot.orchestrator.pg06_baseline import readback, actions_archive
-     from pilot.orchestrator.request_lifecycle import github_issue_api
-     if os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
-      first_parent=chain_lots.run("git","rev-list","--first-parent",head,cwd=root).splitlines()
-      intake, baseline, _ = _intake(request,head,first_parent,root=root)
-      baseline_receipts=readback(root,baseline,intake,api=github_issue_api,archive_reader=actions_archive)
-    except (ValueError,RequestStateError,OSError,KeyError,TypeError,subprocess.SubprocessError):
-     baseline_receipts=[]
-
     for lot in lots["lots"]:
      receipt=completed.get(lot["id"])
      if receipt is None:continue
@@ -86,18 +72,30 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
       records.append(row)
       continue
      afile=folder/"analysis.json"
-     pfile=root/"pilot"/"orchestrator"/"evidence_inputs"/request/(lot["id"]+".json")
-     if not afile.is_file() or afile.is_symlink() or pfile.is_symlink():
+     if not afile.is_file() or afile.is_symlink():
       raise ValueError("CP37_ANALYSIS_MISSING_OR_SYMLINK")
      analysis=json.loads(afile.read_text("utf-8"))
-     exists=pfile.is_file()
-     packet=json.loads(pfile.read_text("utf-8")) if exists else {
-      "schema_version":"CP37_EVIDENCE_INPUTS_V1","lot_id":lot["id"],"producer_inputs":{},"requirement_links":[]}
-     options={"baseline_receipts":baseline_receipts,
-              "baseline_lots":lots["lots"],"pg05_source":lots.get("pg06_source_inputs")} if baseline_receipts else {}
+     packet={"schema_version":"CP37_EVIDENCE_INPUTS_V1","lot_id":lot["id"],"producer_inputs":{},"requirement_links":[]}
+     options={}
+     status="BLOCKED_CP37_EVIDENCE_INPUTS_MISSING"
+     if os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+      from pilot.orchestrator.pg06_baseline import historical_inputs,actions_archive
+      from pilot.orchestrator.request_lifecycle import github_issue_api
+      try:
+       binding=historical_inputs(root,request,head,lot_id=lot["id"],merge_sha=receipt["merge_sha"],
+                                 api=github_issue_api,archive_reader=actions_archive)
+       if lot["id"] in binding["packets"]:
+        packet=binding["packets"][lot["id"]]
+        status=None
+       else:
+        status=binding.get("composition_reason",status)
+       analysis=binding["analysis"]
+       options={"historical_binding":binding}
+      except (ValueError,RequestStateError,OSError,KeyError,TypeError,subprocess.SubprocessError):
+       status="BLOCKED_CP37_HISTORICAL_INPUTS_UNRESOLVED"
      evidence=evidence_generator(root,request,lot,receipt["merge_sha"],changed,packet,analysis,**options)
-     if not exists:
-      evidence["input_status"]="BLOCKED_CP37_EVIDENCE_INPUTS_MISSING"
+     if status is not None:
+      evidence["input_status"]=status
       evidence["complete"]=False
       evidence["evidence_sha256"]=digest({k:v for k,v in evidence.items() if k!="evidence_sha256"})
      validate_record(evidence,request,lot["id"],receipt["merge_sha"])
