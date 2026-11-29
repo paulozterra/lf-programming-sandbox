@@ -336,4 +336,4 @@
 | CHG-0665 | EDITORIAL | D22: mantenimiento protegido del Train (tramo 2/2) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/876 |
 | CHG-0669 | EDITORIAL | F1.B: cierre formal terminal y evidencia incremental por reutilización |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/927 |
 | CHG-0677 | ADDITIVE | F1.C: congelación verificable de condiciones del ejercicio por reutilización |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/935 |
-| CHG-0684 | ADDITIVE | CP3.6: encadenamiento gobernado req-286 |  | paulozterra |  |
+| CHG-0684 | EDITORIAL | CP3.6: encadenamiento gobernado req-286 |  | paulozterra |  |
