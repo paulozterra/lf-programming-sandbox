@@ -220,9 +220,10 @@ def collect(p: str, rev: str, extra_tasks=(), *, freeze=None) -> dict:
         deltas = set()
         for path in set(files) & (set(policy_paths) | {ledger}):
             try:
-                before, after = ((_ledger_entries(p, sha + "^"), _ledger_entries(p, sha))
+                parent = git("rev-parse", "--verify", sha + "^").strip()
+                before, after = ((_ledger_entries(p, parent), _ledger_entries(p, sha))
                                  if path == ledger else
-                                 (_scoped_policy(p, tasks, sha + "^", path),
+                                 (_scoped_policy(p, tasks, parent, path),
                                   _scoped_policy(p, tasks, sha, path)))
                 if before != after:
                     deltas.add(path)
@@ -1919,7 +1920,9 @@ def _forgiveness_history(p, freeze, cutoff, api):
     try:
         changes = list(_history_paths(intake, cutoff, tuple(root + kind for kind in kinds) +
                                       (root + "native_tasks",)))
+        origins = {}
         for sha, paths in reversed(changes):
+            origins.update({path: sha for path in paths})
             for task in sorted(tasks):
                 reg = root + "native_tasks/" + task + ".json"
                 record_paths = [root + kind + "/" + task + ".json" for kind in kinds]
@@ -1987,8 +1990,7 @@ def _forgiveness_history(p, freeze, cutoff, api):
                             for run_id, item in values.items():
                                 validated.append((path, run_id, item))
                         for path, run_id, row in validated:
-                            record_commit = git("log", "--first-parent", "--diff-merges=first-parent",
-                                                "-1", "--format=%H", sha, "--", path).strip()
+                            record_commit = origins.get(path, "")
                             if not _SHA40.fullmatch(record_commit):
                                 missing.append("FORGIVENESS_RECORD_ORIGIN_UNRESOLVED:" + path)
                                 continue
