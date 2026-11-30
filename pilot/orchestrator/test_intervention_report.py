@@ -1254,5 +1254,317 @@ class InterventionReport(unittest.TestCase):
         self.assertNotIn("effective_attempts", rows[0])
 
 
+
+class BacklogTransferProjection(unittest.TestCase):
+    """All authority, defect and receipt identities below are synthetic."""
+
+    def setUp(self):
+        from pilot.orchestrator.pg06_baseline import REPO
+        self.repo = REPO
+        self.mod = load(Repo().root)
+        self.p = "req-101"
+        self.rev = "e" * 40
+        self.freeze = {"exercise_id": self.p + "@" + "a"*40, "intake_merge_sha": "a"*40,
+                       "exercise_end_sha": "b"*40}
+        self.terminal = {"stage": "FAILED_FINAL", "times": {
+            "intake": {"merged_at": "2026-01-01T01:00:00Z"},
+            "terminal_decision": {"sha": "b"*40, "merged_at": "2026-01-01T05:00:00Z"}}}
+        self.records = [{"task_id": "t1", "run_id": 77, "record_commit": "c"*40,
+                         "source_ref": "pilot/worker_v08/intake_defects/t1.json",
+                         "proposal_commit_sha": "d"*40, "task_pack_sha256": "f"*64,
+                         "platform_merge": {"sha": "c"*40, "merged_at": "2026-01-01T01:30:00Z"}}]
+        self.defect = self.mod._backlog_defect(self.records[0], REPO)
+        self.delegates = [{"authority": "GOBERNANZA_LF", "github_user_id": 987654321,
+                           "github_login": "synthetic-governance",
+                           "delegation_ref": "https://github.com/fixture/governance/blob/" + "9"*40 + "/delegation.json",
+                           "valid_from": "2026-01-01T00:00:00Z", "valid_until": None}]
+
+    def comment(self, cid=1, *, status="TRANSFERRED", time="2026-01-01T03:00:00Z",
+                readback="2026-01-01T02:00:00Z", **changes):
+        url = f"https://github.com/{self.repo}/issues/101#issuecomment-{cid}"
+        body = {"repository": self.repo, "exercise_id": self.freeze["exercise_id"],
+                "defect": self.defect, "status": status, "authority": "GOBERNANZA_LF"}
+        if status == "TRANSFERRED":
+            body.update(record_id=987, error_key="SYNTHETIC-DEFECT",
+                        destination_ref="supabase://public.lf_backlog_errores_operativos/987",
+                        readback_at=readback,
+                        readback_evidence={"id": 987, "error_key": "SYNTHETIC-DEFECT",
+                                           "evidencia_ref": self.defect["origin_ref"]})
+        body.update(changes)
+        return {"id": cid, "html_url": url,
+                "issue_url": f"https://api.github.com/repos/{self.repo}/issues/101",
+                "created_at": time, "updated_at": time, "body": "LF_BACKLOG_TRANSFER_V1\n"+json.dumps(body),
+                "user": {"id": 987654321, "login": "synthetic-governance", "type": "User"}}
+
+    def project(self, comments, *, delegates=None, source=True):
+        from unittest.mock import patch
+        def api(path):
+            self.assertEqual(path, "issues/101/comments?per_page=100&page=1")
+            return comments
+        with patch.object(self.mod, "_backlog_delegations",
+                          return_value=self.delegates if delegates is None else delegates), \
+                patch.dict(os.environ, {"GITHUB_REPOSITORY": self.repo}):
+            return self.mod.backlog_transfers(self.p, self.rev, self.freeze, self.terminal,
+                                              self.records, api if source else None)
+
+    def test_identified_pending_and_absent_source(self):
+        self.assertEqual(self.project([])["defects"][0]["status"], "IDENTIFIED")
+        pending = self.project([self.comment(status="TRANSFER_PENDING")])
+        self.assertEqual(pending["defects"][0]["status"], "TRANSFER_PENDING")
+        missing = self.project([], source=False)
+        self.assertEqual(missing["defects"][0]["status"], "UNKNOWN")
+        self.assertIn("TRANSFER_SOURCE_UNAVAILABLE", missing["missing"])
+
+    def test_valid_issuer_and_no_effective_delegation(self):
+        result = self.project([self.comment()])
+        row = result["defects"][0]
+        self.assertEqual(row["status"], "TRANSFERRED")
+        self.assertEqual(row["at_terminal"], "TRANSFERRED")
+        self.assertEqual(row["exercise_evidence"][0]["verification"],
+                         "AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ")
+        self.assertEqual(row["exercise_evidence"][0]["readback_ref"], self.comment()["html_url"])
+        self.assertNotIn("readback_ref", json.loads(self.comment()["body"].split("\n",1)[1]))
+        missing = self.project([self.comment()], delegates=[])
+        self.assertEqual(missing["defects"][0]["status"], "UNKNOWN")
+        self.assertEqual(missing["defects"][0]["invalid_publications"][0]["reason"],
+                         "ISSUER_AUTHORITY_UNATTESTED")
+        wrong = self.comment()
+        wrong["user"] = dict(wrong["user"], id=987654322)
+        wrong["author_association"] = "OWNER"
+        self.assertEqual(self.project([wrong])["defects"][0]["status"], "UNKNOWN")
+
+    def test_foreign_identity_incompatible_reference_and_edit(self):
+        for comment in (self.comment(exercise_id="req-102@"+"a"*40),
+                        self.comment(defect=dict(self.defect, run_id=88)),
+                        self.comment(destination_ref="supabase://public.lf_backlog_errores_operativos/988"),
+                        self.comment(readback_evidence={"id":987,"error_key":"SYNTHETIC-DEFECT",
+                                                        "evidencia_ref":"https://github.com/fixture/other/issues/1"}),
+                        self.comment(defect=dict(self.defect, run_id=77.0)),
+                        self.comment(readback_ref="https://github.com/fixture/other/issues/1"),
+                        dict(self.comment(), updated_at="2026-01-01T04:00:00Z")):
+            with self.subTest(comment=comment["id"]):
+                self.assertEqual(self.project([comment])["defects"][0]["status"], "UNKNOWN")
+        foreign = self.project([self.comment(defect=dict(self.defect, defect_id="0"*64))])
+        self.assertEqual(foreign["unmatched"][0]["reason"], "DEFECT_OR_ORIGIN_MISMATCH")
+
+    def test_late_evidence_deduplication_and_conflicts(self):
+        pending = self.comment(status="TRANSFER_PENDING")
+        late = self.comment(2, time="2026-01-01T06:00:00Z", readback="2026-01-01T05:30:00Z")
+        row = self.project([pending, late])["defects"][0]
+        self.assertEqual(row["status"], "TRANSFERRED")
+        self.assertEqual(row["at_terminal"], "TRANSFER_PENDING")
+        self.assertEqual(len(row["maintenance_evidence"]), 1)
+        duplicate = self.comment(3)
+        row = self.project([self.comment(), duplicate])["defects"][0]
+        self.assertEqual(row["status"], "TRANSFERRED")
+        self.assertEqual(len(row["exercise_evidence"]), 2)
+        conflict = self.comment(4, record_id=988,
+                                destination_ref="supabase://public.lf_backlog_errores_operativos/988",
+                                readback_evidence={"id": 988, "error_key": "SYNTHETIC-DEFECT",
+                                                   "evidencia_ref": self.defect["origin_ref"]})
+        self.assertEqual(self.project([self.comment(), conflict])["defects"][0]["status"], "UNKNOWN")
+        # An edited or contradictory later receipt cannot rewrite earlier status.
+        row = self.project([self.comment(), dict(conflict, created_at="2026-01-01T06:00:00Z",
+                           updated_at="2026-01-01T06:00:00Z")])["defects"][0]
+        self.assertEqual(row["at_terminal"], "TRANSFERRED")
+        self.assertEqual(row["status"], "UNKNOWN")
+
+    def _second_defect(self, *, same_origin=False):
+        record = dict(self.records[0], run_id=78)
+        if not same_origin:
+            record.update(task_id="t2", source_ref="pilot/worker_v08/intake_defects/t2.json")
+        self.records.append(record)
+        return self.mod._backlog_defect(record, self.repo)
+
+    def _second_receipt(self, defect, cid=2, **changes):
+        return self.comment(cid, defect=defect, readback_evidence={
+            "id": 987, "error_key": "SYNTHETIC-DEFECT", "evidencia_ref": defect["origin_ref"]},
+            **changes)
+
+    def test_cross_defect_same_readback_conflict_before_cutoff(self):
+        other = self._second_defect()
+        a, b, duplicate = self.comment(), self._second_receipt(other), self.comment(3)
+        for comments in ([a, b, duplicate], [duplicate, b, a]):
+            result = self.project(comments)
+            self.assertEqual(len(result["defects"]), 2)
+            for row in result["defects"]:
+                self.assertEqual(row["status"], "UNKNOWN")
+                self.assertEqual(row["reason"], "CROSS_DEFECT_READBACK_CONFLICT")
+                self.assertEqual(row["at_terminal"], "UNKNOWN")
+                self.assertEqual(row["at_terminal_reason"], "CROSS_DEFECT_READBACK_CONFLICT")
+                self.assertEqual(row["observed_conflicts"], row["terminal_conflicts"])
+                claims = row["observed_conflicts"][0]["claims"]
+                self.assertEqual({claim["publication_ref"] for claim in claims},
+                                 {c["html_url"] for c in comments})
+                self.assertEqual({claim["defect_id"] for claim in claims},
+                                 {self.defect["defect_id"], other["defect_id"]})
+        self.assertEqual(self.terminal["stage"], "FAILED_FINAL")
+
+    def test_cross_defect_late_conflict_does_not_rewrite_terminal(self):
+        other = self._second_defect()
+        a = self.comment()
+        # Same observation, publication after the terminal decision.
+        b = self._second_receipt(other, time="2026-01-01T06:00:00Z")
+        prior = {r["defect"]["defect_id"]: r for r in self.project([a])["defects"]}
+        result = self.project([b, a])
+        for row in result["defects"]:
+            self.assertEqual(row["status"], "UNKNOWN")
+            self.assertEqual(row["reason"], "CROSS_DEFECT_READBACK_CONFLICT")
+            self.assertEqual(row["at_terminal"], prior[row["defect"]["defect_id"]]["at_terminal"])
+            self.assertEqual(row["terminal_conflicts"], [])
+            self.assertEqual(len(row["observed_conflicts"][0]["claims"]), 2)
+        self.assertEqual(prior[self.defect["defect_id"]]["at_terminal"], "TRANSFERRED")
+        self.assertEqual(self.terminal["stage"], "FAILED_FINAL")
+
+    def test_cross_defect_compatible_consolidation_and_distinct_observations(self):
+        other = self._second_defect(same_origin=True)
+        a, b, duplicate = self.comment(), self._second_receipt(other), self.comment(3)
+        for row in self.project([a, b, duplicate])["defects"]:
+            self.assertEqual(row["status"], "TRANSFERRED")
+            self.assertEqual(row["at_terminal"], "TRANSFERRED")
+            self.assertEqual(row["observed_conflicts"], [])
+        # Same canonical ID, changed scalar evidence at another instant.
+        self.records.pop()
+        other = self._second_defect()
+        b = self._second_receipt(other, readback="2026-01-01T02:30:00Z")
+        for row in self.project([a, b])["defects"]:
+            self.assertEqual(row["status"], "TRANSFERRED")
+            self.assertEqual(row["observed_conflicts"], [])
+        # An invalid/unauthorized claim is not a cross-defect readback.
+        b = self._second_receipt(other)
+        b["user"] = dict(b["user"], id=987654322)
+        rows = {r["defect"]["defect_id"]: r for r in self.project([a, b])["defects"]}
+        self.assertEqual(rows[self.defect["defect_id"]]["status"], "TRANSFERRED")
+        self.assertEqual(rows[other["defect_id"]]["status"], "UNKNOWN")
+        self.assertEqual(rows[other["defect_id"]]["observed_conflicts"], [])
+
+    def test_malformed_publication_and_pagination_do_not_block_report(self):
+        deep = dict(self.comment(), body="LF_BACKLOG_TRANSFER_V1\n" + "["*2000 + "]"*2000)
+        malformed = self.project([deep])
+        self.assertEqual(malformed["unmatched"][0]["status"], "UNKNOWN")
+        self.assertEqual(malformed["defects"][0]["status"], "IDENTIFIED")
+        repeated = self.project([self.comment(), self.comment()])
+        self.assertEqual(repeated["coverage"], "UNKNOWN")
+        self.assertEqual(repeated["defects"][0]["status"], "UNKNOWN")
+        self.assertIn("TRANSFER_SOURCE_UNAVAILABLE", repeated["missing"])
+
+    def test_governed_config_without_implicit_delegate(self):
+        from pilot.config import project_config
+        r = Repo()
+        cfg = project_config.load("sandbox")
+        self.assertEqual(cfg.get("backlog_transfer_delegations", []), [])
+        r.commit(BOT, {project_config.ACTIVE_PROJECT_PATH: json.dumps(
+            {"schema_version":"LF_ACTIVE_PROJECT_V1","project_id":"sandbox"}),
+            "pilot/config/projects/sandbox.json": json.dumps(cfg)})
+        r.sync()
+        mod = load(r.root)
+        self.assertEqual(mod._backlog_delegations(r.git("rev-parse","HEAD")), [])
+        bound = dict(cfg, backlog_transfer_delegations=self.delegates)
+        r.commit(BOT, {"pilot/config/projects/sandbox.json": json.dumps(bound)})
+        r.sync()
+        self.assertEqual(mod._backlog_delegations(r.git("rev-parse","HEAD")), self.delegates)
+        with self.assertRaises(project_config.ProjectConfigError):
+            project_config.validate(dict(cfg, backlog_transfer_delegations=self.delegates*2))
+        with self.assertRaises(project_config.ProjectConfigError):
+            project_config.validate(dict(cfg, backlog_transfer_delegations=[
+                dict(self.delegates[0], authority="SELF_DECLARED")]))
+
+    def test_producer_and_renderer_keep_other_fields(self):
+        from unittest.mock import patch
+        r = Repo()
+        r.commit(BOT, {"pilot/runs/req-101/request.md": "synthetic\n"})
+        mod = load(r.root)
+        rev = r.git("rev-parse", "HEAD")
+        self.mod = mod
+        frozen = dict(self.freeze, exercise_end_sha=rev, drift=[], missing=[], status="FIXTURE",
+                      historical_tasks=[], task_seals=[])
+        terminal = dict(self.terminal, exercise_id=frozen["exercise_id"], observed_stage="FAILED_FINAL",
+                        planned_count=2, integrated_count=1, lots=[{"lot_id": "A", "merge_sha": "a"*40},
+                        {"lot_id": "B", "merge_sha": None}], objective=None, report_sha256="1"*64,
+                        exhaustion={"B": {"effective_budget": 1}}, historical_lots=[], historical_tasks=[],
+                        recovery_history=[], forgiveness_history=[], missing=[])
+        terminal["times"] = dict(self.terminal["times"], issue_created_at="2026-01-01T00:30:00Z",
+                                 observed_end={"merged_at":"2026-01-01T05:00:00Z"},
+                                 terminal_decision={"sha":rev,"merged_at":"2026-01-01T05:00:00Z"})
+        late = self.comment(time="2026-01-01T06:00:00Z", readback="2026-01-01T05:30:00Z")
+        def api(path):
+            if path.startswith("issues/101/comments?"):
+                return [late]
+            raise KeyError(path)
+        with patch.object(mod, "exercise_conditions", return_value=dict(frozen, historical_tasks=[{"task_id":"t1"}])), \
+                patch.object(mod, "terminal_projection", return_value=terminal), \
+                patch.object(mod, "_forgiveness_history", return_value=(self.records, [])), \
+                patch.object(mod, "prs_in_scope", return_value=([], [])), \
+                patch.object(mod, "label_events", return_value=[]), \
+                patch.object(mod, "actions_history", return_value=([], [])), \
+                patch.object(mod, "_backlog_delegations", return_value=self.delegates), \
+                patch.dict(os.environ, {"GITHUB_REPOSITORY": self.repo}):
+            report = mod.report(self.p, rev, api=api)
+        self.assertEqual(report["terminal"]["stage"], "FAILED_FINAL")
+        self.assertEqual(report["terminal"]["integrated_count"], 1)
+        self.assertEqual(report["terminal"]["report_sha256"], "1"*64)
+        self.assertIsNone(report["costs"]["exercise_total_usd"])
+        self.assertEqual(report["observed_intervention_count"], 0)
+        self.assertEqual(report["backlog_transfers"]["defects"][0]["at_terminal"], "UNKNOWN")
+        rendered = mod.markdown(report)
+        self.assertIn("Mantenimiento posterior al límite terminal", rendered)
+        self.assertIn("AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ", rendered)
+        self.assertIn("FAILED_FINAL", rendered)
+        self.assertIn("Lotes planificados / integrados: 2 / 1", rendered)
+
+
+    def test_cross_defect_conflict_preserves_failed_producer_and_renderer(self):
+        from unittest.mock import patch
+        r = Repo()
+        r.commit(BOT, {"pilot/runs/req-101/request.md": "synthetic\n"})
+        mod = load(r.root)
+        rev = r.git("rev-parse", "HEAD")
+        self.mod = mod
+        frozen = dict(self.freeze, exercise_end_sha=rev, drift=[], missing=[], status="FIXTURE",
+                      historical_tasks=[], task_seals=[])
+        terminal = dict(self.terminal, exercise_id=frozen["exercise_id"], observed_stage="FAILED_FINAL",
+                        planned_count=2, integrated_count=1, lots=[{"lot_id": "A", "merge_sha": "a"*40},
+                        {"lot_id": "B", "merge_sha": None}], objective=None, report_sha256="1"*64,
+                        exhaustion={"B": {"effective_budget": 1}}, historical_lots=[], historical_tasks=[],
+                        recovery_history=[], forgiveness_history=[], missing=[])
+        terminal["times"] = dict(self.terminal["times"], issue_created_at="2026-01-01T00:30:00Z",
+                                 observed_end={"merged_at":"2026-01-01T05:00:00Z"},
+                                 terminal_decision={"sha":rev,"merged_at":"2026-01-01T05:00:00Z"})
+        other = self._second_defect()
+        early = self.comment()
+        late = self._second_receipt(other, time="2026-01-01T06:00:00Z")
+        def api(path):
+            if path.startswith("issues/101/comments?"):
+                return [early, late]
+            raise KeyError(path)
+        with patch.object(mod, "exercise_conditions", return_value=dict(frozen, historical_tasks=[{"task_id":"t1"}])), \
+                patch.object(mod, "terminal_projection", return_value=terminal), \
+                patch.object(mod, "_forgiveness_history", return_value=(self.records, [])), \
+                patch.object(mod, "prs_in_scope", return_value=([], [])), \
+                patch.object(mod, "label_events", return_value=[]), \
+                patch.object(mod, "actions_history", return_value=([], [])), \
+                patch.object(mod, "_backlog_delegations", return_value=self.delegates), \
+                patch.dict(os.environ, {"GITHUB_REPOSITORY": self.repo}):
+            report = mod.report(self.p, rev, api=api)
+        self.assertEqual(report["terminal"]["stage"], "FAILED_FINAL")
+        self.assertEqual(report["terminal"]["integrated_count"], 1)
+        self.assertEqual(report["terminal"]["report_sha256"], "1"*64)
+        self.assertIsNone(report["costs"]["exercise_total_usd"])
+        self.assertEqual(report["observed_intervention_count"], 0)
+        rows = {row["defect"]["defect_id"]: row for row in report["backlog_transfers"]["defects"]}
+        self.assertTrue(all(row["status"] == "UNKNOWN" for row in rows.values()))
+        self.assertEqual(rows[self.defect["defect_id"]]["at_terminal"], "TRANSFERRED")
+        self.assertEqual(rows[other["defect_id"]]["at_terminal"], "UNKNOWN")
+        rendered = mod.markdown(report)
+        self.assertIn("Mantenimiento posterior al límite terminal", rendered)
+        self.assertIn("AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ", rendered)
+        self.assertIn("CROSS_DEFECT_READBACK_CONFLICT", rendered)
+        self.assertIn("Contradicciones de evidencia observada", rendered)
+        self.assertIn(early["html_url"], rendered)
+        self.assertIn(late["html_url"], rendered)
+        self.assertIn("FAILED_FINAL", rendered)
+        self.assertIn("Lotes planificados / integrados: 2 / 1", rendered)
+
+
 if __name__ == "__main__":
     unittest.main()

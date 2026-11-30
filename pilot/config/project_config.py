@@ -198,10 +198,67 @@ def _lot_policy(value: object, root: Path) -> None:
             _deny()
 
 
+def validate_backlog_transfer_delegations(value: object) -> list[dict]:
+    """Validate externally authorized identity bindings, not authority claims.
+
+    A nonempty binding must be installed in governed project configuration
+    only after independent GOBERNANZA_LF delegation evidence is established.
+    Receipt authors cannot supply or override this configuration.
+    """
+    from datetime import datetime
+    if type(value) is not list:
+        _deny()
+    seen, logins = set(), set()
+    fields = frozenset({"authority", "github_user_id", "github_login",
+                        "delegation_ref", "valid_from", "valid_until"})
+    for item in value:
+        item = _object(item, fields)
+        login = item["github_login"]
+        uid = item["github_user_id"]
+        ref = item["delegation_ref"]
+        if (item["authority"] != "GOBERNANZA_LF" or type(uid) is not int or uid <= 0
+                or not isinstance(login, str)
+                or not re.fullmatch(r"[A-Za-z0-9-]{1,39}(?:\[bot\])?", login)
+                or not isinstance(ref, str)
+                or not re.fullmatch(
+                    r"https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/"
+                    r"(?:blob/[0-9a-f]{40}/[A-Za-z0-9_./-]+|"
+                    r"(?:issues|pull)/[1-9][0-9]*#issuecomment-[1-9][0-9]*)", ref)):
+            _deny()
+        times = []
+        for key in ("valid_from", "valid_until"):
+            stamp = item[key]
+            if key == "valid_until" and stamp is None:
+                times.append(None)
+                continue
+            if not isinstance(stamp, str) or not re.fullmatch(
+                    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", stamp):
+                _deny()
+            try:
+                times.append(datetime.fromisoformat(stamp.replace("Z", "+00:00")))
+            except ValueError:
+                _deny()
+        if times[1] is not None and times[1] <= times[0]:
+            _deny()
+        # Multiple entries for one account are ambiguous, not additive.
+        if uid in seen or login.casefold() in logins:
+            _deny()
+        seen.add(uid)
+        logins.add(login.casefold())
+    return value
+
+
 def validate(data: object, *, root: Path = ROOT, project: str | None = None) -> dict:
     """Validate the complete schema, including explicit write boundaries."""
     root = Path(root)
-    obj = _object(data, REQUIRED_TOP)
+    # Optional, read-only T0 binding. It does not authorize any write path,
+    # lifecycle action or database access. No real delegate is installed here.
+    keys = REQUIRED_TOP
+    if type(data) is dict and "backlog_transfer_delegations" in data:
+        keys = REQUIRED_TOP | {"backlog_transfer_delegations"}
+    obj = _object(data, keys)
+    if "backlog_transfer_delegations" in obj:
+        validate_backlog_transfer_delegations(obj["backlog_transfer_delegations"])
     if obj["schema_version"] != SCHEMA_VERSION:
         _deny()
     name = obj["project_id"]

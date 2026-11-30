@@ -2211,6 +2211,316 @@ def _forgiveness_history(p, freeze, cutoff, api):
     return list(found.values()), sorted(set(missing))
 
 
+# F1.5: observational maintenance evidence only. The existing public defect
+# records identify defects; they do not attest receipt by the canonical backlog.
+_TRANSFER_MARKER = "LF_BACKLOG_TRANSFER_V1"
+_BACKLOG_REF = "supabase://public.lf_backlog_errores_operativos/"
+
+
+def _backlog_delegations(rev):
+    """Use the existing governed project config at a trusted main revision.
+
+    Configuration is the externally established trust input, never the
+    statement of the receipt author. No delegate is installed by F1.5.
+    """
+    from pilot.config import project_config
+    from pilot.audit.historical_evidence import tree_blob
+    from pilot.orchestrator.request_finalize import decode
+    if rev not in git("rev-list", "--first-parent", "refs/remotes/origin/main").splitlines():
+        raise ValueError("TRANSFER_CONFIG_NOT_TRUSTED_MAIN")
+    active = decode(tree_blob(ROOT, rev, project_config.ACTIVE_PROJECT_PATH))
+    if (not isinstance(active, dict) or set(active) != {"schema_version", "project_id"}
+            or active["schema_version"] != "LF_ACTIVE_PROJECT_V1"
+            or not isinstance(active["project_id"], str)
+            or not project_config.PROJECT_ID.fullmatch(active["project_id"])):
+        raise ValueError("TRANSFER_CONFIG_UNRESOLVED")
+    project = active["project_id"]
+    cfg = project_config.validate(
+        decode(tree_blob(ROOT, rev, project_config.CONFIG_DIR + "/" + project + ".json")),
+        root=ROOT, project=project)
+    return cfg.get("backlog_transfer_delegations", [])
+
+
+def _backlog_defect(record, repo):
+    path = record["source_ref"]
+    task, run, commit = record["task_id"], record["run_id"], record["record_commit"]
+    # A route migration is not necessarily a defect. Do not infer one from it.
+    if not re.fullmatch(
+            r"pilot/worker_v08/(?:examiner_defects|intake_defects|route_tool_defects)/"
+            + re.escape(task) + r"(?:/[1-9][0-9]*)?[.]json", path):
+        return None
+    if (not _SHA40.fullmatch(commit) or type(run) is not int or run <= 0
+            or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", task)):
+        raise ValueError("DEFECT_IDENTITY_UNRESOLVED")
+    identity = {"task_id": task, "run_id": run, "record_commit": commit,
+                "origin_ref": f"https://github.com/{repo}/blob/{commit}/{path}",
+                "proposal_commit_sha": record["proposal_commit_sha"],
+                "task_pack_sha256": record["task_pack_sha256"]}
+    if (not _SHA40.fullmatch(identity["proposal_commit_sha"])
+            or not re.fullmatch(r"[0-9a-f]{64}", identity["task_pack_sha256"])):
+        raise ValueError("DEFECT_IDENTITY_UNRESOLVED")
+    return dict(identity, defect_id=hashlib.sha256(json.dumps(
+        identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest())
+
+
+def _backlog_receipt(comment, repo, p, exercise, defects, origin_times, delegates, start):
+    from pilot.orchestrator.request_finalize import decode
+    from pilot.orchestrator.request_lifecycle import _stamp
+    number = int(p[4:])
+    cid = comment["id"]
+    url = f"https://github.com/{repo}/issues/{number}#issuecomment-{cid}"
+    if (type(cid) is not int or cid <= 0 or comment.get("html_url") != url
+            or comment.get("issue_url") != f"https://api.github.com/repos/{repo}/issues/{number}"):
+        raise ValueError("PUBLICATION_REFERENCE_MISMATCH")
+    published = _stamp(comment["created_at"])
+    if comment["updated_at"] != comment["created_at"] or published < start:
+        raise ValueError("PUBLICATION_EDITED_OR_OUTSIDE_EXERCISE")
+    raw = comment["body"]
+    if len(raw) > 8192 or not raw.startswith(_TRANSFER_MARKER + "\n"):
+        raise ValueError("RECEIPT_FORMAT_INVALID")
+    payload = decode(raw[len(_TRANSFER_MARKER) + 1:].encode("utf-8"))
+    common = {"repository", "exercise_id", "defect", "status", "authority"}
+    transfer = {"record_id", "error_key", "destination_ref", "readback_at", "readback_evidence"}
+    if not isinstance(payload, dict) or payload.get("status") not in ("TRANSFER_PENDING", "TRANSFERRED"):
+        raise ValueError("RECEIPT_FORMAT_INVALID")
+    transferred = payload["status"] == "TRANSFERRED"
+    if set(payload) != common | (transfer if transferred else set()):
+        raise ValueError("RECEIPT_FORMAT_INVALID")
+    if payload["repository"] != repo or payload["exercise_id"] != exercise:
+        raise ValueError("EXERCISE_IDENTITY_MISMATCH")
+    defect = payload["defect"]
+    if not isinstance(defect, dict) or not isinstance(defect.get("defect_id"), str):
+        raise ValueError("DEFECT_OR_ORIGIN_MISMATCH")
+    expected_defect = defects.get(defect["defect_id"])
+    if expected_defect is None or json.dumps(expected_defect, sort_keys=True) != json.dumps(defect, sort_keys=True):
+        raise ValueError("DEFECT_OR_ORIGIN_MISMATCH")
+    origin_time = origin_times.get(defect["defect_id"])
+    if origin_time is None or published < origin_time:
+        raise ValueError("DEFECT_ORIGIN_TIME_UNATTESTED")
+    login, _ = _platform_actor(comment["user"])
+    uid = comment["user"].get("id")
+    if type(uid) is not int or payload["authority"] != "GOBERNANZA_LF":
+        raise ValueError("ISSUER_AUTHORITY_UNATTESTED")
+    candidates = [d for d in delegates if d["github_user_id"] == uid and d["github_login"] == login
+                  and _stamp(d["valid_from"]) <= published
+                  and (d["valid_until"] is None or published < _stamp(d["valid_until"]))]
+    if len(candidates) != 1:
+        raise ValueError("ISSUER_AUTHORITY_UNATTESTED")
+    delegate = candidates[0]
+    out = {"status": payload["status"], "publication_ref": url, "publication_id": cid,
+           "published_at": comment["created_at"], "issuer": login, "issuer_id": uid,
+           "authority_ref": delegate["delegation_ref"]}
+    if transferred:
+        rid, key = payload["record_id"], payload["error_key"]
+        if (type(rid) is not int or rid <= 0 or not isinstance(key, str)
+                or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", key)
+                or payload["destination_ref"] != _BACKLOG_REF + str(rid)):
+            raise ValueError("CANONICAL_DESTINATION_MISMATCH")
+        readback = _stamp(payload["readback_at"])
+        # The issuer attests the exact row readback in this unedited publication.
+        # Do not fetch arbitrary URLs or claim that T0 queried the database.
+        expected_readback = {"id": rid, "error_key": key, "evidencia_ref": defect["origin_ref"]}
+        if (not start <= origin_time <= readback <= published
+                or readback < _stamp(delegate["valid_from"])
+                or json.dumps(payload["readback_evidence"], sort_keys=True)
+                != json.dumps(expected_readback, sort_keys=True)):
+            raise ValueError("READBACK_EVIDENCE_MISMATCH")
+        out.update(record_id=rid, error_key=key, destination_ref=payload["destination_ref"],
+                   readback_at=payload["readback_at"], readback_ref=url,
+                   readback_evidence=expected_readback,
+                   verification="AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ")
+    return defect["defect_id"], out
+
+
+def _backlog_status(receipts, invalid):
+    if invalid:
+        return "UNKNOWN", "INVALID_OR_UNAUTHORIZED_CONSTANCIA"
+    if not receipts:
+        return "IDENTIFIED", "NO_TRANSFER_ATTESTATION_OBSERVED"
+    transferred = [row for row in receipts if row["status"] == "TRANSFERRED"]
+    if transferred:
+        identities = {(row["record_id"], row["error_key"]) for row in transferred}
+        earliest = min(row["published_at"] for row in transferred)
+        if len(identities) != 1 or any(row["status"] == "TRANSFER_PENDING"
+                                      and row["published_at"] >= earliest for row in receipts):
+            return "UNKNOWN", "CONTRADICTORY_CONSTANCIAS"
+        return "TRANSFERRED", None
+    return "TRANSFER_PENDING", None
+
+
+def _backlog_cross_conflicts(rows, groups):
+    """R1: incompatible scalar readbacks of one canonical row at one instant.
+
+    Only receipts already validated by _backlog_receipt enter this index.
+    The canonical primary key, not the claimed error_key or publication ID,
+    identifies the row; different readback instants are not collisions.
+    """
+    observations = {}
+    for key, row in rows.items():
+        for group in groups:
+            for receipt in row[group]:
+                if receipt["status"] == "TRANSFERRED":
+                    observation = (receipt["record_id"], receipt["readback_at"])
+                    observations.setdefault(observation, []).append((key, receipt))
+    conflicts = {}
+    for (record_id, readback_at), claims in sorted(observations.items()):
+        affected = sorted({key for key, _ in claims})
+        values = {json.dumps(receipt["readback_evidence"], sort_keys=True)
+                  for _, receipt in claims}
+        if len(affected) < 2 or len(values) < 2:
+            continue
+        conflict = {"reason": "CROSS_DEFECT_READBACK_CONFLICT",
+                    "record_id": record_id, "readback_at": readback_at,
+                    "claims": [{"defect_id": key, "publication_ref": receipt["publication_ref"],
+                                "readback_evidence": receipt["readback_evidence"]}
+                               for key, receipt in sorted(
+                                   claims, key=lambda item: (item[0], item[1]["publication_id"]))]}
+        for key in affected:
+            conflicts.setdefault(key, []).append(conflict)
+    return conflicts
+
+
+def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
+    """One bounded issue-comment read; no writes, no impact on T9 or metrics."""
+    from pilot.orchestrator.pg06_baseline import REPO
+    from pilot.orchestrator.request_lifecycle import _paged, _stamp
+    from pilot.config.project_config import validate_backlog_transfer_delegations
+    out = {"destination": _BACKLOG_REF.rstrip("/"), "authority": "GOBERNANZA_LF",
+           "coverage": "UNKNOWN", "missing": [], "defects": [], "unmatched": [],
+           "terminal_cutoff": None, "complete_defect_inventory_attested": False}
+    known, origin_times = {}, {}
+    for record in forgiveness:
+        try:
+            item = _backlog_defect(record, REPO)
+            if item is not None:
+                key = item["defect_id"]
+                known[key] = item
+                merge = record.get("platform_merge") or {}
+                if merge.get("sha") == item["record_commit"]:
+                    origin_times[key] = _stamp(merge.get("merged_at"))
+        except _READ_ERRORS + (RecursionError,):
+            out["missing"].append("DEFECT_IDENTITY_UNRESOLVED")
+    rows = {key: dict(defect=item, identification="PUBLIC_DEFECT_RECORD",
+                      status="UNKNOWN", reason="TRANSFER_SOURCE_UNAVAILABLE",
+                      at_terminal="UNKNOWN", exercise_evidence=[], maintenance_evidence=[],
+                      unbounded_evidence=[], invalid_publications=[],
+                      observed_conflicts=[], terminal_conflicts=[])
+            for key, item in sorted(known.items())}
+    out["defects"] = list(rows.values())
+    exercise = freeze.get("exercise_id")
+    if (not re.fullmatch(r"req-[1-9][0-9]*", p)
+            or not isinstance(exercise, str)
+            or exercise != p + "@" + str(freeze.get("intake_merge_sha"))
+            or not _SHA40.fullmatch(str(freeze.get("intake_merge_sha")))):
+        out["missing"].append("EXERCISE_IDENTITY_UNATTESTED")
+        for row in out["defects"]:
+            row["reason"] = "EXERCISE_IDENTITY_UNATTESTED"
+        return out
+    times = terminal.get("times") or {}
+    try:
+        start = _stamp(times["intake"]["merged_at"])
+    except _READ_ERRORS + (RecursionError,):
+        out["missing"].append("EXERCISE_TIME_UNATTESTED")
+        for row in out["defects"]:
+            row["reason"] = "EXERCISE_TIME_UNATTESTED"
+        return out
+    cutoff = None
+    if terminal.get("stage") in ("FAILED_FINAL", "CANCELLED_FINAL", "CHAIN_COMPLETE_VERIFIED"):
+        try:
+            decision = times["terminal_decision"]
+            if decision["sha"] != freeze.get("exercise_end_sha"):
+                raise ValueError("TERMINAL_CUTOFF_MISMATCH")
+            cutoff = _stamp(decision["merged_at"])
+            if cutoff < start:
+                raise ValueError("TERMINAL_CUTOFF_MISMATCH")
+            out["terminal_cutoff"] = decision["merged_at"]
+        except _READ_ERRORS + (RecursionError,):
+            cutoff = None
+            out["missing"].append("TERMINAL_CUTOFF_UNATTESTED")
+    try:
+        delegates = validate_backlog_transfer_delegations(_backlog_delegations(rev))
+    except _READ_ERRORS + (RecursionError,):
+        delegates = []
+        out["missing"].append("ISSUER_CONFIGURATION_UNAVAILABLE")
+    if not delegates:
+        out["missing"].append("ISSUER_DELEGATION_UNATTESTED")
+    if api is None or (os.environ.get("GITHUB_REPOSITORY") not in (None, "", REPO)):
+        out["missing"].append("TRANSFER_SOURCE_UNAVAILABLE")
+        return out
+    try:
+        comments = _paged(api, f"issues/{int(p[4:])}/comments")
+    except _READ_ERRORS + (RecursionError,):
+        out["missing"].append("TRANSFER_SOURCE_UNAVAILABLE")
+        return out
+    out["coverage"] = "PARTIAL"  # bounded to the issue and known public defects
+    for comment in comments:
+        body = comment.get("body")
+        if not isinstance(body, str) or not body.startswith(_TRANSFER_MARKER):
+            continue
+        # Extract only a possible association for invalid evidence, never
+        # treat an untrusted payload as a new defect or authoritative identity.
+        key = None
+        try:
+            from pilot.orchestrator.request_finalize import decode
+            if len(body) <= 8192 and body.startswith(_TRANSFER_MARKER + "\n"):
+                candidate = decode(body[len(_TRANSFER_MARKER) + 1:].encode("utf-8"))
+                if isinstance(candidate, dict) and isinstance(candidate.get("defect"), dict):
+                    possible = candidate["defect"].get("defect_id")
+                    if isinstance(possible, str) and possible in known:
+                        key = possible
+            key, receipt = _backlog_receipt(comment, REPO, p, exercise, known, origin_times, delegates, start)
+            published = _stamp(receipt["published_at"])
+            group = ("exercise_evidence" if cutoff and published < cutoff else
+                     "maintenance_evidence" if cutoff and published > cutoff else "unbounded_evidence")
+            rows[key][group].append(receipt)
+        except _READ_ERRORS + (RecursionError,) as exc:
+            # Only our fixed reason codes are rendered; never copy arbitrary
+            # third-party content or exception text into the report.
+            reason = str(exc) if type(exc) is ValueError and str(exc) in {
+                "PUBLICATION_REFERENCE_MISMATCH", "PUBLICATION_EDITED_OR_OUTSIDE_EXERCISE",
+                "RECEIPT_FORMAT_INVALID", "EXERCISE_IDENTITY_MISMATCH",
+                "DEFECT_OR_ORIGIN_MISMATCH", "DEFECT_ORIGIN_TIME_UNATTESTED", "ISSUER_AUTHORITY_UNATTESTED",
+                "CANONICAL_DESTINATION_MISMATCH", "READBACK_EVIDENCE_MISMATCH"} else "RECEIPT_UNRESOLVED"
+            invalid = {"publication_id": comment["id"], "status": "UNKNOWN", "reason": reason,
+                       "terminal_relation": "UNATTESTED"}
+            expected_url = f"https://github.com/{REPO}/issues/{int(p[4:])}#issuecomment-{comment['id']}"
+            if comment.get("html_url") == expected_url:
+                invalid["publication_ref"] = expected_url
+                try:
+                    published = _stamp(comment.get("created_at"))
+                    invalid["terminal_relation"] = ("BEFORE" if cutoff and published < cutoff else
+                                                    "AFTER" if cutoff and published > cutoff else "UNATTESTED")
+                except _READ_ERRORS + (RecursionError,):
+                    pass
+            if key is not None:
+                rows[key]["invalid_publications"].append(invalid)
+            else:
+                out["unmatched"].append(invalid)
+    observed_conflicts = _backlog_cross_conflicts(
+        rows, ("exercise_evidence", "maintenance_evidence", "unbounded_evidence"))
+    terminal_conflicts = _backlog_cross_conflicts(rows, ("exercise_evidence",)) if cutoff else {}
+    for key, row in rows.items():
+        row["observed_conflicts"] = observed_conflicts.get(key, [])
+        row["terminal_conflicts"] = terminal_conflicts.get(key, [])
+        evidence = row["exercise_evidence"] + row["maintenance_evidence"] + row["unbounded_evidence"]
+        # Identical claims preserve every publication reference but count as
+        # one identity. Conflicting target IDs/keys are never resolved by latest.
+        status, reason = _backlog_status(evidence, row["invalid_publications"])
+        if row["observed_conflicts"]:
+            status, reason = "UNKNOWN", "CROSS_DEFECT_READBACK_CONFLICT"
+        row.update(status=status, reason=reason)
+        if cutoff:
+            invalid_before = [item for item in row["invalid_publications"]
+                              if item["terminal_relation"] != "AFTER"]
+            before, _ = _backlog_status(row["exercise_evidence"], invalid_before)
+            # Unauthenticated evidence cannot establish historical status;
+            # never let later maintenance rewrite it.
+            row["at_terminal"] = before if row["exercise_evidence"] or invalid_before else "UNKNOWN"
+            if row["terminal_conflicts"]:
+                row.update(at_terminal="UNKNOWN", at_terminal_reason="CROSS_DEFECT_READBACK_CONFLICT")
+    return out
+
+
 def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
            api=None, archive_reader=None) -> dict:
     if not SLUG.fullmatch(p):
@@ -2308,6 +2618,7 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         "schema_version": "LF_INTERVENTION_REPORT_V1",
         "request_id": p, "revision": rev, "exercise_conditions": freeze,
         "exercise_revision": cutoff, "terminal": terminal,
+        "backlog_transfers": backlog_transfers(p, rev, freeze, terminal, forgiveness, api),
         "tasks": data["tasks"],
         "intervencion_manual": "SI" if interventions else "UNKNOWN",
         "intervention_count": None,
@@ -2414,6 +2725,54 @@ def markdown(r: dict) -> str:
         lines += ["", "## Costes", "",
                   json.dumps(r["costs"], ensure_ascii=True, sort_keys=True), "",
                   "null / None significa no acreditado; no equivale a cero.", ""]
+    transfers = r.get("backlog_transfers")
+    if transfers is not None:
+        lines += ["## Defectos y transferencias al backlog independiente (F1.5)", "",
+                  "Proyección observacional; TRANSFERRED acredita una constancia autorizada, "
+                  "no una consulta de T0 a Supabase. No modifica el resultado ni los recuentos.", "",
+                  "Cobertura: " + transfers["coverage"] + " (inventario completo no acreditado).",
+                  "Destino: " + transfers["destination"],
+                  "Límite terminal: " + str(transfers["terminal_cutoff"]), ""]
+        for row in transfers["defects"]:
+            lines.append("- Defecto: " + json.dumps(
+                {k: v for k, v in row.items() if k not in
+                 ("exercise_evidence", "maintenance_evidence", "unbounded_evidence", "invalid_publications",
+                  "observed_conflicts", "terminal_conflicts")},
+                sort_keys=True, ensure_ascii=True))
+            for conflict in row.get("terminal_conflicts", []):
+                lines.append("  - Contradicción histórica entre defectos: " + json.dumps(
+                    conflict, sort_keys=True, ensure_ascii=True))
+            for receipt in row["exercise_evidence"]:
+                lines.append("  - Evidencia anterior al límite: " + json.dumps(
+                    receipt, sort_keys=True, ensure_ascii=True))
+            for receipt in row["unbounded_evidence"]:
+                lines.append("  - Evidencia sin ubicación terminal acreditada: " + json.dumps(
+                    receipt, sort_keys=True, ensure_ascii=True))
+            for invalid in row["invalid_publications"]:
+                if invalid["terminal_relation"] != "AFTER":
+                    lines.append("  - Constancia no acreditada: " + json.dumps(
+                        invalid, sort_keys=True, ensure_ascii=True))
+        lines += ["", "### Mantenimiento posterior al límite terminal (separado)", ""]
+        for row in transfers["defects"]:
+            for receipt in row["maintenance_evidence"]:
+                lines.append("- " + row["defect"]["defect_id"] + ": " + json.dumps(
+                    receipt, sort_keys=True, ensure_ascii=True))
+            for invalid in row["invalid_publications"]:
+                if invalid["terminal_relation"] == "AFTER":
+                    lines.append("- Constancia posterior no acreditada: " + json.dumps(
+                        invalid, sort_keys=True, ensure_ascii=True))
+        lines += ["", "### Contradicciones de evidencia observada (no reescriben el corte)", ""]
+        for row in transfers["defects"]:
+            for conflict in row.get("observed_conflicts", []):
+                lines.append("- " + row["defect"]["defect_id"] + ": " + json.dumps(
+                    conflict, sort_keys=True, ensure_ascii=True))
+        lines += ["", "### Cobertura y constancias no vinculadas", ""]
+        for receipt in transfers["unmatched"]:
+            lines.append("- Constancia no vinculada: " + json.dumps(
+                receipt, sort_keys=True, ensure_ascii=True))
+        for reason in transfers["missing"]:
+            lines.append("- Cobertura pendiente: " + reason)
+        lines.append("")
     if r["by_code"]:
         lines += ["| Código | Rutas / PR |", "|---|---|"]
         for code, paths in r["by_code"].items():
