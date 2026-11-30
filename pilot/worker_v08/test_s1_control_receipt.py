@@ -362,7 +362,8 @@ def test_workflow_uploads_receipt_separately_and_bounds_worker_step():
     worker = text.split("      - name: Execute original run_verified_worker", 1)[1].split("      - name:", 1)[0]
     assert "timeout-minutes: 35" in worker and "    timeout-minutes: 45\n" in text
     upload = text.split("      - name: Upload sanitized positive-control receipt (S1)", 1)[1].split("      - name:", 1)[0]
-    assert "if: always()" in upload and "name: native-exam-control" in upload
+    assert "if: ${{ always() && steps.reconcile.outcome == 'success' }}" in upload
+    assert "name: native-exam-control" in upload
     assert "native-private/public/control-receipt.json" in upload
     bundle = text.split("      - name: Upload cost and visible-only feedback", 1)[1].split("      - name:", 1)[0]
     assert "control-receipt" not in bundle  # closed 3-file inventory is unchanged
@@ -602,6 +603,29 @@ def test_reconcile_cli_discards_receipt_on_any_error(tmp_path, monkeypatch, caps
     out = capsys.readouterr().out
     assert out.strip() == "RECONCILE_ERROR:RuntimeError" and "secret" not in out
     assert not (public / c.RECEIPT_FILE).exists()
+
+
+def test_receipt_upload_requires_successful_reconciliation():
+    """B1.R1: a reconcile step that dies (timeout, cancellation, argparse
+    SystemExit) must never let the unreconciled draft be uploaded."""
+    import yaml
+    workflow = yaml.safe_load((ROOT / ".github/workflows/worker-native.yml").read_text("utf-8"))
+    steps = workflow["jobs"]["native"]["steps"]
+    names = [s.get("name") for s in steps]
+    reconcile = steps[names.index("Reconcile control receipt with attempt evidence (S1)")]
+    upload = steps[names.index("Upload sanitized positive-control receipt (S1)")]
+    assert reconcile.get("id") == "reconcile"
+    assert names.index("Reconcile control receipt with attempt evidence (S1)") + 1 == names.index(
+        "Upload sanitized positive-control receipt (S1)")
+    condition = str(upload.get("if", "")).replace("${{", "").replace("}}", "").strip()
+    assert condition == "always() && steps.reconcile.outcome == 'success'"
+    assert upload["with"]["name"] == "native-exam-control"
+    # outcome (not conclusion): continue-on-error keeps the job verdict but a
+    # failed reconcile still blocks the upload.
+    assert reconcile.get("continue-on-error") is True
+    # No other step uploads the receipt file.
+    others = [s for s in steps if s is not upload and "control-receipt" in str(s.get("with", {}))]
+    assert others == []
 
 
 def test_workflow_reconciles_before_uploading_receipt():
