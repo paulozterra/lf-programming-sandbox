@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 import native_exam_control as c  # noqa: E402
 import native_run  # noqa: E402
 import exam_rehearsal  # noqa: E402
+import native_control_reconcile as rec  # noqa: E402
 
 SHA = "a" * 64
 SUBMITTED = {"proposal_sha256": "c" * 64, "task_pack_sha256": "d" * 64}
@@ -73,7 +74,7 @@ def _control(tmp_path, monkeypatch, public, *, reference="patch", result=None,
 
 def _valid():
     return c.build_receipt(task=TASK, run_id=7, attempt=2, submitted=SUBMITTED,
-                           holdout_sha256=SHA, reference_patch="p", route_phase="VISIBLE",
+                           holdout_sha256=SHA, reference_cipher_sha256="f" * 64, route_phase="VISIBLE",
                            proposal_status="FAIL", control_status="PASS",
                            control_reason="REFERENCE_PASSED", control_scope="WORKER",
                            defect_type="DEFECTO_PROPUESTA", charged=True)
@@ -97,7 +98,7 @@ def test_absent_or_invalid_reference_can_never_be_pass_or_proposal_defect():
     for reason in ("REFERENCE_MISSING", "REFERENCE_INVALID"):
         for status, defect in (("PASS", "DEFECTO_PROPUESTA"), ("NOT_RUN", "DEFECTO_PROPUESTA")):
             value = dict(_valid(), control_status=status, control_reason=reason,
-                         defect_type=defect, reference_sha256=None)
+                         defect_type=defect, reference_cipher_sha256=None)
             value["receipt_sha256"] = c._receipt_digest(value)
             assert c.validate_receipt(value)
 
@@ -145,7 +146,7 @@ def test_missing_reference_is_not_accredited_and_stays_charged(tmp_path, monkeyp
     r = _receipt(public)
     assert (r["control_status"], r["control_reason"], r["defect_type"], r["charged"]) == (
         "NOT_RUN", "REFERENCE_MISSING", "INDETERMINADO", True)
-    assert r["reference_sha256"] is None
+    assert r["reference_cipher_sha256"] is None
     assert (public / "attempt-proof.json").exists() and not (public / "no-attempt.json").exists()
 
 
@@ -164,7 +165,7 @@ def test_control_pass_after_visible_failure_is_a_charged_proposal_defect(tmp_pat
     r = _receipt(public)
     assert (r["route_phase"], r["control_status"], r["control_scope"], r["defect_type"], r["charged"]) == (
         "VISIBLE", "PASS", "WORKER", "DEFECTO_PROPUESTA", True)
-    assert r["reference_sha256"] == __import__("hashlib").sha256(b"patch").hexdigest()
+    assert r["reference_cipher_sha256"] is None  # no trusted checkout given: never the plaintext hash
     assert seen == [{"detail": False}]  # no third Worker run at capa 2
     assert (public / "attempt-proof.json").exists()
 
@@ -372,3 +373,242 @@ def test_no_new_no_attempt_reason_for_consumers():
         assert '("PRE_ATTEMPT", "EXAMINER_CONTROL")' in (ROOT / path).read_text("utf-8")
     source = (ROOT / "pilot/worker_v08/native_run.py").read_text("utf-8")
     assert '"reason": "EXAMINER_CONTROL"' in source and "NO_ATTEMPT_" not in source.replace("LF_NATIVE_NO_ATTEMPT_V1", "")
+
+
+# --- O1: only the public ciphertext is hashed ------------------------------------------
+
+def test_reference_hash_is_of_the_ciphertext_never_the_plaintext(tmp_path, monkeypatch):
+    import hashlib
+    cipher = tmp_path / "pilot/holdouts" / f"{TASK}.reference.json.age"
+    cipher.parent.mkdir(parents=True)
+    cipher.write_bytes(b"age-encrypted-bytes")
+    public = _public(tmp_path)
+    monkeypatch.setattr(c, "load_reference", lambda p, t, s: "patch")
+    monkeypatch.setattr(c, "run_reference", lambda *a, **k: {"status": "PASS", "reason": "x"})
+    native_run._examiner_control(tmp_path, None, None, tmp_path, public, TASK, 7, SHA, 2,
+                                 _visible("EXIT_NONZERO"), SUBMITTED, outcome=VISIBLE_FAIL,
+                                 control=tmp_path)
+    r = _receipt(public)
+    assert r["reference_cipher_sha256"] == hashlib.sha256(b"age-encrypted-bytes").hexdigest()
+    assert hashlib.sha256(b"patch").hexdigest() not in json.dumps(r)
+    assert "reference_sha256" not in r
+
+
+# --- B1: reconciliation with the attempt evidence ---------------------------------------
+
+def _evidence(public, *, proof=False, marker=None, run_id=7, task=TASK):
+    for name in ("attempt-proof.json", "no-attempt.json", "feedback.json", "status.json"):
+        if (public / name).exists():
+            (public / name).unlink()
+    if proof:
+        (public / "attempt-proof.json").write_text(json.dumps(
+            {"task_id": task, "attempt": 2, "task_pack_sha256": "d" * 64, "run_id": run_id}))
+    if marker:
+        (public / "no-attempt.json").write_text(json.dumps(
+            {"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": task, "run_id": run_id,
+             "attempt": 2, "reason": marker}))
+
+
+def _write(public, **overrides):
+    value = dict(_valid(), **overrides)
+    value["receipt_sha256"] = c._receipt_digest(value)
+    assert c.validate_receipt(value) == []
+    c.write_receipt(public, value)
+    return value
+
+
+def test_reconcile_keeps_a_receipt_consistent_with_the_evidence(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    before = _write(public)  # charged True
+    _evidence(public, proof=True)
+    assert rec.reconcile(public) == "RECONCILE_CONSISTENT"
+    assert _receipt(public) == before
+
+
+def test_reconcile_derives_charge_from_evidence_on_conflict(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    _write(public, control_status="FAIL", control_reason="REFERENCE_FAILED",
+           defect_type="DEFECTO_EXAMEN", charged=False)
+    _evidence(public, proof=True)  # injected fault: the proof survived
+    assert rec.reconcile(public) == "RECONCILE_CHARGE_CONFLICT"
+    r = _receipt(public)
+    assert (r["control_status"], r["defect_type"], r["charged"]) == ("INDETERMINADO", "INDETERMINADO", True)
+    assert (public / "attempt-proof.json").exists() and not (public / "no-attempt.json").exists()
+
+
+def test_receipt_never_forgives_without_no_attempt_marker(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    _write(public, route_phase="CONTROL", control_status="ERROR", control_reason="CONTROL_ERROR",
+           defect_type="INDETERMINADO", charged=False)
+    _evidence(public, proof=True)
+    rec.reconcile(public)
+    assert _receipt(public)["charged"] is True
+
+
+@pytest.mark.parametrize("proof,marker,expected", [
+    (True, "EXAMINER_CONTROL", "RECONCILE_EVIDENCE_AMBIGUOUS"),
+    (False, None, "RECONCILE_EVIDENCE_MISSING"),
+    (False, "SOMETHING_ELSE", "RECONCILE_EVIDENCE_AMBIGUOUS"),
+])
+def test_reconcile_missing_or_ambiguous_evidence_is_indeterminate(tmp_path, proof, marker, expected):
+    public = tmp_path / "public"; public.mkdir()
+    _write(public)
+    _evidence(public, proof=proof, marker=marker)
+    assert rec.reconcile(public) == expected
+    r = _receipt(public)
+    assert (r["control_status"], r["control_reason"], r["charged"]) == ("INDETERMINADO", expected, None)
+
+
+def test_reconcile_flags_pre_attempt_vs_control_marker_confusion(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    # B2 scenario: control already forgave (EXAMINER_CONTROL) but receipt says PRE_ATTEMPT.
+    _write(public, route_phase="INFRAESTRUCTURA", proposal_status="NOT_EVALUATED",
+           control_status="NOT_RUN", control_reason="PRE_ATTEMPT", control_scope="NONE",
+           defect_type="INDETERMINADO", charged=False)
+    _evidence(public, marker="EXAMINER_CONTROL")
+    assert rec.reconcile(public) == "RECONCILE_CHARGE_CONFLICT"
+    assert _receipt(public)["charged"] is False
+
+
+def test_reconcile_rebuilds_invalid_or_missing_receipt_from_evidence(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    (public / c.RECEIPT_FILE).write_text('{"stdout": "leak"}')  # injected corrupt receipt
+    _evidence(public, marker="EXAMINER_CONTROL")
+    assert rec.reconcile(public) == "RECONCILE_RECEIPT_INVALID"
+    r = _receipt(public)
+    assert (r["task_id"], r["run_id"], r["charged"], r["control_status"]) == (TASK, 7, False, "INDETERMINADO")
+    assert "leak" not in json.dumps(r)
+    (public / c.RECEIPT_FILE).unlink()
+    assert rec.reconcile(public) == "RECONCILE_RECEIPT_INVALID"  # receipt absent, evidence present
+
+
+def test_reconcile_identity_mismatch_is_conflict(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    _write(public)
+    _evidence(public, proof=True, run_id=8)
+    assert rec.reconcile(public) == "RECONCILE_CHARGE_CONFLICT"
+
+
+def test_reconcile_skips_when_there_is_no_evidence_at_all(tmp_path):
+    public = tmp_path / "public"; public.mkdir()
+    assert rec.reconcile(public) == "RECONCILE_SKIPPED_NO_EVIDENCE"
+    assert not (public / c.RECEIPT_FILE).exists()
+    assert rec.reconcile(tmp_path / "absent") == "RECONCILE_SKIPPED_NO_PUBLIC"
+
+
+def test_reconcile_cli_never_fails_the_job(tmp_path, monkeypatch, capsys):
+    def boom(public):
+        raise RuntimeError("secret detail")
+    monkeypatch.setattr(rec, "reconcile", boom)
+    monkeypatch.setattr(sys, "argv", ["x", "--public", str(tmp_path)])
+    assert rec.main() == 0
+    out = capsys.readouterr().out
+    assert out.strip() == "RECONCILE_ERROR:RuntimeError" and "secret" not in out
+
+
+def test_workflow_reconciles_before_uploading_receipt():
+    text = (ROOT / ".github/workflows/worker-native.yml").read_text("utf-8")
+    i = text.index("      - name: Reconcile control receipt with attempt evidence (S1)")
+    j = text.index("      - name: Upload sanitized positive-control receipt (S1)")
+    k = text.index("      - name: Upload CI-generated attempt proof for future run admission")
+    step = text[i:j]
+    assert k < i < j and "if: always()" in step
+    assert "native_control_reconcile.py --public" in step
+
+
+# --- B2: the secondary write never hides the original failure ----------------------------
+
+def test_secondary_receipt_failure_does_not_replace_original_exception(tmp_path, monkeypatch):
+    def original(*a, **k):
+        raise LookupError("ORIGINAL")
+    monkeypatch.setattr(native_run, "execute", original)
+
+    def broken(*a, **k):
+        raise OSError("disk")
+    monkeypatch.setattr(native_run, "_control_receipt", broken)
+    (tmp_path / "public").mkdir()
+    with pytest.raises(LookupError, match="ORIGINAL"):
+        native_run.execute_recorded(tmp_path, tmp_path, tmp_path, tmp_path, TASK, 1, 9)
+
+
+def test_no_pre_attempt_receipt_after_examiner_control_marker(tmp_path, monkeypatch):
+    public = tmp_path / "public"; public.mkdir()
+    settled = _write(public, control_status="FAIL", control_reason="REFERENCE_FAILED",
+                     defect_type="DEFECTO_EXAMEN", charged=False)
+    _evidence(public, marker="EXAMINER_CONTROL")
+
+    def late_failure(*a, **k):
+        raise RuntimeError("after control")
+    monkeypatch.setattr(native_run, "execute", late_failure)
+    with pytest.raises(RuntimeError):
+        native_run.execute_recorded(tmp_path, tmp_path, tmp_path, tmp_path, TASK, 2, 7)
+    assert _receipt(public) == settled
+
+
+def test_pre_attempt_receipt_still_written_for_real_pre_attempt_refusal(tmp_path, monkeypatch):
+    public = tmp_path / "public"; public.mkdir()
+    _evidence(public, marker="PRE_ATTEMPT")
+
+    def refusal(*a, stage=None, **k):
+        stage["phase"] = "PREVALIDACION"
+        raise ValueError("NATIVE_PATCH_INVALID")
+    monkeypatch.setattr(native_run, "execute", refusal)
+    with pytest.raises(ValueError):
+        native_run.execute_recorded(tmp_path, tmp_path, tmp_path, tmp_path, TASK, 2, 7)
+    r = _receipt(public)
+    assert (r["route_phase"], r["control_reason"], r["charged"]) == ("PREVALIDACION", "PRE_ATTEMPT", False)
+
+
+def test_run_reference_workspace_creation_failure_is_a_control_error(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    result = c.run_reference(tmp_path, None, None, "p", blocker / "sub")
+    assert result["status"] == "ERROR" and result["reason"].startswith("CONTROL_ERROR")
+
+
+# --- B3: rehearsal text for the accredited infrastructure code ---------------------------
+
+def test_rehearsal_reports_infra_code_and_chain_lots_copies_it(tmp_path, monkeypatch):
+    """Drive the real rehearse() with injected collaborators up to run_reference."""
+    import dataclasses
+    import subprocess
+    import holdout_age
+    import chain_lots
+    import programming_agent_runner.worker_spec as ws
+    import programming_agent_runner.worker_oracle as wo
+    from pilot.config.project_config import storage_path
+
+    data = tmp_path / "data"
+    data.mkdir()
+    subprocess.run(["git", "init", "-q", str(data)], check=True)
+    (data / "f").write_text("x")
+    subprocess.run(["git", "-C", str(data), "add", "f"], check=True)
+    subprocess.run(["git", "-C", str(data), "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-qm", "base"], check=True)
+    base = subprocess.run(["git", "-C", str(data), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+    import shutil
+    shutil.copytree(tmp_path / "pilot", data / "pilot", dirs_exist_ok=True)
+    reg = storage_path("registrations_root", root=data) / f"{TASK}.json"
+    reg.parent.mkdir(parents=True, exist_ok=True)
+    reg.write_text(json.dumps({"holdout_ref": "x"}))
+
+    @dataclasses.dataclass(frozen=True)
+    class Spec:
+        base_head_sha: str
+        max_attempts: int = 1
+
+    monkeypatch.setattr(native_run, "load_registration", lambda d, t: ({}, SHA))
+    monkeypatch.setattr(ws, "parse_worker_task", lambda raw: Spec(base))
+    monkeypatch.setattr(holdout_age, "decrypt_private", lambda *a: None)
+    monkeypatch.setattr(holdout_age, "decrypt_reference", lambda *a: True)
+    monkeypatch.setattr(c, "load_reference", lambda p, t, s: "patch")
+    monkeypatch.setattr(exam_rehearsal, "reference_gate_failure", lambda *a: None)
+    monkeypatch.setattr(wo, "load_hidden_oracle", lambda path, sha: object())
+    monkeypatch.setattr(c, "run_reference", lambda *a, **k: {"status": "ERROR", "reason": c.CONTROL_INFRA_DB_RESET})
+    verdict = exam_rehearsal.rehearse(ROOT, data, TASK, tmp_path / "private", "age", "k")
+    assert verdict == "REHEARSAL_FAIL:CONTROL_INFRA_DB_RESET"
+    # Its only consumer copies it verbatim as the retire reason.
+    monkeypatch.setattr(chain_lots, "github_api_raw",
+                        lambda path: f"2026 {TASK}: {verdict}\n".encode())
+    assert chain_lots.rehearsal_reason(TASK, {"job_id": 1}) == verdict

@@ -156,13 +156,33 @@ def execute_recorded(control: Path, source: Path, proposal_checkout: Path,
                        run_id, route_retry=route_retry, proposal_sha=proposal_sha,
                        stage=stage)
     except Exception:
-        public = private / "public"
-        if public.is_dir() and not (public / "attempt-proof.json").exists():
-            _control_receipt(public, task, run_id, attempt, stage["submitted"], stage["sha"],
-                             phase=stage["phase"], proposal_status="NOT_EVALUATED",
-                             control_status="NOT_RUN", control_reason="PRE_ATTEMPT",
-                             defect="INDETERMINADO", charged=False)
+        # B2: the secondary write never replaces the original exception, and a
+        # refusal before the attempt is never confused with a later control
+        # verdict: after NO_ATTEMPT(EXAMINER_CONTROL) the receipt is left as is
+        # and the reconciliation step settles it from the evidence.
+        try:
+            _pre_attempt_receipt(private / "public", task, run_id, attempt, stage)
+        except Exception:
+            pass
         raise
+
+
+def _pre_attempt_receipt(public: Path, task: str, run_id: int, attempt: int,
+                         stage: dict) -> None:
+    if not public.is_dir() or (public / "attempt-proof.json").exists():
+        return
+    marker = public / "no-attempt.json"
+    if marker.is_file() and not marker.is_symlink():
+        try:
+            reason = strict_json_loads(marker.read_text("utf-8")).get("reason")
+        except (OSError, ValueError, AttributeError):
+            reason = None
+        if reason != "PRE_ATTEMPT":
+            return
+    _control_receipt(public, task, run_id, attempt, stage.get("submitted"), stage.get("sha"),
+                     phase=stage.get("phase", "INFRAESTRUCTURA"),
+                     proposal_status="NOT_EVALUATED", control_status="NOT_RUN",
+                     control_reason="PRE_ATTEMPT", defect="INDETERMINADO", charged=False)
 
 
 def execute(control: Path, source: Path, proposal_checkout: Path,
@@ -330,7 +350,7 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     if outcome.receipt["status"] != "PASS":
         _examiner_control(source, spec, oracle, private, public, task, run_id,
                           expected_sha, attempt, visible, submitted,
-                          outcome=outcome.receipt)
+                          outcome=outcome.receipt, control=control)
         return False
     if not outcome.patch:
         raise ValueError("NATIVE_EMPTY_PASS_PATCH")
@@ -344,7 +364,7 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
 
 def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,
                      phase, proposal_status, control_status, control_reason,
-                     scope="NONE", reference=None, defect=None, charged=None,
+                     scope="NONE", cipher_sha=None, defect=None, charged=None,
                      infra_like=False) -> None:
     """S1: write the sanitized public control receipt (closed schema)."""
     from native_exam_control import build_receipt, write_receipt, classify
@@ -353,7 +373,7 @@ def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,
                                    infra_like=infra_like)
     write_receipt(public, build_receipt(
         task=task, run_id=run_id, attempt=attempt, submitted=submitted,
-        holdout_sha256=holdout_sha, reference_patch=reference, route_phase=phase,
+        holdout_sha256=holdout_sha, reference_cipher_sha256=cipher_sha, route_phase=phase,
         proposal_status=proposal_status, control_status=control_status,
         control_reason=control_reason, control_scope=scope, defect_type=defect,
         charged=charged))
@@ -459,12 +479,13 @@ def _gate_control(kind, source, control, raw_task, private, public, task, run_id
     deterministic gate to the examiner's reference (no Worker, no oracle). If
     the reference fails it too, the defect is the gate's or the exam's and the
     attempt is not charged; otherwise it stays charged. True = not charged."""
-    from native_exam_control import load_reference_state, classify
+    from native_exam_control import load_reference_state, classify, reference_cipher_sha256
     reference, missing = load_reference_state(private, task, expected_sha)
     if reference is None:
         _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
                          phase=kind, proposal_status="FAIL", control_status="NOT_RUN",
-                         control_reason=missing)
+                         control_reason=missing,
+                         cipher_sha=reference_cipher_sha256(control, task))
         return False
     try:
         if kind == "T7":
@@ -484,7 +505,8 @@ def _gate_control(kind, source, control, raw_task, private, public, task, run_id
                      feedback, submitted)
     _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
                      phase=kind, proposal_status="FAIL", control_status=status,
-                     control_reason=reason, scope="GATES", reference=reference,
+                     control_reason=reason, scope="GATES",
+                     cipher_sha=reference_cipher_sha256(control, task),
                      defect=defect, charged=charged)
     return not charged
 
@@ -520,7 +542,8 @@ def _proposal_phase(outcome: dict | None, visible: dict | None) -> tuple[str, st
 
 
 def _examiner_control(source, spec, oracle, private, public, task, run_id,
-                      expected_sha, attempt, visible, submitted, *, outcome=None) -> bool:
+                      expected_sha, attempt, visible, submitted, *, outcome=None,
+                      control=None) -> bool:
     """T40 capa 2: the constructor's proposal did not pass. Run the examiner's
     reference through the same Worker; if it does not pass either, the defect
     is the examiner's or the route's and this attempt is not charged.
@@ -530,26 +553,27 @@ def _examiner_control(source, spec, oracle, private, public, task, run_id,
     itself stays uncharged as in CHG-0199 (INDETERMINADO, or
     DEFECTO_INFRAESTRUCTURA for CONTROL_INFRA_DB_RESET). True = not charged."""
     from native_exam_control import (load_reference_state, run_reference,
-                                     control_fields, classify)
+                                     control_fields, classify, reference_cipher_sha256)
     phase, proposal_status, infra_like = _proposal_phase(outcome, visible)
+    cipher_sha = reference_cipher_sha256(control, task)
     patch_text, missing = load_reference_state(private, task, expected_sha)
     if patch_text is None:
         _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
                          phase=phase, proposal_status=proposal_status,
                          control_status="NOT_RUN", control_reason=missing,
-                         infra_like=infra_like)
+                         cipher_sha=cipher_sha, infra_like=infra_like)
         return False
-    control = run_reference(source, spec, oracle, patch_text, private / "control",
-                            detail=False)
-    control_status, control_reason = control_fields(control)
+    result = run_reference(source, spec, oracle, patch_text, private / "control",
+                           detail=False)
+    control_status, control_reason = control_fields(result)
     defect, charged = classify(phase, control_status, control_reason, infra_like=infra_like)
     if not charged:
-        _not_charged(public, task, run_id, attempt, expected_sha, control.get("status"),
+        _not_charged(public, task, run_id, attempt, expected_sha, result.get("status"),
                      _visible_feedback(visible, attempt), submitted)
     _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
                      phase=phase, proposal_status=proposal_status,
                      control_status=control_status, control_reason=control_reason,
-                     scope="WORKER", reference=patch_text, defect=defect, charged=charged)
+                     scope="WORKER", cipher_sha=cipher_sha, defect=defect, charged=charged)
     return not charged
 
 

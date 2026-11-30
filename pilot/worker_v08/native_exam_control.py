@@ -139,9 +139,9 @@ def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path,
     ``detail=False`` (run-time control, capa 2) skips the extra visible-only
     re-run, which only serves rehearsal diagnostics and costs job time."""
     from programming_agent_runner.verified_worker import run_verified_worker
-    work_parent = Path(work_parent)
-    work_parent.mkdir(parents=True, exist_ok=True)
     try:
+        work_parent = Path(work_parent)
+        work_parent.mkdir(parents=True, exist_ok=True)
         from pilot.worker_v08.worker_db_env import (reset_disposable_database,
                                                    worker_database_environment)
         try:
@@ -202,7 +202,7 @@ RECEIPT_SCHEMA = "LF_NATIVE_CONTROL_RECEIPT_V1"
 RECEIPT_FILE = "control-receipt.json"
 RECEIPT_FIELDS = frozenset({
     "schema_version", "task_id", "run_id", "attempt", "proposal_sha256",
-    "task_pack_sha256", "holdout_sha256", "reference_sha256", "route_phase",
+    "task_pack_sha256", "holdout_sha256", "reference_cipher_sha256", "route_phase",
     "proposal_status", "control_status", "control_reason", "control_scope",
     "defect_type", "charged", "receipt_sha256"})
 PHASES = frozenset({"NINGUNA", "PREVALIDACION", "T7", "T8", "VISIBLE", "OCULTO",
@@ -214,7 +214,11 @@ CONTROL_REASONS = frozenset({
     "NOT_STARTED", "IN_PROGRESS", "PRE_ATTEMPT", "PROPOSAL_PASSED",
     "REFERENCE_MISSING", "REFERENCE_INVALID", "REFERENCE_PASSED",
     "REFERENCE_FAILED", "REFERENCE_BLOCKED", "REFERENCE_GATE_PASSED",
-    "REFERENCE_GATE_FAILED", "CONTROL_ERROR", CONTROL_INFRA_DB_RESET})
+    "REFERENCE_GATE_FAILED", "CONTROL_ERROR", CONTROL_INFRA_DB_RESET,
+    # B1: set only by the trusted reconciliation step after the Worker.
+    "RECONCILE_CHARGE_CONFLICT", "RECONCILE_EVIDENCE_MISSING",
+    "RECONCILE_EVIDENCE_AMBIGUOUS", "RECONCILE_RECEIPT_INVALID"})
+RECONCILE_REASONS = frozenset(r for r in CONTROL_REASONS if r.startswith("RECONCILE_"))
 SCOPES = frozenset({"NONE", "GATES", "WORKER"})
 DEFECTS = frozenset({"NINGUNO", "DEFECTO_PROPUESTA", "DEFECTO_EXAMEN",
                      "DEFECTO_INFRAESTRUCTURA", "INDETERMINADO"})
@@ -244,7 +248,7 @@ def validate_receipt(value) -> list[str]:
     for field in ("run_id", "attempt"):
         if type(value[field]) is not int or value[field] < 0:
             problems.append("RECEIPT_" + field.upper())
-    for field in ("proposal_sha256", "task_pack_sha256", "holdout_sha256", "reference_sha256"):
+    for field in ("proposal_sha256", "task_pack_sha256", "holdout_sha256", "reference_cipher_sha256"):
         if not _sha_or_none(value[field]):
             problems.append("RECEIPT_" + field.upper())
     for field, allowed in (("route_phase", PHASES), ("proposal_status", PROPOSAL_STATUSES),
@@ -253,8 +257,17 @@ def validate_receipt(value) -> list[str]:
                            ("control_scope", SCOPES), ("defect_type", DEFECTS)):
         if value[field] not in allowed:
             problems.append("RECEIPT_" + field.upper())
-    if type(value["charged"]) is not bool:
+    # charged is derived from the attempt evidence; null only when the
+    # reconciliation could not derive it (missing or ambiguous evidence).
+    if value["charged"] is None:
+        if value["control_reason"] not in ("RECONCILE_EVIDENCE_MISSING",
+                                           "RECONCILE_EVIDENCE_AMBIGUOUS"):
+            problems.append("RECEIPT_CHARGED")
+    elif type(value["charged"]) is not bool:
         problems.append("RECEIPT_CHARGED")
+    if value["control_reason"] in RECONCILE_REASONS and (
+            value["control_status"] != "INDETERMINADO" or value["defect_type"] != "INDETERMINADO"):
+        problems.append("RECEIPT_RECONCILE_NOT_INDETERMINATE")
     if value["control_status"] == "PASS" and value["control_reason"] not in (
             "REFERENCE_PASSED", "REFERENCE_GATE_PASSED"):
         problems.append("RECEIPT_PASS_WITHOUT_REFERENCE")
@@ -307,11 +320,10 @@ def control_fields(result: dict | None) -> tuple[str, str]:
 
 
 def build_receipt(*, task: str, run_id: int, attempt: int, submitted: dict | None,
-                  holdout_sha256: str | None, reference_patch: str | None,
+                  holdout_sha256: str | None, reference_cipher_sha256: str | None,
                   route_phase: str, proposal_status: str, control_status: str,
                   control_reason: str, control_scope: str, defect_type: str,
                   charged: bool) -> dict:
-    import hashlib
     submitted = submitted if isinstance(submitted, dict) else {}
     value = {
         "schema_version": RECEIPT_SCHEMA, "task_id": task, "run_id": run_id,
@@ -319,8 +331,8 @@ def build_receipt(*, task: str, run_id: int, attempt: int, submitted: dict | Non
         "proposal_sha256": submitted.get("proposal_sha256"),
         "task_pack_sha256": submitted.get("task_pack_sha256"),
         "holdout_sha256": holdout_sha256,
-        "reference_sha256": (hashlib.sha256(reference_patch.encode("utf-8")).hexdigest()
-                             if isinstance(reference_patch, str) else None),
+        # O1: hash of the public ciphertext only, never of the plaintext patch.
+        "reference_cipher_sha256": reference_cipher_sha256,
         "route_phase": route_phase, "proposal_status": proposal_status,
         "control_status": control_status, "control_reason": control_reason,
         "control_scope": control_scope, "defect_type": defect_type,
@@ -351,3 +363,18 @@ def load_reference_state(private: Path, task: str, holdout_sha256: str) -> tuple
     if patch is None:
         return None, "REFERENCE_MISSING"
     return patch, None
+
+
+def reference_cipher_sha256(root: Path | None, task: str) -> str | None:
+    """SHA-256 of the published ciphertext pilot/holdouts/<task>.reference.json.age
+    in the trusted checkout, or None. Never derived from the decrypted patch."""
+    import hashlib
+    if root is None:
+        return None
+    try:
+        path = Path(root) / reference_ref(task)
+        if path.is_symlink() or not path.is_file():
+            return None
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except (OSError, ValueError):
+        return None
