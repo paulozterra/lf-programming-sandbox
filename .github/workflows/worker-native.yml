@@ -510,6 +510,9 @@ jobs:
             --control control --task "$NATIVE_TASK"
       - name: Execute original run_verified_worker using native proposal (single attempt)
         id: worker
+        # S1 (CHG-0705): bounded inside the 45-minute job so the always()
+        # evidence uploads below still run if the Worker or its control stalls.
+        timeout-minutes: 35
         env:
           NATIVE_TASK: ${{ steps.source.outputs.task }}
           NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}
@@ -556,6 +559,30 @@ jobs:
         with:
           name: native-no-attempt
           path: ${{ steps.format.outcome == 'failure' && format('{0}/native-format-public/no-attempt.json', runner.temp) || format('{0}/native-private/public/no-attempt.json', runner.temp) }}
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Reconcile control receipt with attempt evidence (S1)
+        id: reconcile
+        if: always()
+        timeout-minutes: 1
+        # The reconciliation never changes the job verdict; its own outcome
+        # still gates the upload below (an unreconciled draft is never published).
+        continue-on-error: true
+        env:
+          # Same identity values the Worker step received.
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+          NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}
+          NATIVE_RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 control/pilot/worker_v08/native_control_reconcile.py \
+            --public "$RUNNER_TEMP/native-private/public" \
+            --task "$NATIVE_TASK" --run-id "$NATIVE_RUN_ID" --attempt "$NATIVE_ATTEMPT"
+      - name: Upload sanitized positive-control receipt (S1)
+        if: ${{ always() && steps.reconcile.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-exam-control
+          path: ${{ runner.temp }}/native-private/public/control-receipt.json
           if-no-files-found: ignore
           retention-days: 90
       - name: Upload cost and visible-only feedback
