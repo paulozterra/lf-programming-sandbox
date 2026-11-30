@@ -533,6 +533,20 @@ def _existing_suite_ref(root, rel, files, retained):
         return None
     if state!=baseline_artifact.OK:
         blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:NO_VERSIONADA")
+    # Structural shape first (R2): characterization_covers assumes a list of
+    # strings in "covers" and a list in "cases"; any other shape must block
+    # typed here, never surface as TypeError from set()/sorted().
+    try:
+        suite=json.loads(data.decode("utf-8"))
+    except (UnicodeError,ValueError):
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
+    if (not isinstance(suite,dict) or set(suite)!={"covers","cases"}
+            or not isinstance(suite["cases"],list)
+            or not all(isinstance(case,dict) for case in suite["cases"])):
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
+    if (not isinstance(suite["covers"],list)
+            or not all(isinstance(r,str) for r in suite["covers"])):
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_COVERS_INVALIDO")
     from pilot.worker_v08 import characterization_covers as covers
     try:
         count=covers.check(Path(root),rel,retained)
@@ -542,6 +556,9 @@ def _existing_suite_ref(root, rel, files, retained):
             blocked("CARACTERIZACION_SUITE_EXISTENTE_NO_CUBRE:"+detail)
         blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:"+
                 (code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "INVALIDA"))
+    except (TypeError,ValueError,KeyError,AttributeError):
+        # Defensive: a case shape the browser-case checker cannot read.
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
     return {"suite_path":rel,"suite_sha256":baseline_artifact.sha256(data),
             "characterized_files":files,"characterized_requirement_ids":retained,
             "coverage":"CARACTERIZACION_COBERTURA_OK:"+str(count)}
@@ -608,10 +625,14 @@ def _characterization_lots(package, folder, lots, root=ROOT):
 
 
 # CHG-0709 (M2): contract_validate codes meaning the existing contract cannot
-# be read or parsed at all. Any other validation failure means the contract
-# exists but does not yet satisfy the skeleton: a CONTRATO lot extends it.
+# be reused nor extended as is: it cannot be read or parsed, or (owner
+# decision, R6) it carries an unredacted secret example. Any other semantic
+# validation failure means the contract exists but does not yet satisfy the
+# skeleton: a CONTRATO lot extends it. Skeleton/context errors (R3) are
+# checked before and block with their own code.
 CONTRACT_UNREADABLE = {"CONTRACT_FILE_INVALID", "CONTRACT_YAML_INVALID",
-                       "CONTRACT_OPENAPI_INVALID", "CONTRACT_SPEC_VALIDATOR_UNAVAILABLE"}
+                       "CONTRACT_OPENAPI_INVALID", "CONTRACT_SPEC_VALIDATOR_UNAVAILABLE",
+                       "CONTRACT_SECRET_EXAMPLE"}
 
 
 def _existing_contract_reuse(root, run, path, module, requirement_ids):
@@ -631,6 +652,13 @@ def _existing_contract_reuse(root, run, path, module, requirement_ids):
     try:
         skeleton=generate_chain.contract_skeleton(root,run,module,requirement_ids)
     except (contract_validate.ContractBlocked,ValueError,KeyError,TypeError,OSError) as exc:
+        code=str(exc).split(":",1)[0]
+        blocked(code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "T2_SKELETON_INPUT_INVALID")
+    try:
+        # R3: an invalid skeleton or reuse context is a planning error, never
+        # evidence that the contract needs extending.
+        contract_validate._check_skeleton(skeleton,module)
+    except contract_validate.ContractBlocked as exc:
         code=str(exc).split(":",1)[0]
         blocked(code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "T2_SKELETON_INPUT_INVALID")
     try:

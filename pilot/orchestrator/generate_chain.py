@@ -10,6 +10,7 @@ from pilot.config import project_config as _project
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from chain_contract import validate_plan
@@ -277,24 +278,44 @@ def contract_skeleton(root, run, module, requirement_ids):
 CONTRACT_REUSE_KEYS={"path","sha256","validated_with"}
 CHARACTERIZATION_REF_KEYS={"suite_path","suite_sha256","characterized_files",
                            "characterized_requirement_ids","coverage"}
+_HEX64=re.compile(r"[0-9a-f]{64}")
+_REQ=re.compile(r"[A-Z][A-Z0-9_.-]{0,127}")
+_COVERAGE=re.compile(r"CARACTERIZACION_COBERTURA_OK:[1-9][0-9]{0,5}")
+
+
+def _str_list(value, pattern=None):
+    """Non-empty list of unique, non-empty strings (optionally matching)."""
+    return (isinstance(value,list) and bool(value)
+            and all(isinstance(v,str) and v for v in value)
+            and len(set(value))==len(value)
+            and (pattern is None or all(pattern.fullmatch(v) for v in value)))
+
+
+def _repo_path(value):
+    import baseline_artifact
+    return isinstance(value,str) and baseline_artifact._safe(value)
 
 
 def _reused_contracts(root, lots, contract_by_path):
     """CHG-0709 (M2): bind each contract reused from the base (no CONTRATO lot
-    in this plan) to its module, re-checking its versioned bytes."""
+    in this plan) to its module, re-checking its versioned bytes. Every field
+    is type-checked before use (R5): a malformed reference blocks typed, never
+    with TypeError."""
     import baseline_artifact
     reused={}
     for lot in lots["lots"]:
-        reuse=lot.get("contract_reuse")
-        if reuse is None:
+        if "contract_reuse" not in lot:
             continue
+        reuse=lot["contract_reuse"]
         ref=lot.get("contract_context_ref")
         module=lot.get("contract_module")
         if (not isinstance(reuse,dict) or set(reuse)!=CONTRACT_REUSE_KEYS
+                or not _repo_path(ref) or not ref.endswith(".openapi.yaml")
+                or not isinstance(reuse["path"],str) or reuse["path"]!=ref
+                or not isinstance(reuse["sha256"],str) or not _HEX64.fullmatch(reuse["sha256"])
                 or reuse["validated_with"]!="contract_validate"
-                or reuse["path"]!=ref or lot.get("area") not in ("BACKEND","FRONTEND")
+                or lot.get("area") not in ("BACKEND","FRONTEND")
                 or not isinstance(module,str) or not module
-                or not isinstance(reuse["sha256"],str) or len(reuse["sha256"])!=64
                 or ref in contract_by_path or reused.get(ref,module)!=module):
             raise ValueError("T2_CONTRACT_EXISTENTE_INVALIDO:REFERENCIA")
         state,data=baseline_artifact.versioned(root,ref)
@@ -306,19 +327,24 @@ def _reused_contracts(root, lots, contract_by_path):
 
 def _existing_characterization(root, lot, suite_root):
     """CHG-0709 (M1): the characterization suite reused from the base for this
-    dependent lot, re-checking its versioned bytes. None if the lot has none."""
-    ref=lot.get("characterization_ref")
-    if ref is None:
+    dependent lot, re-checking its versioned bytes. None if the lot has none.
+    Every field is type-checked before use (R5)."""
+    if "characterization_ref" not in lot:
         return None
+    ref=lot["characterization_ref"]
     import baseline_artifact
     if (not isinstance(ref,dict) or set(ref)!=CHARACTERIZATION_REF_KEYS
-            or not suite_root or not isinstance(ref["suite_path"],str)
+            or not isinstance(suite_root,str) or not suite_root
+            or not _repo_path(ref["suite_path"])
             or not ref["suite_path"].startswith(suite_root+"/")
-            or lot.get("area")!="FRONTEND" or lot.get("characterized_by")
-            or not isinstance(ref["characterized_files"],list) or not ref["characterized_files"]
-            or not isinstance(ref["characterized_requirement_ids"],list)
-            or not ref["characterized_requirement_ids"]
-            or not isinstance(ref["suite_sha256"],str) or len(ref["suite_sha256"])!=64):
+            or not ref["suite_path"].endswith(".json")
+            or lot.get("area")!="FRONTEND" or "characterized_by" in lot
+            or lot.get("lot_kind")
+            or not _str_list(ref["characterized_files"])
+            or not all(_repo_path(p) for p in ref["characterized_files"])
+            or not _str_list(ref["characterized_requirement_ids"],_REQ)
+            or not isinstance(ref["suite_sha256"],str) or not _HEX64.fullmatch(ref["suite_sha256"])
+            or not isinstance(ref["coverage"],str) or not _COVERAGE.fullmatch(ref["coverage"])):
         raise ValueError("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:REFERENCIA")
     state,data=baseline_artifact.versioned(root,ref["suite_path"])
     if state!=baseline_artifact.OK or baseline_artifact.sha256(data)!=ref["suite_sha256"]:
@@ -420,7 +446,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         enforce_generated_scope(lot["area"], paths)
         # CHG-0709 (M1): characterization suite reused from the base.
         existing_char=(_existing_characterization(root, lot, _visible_suite_root())
-                       if lot.get("characterization_ref") is not None else None)
+                       if "characterization_ref" in lot else None)
         if lot.get("lot_kind") == "CHARACTERIZATION" and lot["id"] in completed:
             # A completed suite is historical evidence, not a new writable file.
             # Keep its original binding/template; do not run CREATE admission

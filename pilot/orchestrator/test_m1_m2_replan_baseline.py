@@ -408,3 +408,289 @@ def _generate(root, lots, *, page, lib, reuse=True):
     (folder / "reuse_assessment.json").write_text(json.dumps(
         {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": obligations}))
     return generate_chain.generate(root, RUN, _lots_document(lots), persist=False)
+
+
+# =============================================================== R1-R7 (GPT R1)
+
+def _commit(root, message="c"):
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message)
+
+
+# ---- R1: HEAD is the primary source (ls-tree), then index and working tree
+
+def test_r1_versioned_reads_head_first_then_index_and_worktree(tmp_path):
+    rel = "frontend/visible-tests/demo.json"
+    root = repo(tmp_path, {rel: b"{}", "README.md": "x"})
+    assert baseline_artifact.versioned(root, rel) == (baseline_artifact.OK, b"{}")
+    assert baseline_artifact.versioned(root, "frontend/visible-tests/none.json") == (
+        baseline_artifact.ABSENT, None)
+
+
+def test_r1_git_rm_but_present_in_head_is_invalid(tmp_path):
+    rel = "frontend/visible-tests/demo.json"
+    root = repo(tmp_path, {rel: b"{}"})
+    git(root, "rm", "-q", "--", rel)                 # gone from index and tree
+    assert baseline_artifact.versioned(root, rel)[0] == baseline_artifact.INVALID
+    root2 = repo(tmp_path / "cached", {rel: b"{}"})
+    git(root2, "rm", "-q", "--cached", "--", rel)    # gone from index only
+    assert baseline_artifact.versioned(root2, rel)[0] == baseline_artifact.INVALID
+
+
+def test_r1_mode_100755_in_head_with_100644_index_is_invalid(tmp_path):
+    rel = "contracts/demo-widget.openapi.yaml"
+    root = repo(tmp_path, {rel: b"openapi: 3.1.0\n"})
+    git(root, "update-index", "--chmod=+x", "--", rel)
+    _commit(root, "exec")                            # HEAD: 100755
+    git(root, "update-index", "--chmod=-x", "--", rel)   # index: 100644
+    tree = subprocess.run(["git", "-C", str(root), "ls-tree", "HEAD", "--", rel],
+                          capture_output=True, text=True, check=True).stdout
+    assert tree.startswith("100755 ")
+    assert baseline_artifact.versioned(root, rel)[0] == baseline_artifact.INVALID
+
+
+def test_r1_staged_but_uncommitted_or_staged_edit_is_invalid(tmp_path):
+    rel = "frontend/visible-tests/demo.json"
+    root = repo(tmp_path, {"README.md": "x"})
+    (root / "frontend/visible-tests").mkdir(parents=True)
+    (root / rel).write_bytes(b"{}")
+    git(root, "add", "--", rel)                      # index only, not in HEAD
+    assert baseline_artifact.versioned(root, rel)[0] == baseline_artifact.INVALID
+    root2 = repo(tmp_path / "edit", {rel: b"{}"})
+    (root2 / rel).write_bytes(b"[]")
+    git(root2, "add", "--", rel)                     # staged edit
+    (root2 / rel).write_bytes(b"{}")                 # worktree back to HEAD bytes
+    assert baseline_artifact.versioned(root2, rel)[0] == baseline_artifact.INVALID
+
+
+# ---- R2: structural suite errors are typed, never TypeError
+
+@pytest.mark.parametrize("covers", [
+    [{"a": 1}, "REQ-DEMO-KEEP-2"], [["REQ-DEMO-KEEP-1"], "REQ-DEMO-KEEP-2"],
+    [1, 2], [None, "REQ-DEMO-KEEP-2"], "REQ-DEMO-KEEP-1", {"REQ-DEMO-KEEP-1": 1}, 7, None])
+def test_r2_covers_with_non_string_items_blocks_typed(tmp_path, char_base, covers):
+    _, char = char_base
+    rel = char["write_paths"][0]
+    data = json.dumps({"covers": covers, "cases": [CASE, dict(CASE, id="c2")]}).encode()
+    root = repo(tmp_path / "base", {rel: data})
+    with pytest.raises(plan_lots.PlanningBlocked,
+                       match=r"^CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_COVERS_INVALIDO$"):
+        plan_lots._characterization_lots(PKG, reuse_folder(root), fe_lots(), root=root)
+
+
+@pytest.mark.parametrize("data", [
+    [], "x", {"covers": ["REQ-DEMO-KEEP-1"]},
+    {"covers": ["REQ-DEMO-KEEP-1", "REQ-DEMO-KEEP-2"], "cases": "c"},
+    {"covers": ["REQ-DEMO-KEEP-1", "REQ-DEMO-KEEP-2"], "cases": [1, 2]},
+    {"covers": ["REQ-DEMO-KEEP-1", "REQ-DEMO-KEEP-2"], "cases": [CASE, CASE], "extra": 1}])
+def test_r2_suite_with_invalid_structure_blocks_typed(tmp_path, char_base, data):
+    _, char = char_base
+    rel = char["write_paths"][0]
+    root = repo(tmp_path / "base", {rel: json.dumps(data).encode()})
+    with pytest.raises(plan_lots.PlanningBlocked,
+                       match=r"^CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO$"):
+        plan_lots._characterization_lots(PKG, reuse_folder(root), fe_lots(), root=root)
+
+
+# ---- R3: skeleton/context errors block with their own code, no CONTRATO lot
+
+@pytest.mark.parametrize("mutate,code", [
+    (lambda s: s.update(schema_version="X"), "CONTRACT_SKELETON_INVALID"),
+    (lambda s: s["fields"].append("not-a-dict"), "CONTRACT_SKELETON_FIELD_INVALID"),
+    (lambda s: s["fields"].append(dict(s["fields"][0])), "CONTRACT_SKELETON_DUPLICATE"),
+    (lambda s: s["fields"][0].update(api_name="bad name"), "CAMPO_SIN_NOMBRE_API"),
+    (lambda s: s.update(reused_endpoints=["POST /api/demo-widget"] * 2), "REUTILIZACION_INDETERMINADA"),
+])
+def test_r3_skeleton_errors_block_planning_with_own_code(tmp_path, monkeypatch, mutate, code):
+    bad = copy.deepcopy(SKELETON)
+    mutate(bad)
+    monkeypatch.setattr(generate_chain, "contract_skeleton", lambda *a: copy.deepcopy(bad))
+    root = repo(tmp_path, {CONTRACT: contract_for(SKELETON)})
+    with pytest.raises(plan_lots.PlanningBlocked, match=r"^" + code + r"$"):
+        plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+
+
+def test_r3_context_error_while_computing_skeleton_blocks_with_own_code(tmp_path, monkeypatch):
+    def broken(*args):
+        raise ValueError("REUTILIZACION_INDETERMINADA")
+    monkeypatch.setattr(generate_chain, "contract_skeleton", broken)
+    root = repo(tmp_path, {CONTRACT: contract_for(SKELETON)})
+    with pytest.raises(plan_lots.PlanningBlocked, match=r"^REUTILIZACION_INDETERMINADA$"):
+        plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+
+
+# ---- R6: a secret example in the existing contract blocks; other semantics extend
+
+def test_r6_secret_example_in_existing_contract_blocks(tmp_path, skeleton):
+    doc = yaml.safe_load(contract_for(skeleton))
+    schema = doc["paths"]["/api/demo-widget"]["post"]["requestBody"]["content"]["application/json"]
+    schema["example"] = {"password": "hunter2-demo"}
+    root = repo(tmp_path, {CONTRACT: yaml.safe_dump(doc, sort_keys=True)})
+    with pytest.raises(plan_lots.PlanningBlocked,
+                       match=r"^T2_CONTRACT_EXISTENTE_INVALIDO:CONTRACT_SECRET_EXAMPLE$"):
+        plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+
+
+def test_r6_other_semantic_errors_still_plan_an_extension_lot(tmp_path, monkeypatch):
+    reused = dict(copy.deepcopy(SKELETON), reused_endpoints=["POST /api/demo-widget"])
+    monkeypatch.setattr(generate_chain, "contract_skeleton", lambda *a: copy.deepcopy(reused))
+    root = repo(tmp_path, {CONTRACT: contract_for(SKELETON)})   # DUPLICA_COMPONENTE_EXISTENTE
+    out = plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+    assert [x["id"] for x in out if x["area"] == "CONTRATO"] == ["SOL-CC9"]
+
+
+# ---- R5: adversarial reference types block typed, never TypeError
+
+@pytest.mark.parametrize("field,value", [
+    ("characterized_files", [1]), ("characterized_files", [{"a": 1}]),
+    ("characterized_files", "frontend/src/app/demo-widget/page.tsx"), ("characterized_files", []),
+    ("characterized_files", ["../escape.ts"]),
+    ("characterized_requirement_ids", [None]), ("characterized_requirement_ids", "REQ-DEMO-KEEP-1"),
+    ("characterized_requirement_ids", [["REQ-DEMO-KEEP-1"]]),
+    ("suite_path", ["frontend/visible-tests/x.json"]), ("suite_path", 7),
+    ("suite_sha256", 5), ("suite_sha256", "Z" * 64), ("coverage", ["x"]), ("coverage", "OK"),
+])
+def test_r5_characterization_ref_types_are_checked(tmp_path, skeleton, field, value):
+    root, lots, rel, page, lib = _both(tmp_path, skeleton)
+    bad = copy.deepcopy(lots)
+    frontend = next(x for x in bad if x["area"] == "FRONTEND")
+    frontend["characterization_ref"][field] = value
+    with pytest.raises(ValueError, match=r"^CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:REFERENCIA$"):
+        _generate(root, bad, page=page, lib=lib)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("path", ["contracts/demo-widget.openapi.yaml"]), ("path", 3), ("sha256", 1),
+    ("sha256", "g" * 64), ("validated_with", ["contract_validate"]),
+    ("contract_context_ref", ["contracts/demo-widget.openapi.yaml"]),
+    ("contract_context_ref", {"p": 1}), ("contract_module", ["demo-widget"]),
+])
+def test_r5_contract_reuse_types_are_checked(tmp_path, skeleton, field, value):
+    root, lots, rel, page, lib = _both(tmp_path, skeleton)
+    bad = copy.deepcopy(lots)
+    for lot in bad:
+        if field in ("contract_context_ref", "contract_module"):
+            lot[field] = value
+        else:
+            lot["contract_reuse"][field] = value
+    with pytest.raises(ValueError, match=r"^T2_CONTRACT_EXISTENTE_INVALIDO:REFERENCIA$"):
+        _generate(root, bad, page=page, lib=lib)
+
+
+
+# ---- R4: end-to-end skeleton, no monkeypatch, equal to ordinary T7 generation
+
+E2E_REQS = ["REQ-DEMO-A", "REQ-DEMO-B"]
+
+
+def _e2e_run(root):
+    """A synthetic T7 run whose skeleton carries reused and extended endpoints."""
+    folder = root / "pilot/runs" / RUN
+    folder.mkdir(parents=True, exist_ok=True)
+    package = {
+        "requirements": [
+            {"requirement_id": "REQ-DEMO-A", "scope_id": "SCOPE-DEMO-BACKEND", "outcome": "demo a"},
+            {"requirement_id": "REQ-DEMO-B", "scope_id": "SCOPE-DEMO-FRONTEND", "outcome": "demo b"}],
+        "applicable_rules": [
+            {"rule_code": "DEMO-R-A", "requirement_id": "REQ-DEMO-A", "source_ref": "fixture://demo/a"},
+            {"rule_code": "DEMO-R-B", "requirement_id": "REQ-DEMO-B", "source_ref": "fixture://demo/b"}],
+        "programming_context_snapshot": {"decision_context": {"material_ledger": {"source_detail": {
+            "a3_material_contract": {"contract_sections": {
+                "fields": [{"field_code": "DEMO-F-NAME", "status": "VIGENTE", "required": True,
+                            "nombre": "name", "tipo_dato": "text"}],
+                "errors": [{"error_code": "DEMO-E-INVALID", "status": "VIGENTE", "generic": True}]}}}}}}}
+    (folder / "analysis.json").write_text(json.dumps(package))
+    (folder / "atomized_inputs.json").write_text(json.dumps({"atoms": [
+        {"atom_id": "DEMO-ATOM-B1", "area": "BACKEND", "functional_module": MODULE,
+         "requirement_ids": ["REQ-DEMO-A"], "paths": [JAVA]},
+        {"atom_id": "DEMO-ATOM-F1", "area": "FRONTEND", "functional_module": MODULE,
+         "requirement_ids": ["REQ-DEMO-B"], "paths": [PAGE, LIB]}]}))
+    (folder / "reuse_assessment.json").write_text(json.dumps({
+        "schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": [
+            {"requirement_id": "REQ-DEMO-A", "decision": "EXTEND", "path": JAVA,
+             "reused_endpoints": ["POST /api/demo-widget"], "reuse_context": [], "write_paths": []},
+            {"requirement_id": "REQ-DEMO-B", "decision": "REUSE_AS_IS",
+             "reused_endpoints": ["GET /api/demo-widget"], "reuse_context": []}]}))
+    return folder
+
+
+def test_r4_planning_skeleton_equals_ordinary_t7_generation(tmp_path):
+    root = repo(tmp_path, {"README.md": "x"})
+    folder = _e2e_run(root)
+    contract_lot = {"id": "SOL-CC9", "area": "CONTRATO", "profile_code": "B",
+                    "write_paths": [CONTRACT], "depends_on": [], "requirement_ids": E2E_REQS,
+                    "contract_module": MODULE, "contract_source_refs": ["fixture://demo"],
+                    "production_authority": False, "handoff_allowed": False}
+    backend = {"id": "SOL-002", "area": "BACKEND", "profile_code": "B", "depends_on": ["SOL-CC9"],
+               "requirement_ids": ["REQ-DEMO-A"], "write_paths": [JAVA],
+               "contract_context_ref": CONTRACT}
+    generate_chain.generate(root, RUN, _lots_document([contract_lot, backend]), persist=True)
+    ordinary = json.loads((folder / "templates" / f"{MODULE}.skeleton.json").read_text("utf-8"))
+    planning = generate_chain.contract_skeleton(root, RUN, MODULE, E2E_REQS)
+    assert canonical(planning) == canonical(ordinary)
+    assert ordinary["reused_endpoints"] == ["GET /api/demo-widget", "POST /api/demo-widget"]
+    assert ordinary["extended_endpoints"] == ["POST /api/demo-widget"]
+    # And the real (unpatched) M2 path reuses a contract built for it: it
+    # declares the extended POST; the reused-only GET must not be redeclared.
+    text = contract_for(planning)
+    (root / CONTRACT).parent.mkdir(parents=True, exist_ok=True)
+    (root / CONTRACT).write_text(text)
+    git(root, "add", "-A")
+    _commit(root, "contract")
+    out = plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+    assert not [x for x in out if x["area"] == "CONTRATO"]
+    assert all(x["contract_reuse"]["sha256"] == sha(text) for x in out)
+    # Redeclaring the reused-only GET is a semantic gap: an extension lot.
+    doc = yaml.safe_load(text)
+    doc["paths"]["/api/demo-widget"]["get"] = {
+        "operationId": "demo_widget_get", "x-requirement-ids": ["REQ-DEMO-B"],
+        "responses": {"200": {"description": "ok"}}}
+    (root / CONTRACT).write_text(yaml.safe_dump(doc, sort_keys=True))
+    git(root, "add", "-A")
+    _commit(root, "contract get")
+    out = plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+    assert [x["id"] for x in out if x["area"] == "CONTRATO"] == ["SOL-CC9"]
+
+
+# ---- R7: real chain_lots regeneration after integrating a lot keeps the refs
+
+def test_r7_chain_lots_regeneration_after_integration_keeps_reused_refs(tmp_path, skeleton):
+    import chain_lots
+    import pending_plan_refresh as ppr
+    from chain_contract import validate_plan
+    root, lots, rel, page, lib = _both(tmp_path, skeleton)
+    _generate(root, lots, page=page, lib=lib)          # writes the run inputs
+    document = _lots_document(lots)
+    first = generate_chain.generate(root, RUN, document, persist=False)
+    bindings = validate_plan(first["plan"], document, RUN)
+    folder = root / "pilot/runs" / RUN
+    for path, template in first["templates"].items():
+        generate_chain.save(root / path, template)
+    (folder / "lots.json").write_bytes(canonical(document))
+    (folder / "state.json").write_bytes(canonical(
+        {"lots_sha256": hashlib.sha256(canonical(document)).hexdigest()}))
+    (folder / "chain_plan.json").write_bytes(canonical(first["plan"]))
+    git(root, "add", "-A")
+    _commit(root, "plan")
+    # Integrate the BACKEND lot: its file changes in main.
+    backend = next(x for x in lots if x["area"] == "BACKEND")
+    frontend = next(x for x in lots if x["area"] == "FRONTEND")
+    (root / JAVA).parent.mkdir(parents=True, exist_ok=True)
+    (root / JAVA).write_text("class DemoWidgetController {}\n")
+    git(root, "add", "-A")
+    _commit(root, "integrate backend")
+    completed = {backend["id"]: {"lot_id": backend["id"], "expected_files": backend["write_paths"],
+                                 "task_name": bindings[backend["id"]]["task_name"]}}
+    stored_lots = (folder / "lots.json").read_bytes()
+    assert ppr.refresh(root, RUN, completed) == []
+    binding = bindings[frontend["id"]]
+    stored = json.loads((root / binding["template_path"]).read_text("utf-8"))
+    fresh = chain_lots.regenerate_template(root, RUN, binding, completed, stored)
+    assert fresh == stored
+    after = json.loads((folder / "lots.json").read_bytes())
+    assert (folder / "lots.json").read_bytes() == stored_lots
+    regenerated = {x["id"]: x for x in after["lots"]}
+    assert regenerated[frontend["id"]]["characterization_ref"] == frontend["characterization_ref"]
+    for lot in after["lots"]:
+        assert lot["contract_reuse"] == next(x for x in lots if x["id"] == lot["id"])["contract_reuse"]
+        assert lot["contract_context_ref"] == CONTRACT
+    assert rel in fresh["task_spec"]["protected_path_patterns"]
