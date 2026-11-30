@@ -94,6 +94,16 @@ def test_receipt_schema_is_closed_and_sealed():
         assert c.validate_receipt(broken), field
 
 
+@pytest.mark.parametrize("field", ["route_phase", "proposal_status", "control_status",
+                                   "control_reason", "control_scope", "defect_type"])
+@pytest.mark.parametrize("bad", [["PASS"], {"x": 1}, {"PASS"}])
+def test_unhashable_enum_values_are_invalid_not_type_errors(field, bad):
+    """M2: unhashable values in enumerated fields are reported, never raised."""
+    value = dict(_valid(), **{field: bad})
+    problems = c.validate_receipt(value)
+    assert "RECEIPT_" + field.upper() in problems
+
+
 def test_absent_or_invalid_reference_can_never_be_pass_or_proposal_defect():
     for reason in ("REFERENCE_MISSING", "REFERENCE_INVALID"):
         for status, defect in (("PASS", "DEFECTO_PROPUESTA"), ("NOT_RUN", "DEFECTO_PROPUESTA")):
@@ -531,6 +541,17 @@ def test_receipt_for_another_identity_is_replaced_by_the_expected_one(tmp_path):
     assert r["route_phase"] == "NINGUNA"  # foreign context dropped
 
 
+def test_same_identity_different_task_pack_is_conflict(tmp_path):
+    """O2: receipt and proof of the same run but different task packs."""
+    public = _dir(tmp_path)
+    _write(public)  # task_pack_sha256 = "d" * 64, charged True
+    _evidence(public, proof=True, raw_proof=json.dumps(
+        {"task_id": TASK, "attempt": 2, "task_pack_sha256": "9" * 64, "run_id": 7}))
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_CHARGE_CONFLICT"
+    r = _receipt(public)
+    assert (r["control_status"], r["defect_type"], r["charged"]) == ("INDETERMINADO", "INDETERMINADO", True)
+
+
 def test_reconcile_flags_pre_attempt_vs_control_marker_confusion(tmp_path):
     public = _dir(tmp_path)
     _write(public, route_phase="INFRAESTRUCTURA", proposal_status="NOT_EVALUATED",
@@ -567,7 +588,7 @@ def test_invalid_expected_identity_discards_the_receipt(tmp_path, capsys, task, 
     _write(public)
     _evidence(public, proof=True)
     assert rec.main(["--public", str(public), "--task", task, "--run-id", run_id,
-                     "--attempt", attempt]) == 0
+                     "--attempt", attempt]) == 1
     assert not (public / c.RECEIPT_FILE).exists()
     assert capsys.readouterr().out.strip() == "RECONCILE_ERROR:ValueError"
 
@@ -584,7 +605,7 @@ def test_write_error_while_reconciling_contradiction_leaves_no_receipt(tmp_path,
         (Path(target) / (c.RECEIPT_FILE + ".tmp")).write_text("partial")
         raise OSError("disk full")
     monkeypatch.setattr(c, "write_receipt", failing)
-    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 0
+    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 1
     assert not (public / c.RECEIPT_FILE).exists()
     assert not (public / (c.RECEIPT_FILE + ".tmp")).exists()
     assert capsys.readouterr().out.strip() == "RECONCILE_ERROR:OSError"
@@ -599,10 +620,45 @@ def test_reconcile_cli_discards_receipt_on_any_error(tmp_path, monkeypatch, caps
     def boom(public, expected):
         raise RuntimeError("secret detail")
     monkeypatch.setattr(rec, "reconcile", boom)
-    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 0
+    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 1
     out = capsys.readouterr().out
     assert out.strip() == "RECONCILE_ERROR:RuntimeError" and "secret" not in out
     assert not (public / c.RECEIPT_FILE).exists()
+
+
+def test_combined_write_and_delete_failure_exits_1_and_blocks_upload(tmp_path, monkeypatch, capsys):
+    """R2-B1: write fails AND cleanup fails -> exit 1, so the step outcome is
+    failure and the upload condition (outcome == 'success') is not met."""
+    import yaml
+    public = _dir(tmp_path)
+    _write(public, control_status="FAIL", control_reason="REFERENCE_FAILED",
+           defect_type="DEFECTO_EXAMEN", charged=False)
+    _evidence(public, proof=True)  # contradiction -> reconcile must write
+
+    def failing_write(target, value):
+        raise OSError("disk full")
+    real_unlink = Path.unlink
+
+    def failing_unlink(self, *a, **k):
+        if self.name.startswith("control-receipt"):
+            raise PermissionError("read-only")
+        return real_unlink(self, *a, **k)
+    monkeypatch.setattr(c, "write_receipt", failing_write)
+    monkeypatch.setattr(Path, "unlink", failing_unlink)
+    rc = rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"])
+    assert rc == 1
+    assert capsys.readouterr().out.strip() == "RECONCILE_ERROR:OSError"
+    assert (public / c.RECEIPT_FILE).exists()  # cleanup failed: the draft is still on disk...
+    workflow = yaml.safe_load((ROOT / ".github/workflows/worker-native.yml").read_text("utf-8"))
+    steps = {s.get("name"): s for s in workflow["jobs"]["native"]["steps"]}
+    step = steps["Reconcile control receipt with attempt evidence (S1)"]
+    upload = steps["Upload sanitized positive-control receipt (S1)"]
+    outcome = "success" if rc == 0 else "failure"  # GitHub step outcome for this exit code
+    condition = str(upload["if"]).replace("${{", "").replace("}}", "").strip()
+    assert condition == "always() && steps.reconcile.outcome == 'success'"
+    assert step["id"] == "reconcile" and step["continue-on-error"] is True
+    assert eval(condition.replace("always()", "True").replace("&&", "and")
+                .replace("steps.reconcile.outcome", repr(outcome))) is False  # ...but never uploaded
 
 
 def test_receipt_upload_requires_successful_reconciliation():

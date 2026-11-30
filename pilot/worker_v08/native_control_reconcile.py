@@ -14,8 +14,15 @@ not the expected one, or an unreadable receipt leave the receipt INDETERMINADO
 with a fixed RECONCILE_* reason. When the charge cannot be derived for the
 expected identity, ``charged`` is null.
 
-Any internal error removes the receipt: an unreconciled receipt is never
-published. Always exits 0 and prints one fixed status code.
+``charged`` describes only the local evidence this producer job left
+(attempt-proof.json / no-attempt.json in its own public directory). It is not
+the remote accreditation of the attempt (native_run_history, CP3.6, T0) nor
+the effective budget: those are decided by their own consumers.
+
+Any internal error removes the receipt (best effort) and exits 1. The workflow
+step has continue-on-error, so the job verdict does not change, and the upload
+of native-exam-control requires the step outcome to be success: an
+unreconciled receipt is never published. Prints one fixed status code.
 """
 from __future__ import annotations
 
@@ -132,7 +139,9 @@ def reconcile(public: Path, expected: tuple[str, int, int]) -> str:
                   and base["control_reason"] not in ("NOT_STARTED", "PRE_ATTEMPT"))
               or (charged is False and marker["reason"] == "EXAMINER_CONTROL"
                   and base["control_reason"] in NOT_YET_DECIDED)
-              or (charged is True and base["control_reason"] in ("NOT_STARTED", "PRE_ATTEMPT"))):
+              or (charged is True and base["control_reason"] in ("NOT_STARTED", "PRE_ATTEMPT"))
+              # O2: same run, different task pack -> the receipt is not about this proof.
+              or (charged is True and base["task_pack_sha256"] != proof["task_pack_sha256"])):
             reason = "RECONCILE_CHARGE_CONFLICT"
         else:
             return "RECONCILE_CONSISTENT"
@@ -185,9 +194,10 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         print(reconcile(args.public, expected_identity(args.task, args.run_id, args.attempt)))
-    except Exception as exc:  # never fail the job; never print content
-        _discard_receipt(args.public)
+    except Exception as exc:  # never print content
+        _discard_receipt(args.public)  # best effort
         print("RECONCILE_ERROR:" + type(exc).__name__)
+        return 1  # step outcome failure: the upload is not authorized
     return 0
 
 

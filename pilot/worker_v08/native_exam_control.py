@@ -237,6 +237,11 @@ def _receipt_digest(value: dict) -> str:
     return hashlib.sha256(canonical_json_bytes(body)).hexdigest()
 
 
+def _member(value, allowed) -> bool:
+    """Enum membership that treats unhashable values as invalid (no TypeError)."""
+    return isinstance(value, str) and value in allowed
+
+
 def validate_receipt(value) -> list[str]:
     """Closed-schema check shared by the writer and its consumers."""
     if not isinstance(value, dict) or set(value) != RECEIPT_FIELDS:
@@ -256,7 +261,7 @@ def validate_receipt(value) -> list[str]:
                            ("control_status", CONTROL_STATUSES),
                            ("control_reason", CONTROL_REASONS),
                            ("control_scope", SCOPES), ("defect_type", DEFECTS)):
-        if value[field] not in allowed:
+        if not _member(value[field], allowed):
             problems.append("RECEIPT_" + field.upper())
     # charged is derived from the attempt evidence; null only when the
     # reconciliation could not derive it (missing or ambiguous evidence).
@@ -267,7 +272,7 @@ def validate_receipt(value) -> list[str]:
             problems.append("RECEIPT_CHARGED")
     elif type(value["charged"]) is not bool:
         problems.append("RECEIPT_CHARGED")
-    if value["control_reason"] in RECONCILE_REASONS and (
+    if _member(value["control_reason"], RECONCILE_REASONS) and (
             value["control_status"] != "INDETERMINADO" or value["defect_type"] != "INDETERMINADO"):
         problems.append("RECEIPT_RECONCILE_NOT_INDETERMINATE")
     if value["control_status"] == "PASS" and value["control_reason"] not in (
@@ -276,7 +281,11 @@ def validate_receipt(value) -> list[str]:
     if value["control_reason"] in ("REFERENCE_MISSING", "REFERENCE_INVALID") and (
             value["control_status"] != "NOT_RUN" or value["defect_type"] == "DEFECTO_PROPUESTA"):
         problems.append("RECEIPT_ABSENT_REFERENCE_ACCREDITED")
-    if value["receipt_sha256"] != _receipt_digest(value):
+    try:
+        sealed = value["receipt_sha256"] == _receipt_digest(value)
+    except (TypeError, ValueError):  # not JSON-serializable: invalid, never raised
+        sealed = False
+    if not sealed:
         problems.append("RECEIPT_SHA256")
     return problems
 
@@ -325,7 +334,7 @@ def build_receipt(*, task: str, run_id: int, attempt: int, submitted: dict | Non
                   holdout_sha256: str | None, reference_cipher_sha256: str | None,
                   route_phase: str, proposal_status: str, control_status: str,
                   control_reason: str, control_scope: str, defect_type: str,
-                  charged: bool) -> dict:
+                  charged: bool | None) -> dict:
     submitted = submitted if isinstance(submitted, dict) else {}
     value = {
         "schema_version": RECEIPT_SCHEMA, "task_id": task, "run_id": run_id,
