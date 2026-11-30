@@ -119,7 +119,7 @@ def test_receipt_carries_no_exam_or_output_detail():
     ("T8", "FAIL", "REFERENCE_GATE_FAILED", False, ("DEFECTO_EXAMEN", False)),
     ("OCULTO", "FAIL", "REFERENCE_FAILED", False, ("DEFECTO_EXAMEN", False)),
     ("OCULTO", "BLOCKED", "REFERENCE_BLOCKED", False, ("DEFECTO_EXAMEN", False)),
-    ("OCULTO", "ERROR", "CONTROL_ERROR", False, ("INDETERMINADO", True)),
+    ("OCULTO", "ERROR", "CONTROL_ERROR", False, ("INDETERMINADO", False)),
     ("OCULTO", "ERROR", "CONTROL_INFRA_DB_RESET", False, ("DEFECTO_INFRAESTRUCTURA", False)),
     ("VISIBLE", "NOT_RUN", "REFERENCE_MISSING", False, ("INDETERMINADO", True)),
     ("VISIBLE", "NOT_RUN", "REFERENCE_INVALID", False, ("INDETERMINADO", True)),
@@ -208,14 +208,30 @@ def test_reference_failure_is_exam_defect_not_charged(tmp_path, monkeypatch):
     assert json.loads((public / "status.json").read_text())["status"] == "BLOCKED"
 
 
-def test_control_error_is_charged_indeterminate_decision_da(tmp_path, monkeypatch):
+def test_control_error_stays_uncharged_as_chg0199(tmp_path, monkeypatch):
     public = _public(tmp_path)
     assert _control(tmp_path, monkeypatch, public,
-                    result={"status": "ERROR", "reason": "CONTROL_ERROR:RuntimeError"}) is False
+                    result={"status": "ERROR", "reason": "CONTROL_ERROR:RuntimeError"}) is True
     r = _receipt(public)
     assert (r["control_status"], r["control_reason"], r["defect_type"], r["charged"]) == (
-        "ERROR", "CONTROL_ERROR", "INDETERMINADO", True)
-    assert (public / "attempt-proof.json").exists() and not (public / "no-attempt.json").exists()
+        "ERROR", "CONTROL_ERROR", "INDETERMINADO", False)
+    assert not (public / "attempt-proof.json").exists()
+    assert json.loads((public / "no-attempt.json").read_text())["reason"] == "EXAMINER_CONTROL"
+
+
+def test_gate_control_error_stays_uncharged(tmp_path, monkeypatch):
+    public = _public(tmp_path)
+    monkeypatch.setattr(c, "load_reference", lambda p, t, s: "ref")
+
+    def broken(*a):
+        raise RuntimeError("gate")
+    monkeypatch.setattr(native_run, "_reuse_gate", broken)
+    feedback = native_run._visible_feedback(None, 2)
+    assert native_run._gate_control("T7", tmp_path, tmp_path, {}, tmp_path, public, TASK,
+                                    7, 2, SHA, SUBMITTED, feedback) is True
+    r = _receipt(public)
+    assert (r["control_status"], r["defect_type"], r["charged"]) == ("ERROR", "INDETERMINADO", False)
+    assert not (public / "attempt-proof.json").exists()
 
 
 def test_accredited_control_infrastructure_failure_is_not_charged(tmp_path, monkeypatch):

@@ -132,9 +132,10 @@ def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path,
     """Run the reference through the same verified Worker. Returns
     {"status": PASS|FAIL|BLOCKED|ERROR, "reason": str} without any exam detail.
 
-    S1: an exception of the control itself is ERROR (never BLOCKED): it is not
-    evidence against the exam. Only the fixed code CONTROL_INFRA_DB_RESET
-    (disposable database could not be prepared) accredits infrastructure.
+    S1: an exception of the control itself is reported as ERROR, distinct from
+    a reference BLOCKED by the exam. As in CHG-0199 it is a route defect and is
+    not charged; only the fixed code CONTROL_INFRA_DB_RESET (disposable
+    database could not be prepared) is typed as infrastructure.
     ``detail=False`` (run-time control, capa 2) skips the extra visible-only
     re-run, which only serves rehearsal diagnostics and costs job time."""
     from programming_agent_runner.verified_worker import run_verified_worker
@@ -268,8 +269,9 @@ def validate_receipt(value) -> list[str]:
 def classify(route_phase: str, control_status: str, control_reason: str,
              *, infra_like: bool = False) -> tuple[str, bool]:
     """Conservative (defect_type, charged). Only accredited evidence moves a
-    run away from INDETERMINADO; absence of evidence is charged, and any later
-    restitution must go through a governed mechanism (T32/T37/T38)."""
+    run away from INDETERMINADO. An absent or invalid reference is charged (as
+    before); a failure of the control itself is not charged (CHG-0199, as
+    before). Any later restitution goes through a governed mechanism."""
     if control_reason == "PROPOSAL_PASSED":
         return "NINGUNO", True
     if control_status == "PASS":
@@ -279,8 +281,13 @@ def classify(route_phase: str, control_status: str, control_reason: str,
     if control_status in ("FAIL", "BLOCKED"):
         # The examiner's reference fails the same route: exam (or gate) defect.
         return "DEFECTO_EXAMEN", False
-    if control_status == "ERROR" and control_reason == CONTROL_INFRA_DB_RESET:
-        return "DEFECTO_INFRAESTRUCTURA", False
+    if control_status == "ERROR":
+        # CHG-0199 rule kept: the control itself failing is a route defect and
+        # the attempt is not charged. Only the fixed DB-reset code accredits
+        # infrastructure; any other control error stays INDETERMINADO.
+        if control_reason == CONTROL_INFRA_DB_RESET:
+            return "DEFECTO_INFRAESTRUCTURA", False
+        return "INDETERMINADO", False
     return "INDETERMINADO", True
 
 

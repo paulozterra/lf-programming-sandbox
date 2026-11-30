@@ -459,7 +459,7 @@ def _gate_control(kind, source, control, raw_task, private, public, task, run_id
     deterministic gate to the examiner's reference (no Worker, no oracle). If
     the reference fails it too, the defect is the gate's or the exam's and the
     attempt is not charged; otherwise it stays charged. True = not charged."""
-    from native_exam_control import load_reference_state
+    from native_exam_control import load_reference_state, classify
     reference, missing = load_reference_state(private, task, expected_sha)
     if reference is None:
         _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
@@ -474,21 +474,19 @@ def _gate_control(kind, source, control, raw_task, private, public, task, run_id
             gate, _ = _rule_gate(source, control, raw_task, task, reference)
             passed = gate.get("status") == "PASS"
     except Exception:
-        _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
-                         phase=kind, proposal_status="FAIL", control_status="ERROR",
-                         control_reason="CONTROL_ERROR", scope="GATES",
-                         reference=reference)
-        return False
-    status = "PASS" if passed else "FAIL"
+        status, reason = "ERROR", "CONTROL_ERROR"
+    else:
+        status = "PASS" if passed else "FAIL"
+        reason = "REFERENCE_GATE_PASSED" if passed else "REFERENCE_GATE_FAILED"
+    defect, charged = classify(kind, status, reason)
+    if not charged:
+        _not_charged(public, task, run_id, attempt, expected_sha, status,
+                     feedback, submitted)
     _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
                      phase=kind, proposal_status="FAIL", control_status=status,
-                     control_reason="REFERENCE_GATE_PASSED" if passed else "REFERENCE_GATE_FAILED",
-                     scope="GATES", reference=reference)
-    if passed:
-        return False
-    _not_charged(public, task, run_id, attempt, expected_sha, "FAIL",
-                 feedback, submitted)
-    return True
+                     control_reason=reason, scope="GATES", reference=reference,
+                     defect=defect, charged=charged)
+    return not charged
 
 
 def _proposal_phase(outcome: dict | None, visible: dict | None) -> tuple[str, str, bool]:
@@ -528,9 +526,9 @@ def _examiner_control(source, spec, oracle, private, public, task, run_id,
     is the examiner's or the route's and this attempt is not charged.
 
     S1: every outcome writes the control receipt. A missing/invalid reference
-    or an error of the control itself is never PASS and never forgives
-    (INDETERMINADO, charged); only CONTROL_INFRA_DB_RESET accredits
-    infrastructure. True = not charged."""
+    is never PASS and stays charged (INDETERMINADO). An error of the control
+    itself stays uncharged as in CHG-0199 (INDETERMINADO, or
+    DEFECTO_INFRAESTRUCTURA for CONTROL_INFRA_DB_RESET). True = not charged."""
     from native_exam_control import (load_reference_state, run_reference,
                                      control_fields, classify)
     phase, proposal_status, infra_like = _proposal_phase(outcome, visible)
