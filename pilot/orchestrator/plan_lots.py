@@ -522,11 +522,58 @@ def modify_scope_paths(package):
     return scope
 
 
-def _characterization_lots(package, folder, lots):
+def _existing_suite_ref(root, rel, files, retained):
+    """CHG-0709 (M1): a suite already integrated in the base at the exact path
+    this characterization would create. None = absent (plan a new lot); a ref
+    when it covers exactly the pinned requirements; a typed block otherwise.
+    Never a second suite for the same pins."""
+    import baseline_artifact
+    state,data=baseline_artifact.versioned(root,rel)
+    if state==baseline_artifact.ABSENT:
+        return None
+    if state!=baseline_artifact.OK:
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:NO_VERSIONADA")
+    # Structural shape first (R2): characterization_covers assumes a list of
+    # strings in "covers" and a list in "cases"; any other shape must block
+    # typed here, never surface as TypeError from set()/sorted().
+    try:
+        suite=json.loads(data.decode("utf-8"))
+    except (UnicodeError,ValueError):
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
+    if (not isinstance(suite,dict) or set(suite)!={"covers","cases"}
+            or not isinstance(suite["cases"],list)
+            or not all(isinstance(case,dict) for case in suite["cases"])):
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
+    if (not isinstance(suite["covers"],list)
+            or not all(isinstance(r,str) for r in suite["covers"])):
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_COVERS_INVALIDO")
+    from pilot.worker_v08 import characterization_covers as covers
+    try:
+        count=covers.check(Path(root),rel,retained)
+    except covers.CoverageBlocked as exc:
+        code,_,detail=str(exc).partition(":")
+        if code=="CARACTERIZACION_COBERTURA_INCOMPLETA" and detail:
+            blocked("CARACTERIZACION_SUITE_EXISTENTE_NO_CUBRE:"+detail)
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:"+
+                (code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "INVALIDA"))
+    except (TypeError,ValueError,KeyError,AttributeError):
+        # Defensive: a case shape the browser-case checker cannot read.
+        blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
+    return {"suite_path":rel,"suite_sha256":baseline_artifact.sha256(data),
+            "characterized_files":files,"characterized_requirement_ids":retained,
+            "coverage":"CARACTERIZACION_COBERTURA_OK:"+str(count)}
+
+
+def _characterization_lots(package, folder, lots, root=ROOT):
     """Before a FRONTEND lot rewrites the target's own existing files, a
     characterization lot pins the behavior reused there as visible browser
     cases. It implements no requirement and writes only a new suite file.
-    Java sources keep their existing-test protection and need none."""
+    Java sources keep their existing-test protection and need none.
+
+    CHG-0709 (M1): the suite path is deterministic (same lot, files and pins
+    give the same id), so re-requesting a screen may find it already
+    integrated in the base. Then no lot is planned and the dependent lot
+    carries a characterization_ref to that protected suite."""
     scope=modify_scope_paths(package)
     report=folder/"reuse_assessment.json"
     if not scope or not report.is_file():
@@ -534,6 +581,7 @@ def _characterization_lots(package, folder, lots):
     rows=json.loads(report.read_text("utf-8")).get("obligations",[])
     out=copy.deepcopy(lots)
     added=[]
+    reused=False
     for lot in out:
         if lot.get("area")!="FRONTEND" or lot.get("lot_kind"):
             continue
@@ -556,6 +604,11 @@ def _characterization_lots(package, folder, lots):
                 if r.rstrip("/").endswith("visible-tests")]
         if len(suites)!=1:
             blocked("CARACTERIZACION_SIN_SUITE_VISIBLE")
+        existing=_existing_suite_ref(root,suites[0]+"/"+char_id.lower()+".json",files,retained)
+        if existing is not None:
+            lot["characterization_ref"]=existing
+            reused=True
+            continue
         added.append({"id":char_id,"area":"FRONTEND","lot_kind":"CHARACTERIZATION",
                       "profile_code":lot["profile_code"],
                       "write_paths":[suites[0]+"/"+char_id.lower()+".json"],"depends_on":[],"requirement_ids":[],
@@ -566,14 +619,85 @@ def _characterization_lots(package, folder, lots):
                       "producer_route":"T7_CHARACTERIZATION_NOT_PG04_PG05"})
         lot["depends_on"]=sorted(set(lot["depends_on"]+[char_id]))
         lot["characterized_by"]=char_id
-    return topo(out+added) if added else lots
+    if added:
+        return topo(out+added)
+    return out if reused else lots
 
 
-def _t2_contract_lots(fixture, lots):
+# CHG-0709 (M2): contract_validate codes meaning the existing contract cannot
+# be reused nor extended as is: it cannot be read or parsed, or (owner
+# decision, R6) it carries an unredacted secret example. Any other semantic
+# validation failure means the contract exists but does not yet satisfy the
+# skeleton: a CONTRATO lot extends it. Skeleton/context errors (R3) are
+# checked before and block with their own code.
+CONTRACT_UNREADABLE = {"CONTRACT_FILE_INVALID", "CONTRACT_YAML_INVALID",
+                       "CONTRACT_OPENAPI_INVALID", "CONTRACT_SPEC_VALIDATOR_UNAVAILABLE",
+                       "CONTRACT_SECRET_EXAMPLE"}
+
+
+def _existing_contract_reuse(root, run, path, module, requirement_ids):
+    """CHG-0709 (M2): None = plan the CONTRATO lot as today (absent contract,
+    or present but not satisfying the skeleton); a contract_reuse record when
+    the contract versioned in the base already passes the lot's own acceptance
+    validation (contract_validate.validate) against the skeleton T7 generates
+    for this run; a typed block when it cannot be read."""
+    import baseline_artifact
+    state,data=baseline_artifact.versioned(root,path)
+    if state==baseline_artifact.ABSENT:
+        return None
+    if state!=baseline_artifact.OK:
+        blocked("T2_CONTRACT_EXISTENTE_INVALIDO:NO_VERSIONADA")
+    import generate_chain
+    import contract_validate
+    try:
+        skeleton=generate_chain.contract_skeleton(root,run,module,requirement_ids)
+    except (contract_validate.ContractBlocked,ValueError,KeyError,TypeError,OSError) as exc:
+        code=str(exc).split(":",1)[0]
+        blocked(code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "T2_SKELETON_INPUT_INVALID")
+    try:
+        # R3: an invalid skeleton or reuse context is a planning error, never
+        # evidence that the contract needs extending.
+        contract_validate._check_skeleton(skeleton,module)
+    except contract_validate.ContractBlocked as exc:
+        code=str(exc).split(":",1)[0]
+        blocked(code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "T2_SKELETON_INPUT_INVALID")
+    # R6.1: the sensitive-example check runs on the parsed contract BEFORE
+    # validate() classifies semantic gaps, so a secret blocks even when the
+    # contract also has another defect that validate() reports first. It is
+    # contract_validate's own loader and detector, not a second detector.
+    try:
+        spec=contract_validate.load(Path(root)/path)
+    except contract_validate.ContractBlocked as exc:
+        code=str(exc).split(":",1)[0]
+        blocked("T2_CONTRACT_EXISTENTE_INVALIDO:"+
+                (code if code in CONTRACT_UNREADABLE else "CONTRACT_OPENAPI_INVALID"))
+    try:
+        contract_validate._examples(spec)
+    except contract_validate.ContractBlocked as exc:
+        if str(exc).split(":",1)[0]=="CONTRACT_SECRET_EXAMPLE":
+            blocked("T2_CONTRACT_EXISTENTE_INVALIDO:CONTRACT_SECRET_EXAMPLE")
+        # Any other example defect stays a semantic gap, classified below.
+    try:
+        contract_validate.validate(Path(root)/path,skeleton,module)
+    except contract_validate.ContractBlocked as exc:
+        code=str(exc).split(":",1)[0]
+        if code in CONTRACT_UNREADABLE:
+            blocked("T2_CONTRACT_EXISTENTE_INVALIDO:"+code)
+        return None
+    return {"path":path,"sha256":baseline_artifact.sha256(data),
+            "validated_with":"contract_validate"}
+
+
+def _t2_contract_lots(fixture, lots, root=ROOT, run=None):
     """Add source-owned contract stage *outside* pinned PG04/PG05 outputs.
 
     These rows must never be passed to PG02–PG05: those producers do not
     support CONTRATO as an execution area, and their receipts are immutable.
+
+    CHG-0709 (M2): with a T7 run (run given), a contract already integrated in
+    the base that satisfies this run's skeleton is reused: no CONTRATO lot is
+    planned and the linked BACKEND/FRONTEND lots keep contract_context_ref to
+    it, plus contract_module and contract_reuse (path, sha256, validator).
     """
     items = [x for x in fixture.get("atoms", [])
              if x.get("area") == "CONTRATO"]
@@ -612,6 +736,15 @@ def _t2_contract_lots(fixture, lots):
         contract_id = "SOL-C" + item["atom_id"].split("-")[-1]
         if any(x["id"] == contract_id for x in out):
             blocked("T2_CONTRACT_ID_DUPLICATE")
+        reuse = (_existing_contract_reuse(root, run, item["paths"][0],
+                                          item["functional_module"], item["requirement_ids"])
+                 if run is not None else None)
+        if reuse is not None:
+            for member in linked:
+                member["contract_context_ref"] = item["paths"][0]
+                member["contract_module"] = item["functional_module"]
+                member["contract_reuse"] = reuse
+            continue
         row = {"id": contract_id, "area": "CONTRATO",
                "profile_code": policy["profile_resolution"]["area_to_profile"]["CONTRATO"],
                "write_paths": item["paths"], "depends_on": [],
@@ -830,11 +963,11 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
     try:
         lots,producer_hashes,assignments,currentness=_produce_lots(
             package,source_fixture,rows,outputs,dsn)
-        lots=_t2_contract_lots(fixture,lots)
+        lots=_t2_contract_lots(fixture,lots,root,run if generated else None)
         lots=_t3_infra_lots(package,fixture,lots)
         from affected_tests import with_affected_tests
         lots=with_affected_tests(root,run,lots)
-        lots=_characterization_lots(package,folder,lots)
+        lots=_characterization_lots(package,folder,lots,root)
     except (OSError,RuntimeError):
         blocked("SELECTOR_REQUIERE_ENTORNO")
     document={"schema_version":"CP33_LOTS_CANDIDATE_V1","request_id":run,
