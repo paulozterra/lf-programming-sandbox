@@ -564,7 +564,15 @@ jobs:
       - name: Reconcile control receipt with attempt evidence (S1)
         if: always()
         timeout-minutes: 1
-        run: python3 control/pilot/worker_v08/native_control_reconcile.py --public "$RUNNER_TEMP/native-private/public"
+        env:
+          # Same identity values the Worker step received.
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+          NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}
+          NATIVE_RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 control/pilot/worker_v08/native_control_reconcile.py \
+            --public "$RUNNER_TEMP/native-private/public" \
+            --task "$NATIVE_TASK" --run-id "$NATIVE_RUN_ID" --attempt "$NATIVE_ATTEMPT"
       - name: Upload sanitized positive-control receipt (S1)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

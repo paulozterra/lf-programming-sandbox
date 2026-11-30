@@ -217,7 +217,8 @@ CONTROL_REASONS = frozenset({
     "REFERENCE_GATE_FAILED", "CONTROL_ERROR", CONTROL_INFRA_DB_RESET,
     # B1: set only by the trusted reconciliation step after the Worker.
     "RECONCILE_CHARGE_CONFLICT", "RECONCILE_EVIDENCE_MISSING",
-    "RECONCILE_EVIDENCE_AMBIGUOUS", "RECONCILE_RECEIPT_INVALID"})
+    "RECONCILE_EVIDENCE_AMBIGUOUS", "RECONCILE_IDENTITY_MISMATCH",
+    "RECONCILE_RECEIPT_INVALID"})
 RECONCILE_REASONS = frozenset(r for r in CONTROL_REASONS if r.startswith("RECONCILE_"))
 SCOPES = frozenset({"NONE", "GATES", "WORKER"})
 DEFECTS = frozenset({"NINGUNO", "DEFECTO_PROPUESTA", "DEFECTO_EXAMEN",
@@ -261,7 +262,8 @@ def validate_receipt(value) -> list[str]:
     # reconciliation could not derive it (missing or ambiguous evidence).
     if value["charged"] is None:
         if value["control_reason"] not in ("RECONCILE_EVIDENCE_MISSING",
-                                           "RECONCILE_EVIDENCE_AMBIGUOUS"):
+                                           "RECONCILE_EVIDENCE_AMBIGUOUS",
+                                           "RECONCILE_IDENTITY_MISMATCH"):
             problems.append("RECEIPT_CHARGED")
     elif type(value["charged"]) is not bool:
         problems.append("RECEIPT_CHARGED")

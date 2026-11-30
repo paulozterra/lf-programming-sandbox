@@ -396,15 +396,18 @@ def test_reference_hash_is_of_the_ciphertext_never_the_plaintext(tmp_path, monke
 
 # --- B1: reconciliation with the attempt evidence ---------------------------------------
 
-def _evidence(public, *, proof=False, marker=None, run_id=7, task=TASK):
+EXPECTED = (TASK, 7, 2)
+
+
+def _evidence(public, *, proof=False, marker=None, run_id=7, task=TASK, raw_proof=None, raw_marker=None):
     for name in ("attempt-proof.json", "no-attempt.json", "feedback.json", "status.json"):
         if (public / name).exists():
             (public / name).unlink()
     if proof:
-        (public / "attempt-proof.json").write_text(json.dumps(
+        (public / "attempt-proof.json").write_text(raw_proof if raw_proof is not None else json.dumps(
             {"task_id": task, "attempt": 2, "task_pack_sha256": "d" * 64, "run_id": run_id}))
     if marker:
-        (public / "no-attempt.json").write_text(json.dumps(
+        (public / "no-attempt.json").write_text(raw_marker if raw_marker is not None else json.dumps(
             {"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": task, "run_id": run_id,
              "attempt": 2, "reason": marker}))
 
@@ -417,31 +420,37 @@ def _write(public, **overrides):
     return value
 
 
+def _dir(tmp_path):
+    public = tmp_path / "public"
+    public.mkdir()
+    return public
+
+
 def test_reconcile_keeps_a_receipt_consistent_with_the_evidence(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
+    public = _dir(tmp_path)
     before = _write(public)  # charged True
     _evidence(public, proof=True)
-    assert rec.reconcile(public) == "RECONCILE_CONSISTENT"
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_CONSISTENT"
     assert _receipt(public) == before
 
 
 def test_reconcile_derives_charge_from_evidence_on_conflict(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
+    public = _dir(tmp_path)
     _write(public, control_status="FAIL", control_reason="REFERENCE_FAILED",
            defect_type="DEFECTO_EXAMEN", charged=False)
     _evidence(public, proof=True)  # injected fault: the proof survived
-    assert rec.reconcile(public) == "RECONCILE_CHARGE_CONFLICT"
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_CHARGE_CONFLICT"
     r = _receipt(public)
     assert (r["control_status"], r["defect_type"], r["charged"]) == ("INDETERMINADO", "INDETERMINADO", True)
     assert (public / "attempt-proof.json").exists() and not (public / "no-attempt.json").exists()
 
 
 def test_receipt_never_forgives_without_no_attempt_marker(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
+    public = _dir(tmp_path)
     _write(public, route_phase="CONTROL", control_status="ERROR", control_reason="CONTROL_ERROR",
            defect_type="INDETERMINADO", charged=False)
     _evidence(public, proof=True)
-    rec.reconcile(public)
+    rec.reconcile(public, EXPECTED)
     assert _receipt(public)["charged"] is True
 
 
@@ -451,59 +460,148 @@ def test_receipt_never_forgives_without_no_attempt_marker(tmp_path):
     (False, "SOMETHING_ELSE", "RECONCILE_EVIDENCE_AMBIGUOUS"),
 ])
 def test_reconcile_missing_or_ambiguous_evidence_is_indeterminate(tmp_path, proof, marker, expected):
-    public = tmp_path / "public"; public.mkdir()
+    public = _dir(tmp_path)
     _write(public)
     _evidence(public, proof=proof, marker=marker)
-    assert rec.reconcile(public) == expected
+    assert rec.reconcile(public, EXPECTED) == expected
     r = _receipt(public)
     assert (r["control_status"], r["control_reason"], r["charged"]) == ("INDETERMINADO", expected, None)
 
 
+MALFORMED_PROOFS = [
+    json.dumps({"task_id": TASK, "attempt": 2, "task_pack_sha256": "d" * 64, "run_id": 7, "extra": 1}),
+    json.dumps({"task_id": TASK, "attempt": 4, "task_pack_sha256": "d" * 64, "run_id": 7}),
+    json.dumps({"task_id": TASK, "attempt": "2", "task_pack_sha256": "d" * 64, "run_id": 7}),
+    json.dumps({"task_id": TASK, "attempt": 2, "task_pack_sha256": "nothex", "run_id": 7}),
+    json.dumps({"task_id": "Bad Task", "attempt": 2, "task_pack_sha256": "d" * 64, "run_id": 7}),
+    json.dumps({"task_id": TASK, "attempt": 2, "task_pack_sha256": "d" * 64, "run_id": 7, "pad": "x" * 5000}),
+    "not json", "[1]",
+]
+MALFORMED_MARKERS = [
+    json.dumps({"schema_version": "LF_NATIVE_NO_ATTEMPT_V0", "task_id": TASK, "run_id": 7, "attempt": 2, "reason": "EXAMINER_CONTROL"}),
+    json.dumps({"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": TASK, "run_id": 7, "attempt": 0, "reason": "EXAMINER_CONTROL"}),
+    json.dumps({"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": TASK, "run_id": 7, "attempt": 2}),
+    json.dumps({"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": TASK, "run_id": True, "attempt": 2, "reason": "EXAMINER_CONTROL"}),
+]
+
+
+@pytest.mark.parametrize("raw", MALFORMED_PROOFS)
+def test_malformed_proof_is_ambiguous_evidence_with_final_content(tmp_path, raw):
+    public = _dir(tmp_path)
+    before = _write(public)
+    _evidence(public, proof=True, raw_proof=raw)
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_EVIDENCE_AMBIGUOUS"
+    r = _receipt(public)
+    assert (r["task_id"], r["run_id"], r["attempt"]) == EXPECTED
+    assert (r["control_status"], r["control_reason"], r["defect_type"], r["charged"]) == (
+        "INDETERMINADO", "RECONCILE_EVIDENCE_AMBIGUOUS", "INDETERMINADO", None)
+    assert r["route_phase"] == before["route_phase"]  # own valid context kept, nothing else
+
+
+@pytest.mark.parametrize("raw", MALFORMED_MARKERS)
+def test_malformed_marker_is_ambiguous_evidence_with_final_content(tmp_path, raw):
+    public = _dir(tmp_path)
+    _write(public, control_status="FAIL", control_reason="REFERENCE_FAILED",
+           defect_type="DEFECTO_EXAMEN", charged=False)
+    _evidence(public, marker="EXAMINER_CONTROL", raw_marker=raw)
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_EVIDENCE_AMBIGUOUS"
+    r = _receipt(public)
+    assert (r["control_status"], r["charged"], r["defect_type"]) == ("INDETERMINADO", None, "INDETERMINADO")
+
+
+def test_evidence_for_another_identity_does_not_transfer_the_charge(tmp_path):
+    public = _dir(tmp_path)
+    _write(public)  # receipt for the expected run
+    _evidence(public, marker="EXAMINER_CONTROL", run_id=8)  # forgiveness of another run
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_IDENTITY_MISMATCH"
+    r = _receipt(public)
+    assert (r["task_id"], r["run_id"], r["attempt"], r["charged"]) == (TASK, 7, 2, None)
+    assert (r["control_status"], r["defect_type"]) == ("INDETERMINADO", "INDETERMINADO")
+
+
+def test_receipt_for_another_identity_is_replaced_by_the_expected_one(tmp_path):
+    public = _dir(tmp_path)
+    foreign = _write(public, run_id=99, holdout_sha256="b" * 64)
+    _evidence(public, proof=True)  # valid evidence for the expected run
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_IDENTITY_MISMATCH"
+    r = _receipt(public)
+    assert (r["task_id"], r["run_id"], r["attempt"], r["charged"]) == (TASK, 7, 2, None)
+    assert r["holdout_sha256"] is None and r["holdout_sha256"] != foreign["holdout_sha256"]
+    assert r["route_phase"] == "NINGUNA"  # foreign context dropped
+
+
 def test_reconcile_flags_pre_attempt_vs_control_marker_confusion(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
-    # B2 scenario: control already forgave (EXAMINER_CONTROL) but receipt says PRE_ATTEMPT.
+    public = _dir(tmp_path)
     _write(public, route_phase="INFRAESTRUCTURA", proposal_status="NOT_EVALUATED",
            control_status="NOT_RUN", control_reason="PRE_ATTEMPT", control_scope="NONE",
            defect_type="INDETERMINADO", charged=False)
     _evidence(public, marker="EXAMINER_CONTROL")
-    assert rec.reconcile(public) == "RECONCILE_CHARGE_CONFLICT"
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_CHARGE_CONFLICT"
     assert _receipt(public)["charged"] is False
 
 
 def test_reconcile_rebuilds_invalid_or_missing_receipt_from_evidence(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
+    public = _dir(tmp_path)
     (public / c.RECEIPT_FILE).write_text('{"stdout": "leak"}')  # injected corrupt receipt
     _evidence(public, marker="EXAMINER_CONTROL")
-    assert rec.reconcile(public) == "RECONCILE_RECEIPT_INVALID"
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_RECEIPT_INVALID"
     r = _receipt(public)
     assert (r["task_id"], r["run_id"], r["charged"], r["control_status"]) == (TASK, 7, False, "INDETERMINADO")
     assert "leak" not in json.dumps(r)
     (public / c.RECEIPT_FILE).unlink()
-    assert rec.reconcile(public) == "RECONCILE_RECEIPT_INVALID"  # receipt absent, evidence present
-
-
-def test_reconcile_identity_mismatch_is_conflict(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
-    _write(public)
-    _evidence(public, proof=True, run_id=8)
-    assert rec.reconcile(public) == "RECONCILE_CHARGE_CONFLICT"
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_RECEIPT_INVALID"
 
 
 def test_reconcile_skips_when_there_is_no_evidence_at_all(tmp_path):
-    public = tmp_path / "public"; public.mkdir()
-    assert rec.reconcile(public) == "RECONCILE_SKIPPED_NO_EVIDENCE"
+    public = _dir(tmp_path)
+    assert rec.reconcile(public, EXPECTED) == "RECONCILE_SKIPPED_NO_EVIDENCE"
     assert not (public / c.RECEIPT_FILE).exists()
-    assert rec.reconcile(tmp_path / "absent") == "RECONCILE_SKIPPED_NO_PUBLIC"
+    assert rec.reconcile(tmp_path / "absent", EXPECTED) == "RECONCILE_SKIPPED_NO_PUBLIC"
 
 
-def test_reconcile_cli_never_fails_the_job(tmp_path, monkeypatch, capsys):
-    def boom(public):
+@pytest.mark.parametrize("task,run_id,attempt", [("", "7", "2"), (TASK, "", "2"), (TASK, "7", "4"),
+                                                 ("Bad", "7", "2"), (TASK, "0", "1")])
+def test_invalid_expected_identity_discards_the_receipt(tmp_path, capsys, task, run_id, attempt):
+    public = _dir(tmp_path)
+    _write(public)
+    _evidence(public, proof=True)
+    assert rec.main(["--public", str(public), "--task", task, "--run-id", run_id,
+                     "--attempt", attempt]) == 0
+    assert not (public / c.RECEIPT_FILE).exists()
+    assert capsys.readouterr().out.strip() == "RECONCILE_ERROR:ValueError"
+
+
+def test_write_error_while_reconciling_contradiction_leaves_no_receipt(tmp_path, monkeypatch, capsys):
+    """T1: valid but contradictory receipt + forced write failure -> nothing to upload."""
+    public = _dir(tmp_path)
+    _write(public, control_status="FAIL", control_reason="REFERENCE_FAILED",
+           defect_type="DEFECTO_EXAMEN", charged=False)
+    _evidence(public, proof=True)
+    real = c.write_receipt
+
+    def failing(target, value):
+        (Path(target) / (c.RECEIPT_FILE + ".tmp")).write_text("partial")
+        raise OSError("disk full")
+    monkeypatch.setattr(c, "write_receipt", failing)
+    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 0
+    assert not (public / c.RECEIPT_FILE).exists()
+    assert not (public / (c.RECEIPT_FILE + ".tmp")).exists()
+    assert capsys.readouterr().out.strip() == "RECONCILE_ERROR:OSError"
+    assert (public / "attempt-proof.json").exists()  # evidence untouched
+    monkeypatch.setattr(c, "write_receipt", real)
+
+
+def test_reconcile_cli_discards_receipt_on_any_error(tmp_path, monkeypatch, capsys):
+    public = _dir(tmp_path)
+    _write(public)  # a perfectly valid receipt is still discarded on error
+
+    def boom(public, expected):
         raise RuntimeError("secret detail")
     monkeypatch.setattr(rec, "reconcile", boom)
-    monkeypatch.setattr(sys, "argv", ["x", "--public", str(tmp_path)])
-    assert rec.main() == 0
+    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 0
     out = capsys.readouterr().out
     assert out.strip() == "RECONCILE_ERROR:RuntimeError" and "secret" not in out
+    assert not (public / c.RECEIPT_FILE).exists()
 
 
 def test_workflow_reconciles_before_uploading_receipt():
@@ -512,8 +610,52 @@ def test_workflow_reconciles_before_uploading_receipt():
     j = text.index("      - name: Upload sanitized positive-control receipt (S1)")
     k = text.index("      - name: Upload CI-generated attempt proof for future run admission")
     step = text[i:j]
+    worker = text.split("      - name: Execute original run_verified_worker", 1)[1].split("      - name:", 1)[0]
     assert k < i < j and "if: always()" in step
-    assert "native_control_reconcile.py --public" in step
+    assert "native_control_reconcile.py" in step
+    for env in ("NATIVE_TASK: ${{ steps.source.outputs.task }}",
+                "NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}",
+                "NATIVE_RUN_ID: ${{ github.run_id }}"):
+        assert env in step and env in worker  # same identity as the Worker step
+    assert '--task "$NATIVE_TASK" --run-id "$NATIVE_RUN_ID" --attempt "$NATIVE_ATTEMPT"' in step
+
+
+# --- T2: integrated uncharged control ERROR (real run_reference, synthetic collaborators) --
+
+def test_integrated_control_error_is_not_charged_and_reconciles(tmp_path, monkeypatch):
+    import contextlib
+    from pilot.worker_v08 import worker_db_env
+    import programming_agent_runner.verified_worker as verified
+    private = tmp_path / "private"
+    public = private / "public"
+    public.mkdir(parents=True)
+    # Real attempt evidence as execute() leaves it right before the control.
+    (public / "attempt-proof.json").write_text(json.dumps(
+        {"task_id": TASK, "attempt": 2, "task_pack_sha256": "d" * 64, "run_id": 7}))
+    (public / "feedback.json").write_text(json.dumps(native_run._visible_feedback(None, 2)))
+    (public / "status.json").write_text("{}")
+    # Real reference file read by the real load_reference.
+    (private / "reference.json").write_text(json.dumps(
+        {"schema_version": c.SCHEMA, "task": TASK, "holdout_sha256": SHA,
+         "patch": "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n"}))
+    # Synthetic collaborators only: disposable DB and a vendor Worker that crashes.
+    monkeypatch.setattr(worker_db_env, "reset_disposable_database", lambda: None)
+    monkeypatch.setattr(worker_db_env, "worker_database_environment", contextlib.nullcontext)
+
+    def crash(*a, **k):
+        raise RuntimeError("synthetic worker crash")
+    monkeypatch.setattr(verified, "run_verified_worker", crash)
+
+    assert native_run._examiner_control(tmp_path, None, None, private, public, TASK, 7, SHA, 2,
+                                        _visible("EXIT_NONZERO"), SUBMITTED,
+                                        outcome=VISIBLE_FAIL, control=tmp_path) is True
+    assert not (public / "attempt-proof.json").exists()
+    assert json.loads((public / "no-attempt.json").read_text())["reason"] == "EXAMINER_CONTROL"
+    assert rec.main(["--public", str(public), "--task", TASK, "--run-id", "7", "--attempt", "2"]) == 0
+    r = _receipt(public)
+    assert (r["control_status"], r["control_reason"], r["defect_type"], r["charged"]) == (
+        "ERROR", "CONTROL_ERROR", "INDETERMINADO", False)
+    assert (r["task_id"], r["run_id"], r["attempt"]) == EXPECTED
 
 
 # --- B2: the secondary write never hides the original failure ----------------------------
