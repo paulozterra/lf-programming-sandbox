@@ -31,6 +31,7 @@ TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 VERDICT_DEFECT = "EXAMINER_DEFECT_NOT_CHARGED"
 MAX_BYTES = 1_000_000
+CONTROL_INFRA_DB_RESET = "CONTROL_INFRA_DB_RESET"
 
 
 def reference_ref(task: str) -> str:
@@ -126,22 +127,32 @@ def patch_rejection(receipt: dict) -> str | None:
     return re.sub(r"[^\w ./:-]", "", reason)[:200]
 
 
-def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path) -> dict:
+def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path,
+                  *, detail: bool = True) -> dict:
     """Run the reference through the same verified Worker. Returns
-    {"status": PASS|FAIL|BLOCKED, "reason": str} without any exam detail."""
+    {"status": PASS|FAIL|BLOCKED|ERROR, "reason": str} without any exam detail.
+
+    S1: an exception of the control itself is ERROR (never BLOCKED): it is not
+    evidence against the exam. Only the fixed code CONTROL_INFRA_DB_RESET
+    (disposable database could not be prepared) accredits infrastructure.
+    ``detail=False`` (run-time control, capa 2) skips the extra visible-only
+    re-run, which only serves rehearsal diagnostics and costs job time."""
     from programming_agent_runner.verified_worker import run_verified_worker
     work_parent = Path(work_parent)
     work_parent.mkdir(parents=True, exist_ok=True)
     try:
         from pilot.worker_v08.worker_db_env import (reset_disposable_database,
                                                    worker_database_environment)
-        reset_disposable_database()
+        try:
+            reset_disposable_database()
+        except Exception:
+            return {"status": "ERROR", "reason": CONTROL_INFRA_DB_RESET}
         with worker_database_environment():
             outcome = run_verified_worker(source, spec, ReferenceClient(patch), oracle,
                                           work_parent=work_parent)
         receipt = outcome.receipt
         result = {"status": str(receipt.get("status")), "reason": str(receipt.get("reason"))}
-        if result["status"] != "PASS" and result["reason"].startswith("VISIBLE_"):
+        if detail and result["status"] != "PASS" and result["reason"].startswith("VISIBLE_"):
             # The verified receipt keeps only the visible receipt's hash. Re-run
             # the visible part alone (never the hidden oracle) for public detail.
             from programming_agent_runner.worker import run_worker
@@ -152,8 +163,8 @@ def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path) -> 
             result["visible_failed"] = visible_failures(visible.receipt)
             result["patch_reason"] = patch_rejection(visible.receipt)
         return result
-    except Exception as exc:  # the control itself failing is a route defect
-        return {"status": "BLOCKED", "reason": "CONTROL_ERROR:" + type(exc).__name__}
+    except Exception as exc:  # the control itself failed: no evidence either way
+        return {"status": "ERROR", "reason": "CONTROL_ERROR:" + type(exc).__name__}
 
 
 def defect_record(task: str, run_id: int, holdout_sha256: str, control: dict) -> dict:
@@ -173,3 +184,163 @@ def feedback_line() -> dict:
 
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, sort_keys=True, ensure_ascii=False) + "\n", "utf-8")
+
+
+# ---------------------------------------------------------------------------
+# S1 (CHG-0705): sanitized public receipt of the positive control.
+#
+# One closed-schema JSON per Worker run, uploaded as its own Actions artifact
+# (native-exam-control). It never carries stdout/stderr, command or case names,
+# exam paths, hidden counts or result_sha256. It records where the route
+# stopped (route_phase), what the examiner's reference did (control_*), a
+# conservative defect type and whether the attempt is charged. Charging still
+# happens only through the existing attempt-proof / NO_ATTEMPT(EXAMINER_CONTROL)
+# artifacts; this receipt explains them and never forgives by itself.
+# ---------------------------------------------------------------------------
+RECEIPT_SCHEMA = "LF_NATIVE_CONTROL_RECEIPT_V1"
+RECEIPT_FILE = "control-receipt.json"
+RECEIPT_FIELDS = frozenset({
+    "schema_version", "task_id", "run_id", "attempt", "proposal_sha256",
+    "task_pack_sha256", "holdout_sha256", "reference_sha256", "route_phase",
+    "proposal_status", "control_status", "control_reason", "control_scope",
+    "defect_type", "charged", "receipt_sha256"})
+PHASES = frozenset({"NINGUNA", "PREVALIDACION", "T7", "T8", "VISIBLE", "OCULTO",
+                    "CONTROL", "INFRAESTRUCTURA"})
+PROPOSAL_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "NOT_EVALUATED"})
+CONTROL_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "NOT_RUN", "ERROR",
+                              "INDETERMINADO"})
+CONTROL_REASONS = frozenset({
+    "NOT_STARTED", "IN_PROGRESS", "PRE_ATTEMPT", "PROPOSAL_PASSED",
+    "REFERENCE_MISSING", "REFERENCE_INVALID", "REFERENCE_PASSED",
+    "REFERENCE_FAILED", "REFERENCE_BLOCKED", "REFERENCE_GATE_PASSED",
+    "REFERENCE_GATE_FAILED", "CONTROL_ERROR", CONTROL_INFRA_DB_RESET})
+SCOPES = frozenset({"NONE", "GATES", "WORKER"})
+DEFECTS = frozenset({"NINGUNO", "DEFECTO_PROPUESTA", "DEFECTO_EXAMEN",
+                     "DEFECTO_INFRAESTRUCTURA", "INDETERMINADO"})
+# Visible acceptance reasons that can be the environment as much as the code.
+INFRA_LIKE_VISIBLE_REASONS = frozenset({"TIMEOUT", "OUTPUT_LIMIT_EXCEEDED"})
+
+
+def _sha_or_none(value) -> bool:
+    return value is None or (isinstance(value, str) and SHA64.fullmatch(value) is not None)
+
+
+def _receipt_digest(value: dict) -> str:
+    import hashlib
+    body = {k: v for k, v in value.items() if k != "receipt_sha256"}
+    return hashlib.sha256(canonical_json_bytes(body)).hexdigest()
+
+
+def validate_receipt(value) -> list[str]:
+    """Closed-schema check shared by the writer and its consumers."""
+    if not isinstance(value, dict) or set(value) != RECEIPT_FIELDS:
+        return ["RECEIPT_FIELDS"]
+    problems = []
+    if value["schema_version"] != RECEIPT_SCHEMA:
+        problems.append("RECEIPT_SCHEMA")
+    if not isinstance(value["task_id"], str) or not TASK.fullmatch(value["task_id"]):
+        problems.append("RECEIPT_TASK")
+    for field in ("run_id", "attempt"):
+        if type(value[field]) is not int or value[field] < 0:
+            problems.append("RECEIPT_" + field.upper())
+    for field in ("proposal_sha256", "task_pack_sha256", "holdout_sha256", "reference_sha256"):
+        if not _sha_or_none(value[field]):
+            problems.append("RECEIPT_" + field.upper())
+    for field, allowed in (("route_phase", PHASES), ("proposal_status", PROPOSAL_STATUSES),
+                           ("control_status", CONTROL_STATUSES),
+                           ("control_reason", CONTROL_REASONS),
+                           ("control_scope", SCOPES), ("defect_type", DEFECTS)):
+        if value[field] not in allowed:
+            problems.append("RECEIPT_" + field.upper())
+    if type(value["charged"]) is not bool:
+        problems.append("RECEIPT_CHARGED")
+    if value["control_status"] == "PASS" and value["control_reason"] not in (
+            "REFERENCE_PASSED", "REFERENCE_GATE_PASSED"):
+        problems.append("RECEIPT_PASS_WITHOUT_REFERENCE")
+    if value["control_reason"] in ("REFERENCE_MISSING", "REFERENCE_INVALID") and (
+            value["control_status"] != "NOT_RUN" or value["defect_type"] == "DEFECTO_PROPUESTA"):
+        problems.append("RECEIPT_ABSENT_REFERENCE_ACCREDITED")
+    if value["receipt_sha256"] != _receipt_digest(value):
+        problems.append("RECEIPT_SHA256")
+    return problems
+
+
+def classify(route_phase: str, control_status: str, control_reason: str,
+             *, infra_like: bool = False) -> tuple[str, bool]:
+    """Conservative (defect_type, charged). Only accredited evidence moves a
+    run away from INDETERMINADO; absence of evidence is charged, and any later
+    restitution must go through a governed mechanism (T32/T37/T38)."""
+    if control_reason == "PROPOSAL_PASSED":
+        return "NINGUNO", True
+    if control_status == "PASS":
+        if route_phase == "INFRAESTRUCTURA" or infra_like:
+            return "INDETERMINADO", True
+        return "DEFECTO_PROPUESTA", True
+    if control_status in ("FAIL", "BLOCKED"):
+        # The examiner's reference fails the same route: exam (or gate) defect.
+        return "DEFECTO_EXAMEN", False
+    if control_status == "ERROR" and control_reason == CONTROL_INFRA_DB_RESET:
+        return "DEFECTO_INFRAESTRUCTURA", False
+    return "INDETERMINADO", True
+
+
+def control_fields(result: dict | None) -> tuple[str, str]:
+    """Map a run_reference result to fixed (control_status, control_reason)."""
+    status = (result or {}).get("status")
+    reason = str((result or {}).get("reason") or "")
+    if status == "PASS":
+        return "PASS", "REFERENCE_PASSED"
+    if status == "FAIL":
+        return "FAIL", "REFERENCE_FAILED"
+    if status == "BLOCKED":
+        return "BLOCKED", "REFERENCE_BLOCKED"
+    if status == "ERROR" and reason == CONTROL_INFRA_DB_RESET:
+        return "ERROR", CONTROL_INFRA_DB_RESET
+    return "ERROR", "CONTROL_ERROR"
+
+
+def build_receipt(*, task: str, run_id: int, attempt: int, submitted: dict | None,
+                  holdout_sha256: str | None, reference_patch: str | None,
+                  route_phase: str, proposal_status: str, control_status: str,
+                  control_reason: str, control_scope: str, defect_type: str,
+                  charged: bool) -> dict:
+    import hashlib
+    submitted = submitted if isinstance(submitted, dict) else {}
+    value = {
+        "schema_version": RECEIPT_SCHEMA, "task_id": task, "run_id": run_id,
+        "attempt": attempt,
+        "proposal_sha256": submitted.get("proposal_sha256"),
+        "task_pack_sha256": submitted.get("task_pack_sha256"),
+        "holdout_sha256": holdout_sha256,
+        "reference_sha256": (hashlib.sha256(reference_patch.encode("utf-8")).hexdigest()
+                             if isinstance(reference_patch, str) else None),
+        "route_phase": route_phase, "proposal_status": proposal_status,
+        "control_status": control_status, "control_reason": control_reason,
+        "control_scope": control_scope, "defect_type": defect_type,
+        "charged": charged, "receipt_sha256": "0" * 64,
+    }
+    value["receipt_sha256"] = _receipt_digest(value)
+    return value
+
+
+def write_receipt(public: Path, value: dict) -> None:
+    """Validate then replace atomically; an invalid receipt is a route error."""
+    import os
+    problems = validate_receipt(value)
+    if problems:
+        raise ValueError("CONTROL_RECEIPT_INVALID:" + ",".join(problems))
+    target = Path(public) / RECEIPT_FILE
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_bytes(canonical_json_bytes(value) + b"\n")
+    os.replace(temporary, target)
+
+
+def load_reference_state(private: Path, task: str, holdout_sha256: str) -> tuple[str | None, str | None]:
+    """(patch, None) or (None, REFERENCE_MISSING|REFERENCE_INVALID). Never PASS."""
+    try:
+        patch = load_reference(private, task, holdout_sha256)
+    except (OSError, UnicodeError, ValueError):
+        return None, "REFERENCE_INVALID"
+    if patch is None:
+        return None, "REFERENCE_MISSING"
+    return patch, None

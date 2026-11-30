@@ -48,6 +48,21 @@ def changed_tasks(data: Path, base_ref: str) -> list[str]:
                   if (storage_path("registrations_root", root=data) / (t + ".json")).is_file())
 
 
+def reference_gate_failure(control: Path, source: Path, raw_task: dict, task: str,
+                           patch: str) -> str | None:
+    """None if the reference passes T7/T8 (or they do not apply), else
+    REFERENCE_T7 or REFERENCE_T8. Same trusted gate code as the Worker run."""
+    from native_run import _reuse_gate, _rule_gate, _rule_receipts
+    applies, failure = _reuse_gate(source, raw_task, patch)
+    if applies and failure is not None:
+        return "REFERENCE_T7"
+    if _rule_receipts(raw_task, task):
+        gate, _ = _rule_gate(source, control, raw_task, task, patch)
+        if gate.get("status") != "PASS":
+            return "REFERENCE_T8"
+    return None
+
+
 def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
              key: str) -> str:
     sys.path.insert(0, str(control / "pilot/worker_v08"))
@@ -79,6 +94,12 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     subprocess.run(["git", "-C", str(data), "worktree", "add", "-q", "--detach",
                     str(source), spec.base_head_sha], check=True, capture_output=True)
     try:
+        # S1 (CHG-0705): the reference must also pass the deterministic
+        # pre-acceptance gates (T7 reuse, T8 LF rules) a proposal faces. Only
+        # the fixed code is reported, never the component, rule or path.
+        gate_failure = reference_gate_failure(control, source, raw_task, task, patch)
+        if gate_failure is not None:
+            return "REHEARSAL_FAIL:" + gate_failure
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
         result = run_reference(source, spec, oracle, patch, private / "work")
     finally:

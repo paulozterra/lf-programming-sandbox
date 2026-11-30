@@ -145,9 +145,31 @@ def _proof(proposal: dict, task: str, attempt: int, run_id: int) -> dict:
             "task_pack_sha256": proposal["task_pack_sha256"], "run_id": run_id}
 
 
+def execute_recorded(control: Path, source: Path, proposal_checkout: Path,
+                     private: Path, task: str, attempt: int, run_id: int,
+                     *, route_retry: bool = False, proposal_sha: str | None = None) -> bool:
+    """S1 wrapper: a refusal before the attempt proof still leaves an honest,
+    uncharged control receipt naming the stage that refused."""
+    stage = {"phase": "INFRAESTRUCTURA", "submitted": None, "sha": None}
+    try:
+        return execute(control, source, proposal_checkout, private, task, attempt,
+                       run_id, route_retry=route_retry, proposal_sha=proposal_sha,
+                       stage=stage)
+    except Exception:
+        public = private / "public"
+        if public.is_dir() and not (public / "attempt-proof.json").exists():
+            _control_receipt(public, task, run_id, attempt, stage["submitted"], stage["sha"],
+                             phase=stage["phase"], proposal_status="NOT_EVALUATED",
+                             control_status="NOT_RUN", control_reason="PRE_ATTEMPT",
+                             defect="INDETERMINADO", charged=False)
+        raise
+
+
 def execute(control: Path, source: Path, proposal_checkout: Path,
             private: Path, task: str, attempt: int, run_id: int,
-            *, route_retry: bool = False, proposal_sha: str | None = None) -> bool:
+            *, route_retry: bool = False, proposal_sha: str | None = None,
+            stage: dict | None = None) -> bool:
+    stage = stage if stage is not None else {}
     public = private / "public"
     public.mkdir(parents=True, exist_ok=True)
     # This marker is written by trusted runner code before any possibility of
@@ -157,11 +179,22 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     _write(no_attempt, {"schema_version": "LF_NATIVE_NO_ATTEMPT_V1",
                         "task_id": task, "run_id": run_id, "attempt": attempt,
                         "reason": "PRE_ATTEMPT"})
+    # S1: a receipt exists from the first moment; later stages replace it. A
+    # run cut short (timeout, crash) keeps the last honest state.
+    _control_receipt(public, task, run_id, attempt, None, None,
+                     phase="NINGUNA", proposal_status="NOT_EVALUATED",
+                     control_status="INDETERMINADO", control_reason="NOT_STARTED",
+                     defect="INDETERMINADO", charged=False)
+    stage["phase"] = "INFRAESTRUCTURA"
     raw_task, expected_sha = load_registration(control, task)
+    stage["sha"] = expected_sha
     spec = replace(parse_worker_task(raw_task), max_attempts=1)
     proposal_file = proposal_checkout / proposal_path(task)
     # Read only this fixed proposal path from the untrusted checkout.
+    stage["phase"] = "PREVALIDACION"
     submitted = read_proposal_envelope(proposal_file)
+    stage["submitted"] = submitted
+    stage["phase"] = "INFRAESTRUCTURA"
     _write(public / "cost.json", {
         "schema_version": "LF_NATIVE_INCREMENTAL_API_COST_V1",
         "cost_scope": "incremental_api",
@@ -181,46 +214,26 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     oracle = load_hidden_oracle(oracle_path, expected_sha)
     assert_hidden_oracle_external(source, oracle)
     # Check the proposal using the vendored schema/scope before consuming an attempt.
+    stage["phase"] = "PREVALIDACION"
     proposal = parse_patch_proposal(submitted["proposal"], spec)
     inspect_patch(proposal, spec)
+    stage["phase"] = "INFRAESTRUCTURA"
     # The trusted lifecycle step authorizes this job immediately before execute.
     # Do not read GitHub state here: acceptance commands run in this token-free step.
     # A failed database preparation is a route failure, not a spent attempt.
     reset_disposable_database()
     _write(public / "attempt-proof.json", _proof(submitted, task, attempt, run_id))
     no_attempt.unlink()
+    _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                     phase="NINGUNA", proposal_status="NOT_EVALUATED",
+                     control_status="INDETERMINADO", control_reason="IN_PROGRESS",
+                     defect="INDETERMINADO", charged=True)
     # T7 duplicate detection is a trusted pre-acceptance gate, after the
     # attempt proof has been emitted: a rejection is a spent FAIL, never PASS.
     # Legacy registrations without a reuse assessment remain untouched.
-    reports = [p for p in raw_task.get("context_path_patterns", [])
-               if isinstance(p, str) and re.fullmatch(
-                   r"pilot/runs/[a-z][a-z0-9_-]{0,63}/reuse_assessment[.]json", p)]
-    if reports:
-        from reuse_guard import check as check_reuse, DuplicateComponent
-        try:
-            if len(reports) != 1:
-                raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
-            source_report = source / reports[0]
-            if source_report.is_symlink() or not source_report.is_file():
-                raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
-            document = strict_json_loads(source_report.read_text("utf-8"))
-            if (document.get("schema_version") != "T7_REUSE_ASSESSMENT_V1"
-                    or not isinstance(document.get("obligations"), list)):
-                raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
-            reuse_context = []
-            for row in document["obligations"]:
-                if not isinstance(row, dict) or not isinstance(row.get("reuse_context"), list):
-                    raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
-                for ref in row["reuse_context"]:
-                    if isinstance(ref, dict) and ref.get("path") in raw_task.get("context_path_patterns", []):
-                        reuse_context.append(ref)
-            check_reuse(source, proposal.patch, reuse_context,
-                        writable=raw_task.get("write_path_patterns", []))
-        except (DuplicateComponent, OSError, ValueError, KeyError) as exc:
-            code = str(exc).split(":", 1)[0]
-            if code not in ("DUPLICA_COMPONENTE_EXISTENTE", "REUTILIZACION_INDETERMINADA"):
-                code = "REUTILIZACION_INDETERMINADA"
-            component = str(exc)[:500] if code == "DUPLICA_COMPONENTE_EXISTENTE" else code
+    applies, component = _reuse_gate(source, raw_task, proposal.patch)
+    if applies:
+        if component is not None:
             (public / "feedback.json").unlink()
             feedback = _visible_feedback({"attempts":[{"acceptance":[{
                 "name":"reuse-component-guard", "status":"FAIL",
@@ -236,27 +249,14 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
                 "status":"FAIL", "authority":"REAL_SANDBOX_UNAUTHENTICATED",
                 "production_authority":False,"receipt_authenticated":False,
             })
+            _gate_control("T7", source, control, raw_task, private, public, task,
+                          run_id, attempt, expected_sha, submitted, feedback)
             return False
     # T8: a failed deterministic standard is a spent, visible FAIL. The
     # examiner's oracle is not inspected or reflected in this report.
-    rule_receipts = [p for p in raw_task.get("context_path_patterns", [])
-                     if p == f".lf/worker-context/{task}/lf_rules.receipt.json"]
+    rule_receipts = _rule_receipts(raw_task, task)
     if rule_receipts:
-        from lf_rule_gate import evaluate, coverage, RuleGateBlocked
-        try:
-            manifest_path = source / rule_receipts[0]
-            if manifest_path.is_symlink() or not manifest_path.is_file():
-                raise RuleGateBlocked("LF_RULE_CONTEXT_MISSING")
-            manifest = strict_json_loads(manifest_path.read_text("utf-8"))
-            if manifest.get("schema_version") not in (None, "T8_LF_RULE_CONTEXT_V1"):
-                raise RuleGateBlocked("LF_RULE_CONTEXT_INVALID")
-            gate = evaluate(proposal.patch, manifest["rule_ids"], root=control)
-            table = coverage(gate)
-        except (RuleGateBlocked, ValueError, KeyError, TypeError, OSError) as exc:
-            gate = {"status":"FAIL", "violations":[{
-                "rule_id":"LF_RULE_CONTEXT", "code":"LF_RULE_CONTEXT_INVALID",
-                "path":"context"}]}
-            table = []
+        gate, table = _rule_gate(source, control, raw_task, task, proposal.patch)
         _write(public / "lf-rule-report.json", {
             "schema_version":"T8_RULE_REPORT_V1",
             "status":gate["status"], "rules":table,
@@ -277,6 +277,8 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
                 "feedback_sha256":hashlib.sha256(canonical_json_bytes(feedback)).hexdigest(),
                 "status":"FAIL", "authority":"REAL_SANDBOX_UNAUTHENTICATED",
                 "production_authority":False, "receipt_authenticated":False})
+            _gate_control("T8", source, control, raw_task, private, public, task,
+                          run_id, attempt, expected_sha, submitted, feedback)
             return False
     compatibility = None
     if route_retry:
@@ -327,31 +329,105 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     })
     if outcome.receipt["status"] != "PASS":
         _examiner_control(source, spec, oracle, private, public, task, run_id,
-                          expected_sha, attempt, visible, submitted)
+                          expected_sha, attempt, visible, submitted,
+                          outcome=outcome.receipt)
         return False
     if not outcome.patch:
         raise ValueError("NATIVE_EMPTY_PASS_PATCH")
+    _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                     phase="NINGUNA", proposal_status="PASS", control_status="NOT_RUN",
+                     control_reason="PROPOSAL_PASSED", defect="NINGUNO", charged=True)
     with (public / "worker.patch").open("xb") as target:
         target.write(outcome.patch.encode("utf-8"))
     return True
 
 
-def _examiner_control(source, spec, oracle, private, public, task, run_id,
-                      expected_sha, attempt, visible, submitted) -> bool:
-    """T40 capa 2: the constructor's proposal did not pass. Run the examiner's
-    reference through the same Worker; if it does not pass either, the defect
-    is the examiner's or the route's and this attempt is not charged."""
-    from native_exam_control import (load_reference, run_reference, defect_record,
-                                     feedback_line, write_json)
+def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,
+                     phase, proposal_status, control_status, control_reason,
+                     scope="NONE", reference=None, defect=None, charged=None,
+                     infra_like=False) -> None:
+    """S1: write the sanitized public control receipt (closed schema)."""
+    from native_exam_control import build_receipt, write_receipt, classify
+    if defect is None or charged is None:
+        defect, charged = classify(phase, control_status, control_reason,
+                                   infra_like=infra_like)
+    write_receipt(public, build_receipt(
+        task=task, run_id=run_id, attempt=attempt, submitted=submitted,
+        holdout_sha256=holdout_sha, reference_patch=reference, route_phase=phase,
+        proposal_status=proposal_status, control_status=control_status,
+        control_reason=control_reason, control_scope=scope, defect_type=defect,
+        charged=charged))
+
+
+def _reuse_gate(source: Path, raw_task: dict, patch_text: str) -> tuple[bool, str | None]:
+    """T7 gate on one patch: (applies, None on PASS | public failure text).
+
+    Same decision and failure text the proposal always had (extracted, not
+    changed). Legacy registrations without a reuse assessment do not apply."""
+    reports = [p for p in raw_task.get("context_path_patterns", [])
+               if isinstance(p, str) and re.fullmatch(
+                   r"pilot/runs/[a-z][a-z0-9_-]{0,63}/reuse_assessment[.]json", p)]
+    if not reports:
+        return False, None
+    from reuse_guard import check as check_reuse, DuplicateComponent
     try:
-        patch_text = load_reference(private, task, expected_sha)
-    except (OSError, UnicodeError, ValueError):
-        patch_text = None  # an unusable reference is treated as missing
-    if patch_text is None:
-        return False
-    control = run_reference(source, spec, oracle, patch_text, private / "control")
-    if control["status"] == "PASS":
-        return False
+        if len(reports) != 1:
+            raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
+        source_report = source / reports[0]
+        if source_report.is_symlink() or not source_report.is_file():
+            raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
+        document = strict_json_loads(source_report.read_text("utf-8"))
+        if (document.get("schema_version") != "T7_REUSE_ASSESSMENT_V1"
+                or not isinstance(document.get("obligations"), list)):
+            raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
+        reuse_context = []
+        for row in document["obligations"]:
+            if not isinstance(row, dict) or not isinstance(row.get("reuse_context"), list):
+                raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
+            for ref in row["reuse_context"]:
+                if isinstance(ref, dict) and ref.get("path") in raw_task.get("context_path_patterns", []):
+                    reuse_context.append(ref)
+        check_reuse(source, patch_text, reuse_context,
+                    writable=raw_task.get("write_path_patterns", []))
+    except (DuplicateComponent, OSError, ValueError, KeyError) as exc:
+        code = str(exc).split(":", 1)[0]
+        if code not in ("DUPLICA_COMPONENTE_EXISTENTE", "REUTILIZACION_INDETERMINADA"):
+            code = "REUTILIZACION_INDETERMINADA"
+        return True, (str(exc)[:500] if code == "DUPLICA_COMPONENTE_EXISTENTE" else code)
+    return True, None
+
+
+def _rule_receipts(raw_task: dict, task: str) -> list[str]:
+    return [p for p in raw_task.get("context_path_patterns", [])
+            if p == f".lf/worker-context/{task}/lf_rules.receipt.json"]
+
+
+def _rule_gate(source: Path, control: Path, raw_task: dict, task: str,
+               patch_text: str) -> tuple[dict, list]:
+    """T8 gate on one patch: (gate report, coverage table). Extracted, unchanged."""
+    from lf_rule_gate import evaluate, coverage, RuleGateBlocked
+    try:
+        manifest_path = source / _rule_receipts(raw_task, task)[0]
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise RuleGateBlocked("LF_RULE_CONTEXT_MISSING")
+        manifest = strict_json_loads(manifest_path.read_text("utf-8"))
+        if manifest.get("schema_version") not in (None, "T8_LF_RULE_CONTEXT_V1"):
+            raise RuleGateBlocked("LF_RULE_CONTEXT_INVALID")
+        gate = evaluate(patch_text, manifest["rule_ids"], root=control)
+        table = coverage(gate)
+    except (RuleGateBlocked, ValueError, KeyError, TypeError, OSError, IndexError):
+        gate = {"status":"FAIL", "violations":[{
+            "rule_id":"LF_RULE_CONTEXT", "code":"LF_RULE_CONTEXT_INVALID",
+            "path":"context"}]}
+        table = []
+    return gate, table
+
+
+def _not_charged(public, task, run_id, attempt, expected_sha, control_status,
+                 feedback, submitted) -> None:
+    """Existing T40 capa 2 outcome: the examiner's reference fails the same
+    route, so the attempt is not charged (NO_ATTEMPT EXAMINER_CONTROL)."""
+    from native_exam_control import defect_record, feedback_line, write_json
     proof = public / "attempt-proof.json"
     if proof.is_file() and not proof.is_symlink():
         proof.unlink()  # no proof artifact: the run is not an attempt
@@ -360,8 +436,7 @@ def _examiner_control(source, spec, oracle, private, public, task, run_id,
         "task_id": task, "run_id": run_id, "attempt": attempt,
         "reason": "EXAMINER_CONTROL"})
     write_json(public / "examiner-control.json",
-               defect_record(task, run_id, expected_sha, control))
-    feedback = _visible_feedback(visible, attempt)
+               defect_record(task, run_id, expected_sha, {"status": control_status}))
     feedback["commands"].append(feedback_line())
     for name in ("feedback.json", "status.json"):
         if (public / name).is_file():
@@ -376,7 +451,108 @@ def _examiner_control(source, spec, oracle, private, public, task, run_id,
         "status": "BLOCKED", "authority": "REAL_SANDBOX_UNAUTHENTICATED",
         "production_authority": False, "receipt_authenticated": False,
     })
+
+
+def _gate_control(kind, source, control, raw_task, private, public, task, run_id,
+                  attempt, expected_sha, submitted, feedback) -> bool:
+    """S1: the proposal was rejected by T7/T8 before acceptance. Apply the same
+    deterministic gate to the examiner's reference (no Worker, no oracle). If
+    the reference fails it too, the defect is the gate's or the exam's and the
+    attempt is not charged; otherwise it stays charged. True = not charged."""
+    from native_exam_control import load_reference_state
+    reference, missing = load_reference_state(private, task, expected_sha)
+    if reference is None:
+        _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                         phase=kind, proposal_status="FAIL", control_status="NOT_RUN",
+                         control_reason=missing)
+        return False
+    try:
+        if kind == "T7":
+            applies, failure = _reuse_gate(source, raw_task, reference)
+            passed = applies and failure is None
+        else:
+            gate, _ = _rule_gate(source, control, raw_task, task, reference)
+            passed = gate.get("status") == "PASS"
+    except Exception:
+        _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                         phase=kind, proposal_status="FAIL", control_status="ERROR",
+                         control_reason="CONTROL_ERROR", scope="GATES",
+                         reference=reference)
+        return False
+    status = "PASS" if passed else "FAIL"
+    _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                     phase=kind, proposal_status="FAIL", control_status=status,
+                     control_reason="REFERENCE_GATE_PASSED" if passed else "REFERENCE_GATE_FAILED",
+                     scope="GATES", reference=reference)
+    if passed:
+        return False
+    _not_charged(public, task, run_id, attempt, expected_sha, "FAIL",
+                 feedback, submitted)
     return True
+
+
+def _proposal_phase(outcome: dict | None, visible: dict | None) -> tuple[str, str, bool]:
+    """(route_phase, proposal_status, infra_like) from the vendor receipts.
+    Uses only status/reason codes; never hidden counts or result_sha256."""
+    from native_exam_control import INFRA_LIKE_VISIBLE_REASONS
+    outcome = outcome if isinstance(outcome, dict) else {}
+    status = outcome.get("status")
+    proposal_status = status if status in ("PASS", "FAIL", "BLOCKED") else "NOT_EVALUATED"
+    reason = str(outcome.get("reason") or "")
+    if reason.startswith("VISIBLE_"):
+        attempts = visible.get("attempts") if isinstance(visible, dict) else None
+        last = attempts[-1] if isinstance(attempts, list) and attempts else {}
+        last = last if isinstance(last, dict) else {}
+        acceptance = last.get("acceptance") if isinstance(last.get("acceptance"), list) else []
+        failed = [str(a.get("reason") or "") for a in acceptance
+                  if isinstance(a, dict) and a.get("status") != "PASS"]
+        if not acceptance and str(last.get("proposal_reason") or "").startswith(
+                ("PATCH_REJECTED", "PROPOSAL_")):
+            return "PREVALIDACION", proposal_status, False
+        if (status == "BLOCKED" or not acceptance
+                or any(r.startswith("COMMAND_START_FAILED") for r in failed)):
+            return "INFRAESTRUCTURA", proposal_status, True
+        return "VISIBLE", proposal_status, any(r in INFRA_LIKE_VISIBLE_REASONS for r in failed)
+    hidden = outcome.get("hidden_oracle") if isinstance(outcome.get("hidden_oracle"), dict) else {}
+    if hidden.get("status") == "FAIL":
+        return "OCULTO", proposal_status, False
+    if hidden.get("status") == "BLOCKED":
+        return "OCULTO", proposal_status, True
+    return "INFRAESTRUCTURA", proposal_status, True
+
+
+def _examiner_control(source, spec, oracle, private, public, task, run_id,
+                      expected_sha, attempt, visible, submitted, *, outcome=None) -> bool:
+    """T40 capa 2: the constructor's proposal did not pass. Run the examiner's
+    reference through the same Worker; if it does not pass either, the defect
+    is the examiner's or the route's and this attempt is not charged.
+
+    S1: every outcome writes the control receipt. A missing/invalid reference
+    or an error of the control itself is never PASS and never forgives
+    (INDETERMINADO, charged); only CONTROL_INFRA_DB_RESET accredits
+    infrastructure. True = not charged."""
+    from native_exam_control import (load_reference_state, run_reference,
+                                     control_fields, classify)
+    phase, proposal_status, infra_like = _proposal_phase(outcome, visible)
+    patch_text, missing = load_reference_state(private, task, expected_sha)
+    if patch_text is None:
+        _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                         phase=phase, proposal_status=proposal_status,
+                         control_status="NOT_RUN", control_reason=missing,
+                         infra_like=infra_like)
+        return False
+    control = run_reference(source, spec, oracle, patch_text, private / "control",
+                            detail=False)
+    control_status, control_reason = control_fields(control)
+    defect, charged = classify(phase, control_status, control_reason, infra_like=infra_like)
+    if not charged:
+        _not_charged(public, task, run_id, attempt, expected_sha, control.get("status"),
+                     _visible_feedback(visible, attempt), submitted)
+    _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
+                     phase=phase, proposal_status=proposal_status,
+                     control_status=control_status, control_reason=control_reason,
+                     scope="WORKER", reference=patch_text, defect=defect, charged=charged)
+    return not charged
 
 
 def _git_head(source: Path) -> str:
@@ -458,7 +634,7 @@ def main() -> None:
         if a.phase == "preflight":
             preflight(a.control, a.task, a.github_output)
         else:
-            if not execute(a.control, a.source, a.proposal, a.private,
+            if not execute_recorded(a.control, a.source, a.proposal, a.private,
                            a.task, a.attempt, a.run_id,
                            route_retry=a.route_retry, proposal_sha=a.proposal_sha):
                 raise ValueError("NATIVE_VERIFIED_NONPASS")
