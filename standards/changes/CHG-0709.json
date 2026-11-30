@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0709",
+  "title": "M1+M2: replanificar sobre un baseline con artefactos ya integrados (suite de caracterización y contrato)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 30/11/2026 15:46 Lima: mantenimiento M1+M2 en un solo CHG antes de congelar la ruta para V1 (condición 10 de V1.3, plan maestro #956). Especificación en el Project LF: claude/spec-M1-M2-replanificacion-baseline-20261130.md. Implementa Claude; revisión independiente GPT."
+  },
+  "reason": "Simulación local de T7 de un pedido nuevo sobre una pantalla ya modificada (base 5728eb64): B1, T7 se bloquea con CARACTERIZACION_ALCANCE_INVALIDO porque la ruta de la suite de caracterización es determinista (id del lote dependiente, archivos y requisitos retenidos) y ya existe en main; B2, el lote CONTRATO se replanifica aunque el contrato integrado ya satisface su esqueleto, así que su propuesta no tendría cambios y CP3.5 la bloquearía (PATCH_SCOPE_INVALID), trabando a sus dependientes. M1: si la suite existe en la base (versionada en HEAD, archivo regular, sin edición local) y characterization_covers.check confirma exactamente los requisitos fijados, no se crea el lote y el dependiente lleva characterization_ref (ruta, sha256, archivos, requisitos, cobertura); generate_chain la usa como test protegido del comportamiento retenido y vuelve a comprobar su sha256 (CARACTERIZACION_SUITE_EXISTENTE_DERIVA). Si no cubre: CARACTERIZACION_SUITE_EXISTENTE_NO_CUBRE:<REQ>; formato o casos inválidos: CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:<código>; symlink, no versionada o editada: ...INVALIDA:NO_VERSIONADA. Nunca se crea una segunda suite. M2 (solo en T7, con reuse_assessment): si el contrato existe en la base y contract_validate.validate (la misma función de la aceptación del lote) pasa con el esqueleto que T7 generaría para el pedido (contract_skeleton, extraído sin cambio de comportamiento de generate), no se crea el lote CONTRATO y los dependientes conservan contract_context_ref, más contract_module y contract_reuse (ruta, sha256, validador); generate_chain registra el contrato en contract_by_path y vuelve a comprobar su sha256 (T2_CONTRACT_EXISTENTE_DERIVA; referencia incoherente: T2_CONTRACT_EXISTENTE_INVALIDO:REFERENCIA). Si el contrato no satisface el esqueleto se planifica el lote CONTRATO como hoy (extensión); si no se puede leer: T2_CONTRACT_EXISTENTE_INVALIDO:<código> o :NO_VERSIONADA. La decisión se toma solo al planificar y queda en lots.json: la regeneración de CP3.6 (completed, allow_source_drift) relee ese plan y no reevalúa, y su rama completed no cambia. Sin cambios en pending_backend_requirements (diferimiento de contrato en CI), en la protección de AuthService (F3), en huellas de lotes, exámenes, vendor ni upstream. No autoriza merge ni V1.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/baseline_artifact.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/test_m1_m2_replan_baseline.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0709.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/968"
+  },
+  "decision_ref": "https://github.com/paulozterra/lf-programming-sandbox/issues/956"
+}

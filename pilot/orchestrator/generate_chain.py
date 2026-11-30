@@ -221,6 +221,111 @@ def _unprotect_affected(root, protected, affected):
     return result
 
 
+def _skeleton_from(contract_generate, module, requirement_ids, package, atoms,
+                   reuse_rows, scope_by_requirement):
+    """T2 skeleton of one contract module: the source-only generator plus the
+    T7 reuse context (reused/extended endpoints of the same source scopes).
+    reuse_rows=None means no T7 reuse report (legacy chain)."""
+    skeleton=contract_generate.generate(module,package,atoms)
+    if reuse_rows is not None:
+        source_scopes={scope_by_requirement[r] for r in requirement_ids
+                       if r in scope_by_requirement}
+        reused=sorted({endpoint for row in reuse_rows
+                       if scope_by_requirement.get(row.get("requirement_id")) in source_scopes
+                       for endpoint in row.get("reused_endpoints",[])})
+        if reused:
+            skeleton["reused_endpoints"]=reused
+            extended=sorted({endpoint for row in reuse_rows
+                             if row.get("decision")=="EXTEND"
+                             and scope_by_requirement.get(row.get("requirement_id")) in source_scopes
+                             for endpoint in row.get("reused_endpoints",[])})
+            if extended:
+                skeleton["extended_endpoints"]=extended
+    return skeleton
+
+
+def contract_skeleton(root, run, module, requirement_ids):
+    """CHG-0709 (M2): the exact skeleton generate() would write for a CONTRATO
+    lot of this run, computed from the same run inputs. Planning uses it to
+    decide whether the contract already integrated in the base satisfies it."""
+    import sys
+    directory=Path(__file__).parent
+    if str(directory) not in sys.path:
+        sys.path.insert(0,str(directory))
+    import contract_generate
+    folder=storage_path("requests_root", root=Path(root))/run
+    report_path=folder/"reuse_assessment.json"
+    reuse_rows=None
+    scope_by_requirement={}
+    package=json.loads((folder/"analysis.json").read_text(encoding="utf-8"))
+    if report_path.exists():
+        if report_path.is_symlink():
+            raise ValueError("REUTILIZACION_INDETERMINADA")
+        assessment=json.loads(report_path.read_text(encoding="utf-8"))
+        if assessment.get("schema_version")!="T7_REUSE_ASSESSMENT_V1":
+            raise ValueError("REUTILIZACION_INDETERMINADA")
+        reuse_rows=assessment.get("obligations",[])
+        if not isinstance(reuse_rows,list):
+            raise ValueError("REUTILIZACION_INDETERMINADA")
+        scope_by_requirement={r["requirement_id"]:r["scope_id"]
+                              for r in package["requirements"]}
+    atoms=json.loads((folder/"atomized_inputs.json").read_text(encoding="utf-8"))["atoms"]
+    return _skeleton_from(contract_generate,module,requirement_ids,package,atoms,
+                          reuse_rows,scope_by_requirement)
+
+
+CONTRACT_REUSE_KEYS={"path","sha256","validated_with"}
+CHARACTERIZATION_REF_KEYS={"suite_path","suite_sha256","characterized_files",
+                           "characterized_requirement_ids","coverage"}
+
+
+def _reused_contracts(root, lots, contract_by_path):
+    """CHG-0709 (M2): bind each contract reused from the base (no CONTRATO lot
+    in this plan) to its module, re-checking its versioned bytes."""
+    import baseline_artifact
+    reused={}
+    for lot in lots["lots"]:
+        reuse=lot.get("contract_reuse")
+        if reuse is None:
+            continue
+        ref=lot.get("contract_context_ref")
+        module=lot.get("contract_module")
+        if (not isinstance(reuse,dict) or set(reuse)!=CONTRACT_REUSE_KEYS
+                or reuse["validated_with"]!="contract_validate"
+                or reuse["path"]!=ref or lot.get("area") not in ("BACKEND","FRONTEND")
+                or not isinstance(module,str) or not module
+                or not isinstance(reuse["sha256"],str) or len(reuse["sha256"])!=64
+                or ref in contract_by_path or reused.get(ref,module)!=module):
+            raise ValueError("T2_CONTRACT_EXISTENTE_INVALIDO:REFERENCIA")
+        state,data=baseline_artifact.versioned(root,ref)
+        if state!=baseline_artifact.OK or baseline_artifact.sha256(data)!=reuse["sha256"]:
+            raise ValueError("T2_CONTRACT_EXISTENTE_DERIVA")
+        reused[ref]=module
+    return reused
+
+
+def _existing_characterization(root, lot, suite_root):
+    """CHG-0709 (M1): the characterization suite reused from the base for this
+    dependent lot, re-checking its versioned bytes. None if the lot has none."""
+    ref=lot.get("characterization_ref")
+    if ref is None:
+        return None
+    import baseline_artifact
+    if (not isinstance(ref,dict) or set(ref)!=CHARACTERIZATION_REF_KEYS
+            or not suite_root or not isinstance(ref["suite_path"],str)
+            or not ref["suite_path"].startswith(suite_root+"/")
+            or lot.get("area")!="FRONTEND" or lot.get("characterized_by")
+            or not isinstance(ref["characterized_files"],list) or not ref["characterized_files"]
+            or not isinstance(ref["characterized_requirement_ids"],list)
+            or not ref["characterized_requirement_ids"]
+            or not isinstance(ref["suite_sha256"],str) or len(ref["suite_sha256"])!=64):
+        raise ValueError("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:REFERENCIA")
+    state,data=baseline_artifact.versioned(root,ref["suite_path"])
+    if state!=baseline_artifact.OK or baseline_artifact.sha256(data)!=ref["suite_sha256"]:
+        raise ValueError("CARACTERIZACION_SUITE_EXISTENTE_DERIVA")
+    return ref
+
+
 def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
              completed=None):
     """Build the chain plan and task templates.
@@ -272,6 +377,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
     contract_lots=[lot for lot in lots["lots"] if lot["area"]=="CONTRATO"]
     contract_by_path={lot["write_paths"][0]:lot["contract_module"]
                       for lot in contract_lots}
+    # CHG-0709 (M2): a contract already integrated in the base and satisfied
+    # by the skeleton has no CONTRATO lot; its dependents keep referencing it.
+    contract_by_path.update(_reused_contracts(root, lots, dict(contract_by_path)))
     policy=json.loads((Path(__file__).parent/"atomize_rules_v1.json").read_text())
     skeleton_template=policy.get("contract_lot", {}).get("skeleton_path")
     if report_path.exists() and contract_lots:
@@ -291,21 +399,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         atoms=json.loads((folder/"atomized_inputs.json").read_text(encoding="utf-8"))["atoms"]
         for lot in contract_lots:
             module=lot["contract_module"]
-            skeleton=contract_generate.generate(module,package,atoms)
-            if report_path.exists():
-                source_scopes={scope_by_requirement[r] for r in lot["requirement_ids"]
-                               if r in scope_by_requirement}
-                reused=sorted({endpoint for row in reuse_rows
-                               if scope_by_requirement.get(row.get("requirement_id")) in source_scopes
-                               for endpoint in row.get("reused_endpoints",[])})
-                if reused:
-                    skeleton["reused_endpoints"]=reused
-                    extended=sorted({endpoint for row in reuse_rows
-                                     if row.get("decision")=="EXTEND"
-                                     and scope_by_requirement.get(row.get("requirement_id")) in source_scopes
-                                     for endpoint in row.get("reused_endpoints",[])})
-                    if extended:
-                        skeleton["extended_endpoints"]=extended
+            skeleton=_skeleton_from(contract_generate,module,lot["requirement_ids"],package,atoms,
+                                    reuse_rows if report_path.exists() else None,
+                                    scope_by_requirement)
             path=Path(root)/skeleton_template.format(module=module)
             if persist:
                 save(path,skeleton)
@@ -322,6 +418,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                      "holdout_metadata_path":f"pilot/runs/{run}/claude_meta/{task}.json"})
         paths=sorted(lot["write_paths"])
         enforce_generated_scope(lot["area"], paths)
+        # CHG-0709 (M1): characterization suite reused from the base.
+        existing_char=(_existing_characterization(root, lot, _visible_suite_root())
+                       if lot.get("characterization_ref") is not None else None)
         if lot.get("lot_kind") == "CHARACTERIZATION" and lot["id"] in completed:
             # A completed suite is historical evidence, not a new writable file.
             # Keep its original binding/template; do not run CREATE admission
@@ -406,8 +505,14 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                      and src in x.get("characterized_files", [])
                                      and obligation["requirement_id"]
                                          in x.get("characterized_requirement_ids", [])), None)
+                        if (char is None and existing_char is not None
+                                and src in existing_char["characterized_files"]
+                                and obligation["requirement_id"]
+                                    in existing_char["characterized_requirement_ids"]):
+                            char = {"write_paths": [existing_char["suite_path"]]}
                         # Non-Java retained behavior is protected by the
-                        # characterization suite this lot depends on.
+                        # characterization suite this lot depends on (or, CHG-0709,
+                        # the one already integrated in the base).
                         tests = (list(char["write_paths"]) if char is not None
                                  else _existing_behavior_tests(root, src, endpoints))
                         protected.extend(tests)
