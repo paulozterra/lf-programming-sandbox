@@ -2348,6 +2348,38 @@ def _backlog_status(receipts, invalid):
     return "TRANSFER_PENDING", None
 
 
+def _backlog_cross_conflicts(rows, groups):
+    """R1: incompatible scalar readbacks of one canonical row at one instant.
+
+    Only receipts already validated by _backlog_receipt enter this index.
+    The canonical primary key, not the claimed error_key or publication ID,
+    identifies the row; different readback instants are not collisions.
+    """
+    observations = {}
+    for key, row in rows.items():
+        for group in groups:
+            for receipt in row[group]:
+                if receipt["status"] == "TRANSFERRED":
+                    observation = (receipt["record_id"], receipt["readback_at"])
+                    observations.setdefault(observation, []).append((key, receipt))
+    conflicts = {}
+    for (record_id, readback_at), claims in sorted(observations.items()):
+        affected = sorted({key for key, _ in claims})
+        values = {json.dumps(receipt["readback_evidence"], sort_keys=True)
+                  for _, receipt in claims}
+        if len(affected) < 2 or len(values) < 2:
+            continue
+        conflict = {"reason": "CROSS_DEFECT_READBACK_CONFLICT",
+                    "record_id": record_id, "readback_at": readback_at,
+                    "claims": [{"defect_id": key, "publication_ref": receipt["publication_ref"],
+                                "readback_evidence": receipt["readback_evidence"]}
+                               for key, receipt in sorted(
+                                   claims, key=lambda item: (item[0], item[1]["publication_id"]))]}
+        for key in affected:
+            conflicts.setdefault(key, []).append(conflict)
+    return conflicts
+
+
 def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
     """One bounded issue-comment read; no writes, no impact on T9 or metrics."""
     from pilot.orchestrator.pg06_baseline import REPO
@@ -2371,7 +2403,8 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
     rows = {key: dict(defect=item, identification="PUBLIC_DEFECT_RECORD",
                       status="UNKNOWN", reason="TRANSFER_SOURCE_UNAVAILABLE",
                       at_terminal="UNKNOWN", exercise_evidence=[], maintenance_evidence=[],
-                      unbounded_evidence=[], invalid_publications=[])
+                      unbounded_evidence=[], invalid_publications=[],
+                      observed_conflicts=[], terminal_conflicts=[])
             for key, item in sorted(known.items())}
     out["defects"] = list(rows.values())
     exercise = freeze.get("exercise_id")
@@ -2463,11 +2496,18 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
                 rows[key]["invalid_publications"].append(invalid)
             else:
                 out["unmatched"].append(invalid)
-    for row in out["defects"]:
+    observed_conflicts = _backlog_cross_conflicts(
+        rows, ("exercise_evidence", "maintenance_evidence", "unbounded_evidence"))
+    terminal_conflicts = _backlog_cross_conflicts(rows, ("exercise_evidence",)) if cutoff else {}
+    for key, row in rows.items():
+        row["observed_conflicts"] = observed_conflicts.get(key, [])
+        row["terminal_conflicts"] = terminal_conflicts.get(key, [])
         evidence = row["exercise_evidence"] + row["maintenance_evidence"] + row["unbounded_evidence"]
         # Identical claims preserve every publication reference but count as
         # one identity. Conflicting target IDs/keys are never resolved by latest.
         status, reason = _backlog_status(evidence, row["invalid_publications"])
+        if row["observed_conflicts"]:
+            status, reason = "UNKNOWN", "CROSS_DEFECT_READBACK_CONFLICT"
         row.update(status=status, reason=reason)
         if cutoff:
             invalid_before = [item for item in row["invalid_publications"]
@@ -2476,6 +2516,8 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
             # Unauthenticated evidence cannot establish historical status;
             # never let later maintenance rewrite it.
             row["at_terminal"] = before if row["exercise_evidence"] or invalid_before else "UNKNOWN"
+            if row["terminal_conflicts"]:
+                row.update(at_terminal="UNKNOWN", at_terminal_reason="CROSS_DEFECT_READBACK_CONFLICT")
     return out
 
 
@@ -2694,8 +2736,12 @@ def markdown(r: dict) -> str:
         for row in transfers["defects"]:
             lines.append("- Defecto: " + json.dumps(
                 {k: v for k, v in row.items() if k not in
-                 ("exercise_evidence", "maintenance_evidence", "unbounded_evidence", "invalid_publications")},
+                 ("exercise_evidence", "maintenance_evidence", "unbounded_evidence", "invalid_publications",
+                  "observed_conflicts", "terminal_conflicts")},
                 sort_keys=True, ensure_ascii=True))
+            for conflict in row.get("terminal_conflicts", []):
+                lines.append("  - Contradicción histórica entre defectos: " + json.dumps(
+                    conflict, sort_keys=True, ensure_ascii=True))
             for receipt in row["exercise_evidence"]:
                 lines.append("  - Evidencia anterior al límite: " + json.dumps(
                     receipt, sort_keys=True, ensure_ascii=True))
@@ -2715,6 +2761,11 @@ def markdown(r: dict) -> str:
                 if invalid["terminal_relation"] == "AFTER":
                     lines.append("- Constancia posterior no acreditada: " + json.dumps(
                         invalid, sort_keys=True, ensure_ascii=True))
+        lines += ["", "### Contradicciones de evidencia observada (no reescriben el corte)", ""]
+        for row in transfers["defects"]:
+            for conflict in row.get("observed_conflicts", []):
+                lines.append("- " + row["defect"]["defect_id"] + ": " + json.dumps(
+                    conflict, sort_keys=True, ensure_ascii=True))
         lines += ["", "### Cobertura y constancias no vinculadas", ""]
         for receipt in transfers["unmatched"]:
             lines.append("- Constancia no vinculada: " + json.dumps(

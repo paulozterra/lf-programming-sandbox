@@ -5,9 +5,9 @@
   "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
-    "reference": "Dictamen independiente #947 comentario 7263875716; decisiones del owner: destino canónico GOBERNANZA_LF, mecanismo de constancia GitHub tras readback, continuidad técnica sin delegación administrativa efectiva."
+    "reference": "Dictamen independiente #947 comentario 7263875716; decisiones del owner: destino canónico GOBERNANZA_LF, mecanismo de constancia GitHub tras readback, continuidad técnica sin delegación administrativa efectiva. Dictamen residual #955 comentario 7270658108 y autorización del owner exclusivamente R1 sobre a83c6450ef32936287a12a4c61ec157cd5d4859d."
   },
-  "reason": "Resolver exclusivamente residual F1.5 mediante proyección T0 de registros de defecto públicos y constancias GitHub vinculadas a ejercicio histórico, defecto, origen, task/run, id/error_key/destino y readback; usar el lector paginado y configuración de proyecto existentes, sin instalar delegación real ni confiar en owner/colaborador. UNKNOWN sin autoridad, fuente o vínculo suficiente; evidencia tardía separada del límite terminal. Regresiones sintéticas y documentación. No cambia T9, H_REPORT, F1.C, intentos, intervenciones, tiempos, costes, protecciones, productores ni Supabase. Clase C9 propuesta EDITORIAL, no modifica artefactos normativos ni standards/tools. Pendiente CI y revisión independiente de HEAD exacto; no autoriza merge.",
+  "reason": "Resolver exclusivamente residual F1.5 mediante proyección T0 de registros de defecto públicos y constancias GitHub vinculadas a ejercicio histórico, defecto, origen, task/run, id/error_key/destino y readback; usar el lector paginado y configuración de proyecto existentes, sin instalar delegación real ni confiar en owner/colaborador. UNKNOWN sin autoridad, fuente o vínculo suficiente; evidencia tardía separada del límite terminal. Regresiones sintéticas y documentación. No cambia T9, H_REPORT, F1.C, intentos, intervenciones, tiempos, costes, protecciones, productores ni Supabase. Clase C9 propuesta EDITORIAL, no modifica artefactos normativos ni standards/tools. Pendiente CI y revisión independiente de HEAD exacto; no autoriza merge. R1: índice transversal de constancias autorizadas por registro canónico y fecha de readback; conflicto de valores entre defectos => UNKNOWN para todos, preservando referencias. Cálculo independiente histórico/observado; consolidaciones compatibles y fechas distintas conservadas. Regresiones sintéticas acotadas y ratificación residual R1 pendiente.",
   "artifacts": [],
   "affected": {
     "rule_ids": [],
@@ -34,5 +34,6 @@
   "approved_by": "paulozterra",
   "evidence": {
     "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/955"
-  }
+  },
+  "decision_ref": "https://github.com/paulozterra/lf-programming-sandbox/pull/955#issuecomment-7270658108"
 }

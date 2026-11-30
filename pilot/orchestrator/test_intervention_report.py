@@ -1369,6 +1369,75 @@ class BacklogTransferProjection(unittest.TestCase):
         self.assertEqual(row["at_terminal"], "TRANSFERRED")
         self.assertEqual(row["status"], "UNKNOWN")
 
+    def _second_defect(self, *, same_origin=False):
+        record = dict(self.records[0], run_id=78)
+        if not same_origin:
+            record.update(task_id="t2", source_ref="pilot/worker_v08/intake_defects/t2.json")
+        self.records.append(record)
+        return self.mod._backlog_defect(record, self.repo)
+
+    def _second_receipt(self, defect, cid=2, **changes):
+        return self.comment(cid, defect=defect, readback_evidence={
+            "id": 987, "error_key": "SYNTHETIC-DEFECT", "evidencia_ref": defect["origin_ref"]},
+            **changes)
+
+    def test_cross_defect_same_readback_conflict_before_cutoff(self):
+        other = self._second_defect()
+        a, b, duplicate = self.comment(), self._second_receipt(other), self.comment(3)
+        for comments in ([a, b, duplicate], [duplicate, b, a]):
+            result = self.project(comments)
+            self.assertEqual(len(result["defects"]), 2)
+            for row in result["defects"]:
+                self.assertEqual(row["status"], "UNKNOWN")
+                self.assertEqual(row["reason"], "CROSS_DEFECT_READBACK_CONFLICT")
+                self.assertEqual(row["at_terminal"], "UNKNOWN")
+                self.assertEqual(row["at_terminal_reason"], "CROSS_DEFECT_READBACK_CONFLICT")
+                self.assertEqual(row["observed_conflicts"], row["terminal_conflicts"])
+                claims = row["observed_conflicts"][0]["claims"]
+                self.assertEqual({claim["publication_ref"] for claim in claims},
+                                 {c["html_url"] for c in comments})
+                self.assertEqual({claim["defect_id"] for claim in claims},
+                                 {self.defect["defect_id"], other["defect_id"]})
+        self.assertEqual(self.terminal["stage"], "FAILED_FINAL")
+
+    def test_cross_defect_late_conflict_does_not_rewrite_terminal(self):
+        other = self._second_defect()
+        a = self.comment()
+        # Same observation, publication after the terminal decision.
+        b = self._second_receipt(other, time="2026-01-01T06:00:00Z")
+        prior = {r["defect"]["defect_id"]: r for r in self.project([a])["defects"]}
+        result = self.project([b, a])
+        for row in result["defects"]:
+            self.assertEqual(row["status"], "UNKNOWN")
+            self.assertEqual(row["reason"], "CROSS_DEFECT_READBACK_CONFLICT")
+            self.assertEqual(row["at_terminal"], prior[row["defect"]["defect_id"]]["at_terminal"])
+            self.assertEqual(row["terminal_conflicts"], [])
+            self.assertEqual(len(row["observed_conflicts"][0]["claims"]), 2)
+        self.assertEqual(prior[self.defect["defect_id"]]["at_terminal"], "TRANSFERRED")
+        self.assertEqual(self.terminal["stage"], "FAILED_FINAL")
+
+    def test_cross_defect_compatible_consolidation_and_distinct_observations(self):
+        other = self._second_defect(same_origin=True)
+        a, b, duplicate = self.comment(), self._second_receipt(other), self.comment(3)
+        for row in self.project([a, b, duplicate])["defects"]:
+            self.assertEqual(row["status"], "TRANSFERRED")
+            self.assertEqual(row["at_terminal"], "TRANSFERRED")
+            self.assertEqual(row["observed_conflicts"], [])
+        # Same canonical ID, changed scalar evidence at another instant.
+        self.records.pop()
+        other = self._second_defect()
+        b = self._second_receipt(other, readback="2026-01-01T02:30:00Z")
+        for row in self.project([a, b])["defects"]:
+            self.assertEqual(row["status"], "TRANSFERRED")
+            self.assertEqual(row["observed_conflicts"], [])
+        # An invalid/unauthorized claim is not a cross-defect readback.
+        b = self._second_receipt(other)
+        b["user"] = dict(b["user"], id=987654322)
+        rows = {r["defect"]["defect_id"]: r for r in self.project([a, b])["defects"]}
+        self.assertEqual(rows[self.defect["defect_id"]]["status"], "TRANSFERRED")
+        self.assertEqual(rows[other["defect_id"]]["status"], "UNKNOWN")
+        self.assertEqual(rows[other["defect_id"]]["observed_conflicts"], [])
+
     def test_malformed_publication_and_pagination_do_not_block_report(self):
         deep = dict(self.comment(), body="LF_BACKLOG_TRANSFER_V1\n" + "["*2000 + "]"*2000)
         malformed = self.project([deep])
@@ -1440,6 +1509,59 @@ class BacklogTransferProjection(unittest.TestCase):
         rendered = mod.markdown(report)
         self.assertIn("Mantenimiento posterior al límite terminal", rendered)
         self.assertIn("AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ", rendered)
+        self.assertIn("FAILED_FINAL", rendered)
+        self.assertIn("Lotes planificados / integrados: 2 / 1", rendered)
+
+
+    def test_cross_defect_conflict_preserves_failed_producer_and_renderer(self):
+        from unittest.mock import patch
+        r = Repo()
+        r.commit(BOT, {"pilot/runs/req-101/request.md": "synthetic\n"})
+        mod = load(r.root)
+        rev = r.git("rev-parse", "HEAD")
+        self.mod = mod
+        frozen = dict(self.freeze, exercise_end_sha=rev, drift=[], missing=[], status="FIXTURE",
+                      historical_tasks=[], task_seals=[])
+        terminal = dict(self.terminal, exercise_id=frozen["exercise_id"], observed_stage="FAILED_FINAL",
+                        planned_count=2, integrated_count=1, lots=[{"lot_id": "A", "merge_sha": "a"*40},
+                        {"lot_id": "B", "merge_sha": None}], objective=None, report_sha256="1"*64,
+                        exhaustion={"B": {"effective_budget": 1}}, historical_lots=[], historical_tasks=[],
+                        recovery_history=[], forgiveness_history=[], missing=[])
+        terminal["times"] = dict(self.terminal["times"], issue_created_at="2026-01-01T00:30:00Z",
+                                 observed_end={"merged_at":"2026-01-01T05:00:00Z"},
+                                 terminal_decision={"sha":rev,"merged_at":"2026-01-01T05:00:00Z"})
+        other = self._second_defect()
+        early = self.comment()
+        late = self._second_receipt(other, time="2026-01-01T06:00:00Z")
+        def api(path):
+            if path.startswith("issues/101/comments?"):
+                return [early, late]
+            raise KeyError(path)
+        with patch.object(mod, "exercise_conditions", return_value=dict(frozen, historical_tasks=[{"task_id":"t1"}])), \
+                patch.object(mod, "terminal_projection", return_value=terminal), \
+                patch.object(mod, "_forgiveness_history", return_value=(self.records, [])), \
+                patch.object(mod, "prs_in_scope", return_value=([], [])), \
+                patch.object(mod, "label_events", return_value=[]), \
+                patch.object(mod, "actions_history", return_value=([], [])), \
+                patch.object(mod, "_backlog_delegations", return_value=self.delegates), \
+                patch.dict(os.environ, {"GITHUB_REPOSITORY": self.repo}):
+            report = mod.report(self.p, rev, api=api)
+        self.assertEqual(report["terminal"]["stage"], "FAILED_FINAL")
+        self.assertEqual(report["terminal"]["integrated_count"], 1)
+        self.assertEqual(report["terminal"]["report_sha256"], "1"*64)
+        self.assertIsNone(report["costs"]["exercise_total_usd"])
+        self.assertEqual(report["observed_intervention_count"], 0)
+        rows = {row["defect"]["defect_id"]: row for row in report["backlog_transfers"]["defects"]}
+        self.assertTrue(all(row["status"] == "UNKNOWN" for row in rows.values()))
+        self.assertEqual(rows[self.defect["defect_id"]]["at_terminal"], "TRANSFERRED")
+        self.assertEqual(rows[other["defect_id"]]["at_terminal"], "UNKNOWN")
+        rendered = mod.markdown(report)
+        self.assertIn("Mantenimiento posterior al límite terminal", rendered)
+        self.assertIn("AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ", rendered)
+        self.assertIn("CROSS_DEFECT_READBACK_CONFLICT", rendered)
+        self.assertIn("Contradicciones de evidencia observada", rendered)
+        self.assertIn(early["html_url"], rendered)
+        self.assertIn(late["html_url"], rendered)
         self.assertIn("FAILED_FINAL", rendered)
         self.assertIn("Lotes planificados / integrados: 2 / 1", rendered)
 
