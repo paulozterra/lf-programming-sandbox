@@ -339,4 +339,4 @@
 | CHG-0689 | EDITORIAL | F1.D: consolidar informe terminal T0 y CP3.7 con evidencia verificable |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/947 |
 | CHG-0697 | EDITORIAL | F1.5: proyección observacional de transferencias al backlog canónico |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/955 |
 | CHG-0705 | ADDITIVE | S1: recibo saneado del control positivo en todos los caminos (antes de V1) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/964 |
-| CHG-0707 | ADDITIVE | CP3.6: encadenamiento gobernado req-186 |  | paulozterra |  |
+| CHG-0707 | EDITORIAL | CP3.6: encadenamiento gobernado req-186 |  | paulozterra |  |
