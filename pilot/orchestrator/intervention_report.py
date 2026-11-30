@@ -2280,8 +2280,7 @@ def _backlog_receipt(comment, repo, p, exercise, defects, origin_times, delegate
         raise ValueError("RECEIPT_FORMAT_INVALID")
     payload = decode(raw[len(_TRANSFER_MARKER) + 1:].encode("utf-8"))
     common = {"repository", "exercise_id", "defect", "status", "authority"}
-    transfer = {"record_id", "error_key", "destination_ref", "readback_at", "readback_ref",
-                "readback_evidence"}
+    transfer = {"record_id", "error_key", "destination_ref", "readback_at", "readback_evidence"}
     if not isinstance(payload, dict) or payload.get("status") not in ("TRANSFER_PENDING", "TRANSFERRED"):
         raise ValueError("RECEIPT_FORMAT_INVALID")
     transferred = payload["status"] == "TRANSFERRED"
@@ -2290,7 +2289,10 @@ def _backlog_receipt(comment, repo, p, exercise, defects, origin_times, delegate
     if payload["repository"] != repo or payload["exercise_id"] != exercise:
         raise ValueError("EXERCISE_IDENTITY_MISMATCH")
     defect = payload["defect"]
-    if not isinstance(defect, dict) or defects.get(defect.get("defect_id")) != defect:
+    if not isinstance(defect, dict) or not isinstance(defect.get("defect_id"), str):
+        raise ValueError("DEFECT_OR_ORIGIN_MISMATCH")
+    expected_defect = defects.get(defect["defect_id"])
+    if expected_defect is None or json.dumps(expected_defect, sort_keys=True) != json.dumps(defect, sort_keys=True):
         raise ValueError("DEFECT_OR_ORIGIN_MISMATCH")
     origin_time = origin_times.get(defect["defect_id"])
     if origin_time is None or published < origin_time:
@@ -2320,11 +2322,11 @@ def _backlog_receipt(comment, repo, p, exercise, defects, origin_times, delegate
         expected_readback = {"id": rid, "error_key": key, "evidencia_ref": defect["origin_ref"]}
         if (not start <= origin_time <= readback <= published
                 or readback < _stamp(delegate["valid_from"])
-                or payload["readback_ref"] != url
-                or payload["readback_evidence"] != expected_readback):
+                or json.dumps(payload["readback_evidence"], sort_keys=True)
+                != json.dumps(expected_readback, sort_keys=True)):
             raise ValueError("READBACK_EVIDENCE_MISMATCH")
         out.update(record_id=rid, error_key=key, destination_ref=payload["destination_ref"],
-                   readback_at=payload["readback_at"], readback_ref=payload["readback_ref"],
+                   readback_at=payload["readback_at"], readback_ref=url,
                    readback_evidence=expected_readback,
                    verification="AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ")
     return defect["defect_id"], out
@@ -2692,7 +2694,7 @@ def markdown(r: dict) -> str:
         for row in transfers["defects"]:
             lines.append("- Defecto: " + json.dumps(
                 {k: v for k, v in row.items() if k not in
-                 ("exercise_evidence", "maintenance_evidence", "unbounded_evidence")},
+                 ("exercise_evidence", "maintenance_evidence", "unbounded_evidence", "invalid_publications")},
                 sort_keys=True, ensure_ascii=True))
             for receipt in row["exercise_evidence"]:
                 lines.append("  - Evidencia anterior al límite: " + json.dumps(
@@ -2700,11 +2702,20 @@ def markdown(r: dict) -> str:
             for receipt in row["unbounded_evidence"]:
                 lines.append("  - Evidencia sin ubicación terminal acreditada: " + json.dumps(
                     receipt, sort_keys=True, ensure_ascii=True))
+            for invalid in row["invalid_publications"]:
+                if invalid["terminal_relation"] != "AFTER":
+                    lines.append("  - Constancia no acreditada: " + json.dumps(
+                        invalid, sort_keys=True, ensure_ascii=True))
         lines += ["", "### Mantenimiento posterior al límite terminal (separado)", ""]
         for row in transfers["defects"]:
             for receipt in row["maintenance_evidence"]:
                 lines.append("- " + row["defect"]["defect_id"] + ": " + json.dumps(
                     receipt, sort_keys=True, ensure_ascii=True))
+            for invalid in row["invalid_publications"]:
+                if invalid["terminal_relation"] == "AFTER":
+                    lines.append("- Constancia posterior no acreditada: " + json.dumps(
+                        invalid, sort_keys=True, ensure_ascii=True))
+        lines += ["", "### Cobertura y constancias no vinculadas", ""]
         for receipt in transfers["unmatched"]:
             lines.append("- Constancia no vinculada: " + json.dumps(
                 receipt, sort_keys=True, ensure_ascii=True))

@@ -1287,7 +1287,7 @@ class BacklogTransferProjection(unittest.TestCase):
         if status == "TRANSFERRED":
             body.update(record_id=987, error_key="SYNTHETIC-DEFECT",
                         destination_ref="supabase://public.lf_backlog_errores_operativos/987",
-                        readback_at=readback, readback_ref=url,
+                        readback_at=readback,
                         readback_evidence={"id": 987, "error_key": "SYNTHETIC-DEFECT",
                                            "evidencia_ref": self.defect["origin_ref"]})
         body.update(changes)
@@ -1322,6 +1322,8 @@ class BacklogTransferProjection(unittest.TestCase):
         self.assertEqual(row["at_terminal"], "TRANSFERRED")
         self.assertEqual(row["exercise_evidence"][0]["verification"],
                          "AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ")
+        self.assertEqual(row["exercise_evidence"][0]["readback_ref"], self.comment()["html_url"])
+        self.assertNotIn("readback_ref", json.loads(self.comment()["body"].split("\n",1)[1]))
         missing = self.project([self.comment()], delegates=[])
         self.assertEqual(missing["defects"][0]["status"], "UNKNOWN")
         self.assertEqual(missing["defects"][0]["invalid_publications"][0]["reason"],
@@ -1335,6 +1337,9 @@ class BacklogTransferProjection(unittest.TestCase):
         for comment in (self.comment(exercise_id="req-102@"+"a"*40),
                         self.comment(defect=dict(self.defect, run_id=88)),
                         self.comment(destination_ref="supabase://public.lf_backlog_errores_operativos/988"),
+                        self.comment(readback_evidence={"id":987,"error_key":"SYNTHETIC-DEFECT",
+                                                        "evidencia_ref":"https://github.com/fixture/other/issues/1"}),
+                        self.comment(defect=dict(self.defect, run_id=77.0)),
                         self.comment(readback_ref="https://github.com/fixture/other/issues/1"),
                         dict(self.comment(), updated_at="2026-01-01T04:00:00Z")):
             with self.subTest(comment=comment["id"]):
