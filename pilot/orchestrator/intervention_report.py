@@ -2366,7 +2366,7 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
                 merge = record.get("platform_merge") or {}
                 if merge.get("sha") == item["record_commit"]:
                     origin_times[key] = _stamp(merge.get("merged_at"))
-        except _READ_ERRORS:
+        except _READ_ERRORS + (RecursionError,):
             out["missing"].append("DEFECT_IDENTITY_UNRESOLVED")
     rows = {key: dict(defect=item, identification="PUBLIC_DEFECT_RECORD",
                       status="UNKNOWN", reason="TRANSFER_SOURCE_UNAVAILABLE",
@@ -2386,7 +2386,7 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
     times = terminal.get("times") or {}
     try:
         start = _stamp(times["intake"]["merged_at"])
-    except _READ_ERRORS:
+    except _READ_ERRORS + (RecursionError,):
         out["missing"].append("EXERCISE_TIME_UNATTESTED")
         for row in out["defects"]:
             row["reason"] = "EXERCISE_TIME_UNATTESTED"
@@ -2401,12 +2401,12 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
             if cutoff < start:
                 raise ValueError("TERMINAL_CUTOFF_MISMATCH")
             out["terminal_cutoff"] = decision["merged_at"]
-        except _READ_ERRORS:
+        except _READ_ERRORS + (RecursionError,):
             cutoff = None
             out["missing"].append("TERMINAL_CUTOFF_UNATTESTED")
     try:
         delegates = validate_backlog_transfer_delegations(_backlog_delegations(rev))
-    except _READ_ERRORS:
+    except _READ_ERRORS + (RecursionError,):
         delegates = []
         out["missing"].append("ISSUER_CONFIGURATION_UNAVAILABLE")
     if not delegates:
@@ -2416,7 +2416,7 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
         return out
     try:
         comments = _paged(api, f"issues/{int(p[4:])}/comments")
-    except _READ_ERRORS:
+    except _READ_ERRORS + (RecursionError,):
         out["missing"].append("TRANSFER_SOURCE_UNAVAILABLE")
         return out
     out["coverage"] = "PARTIAL"  # bounded to the issue and known public defects
@@ -2440,7 +2440,7 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
             group = ("exercise_evidence" if cutoff and published < cutoff else
                      "maintenance_evidence" if cutoff and published > cutoff else "unbounded_evidence")
             rows[key][group].append(receipt)
-        except _READ_ERRORS as exc:
+        except _READ_ERRORS + (RecursionError,) as exc:
             # Only our fixed reason codes are rendered; never copy arbitrary
             # third-party content or exception text into the report.
             reason = str(exc) if type(exc) is ValueError and str(exc) in {
@@ -2457,7 +2457,7 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
                     published = _stamp(comment.get("created_at"))
                     invalid["terminal_relation"] = ("BEFORE" if cutoff and published < cutoff else
                                                     "AFTER" if cutoff and published > cutoff else "UNATTESTED")
-                except _READ_ERRORS:
+                except _READ_ERRORS + (RecursionError,):
                     pass
             if key is not None:
                 rows[key]["invalid_publications"].append(invalid)

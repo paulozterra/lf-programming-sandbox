@@ -1369,6 +1369,16 @@ class BacklogTransferProjection(unittest.TestCase):
         self.assertEqual(row["at_terminal"], "TRANSFERRED")
         self.assertEqual(row["status"], "UNKNOWN")
 
+    def test_malformed_publication_and_pagination_do_not_block_report(self):
+        deep = dict(self.comment(), body="LF_BACKLOG_TRANSFER_V1\n" + "["*2000 + "]"*2000)
+        malformed = self.project([deep])
+        self.assertEqual(malformed["unmatched"][0]["status"], "UNKNOWN")
+        self.assertEqual(malformed["defects"][0]["status"], "IDENTIFIED")
+        repeated = self.project([self.comment(), self.comment()])
+        self.assertEqual(repeated["coverage"], "UNKNOWN")
+        self.assertEqual(repeated["defects"][0]["status"], "UNKNOWN")
+        self.assertIn("TRANSFER_SOURCE_UNAVAILABLE", repeated["missing"])
+
     def test_governed_config_without_implicit_delegate(self):
         from pilot.config import project_config
         r = Repo()
