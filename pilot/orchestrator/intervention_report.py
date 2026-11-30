@@ -2263,7 +2263,7 @@ def _backlog_defect(record, repo):
         identity, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest())
 
 
-def _backlog_receipt(comment, repo, p, exercise, defects, delegates, start):
+def _backlog_receipt(comment, repo, p, exercise, defects, origin_times, delegates, start):
     from pilot.orchestrator.request_finalize import decode
     from pilot.orchestrator.request_lifecycle import _stamp
     number = int(p[4:])
@@ -2280,7 +2280,8 @@ def _backlog_receipt(comment, repo, p, exercise, defects, delegates, start):
         raise ValueError("RECEIPT_FORMAT_INVALID")
     payload = decode(raw[len(_TRANSFER_MARKER) + 1:].encode("utf-8"))
     common = {"repository", "exercise_id", "defect", "status", "authority"}
-    transfer = {"record_id", "error_key", "destination_ref", "readback_at", "readback_ref"}
+    transfer = {"record_id", "error_key", "destination_ref", "readback_at", "readback_ref",
+                "readback_evidence"}
     if not isinstance(payload, dict) or payload.get("status") not in ("TRANSFER_PENDING", "TRANSFERRED"):
         raise ValueError("RECEIPT_FORMAT_INVALID")
     transferred = payload["status"] == "TRANSFERRED"
@@ -2291,6 +2292,9 @@ def _backlog_receipt(comment, repo, p, exercise, defects, delegates, start):
     defect = payload["defect"]
     if not isinstance(defect, dict) or defects.get(defect.get("defect_id")) != defect:
         raise ValueError("DEFECT_OR_ORIGIN_MISMATCH")
+    origin_time = origin_times.get(defect["defect_id"])
+    if origin_time is None or published < origin_time:
+        raise ValueError("DEFECT_ORIGIN_TIME_UNATTESTED")
     login, _ = _platform_actor(comment["user"])
     uid = comment["user"].get("id")
     if type(uid) is not int or payload["authority"] != "GOBERNANZA_LF":
@@ -2313,12 +2317,15 @@ def _backlog_receipt(comment, repo, p, exercise, defects, delegates, start):
         readback = _stamp(payload["readback_at"])
         # The issuer attests the exact row readback in this unedited publication.
         # Do not fetch arbitrary URLs or claim that T0 queried the database.
-        if (not start <= readback <= published
+        expected_readback = {"id": rid, "error_key": key, "evidencia_ref": defect["origin_ref"]}
+        if (not start <= origin_time <= readback <= published
                 or readback < _stamp(delegate["valid_from"])
-                or payload["readback_ref"] != url):
+                or payload["readback_ref"] != url
+                or payload["readback_evidence"] != expected_readback):
             raise ValueError("READBACK_EVIDENCE_MISMATCH")
         out.update(record_id=rid, error_key=key, destination_ref=payload["destination_ref"],
                    readback_at=payload["readback_at"], readback_ref=payload["readback_ref"],
+                   readback_evidence=expected_readback,
                    verification="AUTHORIZED_ATTESTATION_NOT_DIRECT_DB_READ")
     return defect["defect_id"], out
 
@@ -2347,12 +2354,16 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
     out = {"destination": _BACKLOG_REF.rstrip("/"), "authority": "GOBERNANZA_LF",
            "coverage": "UNKNOWN", "missing": [], "defects": [], "unmatched": [],
            "terminal_cutoff": None, "complete_defect_inventory_attested": False}
-    known = {}
+    known, origin_times = {}, {}
     for record in forgiveness:
         try:
             item = _backlog_defect(record, REPO)
             if item is not None:
-                known[item["defect_id"]] = item
+                key = item["defect_id"]
+                known[key] = item
+                merge = record.get("platform_merge") or {}
+                if merge.get("sha") == item["record_commit"]:
+                    origin_times[key] = _stamp(merge.get("merged_at"))
         except _READ_ERRORS:
             out["missing"].append("DEFECT_IDENTITY_UNRESOLVED")
     rows = {key: dict(defect=item, identification="PUBLIC_DEFECT_RECORD",
@@ -2367,12 +2378,16 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
             or exercise != p + "@" + str(freeze.get("intake_merge_sha"))
             or not _SHA40.fullmatch(str(freeze.get("intake_merge_sha")))):
         out["missing"].append("EXERCISE_IDENTITY_UNATTESTED")
+        for row in out["defects"]:
+            row["reason"] = "EXERCISE_IDENTITY_UNATTESTED"
         return out
     times = terminal.get("times") or {}
     try:
         start = _stamp(times["intake"]["merged_at"])
     except _READ_ERRORS:
         out["missing"].append("EXERCISE_TIME_UNATTESTED")
+        for row in out["defects"]:
+            row["reason"] = "EXERCISE_TIME_UNATTESTED"
         return out
     cutoff = None
     if terminal.get("stage") in ("FAILED_FINAL", "CANCELLED_FINAL", "CHAIN_COMPLETE_VERIFIED"):
@@ -2418,7 +2433,7 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
                     possible = candidate["defect"].get("defect_id")
                     if isinstance(possible, str) and possible in known:
                         key = possible
-            key, receipt = _backlog_receipt(comment, REPO, p, exercise, known, delegates, start)
+            key, receipt = _backlog_receipt(comment, REPO, p, exercise, known, origin_times, delegates, start)
             published = _stamp(receipt["published_at"])
             group = ("exercise_evidence" if cutoff and published < cutoff else
                      "maintenance_evidence" if cutoff and published > cutoff else "unbounded_evidence")
@@ -2429,9 +2444,19 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
             reason = str(exc) if type(exc) is ValueError and str(exc) in {
                 "PUBLICATION_REFERENCE_MISMATCH", "PUBLICATION_EDITED_OR_OUTSIDE_EXERCISE",
                 "RECEIPT_FORMAT_INVALID", "EXERCISE_IDENTITY_MISMATCH",
-                "DEFECT_OR_ORIGIN_MISMATCH", "ISSUER_AUTHORITY_UNATTESTED",
+                "DEFECT_OR_ORIGIN_MISMATCH", "DEFECT_ORIGIN_TIME_UNATTESTED", "ISSUER_AUTHORITY_UNATTESTED",
                 "CANONICAL_DESTINATION_MISMATCH", "READBACK_EVIDENCE_MISMATCH"} else "RECEIPT_UNRESOLVED"
-            invalid = {"publication_id": comment["id"], "status": "UNKNOWN", "reason": reason}
+            invalid = {"publication_id": comment["id"], "status": "UNKNOWN", "reason": reason,
+                       "terminal_relation": "UNATTESTED"}
+            expected_url = f"https://github.com/{REPO}/issues/{int(p[4:])}#issuecomment-{comment['id']}"
+            if comment.get("html_url") == expected_url:
+                invalid["publication_ref"] = expected_url
+                try:
+                    published = _stamp(comment.get("created_at"))
+                    invalid["terminal_relation"] = ("BEFORE" if cutoff and published < cutoff else
+                                                    "AFTER" if cutoff and published > cutoff else "UNATTESTED")
+                except _READ_ERRORS:
+                    pass
             if key is not None:
                 rows[key]["invalid_publications"].append(invalid)
             else:
@@ -2443,10 +2468,12 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
         status, reason = _backlog_status(evidence, row["invalid_publications"])
         row.update(status=status, reason=reason)
         if cutoff:
-            before, _ = _backlog_status(row["exercise_evidence"], [])
+            invalid_before = [item for item in row["invalid_publications"]
+                              if item["terminal_relation"] != "AFTER"]
+            before, _ = _backlog_status(row["exercise_evidence"], invalid_before)
             # Unauthenticated evidence cannot establish historical status;
             # never let later maintenance rewrite it.
-            row["at_terminal"] = before if row["exercise_evidence"] else "UNKNOWN"
+            row["at_terminal"] = before if row["exercise_evidence"] or invalid_before else "UNKNOWN"
     return out
 
 

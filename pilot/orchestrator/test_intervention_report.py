@@ -1271,7 +1271,8 @@ class BacklogTransferProjection(unittest.TestCase):
             "terminal_decision": {"sha": "b"*40, "merged_at": "2026-01-01T05:00:00Z"}}}
         self.records = [{"task_id": "t1", "run_id": 77, "record_commit": "c"*40,
                          "source_ref": "pilot/worker_v08/intake_defects/t1.json",
-                         "proposal_commit_sha": "d"*40, "task_pack_sha256": "f"*64}]
+                         "proposal_commit_sha": "d"*40, "task_pack_sha256": "f"*64,
+                         "platform_merge": {"sha": "c"*40, "merged_at": "2026-01-01T01:30:00Z"}}]
         self.defect = self.mod._backlog_defect(self.records[0], REPO)
         self.delegates = [{"authority": "GOBERNANZA_LF", "github_user_id": 987654321,
                            "github_login": "synthetic-governance",
@@ -1286,7 +1287,9 @@ class BacklogTransferProjection(unittest.TestCase):
         if status == "TRANSFERRED":
             body.update(record_id=987, error_key="SYNTHETIC-DEFECT",
                         destination_ref="supabase://public.lf_backlog_errores_operativos/987",
-                        readback_at=readback, readback_ref=url)
+                        readback_at=readback, readback_ref=url,
+                        readback_evidence={"id": 987, "error_key": "SYNTHETIC-DEFECT",
+                                           "evidencia_ref": self.defect["origin_ref"]})
         body.update(changes)
         return {"id": cid, "html_url": url,
                 "issue_url": f"https://api.github.com/repos/{self.repo}/issues/101",
@@ -1351,13 +1354,36 @@ class BacklogTransferProjection(unittest.TestCase):
         self.assertEqual(row["status"], "TRANSFERRED")
         self.assertEqual(len(row["exercise_evidence"]), 2)
         conflict = self.comment(4, record_id=988,
-                                destination_ref="supabase://public.lf_backlog_errores_operativos/988")
+                                destination_ref="supabase://public.lf_backlog_errores_operativos/988",
+                                readback_evidence={"id": 988, "error_key": "SYNTHETIC-DEFECT",
+                                                   "evidencia_ref": self.defect["origin_ref"]})
         self.assertEqual(self.project([self.comment(), conflict])["defects"][0]["status"], "UNKNOWN")
         # An edited or contradictory later receipt cannot rewrite earlier status.
         row = self.project([self.comment(), dict(conflict, created_at="2026-01-01T06:00:00Z",
                            updated_at="2026-01-01T06:00:00Z")])["defects"][0]
         self.assertEqual(row["at_terminal"], "TRANSFERRED")
         self.assertEqual(row["status"], "UNKNOWN")
+
+    def test_governed_config_without_implicit_delegate(self):
+        from pilot.config import project_config
+        r = Repo()
+        cfg = project_config.load("sandbox")
+        self.assertEqual(cfg.get("backlog_transfer_delegations", []), [])
+        r.commit(BOT, {project_config.ACTIVE_PROJECT_PATH: json.dumps(
+            {"schema_version":"LF_ACTIVE_PROJECT_V1","project_id":"sandbox"}),
+            "pilot/config/projects/sandbox.json": json.dumps(cfg)})
+        r.sync()
+        mod = load(r.root)
+        self.assertEqual(mod._backlog_delegations(r.git("rev-parse","HEAD")), [])
+        bound = dict(cfg, backlog_transfer_delegations=self.delegates)
+        r.commit(BOT, {"pilot/config/projects/sandbox.json": json.dumps(bound)})
+        r.sync()
+        self.assertEqual(mod._backlog_delegations(r.git("rev-parse","HEAD")), self.delegates)
+        with self.assertRaises(project_config.ProjectConfigError):
+            project_config.validate(dict(cfg, backlog_transfer_delegations=self.delegates*2))
+        with self.assertRaises(project_config.ProjectConfigError):
+            project_config.validate(dict(cfg, backlog_transfer_delegations=[
+                dict(self.delegates[0], authority="SELF_DECLARED")]))
 
     def test_producer_and_renderer_keep_other_fields(self):
         from unittest.mock import patch
@@ -1366,13 +1392,16 @@ class BacklogTransferProjection(unittest.TestCase):
         mod = load(r.root)
         rev = r.git("rev-parse", "HEAD")
         self.mod = mod
-        frozen = dict(self.freeze, drift=[], missing=[], status="FIXTURE", historical_tasks=[],
-                      task_seals=[])
+        frozen = dict(self.freeze, exercise_end_sha=rev, drift=[], missing=[], status="FIXTURE",
+                      historical_tasks=[], task_seals=[])
         terminal = dict(self.terminal, exercise_id=frozen["exercise_id"], observed_stage="FAILED_FINAL",
                         planned_count=2, integrated_count=1, lots=[{"lot_id": "A", "merge_sha": "a"*40},
                         {"lot_id": "B", "merge_sha": None}], objective=None, report_sha256="1"*64,
                         exhaustion={"B": {"effective_budget": 1}}, historical_lots=[], historical_tasks=[],
                         recovery_history=[], forgiveness_history=[], missing=[])
+        terminal["times"] = dict(self.terminal["times"], issue_created_at="2026-01-01T00:30:00Z",
+                                 observed_end={"merged_at":"2026-01-01T05:00:00Z"},
+                                 terminal_decision={"sha":rev,"merged_at":"2026-01-01T05:00:00Z"})
         late = self.comment(time="2026-01-01T06:00:00Z", readback="2026-01-01T05:30:00Z")
         def api(path):
             if path.startswith("issues/101/comments?"):

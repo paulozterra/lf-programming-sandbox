@@ -208,7 +208,7 @@ def validate_backlog_transfer_delegations(value: object) -> list[dict]:
     from datetime import datetime
     if type(value) is not list:
         _deny()
-    seen = set()
+    seen, logins = set(), set()
     fields = frozenset({"authority", "github_user_id", "github_login",
                         "delegation_ref", "valid_from", "valid_until"})
     for item in value:
@@ -241,9 +241,10 @@ def validate_backlog_transfer_delegations(value: object) -> list[dict]:
         if times[1] is not None and times[1] <= times[0]:
             _deny()
         # Multiple entries for one account are ambiguous, not additive.
-        if uid in seen:
+        if uid in seen or login.casefold() in logins:
             _deny()
         seen.add(uid)
+        logins.add(login.casefold())
     return value
 
 
