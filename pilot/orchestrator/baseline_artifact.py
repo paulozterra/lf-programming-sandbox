@@ -13,7 +13,8 @@ change, an untracked file or a local edit never counts as integrated.
   ("OK", bytes)      HEAD has a regular blob (mode 100644) at the path, the index
                      has the same mode and blob, and the working tree holds a
                      regular, non-symlink file with exactly the committed bytes;
-  ("INVALID", None)  anything else (absent from HEAD but present elsewhere,
+  ("INVALID", None)  anything else (a symlinked intermediate directory, a NUL
+                     byte in the path, absent from HEAD but present elsewhere,
                      another mode such as 100755 or 120000, removed with
                      ``git rm``, edited locally, git unavailable or failing).
 """
@@ -28,7 +29,8 @@ REGULAR = b"100644"
 
 
 def _safe(rel: str) -> bool:
-    if not isinstance(rel, str) or not rel or "\\" in rel:
+    # R5.1: a NUL byte can never reach git or the filesystem (ValueError).
+    if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel:
         return False
     path = PurePosixPath(rel)
     return not path.is_absolute() and ".." not in path.parts and path.as_posix() == rel
@@ -56,6 +58,12 @@ def versioned(root, rel: str) -> tuple[str, bytes | None]:
     root = Path(root)
     if not _safe(rel):
         return INVALID, None
+    # R1.1: every intermediate directory under the root must be a real
+    # directory; a symlinked parent could point at look-alike content.
+    parts = PurePosixPath(rel).parts
+    for depth in range(1, len(parts)):
+        if (root.joinpath(*parts[:depth])).is_symlink():
+            return INVALID, None
     local = root / rel
     present = local.exists() or local.is_symlink()
     tree = _git(root, "ls-tree", "HEAD", "--", rel)

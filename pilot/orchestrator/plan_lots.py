@@ -661,6 +661,22 @@ def _existing_contract_reuse(root, run, path, module, requirement_ids):
     except contract_validate.ContractBlocked as exc:
         code=str(exc).split(":",1)[0]
         blocked(code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "T2_SKELETON_INPUT_INVALID")
+    # R6.1: the sensitive-example check runs on the parsed contract BEFORE
+    # validate() classifies semantic gaps, so a secret blocks even when the
+    # contract also has another defect that validate() reports first. It is
+    # contract_validate's own loader and detector, not a second detector.
+    try:
+        spec=contract_validate.load(Path(root)/path)
+    except contract_validate.ContractBlocked as exc:
+        code=str(exc).split(":",1)[0]
+        blocked("T2_CONTRACT_EXISTENTE_INVALIDO:"+
+                (code if code in CONTRACT_UNREADABLE else "CONTRACT_OPENAPI_INVALID"))
+    try:
+        contract_validate._examples(spec)
+    except contract_validate.ContractBlocked as exc:
+        if str(exc).split(":",1)[0]=="CONTRACT_SECRET_EXAMPLE":
+            blocked("T2_CONTRACT_EXISTENTE_INVALIDO:CONTRACT_SECRET_EXAMPLE")
+        # Any other example defect stays a semantic gap, classified below.
     try:
         contract_validate.validate(Path(root)/path,skeleton,module)
     except contract_validate.ContractBlocked as exc:

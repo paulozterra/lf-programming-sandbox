@@ -694,3 +694,90 @@ def test_r7_chain_lots_regeneration_after_integration_keeps_reused_refs(tmp_path
         assert lot["contract_reuse"] == next(x for x in lots if x["id"] == lot["id"])["contract_reuse"]
         assert lot["contract_context_ref"] == CONTRACT
     assert rel in fresh["task_spec"]["protected_path_patterns"]
+
+
+# =============================================================== R6.1, R1.1, R5.1 (GPT R2)
+
+def _with_secret(text):
+    doc = yaml.safe_load(text)
+    body = doc["paths"]["/api/demo-widget"]["post"]["requestBody"]["content"]["application/json"]
+    body["example"] = {"password": "hunter2-demo"}
+    return yaml.safe_dump(doc, sort_keys=True)
+
+
+DUPLICATED = dict(copy.deepcopy(SKELETON), reused_endpoints=["POST /api/demo-widget"])
+
+
+@pytest.mark.parametrize("case,skeleton_value,contract,expected", [
+    ("valid_no_secret", SKELETON, lambda: contract_for(SKELETON), "REUSE"),
+    ("short_no_secret", SKELETON, lambda: contract_for(SKELETON, ["REQ-DEMO-A"]), "LOT"),
+    ("secret_full", SKELETON, lambda: _with_secret(contract_for(SKELETON)), "BLOCK"),
+    ("secret_short", SKELETON, lambda: _with_secret(contract_for(SKELETON, ["REQ-DEMO-A"])), "BLOCK"),
+    ("secret_duplicated", DUPLICATED, lambda: _with_secret(contract_for(SKELETON)), "BLOCK"),
+])
+def test_r6_1_secret_blocks_whatever_other_defects(tmp_path, monkeypatch, case,
+                                                    skeleton_value, contract, expected):
+    monkeypatch.setattr(generate_chain, "contract_skeleton",
+                        lambda *a: copy.deepcopy(skeleton_value))
+    root = repo(tmp_path, {CONTRACT: contract()})
+    if expected == "BLOCK":
+        with pytest.raises(plan_lots.PlanningBlocked,
+                           match=r"^T2_CONTRACT_EXISTENTE_INVALIDO:CONTRACT_SECRET_EXAMPLE$"):
+            plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+        return
+    out = plan_lots._t2_contract_lots(FIXTURE, fe_lots(), root, RUN)
+    contract_lots = [x["id"] for x in out if x["area"] == "CONTRATO"]
+    if expected == "REUSE":
+        assert contract_lots == [] and all("contract_reuse" in x for x in out)
+    else:
+        assert contract_lots == ["SOL-CC9"] and not any("contract_reuse" in x for x in out)
+
+
+def test_r6_1_secret_with_short_coverage_is_reported_last_by_validate(tmp_path):
+    """The counterexample: validate() alone stops at coverage, never at the secret."""
+    from contract_validate import ContractBlocked, validate
+    root = repo(tmp_path, {CONTRACT: _with_secret(contract_for(SKELETON, ["REQ-DEMO-A"]))})
+    with pytest.raises(ContractBlocked, match="CONTRACT_REQ_COVERAGE_MISSING"):
+        validate(root / CONTRACT, copy.deepcopy(SKELETON), MODULE)
+
+
+def test_r1_1_symlinked_intermediate_directory_is_invalid(tmp_path):
+    rel = "frontend/visible-tests/demo.json"
+    root = repo(tmp_path, {rel: b"{}", "elsewhere/demo.json": b"{}"})
+    assert baseline_artifact.versioned(root, rel)[0] == baseline_artifact.OK
+    import shutil
+    shutil.rmtree(root / "frontend/visible-tests")
+    (root / "frontend/visible-tests").symlink_to(root / "elsewhere", target_is_directory=True)
+    assert (root / rel).read_bytes() == b"{}"        # same bytes through the link
+    assert baseline_artifact.versioned(root, rel) == (baseline_artifact.INVALID, None)
+    shutil.rmtree(root / "frontend")                  # now a symlinked top-level dir
+    (root / "frontend").symlink_to(root / "elsewhere", target_is_directory=True)
+    assert baseline_artifact.versioned(root, "frontend/demo.json")[0] == baseline_artifact.INVALID
+
+
+def test_r5_1_nul_byte_paths_are_rejected_before_git(tmp_path):
+    assert baseline_artifact.versioned(tmp_path, "frontend/visible-tests/a\x00.json") == (
+        baseline_artifact.INVALID, None)
+    assert not baseline_artifact._safe("contracts/demo\x00.openapi.yaml")
+
+
+@pytest.mark.parametrize("field,value", [
+    ("suite_path", "frontend/visible-tests/sol-k\x00.json"),
+    ("characterized_files", ["frontend/src/app/demo-widget/page\x00.tsx"]),
+])
+def test_r5_1_nul_byte_in_characterization_ref_is_reference_error(tmp_path, skeleton, field, value):
+    root, lots, rel, page, lib = _both(tmp_path, skeleton)
+    bad = copy.deepcopy(lots)
+    next(x for x in bad if x["area"] == "FRONTEND")["characterization_ref"][field] = value
+    with pytest.raises(ValueError, match=r"^CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:REFERENCIA$"):
+        _generate(root, bad, page=page, lib=lib)
+
+
+def test_r5_1_nul_byte_in_contract_reference_is_reference_error(tmp_path, skeleton):
+    root, lots, rel, page, lib = _both(tmp_path, skeleton)
+    bad = copy.deepcopy(lots)
+    for lot in bad:
+        lot["contract_context_ref"] = "contracts/demo\x00.openapi.yaml"
+        lot["contract_reuse"]["path"] = "contracts/demo\x00.openapi.yaml"
+    with pytest.raises(ValueError, match=r"^T2_CONTRACT_EXISTENTE_INVALIDO:REFERENCIA$"):
+        _generate(root, bad, page=page, lib=lib)
