@@ -338,4 +338,4 @@
 | CHG-0677 | ADDITIVE | F1.C: congelación verificable de condiciones del ejercicio por reutilización |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/935 |
 | CHG-0689 | EDITORIAL | F1.D: consolidar informe terminal T0 y CP3.7 con evidencia verificable |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/947 |
 | CHG-0697 | EDITORIAL | F1.5: proyección observacional de transferencias al backlog canónico |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/955 |
-| CHG-0700 | ADDITIVE | CP3.6: encadenamiento gobernado req-286 |  | paulozterra |  |
+| CHG-0700 | EDITORIAL | CP3.6: encadenamiento gobernado req-286 |  | paulozterra |  |
