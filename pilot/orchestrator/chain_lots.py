@@ -2209,6 +2209,16 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                 return False
             return (registration.is_file() and not registration.is_symlink()
                     and format_recovery.enabled(task) and task_live(task))
+        native_history = {}
+        NATIVE_RUNS = "actions/workflows/worker-native.yml/runs?per_page=100"
+
+        def native_history_api(route):
+            """One read of the Worker run history shared by T22 and S2."""
+            if route != NATIVE_RUNS:
+                return api(route)
+            if route not in native_history:
+                native_history[route] = api(route)
+            return native_history[route]
         recoveries = (
             ("T20_BOT_CI_RETRY",
              lambda: retry_failed_bot_prs(
@@ -2233,11 +2243,14 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                  head, run, api, REPO, ROOT, allowed_task=task_live,
                  format_decision=format_recovery.decision)),
             ("T22_FEEDBACK",
-             lambda: recover_native_feedback(run, api, REPO, ROOT)),
+             lambda: recover_native_feedback(run, native_history_api, REPO, ROOT)),
             # S2 (CHG-0729): verdict from the native-s2-signal artifact when
-            # T22 could not publish it (also uncharged runs).
+            # T22 could not publish it (also uncharged runs). It reuses T22's
+            # single read of the Worker run history: no extra API call.
             ("S2_VERDICT",
-             lambda: recover_s2_verdicts(run, api, REPO, ROOT)),
+             lambda: recover_s2_verdicts(run, api, REPO, ROOT,
+                                         history=native_history[NATIVE_RUNS])
+             if NATIVE_RUNS in native_history else []),
             ("FORMAT_FEEDBACK",
              lambda: format_recovery.recover_feedback(format_task_live)
              if any(format_task_live(task) for task in owners) else []),

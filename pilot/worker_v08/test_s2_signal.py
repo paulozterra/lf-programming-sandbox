@@ -942,3 +942,19 @@ def test_consumers_of_feedback_and_artifacts_are_unchanged():
         assert "native-s2-signal" not in text and "s2-signal" not in text, path
     auto = (ROOT / "pilot/auto_integrate.py").read_text("utf-8")
     assert 'else {"cost.json", "feedback.json", "status.json"})' in auto
+
+
+def test_cp36_s2_recovery_reuses_t22_history_read(tmp_path, gh_world):
+    """API budget: the S2 phase never re-reads the Worker run history."""
+    item = {"id": RUN, "event": "workflow_dispatch", "head_branch": "main", "status": "completed",
+            "conclusion": "failure", "run_attempt": 1, "path": ".github/workflows/worker-native.yml",
+            "repository": {"full_name": s2.REPO}, "created_at": "2026-12-02T10:00:00Z",
+            "display_title": f"lf-native-{TASK}-a2-{SHA40}"}
+    gh = FakeGitHub(artifacts={RUN: _projection()})
+    history = {"workflow_runs": [item], "total_count": 1}
+    assert s2.recover_sweep(gh.run, gh.api, s2.REPO, tmp_path, history=history) == [
+        {"status": "S2_VERDICT_PUBLISHED", "run_id": RUN}]
+    source = (ROOT / "pilot/orchestrator/chain_lots.py").read_text("utf-8")
+    phase = source.split('("S2_VERDICT",', 1)[1].split("),\n", 1)[0]
+    assert "history=native_history[NATIVE_RUNS]" in phase and "if NATIVE_RUNS in native_history else []" in phase
+    assert "recover_native_feedback(run, native_history_api, REPO, ROOT)" in source

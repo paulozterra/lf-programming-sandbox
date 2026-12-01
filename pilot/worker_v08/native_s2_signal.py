@@ -485,10 +485,12 @@ def recover_one(run, api, repo: str, root: Path, item: dict, cache: dict) -> str
     return status
 
 
-def recover_sweep(run, api, repo: str, root: Path) -> list[dict]:
+def recover_sweep(run, api, repo: str, root: Path, *, history: dict | None = None) -> list[dict]:
     """CP3.6: publish missing S2 verdicts from completed runs' artifacts.
-    Each run is isolated: one unsafe artifact never blocks the others."""
-    response = api("actions/workflows/worker-native.yml/runs?per_page=100")
+    Each run is isolated: one unsafe artifact never blocks the others.
+    ``history``: the Worker run listing already read by T22 in this sweep."""
+    response = (history if history is not None
+                else api("actions/workflows/worker-native.yml/runs?per_page=100"))
     rows = response.get("workflow_runs") if isinstance(response, dict) else None
     if not isinstance(rows, list) or len(rows) > 100:
         return [{"status": "S2_HISTORY_INCOMPLETE"}]
