@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0724",
+  "title": "M3: lector de GitHub resiliente para D22 (reintento acotado, causa tipada, cupo)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 30/11/2026 20:14 Lima: V1 detenido por defecto estructural (condición 10), #956 comentario 7297275890; spec M3 (claude/spec-M3-lector-github-resiliente-20261130.md)."
+  },
+  "reason": "M3.1: github_issue_api reintenta solo lecturas (GET con gh api --include) ante 5xx, 429, 403 de rate limit primario o secundario, timeout del subprocess y errores de red de gh; no reintenta 404, 401, 403 de permisos ni JSON inválido. Espera Retry-After, X-RateLimit-Reset (+1 s) o backoff exponencial 2/4/8/16 s con jitter; topes GITHUB_READ_MAX_RETRIES=4, GITHUB_READ_CALL_WAIT_SECONDS=60 y GITHUB_READ_CHECK_BUDGET_SECONDS=90 por proceso (esperas más intentos fallidos), para caber en el job de 5 minutos del disparador. Si se agota, fail-closed con REQUEST_STATE_UNRESOLVED; nunca OPEN por defecto. M3.2: RequestStateError lleva una causa del conjunto cerrado GITHUB_RATE_LIMIT, GITHUB_SECONDARY_LIMIT, GITHUB_5XX, GITHUB_TIMEOUT, GITHUB_NOT_FOUND, GITHUB_AUTH, STATE_CHANGED, INVALID_RESPONSE, OTHER, conservada a través de los reempaquetados; _revalidate_observations marca STATE_CHANGED. str(exc) no cambia (los consumidores Python siguen comparando REQUEST_STATE_UNRESOLVED); el gate del Worker y del disparador, la CLI request_lifecycle.py (T7 e intake) y T22 imprimen REQUEST_STATE_UNRESOLVED:<CAUSA>. T22 lee el estado D22 y el issue con el lector compartido. EXAMINADOR_AUTOMATICO.md acepta el sufijo. Sin cuerpo de respuesta, token ni datos del issue en el log. M3.3: GITHUB_RATELIMIT_REMAINING=<n|UNKNOWN> en stderr tras la comprobación (última cabecera vista, sin llamadas extra). Sin cambios en la semántica de D22, CP3.6, tokens, Train, Policy C, vendor, exámenes ni req-652. Pendiente revisión independiente de HEAD exacto; no autoriza merge.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/orchestrator/test_m3_github_reader.py",
+      "pilot/worker_v08/native_feedback_delivery.py",
+      "pilot/worker_v08/request_lifecycle_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0724.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/992"
+  },
+  "decision_ref": "https://github.com/paulozterra/lf-programming-sandbox/issues/956#issuecomment-7297275890"
+}
