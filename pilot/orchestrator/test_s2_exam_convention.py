@@ -318,3 +318,103 @@ def test_rehearsal_blocks_a_v2_exam_that_does_not_fit(tmp_path, monkeypatch):
 def test_rehearsal_of_legacy_exams_is_unchanged(tmp_path, monkeypatch):
     verdict, _ = _rehearse(tmp_path, monkeypatch, signal=None, seconds=5000)
     assert verdict == "REHEARSAL_PASS"
+
+
+# --- CHG-0742: every exam case starts on a clean disposable database ---------
+
+def _stateful(db):
+    """A synthetic exam that depends on the database state: every case leaves
+    a row; a case that finds a row already there fails with an env: code
+    (not functional), as a mutant inheriting the reference's accounts did."""
+    script = (
+        "import pathlib\n"
+        f"db = pathlib.Path({str(db)!r})\n"
+        "value = pathlib.Path('src/value.txt').read_text().strip()\n"
+        "dirty = db.exists()\n"
+        "db.write_text('row')\n"
+        "if dirty:\n"
+        "    fail('DB_DIRTY')\n"
+        "if value != 'reference':\n"
+        "    fail('RULE_ONE')\n")
+    trace = {"RULE_ONE": "rule:SBX-R-ONE", "DB_DIRTY": "env:database"}
+    signal = v2.build_signal(script, trace, lot_rules={"REQ-SBX-R-ONE"},
+                             delivered_standards=lambda: set(), public_path=lambda p: False)
+    raw = pe.build_oracle(v2.wrap(script, v2.signal_digest(signal)), name="holdout",
+                          family="backend", version="v1", timeout=30, max_output=8000)
+    return raw, signal
+
+
+def _fake_database(monkeypatch, db, *, cleans=True, fails=False):
+    """Stand-in for worker_db_env.reset_disposable_database (the disposable
+    database is the file ``db``). Records every call."""
+    from pilot.worker_v08 import worker_db_env
+    calls = []
+
+    def reset():
+        calls.append("reset")
+        if fails:
+            raise ValueError("WORKER_DB_RESET_FAILED")
+        if cleans:
+            db.unlink(missing_ok=True)
+    monkeypatch.setattr(worker_db_env, "reset_disposable_database", reset)
+    return calls
+
+
+def test_chg0742_mutant_is_functional_only_on_a_clean_database(tmp_path, monkeypatch):
+    monkeypatch.setattr(pe, "CLEANUP_PROBE_SECONDS", 1)
+    db = tmp_path / "disposable-db"
+    raw, signal = _stateful(db)
+    work = _worktree(tmp_path)
+    reference = _overlay(tmp_path, "ref", "reference")
+    mutant = _overlay(tmp_path / "m", "wrong-value", "mutant")
+    # Before CHG-0742 (no reset between cases): the mutant inherits the
+    # reference's row and fails for the env: code -> not functional.
+    _fake_database(monkeypatch, db, cleans=False)
+    with pytest.raises(pe.ExamBlocked, match="EXAM_MUTANTS_NOT_FUNCTIONAL:wrong-value"):
+        pe.exercise_v2(raw, work, reference, [mutant], sys.executable, signal)
+    # With the reset (Worker parity): the mutant fails on the lot rule.
+    db.unlink(missing_ok=True)
+    _fake_database(monkeypatch, db)
+    out = pe.exercise_v2(raw, work, reference, [mutant], sys.executable, signal)
+    assert out["results"] == {"reference": ("PASS", "COMMAND_SUCCEEDED", 0),
+                              "wrong-value": ("FAIL", "EXIT_NONZERO", v2.exit_map(
+                                  "fail('RULE_ONE')\nfail('DB_DIRTY')")["RULE_ONE"])}
+
+
+def test_chg0742_reset_once_before_every_case_in_order(tmp_path, monkeypatch):
+    monkeypatch.setattr(pe, "CLEANUP_PROBE_SECONDS", 1)
+    db = tmp_path / "disposable-db"
+    raw, signal = _stateful(db)
+    work = _worktree(tmp_path)
+    reference = _overlay(tmp_path, "ref", "reference")
+    mutants = [_overlay(tmp_path / "m1", "a-mutant", "mutant-a"),
+               _overlay(tmp_path / "m2", "b-mutant", "mutant-b")]
+    calls = _fake_database(monkeypatch, db)
+    original = pe.run_oracle_v2
+
+    def run(raw, case, python, *, timeout=None):
+        label = (case / "src/value.txt").read_text().strip()
+        calls.append(("probe:" if timeout is not None else "run:") + label)
+        return original(raw, case, python, timeout=timeout)
+    monkeypatch.setattr(pe, "run_oracle_v2", run)
+    pe.exercise_v2(raw, work, reference, mutants, sys.executable, signal)
+    cases = calls[:6]
+    assert cases == ["reset", "run:reference", "reset", "run:mutant-a", "reset", "run:mutant-b"]
+    probes = calls[6:]
+    assert probes and len(probes) % 2 == 0
+    assert probes[0::2] == ["reset"] * (len(probes) // 2)          # one reset per probe attempt
+    assert set(probes[1::2]) == {"probe:reference"}
+
+
+def test_chg0742_failed_reset_blocks_with_its_own_code(tmp_path, monkeypatch):
+    db = tmp_path / "disposable-db"
+    raw, signal = _stateful(db)
+    work = _worktree(tmp_path)
+    reference = _overlay(tmp_path, "ref", "reference")
+    mutant = _overlay(tmp_path / "m", "wrong-value", "mutant")
+    calls = _fake_database(monkeypatch, db, fails=True)
+    monkeypatch.setattr(pe, "run_oracle_v2",
+                        lambda *a, **k: pytest.fail("no case may run on an unreset database"))
+    with pytest.raises(pe.ExamBlocked) as blocked:
+        pe.exercise_v2(raw, work, reference, [mutant], sys.executable, signal)
+    assert str(blocked.value) == "EXAM_DB_RESET_FAILED" and calls == ["reset"]
