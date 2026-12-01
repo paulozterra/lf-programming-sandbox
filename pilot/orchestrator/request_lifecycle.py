@@ -39,12 +39,59 @@ CLOSED_FAILED = "CLOSED_FAILED"
 CODE = "REQUEST_STATE_UNRESOLVED"
 
 
+# M3.2: closed set of internal causes for REQUEST_STATE_UNRESOLVED. The
+# public code (str(exc)) is unchanged; the cause is an attribute that edges
+# print as "REQUEST_STATE_UNRESOLVED:<CAUSE>". Never a body, token or issue data.
+GITHUB_RATE_LIMIT = "GITHUB_RATE_LIMIT"
+GITHUB_SECONDARY_LIMIT = "GITHUB_SECONDARY_LIMIT"
+GITHUB_5XX = "GITHUB_5XX"
+GITHUB_TIMEOUT = "GITHUB_TIMEOUT"
+GITHUB_NOT_FOUND = "GITHUB_NOT_FOUND"
+GITHUB_AUTH = "GITHUB_AUTH"
+STATE_CHANGED = "STATE_CHANGED"
+INVALID_RESPONSE = "INVALID_RESPONSE"
+OTHER = "OTHER"
+CAUSES = frozenset({GITHUB_RATE_LIMIT, GITHUB_SECONDARY_LIMIT, GITHUB_5XX,
+                    GITHUB_TIMEOUT, GITHUB_NOT_FOUND, GITHUB_AUTH, STATE_CHANGED,
+                    INVALID_RESPONSE, OTHER})
+
+
 class RequestStateError(ValueError):
     """Machine-readable state failure; must not authorize side effects."""
 
+    def __init__(self, *args, cause: str | None = None):
+        super().__init__(*args)
+        self._cause = cause if cause in CAUSES else None
 
-def unresolved():
-    raise RequestStateError(CODE)
+    @property
+    def cause(self) -> str:
+        """Explicit cause, else the first typed cause in the exception chain
+        (the many fail-closed rewraps keep it), else OTHER."""
+        if self._cause:
+            return self._cause
+        seen = set()
+        current = self.__cause__ or self.__context__
+        while current is not None and id(current) not in seen:
+            seen.add(id(current))
+            if isinstance(current, RequestStateError) and current._cause:
+                return current._cause
+            current = current.__cause__ or current.__context__
+        return OTHER
+
+
+def describe(exc: BaseException) -> str:
+    """Public, sanitized line for logs: fixed codes only."""
+    if isinstance(exc, RequestStateError):
+        code = str(exc)
+        if code == CODE:
+            return f"{CODE}:{exc.cause}"
+        if re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", code):
+            return code
+    return f"{CODE}:{OTHER}"
+
+
+def unresolved(cause: str | None = None):
+    raise RequestStateError(CODE, cause=cause)
 
 
 def _synthetic_allowed(request: str, allowlist: Path) -> bool:
@@ -491,15 +538,15 @@ def _revalidate_observations(request, api, root, view, issue, control):
     the final observation and before the caller's effect remains possible.
     """
     if current_view(api, root).revision != view.revision:
-        unresolved()
+        unresolved(STATE_CHANGED)
     if control is not None:
         latest = control_state(request, api)
         if latest != control:
-            unresolved()
+            unresolved(STATE_CHANGED)
     if _issue(request, api) != issue:
-        unresolved()
+        unresolved(STATE_CHANGED)
     if current_view(api, root).revision != view.revision:
-        unresolved()
+        unresolved(STATE_CHANGED)
 
 
 def require_open(request: str, api, *, root: Path = ROOT) -> None:
@@ -623,22 +670,179 @@ def request_for_task(task: str, *, root: Path = ROOT, registered: bool = True) -
         raise RequestStateError(CODE) from exc
 
 
+# M3.1: bounded retry for GitHub READS only. Conservative so the whole D22
+# check fits well inside the shortest job using it (worker-native-trigger, 5 min):
+# at most GITHUB_READ_MAX_RETRIES retries and GITHUB_READ_CALL_WAIT_SECONDS of
+# sleep per read, and GITHUB_READ_CHECK_BUDGET_SECONDS of time lost to retries
+# (sleeps plus failed attempts) per process. Exhaustion stays fail-closed.
+GITHUB_READ_TIMEOUT_SECONDS = 30
+GITHUB_READ_MAX_RETRIES = 4
+GITHUB_READ_CALL_WAIT_SECONDS = 60.0
+GITHUB_READ_CHECK_BUDGET_SECONDS = 90.0
+_RETRYABLE = frozenset({GITHUB_RATE_LIMIT, GITHUB_SECONDARY_LIMIT, GITHUB_5XX, GITHUB_TIMEOUT})
+_NETWORK_ERRORS = re.compile(
+    r"(?i)(timeout|timed out|connection reset|connection refused|broken pipe|"
+    r"unexpected eof|\bEOF\b|no such host|could not resolve|temporary failure|"
+    r"dial tcp|tls handshake|network is unreachable)")
+
+
+class _GitHubIO:
+    """Injectable process, sleep, clock and jitter (tests never wait)."""
+    run = None
+    sleep = None
+    clock = None
+    random = None
+    budget_used = 0.0
+    ratelimit_remaining = None
+
+
+def _io_defaults():
+    import random
+    import subprocess
+    import time
+    return (_GitHubIO.run or subprocess.run, _GitHubIO.sleep or time.sleep,
+            _GitHubIO.clock or time.time, _GitHubIO.random or random.random)
+
+
+def ratelimit_remaining():
+    """M3.3: last X-RateLimit-Remaining seen by github_issue_api (no extra call)."""
+    return _GitHubIO.ratelimit_remaining
+
+
+def ratelimit_line() -> str:
+    value = ratelimit_remaining()
+    return "GITHUB_RATELIMIT_REMAINING=" + (str(value) if value is not None else "UNKNOWN")
+
+
+def _parse_included(stdout: str):
+    """(status, headers, body) from `gh api --include` output, or None."""
+    match = re.match(r"HTTP/[0-9.]+ ([0-9]{3})[^\n]*\r?\n", stdout or "")
+    if match is None:
+        return None
+    rest = stdout[match.end():]
+    empty = re.match(r"\r?\n", rest)          # status line directly followed by the body
+    split = None if empty else re.search(r"\r?\n\r?\n", rest)
+    if empty:
+        head, body = "", rest[empty.end():]
+    else:
+        head, body = (rest[:split.start()], rest[split.end():]) if split else (rest, "")
+    headers = {}
+    for line in head.splitlines():
+        name, sep, value = line.partition(":")
+        if sep:
+            headers[name.strip().lower()] = value.strip()
+    return int(match.group(1)), headers, body
+
+
+def _int_header(headers, name):
+    value = headers.get(name)
+    return int(value) if isinstance(value, str) and re.fullmatch(r"[0-9]{1,12}", value) else None
+
+
+def _classify(status, headers, body):
+    """(cause, retryable) for a non-2xx response. Only fixed codes leave here."""
+    if 500 <= status <= 599:
+        return GITHUB_5XX, True
+    message = ""
+    try:
+        decoded = json.loads(body)
+        if isinstance(decoded, dict) and isinstance(decoded.get("message"), str):
+            message = decoded["message"].lower()
+    except ValueError:
+        pass
+    if status in (403, 429):
+        if _int_header(headers, "x-ratelimit-remaining") == 0:
+            return GITHUB_RATE_LIMIT, True
+        if "secondary rate limit" in message or "retry-after" in headers or status == 429:
+            return GITHUB_SECONDARY_LIMIT, True
+        if "rate limit" in message:
+            return GITHUB_RATE_LIMIT, True
+        return GITHUB_AUTH, False          # 403 of permissions: never retried
+    if status == 401:
+        return GITHUB_AUTH, False
+    if status == 404:
+        return GITHUB_NOT_FOUND, False
+    return OTHER, False
+
+
+def _retry_delay(cause, headers, retry, now, rand):
+    """Retry-After, then X-RateLimit-Reset for primary limits, else exponential
+    backoff with jitter."""
+    after = _int_header(headers, "retry-after")
+    if after is not None:
+        return float(after)
+    if cause == GITHUB_RATE_LIMIT:
+        reset = _int_header(headers, "x-ratelimit-reset")
+        if reset is not None:
+            return max(0.0, reset - now) + 1.0
+    base = float(2 ** (retry + 1))          # 2, 4, 8, 16 s
+    return base + base * 0.25 * rand()
+
+
 def github_issue_api(path: str):
-    """Read GitHub state with the trusted job token, never an input-provided token."""
+    """Read GitHub state with the trusted job token, never an input-provided token.
+
+    GET only. Retries 5xx, 429, rate-limit 403, subprocess timeouts and gh
+    network errors within fixed bounds; never 404, 401, permission 403 or an
+    invalid body. Every failure is a typed RequestStateError (fail-closed).
+    """
     import os
     import subprocess
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo or not re.fullmatch(r"[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+", repo):
-        unresolved()
-    result = subprocess.run(
-        ["gh", "api", "repos/" + repo + "/" + path],
-        env={**os.environ, "GH_TOKEN": token},
-        capture_output=True, text=True, timeout=30, check=True)
-    response = json.loads(result.stdout)
-    if not isinstance(response, (dict, list)):
-        unresolved()
-    return response
+        unresolved(GITHUB_AUTH)
+    run, sleep, clock, rand = _io_defaults()
+    waited = 0.0
+    retry = 0
+    while True:
+        started = clock()
+        headers = {}
+        try:
+            result = run(
+                ["gh", "api", "--include", "repos/" + repo + "/" + path],
+                env={**os.environ, "GH_TOKEN": token},
+                capture_output=True, text=True, timeout=GITHUB_READ_TIMEOUT_SECONDS,
+                check=False)
+        except subprocess.TimeoutExpired:
+            cause, retryable = GITHUB_TIMEOUT, True
+        except OSError:
+            cause, retryable = OTHER, False
+        else:
+            parsed = _parse_included(result.stdout)
+            if parsed is None:
+                stderr = result.stderr or ""
+                if result.returncode and _NETWORK_ERRORS.search(stderr):
+                    cause = GITHUB_TIMEOUT if re.search(r"(?i)time(d)? ?out", stderr) else OTHER
+                    retryable = True
+                else:
+                    cause, retryable = (INVALID_RESPONSE if not result.returncode else OTHER), False
+            else:
+                status, headers, body = parsed
+                remaining = _int_header(headers, "x-ratelimit-remaining")
+                if remaining is not None:
+                    _GitHubIO.ratelimit_remaining = remaining
+                if 200 <= status <= 299 and result.returncode == 0:
+                    try:
+                        response = json.loads(body)
+                    except ValueError:
+                        unresolved(INVALID_RESPONSE)
+                    if not isinstance(response, (dict, list)):
+                        unresolved(INVALID_RESPONSE)
+                    return response
+                cause, retryable = _classify(status, headers, body)
+        lost = max(0.0, clock() - started)
+        _GitHubIO.budget_used += lost
+        if not retryable or retry >= GITHUB_READ_MAX_RETRIES:
+            unresolved(cause)
+        delay = _retry_delay(cause, headers, retry, clock(), rand)
+        if (waited + delay > GITHUB_READ_CALL_WAIT_SECONDS
+                or _GitHubIO.budget_used + delay > GITHUB_READ_CHECK_BUDGET_SECONDS):
+            unresolved(cause)               # bound reached: fail-closed, no sleep
+        sleep(delay)
+        waited += delay
+        _GitHubIO.budget_used += delay
+        retry += 1
 
 
 def require_task_open(task: str, *, root: Path = ROOT, api=None) -> str:
@@ -798,9 +1002,11 @@ def main():
     try:
         require_open(args.request, github_issue_api)
     except RequestStateError as exc:
-        print(str(exc))
+        print(describe(exc))
+        print(ratelimit_line(), file=_project_sys.stderr)
         raise SystemExit(1) from exc
     print("REQUEST_OPEN")
+    print(ratelimit_line(), file=_project_sys.stderr)
 
 
 if __name__ == "__main__":

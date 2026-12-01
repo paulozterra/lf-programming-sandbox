@@ -168,7 +168,8 @@ def publish(run, api, repo: str, root: Path, task: str, sha: str,
     try:
         state = request_state("req-" + str(number), api, root=root)
     except RequestStateError as exc:
-        raise FeedbackBlocked("REQUEST_STATE_UNRESOLVED") from exc
+        # M3.2: typed cause, fixed codes only.
+        raise FeedbackBlocked("REQUEST_STATE_UNRESOLVED:" + exc.cause) from exc
     if state != OPEN:
         return inactive_reason(state)
     issue = api(f"issues/{number}")
@@ -202,7 +203,8 @@ def publish(run, api, repo: str, root: Path, task: str, sha: str,
     try:
         state = request_state("req-" + str(number), api, root=root)
     except RequestStateError as exc:
-        raise FeedbackBlocked("REQUEST_STATE_UNRESOLVED") from exc
+        # M3.2: typed cause, fixed codes only.
+        raise FeedbackBlocked("REQUEST_STATE_UNRESOLVED:" + exc.cause) from exc
     if state != OPEN:
         return inactive_reason(state)
     run("gh", "issue", "comment", str(number), "--repo", repo, "--body", body)
@@ -334,6 +336,16 @@ def _api(repo: str, route: str) -> dict:
     return value
 
 
+def _lifecycle_api(route: str) -> dict:
+    """M3.1: GitHub reads (D22 state and issue) through the shared resilient
+    reader; same trusted token/repository, same dict-only contract as _api."""
+    from pilot.orchestrator.request_lifecycle import github_issue_api
+    value = github_issue_api(route)
+    if not isinstance(value, dict):
+        deny("API_2")
+    return value
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--control", type=Path, required=True)
@@ -359,9 +371,13 @@ def main() -> None:
     feedback = read_public(args.feedback, args.attempt)
     status = "PASS" if args.outcome == "success" else "BLOCKED_OR_FAILED"
     replay = os.environ.get("NATIVE_ROUTE_RETRY") == "true"
-    print(publish(_subprocess, lambda path: _api(REPO, path), REPO,
-                  args.control, args.task, args.sha, args.attempt, feedback, status,
-                  route_replay_run_id=(args.run_id if replay else None)))
+    try:
+        print(publish(_subprocess, _lifecycle_api, REPO,
+                      args.control, args.task, args.sha, args.attempt, feedback, status,
+                      route_replay_run_id=(args.run_id if replay else None)))
+    finally:
+        from pilot.orchestrator.request_lifecycle import ratelimit_line
+        print(ratelimit_line(), file=__import__("sys").stderr)  # M3.3 diagnostic only
 
 
 if __name__ == "__main__":
