@@ -292,6 +292,20 @@ def run_oracle_v2(raw: bytes, workdir: Path, python: str, *, timeout=None):
     return result, elapsed
 
 
+def _reset_case_database() -> None:
+    """CHG-0742: parity with the Worker (native_run resets the disposable
+    database before the proposal) and with the S1 control (run_reference
+    resets it before each run): every exam case starts on a clean database,
+    so a mutant never inherits the rows left by the reference or by the
+    preflight. A failed reset is not an exam result: it blocks publication
+    with its own code. Without DB_* (offline tasks) the reset is a no-op."""
+    from pilot.worker_v08 import worker_db_env
+    try:
+        worker_db_env.reset_disposable_database()
+    except Exception:
+        raise ExamBlocked("EXAM_DB_RESET_FAILED") from None
+
+
 def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
                 python: str, signal: dict) -> dict:
     """Reference: PASS. Each mutant: FAIL + EXIT_NONZERO + a reserved code
@@ -307,6 +321,7 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
             candidate = clean_copy(worktree, Path(tmp) / "candidate")
             overlay(candidate, files, candidate)
             case = worker_order_copy(candidate, Path(tmp) / "commands")
+            _reset_case_database()
             results[label], seconds[label] = run_oracle_v2(raw, case, python)
     if results["reference"].status != "PASS":
         raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS")
@@ -324,6 +339,7 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
             candidate = clean_copy(worktree, Path(tmp) / "candidate")
             overlay(candidate, reference, candidate)
             case = worker_order_copy(candidate, Path(tmp) / "commands")
+            _reset_case_database()
             timed, _ = run_oracle_v2(raw, case, python, timeout=max(0.01, probe))
         if timed.reason == "TIMEOUT":
             break
@@ -432,6 +448,7 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
     if not isinstance(commands, list):
         raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
     commands = commands + standards_commands(folder, bound_task, commands)
+    _reset_case_database()   # CHG-0742: the Worker runs the visible commands on a clean DB
     # CHG-0741: as in run_oracle_v2, the publisher is the subreaper of what the
     # visible commands start, so nothing outlives the preflight (a command that
     # fails before backend-stop-openapi must not leave the JVM alive).

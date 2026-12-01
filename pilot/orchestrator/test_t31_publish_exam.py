@@ -330,3 +330,42 @@ def test_preflight_start_failure_blocks(tmp_path, monkeypatch):
         {"name": "visible-missing", "argv": ["/nonexistent/lf-tool"], "timeout_seconds": 5}])
     with pytest.raises(pe.ExamBlocked, match="EXAM_REFERENCE_FAILS_VISIBLE:visible-missing$"):
         pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+
+
+def test_chg0742_visible_preflight_starts_on_a_clean_database(tmp_path, monkeypatch):
+    """The Worker runs the visible commands on a freshly reset database; the
+    preflight resets once before them, and a failed reset blocks with its own
+    code before any command runs."""
+    import subprocess as _sp
+    from pilot.worker_v08 import worker_db_env
+    work = tmp_path / "work"
+    work.mkdir()
+    _sp.run(["git", "init", "-q"], cwd=work, check=True)
+    (work / "base.txt").write_text("base")
+    _sp.run(["git", "add", "."], cwd=work, check=True)
+    ref = tmp_path / "ref"
+    (ref / "src").mkdir(parents=True)
+    (ref / "src/ok.txt").write_text("ok")
+    folder = tmp_path / "runs/req-1/templates"
+    folder.mkdir(parents=True)
+    log = tmp_path / "order.log"
+    check = (f"import pathlib; p = pathlib.Path({str(log)!r}); "
+             "p.write_text(p.read_text() + 'command\\n' if p.exists() else 'command\\n')")
+    folder.joinpath("t1.task.json").write_text(json.dumps({"task_spec": {"acceptance_commands": [
+        {"name": "visible-ok", "argv": ["lf-python", "-c", check], "timeout_seconds": 30}]}}))
+    monkeypatch.setattr(pe, "storage_path", lambda key, root: tmp_path / "runs")
+
+    def reset():
+        log.write_text((log.read_text() if log.exists() else "") + "reset\n")
+    monkeypatch.setattr(worker_db_env, "reset_disposable_database", reset)
+    pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert log.read_text().split() == ["reset", "command"]
+
+    log.unlink()
+
+    def broken():
+        raise ValueError("WORKER_DB_RESET_FAILED")
+    monkeypatch.setattr(worker_db_env, "reset_disposable_database", broken)
+    with pytest.raises(pe.ExamBlocked, match="^EXAM_DB_RESET_FAILED$"):
+        pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert not log.exists()

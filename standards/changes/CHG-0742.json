@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0742",
+  "title": "publish_exam: base desechable limpia antes de cada caso del examen (paridad con el Worker)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Arreglo urgente pedido por el owner 01/12/2026 (claude/prompt-constructor-fix-reset-bd-publish-exam-20261201.md): el examen de V2 (#1009, req1005backend1) se bloqueó con EXAM_MUTANTS_NOT_FUNCTIONAL; la referencia pasa, pero los 4 mutantes no cuentan como fallos funcionales, y ejecutados a mano cada uno falla por una exigencia de una regla del lote."
+  },
+  "reason": "El Worker siempre evalúa sobre una base limpia: native_run reinicia la base desechable antes de la propuesta y el control S1 (native_exam_control.run_reference) la reinicia antes de cada ejecución. El publicador (publish_exam.py) nunca la reiniciaba: visible_preflight ejecuta mvn package (sus pruebas escriben en la base) y arranca el backend, y luego exercise_v2 (S2, CHG-0729) ejecuta el examen sobre la referencia, cada mutante y la sonda de timeout, todos sobre la misma base. Los mutantes heredaban el estado que dejaba la referencia (cuentas, intentos, sesiones), fallaban por otra razón (código env:, excepción) y functional_failure no los aceptaba. Antes de S2 no se notaba porque exercise aceptaba cualquier fallo del mutante; S2 exige un fallo funcional (B5), pero no trasladó la paridad de base limpia con el Worker. Ahora _reset_case_database() llama a worker_db_env.reset_disposable_database() (el mismo reinicio del Worker y de S1, solo la base del job, sin cambios) antes de cada run_oracle_v2 de exercise_v2 (referencia, cada mutante y cada intento de la sonda) y una vez antes de los comandos visibles de visible_preflight. Si el reinicio falla, la publicación se bloquea con EXAM_DB_RESET_FAILED, distinto de un fallo del examen, y no se ejecuta ningún caso. Sin DB_* (tareas offline) el reinicio no hace nada, como en el Worker. No cambian functional_failure, el criterio de mutantes, la limpieza de procesos, la sonda ni el vendor. Regresiones: un examen sintético que depende del estado (cada caso deja una fila y una fila previa da un código env:) hace que el mutante salga no funcional sin el reinicio y funcional con él; un espía muestra un reinicio por caso y en orden (referencia, cada mutante, cada intento de la sonda) y uno antes de los comandos visibles; un fallo del reinicio da EXAM_DB_RESET_FAILED sin ejecutar ningún caso, también en el preflight. Sin cambios en el vendor, el Worker, S2 (salvo esta paridad), Supabase ni V2.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_s2_exam_convention.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0742.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
