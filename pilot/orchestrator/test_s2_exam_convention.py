@@ -59,6 +59,8 @@ def no_real_gh(tmp_path, monkeypatch):
     gh.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
     monkeypatch.setattr(pe, "command_env", lambda: dict(os.environ))
+    # Deterministic: the interpreter by absolute path, never a host lf-python.
+    monkeypatch.setattr(pe, "VENDOR_PATH", str(bin_dir))
     yield
     assert not marker.exists(), "a test shelled out to gh"
 
@@ -68,9 +70,9 @@ def _signal():
                            delivered_standards=lambda: set(), public_path=lambda p: False)
 
 
-def _raw(script=EXAM, timeout=30):
-    return pe.build_oracle(v2.wrap(script), name="holdout", family="backend", version="v1",
-                           timeout=timeout, max_output=8000)
+def _raw(script=EXAM, timeout=30, max_output=8000):
+    return pe.build_oracle(v2.wrap(script, v2.signal_digest(_signal())), name="holdout",
+                           family="backend", version="v1", timeout=timeout, max_output=max_output)
 
 
 def _worktree(tmp_path):
@@ -105,7 +107,8 @@ def test_reference_passes_and_functional_mutants_are_required(tmp_path, monkeypa
     reference = _overlay(tmp_path, "ref", "reference")
     good = _overlay(tmp_path / "m", "wrong-value", "mutant")
     out = pe.exercise_v2(_raw(), work, reference, [good], sys.executable, _signal())
-    assert out["results"] == {"reference": 0, "wrong-value": 65}
+    assert out["results"] == {"reference": ("PASS", "COMMAND_SUCCEEDED", 0),
+                              "wrong-value": ("FAIL", "EXIT_NONZERO", 65)}
     for value, label in (("env-only", "env"), ("crash", "crash"), ("slow", "slow")):
         weak = _overlay(tmp_path / ("w-" + label), label, value)
         raw = _raw(timeout=2) if value == "slow" else _raw()
@@ -124,12 +127,13 @@ def test_cleanup_is_accredited_after_fail_and_after_timeout(tmp_path):
         case.mkdir()
         (case / "src").mkdir()
         (case / "src/value.txt").write_text(value)
-        rc, _ = pe.run_oracle_v2(_raw(), case, sys.executable,
-                                 timeout=2 if value == "slow" else None)
+        result, _ = pe.run_oracle_v2(_raw(), case, sys.executable,
+                                     timeout=2 if value == "slow" else None)
         if value == "mutant":
-            assert rc == 65 and (case / "cleaned").read_text() == "yes"   # finally ran
+            assert (result.status, result.reason, result.returncode) == ("FAIL", "EXIT_NONZERO", 65)
+            assert (case / "cleaned").read_text() == "yes"   # finally ran
         else:
-            assert rc is None   # timeout: whole group killed, nothing survives
+            assert result.reason == "TIMEOUT"   # whole group killed, nothing survives
     orphan = tmp_path / "case-orphan"
     (orphan / "src").mkdir(parents=True)
     (orphan / "src/value.txt").write_text("orphan")
@@ -207,8 +211,9 @@ def _stub_pipeline(tmp_path, monkeypatch, written):
         monkeypatch.setattr(pe, name, lambda *a, **k: None)
     monkeypatch.setattr(pe, "exam_signal", lambda *a: _signal())
     monkeypatch.setattr(pe, "visible_preflight", lambda *a: 60.0)
-    monkeypatch.setattr(pe, "exercise_v2", lambda *a: {"results": {"reference": 0, "m": 65},
-                                                       "reference_seconds": 60.0})
+    monkeypatch.setattr(pe, "exercise_v2", lambda *a: {
+        "results": {"reference": ("PASS", "COMMAND_SUCCEEDED", 0), "m": ("FAIL", "EXIT_NONZERO", 65)},
+        "reference_seconds": 60.0})
     monkeypatch.setattr(pe, "reference_patch", lambda *a: "--- a/x\n+++ b/x\n")
     (tmp_path / "pilot/holdouts").mkdir(parents=True)
 

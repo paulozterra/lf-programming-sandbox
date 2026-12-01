@@ -157,6 +157,12 @@ def execute_recorded(control: Path, source: Path, proposal_checkout: Path,
                        run_id, route_retry=route_retry, proposal_sha=proposal_sha,
                        stage=stage)
     except Exception:
+        # S2 R1 B1: an error never leaves a reusable private decision.
+        try:
+            from native_s2_signal import discard_hidden_quietly
+            discard_hidden_quietly(private)
+        except Exception:
+            pass
         # B2: the secondary write never replaces the original exception, and a
         # refusal before the attempt is never confused with a later control
         # verdict: after NO_ATTEMPT(EXAMINER_CONTROL) the receipt is left as is
@@ -193,6 +199,9 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     stage = stage if stage is not None else {}
     public = private / "public"
     public.mkdir(parents=True, exist_ok=True)
+    # S2 R1 B1: no previous private decision survives into this run.
+    from native_s2_signal import discard_hidden_quietly, HiddenCapture, prepare, census, finalize
+    s2_clean_start = discard_hidden_quietly(private)
     # This marker is written by trusted runner code before any possibility of
     # spending an attempt. The proof replaces it immediately before acceptance.
     # Either artifact is tied to this Actions run by its immutable job archive.
@@ -324,17 +333,23 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     # oracle of THIS proposal call (worker_oracle's own import; the visible
     # commands use worker.py's import and are not touched). The exam runs once
     # and its original result goes back to the vendor unchanged.
-    from native_s2_signal import HiddenCapture
+    # R1 B1: the private map, the delivered obligations and a process census
+    # are taken here, BEFORE any candidate code runs, and kept in memory.
+    try:
+        s2_state = (prepare(control=control, source=source, private=private, task=task,
+                            expected_sha=expected_sha, raw_task=raw_task, oracle=oracle)
+                    if s2_clean_start else None)
+    except Exception:
+        s2_state = None
     capture = HiddenCapture(worker_oracle_module.run_acceptance_suite)
     with worker_database_environment(), patch.object(
             verified_module, "run_worker", side_effect=collect), patch.object(
             worker_oracle_module, "run_acceptance_suite", side_effect=capture):
         outcome = run_verified_worker(source, spec, client, oracle, work_parent=private)
+    if s2_state is not None:
+        s2_state["after_proposal"] = census()
     if validate_verified_worker_receipt(outcome.receipt, outcome.patch):
         raise ValueError("NATIVE_VERIFIED_RECEIPT_INVALID")
-    if outcome.receipt.get("status") != "PASS":
-        _s2_hidden_signal(control, source, private, task, run_id, attempt, expected_sha,
-                          raw_task, oracle, outcome.receipt, capture.calls)
     visible = seen[0] if seen else None
     if rule_receipts:
         from lf_rule_gate import verified_visible_commands
@@ -362,6 +377,14 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
         _examiner_control(source, spec, oracle, private, public, task, run_id,
                           expected_sha, attempt, visible, submitted,
                           outcome=outcome.receipt, control=control)
+        # R1 B1: decision only after the reference control, from memory,
+        # and only with a clean process census. Errors leave no decision.
+        try:
+            finalize(s2_state, private=private, public=public, task=task, run_id=run_id,
+                     attempt=attempt, expected_sha=expected_sha, receipt=outcome.receipt,
+                     calls=capture.calls)
+        except Exception:
+            discard_hidden_quietly(private)
         return False
     if not outcome.patch:
         raise ValueError("NATIVE_EMPTY_PASS_PATCH")
@@ -371,27 +394,6 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     with (public / "worker.patch").open("xb") as target:
         target.write(outcome.patch.encode("utf-8"))
     return True
-
-
-def _s2_hidden_signal(control, source, private, task, run_id, attempt, expected_sha,
-                      raw_task, oracle, receipt, calls) -> None:
-    """S2.A: private decision (one public obligation or NO_DETERMINADA).
-    Best effort and side-effect free for the route: any error leaves no file,
-    which the S2 projection reads as NO_DETERMINADA."""
-    try:
-        from native_exam_control import load_reference_signal
-        from native_s2_signal import functional_obligation, delivered_checker, write_hidden
-        hidden = receipt.get("hidden_oracle") if isinstance(receipt.get("hidden_oracle"), dict) else {}
-        signal = load_reference_signal(private, task, expected_sha)
-        obligation = functional_obligation(
-            hidden_status=hidden.get("status"),
-            oracle_command_count=len(oracle.commands), calls=calls, signal=signal,
-            bound=(signal is not None and oracle.manifest_sha256 == expected_sha),
-            delivered=delivered_checker(control, source, task, raw_task))
-        write_hidden(private, task=task, run_id=run_id, attempt=attempt,
-                     holdout_sha256=expected_sha, obligation=obligation)
-    except Exception:
-        pass
 
 
 def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,

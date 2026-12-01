@@ -1103,23 +1103,28 @@ def reconcile_exam_duplicates(matches: list, request: str, key: str) -> dict:
     exam_notice(request, key, "EXAM_REQUEST_DUPLICATE_OPEN", original["number"])
     return original
 
-def s2_exam_issue(request: str, task: str) -> int | None:
-    """S2: the lot's exam-request, resolved with the same identity rules as
-    the exam-request lifecycle (never by title alone)."""
-    matches = exam_request_matches(listed_exam_requests(), task, request)
+def s2_exam_issue(request: str, item: dict) -> int | None:
+    """S2 (R1 M4): the exam-request of the EXACT template version of the lot,
+    resolved with the exam-request lifecycle rules (key, identity), never by
+    title alone."""
+    binding = item.get("binding") if isinstance(item, dict) else None
+    if not isinstance(binding, dict) or binding.get("task_name") != item.get("task"):
+        return None
+    key = exam_key(request, binding)
+    matches = exam_request_matches(listed_exam_requests(), item["task"], request, key)
     status, row = choose_exam_issue(matches, registered=True)
     if status in ("EXAM_ALREADY_REGISTERED", "EXAMEN_PENDIENTE") and row:
         return row["number"]
     return None
 
 
-def s2_lot_verdicts(request: str, items: list[tuple[str, str]]) -> list[dict]:
+def s2_lot_verdicts(request: str, items: list[dict]) -> list[dict]:
     """S2: terminal lot summary (verdicts only) on the exam-request, while the
     request is still OPEN (no D22 exception). Only S2-convention exams; a
     failure here never changes the chain outcome."""
     try:
         return _s2_publish_lot(run, lifecycle_api, REPO, ROOT, request, items,
-                               lambda task: s2_exam_issue(request, task))
+                               lambda item: s2_exam_issue(request, item))
     except Exception as exc:  # isolated: never blocks CP3.6
         return [{"request": request, "status": "S2_LOT_VERDICT_BLOCKED",
                  "reason_code": str(exc).split("\n", 1)[0][:120]
@@ -2397,26 +2402,71 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
     return outcomes or [{"status": "NO_RELEASE_OR_BLOCK"}]
 
 
-def _s2_integrated(completed) -> list[tuple[str, str]]:
-    """(task, INTEGRADO-<merge sha>) of attested lots; anything else is skipped."""
+def _s2_pass_run(history, merge_sha: str) -> int | None:
+    """Worker run that produced an integrated lot (its integration branch)."""
+    from chain_contract import PR_HEAD
+    for sha, pr, _changed in history or []:
+        if sha == merge_sha and isinstance(pr, dict):
+            match = PR_HEAD.fullmatch(str((pr.get("head") or {}).get("ref", "")))
+            if match:
+                return int(match.group(2))
+    return None
+
+
+def _s2_integrated(completed, bindings: dict, history=None) -> list[dict]:
+    """INTEGRADO items, attributed to the task that actually integrated."""
     items = []
-    for row in (completed.values() if isinstance(completed, dict) else []):
-        if (isinstance(row, dict) and isinstance(row.get("task_name"), str)
+    for lot_id, row in (completed.items() if isinstance(completed, dict) else []):
+        if not (isinstance(row, dict) and isinstance(row.get("task_name"), str)
                 and isinstance(row.get("merge_sha"), str)):
-            items.append((row["task_name"], "INTEGRADO-" + row["merge_sha"]))
+            continue
+        binding = bindings.get(lot_id) if isinstance(bindings, dict) else None
+        run_id = _s2_pass_run(history, row["merge_sha"])
+        items.append({"task": row["task_name"], "outcome": "INTEGRADO",
+                      "evidence": row["merge_sha"],
+                      "expected_run_ids": [run_id] if run_id else [],
+                      "binding": dict(binding, task_name=row["task_name"])
+                      if isinstance(binding, dict) else None})
     return items
 
 
-def _s2_exhausted(lot_ids, bindings: dict, recoveries: dict) -> list[tuple[str, str]]:
+def _s2_blocked(lot_ids, bindings: dict, recoveries: dict, failures: dict,
+                successor_failures: dict, reason_code, format_tasks=()) -> list[dict]:
+    """R1 B6: AGOTADO only for a task whose own verified ledger is exhausted
+    (original: TRIES failures; successor: its single spent attempt). FORMATO
+    only for the task that hit the format limit. A successor never inherits
+    its predecessor's outcome."""
     items = []
     for lot_id in lot_ids if isinstance(lot_ids, list) else []:
         binding = bindings.get(lot_id) if isinstance(lot_id, str) else None
-        if isinstance(binding, dict) and isinstance(binding.get("task_name"), str):
-            items.append((binding["task_name"], "AGOTADO"))
-        row = recoveries.get(lot_id) if isinstance(lot_id, str) else None
-        if isinstance(row, dict) and isinstance(row.get("successor_task"), str):
-            items.append((row["successor_task"], "AGOTADO"))
+        if not isinstance(binding, dict) or not isinstance(binding.get("task_name"), str):
+            continue
+        row = recoveries.get(lot_id) if isinstance(recoveries, dict) else None
+        successor = row.get("successor_task") if isinstance(row, dict) else None
+        own = (failures or {}).get(lot_id)
+        spent = (successor_failures or {}).get(lot_id)
+        if reason_code == BLOCK_CODE:
+            if isinstance(own, list) and len(own) >= TRIES:
+                items.append({"task": binding["task_name"], "outcome": "AGOTADO",
+                              "evidence": "AGOTADO", "expected_run_ids": sorted(own),
+                              "binding": binding})
+            if isinstance(successor, str) and isinstance(spent, list) and spent:
+                items.append({"task": successor, "outcome": "AGOTADO", "evidence": "AGOTADO",
+                              "expected_run_ids": sorted(spent),
+                              "binding": dict(binding, task_name=successor)})
+        elif reason_code == FORMAT_BLOCK_CODE:
+            for task in (binding["task_name"], successor):
+                if isinstance(task, str) and task in format_tasks:
+                    ledger = own if task == binding["task_name"] else spent
+                    items.append({"task": task, "outcome": "FORMATO", "evidence": "FORMATO",
+                                  "expected_run_ids": sorted(ledger) if isinstance(ledger, list) else [],
+                                  "binding": dict(binding, task_name=task)})
     return items
+
+
+def _s2_has_convention(request: str, tasks) -> bool:
+    from pilot.worker_v08.native_s2_signal import exam_convention_v2
+    return any(exam_convention_v2(ROOT, request, t) for t in tasks if isinstance(t, str))
 
 
 def retire_recovery_block(request, row):
@@ -2460,7 +2510,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     for lot_id, row in recoveries.items():
         if lot_id in completed and completed[lot_id]["task_name"] != row["successor_task"]:
             deny("LOT_RECOVERY_COMPLETION_UNAUTHORIZED")
-    outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed)))
+    outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed, bindings, history)))
     if manual_sha is not None and not any(
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes
@@ -2471,8 +2521,20 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     if state.get("stage") == "CHAIN_COMPLETE_CANDIDATE":
         deny("CHAIN_COMPLETION_HISTORY_REGRESSED")
     if state.get("stage") == "BLOCKED":
-        outcomes.extend(s2_lot_verdicts(request, _s2_exhausted(
-            state.get("blocked_lot_ids"), bindings, recoveries)))
+        # S2 B6: a summary that failed at block time is retried here, with the
+        # real ledger, only when a blocked lot has an S2-convention exam
+        # (legacy plans make no extra reads). Lots with a recovery are only
+        # summarized at block time (format attribution needs that sweep).
+        blocked = [lot for lot in state.get("blocked_lot_ids") or []
+                   if lot in bindings and lot not in recoveries]
+        if blocked and state.get("reason_code") == BLOCK_CODE and _s2_has_convention(
+                request, [bindings[lot]["task_name"] for lot in blocked]):
+            try:
+                ledger = failed_lots({lot: bindings[lot] for lot in blocked})
+            except Exception:
+                ledger = {}
+            outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
+                blocked, bindings, {}, ledger, {}, BLOCK_CODE)))
         outcomes.append({"request": request, "status": "ALREADY_BLOCKED"})
         return outcomes
     format_lots = sorted(lot for lot, binding in bindings.items()
@@ -2482,7 +2544,9 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         result = {"stage":"BLOCKED", "reason_code":FORMAT_BLOCK_CODE,
                   "blocked_lot_ids":format_lots, "ready_lot_ids":[],
                   "production_authority":False,"handoff_allowed":False}
-        outcomes.extend(s2_lot_verdicts(request, _s2_exhausted(format_lots, bindings, recoveries)))
+        outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
+            format_lots, bindings, recoveries, {}, {}, FORMAT_BLOCK_CODE,
+            format_tasks=set(format_exhausted))))
         return outcomes + [{"request":request, **block_request(request,state,result,head)}]
     # Only the Train-merged native registration can complete its exam
     # issue. A ciphertext already on main permits draft preparation first.
@@ -2498,10 +2562,12 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         outcomes.extend(request_all_lot_exams(request, lots, bindings))
     failures = failed_lots(bindings)
     scheduling_failures = dict(failures) if recoveries else failures
+    successor_ledger = {}
     for lot_id, row in recoveries.items():
         if lot_id in completed:
             continue
         successor_failures = failed_lots({lot_id: {"task_name": row["successor_task"]}}, strict=True)
+        successor_ledger[lot_id] = successor_failures.get(lot_id)
         if schedule_recovery(row, failures.get(lot_id), successor_failures.get(lot_id)):
             # Original failures remain authoritative; only scheduling is projected.
             scheduling_failures.pop(lot_id)
@@ -2509,8 +2575,9 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                 retire_recovery_block(request, row)
     result = progress(lots, completed, scheduling_failures, bindings)
     if result["stage"] == "BLOCKED":
-        outcomes.extend(s2_lot_verdicts(request, _s2_exhausted(
-            result.get("blocked_lot_ids"), bindings, recoveries)))
+        outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
+            result.get("blocked_lot_ids"), bindings, recoveries, failures,
+            successor_ledger, result.get("reason_code"))))
         outcomes.append({"request": request, **block_request(request, state, result, head)})
         return outcomes
     if kind != "TRAIN":

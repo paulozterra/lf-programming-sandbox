@@ -106,7 +106,7 @@ if pathlib.Path("mode").read_text().strip() != "pass":
 
 
 def _oracle(tmp_path, *, timeout=20, max_output=8000, legacy=False):
-    script = LEGACY_EXAM if legacy else v2.wrap(EXAM)
+    script = LEGACY_EXAM if legacy else v2.wrap(EXAM, v2.signal_digest(_signal()))
     raw = pe.build_oracle(script, name="holdout", family="backend", version="v1",
                           timeout=timeout, max_output=max_output)
     # The Worker image provides lf-python; here the same interpreter by path.
@@ -327,7 +327,7 @@ def test_altered_or_unbound_signal_map_is_rejected(tmp_path):
     ("quit()", "EXAM_V2_LINT_EXIT"),
     ("raise SystemExit(65)", "EXAM_V2_LINT_EXIT"),
     ("from sys import exit as leave\nleave(64)", "EXAM_V2_LINT_EXIT"),
-    ("import sys\ngetattr(sys, 'exit')(64)", "EXAM_V2_LINT_EXIT"),
+    ("import sys\ngetattr(sys, 'exit')(64)", "EXAM_V2_LINT_(EXIT|DYNAMIC_CODE)"),
     ("import subprocess, sys\nsys.exit(subprocess.call(['x']))", "EXAM_V2_LINT_EXIT"),
     ("import os\nos.execv('/bin/sh', ['sh', '-c', 'exit 64'])", "EXAM_V2_LINT_EXIT"),
     ("def fail(code):\n    pass", "EXAM_V2_LINT_FAIL_REDEFINED"),
@@ -367,7 +367,8 @@ def test_lint_accepts_the_v2_exam_and_publish_main_blocks_before_build(tmp_path,
 # --- S2.A integrated through native_run.execute --------------------------------
 
 def _execute(tmp_path, monkeypatch, *, mode, reference, control_status="PASS",
-             legacy_runner=False, seen=None, legacy_oracle=False):
+             legacy_runner=False, seen=None, legacy_oracle=False, during=None,
+             recorded=False, fail_proposal=False):
     """Run the real native_run.execute up to the examiner control with the
     real vendor hidden-oracle runner. Everything else is synthetic."""
     oracle, sha, _ = _oracle(tmp_path, legacy=legacy_oracle)
@@ -410,6 +411,10 @@ def _execute(tmp_path, monkeypatch, *, mode, reference, control_status="PASS",
         # visibles use worker.py's own import: never the capture
         assert vendor_worker.run_acceptance_suite is ORIGINAL_SUITE
         result = run_hidden_oracle(work, oracle_)
+        if during is not None:
+            during(private)   # what the candidate could do while it runs
+        if fail_proposal:
+            raise RuntimeError("route failure after the candidate ran")
         return types.SimpleNamespace(patch="--- a/x\n+++ b/x\n" if result.status == "PASS" else "",
                                      receipt={
             "status": result.status, "reason": result.reason,
@@ -433,7 +438,14 @@ def _execute(tmp_path, monkeypatch, *, mode, reference, control_status="PASS",
             def __call__(self, *a):
                 return self.original(*a)
         monkeypatch.setattr(s2, "HiddenCapture", Transparent)
-        monkeypatch.setattr(native_run, "_s2_hidden_signal", lambda *a, **k: None)
+        monkeypatch.setattr(s2, "prepare", lambda **k: None)
+        monkeypatch.setattr(s2, "finalize", lambda *a, **k: None)
+    if recorded:
+        try:
+            native_run.execute_recorded(tmp_path, source, tmp_path, private, TASK, ATTEMPT, RUN)
+        except RuntimeError:
+            pass
+        return None, private, calls, sha
     passed = native_run.execute(tmp_path, source, tmp_path, private, TASK, ATTEMPT, RUN)
     return passed, private, calls, sha
 
@@ -460,8 +472,15 @@ def test_execute_writes_the_private_obligation_and_projection_publishes_it(
     case = private.parent
     assert (case / "work-rule" / "runs.log").read_text().count("run") == 1
     assert (case / "work-pass" / "runs.log").read_text().count("run") == 1 and seen == ["PASS"]
+    assert hidden["integrity"] == "CLEAN"
     public = private / "public"
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    # Owner policy pending (R1 B1): the default never publishes the obligation.
+    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40,
+                       delivered=lambda o: o in DELIVERED)
+    assert value["obligation"] == s2.NO_DETERMINADA
+    monkeypatch.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "ENABLED")
+    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40,
+                       delivered=lambda o: o in DELIVERED)
     assert value["defect_type"] == "DEFECTO_PROPUESTA" and value["route_phase"] == "OCULTO"
     assert value["obligation"] == "REQ-SBX-R-ONE"
     assert json.loads((public / s2.FILE).read_text()) == value
@@ -473,8 +492,9 @@ def test_execute_writes_the_private_obligation_and_projection_publishes_it(
 def test_proposal_defect_with_control_failure_gives_no_obligation(tmp_path, monkeypatch, lf_python):
     passed, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2,
                                      control_status="FAIL")
+    monkeypatch.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "ENABLED")
     value = s2.project(private / "public", private, task=TASK, run_id=RUN, attempt=ATTEMPT,
-                       proposal_sha=SHA40)
+                       proposal_sha=SHA40, delivered=lambda o: True)
     assert value["defect_type"] == "DEFECTO_EXAMEN" and value["charged"] is False
     assert value["obligation"] == s2.NO_DETERMINADA
 
@@ -566,9 +586,23 @@ def _public_with(tmp_path, *, phase, control_status, control_reason, scope, defe
         control_status=control_status, control_reason=control_reason, control_scope=scope,
         defect_type=defect, charged=charged))
     if hidden is not None:
+        receipt = json.loads((public / c.RECEIPT_FILE).read_text())
         s2.write_hidden(private, task=TASK, run_id=RUN, attempt=ATTEMPT,
-                        holdout_sha256="e" * 64, obligation=hidden)
+                        holdout_sha256="e" * 64, receipt_sha256=receipt["receipt_sha256"],
+                        integrity="CLEAN", obligation=hidden)
     return public, private
+
+
+def _project(public, private):
+    """Projection with the owner policy ENABLED and the public re-validation
+    (the default policy is tested separately: it always withholds)."""
+    previous = s2.FUNCTIONAL_OBLIGATION_POLICY
+    s2.FUNCTIONAL_OBLIGATION_POLICY = "ENABLED"
+    try:
+        return s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT,
+                          proposal_sha=SHA40, delivered=lambda o: o in DELIVERED)
+    finally:
+        s2.FUNCTIONAL_OBLIGATION_POLICY = previous
 
 
 CASES = {
@@ -599,7 +633,7 @@ TEXTS = {
 @pytest.mark.parametrize("defect", sorted(CASES))
 def test_five_verdict_types_from_the_reconciled_receipt(tmp_path, defect):
     public, private = _public_with(tmp_path, **CASES[defect])
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    value = _project(public, private)
     assert s2.validate_projection(value) == []
     assert value["defect_type"] == defect
     assert s2.message(value).startswith(TEXTS[defect])
@@ -613,7 +647,7 @@ def test_gate_wording_names_the_gate_not_the_exam(tmp_path, phase):
     public, private = _public_with(
         tmp_path, phase=phase, control_status="PASS", control_reason="REFERENCE_GATE_PASSED",
         scope="GATES", defect="DEFECTO_PROPUESTA", charged=True)
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    value = _project(public, private)
     assert value["obligation"] is None
     assert s2.message(value) == f"La propuesta no superó el gate {phase}; la referencia del examinador sí."
 
@@ -622,7 +656,7 @@ def test_hidden_timeout_classified_as_proposal_defect_gives_no_signal(tmp_path):
     """O1: documented, unchanged; S2 never turns it into a functional signal."""
     public, private = _public_with(tmp_path, **dict(CASES["DEFECTO_PROPUESTA"],
                                                     hidden=s2.NO_DETERMINADA))
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    value = _project(public, private)
     assert value["obligation"] == s2.NO_DETERMINADA
     assert "examen oculto: `" not in s2.render_verdict(value)
 
@@ -633,7 +667,7 @@ def test_provisional_receipt_is_never_conclusive(tmp_path, reason):
         tmp_path, phase="NINGUNA", control_status="INDETERMINADO", control_reason=reason,
         scope="NONE", defect="INDETERMINADO", charged=reason == "IN_PROGRESS",
         marker_reason=None if reason == "IN_PROGRESS" else "PRE_ATTEMPT")
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    value = _project(public, private)
     assert value["defect_type"] == "INDETERMINADO" and value["obligation"] is None
 
 
@@ -643,7 +677,7 @@ def test_failed_reconciliation_is_never_conclusive_and_receipt_untouched(tmp_pat
         {"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": TASK, "run_id": RUN,
          "attempt": ATTEMPT, "reason": "EXAMINER_CONTROL"}))
     before = (public / c.RECEIPT_FILE).read_bytes()
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    value = _project(public, private)
     assert value["defect_type"] == "INDETERMINADO" and value["control_status"] == "INDETERMINADO"
     assert value["obligation"] is None
     assert (public / c.RECEIPT_FILE).read_bytes() == before   # S1 receipt is read-only here
@@ -653,15 +687,18 @@ def test_settled_reconcile_receipt_is_not_conclusive(tmp_path):
     public, private = _public_with(tmp_path, phase="OCULTO", control_status="INDETERMINADO",
                                    control_reason="RECONCILE_CHARGE_CONFLICT", scope="WORKER",
                                    defect="INDETERMINADO", charged=True)
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+    value = _project(public, private)
     assert value["defect_type"] == "INDETERMINADO" and value["obligation"] is None
 
 
 def test_private_decision_for_another_run_is_ignored(tmp_path):
     public, private = _public_with(tmp_path, **CASES["DEFECTO_PROPUESTA"])
+    receipt = json.loads((public / c.RECEIPT_FILE).read_text())
     s2.write_hidden(private, task=TASK, run_id=RUN + 1, attempt=ATTEMPT,
-                    holdout_sha256="e" * 64, obligation="REQ-SBX-R-ONE")
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40)
+                    holdout_sha256="e" * 64, receipt_sha256=receipt["receipt_sha256"],
+                    integrity="CLEAN", obligation="REQ-SBX-R-ONE")
+    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40,
+                       delivered=lambda o: True)
     assert value["obligation"] == s2.NO_DETERMINADA
 
 
@@ -681,14 +718,17 @@ def test_projection_schema_is_closed():
 
 
 class FakeGitHub:
-    """In-memory issues API for run(gh ...) and api(route)."""
+    """In-memory issues/actions API for run(gh ...) and api(route)."""
 
-    def __init__(self, *, state="open", comments=None, artifacts=None, runs=None):
+    def __init__(self, *, state="open", comments=None, artifacts=None, runs=None,
+                 receipts=None, producer_ok=True):
         self.state = state
         self.comments = {n: list(rows) for n, rows in (comments or {}).items()}
-        self.posts, self.deletes, self.downloads = [], [], []
+        self.posts, self.deletes, self.downloads, self.patches = [], [], [], []
         self.artifacts = artifacts or {}
+        self.receipts = receipts or {}
         self.runs = runs or []
+        self.producer_ok = producer_ok
         self.next_id = 1000
         self.race = 0
 
@@ -712,11 +752,24 @@ class FakeGitHub:
             for rows in self.comments.values():
                 rows[:] = [r for r in rows if r["id"] != ident]
             return ""
+        if args[:4] == ("gh", "api", "-X", "PATCH"):
+            ident = int(args[4].rsplit("/", 1)[1])
+            body = args[args.index("-f") + 1][len("body="):]
+            self.patches.append(ident)
+            for rows in self.comments.values():
+                for r in rows:
+                    if r["id"] == ident:
+                        r["body"] = body
+            return ""
         if args[:3] == ("gh", "run", "download"):
             run_id = int(args[3])
+            name = args[args.index("--name") + 1]
             target = Path(args[args.index("--dir") + 1])
-            self.downloads.append(run_id)
-            (target / s2.FILE).write_text(json.dumps(self.artifacts[run_id]))
+            self.downloads.append((run_id, name))
+            if name == s2.ARTIFACT:
+                (target / s2.FILE).write_text(json.dumps(self.artifacts[run_id]))
+            else:
+                (target / c.RECEIPT_FILE).write_text(json.dumps(self.receipts[run_id]))
             return ""
         raise AssertionError(args)
 
@@ -727,7 +780,13 @@ class FakeGitHub:
             run_id = int(route.split("/")[2])
             rows = ([{"name": s2.ARTIFACT, "expired": False, "workflow_run": {"id": run_id}}]
                     if run_id in self.artifacts else [])
+            rows += ([{"name": s2.RECEIPT_ARTIFACT, "expired": False, "workflow_run": {"id": run_id}}]
+                     if run_id in self.receipts else [])
             return {"artifacts": rows, "total_count": len(rows)}
+        if route.startswith("actions/runs/") and route.endswith("/jobs?per_page=100"):
+            conclusion = "success" if self.producer_ok else "failure"
+            return {"total_count": 1, "jobs": [{"name": "native", "steps": [
+                {"name": name, "conclusion": conclusion} for name in s2.PRODUCER_STEPS]}]}
         if route == "actions/workflows/worker-native.yml/runs?per_page=100":
             return {"workflow_runs": self.runs, "total_count": len(self.runs)}
         raise AssertionError(route)
@@ -742,12 +801,25 @@ def gh_world(monkeypatch):
     return state
 
 
+def _receipt_for(value):
+    """A real S1 receipt that the projection restates (M2)."""
+    return c.build_receipt(
+        task=value["task"], run_id=value["run_id"], attempt=value["attempt"], submitted=SUBMITTED,
+        holdout_sha256="e" * 64, reference_cipher_sha256=None, route_phase=value["route_phase"],
+        proposal_status="FAIL", control_status=value["control_status"],
+        control_reason={"FAIL": "REFERENCE_FAILED", "PASS": "REFERENCE_PASSED"}.get(
+            value["control_status"], "REFERENCE_MISSING"),
+        control_scope=value["control_scope"], defect_type=value["defect_type"],
+        charged=value["charged"])
+
+
 def _projection(**overrides):
     value = {"schema_version": s2.SCHEMA, "task": TASK, "run_id": RUN, "proposal_sha": SHA40,
              "attempt": ATTEMPT, "charged": False, "defect_type": "DEFECTO_EXAMEN",
              "route_phase": "OCULTO", "control_scope": "WORKER", "control_status": "FAIL",
              "obligation": s2.NO_DETERMINADA, "receipt_sha256": "f" * 64}
     value.update(overrides)
+    value["receipt_sha256"] = _receipt_for(value)["receipt_sha256"]
     return value
 
 
@@ -758,6 +830,7 @@ def test_uncharged_no_attempt_run_is_published_without_attempt_proof(tmp_path, g
     ((number, body),) = gh.posts
     assert number == 9 and "**Intento cobrado:** no" in body
     assert TEXTS["DEFECTO_EXAMEN"] in body
+    assert s2.parse_verdict({"id": 1, "body": body, "user": {"login": s2.TRUSTED}}) == _projection()
 
 
 def test_replay_and_concurrency_leave_exactly_one_trusted_verdict(tmp_path, gh_world):
@@ -767,16 +840,16 @@ def test_replay_and_concurrency_leave_exactly_one_trusted_verdict(tmp_path, gh_w
         "S2_VERDICT_ALREADY_PUBLISHED"
     assert len(gh.posts) == 1
     racing = FakeGitHub()
-    racing.race = 1  # a concurrent writer posted the same marker at the same time
+    racing.race = 1  # a concurrent writer posted the same canonical verdict at the same time
     assert s2.publish_verdict(racing.run, racing.api, s2.REPO, tmp_path, _projection()) == \
         "S2_VERDICT_PUBLISHED_DEDUPED"
-    assert len(s2.trusted_with(racing.comments[9], "LF_S2_VERDICT:")) == 1
+    assert len([cm for cm in racing.comments[9] if s2.parse_verdict(cm)]) == 1
     assert racing.deletes == [max(r["id"] for r in racing.comments[9]) + 1]
 
 
 def test_untrusted_marker_is_ignored_and_readback_is_required(tmp_path, gh_world):
-    key = s2.verdict_marker(TASK, RUN, SHA40, ATTEMPT)
-    gh = FakeGitHub(comments={9: [{"id": 1, "body": key, "user": {"login": "someone"}}]})
+    body = s2.render_verdict(_projection())
+    gh = FakeGitHub(comments={9: [{"id": 1, "body": body, "user": {"login": "someone"}}]})
     assert s2.publish_verdict(gh.run, gh.api, s2.REPO, tmp_path, _projection()) == "S2_VERDICT_PUBLISHED"
 
     class Lost(FakeGitHub):
@@ -797,23 +870,35 @@ def test_d22_closed_or_suspended_request_is_never_written(tmp_path, gh_world):
     assert gh.posts == []
 
 
-def test_cp36_recovers_missing_verdict_from_the_artifact(tmp_path, gh_world):
-    item = {"id": RUN, "event": "workflow_dispatch", "head_branch": "main", "status": "completed",
+def _run_item(run_id=RUN, created="2026-12-02T10:00:00Z", task=TASK):
+    return {"id": run_id, "event": "workflow_dispatch", "head_branch": "main", "status": "completed",
             "conclusion": "failure", "run_attempt": 1, "path": ".github/workflows/worker-native.yml",
-            "repository": {"full_name": s2.REPO}, "created_at": "2026-12-02T10:00:00Z",
-            "display_title": f"lf-native-{TASK}-a2-{SHA40}"}
-    old = dict(item, id=1, created_at="2026-11-30T10:00:00Z")
-    gh = FakeGitHub(artifacts={RUN: _projection()}, runs=[item, old])
+            "repository": {"full_name": s2.REPO}, "created_at": created,
+            "display_title": f"lf-native-{task}-a2-{SHA40}"}
+
+
+def test_cp36_recovers_missing_verdict_from_the_artifact(tmp_path, gh_world):
+    item, old = _run_item(), _run_item(run_id=1, created="2026-11-30T10:00:00Z")
+    value = _projection()
+    gh = FakeGitHub(artifacts={RUN: value}, receipts={RUN: _receipt_for(value)}, runs=[item, old])
     assert s2.recover_sweep(gh.run, gh.api, s2.REPO, tmp_path) == [
         {"status": "S2_VERDICT_PUBLISHED", "run_id": RUN}]
-    assert gh.downloads == [RUN]   # the pre-S2 run is never inspected
+    assert gh.downloads == [(RUN, s2.ARTIFACT), (RUN, s2.RECEIPT_ARTIFACT)]   # pre-S2 run untouched
     assert s2.recover_sweep(gh.run, gh.api, s2.REPO, tmp_path) == [
         {"status": "S2_VERDICT_ALREADY_PUBLISHED", "run_id": RUN}]
-    assert gh.downloads == [RUN]   # marker found first: no second download
-    forged = FakeGitHub(artifacts={RUN: _projection(task="req9backend3")}, runs=[item])
+    assert len(gh.downloads) == 2   # canonical verdict found first: no second download
+    forged_value = _projection(task="req9backend3")
+    forged = FakeGitHub(artifacts={RUN: forged_value}, receipts={RUN: _receipt_for(forged_value)},
+                        runs=[item])
     assert s2.recover_sweep(forged.run, forged.api, s2.REPO, tmp_path) == [
         {"status": "S2_NO_PUBLICO:ARTIFACT_IDENTITY", "run_id": RUN}]
     assert forged.posts == []
+
+
+def _lot_item(outcome="AGOTADO", expected=(RUN, RUN + 1), evidence=None):
+    return {"task": TASK, "outcome": outcome,
+            "evidence": evidence or outcome, "expected_run_ids": list(expected),
+            "binding": {"task_name": TASK}}
 
 
 def test_terminal_lot_summary_on_the_exam_request(tmp_path, gh_world, monkeypatch):
@@ -827,26 +912,26 @@ def test_terminal_lot_summary_on_the_exam_request(tmp_path, gh_world, monkeypatc
     gh = FakeGitHub(comments={9: [{"id": 1, "body": verdict, "user": {"login": s2.TRUSTED}},
                                   {"id": 2, "body": leaked, "user": {"login": s2.TRUSTED}}]})
     out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9",
-                                  [(TASK, "AGOTADO")], lambda task: 77)
-    assert out == [{"request": "req-9", "task": TASK, "exam_issue": 77,
+                                  [_lot_item()], lambda item: 77)
+    assert out == [{"request": "req-9", "task": TASK, "exam_issue": 77, "completeness": "COMPLETO",
                     "status": "S2_LOT_VERDICT_PUBLISHED"}]
     ((number, body),) = gh.posts
     assert number == 77 and body.startswith(f"<!-- LF_S2_LOT_VERDICT:{TASK}:AGOTADO -->")
     assert "DEFECTO_EXAMEN" in body and "DEFECTO_PROPUESTA" in body
     assert "REQ-SBX-R-ONE" not in body   # verdicts only, never obligations
     again = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9",
-                                    [(TASK, "AGOTADO")], lambda task: 77)
+                                    [_lot_item()], lambda item: 77)
     assert again[0]["status"] == "S2_LOT_VERDICT_ALREADY_PUBLISHED" and len(gh.posts) == 1
     # Legacy exams (no S2 convention) never trigger any read or write.
     legacy = FakeGitHub()
     assert s2.publish_lot_verdicts(legacy.run, legacy.api, s2.REPO, tmp_path, "req-9",
-                                   [("req9backend7", "AGOTADO")], lambda task: 77) == []
+                                   [dict(_lot_item(), task="req9backend7")], lambda item: 77) == []
     # D22: nothing once the request is no longer open.
     import pilot.orchestrator.request_lifecycle as life
     gh_world["value"] = life.CLOSED_FAILED
     closed = FakeGitHub(comments=gh.comments)
     assert s2.publish_lot_verdicts(closed.run, closed.api, s2.REPO, tmp_path, "req-9",
-                                   [(TASK, "INTEGRADO-" + "b" * 40)], lambda task: 77) == [
+                                   [_lot_item("INTEGRADO", evidence="b" * 40)], lambda item: 77) == [
         {"request": "req-9", "status": "S2_LOT_REQUEST_CLOSED"}]
     assert closed.posts == []
 
@@ -854,24 +939,26 @@ def test_terminal_lot_summary_on_the_exam_request(tmp_path, gh_world, monkeypatc
 def test_chain_lots_hook_is_isolated_and_maps_exhausted_lots(monkeypatch):
     import chain_lots as cl
     monkeypatch.setattr(cl, "_s2_publish_lot", lambda *a, **k: (_ for _ in ()).throw(OSError("x")))
-    assert cl.s2_lot_verdicts("req-9", [(TASK, "AGOTADO")]) == [
+    assert cl.s2_lot_verdicts("req-9", [_lot_item()]) == [
         {"request": "req-9", "status": "S2_LOT_VERDICT_BLOCKED", "reason_code": "OSError"}]
     monkeypatch.setattr(cl, "_s2_publish_lot", lambda *a, **k: (_ for _ in ()).throw(
         s2.S2Blocked("S2_NO_PUBLICO:COMMENTS_JSON")))
-    assert cl.s2_lot_verdicts("req-9", [(TASK, "AGOTADO")])[0]["reason_code"] == \
+    assert cl.s2_lot_verdicts("req-9", [_lot_item()])[0]["reason_code"] == \
         "S2_NO_PUBLICO:COMMENTS_JSON"
     bindings = {"L1": {"task_name": TASK}, "L2": {"task_name": "req9data1"}}
     recoveries = {"L1": {"successor_task": "req9backend22"}}
-    assert cl._s2_exhausted(["L1"], bindings, recoveries) == [
-        (TASK, "AGOTADO"), ("req9backend22", "AGOTADO")]
-    assert cl._s2_exhausted(None, bindings, recoveries) == []
-    assert cl._s2_integrated({"L1": {"task_name": TASK, "merge_sha": "b" * 40},
-                              "L2": {"lot_id": "L2", "merge_sha": "c" * 40}, "L3": None}) == [
-        (TASK, "INTEGRADO-" + "b" * 40)]
+    items = cl._s2_blocked(["L1"], bindings, recoveries, {"L1": [3, 1, 2]}, {"L1": [9]},
+                           cl.BLOCK_CODE)
+    assert [(i["task"], i["outcome"], i["expected_run_ids"]) for i in items] == [
+        (TASK, "AGOTADO", [1, 2, 3]), ("req9backend22", "AGOTADO", [9])]
+    assert cl._s2_blocked(None, bindings, recoveries, {}, {}, cl.BLOCK_CODE) == []
+    assert [i["task"] for i in cl._s2_integrated(
+        {"L1": {"task_name": TASK, "merge_sha": "b" * 40},
+         "L2": {"lot_id": "L2", "merge_sha": "c" * 40}, "L3": None}, bindings)] == [TASK]
     source = (ROOT / "pilot/orchestrator/chain_lots.py").read_text("utf-8")
     assert '("S2_VERDICT",' in source
     plan = source.split("def process_one_plan(", 1)[1]
-    assert plan.index("s2_lot_verdicts(request, _s2_exhausted(") < plan.index(
+    assert plan.index("s2_lot_verdicts(request, _s2_blocked(") < plan.index(
         "block_request(request, state, result, head)")
 
 
@@ -888,8 +975,8 @@ def test_artifact_and_comment_carry_no_counts_codes_outputs_or_cases(tmp_path, m
                        proposal_sha=SHA40)
     artifact = (private / "public" / s2.FILE).read_text()
     body = s2.render_verdict(value)
-    lot = s2.render_lot(TASK, "AGOTADO", s2.attempt_verdicts(
-        [{"id": 1, "body": body, "user": {"login": s2.TRUSTED}}], TASK))
+    lot = s2.render_lot(s2.lot_data(_lot_item(expected=(RUN,)), s2.attempt_verdicts(
+        [{"id": 1, "body": body, "user": {"login": s2.TRUSTED}}], TASK)))
     for text in (artifact, body, lot):
         lowered = text.lower()
         for term in FORBIDDEN:
@@ -953,7 +1040,8 @@ def test_cp36_s2_recovery_reuses_t22_history_read(tmp_path, gh_world):
             "conclusion": "failure", "run_attempt": 1, "path": ".github/workflows/worker-native.yml",
             "repository": {"full_name": s2.REPO}, "created_at": "2026-12-02T10:00:00Z",
             "display_title": f"lf-native-{TASK}-a2-{SHA40}"}
-    gh = FakeGitHub(artifacts={RUN: _projection()})
+    value = _projection()
+    gh = FakeGitHub(artifacts={RUN: value}, receipts={RUN: _receipt_for(value)})
     history = {"workflow_runs": [item], "total_count": 1}
     assert s2.recover_sweep(gh.run, gh.api, s2.REPO, tmp_path, history=history) == [
         {"status": "S2_VERDICT_PUBLISHED", "run_id": RUN}]

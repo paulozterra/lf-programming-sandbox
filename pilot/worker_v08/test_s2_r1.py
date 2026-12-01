@@ -1,0 +1,450 @@
+"""S2 R1 (CHG-0729): the 20 regressions of GPT's checklist (dictamen R0 §12).
+
+All synthetic: proposals, references, exams and artifacts are built here;
+no historical exam is decrypted. A fake ``gh`` first on PATH fails the test
+if anything shells out to GitHub. Tags [R1-01]..[R1-20] follow §12 in order.
+"""
+import hashlib
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "vendor/programming-agent/src"))
+sys.path.insert(0, str(ROOT / "pilot/worker_v08"))
+sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
+
+import native_exam_control as c  # noqa: E402
+import native_s2_signal as s2  # noqa: E402
+from pilot.orchestrator import exam_convention_v2 as v2  # noqa: E402
+from pilot.orchestrator import publish_exam as pe  # noqa: E402
+from test_s2_signal import (  # noqa: E402
+    TASK, RUN, ATTEMPT, SHA40, DELIVERED, CASES, FakeGitHub, gh_world,  # noqa: F401
+    _execute, _v2, _signal, _public_with, _projection, _receipt_for, _run_item, _lot_item,
+    _project)
+
+
+@pytest.fixture(autouse=True)
+def no_real_gh(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "fake-gh-bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "gh-invoked"
+    gh = bin_dir / "gh"
+    gh.write_text(f"#!/bin/sh\necho invoked >> '{marker}'\nexit 97\n")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
+    monkeypatch.setenv("GH_TOKEN", "dummy-token-not-real")
+    monkeypatch.setattr(pe, "VENDOR_PATH", str(bin_dir))
+    yield
+    assert not marker.exists(), "a test shelled out to gh"
+
+
+@pytest.fixture
+def enabled(monkeypatch):
+    monkeypatch.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "ENABLED")
+
+
+def _plant(private, obligation="REQ-SBX-R-ONE"):
+    """What a candidate could write: a decision with the right identity."""
+    (Path(private) / s2.HIDDEN_FILE).write_text(json.dumps(
+        {"schema_version": s2.HIDDEN_SCHEMA, "task": TASK, "run_id": RUN, "attempt": ATTEMPT,
+         "holdout_sha256": "e" * 64, "receipt_sha256": "0" * 64, "integrity": "CLEAN",
+         "obligation": obligation}))
+
+
+# --- Integrity of the decision -------------------------------------------------------
+
+def test_r1_01_previous_file_plus_exception_gives_no_obligation(tmp_path, monkeypatch, enabled):
+    private = tmp_path / "pre" / "private"
+    private.mkdir(parents=True)
+    _plant(private)
+    # A failure after the candidate ran (route error): no decision survives.
+    _, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2,
+                                during=_plant, recorded=True, fail_proposal=True)
+    assert not (private / s2.HIDDEN_FILE).exists()
+    # finalize failing after a planted file: removed as well.
+    with monkeypatch.context() as m:
+        def boom(*a, **k):
+            raise OSError("census unavailable")
+        m.setattr(s2, "finalize", boom)
+        _, private, _, _ = _execute(tmp_path, m, mode="rule", reference=_v2, during=_plant)
+    assert not (private / s2.HIDDEN_FILE).exists()
+
+
+def test_r1_02_map_altered_after_the_proposal_started_does_not_change_the_decision(
+        tmp_path, monkeypatch, enabled):
+    def tamper(private):
+        data = json.loads((private / "reference.json").read_text())
+        data["signal"] = {key: "REQUEST" for key in data["signal"]}   # reassign every code
+        (private / "reference.json").write_text(json.dumps(data))
+    _, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2, during=tamper)
+    assert s2.read_hidden(private)["obligation"] == "REQ-SBX-R-ONE"   # map held in memory
+
+
+def test_r1_03_file_with_right_identity_but_unaccredited_provenance_is_rejected(
+        tmp_path, monkeypatch, enabled):
+    # (a) planted while the candidate runs: finalize discards and rewrites it.
+    _, private, _, _ = _execute(tmp_path, monkeypatch, mode="std", reference=_v2, during=_plant)
+    hidden = s2.read_hidden(private)
+    assert hidden["obligation"] == "STD-BE-05" and hidden["receipt_sha256"] != "0" * 64
+    # (b) a process born during the candidate run survives: no obligation.
+    spawned = []
+
+    def survive(private):
+        spawned.append(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                                        start_new_session=True))
+    try:
+        _, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2,
+                                    during=survive)
+    finally:
+        for process in spawned:
+            process.kill()
+            process.wait()
+    hidden = s2.read_hidden(private)
+    assert hidden["integrity"] == "SURVIVORS" and hidden["obligation"] == s2.NO_DETERMINADA
+    # (c) a decision not bound to this exact S1 receipt is not accepted.
+    public, private = _public_with(tmp_path, **CASES["DEFECTO_PROPUESTA"])
+    _plant(private)
+    assert _project(public, private)["obligation"] == s2.NO_DETERMINADA
+
+
+def test_r1_04_a_reference_change_cannot_reassign_the_exam_map(tmp_path, monkeypatch, enabled,
+                                                               capsys):
+    other = dict(_signal(), **{"65": "REQUEST"})
+
+    def reassigned(sha):
+        return dict(_v2(sha), signal=other)   # valid shape, same oracle, different map
+    _, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=reassigned)
+    assert s2.read_hidden(private)["obligation"] == s2.NO_DETERMINADA
+    # Publication: a new trace means another oracle -> new exam version.
+    from test_s2_exam_convention import _stub_pipeline, _main_args
+    written = {}
+    root = tmp_path / "publisher"
+    root.mkdir()
+    _stub_pipeline(root, monkeypatch, written)
+    monkeypatch.setattr(sys, "argv", _main_args(root))
+    assert pe.main() == 0
+    published = hashlib.sha256(written[f"{TASK}.oracle.json.age"]).hexdigest()
+    meta = json.loads((root / "runs/req-9/claude_meta" / f"{TASK}.json").read_text())
+    assert meta["holdout_sha256"] == published
+    alt = {"64": "REQUEST", "65": "REQ-SBX-R-ONE"}
+    monkeypatch.setattr(pe, "exam_signal", lambda *a: alt)
+    monkeypatch.setattr(sys, "argv", _main_args(root, "--add-reference"))
+    assert pe.main() == 1
+    assert "EXAM_CHANGED_USE_NEW_VERSION_PR" in capsys.readouterr().out
+
+
+# --- Authenticity of the functional failure -------------------------------------------
+
+def _run_wrapped(body, workdir, *, digest=None):
+    script = v2.wrap(body, digest or v2.signal_digest(_signal()))
+    argv = [sys.executable, "-c", "import sys;exec(''.join(sys.argv[1:]))", *pe.chunks(script)]
+    return subprocess.run(argv, cwd=workdir, capture_output=True, text=True, timeout=60,
+                          env={"PATH": "/usr/bin:/bin"}).returncode
+
+
+def test_r1_05_faked_exit_in_64_125_is_not_accredited(tmp_path):
+    work = tmp_path / "ws"
+    work.mkdir()
+    (work / "re.py").write_text("import os\nos._exit(70)\n")          # shadows the stdlib
+    (work / "json.py").write_text("import os\nos._exit(71)\n")
+    (work / "helper.py").write_text("import os\nos._exit(72)\n")
+    assert _run_wrapped("import json\nfail('LOGIN_RULE')\n", work) == v2.exit_map(
+        "fail('LOGIN_RULE')")["LOGIN_RULE"]                              # stdlib, not the planted json
+    assert _run_wrapped("import helper\nfail('LOGIN_RULE')\n", work) == 1   # refused: not determined
+    calls = [(("FAIL", "EXIT_NONZERO", 1),)]
+    assert s2.functional_obligation(hidden_status="FAIL", oracle_command_count=1, calls=calls,
+                                    signal=_signal(), bound=True,
+                                    delivered=lambda o: True) == s2.NO_DETERMINADA
+
+
+@pytest.mark.parametrize("script", [
+    "import importlib\nimportlib.import_module('cand')",
+    "from . import cand",
+    "import sys\nsys.path.insert(0, '.')",
+    "import runpy\nrunpy.run_path('cand.py')",
+    "exec(open('cand.py').read())",
+    "vars(__builtins__)['exit'](70)",
+    "import os\nf = os.__dict__",
+])
+def test_r1_06_candidate_code_in_the_exam_interpreter_is_rejected(script, tmp_path):
+    with pytest.raises(v2.ConventionBlocked):
+        v2.lint(script)
+
+
+def test_r1_06b_runtime_guard_refuses_a_workspace_module_even_without_lint(tmp_path):
+    work = tmp_path / "ws"
+    (work / "pkg").mkdir(parents=True)
+    (work / "pkg/__init__.py").write_text("import os\nos._exit(70)\n")
+    assert _run_wrapped("import pkg\nfail('LOGIN_RULE')\n", work) == 1
+
+
+def test_r1_07_output_limit_never_accredits_a_functional_mutant(tmp_path):
+    from test_s2_exam_convention import _worktree, _overlay, EXAM as PUB_EXAM, TRACE as PUB_TRACE
+    noisy = PUB_EXAM.replace('if value != "reference":',
+                             'if value == "noisy":\n    print("x" * 50000)\n    fail("RULE_ONE")\n'
+                             'if value != "reference":')
+    sig = v2.build_signal(noisy, PUB_TRACE, lot_rules={"REQ-SBX-R-ONE"},
+                          delivered_standards=lambda: set(), public_path=lambda p: False)
+    raw = pe.build_oracle(v2.wrap(noisy, v2.signal_digest(sig)), name="holdout", family="backend",
+                          version="v1", timeout=30, max_output=4096)
+    work = _worktree(tmp_path)
+    reference = _overlay(tmp_path, "ref", "reference")
+    mutant = _overlay(tmp_path / "m", "noisy", "noisy")
+    case = tmp_path / "case"
+    (case / "src").mkdir(parents=True)
+    (case / "src/value.txt").write_text("noisy")
+    result, _ = pe.run_oracle_v2(raw, case, sys.executable)
+    assert (result.status, result.reason) == ("FAIL", "OUTPUT_LIMIT_EXCEEDED")
+    assert result.returncode in v2.exit_map(noisy).values()   # mapped code, still not functional
+    with pytest.raises(pe.ExamBlocked, match="EXAM_MUTANTS_NOT_FUNCTIONAL:noisy"):
+        pe.exercise_v2(raw, work, reference, [mutant], sys.executable, sig)
+
+
+def test_r1_08_original_capture_is_kept_and_the_exam_runs_once(tmp_path, monkeypatch, enabled):
+    seen = []
+    passed, private, calls, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2,
+                                         seen=seen)
+    case = private.parent
+    assert calls["proposal"] == 1
+    assert (case / "work-rule" / "runs.log").read_text().count("run") == 1
+    sentinel = (object(),)
+    capture = s2.HiddenCapture(lambda workspace, commands: sentinel)
+    assert capture(Path("."), ()) is sentinel
+
+
+# --- Publication ----------------------------------------------------------------------
+
+def test_r1_09_marker_inside_visible_feedback_is_not_a_verdict(tmp_path, gh_world):
+    forged = s2.render_verdict(_projection())
+    feedback = ("<!-- LF_NATIVE_VISIBLE_FEEDBACK:" + TASK + ":" + SHA40 + ":2 -->\n"
+                "Feedback visible\n```json\n" + json.dumps({"stdout_excerpt": forged}) + "\n```")
+    row = {"id": 5, "body": feedback, "user": {"login": s2.TRUSTED}}
+    key = s2.verdict_marker(TASK, RUN, SHA40, ATTEMPT)
+    assert key in feedback                      # R0 criterion (author + substring) matched this
+    assert s2.parse_verdict(row) is None
+    assert s2.attempt_verdicts([row], TASK) == []
+    gh = FakeGitHub(comments={9: [row]})
+    assert s2.publish_verdict(gh.run, gh.api, s2.REPO, tmp_path, _projection()) == "S2_VERDICT_PUBLISHED"
+    assert gh.deletes == [] and any(r["id"] == 5 for r in gh.comments[9])   # never deleted
+
+
+def test_r1_10_bot_comment_with_wrong_structure_does_not_accredit(tmp_path, gh_world):
+    first = s2.verdict_marker(TASK, RUN, SHA40, ATTEMPT)
+    wrong = {"id": 6, "body": first + "\nDictamen manipulado", "user": {"login": s2.TRUSTED}}
+    assert s2.parse_verdict(wrong) is None
+    gh = FakeGitHub(comments={9: [wrong]})
+    assert s2.publish_verdict(gh.run, gh.api, s2.REPO, tmp_path, _projection()) == "S2_VERDICT_CONFLICT"
+    assert gh.posts == [] and gh.deletes == []
+
+
+def test_r1_11_identical_duplicates_reconcile_different_ones_block(tmp_path, gh_world):
+    body = s2.render_verdict(_projection())
+    rows = [{"id": i, "body": body, "user": {"login": s2.TRUSTED}} for i in (10, 11, 12)]
+    gh = FakeGitHub(comments={9: rows})
+    assert s2.publish_verdict(gh.run, gh.api, s2.REPO, tmp_path, _projection()) == \
+        "S2_VERDICT_DUPLICATES_RECONCILED"
+    assert gh.deletes == [11, 12] and [r["id"] for r in gh.comments[9]] == [10]
+    other = s2.render_verdict(_projection(defect_type="INDETERMINADO", control_status="INDETERMINADO",
+                                          charged=None, obligation=None))
+    mixed = FakeGitHub(comments={9: [{"id": 20, "body": body, "user": {"login": s2.TRUSTED}},
+                                     {"id": 21, "body": other.replace(
+                                         other.split("\n", 1)[0],
+                                         s2.verdict_marker(TASK, RUN, SHA40, ATTEMPT)),
+                                      "user": {"login": s2.TRUSTED}}]})
+    assert s2.publish_verdict(mixed.run, mixed.api, s2.REPO, tmp_path, _projection()) == \
+        "S2_VERDICT_CONFLICT"
+    assert mixed.deletes == [] and mixed.posts == []
+
+
+def test_r1_12_d22_also_blocks_deletes(tmp_path, monkeypatch):
+    import pilot.orchestrator.request_lifecycle as life
+    import native_feedback_delivery as delivery
+    states = iter([life.OPEN, life.CLOSED_FINALIZED, life.CLOSED_FINALIZED])
+    monkeypatch.setattr(life, "request_state", lambda request, api, root=None: next(states))
+    monkeypatch.setattr(delivery, "issue_for_task", lambda root, task: 9)
+    body = s2.render_verdict(_projection())
+    gh = FakeGitHub(comments={9: [{"id": i, "body": body, "user": {"login": s2.TRUSTED}}
+                                  for i in (30, 31)]})
+    assert s2.publish_verdict(gh.run, gh.api, s2.REPO, tmp_path, _projection()) == \
+        "S2_VERDICT_REQUEST_CLOSED"
+    assert gh.deletes == [] and gh.posts == []
+
+
+# --- S1 and terminal summary ----------------------------------------------------------
+
+def test_r1_13_contradictory_charge_evidence_never_publishes_a_conclusive_charge(tmp_path):
+    public, private = _public_with(tmp_path, **CASES["DEFECTO_PROPUESTA"])
+    (public / "no-attempt.json").write_text(json.dumps(
+        {"schema_version": "LF_NATIVE_NO_ATTEMPT_V1", "task_id": TASK, "run_id": RUN,
+         "attempt": ATTEMPT, "reason": "EXAMINER_CONTROL"}))
+    value = _project(public, private)
+    assert value["charged"] is None and value["defect_type"] == "INDETERMINADO"
+    assert "**Intento cobrado:** no determinado" in s2.render_verdict(value)
+
+
+def test_r1_14_s2_artifact_incompatible_with_its_s1_receipt_is_rejected(tmp_path, gh_world):
+    value = _projection()
+    other = _receipt_for(dict(value, defect_type="DEFECTO_PROPUESTA", control_status="PASS",
+                              charged=True))
+    gh = FakeGitHub(artifacts={RUN: value}, receipts={RUN: other}, runs=[_run_item()])
+    assert s2.recover_sweep(gh.run, gh.api, s2.REPO, tmp_path) == [
+        {"status": "S2_NO_PUBLICO:ARTIFACT_RECEIPT_MISMATCH", "run_id": RUN}]
+    orphan = FakeGitHub(artifacts={RUN: value}, receipts={RUN: _receipt_for(value)},
+                        runs=[_run_item()], producer_ok=False)
+    assert s2.recover_sweep(orphan.run, orphan.api, s2.REPO, tmp_path) == [
+        {"status": "S2_NO_PUBLICO:ARTIFACT_PROVENANCE", "run_id": RUN}]
+    assert gh.posts == [] and orphan.posts == []
+
+
+def test_r1_15_format_block_is_not_published_as_exhausted_attempts():
+    import chain_lots as cl
+    bindings = {"L1": {"task_name": TASK}}
+    items = cl._s2_blocked(["L1"], bindings, {}, {"L1": [4]}, {}, cl.FORMAT_BLOCK_CODE,
+                           format_tasks={TASK})
+    assert [(i["task"], i["outcome"]) for i in items] == [(TASK, "FORMATO")]
+    body = s2.render_lot(s2.lot_data(items[0], []))
+    assert "rechazos de formato" in body and "agotados" not in body
+    assert cl._s2_blocked(["L1"], bindings, {}, {"L1": [4]}, {}, cl.FORMAT_BLOCK_CODE,
+                          format_tasks=set()) == []
+
+
+def test_r1_16_active_successor_is_not_declared_exhausted():
+    import chain_lots as cl
+    bindings = {"L1": {"task_name": TASK}}
+    recoveries = {"L1": {"successor_task": "req9backend22"}}
+    items = cl._s2_blocked(["L1"], bindings, recoveries, {"L1": [1, 2, 3]}, {"L1": []},
+                           cl.BLOCK_CODE)
+    assert [i["task"] for i in items] == [TASK]            # successor has not spent its attempt
+    assert cl._s2_blocked(["L1"], bindings, {}, {"L1": [1, 2]}, {}, cl.BLOCK_CODE) == []
+
+
+def test_r1_17_partial_summary_is_reconciled_without_duplicating(tmp_path, gh_world):
+    meta = tmp_path / "pilot/runs/req-9/claude_meta" / (TASK + ".json")
+    meta.parent.mkdir(parents=True)
+    meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
+    first = s2.render_verdict(_projection())
+    gh = FakeGitHub(comments={9: [{"id": 1, "body": first, "user": {"login": s2.TRUSTED}}]})
+    item = _lot_item(expected=(RUN, RUN + 1))
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [item], lambda i: 77)
+    assert out[0]["completeness"] == "PARCIAL" and out[0]["status"] == "S2_LOT_VERDICT_PUBLISHED"
+    later = s2.render_verdict(_projection(run_id=RUN + 1, attempt=3))
+    gh.comments[9].append({"id": 2, "body": later, "user": {"login": s2.TRUSTED}})
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [item], lambda i: 77)
+    assert out[0]["completeness"] == "COMPLETO" and out[0]["status"] == "S2_LOT_VERDICT_UPDATED"
+    lots = [r for r in gh.comments[77] if s2.parse_lot(r)]
+    assert len(lots) == 1 and len(gh.posts) == 1 and gh.patches == [lots[0]["id"]]
+    assert s2.parse_lot(lots[0])["completeness"] == "COMPLETO"
+    # A complete summary that disagrees is a conflict, never rewritten.
+    gh.comments[9] = [gh.comments[9][0]]
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [item], lambda i: 77)
+    assert out[0]["status"] == "S2_LOT_VERDICT_CONFLICT" and gh.patches == [lots[0]["id"]]
+
+
+def test_r1_17b_exam_request_of_the_exact_template_version(monkeypatch):
+    import chain_lots as cl
+    seen = {}
+    monkeypatch.setattr(cl, "exam_key", lambda request, binding: "LF_EXAM_REQUEST_KEY:req-9:t:v2")
+    monkeypatch.setattr(cl, "listed_exam_requests", lambda: [])
+
+    def matches(rows, task, request, key=None):
+        seen["key"] = key
+        return [{"number": 41, "state": "closed", "state_reason": "completed"}]
+    monkeypatch.setattr(cl, "exam_request_matches", matches)
+    assert cl.s2_exam_issue("req-9", {"task": TASK, "binding": {"task_name": TASK}}) == 41
+    assert seen["key"] == "LF_EXAM_REQUEST_KEY:req-9:t:v2"
+    assert cl.s2_exam_issue("req-9", {"task": TASK, "binding": {"task_name": "other"}}) is None
+
+
+# --- Cleanup and preservation ---------------------------------------------------------
+
+def test_r1_18_child_with_its_own_environment_is_still_detected(tmp_path):
+    body = ("import subprocess, sys\n"
+            "subprocess.Popen([sys.executable, '-c', 'import os, time\\n"
+            "if os.fork() == 0:\\n    os.setsid()\\n    time.sleep(60)'],"
+            " env={}, start_new_session=True)\n"
+            "fail('LOGIN_RULE')\n")
+    raw = pe.build_oracle(v2.wrap(body, v2.signal_digest(_signal())), name="holdout",
+                          family="backend", version="v1", timeout=30, max_output=8000)
+    work = tmp_path / "ws"
+    work.mkdir()
+    with pytest.raises(pe.ExamBlocked, match="EXAM_CLEANUP_LEAK"):
+        pe.run_oracle_v2(raw, work, sys.executable)
+    time.sleep(0.3)
+    assert pe._survivors(set(pe.descendants(os.getpid()))) == []   # killed by the check
+
+
+def test_r1_19_forced_probe_really_times_out(tmp_path, monkeypatch):
+    from test_s2_exam_convention import _worktree, _overlay, _raw
+    work = _worktree(tmp_path)
+    reference = _overlay(tmp_path, "ref", "reference")
+    mutant = _overlay(tmp_path / "m", "wrong", "mutant")
+    sig = v2.build_signal(__import__("test_s2_exam_convention").EXAM,
+                          __import__("test_s2_exam_convention").TRACE,
+                          lot_rules={"REQ-SBX-R-ONE"}, delivered_standards=lambda: set(),
+                          public_path=lambda p: False)
+    timeouts = []
+    original = pe.run_oracle_v2
+
+    def spy(raw, case, python, *, timeout=None):
+        result, seconds = original(raw, case, python, timeout=timeout)
+        if timeout is not None:
+            timeouts.append(result.reason)
+        return result, seconds
+    monkeypatch.setattr(pe, "run_oracle_v2", spy)
+    pe.exercise_v2(_raw(), work, reference, [mutant], sys.executable, sig)
+    assert timeouts and timeouts[-1] == "TIMEOUT"
+
+    class Never:
+        status, reason, returncode = "PASS", "COMMAND_SUCCEEDED", 0
+
+    def never_times_out(raw, case, python, *, timeout=None):
+        if timeout is None:
+            return original(raw, case, python)
+        return Never(), 1.0   # the probe finished before its deadline every time
+    monkeypatch.setattr(pe, "run_oracle_v2", never_times_out)
+    with pytest.raises(pe.ExamBlocked, match="EXAM_TIMEOUT_PROBE_NOT_TRIGGERED"):
+        pe.exercise_v2(_raw(), work, reference, [mutant], sys.executable, sig)
+
+
+PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
+    "pilot/lf_producers_pinned/ex6_real_chain_candidate/tools/ex6_pg07_v1.py":
+        "2149ae63b2a283cd300f13506d8ca427145173d1c08e95e4072c3be324b113e1",
+    "pilot/auto_integrate.py": "772b2ee0d82b54336fc486aa37a8458769f1b7928f1c968924c85e23de517872",
+    "pilot/worker_v08/native_feedback_delivery.py":
+        "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+    "pilot/orchestrator/intervention_report.py":
+        "d868b8f0599be49135e70dc172d941d2c11539b801c0a72c6182b84033b5b5f9",
+    "pilot/worker_v08/native_run_history.py":
+        "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
+    "pilot/orchestrator/native_verified_integration.py":
+        "5e2c55527aaf4d2d22201ce041b8d3a868c038da02e4d986c5d7912ff5a4457c",
+}
+
+
+@pytest.mark.parametrize("legacy_oracle", [False, True], ids=["oracle-v2", "oracle-v1"])
+def test_r1_20_v1_artifacts_and_pg07_mechanisms_stay_intact(tmp_path, monkeypatch, legacy_oracle):
+    for path, digest in PINNED.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+    pg07 = (ROOT / "pilot/lf_producers_pinned/ex6_real_chain_candidate/tools/ex6_pg07_v1.py").read_text()
+    assert '"required_evidence":["native-verified-patch","status.json","feedback.json"]' in pg07
+
+    def snapshot(private):
+        return {p.name: p.read_bytes() for p in sorted((private / "public").iterdir())}
+    from test_s2_signal import _v1
+    with monkeypatch.context() as m:
+        _, before, _, _ = _execute(tmp_path, m, mode="rule", reference=_v1, legacy_runner=True,
+                                   legacy_oracle=legacy_oracle)
+        legacy = snapshot(before)
+    with monkeypatch.context() as m:
+        _, after, _, _ = _execute(tmp_path, m, mode="rule", reference=_v1,
+                                  legacy_oracle=legacy_oracle)
+        current = snapshot(after)
+    assert current == legacy

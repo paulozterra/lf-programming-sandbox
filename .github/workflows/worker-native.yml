@@ -629,6 +629,7 @@ jobs:
           PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
         run: |
           python3 control/pilot/worker_v08/native_s2_signal.py project \
+            --control control --source source \
             --public "$RUNNER_TEMP/native-private/public" \
             --private "$RUNNER_TEMP/native-private" \
             --task "$NATIVE_TASK" --run-id "$NATIVE_RUN_ID" --attempt "$NATIVE_ATTEMPT" \

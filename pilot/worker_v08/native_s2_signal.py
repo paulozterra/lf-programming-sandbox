@@ -7,23 +7,42 @@ S2.A (inside the token-free Worker step, trusted main code only):
   the proposal's ``run_verified_worker`` call. It keeps, per result, only
   ``status``, ``reason`` and ``returncode``; stdout and stderr are dropped
   and the original result goes back to the vendor untouched.
-* ``functional_obligation`` publishes at most one public obligation, and
-  only when every condition of spec S2 v2 §3.4 holds; otherwise
-  ``NO_DETERMINADA``. The decision is written to a private file of the
-  runner (never uploaded) and never contains the exit code.
+* R1 B1: ``prepare`` runs BEFORE any candidate code. It loads the private
+  map, checks it against the commitment carried by the pinned oracle (B4),
+  resolves which obligations were delivered to the constructor and takes a
+  process census; all of it stays in memory. ``finalize`` runs after the
+  proposal AND the reference control: the decision is computed in memory
+  and written only if no process born during those runs survives. Any
+  previous decision is removed when execute starts and on every error.
+* ``functional_obligation`` publishes at most one public obligation, only
+  when every condition of spec S2 v2 §3.4 holds; otherwise NO_DETERMINADA.
 
 S2.B (after the S1 reconciliation, never inside the Worker step):
 
 * ``project`` derives the closed-schema projection ``LF_NATIVE_S2_V1``
   (artifact ``native-s2-signal``) only from the reconciled S1 receipt. A
-  provisional receipt or a failed reconciliation is never conclusive.
-* ``publish_verdict`` (T22) posts it to the request issue with the marker
-  ``LF_S2_VERDICT:<task>:<run_id>:<proposal_sha>:<attempt>``, also for
-  uncharged attempts, idempotently, with readback, D22-gated, and accepting
-  only markers written by the trusted bot.
-* ``recover_sweep`` (CP3.6) republishes from the artifact when T22 did not.
-* ``publish_lot_verdicts`` (CP3.6) posts the terminal lot summary
-  ``LF_S2_LOT_VERDICT`` to the exam-request before the request is closed.
+  provisional receipt or an inconclusive reconciliation is never
+  conclusive, and then ``charged`` is not determined either (R1 M1). The
+  obligation is re-validated against the delivered context, bound to the
+  exact S1 receipt, and published only under the owner policy below.
+* ``publish_verdict`` (T22) and ``recover_sweep`` (CP3.6): canonical
+  comments only (R1 B3): exact marker on the first line, a closed data line,
+  and a body that re-renders byte for byte. Identical duplicates are
+  reconciled, different ones are a CONFLICT (nothing is deleted), and D22 is
+  checked before every write (R1 M5). Recovery binds the artifact to the S1
+  receipt of the same run and to its producer step (R1 M2).
+* ``publish_lot_verdicts`` (CP3.6): terminal lot summary on the exam-request
+  by outcome (INTEGRADO, AGOTADO, FORMATO), with COMPLETO/PARCIAL and a later
+  in-place reconciliation of a partial summary (R1 B6).
+
+OWNER POLICY (R1 B1). Candidate code runs in the Worker job as the runner
+user, without a sandbox: after it ran, nothing on disk, in the environment or
+in later steps of that job can be fully accredited against an adversarial
+candidate (pre-existing condition, shared with S1 and T22). Closing it needs
+a protection change that this CHG may not make. Until the owner decides,
+``FUNCTIONAL_OBLIGATION_POLICY`` keeps the functional obligation withheld
+(NO_DETERMINADA); the whole S2.A pipeline runs and S2.B verdicts are
+published.
 
 The signal is informative only: it never changes charging, the S1 verdict,
 the attempt history or the integration authority. The visible feedback
@@ -52,26 +71,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "paulozterra/lf-programming-sandbox"
 SCHEMA = "LF_NATIVE_S2_V1"
-HIDDEN_SCHEMA = "LF_NATIVE_S2_HIDDEN_V1"
+HIDDEN_SCHEMA = "LF_NATIVE_S2_HIDDEN_V2"
+LOT_SCHEMA = "LF_S2_LOT_V1"
 FILE = "s2-signal.json"
 HIDDEN_FILE = "s2-hidden.json"  # private runner directory; never uploaded
 ARTIFACT = "native-s2-signal"
+RECEIPT_ARTIFACT = "native-exam-control"
 NO_DETERMINADA = "NO_DETERMINADA"
 MARKER = "LF_S2_VERDICT"
+DATA = "LF_S2_DATA"
 LOT_MARKER = "LF_S2_LOT_VERDICT"
 TRUSTED = "github-actions[bot]"
+# Owner decision pending (see module docstring). "ENABLED" only by a
+# governed change after the owner accepts the residual or authorizes the
+# protection change.
+FUNCTIONAL_OBLIGATION_POLICY = "BLOCKED_PENDING_OWNER"
 # CP3.6 recovery only looks at runs that can carry the artifact.
 SINCE = "2026-12-01T00:00:00Z"
 FIELDS = frozenset({
     "schema_version", "task", "run_id", "proposal_sha", "attempt", "charged",
     "defect_type", "route_phase", "control_scope", "control_status",
     "obligation", "receipt_sha256"})
+HIDDEN_FIELDS = frozenset({"schema_version", "task", "run_id", "attempt", "holdout_sha256",
+                           "receipt_sha256", "integrity", "obligation"})
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 REQUEST = re.compile(r"req-[1-9][0-9]*\Z")
 MAX_BYTES = 4096
 MAX_COMMENT_PAGES = 10
+PRODUCER_STEPS = ("Reconcile control receipt with attempt evidence (S1)",
+                  "Project S2 verdict from the reconciled control receipt (S2)",
+                  "Upload S2 verdict projection (S2)")
+_PF_KTHREAD = 0x00200000
 
 
 class S2Blocked(ValueError):
@@ -82,8 +114,12 @@ def deny(code: str):
     raise S2Blocked("S2_NO_PUBLICO:" + code)
 
 
+def canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
 # ---------------------------------------------------------------------------
-# S2.A: capture and functional obligation
+# S2.A: capture, process census and the private decision
 # ---------------------------------------------------------------------------
 class HiddenCapture:
     """side_effect for patch.object(worker_oracle, "run_acceptance_suite").
@@ -102,6 +138,43 @@ class HiddenCapture:
         return results
 
 
+def census() -> dict[int, tuple]:
+    """pid -> (start time, ppid, uid, state) of every user-space process."""
+    table = {}
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            raw = (entry / "stat").read_text()
+            fields = raw[raw.rindex(")") + 2:].split()
+            if int(fields[6]) & _PF_KTHREAD:
+                continue
+            uid = next(int(line.split()[1]) for line in (entry / "status").read_text().splitlines()
+                       if line.startswith("Uid:"))
+            table[int(entry.name)] = (int(fields[19]), int(fields[1]), uid, fields[0])
+        except (OSError, ValueError, IndexError, StopIteration):
+            continue
+    return table
+
+
+def survivors(before: dict, after: dict, *, own_pid: int | None = None) -> list[int]:
+    """Processes born during the window that are still alive. Excluded:
+    zombies, this process, and workers spawned by a pre-existing daemon of
+    another user (other than init), e.g. database background workers. A
+    process re-parented to init or spawned by it counts (fail-safe)."""
+    own_pid = os.getpid() if own_pid is None else own_pid
+    own_uid = os.getuid()
+    found = []
+    for pid, (start, ppid, uid, state) in after.items():
+        if pid == own_pid or state == "Z":
+            continue
+        if pid in before and before[pid][0] == start:
+            continue
+        parent = before.get(ppid)
+        if ppid != 1 and parent is not None and parent[2] != own_uid and uid == parent[2]:
+            continue
+        found.append(pid)
+    return sorted(found)
+
+
 def functional_obligation(*, hidden_status, oracle_command_count: int, calls,
                           signal: dict | None, bound: bool, delivered) -> str:
     """One public obligation, only if all §3.4 conditions hold; otherwise
@@ -111,7 +184,7 @@ def functional_obligation(*, hidden_status, oracle_command_count: int, calls,
     if hidden_status != "FAIL" or oracle_command_count != 1:
         return NO_DETERMINADA
     if not isinstance(signal, dict) or bound is not True:
-        return NO_DETERMINADA  # legacy V1 reference, absent or other oracle
+        return NO_DETERMINADA  # legacy V1 reference, absent, other oracle or unbound map
     if not isinstance(calls, (list, tuple)) or len(calls) != 1 or len(calls[0]) != 1:
         return NO_DETERMINADA
     status, reason, returncode = calls[0][0]
@@ -172,16 +245,96 @@ def delivered_checker(control: Path, source: Path, task: str, raw_task: dict):
     return delivered
 
 
+def discard_hidden(private: Path) -> None:
+    """No previous or partial decision may ever reach the projection."""
+    for name in (HIDDEN_FILE, HIDDEN_FILE + ".tmp"):
+        target = Path(private) / name
+        try:
+            if target.is_symlink() or target.exists():
+                target.unlink()
+        except OSError:
+            pass
+    for name in (HIDDEN_FILE, HIDDEN_FILE + ".tmp"):
+        if (Path(private) / name).exists() or (Path(private) / name).is_symlink():
+            raise S2Blocked("S2_HIDDEN_NOT_DISCARDED")
+
+
+def discard_hidden_quietly(private: Path) -> bool:
+    """Same, for the route: S2 is informative and never fails the Worker."""
+    try:
+        discard_hidden(private)
+        return True
+    except Exception:
+        return False
+
+
+def prepare(*, control: Path, source: Path, private: Path, task: str, expected_sha: str,
+            raw_task: dict, oracle) -> dict:
+    """B1: everything the decision needs, taken BEFORE candidate code runs and
+    kept in memory: the private map (only if V2, bound to this oracle and to
+    the map commitment inside the pinned oracle), the obligations delivered
+    to the constructor, and a process census."""
+    from native_exam_control import load_reference_signal
+    from pilot.orchestrator.exam_convention_v2 import signal_digest, oracle_signal_digest
+    discard_hidden(private)
+    state = {"signal": None, "bound": False, "allowed": frozenset(), "before": census(),
+             "after_proposal": None, "commands": len(oracle.commands)}
+    raw = Path(oracle.path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_sha or oracle.manifest_sha256 != expected_sha:
+        return state
+    signal = load_reference_signal(private, task, expected_sha)
+    committed = oracle_signal_digest(raw)
+    if signal is None or committed is None or signal_digest(signal) != committed:
+        return state
+    delivered = delivered_checker(control, source, task, raw_task)
+    allowed = set()
+    for obligation in signal.values():
+        try:
+            if obligation is not None and delivered(obligation) is True:
+                allowed.add(obligation)
+        except Exception:
+            continue
+    state.update(signal=dict(signal), bound=True, allowed=frozenset(allowed))
+    return state
+
+
+def finalize(state: dict, *, private: Path, public: Path, task: str, run_id: int,
+             attempt: int, expected_sha: str, receipt: dict, calls) -> None:
+    """After the proposal and the reference control. Writes the decision only
+    with a clean census; otherwise nothing (read as NO_DETERMINADA)."""
+    import native_exam_control as c
+    discard_hidden(private)
+    if not isinstance(state, dict) or state.get("after_proposal") is None:
+        return
+    after_control = census()
+    clean = (not survivors(state["before"], state["after_proposal"])
+             and not survivors(state["before"], after_control))
+    hidden = receipt.get("hidden_oracle") if isinstance(receipt.get("hidden_oracle"), dict) else {}
+    obligation = functional_obligation(
+        hidden_status=hidden.get("status"), oracle_command_count=state["commands"],
+        calls=calls, signal=state["signal"], bound=state["bound"],
+        delivered=lambda o: o in state["allowed"])
+    file = Path(public) / c.RECEIPT_FILE
+    final = json.loads(file.read_text("utf-8")) if file.is_file() and not file.is_symlink() else {}
+    if c.validate_receipt(final):
+        return
+    write_hidden(private, task=task, run_id=run_id, attempt=attempt, holdout_sha256=expected_sha,
+                 receipt_sha256=final["receipt_sha256"],
+                 integrity="CLEAN" if clean else "SURVIVORS",
+                 obligation=obligation if clean else NO_DETERMINADA)
+
+
 def write_hidden(private: Path, *, task: str, run_id: int, attempt: int,
-                 holdout_sha256: str, obligation: str) -> None:
+                 holdout_sha256: str, receipt_sha256: str, integrity: str,
+                 obligation: str) -> None:
     """Private, never uploaded. Holds the decision only, never the exit code."""
-    from programming_agent_runner.hashutil import canonical_json_bytes
     value = {"schema_version": HIDDEN_SCHEMA, "task": task, "run_id": run_id,
              "attempt": attempt, "holdout_sha256": holdout_sha256,
+             "receipt_sha256": receipt_sha256, "integrity": integrity,
              "obligation": obligation}
     target = Path(private) / HIDDEN_FILE
     temporary = target.with_name(target.name + ".tmp")
-    temporary.write_bytes(canonical_json_bytes(value) + b"\n")
+    temporary.write_bytes(canonical(value) + b"\n")
     os.replace(temporary, target)
 
 
@@ -194,10 +347,9 @@ def read_hidden(private: Path) -> dict | None:
         value = json.loads(file.read_text("utf-8"))
     except (OSError, UnicodeError, ValueError):
         return None
-    if (not isinstance(value, dict)
-            or set(value) != {"schema_version", "task", "run_id", "attempt",
-                              "holdout_sha256", "obligation"}
+    if (not isinstance(value, dict) or set(value) != HIDDEN_FIELDS
             or value["schema_version"] != HIDDEN_SCHEMA
+            or value["integrity"] not in ("CLEAN", "SURVIVORS")
             or not (value["obligation"] == NO_DETERMINADA or valid_obligation(value["obligation"]))):
         return None
     return value
@@ -244,6 +396,26 @@ def validate_projection(value) -> list[str]:
     return problems
 
 
+def consistent_with_receipt(value: dict, receipt: dict) -> bool:
+    """M2: a projection only restates its own S1 receipt (or less)."""
+    import native_exam_control as c
+    if validate_projection(value) or not isinstance(receipt, dict) or c.validate_receipt(receipt):
+        return False
+    if ((receipt["task_id"], receipt["run_id"], receipt["attempt"], receipt["receipt_sha256"])
+            != (value["task"], value["run_id"], value["attempt"], value["receipt_sha256"])):
+        return False
+    if (receipt["route_phase"], receipt["control_scope"]) != (value["route_phase"],
+                                                              value["control_scope"]):
+        return False
+    restated = (value["defect_type"] == receipt["defect_type"]
+                and value["control_status"] == receipt["control_status"]
+                and value["charged"] is receipt["charged"])
+    withheld = (value["defect_type"] == "INDETERMINADO"
+                and value["control_status"] == "INDETERMINADO" and value["charged"] is None
+                and value["obligation"] is None)
+    return restated or withheld
+
+
 def _reconcile_status(public: Path, expected: tuple[str, int, int]) -> str:
     """Re-run the S1 reconciliation on a copy: read-only for the real receipt."""
     import native_control_reconcile as rec
@@ -261,11 +433,12 @@ def _reconcile_status(public: Path, expected: tuple[str, int, int]) -> str:
 
 
 def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int,
-            proposal_sha: str) -> dict:
-    """Write public/s2-signal.json from the reconciled receipt and return it."""
+            proposal_sha: str, delivered=None) -> dict:
+    """Write public/s2-signal.json from the reconciled receipt and return it.
+    ``delivered``: re-validation of the obligation against the public
+    context of the task (control + source checkouts)."""
     import native_exam_control as c
     from native_control_reconcile import NOT_YET_DECIDED, expected_identity
-    from programming_agent_runner.hashutil import canonical_json_bytes
     expected = expected_identity(task, run_id, attempt)
     if not isinstance(proposal_sha, str) or not SHA40.fullmatch(proposal_sha):
         deny("PROPOSAL_SHA")
@@ -281,32 +454,45 @@ def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int
     conclusive = (status == "RECONCILE_CONSISTENT"
                   and receipt["control_reason"] not in NOT_YET_DECIDED
                   and receipt["control_reason"] not in c.RECONCILE_REASONS)
-    defect = receipt["defect_type"] if conclusive else "INDETERMINADO"
     obligation = None
     if conclusive and receipt["route_phase"] == "OCULTO":
         obligation = NO_DETERMINADA
-        accredited = (defect == "DEFECTO_PROPUESTA" and receipt["control_status"] == "PASS"
+        accredited = (receipt["defect_type"] == "DEFECTO_PROPUESTA"
+                      and receipt["control_status"] == "PASS"
                       and receipt["control_scope"] == "WORKER")
         hidden = read_hidden(private)
-        if (accredited and hidden is not None
+        if (accredited and FUNCTIONAL_OBLIGATION_POLICY == "ENABLED" and hidden is not None
+                and hidden["integrity"] == "CLEAN"
                 and (hidden["task"], hidden["run_id"], hidden["attempt"]) == expected
-                and hidden["holdout_sha256"] == receipt["holdout_sha256"]):
+                and hidden["holdout_sha256"] == receipt["holdout_sha256"]
+                and hidden["receipt_sha256"] == receipt["receipt_sha256"]
+                and hidden["obligation"] != NO_DETERMINADA
+                and delivered is not None and _delivered(delivered, hidden["obligation"])):
             obligation = hidden["obligation"]
     value = {"schema_version": SCHEMA, "task": task, "run_id": expected[1],
              "proposal_sha": proposal_sha, "attempt": expected[2],
-             "charged": receipt["charged"],
-             "defect_type": defect, "route_phase": receipt["route_phase"],
+             # M1: an inconclusive reconciliation never restates the charge.
+             "charged": receipt["charged"] if conclusive else None,
+             "defect_type": receipt["defect_type"] if conclusive else "INDETERMINADO",
+             "route_phase": receipt["route_phase"],
              "control_scope": receipt["control_scope"],
              "control_status": receipt["control_status"] if conclusive else "INDETERMINADO",
              "obligation": obligation, "receipt_sha256": receipt["receipt_sha256"]}
     problems = validate_projection(value)
-    if problems:
-        deny("PROJECTION:" + ",".join(problems))
+    if problems or not consistent_with_receipt(value, receipt):
+        deny("PROJECTION:" + ",".join(problems or ["RECEIPT_MISMATCH"]))
     target = Path(public) / FILE
     temporary = target.with_name(target.name + ".tmp")
-    temporary.write_bytes(canonical_json_bytes(value) + b"\n")
+    temporary.write_bytes(canonical(value) + b"\n")
     os.replace(temporary, target)
     return value
+
+
+def _delivered(check, obligation) -> bool:
+    try:
+        return check(obligation) is True
+    except Exception:
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -339,8 +525,9 @@ def message(value: dict) -> str:
 
 
 def verdict_marker(task: str, run_id: int, sha: str, attempt: int) -> str:
-    if (not TASK.fullmatch(task) or type(run_id) is not int or run_id <= 0
-            or not SHA40.fullmatch(sha) or type(attempt) is not int or not 1 <= attempt <= 3):
+    if (not isinstance(task, str) or not TASK.fullmatch(task) or type(run_id) is not int
+            or run_id <= 0 or not isinstance(sha, str) or not SHA40.fullmatch(sha)
+            or type(attempt) is not int or not 1 <= attempt <= 3):
         deny("MARKER")
     return f"<!-- {MARKER}:{task}:{run_id}:{sha}:{attempt} -->"
 
@@ -351,6 +538,7 @@ def charged_text(value) -> str:
 
 def render_verdict(value: dict) -> str:
     return (verdict_marker(value["task"], value["run_id"], value["proposal_sha"], value["attempt"])
+            + "\n<!-- " + DATA + ":" + canonical(value).decode("utf-8") + " -->"
             + "\nDictamen automático de la evaluación (S2).\n\n"
             + "**Tarea:** `" + value["task"] + "`\n"
             + "**Intento:** " + str(value["attempt"]) + "/3\n"
@@ -358,6 +546,45 @@ def render_verdict(value: dict) -> str:
             + "**Tipo de dictamen:** `" + value["defect_type"] + "`\n"
             + "**Intento cobrado:** " + charged_text(value["charged"]) + "\n\n"
             + message(value))
+
+
+VERDICT_FIRST = re.compile(
+    r"<!-- " + MARKER + r":([a-z][a-z0-9_-]{0,31}):([1-9][0-9]*):([0-9a-f]{40}):([1-3]) -->\Z")
+DATA_LINE = re.compile(r"<!-- " + DATA + r":(\{[^\n]*\}) -->\Z")
+
+
+def _first_line(comment: dict) -> str:
+    return str(comment.get("body") or "").split("\n", 1)[0]
+
+
+def _trusted(comment) -> bool:
+    return (isinstance(comment, dict) and (comment.get("user") or {}).get("login") == TRUSTED
+            and type(comment.get("id")) is int)
+
+
+def parse_verdict(comment: dict) -> dict | None:
+    """B3: a canonical S2 verdict, or None. Exact first-line marker, closed
+    data line, valid projection whose identity matches the marker, and a
+    body that re-renders byte for byte. Anything else is not a verdict."""
+    if not _trusted(comment):
+        return None
+    body = str(comment.get("body") or "")
+    lines = body.split("\n")
+    if len(lines) < 2:
+        return None
+    first, data = VERDICT_FIRST.fullmatch(lines[0]), DATA_LINE.fullmatch(lines[1])
+    if not first or not data:
+        return None
+    try:
+        value = json.loads(data.group(1))
+    except ValueError:
+        return None
+    if validate_projection(value):
+        return None
+    if (value["task"], str(value["run_id"]), value["proposal_sha"], str(value["attempt"])) != (
+            first.group(1), first.group(2), first.group(3), first.group(4)):
+        return None
+    return value if body == render_verdict(value) else None
 
 
 # ---------------------------------------------------------------------------
@@ -379,14 +606,6 @@ def comments(run, repo: str, number: int) -> list[dict]:
     deny("COMMENTS_TOO_MANY")
 
 
-def trusted_with(rows: list[dict], needle: str) -> list[dict]:
-    return sorted((c for c in rows
-                   if (c.get("user") or {}).get("login") == TRUSTED
-                   and needle in str(c.get("body") or "")
-                   and type(c.get("id")) is int),
-                  key=lambda c: c["id"])
-
-
 def _open_or_reason(request: str, api, root: Path) -> str | None:
     from pilot.orchestrator.request_lifecycle import (request_state, OPEN, RequestStateError,
                                                       inactive_reason)
@@ -397,25 +616,56 @@ def _open_or_reason(request: str, api, root: Path) -> str | None:
     return None if state == OPEN else inactive_reason(state)
 
 
-def _post_once(run, api, repo: str, root: Path, request: str, number: int,
-               key: str, body: str) -> str:
-    """Idempotent post with readback. Only trusted-bot markers count; a
-    duplicate left by a race is removed (oldest kept)."""
-    if trusted_with(comments(run, repo, number), key):
-        return "ALREADY_PUBLISHED"
+def _write(run, api, root: Path, request: str, *args: str) -> str | None:
+    """M5: D22 immediately before EVERY write (post, edit or delete)."""
     inactive = _open_or_reason(request, api, root)
     if inactive is not None:
         return inactive
-    run("gh", "issue", "comment", str(number), "--repo", repo, "--body", body)
-    found = trusted_with(comments(run, repo, number), key)
-    if not found:
+    run(*args)
+    return None
+
+
+def _reconcile_identical(run, api, repo, root, request, identical: list[dict]) -> str | None:
+    """Keep the oldest of byte-identical canonical copies; delete only those."""
+    for duplicate in sorted(identical, key=lambda c: c["id"])[1:]:
+        inactive = _write(run, api, root, request, "gh", "api", "-X", "DELETE",
+                          f"repos/{repo}/issues/comments/{duplicate['id']}")
+        if inactive is not None:
+            return inactive
+    return None
+
+
+def _post_canonical(run, api, repo: str, root: Path, request: str, number: int,
+                    first_line: str, body: str, *, rows: list[dict] | None = None) -> str:
+    """B3/M5: idempotent post of one canonical comment. Same first line and
+    different body -> CONFLICT (nothing written or deleted). Identical
+    duplicates (from a race or a failed delete) are reconciled."""
+    rows = comments(run, repo, number) if rows is None else rows
+    same = [c for c in rows if _trusted(c) and _first_line(c) == first_line]
+    if any(str(c.get("body")) != body for c in same):
+        return "CONFLICT"
+    if same:
+        inactive = _reconcile_identical(run, api, repo, root, request, same)
+        if inactive is not None:
+            return inactive
+        return "ALREADY_PUBLISHED" if len(same) == 1 else "DUPLICATES_RECONCILED"
+    inactive = _write(run, api, root, request, "gh", "issue", "comment", str(number),
+                      "--repo", repo, "--body", body)
+    if inactive is not None:
+        return inactive
+    after = [c for c in comments(run, repo, number) if _trusted(c) and _first_line(c) == first_line]
+    if not after:
         deny("READBACK_MISSING")
-    for duplicate in found[1:]:
-        run("gh", "api", "-X", "DELETE", f"repos/{repo}/issues/comments/{duplicate['id']}")
-    return "PUBLISHED" if len(found) == 1 else "PUBLISHED_DEDUPED"
+    if any(str(c.get("body")) != body for c in after):
+        return "CONFLICT"
+    inactive = _reconcile_identical(run, api, repo, root, request, after)
+    if inactive is not None:
+        return inactive
+    return "PUBLISHED" if len(after) == 1 else "PUBLISHED_DEDUPED"
 
 
-def publish_verdict(run, api, repo: str, root: Path, value: dict) -> str:
+def publish_verdict(run, api, repo: str, root: Path, value: dict, *,
+                    rows: list[dict] | None = None) -> str:
     """T22: post the S2 projection on the request issue (also uncharged runs)."""
     from native_feedback_delivery import issue_for_task, FeedbackBlocked
     problems = validate_projection(value)
@@ -433,21 +683,51 @@ def publish_verdict(run, api, repo: str, root: Path, value: dict) -> str:
             or issue.get("pull_request") or issue.get("state") != "open"):
         deny("ISSUE")
     key = verdict_marker(value["task"], value["run_id"], value["proposal_sha"], value["attempt"])
-    return "S2_VERDICT_" + _post_once(run, api, repo, root, f"req-{number}", number,
-                                      key, render_verdict(value))
+    return "S2_VERDICT_" + _post_canonical(run, api, repo, root, f"req-{number}", number,
+                                           key, render_verdict(value), rows=rows)
 
 
-def _artifact_present(api, run_id: int) -> bool:
+def _artifacts(api, run_id: int) -> dict[str, dict]:
     obj = api(f"actions/runs/{run_id}/artifacts?per_page=100")
     rows = obj.get("artifacts") if isinstance(obj, dict) else None
     if not isinstance(rows, list) or len(rows) >= 100:
         deny("ARTIFACTS")
-    found = [a for a in rows if isinstance(a, dict) and a.get("name") == ARTIFACT]
-    return (len(found) == 1 and found[0].get("expired") is not True
-            and (found[0].get("workflow_run") or {}).get("id", run_id) == run_id)
+    found = {}
+    for name in (ARTIFACT, RECEIPT_ARTIFACT):
+        matches = [a for a in rows if isinstance(a, dict) and a.get("name") == name]
+        if (len(matches) == 1 and matches[0].get("expired") is not True
+                and (matches[0].get("workflow_run") or {}).get("id", run_id) == run_id):
+            found[name] = matches[0]
+    return found
+
+
+def _producer_accredited(api, run_id: int) -> bool:
+    """M2: the projection came from this run's own S2 step after a
+    successful S1 reconciliation, in the single native job."""
+    jobs = api(f"actions/runs/{run_id}/jobs?per_page=100")
+    rows = jobs.get("jobs") if isinstance(jobs, dict) else None
+    if not isinstance(rows, list) or len(rows) != 1 or rows[0].get("name") != "native":
+        return False
+    steps = {s.get("name"): s for s in rows[0].get("steps") or [] if isinstance(s, dict)}
+    return all(steps.get(name, {}).get("conclusion") == "success" for name in PRODUCER_STEPS)
+
+
+def _download_json(run, repo: str, run_id: int, name: str, filename: str) -> dict:
+    with tempfile.TemporaryDirectory(prefix="lf-s2-") as directory:
+        run("gh", "run", "download", str(run_id), "--repo", repo, "--name", name,
+            "--dir", directory)
+        file = Path(directory) / filename
+        if file.is_symlink() or not file.is_file() or file.stat().st_size > MAX_BYTES:
+            deny("ARTIFACT_FILE")
+        try:
+            value = json.loads(file.read_text("utf-8"))
+        except (ValueError, UnicodeError):
+            deny("ARTIFACT_JSON")
+    return value
 
 
 def recover_one(run, api, repo: str, root: Path, item: dict, cache: dict) -> str:
+    import native_exam_control as c
     from native_feedback_delivery import _run_identity, issue_for_task, FeedbackBlocked
     identity = _run_identity(item, repo)
     if identity is None:
@@ -462,25 +742,33 @@ def recover_one(run, api, repo: str, root: Path, item: dict, cache: dict) -> str
         return "S2_NO_SOURCE_ISSUE"
     if number not in cache:
         cache[number] = comments(run, repo, number)
-    if trusted_with(cache[number], f"{MARKER}:{task}:{run_id}:{sha}:"):
+    prefix = f"<!-- {MARKER}:{task}:{run_id}:{sha}:"
+    same = [cm for cm in cache[number] if _trusted(cm) and _first_line(cm).startswith(prefix)]
+    if same:
+        parsed = [parse_verdict(cm) for cm in same]
+        if any(p is None for p in parsed) or len({str(cm.get("body")) for cm in same}) != 1:
+            return "S2_VERDICT_CONFLICT"
+        inactive = _reconcile_identical(run, api, repo, root, f"req-{number}", same)
+        if inactive is not None:
+            return inactive
+        if len(same) > 1:
+            cache.pop(number, None)
+            return "S2_VERDICT_DUPLICATES_RECONCILED"
         return "S2_VERDICT_ALREADY_PUBLISHED"
-    if not _artifact_present(api, run_id):
+    available = _artifacts(api, run_id)
+    if ARTIFACT not in available:
         return "S2_NO_ARTIFACT"
-    with tempfile.TemporaryDirectory(prefix="lf-s2-") as directory:
-        run("gh", "run", "download", str(run_id), "--repo", repo,
-            "--name", ARTIFACT, "--dir", directory)
-        file = Path(directory) / FILE
-        if file.is_symlink() or not file.is_file() or file.stat().st_size > MAX_BYTES:
-            deny("ARTIFACT_FILE")
-        try:
-            value = json.loads(file.read_text("utf-8"))
-        except (ValueError, UnicodeError):
-            deny("ARTIFACT_JSON")
+    if RECEIPT_ARTIFACT not in available or not _producer_accredited(api, run_id):
+        deny("ARTIFACT_PROVENANCE")
+    value = _download_json(run, repo, run_id, ARTIFACT, FILE)
     if validate_projection(value):
         deny("ARTIFACT_SCHEMA")
     if (value["task"], value["run_id"], value["proposal_sha"]) != (task, run_id, sha):
         deny("ARTIFACT_IDENTITY")
-    status = publish_verdict(run, api, repo, root, value)
+    receipt = _download_json(run, repo, run_id, RECEIPT_ARTIFACT, c.RECEIPT_FILE)
+    if not consistent_with_receipt(value, receipt):
+        deny("ARTIFACT_RECEIPT_MISMATCH")
+    status = publish_verdict(run, api, repo, root, value, rows=cache[number])
     cache.pop(number, None)
     return status
 
@@ -509,12 +797,13 @@ def recover_sweep(run, api, repo: str, root: Path, *, history: dict | None = Non
     return outcomes
 
 
-# --- CP3.6 terminal lot summary on the exam-request -------------------------
-VERDICT_LINE = re.compile(
-    MARKER + r":([a-z][a-z0-9_-]{0,31}):([1-9][0-9]*):([0-9a-f]{40}):([1-3]) -->")
-DEFECT_LINE = re.compile(r"\*\*Tipo de dictamen:\*\* `([A-Z_]+)`")
-CHARGED_LINE = re.compile(r"\*\*Intento cobrado:\*\* (sí|no|no determinado)")
-EVIDENCE = re.compile(r"(?:INTEGRADO-[0-9a-f]{40}|AGOTADO)\Z")
+# --- CP3.6 terminal lot summary on the exam-request (R1 B6) ------------------
+OUTCOMES = ("INTEGRADO", "AGOTADO", "FORMATO")
+LOT_FIRST = re.compile(r"<!-- " + LOT_MARKER + r":([a-z][a-z0-9_-]{0,31}):"
+                       r"(INTEGRADO-[0-9a-f]{40}|AGOTADO|FORMATO) -->\Z")
+LOT_DATA = re.compile(r"<!-- " + LOT_MARKER + r"_DATA:(\{[^\n]*\}) -->\Z")
+RESULT_TEXT = {"INTEGRADO": "integrado en main", "AGOTADO": "intentos verificados agotados",
+               "FORMATO": "bloqueado por el límite de rechazos de formato"}
 
 
 def exam_convention_v2(root: Path, request: str, task: str) -> bool:
@@ -530,42 +819,97 @@ def exam_convention_v2(root: Path, request: str, task: str) -> bool:
 
 
 def attempt_verdicts(rows: list[dict], task: str) -> list[dict]:
-    from native_exam_control import DEFECTS
+    """Canonical S2 verdicts of one task (B3: never substrings)."""
     seen = {}
-    for c in trusted_with(rows, f"{MARKER}:{task}:"):
-        body = str(c.get("body"))
-        match, defect, charged = (VERDICT_LINE.search(body), DEFECT_LINE.search(body),
-                                  CHARGED_LINE.search(body))
-        if not match or match.group(1) != task or not defect or defect.group(1) not in DEFECTS:
+    for comment in rows:
+        value = parse_verdict(comment)
+        if value is None or value["task"] != task:
             continue
-        run_id = int(match.group(2))
-        seen.setdefault(run_id, {"run_id": run_id, "attempt": int(match.group(4)),
-                                 "defect_type": defect.group(1),
-                                 "charged": charged.group(1) if charged else "no determinado"})
+        seen.setdefault(value["run_id"], {"run_id": value["run_id"], "attempt": value["attempt"],
+                                          "defect_type": value["defect_type"],
+                                          "charged": charged_text(value["charged"])})
     return sorted(seen.values(), key=lambda row: row["run_id"])
 
 
-def render_lot(task: str, evidence: str, verdicts: list[dict]) -> str:
-    result = ("integrado en main (`" + evidence.split("-", 1)[1] + "`)"
-              if evidence.startswith("INTEGRADO-") else "intentos agotados")
-    lines = [f"<!-- {LOT_MARKER}:{task}:{evidence} -->",
+def lot_data(item: dict, verdicts: list[dict]) -> dict:
+    """Closed summary. COMPLETO only when every expected Worker run of the
+    terminal evidence has a canonical verdict; otherwise PARCIAL."""
+    expected = sorted({int(r) for r in item.get("expected_run_ids") or []})
+    present = {row["run_id"] for row in verdicts}
+    missing = [r for r in expected if r not in present]
+    if item["outcome"] == "INTEGRADO" and not expected:
+        missing = ["PASS_RUN_UNRESOLVED"]
+    return {"schema_version": LOT_SCHEMA, "task": item["task"], "outcome": item["outcome"],
+            "evidence": item["evidence"], "expected_run_ids": expected,
+            "completeness": "PARCIAL" if missing else "COMPLETO",
+            "missing": [str(m) for m in missing], "verdicts": verdicts}
+
+
+def lot_key(task: str, outcome: str, evidence: str) -> str:
+    tag = "INTEGRADO-" + evidence if outcome == "INTEGRADO" else outcome
+    first = f"<!-- {LOT_MARKER}:{task}:{tag} -->"
+    if not LOT_FIRST.fullmatch(first):
+        deny("LOT_MARKER")
+    return first
+
+
+def render_lot(data: dict) -> str:
+    lines = [lot_key(data["task"], data["outcome"], data["evidence"]),
+             "<!-- " + LOT_MARKER + "_DATA:" + canonical(data).decode("utf-8") + " -->",
              "Resumen terminal del lote (S2). Solo dictámenes; sin contenido del examen.", "",
-             "**Tarea:** `" + task + "`", "**Resultado:** " + result, ""]
-    for row in verdicts:
+             "**Tarea:** `" + data["task"] + "`",
+             "**Resultado:** " + RESULT_TEXT[data["outcome"]]
+             + (" (`" + data["evidence"] + "`)" if data["outcome"] == "INTEGRADO" else ""),
+             "**Completitud:** " + data["completeness"]
+             + (" (faltan: " + ", ".join(data["missing"]) + ")" if data["missing"] else ""), ""]
+    for row in data["verdicts"]:
         lines.append(f"- Intento {row['attempt']} (run {row['run_id']}): `{row['defect_type']}`"
                      f", cobrado: {row['charged']}")
-    if any(row["defect_type"] == "DEFECTO_EXAMEN" for row in verdicts):
+    if not data["verdicts"]:
+        lines.append("- Sin dictámenes S2 registrados.")
+    if any(row["defect_type"] == "DEFECTO_EXAMEN" for row in data["verdicts"]):
         lines += ["", "Al menos un dictamen fue DEFECTO_EXAMEN: corresponde revisar el examen."]
     return "\n".join(lines)
 
 
+def parse_lot(comment: dict) -> dict | None:
+    if not _trusted(comment):
+        return None
+    lines = str(comment.get("body") or "").split("\n")
+    if len(lines) < 2 or not LOT_FIRST.fullmatch(lines[0]):
+        return None
+    match = LOT_DATA.fullmatch(lines[1])
+    try:
+        data = json.loads(match.group(1)) if match else None
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("schema_version") != LOT_SCHEMA:
+        return None
+    try:
+        return data if str(comment.get("body")) == render_lot(data) else None
+    except (KeyError, TypeError, S2Blocked):
+        return None
+
+
+def _lot_item_valid(item) -> bool:
+    if not isinstance(item, dict) or item.get("outcome") not in OUTCOMES:
+        return False
+    if not isinstance(item.get("task"), str) or not TASK.fullmatch(item["task"]):
+        return False
+    evidence = item.get("evidence")
+    if item["outcome"] == "INTEGRADO":
+        return isinstance(evidence, str) and SHA40.fullmatch(evidence) is not None
+    return evidence == item["outcome"]
+
+
 def publish_lot_verdicts(run, api, repo: str, root: Path, request: str,
-                         items: list[tuple[str, str]], resolve_exam_issue) -> list[dict]:
-    """``items``: (task, terminal evidence). Publishes before the request is
-    closed (D22: nothing once it is not OPEN). Only S2-convention tasks."""
-    items = [(t, e) for t, e in items
-             if isinstance(t, str) and TASK.fullmatch(t) and isinstance(e, str)
-             and EVIDENCE.fullmatch(e) and exam_convention_v2(root, request, t)]
+                         items: list[dict], resolve_exam_issue) -> list[dict]:
+    """``items``: {task, outcome, evidence, expected_run_ids, binding}. Published
+    while the request is OPEN (D22, no exception), only for S2-convention
+    exams. A partial summary is later completed in place; a complete one
+    that disagrees is a CONFLICT (never rewritten)."""
+    items = [i for i in items if _lot_item_valid(i)
+             and exam_convention_v2(root, request, i["task"])]
     if not items:
         return []
     if not REQUEST.fullmatch(request):
@@ -575,20 +919,40 @@ def publish_lot_verdicts(run, api, repo: str, root: Path, request: str,
         return [{"request": request, "status": "S2_LOT_" + inactive}]
     request_rows = comments(run, repo, int(request[4:]))
     outcomes = []
-    for task, evidence in sorted(set(items)):
-        verdicts = attempt_verdicts(request_rows, task)
-        if not verdicts:
-            outcomes.append({"request": request, "task": task, "status": "S2_LOT_NO_VERDICTS"})
-            continue
-        number = resolve_exam_issue(task)
+    for item in sorted(items, key=lambda i: (i["task"], i["outcome"])):
+        task = item["task"]
+        data = lot_data(item, attempt_verdicts(request_rows, task))
+        try:
+            number = resolve_exam_issue(item)
+        except Exception:
+            number = None
         if type(number) is not int or number <= 0:
             outcomes.append({"request": request, "task": task,
                              "status": "S2_LOT_EXAM_REQUEST_UNRESOLVED"})
             continue
-        key = f"<!-- {LOT_MARKER}:{task}:{evidence} -->"
-        status = _post_once(run, api, repo, root, request, number, key,
-                            render_lot(task, evidence, verdicts))
+        first = lot_key(task, data["outcome"], data["evidence"])
+        body = render_lot(data)
+        rows = comments(run, repo, number)
+        same = [c for c in rows if _trusted(c) and _first_line(c) == first]
+        parsed = [parse_lot(c) for c in same]
+        status = None
+        if same and len(same) == 1 and parsed[0] is not None and parsed[0] != data:
+            old = parsed[0]
+            old_runs = {r["run_id"]: r for r in old["verdicts"]}
+            superset = all(old_runs[r["run_id"]] == r for r in data["verdicts"]
+                           if r["run_id"] in old_runs) and set(old_runs) <= {
+                               r["run_id"] for r in data["verdicts"]}
+            if old["completeness"] == "PARCIAL" and superset:
+                inactive = _write(run, api, root, request, "gh", "api", "-X", "PATCH",
+                                  f"repos/{repo}/issues/comments/{same[0]['id']}",
+                                  "-f", "body=" + body)
+                status = inactive or "UPDATED"
+            else:
+                status = "CONFLICT"
+        if status is None:
+            status = _post_canonical(run, api, repo, root, request, number, first, body, rows=rows)
         outcomes.append({"request": request, "task": task, "exam_issue": number,
+                         "completeness": data["completeness"],
                          "status": "S2_LOT_VERDICT_" + status})
     return outcomes
 
@@ -612,6 +976,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("phase", choices=("project", "publish"))
     parser.add_argument("--control", type=Path)
+    parser.add_argument("--source", type=Path)
     parser.add_argument("--public", type=Path, required=True)
     parser.add_argument("--private", type=Path)
     parser.add_argument("--task", required=True)
@@ -626,8 +991,16 @@ def main(argv=None) -> int:
                 deny("PROJECT_ENVIRONMENT")
             from native_control_reconcile import expected_identity
             task, run_id, attempt = expected_identity(args.task, args.run_id, args.attempt)
+            delivered = None
+            if args.control is not None and args.source is not None:
+                try:
+                    from native_run import load_registration
+                    raw_task, _ = load_registration(args.control, task)
+                    delivered = delivered_checker(args.control, args.source, task, raw_task)
+                except Exception:
+                    delivered = None   # no re-validation -> no obligation
             value = project(args.public, args.private, task=task, run_id=run_id,
-                            attempt=attempt, proposal_sha=args.sha)
+                            attempt=attempt, proposal_sha=args.sha, delivered=delivered)
             print("S2_PROJECTED:" + value["defect_type"])
             return 0
         if (not os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_REPOSITORY") != REPO

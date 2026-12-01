@@ -8,32 +8,48 @@ manifest keeps ``schema_version: 1`` and a single command).
   - 0 when the body completes;
   - the private exit code of the failure code (64-125, deterministic: sorted
     codes, 64 + index) when ``fail("CODE...")`` is called;
-  - 1 for any other exception or interpreter error ("not determined").
-  Signals and kills give a negative code ("not determined").
-* An AST lint forbids ``sys.exit``, ``os._exit``, ``exit``, ``quit``,
-  ``SystemExit``, ``os.exec*``, redefining ``fail`` or the preamble names,
-  dynamic code (``exec``/``eval``/``compile``/``__import__``) and broad
-  ``except`` clauses that could swallow ``fail``. A subprocess exit code
-  therefore cannot become the exam's exit code.
-* ``signal`` maps each private exit code to a public obligation
-  (``REQ-*`` of the lot, a ``STD-*`` of the delivered context,
-  ``CONTRACT:<public path>``, ``REQUEST``) or ``None`` (``env:``).
+  - 1 for any other exception, interpreter error or unknown code ("not
+    determined"). Signals and kills give a negative code ("not determined").
+* R1 B2: the candidate is examined only through external interfaces (HTTP,
+  SQL, a subprocess whose own exit code is never propagated). The preamble
+  removes the working directory (the candidate workspace) from ``sys.path``
+  before any other import, installs an import guard that refuses any module
+  located outside the interpreter's own installation, and turns a reserved
+  code into 1 if a module from the workspace was loaded anyway. The AST lint
+  is the examiner's DISCIPLINE (it rejects exits, dynamic resolution, import
+  machinery and broad excepts), not a Python sandbox.
+* R1 B4: the oracle itself commits to the diagnostic map: the preamble
+  carries ``_LF_SIGNAL_SHA256``, the digest of the private ``signal`` map.
+  holdout_sha256 (registered at publication, immutable) therefore pins the
+  map; a reference whose map does not match gives no signal, and a new trace
+  produces a different oracle (a new exam version), never a silent reassign.
 """
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 from pathlib import Path
 
 CONVENTION = "LF_S2_V2"
+SIGNAL_SCHEMA = "LF_S2_SIGNAL_V1"
 EXIT_MIN, EXIT_MAX = 64, 125
 FAIL_CODE = re.compile(r"""fail\(\s*f?["']([A-Z][A-Z0-9_]*)""")
+SIGNAL_DIGEST = re.compile(r'\A(?:[^\n]*\n){0,40}?_LF_SIGNAL_SHA256 = "([0-9a-f]{64})"\n')
 RESERVED = frozenset({"fail", "lf_cleanup", "lf_popen"})
 EXIT_NAMES = frozenset({"exit", "quit", "SystemExit"})
+# Only exits that could carry a chosen code. kill/abort give a negative code
+# ("not determined") and process.kill() is legitimate cleanup.
 EXIT_ATTRS = frozenset({"exit", "_exit", "execv", "execve", "execl", "execle", "execlp",
                         "execlpe", "execvp", "execvpe", "fexecve"})
-DYNAMIC = frozenset({"exec", "eval", "compile", "__import__"})
+DYNAMIC = frozenset({"exec", "eval", "compile", "__import__", "getattr", "setattr",
+                     "delattr", "vars", "globals", "locals", "breakpoint"})
+IMPORT_MACHINERY = frozenset({"importlib", "runpy", "imp", "pkgutil", "zipimport", "ctypes",
+                              "cffi", "code", "codeop", "builtins", "inspect", "gc", "operator",
+                              "site", "sysconfig", "marshal"})
+SYS_ATTRS = frozenset({"path", "meta_path", "path_hooks", "path_importer_cache", "modules",
+                       "addaudithook", "settrace", "setprofile", "excepthook"})
 
 
 class ConventionBlocked(RuntimeError):
@@ -66,16 +82,25 @@ def _bound_names(node) -> list[str]:
 
 
 def lint(script: str) -> None:
-    """Reject a v2 exam that could fake or propagate an exit code."""
+    """Examiner discipline for a v2 exam. NOT a sandbox: it rejects the
+    known ways an exam could fake or propagate an exit code, reach the
+    import machinery or resolve names dynamically. Interaction with the
+    candidate must go through external interfaces only."""
     try:
         tree = ast.parse(script)
     except SyntaxError:
         raise ConventionBlocked("EXAM_LINT_SYNTAX") from None
+    sys_aliases = {"sys"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "sys":
+                    sys_aliases.add(alias.asname or "sys")
     for node in ast.walk(tree):
         bound = []
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             bound.append(node.name)
-        elif isinstance(node, (ast.Assign,)):
+        elif isinstance(node, ast.Assign):
             for target in node.targets:
                 bound.extend(_bound_names(target))
         elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
@@ -92,10 +117,19 @@ def lint(script: str) -> None:
             for target in node.targets:
                 bound.extend(_bound_names(target))
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            if isinstance(node, ast.ImportFrom) and (node.level or 0) > 0:
+                raise ConventionBlocked("EXAM_V2_LINT_CANDIDATE_IMPORT")
             for alias in node.names:
+                root = (node.module if isinstance(node, ast.ImportFrom) else alias.name) or ""
+                if root.split(".")[0] in IMPORT_MACHINERY:
+                    raise ConventionBlocked("EXAM_V2_LINT_IMPORT_MACHINERY")
                 bound.append(alias.asname or alias.name.split(".")[0])
+                if alias.name == "*":
+                    raise ConventionBlocked("EXAM_V2_LINT_STAR_IMPORT")
                 if isinstance(node, ast.ImportFrom) and alias.name in EXIT_ATTRS | EXIT_NAMES:
                     raise ConventionBlocked("EXAM_V2_LINT_EXIT")
+                if isinstance(node, ast.ImportFrom) and node.module == "sys" and alias.name in SYS_ATTRS:
+                    raise ConventionBlocked("EXAM_V2_LINT_IMPORT_MACHINERY")
         elif isinstance(node, ast.arg):
             bound.append(node.arg)
         if any(name in RESERVED for name in bound):
@@ -107,13 +141,18 @@ def lint(script: str) -> None:
                 raise ConventionBlocked("EXAM_V2_LINT_EXIT")
             if node.id in DYNAMIC:
                 raise ConventionBlocked("EXAM_V2_LINT_DYNAMIC_CODE")
-            if node.id.lower().startswith("_lf_"):
+            if node.id.lower().startswith("_lf_") or (node.id.startswith("__") and node.id.endswith("__")
+                                                       and node.id not in ("__name__", "__file__")):
                 raise ConventionBlocked("EXAM_V2_LINT_RESERVED_NAME")
-        if isinstance(node, ast.Attribute) and node.attr in EXIT_ATTRS:
-            raise ConventionBlocked("EXAM_V2_LINT_EXIT")
+        if isinstance(node, ast.Attribute):
+            if node.attr in EXIT_ATTRS:
+                raise ConventionBlocked("EXAM_V2_LINT_EXIT")
+            if node.attr.startswith("__") and node.attr.endswith("__"):
+                raise ConventionBlocked("EXAM_V2_LINT_DYNAMIC_CODE")
+            if isinstance(node.value, ast.Name) and node.value.id in sys_aliases and node.attr in SYS_ATTRS:
+                raise ConventionBlocked("EXAM_V2_LINT_IMPORT_MACHINERY")
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and (
                 node.value in EXIT_ATTRS or node.value in EXIT_NAMES):
-            # getattr(sys, "exit") and similar indirections.
             raise ConventionBlocked("EXAM_V2_LINT_EXIT")
         if isinstance(node, ast.ExceptHandler):
             if node.type is None or (isinstance(node.type, ast.Name)
@@ -124,10 +163,42 @@ def lint(script: str) -> None:
                 raise ConventionBlocked("EXAM_V2_LINT_BROAD_EXCEPT")
 
 
+# The first statements touch only built-in modules. The working directory
+# (the candidate workspace) leaves sys.path before any other import, so a
+# candidate file such as re.py can never shadow the standard library.
 PREAMBLE = '''import sys as _lf_sys
+_lf_sys.path[:] = [_lf_p for _lf_p in _lf_sys.path if _lf_p not in ("", ".")]
+_lf_sys.dont_write_bytecode = True
+import posix as _lf_posix
+_LF_SIGNAL_SHA256 = "{signal_sha256}"
+_LF_EXIT = {exit_map}
+_lf_cwd = _lf_posix.getcwd()
+_lf_sys.path[:] = [_lf_p for _lf_p in _lf_sys.path
+                   if not (_lf_p == _lf_cwd or _lf_p.startswith(_lf_cwd.rstrip("/") + "/"))]
 import os as _lf_os
 import re as _lf_re
-_LF_EXIT = {exit_map}
+import importlib.machinery as _lf_machinery
+_lf_cwd = _lf_os.path.realpath(_lf_cwd)
+_LF_ROOTS = tuple(sorted({{_lf_os.path.realpath(_lf_r) for _lf_r in (
+    _lf_sys.prefix, _lf_sys.base_prefix, _lf_sys.exec_prefix, _lf_sys.base_exec_prefix)}}))
+def _lf_allowed(_lf_origin):
+    _lf_real = _lf_os.path.realpath(_lf_origin)
+    if _lf_real == _lf_cwd or _lf_real.startswith(_lf_cwd + _lf_os.sep):
+        return False
+    return any(_lf_real.startswith(_lf_root + _lf_os.sep) for _lf_root in _LF_ROOTS)
+class _LFImportGuard:
+    @classmethod
+    def find_spec(cls, name, path=None, target=None):
+        spec = _lf_machinery.PathFinder.find_spec(name, path, target)
+        if spec is None:
+            return None
+        places = list(spec.submodule_search_locations or [])
+        if spec.origin not in (None, "built-in", "frozen"):
+            places.append(spec.origin)
+        if not places or not all(_lf_allowed(_lf_place) for _lf_place in places):
+            raise ImportError("LF_EXAM_IMPORT_OUTSIDE_RUNTIME")
+        return spec
+_lf_sys.meta_path.insert(0, _LFImportGuard)
 _LF_BODY = {body}
 class _LFExamFail(BaseException):
     def __init__(self, rc):
@@ -165,6 +236,12 @@ def _lf_finish():
                 process.wait(timeout=10)
         except BaseException:
             pass
+def _lf_foreign_code_loaded():
+    for _lf_module in list(_lf_sys.modules.values()):
+        _lf_file = getattr(_lf_module, "__file__", None)
+        if isinstance(_lf_file, str) and not _lf_allowed(_lf_file):
+            return True
+    return False
 _lf_rc = 1
 try:
     _lf_namespace = {{"__name__": "__main__", "fail": fail, "lf_cleanup": lf_cleanup,
@@ -178,18 +255,51 @@ except BaseException:
 finally:
     _lf_finish()
 try:
-    _lf_sys.stdout.flush()
-    _lf_sys.stderr.flush()
+    if _lf_rc != 0 and _lf_foreign_code_loaded():
+        _lf_rc = 1
 finally:
-    _lf_os._exit(_lf_rc)
+    try:
+        _lf_sys.stdout.flush()
+        _lf_sys.stderr.flush()
+    finally:
+        _lf_os._exit(_lf_rc)
 '''
 
 
-def wrap(script: str) -> str:
+def canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def signal_digest(signal: dict) -> str:
+    """Commitment of the private map, carried inside the oracle (B4)."""
+    return hashlib.sha256(canonical({"schema_version": SIGNAL_SCHEMA, "signal": signal})).hexdigest()
+
+
+def wrap(script: str, signal_sha256: str = "0" * 64) -> str:
     """The single-command v2 exam: fixed preamble + the exam body as data."""
+    if not re.fullmatch(r"[0-9a-f]{64}", signal_sha256):
+        raise ConventionBlocked("EXAM_SIGNAL_DIGEST_INVALID")
     mapping = exit_map(script)
     return PREAMBLE.format(exit_map=json.dumps(mapping, sort_keys=True),
-                           body=repr(script))
+                           body=repr(script), signal_sha256=signal_sha256)
+
+
+def oracle_signal_digest(oracle_manifest: bytes | dict) -> str | None:
+    """The map commitment of a v2 oracle (None for a legacy oracle). Read
+    from the fixed preamble header only, never from the exam body."""
+    try:
+        manifest = (json.loads(oracle_manifest) if isinstance(oracle_manifest, (bytes, str))
+                    else oracle_manifest)
+        commands = manifest["commands"]
+        if not isinstance(commands, list) or len(commands) != 1:
+            return None
+        argv = commands[0]["argv"]
+        script = "".join(argv[3:]) if len(argv) > 3 else ""
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    match = SIGNAL_DIGEST.match(script)
+    digest = match.group(1) if match else None
+    return digest if digest and digest != "0" * 64 else None
 
 
 def obligation_for(target: str, *, lot_rules: set[str], delivered_standards,
@@ -243,7 +353,12 @@ def build_signal(script: str, trace: dict, *, lot_rules: set[str], delivered_sta
     return signal
 
 
-def functional_failure(returncode, signal: dict) -> bool:
-    """A mutant counts only if it fails with a mapped, non-null obligation."""
-    return (type(returncode) is int and EXIT_MIN <= returncode <= EXIT_MAX
+def functional_failure(result, signal: dict) -> bool:
+    """B5: a mutant counts only as the Worker would see it: status FAIL,
+    reason EXIT_NONZERO and a reserved exit code mapped to an obligation."""
+    status = getattr(result, "status", None)
+    reason = getattr(result, "reason", None)
+    returncode = getattr(result, "returncode", None)
+    return (status == "FAIL" and reason == "EXIT_NONZERO"
+            and type(returncode) is int and EXIT_MIN <= returncode <= EXIT_MAX
             and signal.get(str(returncode)) is not None)

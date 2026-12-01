@@ -181,70 +181,123 @@ def exercise(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
 WORKER_STEP_BUDGET_SECONDS = 35 * 60   # worker-native.yml Worker step
 BUDGET_MARGIN_SECONDS = 3 * 60          # setup, DB resets and evidence writes
 CLEANUP_PROBE_SECONDS = 5
+VENDOR_PATH = "/usr/local/bin:/usr/bin:/bin"   # vendor _command_environment PATH
+_PR_SET_CHILD_SUBREAPER = 36
 
 
-def _probe_survivors(nonce: str) -> list[int]:
-    """PIDs whose environment still carries this run's nonce (Linux /proc)."""
-    found = []
-    needle = ("LF_EXAM_RUN_NONCE=" + nonce).encode()
+def _become_subreaper() -> bool:
+    """M3: every orphan of an exam run is re-parented to this process, so a
+    survivor is found by ancestry, whatever its session, group or environment."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        return libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0
+    except (OSError, AttributeError):
+        return False
+
+
+def _proc_table() -> dict[int, tuple[int, str]]:
+    """pid -> (ppid, state) for every visible process (Linux /proc)."""
+    table = {}
     for entry in Path("/proc").glob("[0-9]*"):
         try:
-            if needle in (entry / "environ").read_bytes().split(b"\0"):
-                found.append(int(entry.name))
-        except (OSError, ValueError):
+            raw = (entry / "stat").read_text()
+            fields = raw[raw.rindex(")") + 2:].split()
+            table[int(entry.name)] = (int(fields[1]), fields[0])
+        except (OSError, ValueError, IndexError):
             continue
-    return found
+    return table
 
 
-def run_oracle_v2(raw: bytes, workdir: Path, python: str, *,
-                  timeout: int | None = None) -> tuple[int | None, float]:
-    """(returncode | None on timeout, seconds). Like the vendor: own session,
-    the whole group is killed on timeout. Any process of this run that
-    survives (FAIL, exception or timeout) blocks: EXAM_CLEANUP_LEAK."""
-    import secrets
-    import signal
+def descendants(root_pid: int, table: dict[int, tuple[int, str]] | None = None) -> list[int]:
+    table = _proc_table() if table is None else table
+    children: dict[int, list[int]] = {}
+    for pid, (ppid, _state) in table.items():
+        children.setdefault(ppid, []).append(pid)
+    found, stack = [], list(children.get(root_pid, []))
+    while stack:
+        pid = stack.pop()
+        found.append(pid)
+        stack.extend(children.get(pid, []))
+    return sorted(found)
+
+
+def _survivors(baseline: set[int]) -> list[int]:
+    """Live (non-zombie) descendants of this process that did not exist
+    before the run. Zombies of the run are reaped."""
     import time
+    deadline = time.monotonic() + 10
+    while True:
+        table = _proc_table()
+        alive = []
+        for pid in descendants(os.getpid(), table):
+            if pid in baseline:
+                continue
+            if table.get(pid, (0, ""))[1] == "Z":
+                try:
+                    os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    pass
+                continue
+            alive.append(pid)
+        if not alive or time.monotonic() >= deadline:
+            return alive
+        time.sleep(0.2)
+
+
+def _vendor_command(raw: bytes, python: str, *, timeout=None):
+    """The oracle's single command as the vendor AcceptanceCommand. argv[0]
+    'lf-python' is kept when the Worker's wrapper exists on the vendor PATH;
+    otherwise the same interpreter is given by absolute path."""
+    from programming_agent_runner.worker_spec import AcceptanceCommand
     commands = json.loads(raw)["commands"]
     if len(commands) != 1:
         raise ExamBlocked("EXAM_V2_SINGLE_COMMAND")
     cmd = commands[0]
     argv = list(cmd["argv"])
-    if argv[0] == "lf-python":
+    if argv[0] == "lf-python" and shutil.which("lf-python", path=VENDOR_PATH) is None:
         argv[0] = python
-    nonce = secrets.token_hex(16)
-    env = {**command_env(), "LF_EXAM_RUN_NONCE": nonce}
+    return AcceptanceCommand(name=cmd["name"], argv=tuple(argv),
+                             timeout_seconds=cmd["timeout_seconds"] if timeout is None else timeout,
+                             max_output_bytes=cmd["max_output_bytes"])
+
+
+def run_oracle_v2(raw: bytes, workdir: Path, python: str, *, timeout=None):
+    """B5: run with the ORIGINAL vendor acceptance executor
+    (run_acceptance_command: minimal env, own session, timeout and
+    max_output_bytes on stdout+stderr, group kill) inside the same database
+    and fixture environment as the Worker. Returns (AcceptanceResult,
+    seconds). M3: any descendant that survives blocks (EXAM_CLEANUP_LEAK)."""
+    import signal
+    import time
+    from programming_agent_runner.worker_commands import run_acceptance_command
+    from pilot.worker_v08.worker_db_env import worker_database_environment
+    if not _become_subreaper():
+        raise ExamBlocked("EXAM_CLEANUP_UNVERIFIABLE")
+    command = _vendor_command(raw, python, timeout=timeout)
+    baseline = set(descendants(os.getpid()))
     started = time.monotonic()
-    process = subprocess.Popen(argv, cwd=workdir, env=env, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               start_new_session=True)
-    try:
-        returncode = process.wait(timeout=timeout or cmd["timeout_seconds"])
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        process.wait()
-        returncode = None
+    with worker_database_environment():
+        result = run_acceptance_command(workdir, command)
     elapsed = time.monotonic() - started
-    deadline = time.monotonic() + 10
-    while (survivors := _probe_survivors(nonce)) and time.monotonic() < deadline:
-        time.sleep(0.2)
+    survivors = _survivors(baseline)
     if survivors:
         for pid in survivors:
             try:
                 os.kill(pid, signal.SIGKILL)
             except OSError:
                 pass
+        _survivors(baseline)
         raise ExamBlocked("EXAM_CLEANUP_LEAK")
-    return returncode, elapsed
+    return result, elapsed
 
 
 def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
                 python: str, signal: dict) -> dict:
-    """Reference exits 0; each mutant exits with a code whose obligation is not
-    null (timeouts, exceptions and start failures do not count); cleanup is
-    accredited after each FAIL and after a forced timeout of the reference."""
+    """Reference: PASS. Each mutant: FAIL + EXIT_NONZERO + a reserved code
+    mapped to an obligation (timeout, output limit, start failure, exception
+    or an env: code do not count). Cleanup is checked after every run and
+    after a forced timeout of the reference, which must really time out."""
     from pilot.orchestrator.exam_convention_v2 import functional_failure
     if not mutants:
         raise ExamBlocked("EXAM_WITHOUT_MUTANTS")
@@ -255,18 +308,30 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
             overlay(candidate, files, candidate)
             case = worker_order_copy(candidate, Path(tmp) / "commands")
             results[label], seconds[label] = run_oracle_v2(raw, case, python)
-    if results["reference"] != 0:
+    if results["reference"].status != "PASS":
         raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS")
-    weak = sorted(k for k, rc in results.items()
-                  if k != "reference" and not functional_failure(rc, signal))
+    weak = sorted(k for k, result in results.items()
+                  if k != "reference" and not functional_failure(result, signal))
     if weak:
         raise ExamBlocked("EXAM_MUTANTS_NOT_FUNCTIONAL:" + ",".join(weak))
-    with tempfile.TemporaryDirectory(prefix="lf-exam-timeout-") as tmp:
-        candidate = clean_copy(worktree, Path(tmp) / "candidate")
-        overlay(candidate, reference, candidate)
-        case = worker_order_copy(candidate, Path(tmp) / "commands")
-        run_oracle_v2(raw, case, python, timeout=CLEANUP_PROBE_SECONDS)
-    return {"results": results, "reference_seconds": seconds["reference"]}
+    # M3: the forced timeout must really happen (TIMEOUT reported by the
+    # vendor executor), then nothing may survive. Shorter deadlines are tried
+    # for a fast exam; never triggering it blocks publication.
+    probe = min(CLEANUP_PROBE_SECONDS, seconds["reference"] / 2)
+    timed = None
+    for _ in range(4):
+        with tempfile.TemporaryDirectory(prefix="lf-exam-timeout-") as tmp:
+            candidate = clean_copy(worktree, Path(tmp) / "candidate")
+            overlay(candidate, reference, candidate)
+            case = worker_order_copy(candidate, Path(tmp) / "commands")
+            timed, _ = run_oracle_v2(raw, case, python, timeout=max(0.01, probe))
+        if timed.reason == "TIMEOUT":
+            break
+        probe /= 2
+    if timed is None or timed.reason != "TIMEOUT":
+        raise ExamBlocked("EXAM_TIMEOUT_PROBE_NOT_TRIGGERED")
+    return {"results": {k: (r.status, r.reason, r.returncode) for k, r in results.items()},
+            "reference_seconds": seconds["reference"]}
 
 
 def time_budget(visible_seconds: float, hidden_seconds: float) -> None:
@@ -635,6 +700,18 @@ def main() -> int:
         check_trace(script, trace, a.worktree, a.reference, a.request)
         check_trace_lot(ROOT, a.request, a.task, trace)
         signal = exam_signal(ROOT, a.request, a.task, script, trace, a.worktree) if v2 else None
+        if v2:
+            # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
+            # (immutable once registered) therefore pins it: another trace is
+            # another oracle, i.e. a new exam version, never a silent reassign.
+            from pilot.orchestrator.exam_convention_v2 import (
+                wrap, signal_digest, oracle_signal_digest)
+            raw = build_oracle(wrap(script, signal_digest(signal)), name=a.name,
+                               family=a.family, version=a.version, timeout=a.timeout,
+                               max_output=a.max_output)
+            worker_load(raw, ROOT)
+            if oracle_signal_digest(raw) != signal_digest(signal):
+                raise ExamBlocked("EXAM_SIGNAL_DIGEST_MISMATCH")
         mutants = sorted(d for d in a.mutants.iterdir() if d.is_dir())
         lint_overlay_scope(ROOT, a.request, a.task, a.reference, mutants)
         # The reference must also pass the lot's VISIBLE commands, exactly as
