@@ -341,4 +341,4 @@
 | CHG-0705 | ADDITIVE | S1: recibo saneado del control positivo en todos los caminos (antes de V1) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/964 |
 | CHG-0709 | ADDITIVE | M1+M2: replanificar sobre un baseline con artefactos ya integrados (suite de caracterización y contrato) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/968 |
 | CHG-0720 | EDITORIAL | CP3.6: encadenamiento gobernado req-973 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/988 |
-| CHG-0723 | EDITORIAL | CP3.6: encadenamiento gobernado req-286 |  | paulozterra |  |
+| CHG-0723 | EDITORIAL | CP3.6: encadenamiento gobernado req-286 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/991 |
