@@ -343,3 +343,4 @@
 | CHG-0720 | EDITORIAL | CP3.6: encadenamiento gobernado req-973 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/988 |
 | CHG-0724 | ADDITIVE | M3: lector de GitHub resiliente para D22 (reintento acotado, causa tipada, cupo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/992 |
 | CHG-0729 | ADDITIVE | S2: señal accionable del examen oculto por obligación y dictamen automático (F2.3b + F2.5) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/997 |
+| CHG-0739 | ADDITIVE | Token de lectura propio de la ruta (GitHub App de solo lectura) para CP3.6, T9.1, R1 y el handoff del Train (route y watch) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1011 |

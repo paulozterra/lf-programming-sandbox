@@ -33,15 +33,33 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
+        # CHG-0739: own read budget. Missing secrets or a failed step leave the
+        # token empty and every read falls back to GH_TOKEN, exactly as before.
+        # Only steps that read receive it; writes keep GH_TOKEN.
+        id: read_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.LF_READER_APP_ID }}
+          private-key: ${{ secrets.LF_READER_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
       - name: Inspect CP3.6 queue and dispatch current-main sweep only when stale
         env:
           GH_TOKEN: ${{ github.token }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
         run: |
           set -euo pipefail
+          # CHG-0739: GETs only; the dispatch below keeps GH_TOKEN.
+          read_gh() { GH_TOKEN="${LF_GH_READ_TOKEN:-${GH_TOKEN:-}}" gh "$@"; }
           # A completed event may already be driving a chain. Do not put a
           # second sweep in CP3.6's single pending concurrency slot.
-          queued="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/chain-lots.yml/runs?status=queued&per_page=1" --jq '.total_count')"
-          active="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/chain-lots.yml/runs?status=in_progress&per_page=1" --jq '.total_count')"
+          queued="$(read_gh api "repos/$GITHUB_REPOSITORY/actions/workflows/chain-lots.yml/runs?status=queued&per_page=1" --jq '.total_count')"
+          active="$(read_gh api "repos/$GITHUB_REPOSITORY/actions/workflows/chain-lots.yml/runs?status=in_progress&per_page=1" --jq '.total_count')"
           [[ "$queued" =~ ^[0-9]+$ && "$active" =~ ^[0-9]+$ ]]
           if (( queued > 0 || active > 0 )); then
             echo "R1_SWEEP_RECENT: chain queued=$queued in_progress=$active"
@@ -50,7 +68,7 @@ jobs:
           # The API omits workflow_dispatch inputs. New sweeps have an
           # explicit run-name marker; legacy unmarked manual runs are treated
           # conservatively as sweeps during the 5-minute transition window.
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/chain-lots.yml/runs?status=completed&event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/r1-chain-completed.json"
+          read_gh api "repos/$GITHUB_REPOSITORY/actions/workflows/chain-lots.yml/runs?status=completed&event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/r1-chain-completed.json"
           decision="$(python3 - "$RUNNER_TEMP/r1-chain-completed.json" <<'PY'
           import datetime
           import json
@@ -90,7 +108,7 @@ jobs:
             exit 0
           fi
           [[ "$decision" == "R1_SWEEP_DISPATCH" ]]
-          base_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          base_sha="$(read_gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
           [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]]
           gh workflow run chain-lots.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f sweep=true -f base_sha="$base_sha"

@@ -53,6 +53,7 @@ from pilot.worker_v08.native_feedback_delivery import recover_sweep as recover_n
 from pilot.worker_v08.native_s2_signal import (recover_sweep as recover_s2_verdicts,
                                                publish_lot_verdicts as _s2_publish_lot)
 from pilot.generated_ci_selection import last_executed_ci_run
+from pilot.github_tokens import gh_read_env
 from native_lot_binding import next_ready
 from t4_admission import AdmissionBlocked, require_green_base, missing_exam, public_exam_request, registration_variant, protected_test_conflict
 
@@ -87,12 +88,15 @@ def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
     # Only idempotent gh api GETs are retried; POSTs must not be replayed.
     api_get = len(args) >= 3 and args[:2] == ("gh", "api") and args[2] != "-X"
     attempts = 3 if api_get else 1
+    # CHG-0739: REST reads use the route's read-only App token when the
+    # workflow exposes one; writes always keep GH_TOKEN (github-actions[bot]).
+    env = gh_read_env(args)
     for attempt in range(attempts):
         if active is not None and args and args[0] == "gh":
             active.record()
         try:
             p = subprocess.run(list(args), cwd=cwd, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, text=True, timeout=120)
+                               stderr=subprocess.PIPE, text=True, timeout=120, env=env)
         except (OSError, subprocess.TimeoutExpired):
             if api_get and attempt + 1 < attempts:
                 time.sleep(2 ** attempt)

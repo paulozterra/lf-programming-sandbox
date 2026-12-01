@@ -38,10 +38,26 @@ jobs:
           ref: refs/heads/main
           fetch-depth: 0
           persist-credentials: false
+      - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
+        # CHG-0739: own read budget. Missing secrets or a failed step leave the
+        # token empty and every read falls back to GH_TOKEN, exactly as before.
+        # Only steps that read receive it; writes keep GH_TOKEN.
+        id: read_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.LF_READER_APP_ID }}
+          private-key: ${{ secrets.LF_READER_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
       - name: Validate Train merger, dispatch ci.yml on exact main, gate next stage
         # The gate waits for completed main CI; a failed CI blocks CP3.6.
         env:
           GH_TOKEN: ${{ github.token }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
@@ -72,9 +88,25 @@ jobs:
           ref: refs/heads/main
           fetch-depth: 0
           persist-credentials: false
+      - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
+        # CHG-0739: own read budget. Missing secrets or a failed step leave the
+        # token empty and every read falls back to GH_TOKEN, exactly as before.
+        # Only steps that read receive it; writes keep GH_TOKEN.
+        id: read_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.LF_READER_APP_ID }}
+          private-key: ${{ secrets.LF_READER_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
       - name: Wait for exactly the expected next workflow or report stalled stage
         env:
           GH_TOKEN: ${{ github.token }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
