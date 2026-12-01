@@ -349,4 +349,4 @@
 | CHG-0744 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1018 |
 | CHG-0746 | EDITORIAL | Pruebas de CHG-0742: el examen sintético con estado tarda un mínimo estable (sonda de timeout determinista) |  | paulozterra |  |
 | CHG-0748 | EDITORIAL | CP3.5: integración verificada nativa req1005backend1 (run 46771909271) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1022 |
-| CHG-0749 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0749 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
