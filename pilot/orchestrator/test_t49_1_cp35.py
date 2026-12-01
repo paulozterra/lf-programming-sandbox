@@ -78,8 +78,9 @@ def test_cp35_t46_source_run_replay_uses_same_gate(tmp_path, monkeypatch, capsys
     setup(tmp_path)
     monkeypatch.setenv("GITHUB_REPOSITORY", cp35.REPOSITORY)
     from pilot.orchestrator.lifecycle_test_support import fake_api
-    monkeypatch.setattr(cp35, "gh_api", lambda path: json.dumps(
-        fake_api({}, issue_state="closed", root=tmp_path)(path.removeprefix("repos/" + cp35.REPOSITORY + "/"))).encode())
+    # M3 (CHG-0724): D22 reads go through lifecycle_api; never the network in tests.
+    monkeypatch.setattr(cp35, "lifecycle_api", fake_api({}, issue_state="closed", root=tmp_path))
+    monkeypatch.setattr(cp35, "gh_api", lambda path: pytest.fail("D22 read outside lifecycle_api"))
     monkeypatch.setattr(cp35, "get_verified_patch",
                         lambda _id: (b"patch", {"task_id": "item1"}, {"task_id": "item1"}))
     monkeypatch.setattr(cp35, "command",
