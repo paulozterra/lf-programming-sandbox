@@ -513,8 +513,44 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+          "sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "f46d09bdf6341a5c8e54a3e9ba39c1f6004ce312",
+      "reasons": [
+        "RULE_BINDING_MISSING",
+        "INTEGRATED_FILES_MISSING"
+      ],
+      "request": "req-1005",
+      "requirement_ids": [
+        "REQ-SBX-B2B-R-DATA-ATTEMPTS-BACKEND",
+        "REQ-SBX-B2B-R-DATA-SESSIONS-BACKEND",
+        "REQ-SBX-B2B-R-DATA-USER-STORE-BACKEND",
+        "REQ-SBX-B2B-R-INT-EMAIL-LOGIN"
+      ],
+      "rule_codes": [],
+      "status": "NO_DERIVABLE",
+      "unchanged_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginController.java"
+      ]
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "6dbce5ac58a574773814ca1aced0395977a88d5a"
+  "source_main_sha": "f46d09bdf6341a5c8e54a3e9ba39c1f6004ce312"
 }
