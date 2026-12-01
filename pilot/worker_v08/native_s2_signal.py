@@ -711,6 +711,76 @@ def _producer_accredited(api, run_id: int) -> bool:
     return all(steps.get(name, {}).get("conclusion") == "success" for name in PRODUCER_STEPS)
 
 
+def _s1_reconciled(api, run_id: int) -> bool:
+    """The run's S1 reconciliation step finished in success (single native
+    job). An unreadable or unexpected job listing raises: never a guess."""
+    jobs = api(f"actions/runs/{run_id}/jobs?per_page=100")
+    rows = jobs.get("jobs") if isinstance(jobs, dict) else None
+    if not isinstance(rows, list) or len(rows) != 1 or rows[0].get("name") != "native":
+        deny("JOBS")
+    steps = {s.get("name"): s for s in rows[0].get("steps") or [] if isinstance(s, dict)}
+    return steps.get(PRODUCER_STEPS[0], {}).get("conclusion") == "success"
+
+
+def verdict_universe(api, repo: str, task: str, history, *, cache: dict | None = None
+                     ) -> tuple[list[int], bool]:
+    """S2 B6.2 (R3): the runs whose S2 verdict a terminal summary of ``task``
+    must contain, and whether that set is accredited. It is NOT the attempt
+    ledger (``failed_lots``: spent, charged attempts only): a run belongs
+    here when it is an eligible Worker run of exactly this task (the same
+    ``_run_identity`` used by T22/CP3.6 recovery, created since S2) that
+    produced an accredited ``native-s2-signal`` projection or an S1-reconciled
+    receipt, charged or not. Reuses the Worker run listing already read by
+    T22 (``history``) and the M2 artifact/producer checks.
+
+    Not accredited (-> PARCIAL): listing missing or not reaching back to the
+    start of S2, a run of the task still in progress, an artifact listing or
+    job listing that cannot be read, or a projection without accredited
+    provenance."""
+    from native_feedback_delivery import _run_identity
+    rows = history.get("workflow_runs") if isinstance(history, dict) else None
+    if not isinstance(rows, list):
+        return [], False
+    total = history.get("total_count")
+    accredited = ((type(total) is int and len(rows) >= total)
+                  or any(isinstance(r, dict) and isinstance(r.get("created_at"), str)
+                         and r["created_at"] < SINCE for r in rows))
+    runs = set()
+    for item in rows:
+        if (not isinstance(item, dict) or not isinstance(item.get("created_at"), str)
+                or item["created_at"] < SINCE):
+            continue
+        identity = _run_identity(item, repo)
+        if identity is None:
+            probe = _run_identity(dict(item, status="completed", conclusion="success"), repo)
+            if probe is not None and probe[0] == task and item.get("status") != "completed":
+                accredited = False          # a run of this task may still produce a verdict
+            continue
+        if identity[0] != task:
+            continue
+        run_id = item["id"]
+        member = cache.get(run_id) if cache is not None else None
+        if member is None:
+            try:
+                available = _artifacts(api, run_id)
+                if ARTIFACT in available:
+                    member = ("IN" if RECEIPT_ARTIFACT in available
+                              and _producer_accredited(api, run_id) else "UNRESOLVED")
+                elif RECEIPT_ARTIFACT in available:
+                    member = "IN" if _s1_reconciled(api, run_id) else "OUT"
+                else:
+                    member = "OUT"
+            except Exception:
+                member = "UNRESOLVED"
+            if cache is not None and member != "UNRESOLVED":
+                cache[run_id] = member
+        if member == "IN":
+            runs.add(run_id)
+        elif member == "UNRESOLVED":
+            accredited = False
+    return sorted(runs), accredited
+
+
 def _download_json(run, repo: str, run_id: int, name: str, filename: str) -> dict:
     with tempfile.TemporaryDirectory(prefix="lf-s2-") as directory:
         run("gh", "run", "download", str(run_id), "--repo", repo, "--name", name,
@@ -846,10 +916,11 @@ def attempt_verdicts(rows: list[dict], task: str) -> list[dict]:
 def lot_data(item: dict, verdicts: list[dict]) -> dict:
     """Closed summary. COMPLETO only when the universe of the outcome is
     accredited AND every run in it has a canonical verdict; otherwise
-    PARCIAL. Universe (B6.2): AGOTADO = the task's own verified ledger;
-    FORMATO = the task's own verified Worker runs; INTEGRADO = the
-    integration run plus the task's own verified ledger. A successor's
-    summary never includes its predecessor's runs (each task has its own)."""
+    PARCIAL. Universe (B6.2, R3): for every outcome, ``verdict_universe`` of
+    the task (its own verified Worker runs that produced an S2 projection or
+    an S1-reconciled receipt, charged or not); AGOTADO also keeps its spent
+    attempts and INTEGRADO its integration run. Never the attempt ledger
+    alone. A successor's summary never includes its predecessor's runs."""
     expected = sorted({int(r) for r in item.get("expected_run_ids") or []})
     present = {row["run_id"] for row in verdicts}
     missing = [r for r in expected if r not in present]
@@ -956,10 +1027,9 @@ def publish_lot_verdicts(run, api, repo: str, root: Path, request: str,
         rows = comments(run, repo, number)
         same = [c for c in rows if _trusted(c) and _first_line(c) == first]
         parsed = [parse_lot(c) for c in same]
-        if len(same) == 1 and parsed[0] is not None and parsed[0]["completeness"] == "COMPLETO":
-            # An accredited universe is reused: no ledger re-read for a finished lot.
-            item = dict(item, expected_run_ids=parsed[0]["expected_run_ids"], universe_complete=True)
-        elif callable(item.get("resolve_expected")):
+        # R3 B6.2b: the universe is recomputed from accredited evidence on every
+        # sweep; a previous COMPLETO is never reused as the universe.
+        if callable(item.get("resolve_expected")):
             try:
                 expected, complete = item["resolve_expected"]()
             except Exception:
@@ -974,11 +1044,19 @@ def publish_lot_verdicts(run, api, repo: str, root: Path, request: str,
             superset = all(old_runs[r["run_id"]] == r for r in data["verdicts"]
                            if r["run_id"] in old_runs) and set(old_runs) <= {
                                r["run_id"] for r in data["verdicts"]}
-            if old["completeness"] == "PARCIAL" and superset:
+            # R3 B6.2b: a summary may only grow. A recomputed universe with new
+            # runs reopens a COMPLETO (PATCH to PARCIAL, or to COMPLETO when all
+            # verdicts are there); one that drops runs or verdicts is CONFLICT.
+            # An unaccredited recomputation never rewrites nor confirms a COMPLETO.
+            unresolved = "UNIVERSE_UNRESOLVED" in data["missing"]
+            grows = superset and set(old["expected_run_ids"]) <= set(data["expected_run_ids"])
+            if grows and not (unresolved and old["completeness"] == "COMPLETO"):
                 inactive = _write(run, api, root, request, "gh", "api", "-X", "PATCH",
                                   f"repos/{repo}/issues/comments/{same[0]['id']}",
                                   "-f", "body=" + body)
                 status = inactive or "UPDATED"
+            elif unresolved:
+                status = "UNIVERSE_UNRESOLVED"
             else:
                 status = "CONFLICT"
         if status is None:

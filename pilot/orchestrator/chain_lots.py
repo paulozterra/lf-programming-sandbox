@@ -2103,6 +2103,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             new_plan_pr: int | None = None, *,
             sweep: bool = False, base_sha: str | None = None,
             require_ci: bool = False) -> list[dict]:
+    _S2_RUNS.clear()   # S2 R3: no Worker run listing survives from a previous run
     head = check_main()
     if sweep and (base_sha != head or not re.fullmatch(r"[0-9a-f]{40}", base_sha or "")):
         deny("CHAIN_SWEEP_BASE_INVALID")
@@ -2214,8 +2215,8 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                 return False
             return (registration.is_file() and not registration.is_symlink()
                     and format_recovery.enabled(task) and task_live(task))
-        native_history = {}
-        NATIVE_RUNS = "actions/workflows/worker-native.yml/runs?per_page=100"
+        native_history = _S2_RUNS   # cleared at the start of process()
+        NATIVE_RUNS = NATIVE_RUNS_ROUTE
 
         def native_history_api(route):
             """One read of the Worker run history shared by T22 and S2."""
@@ -2413,9 +2414,33 @@ def _s2_pass_run(history, merge_sha: str) -> int | None:
     return None
 
 
+# R3 B6.2: one read of the Worker run listing per process, shared by T22 and
+# the S2 summary universe (seeded by the CP3.6 recoveries; see process()).
+NATIVE_RUNS_ROUTE = "actions/workflows/worker-native.yml/runs?per_page=100"
+_S2_RUNS: dict = {}
+
+
+def _s2_history():
+    if NATIVE_RUNS_ROUTE not in _S2_RUNS:
+        _S2_RUNS[NATIVE_RUNS_ROUTE] = api(NATIVE_RUNS_ROUTE)
+    return _S2_RUNS[NATIVE_RUNS_ROUTE]
+
+
+def _s2_universe(task: str, base=()):
+    """Lazy universe of an S2 summary (R3 B6.2): ``verdict_universe`` of the
+    task plus ``base`` (spent attempts / integration run). Resolved only for
+    S2-convention exams; any read failure leaves it unaccredited (PARCIAL)."""
+    def resolve():
+        from pilot.worker_v08.native_s2_signal import verdict_universe
+        runs, accredited = verdict_universe(api, REPO, task, _s2_history(),
+                                            cache=_S2_RUNS.setdefault("members", {}))
+        return sorted(set(runs) | {int(r) for r in base}), accredited
+    return resolve
+
+
 def _s2_task_ledger(lot_id: str, task: str, successor: bool):
-    """Verified Worker runs of exactly this task (S2 B6.2 universe), or None
-    when the ledger cannot be read (the summary is then PARCIAL)."""
+    """Attempt ledger of exactly this task (spent, charged attempts): it only
+    decides AGOTADO. It is not the S2 summary universe (R3 B6.2)."""
     try:
         ledger = failed_lots({lot_id: {"task_name": task}}, strict=successor).get(lot_id)
     except Exception:
@@ -2423,11 +2448,10 @@ def _s2_task_ledger(lot_id: str, task: str, successor: bool):
     return sorted(ledger) if isinstance(ledger, list) else []
 
 
-def _s2_integrated(completed, bindings: dict, history=None, recoveries=None) -> list[dict]:
+def _s2_integrated(completed, bindings: dict, history=None) -> list[dict]:
     """INTEGRADO items, attributed to the task that actually integrated. The
-    universe that makes it COMPLETO is the integration run plus the task's
-    own verified ledger, resolved lazily (only while the summary is not
-    already COMPLETO, so a finished lot costs no ledger reads)."""
+    universe that makes it COMPLETO is the task's ``verdict_universe`` plus
+    the integration run (R3: uncharged runs included), resolved lazily."""
     items = []
     for lot_id, row in (completed.items() if isinstance(completed, dict) else []):
         if not (isinstance(row, dict) and isinstance(row.get("task_name"), str)
@@ -2435,13 +2459,10 @@ def _s2_integrated(completed, bindings: dict, history=None, recoveries=None) -> 
             continue
         binding = bindings.get(lot_id) if isinstance(bindings, dict) else None
         run_id = _s2_pass_run(history, row["merge_sha"])
-        recovery = (recoveries or {}).get(lot_id)
-        successor = isinstance(recovery, dict) and recovery.get("successor_task") == row["task_name"]
 
-        def universe(lot_id=lot_id, task=row["task_name"], run_id=run_id, successor=successor):
-            ledger = _s2_task_ledger(lot_id, task, successor)
-            runs = set(ledger or []) | ({run_id} if run_id else set())
-            return sorted(runs), ledger is not None and run_id is not None
+        def universe(task=row["task_name"], run_id=run_id):
+            runs, accredited = _s2_universe(task, [run_id] if run_id else [])()
+            return runs, accredited and run_id is not None
         items.append({"task": row["task_name"], "outcome": "INTEGRADO",
                       "evidence": row["merge_sha"],
                       "expected_run_ids": [run_id] if run_id else [],
@@ -2452,7 +2473,8 @@ def _s2_integrated(completed, bindings: dict, history=None, recoveries=None) -> 
 
 
 def _s2_ledgers(lot_ids, bindings: dict, recoveries: dict):
-    """Own and successor verified ledgers of blocked lots; None = unreadable."""
+    """Own and successor attempt ledgers of blocked lots (decide AGOTADO only);
+    None = unreadable."""
     own, spent = {}, {}
     for lot_id in lot_ids:
         own[lot_id] = _s2_task_ledger(lot_id, bindings[lot_id]["task_name"], False)
@@ -2481,20 +2503,22 @@ def _s2_blocked(lot_ids, bindings: dict, recoveries: dict, failures: dict,
             if isinstance(own, list) and len(own) >= TRIES:
                 items.append({"task": binding["task_name"], "outcome": "AGOTADO",
                               "evidence": "AGOTADO", "expected_run_ids": sorted(own),
+                              "universe_complete": False,
+                              "resolve_expected": _s2_universe(binding["task_name"], own),
                               "binding": binding})
             if isinstance(successor, str) and isinstance(spent, list) and spent:
                 items.append({"task": successor, "outcome": "AGOTADO", "evidence": "AGOTADO",
-                              "expected_run_ids": sorted(spent),
+                              "expected_run_ids": sorted(spent), "universe_complete": False,
+                              "resolve_expected": _s2_universe(successor, spent),
                               "binding": dict(binding, task_name=successor)})
         elif reason_code == FORMAT_BLOCK_CODE:
             for task in (binding["task_name"], successor):
                 if isinstance(task, str) and task in format_tasks:
-                    # B6.2: universe = the task's own verified Worker runs;
-                    # an unread ledger can only give PARCIAL.
-                    ledger = own if task == binding["task_name"] else spent
+                    # R3 B6.2: universe = verdict_universe of this exact task
+                    # (uncharged runs included); never the attempt ledger.
                     items.append({"task": task, "outcome": "FORMATO", "evidence": "FORMATO",
-                                  "expected_run_ids": sorted(ledger) if isinstance(ledger, list) else [],
-                                  "universe_complete": isinstance(ledger, list),
+                                  "expected_run_ids": [], "universe_complete": False,
+                                  "resolve_expected": _s2_universe(task),
                                   "binding": dict(binding, task_name=task)})
     return items
 
@@ -2545,7 +2569,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     for lot_id, row in recoveries.items():
         if lot_id in completed and completed[lot_id]["task_name"] != row["successor_task"]:
             deny("LOT_RECOVERY_COMPLETION_UNAUTHORIZED")
-    outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed, bindings, history, recoveries)))
+    outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed, bindings, history)))
     if manual_sha is not None and not any(
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes
@@ -2568,7 +2592,8 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         tasks = [bindings[lot]["task_name"] for lot in blocked] + [
             recoveries[lot]["successor_task"] for lot in blocked if lot in recoveries]
         if blocked and reason in (BLOCK_CODE, FORMAT_BLOCK_CODE) and _s2_has_convention(request, tasks):
-            own, spent = _s2_ledgers(blocked, bindings, recoveries)
+            own, spent = (_s2_ledgers(blocked, bindings, recoveries)
+                          if reason == BLOCK_CODE else ({}, {}))
             outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
                 blocked, bindings, recoveries, own, spent, reason,
                 format_tasks=set(format_exhausted))))
@@ -2581,11 +2606,9 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         result = {"stage":"BLOCKED", "reason_code":FORMAT_BLOCK_CODE,
                   "blocked_lot_ids":format_lots, "ready_lot_ids":[],
                   "production_authority":False,"handoff_allowed":False}
-        if _s2_has_convention(request, list(format_exhausted)):
-            own, spent = _s2_ledgers(format_lots, bindings, recoveries)
-            outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
-                format_lots, bindings, recoveries, own, spent, FORMAT_BLOCK_CODE,
-                format_tasks=set(format_exhausted))))
+        outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
+            format_lots, bindings, recoveries, {}, {}, FORMAT_BLOCK_CODE,
+            format_tasks=set(format_exhausted))))
         return outcomes + [{"request":request, **block_request(request,state,result,head)}]
     # Only the Train-merged native registration can complete its exam
     # issue. A ciphertext already on main permits draft preparation first.

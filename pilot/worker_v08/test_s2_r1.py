@@ -497,17 +497,39 @@ def test_r1b_enabled_still_withholds_on_any_doubt(tmp_path, monkeypatch):
 SUCCESSOR = "req9backend22"
 
 
-def _blocked_world(tmp_path, monkeypatch, *, reason, recoveries, ledgers, tasks, format_exhausted=()):
+def _worker_runs(runs: dict):
+    """Synthetic Worker run listing (R3): {task: [run ids]}, every run with an
+    accredited S2 projection and S1 receipt, charged or not."""
+    items, artifacts, receipts = [], {}, {}
+    for task, ids in runs.items():
+        for run_id in ids:
+            items.append(_run_item(run_id=run_id, task=task))
+            value = _projection(task=task, run_id=run_id)
+            artifacts[run_id], receipts[run_id] = value, _receipt_for(value)
+    return items, artifacts, receipts
+
+
+def _blocked_world(tmp_path, monkeypatch, *, reason, recoveries, ledgers, tasks, format_exhausted=(),
+                   runs=None):
     """process_one_plan on a request whose state is already BLOCKED. Only the
-    GitHub surface is faked (FakeGitHub); the chain code is real."""
+    GitHub surface is faked (FakeGitHub); the chain code is real. ``ledgers``
+    is the attempt ledger (decides AGOTADO); ``runs`` the Worker run listing
+    that the S2 universe reads (R3)."""
     import chain_lots as cl
     import pilot.orchestrator.request_lifecycle as life
     for task in tasks:
         meta = tmp_path / "pilot/runs/req-9/claude_meta" / (task + ".json")
         meta.parent.mkdir(parents=True, exist_ok=True)
         meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
-    gh = FakeGitHub()
+    items, artifacts, receipts = _worker_runs(runs or {})
+    gh = FakeGitHub(runs=items, artifacts=artifacts, receipts=receipts)
     reads = []
+    history_reads = []
+
+    def counting_api(route):
+        if route.startswith("actions/"):
+            history_reads.append(route)
+        return gh.api(route)
 
     def failed(bindings, *, strict=False):
         ((lot, binding),) = bindings.items()
@@ -516,6 +538,7 @@ def _blocked_world(tmp_path, monkeypatch, *, reason, recoveries, ledgers, tasks,
     monkeypatch.setattr(cl, "ROOT", tmp_path)
     monkeypatch.setattr(cl, "run", gh.run)
     monkeypatch.setattr(cl, "lifecycle_api", gh.api)
+    monkeypatch.setattr(cl, "api", counting_api)
     monkeypatch.setattr(cl, "request_state", lambda request, api, root=None: life.OPEN)
     monkeypatch.setattr(life, "request_state", lambda request, api, root=None: life.OPEN)
     monkeypatch.setattr(cl, "completed_lots", lambda lots, bindings, history: {})
@@ -527,8 +550,10 @@ def _blocked_world(tmp_path, monkeypatch, *, reason, recoveries, ledgers, tasks,
     bindings = {"L1": {"task_name": TASK}, "L2": {"task_name": "req9backend9"}}
 
     def sweep():
+        cl._S2_RUNS.clear()          # each CP3.6 sweep is a new process
         return cl.process_one_plan("req-9", lots, state, bindings, "h" * 40, "TRAIN", True,
                                    None, None, [], format_exhausted=format_exhausted)
+    sweep.history_reads = history_reads
     return gh, sweep, reads
 
 
@@ -545,7 +570,7 @@ def test_r2_b6_1_format_block_two_sweeps_publish_then_complete(tmp_path, monkeyp
     import chain_lots as cl
     gh, sweep, reads = _blocked_world(tmp_path, monkeypatch, reason=cl.FORMAT_BLOCK_CODE,
                                       recoveries={}, ledgers={TASK: [11, 12]}, tasks=[TASK],
-                                      format_exhausted={TASK})
+                                      format_exhausted={TASK}, runs={TASK: [11, 12]})
     gh.comments[9] = [_verdict(TASK, 11)]
     first = sweep()
     assert {"request": "req-9", "status": "ALREADY_BLOCKED"} in first
@@ -565,7 +590,8 @@ def test_r2_b6_1_exhausted_successor_two_sweeps_publish_then_complete(tmp_path, 
     gh, sweep, reads = _blocked_world(
         tmp_path, monkeypatch, reason=cl.BLOCK_CODE,
         recoveries={"L1": {"successor_task": SUCCESSOR}},
-        ledgers={TASK: [1, 2, 3], SUCCESSOR: [9]}, tasks=[TASK, SUCCESSOR])
+        ledgers={TASK: [1, 2, 3], SUCCESSOR: [9]}, tasks=[TASK, SUCCESSOR],
+        runs={TASK: [1, 2, 3], SUCCESSOR: [9]})
     gh.comments[9] = [_verdict(TASK, 1), _verdict(TASK, 2, 2), _verdict(TASK, 3, 3)]
     sweep()
     by_task = {d["task"]: d for d in _lots(gh)}
@@ -589,23 +615,28 @@ def test_r2_b6_1_legacy_blocked_request_makes_no_extra_reads(tmp_path, monkeypat
                                       recoveries={}, ledgers={TASK: [11]}, tasks=[],
                                       format_exhausted={TASK})
     assert sweep() == [{"request": "req-9", "status": "ALREADY_BLOCKED"}]
-    assert reads == [] and gh.posts == []
+    assert reads == [] and sweep.history_reads == [] and gh.posts == []
 
 
-def test_r2_b6_2_unaccredited_universe_is_partial(tmp_path, gh_world):
+def test_r2_b6_2_unaccredited_universe_is_partial(tmp_path, gh_world, monkeypatch):
     import chain_lots as cl
     meta = tmp_path / "pilot/runs/req-9/claude_meta" / (TASK + ".json")
     meta.parent.mkdir(parents=True)
     meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
     gh = FakeGitHub(comments={9: [_verdict(TASK, 11)]})
-    # FORMATO whose ledger could not be read: every known verdict present, still PARCIAL.
-    (fmt,) = cl._s2_blocked(["L1"], {"L1": {"task_name": TASK}}, {}, {"L1": None}, {},
+
+    def unreadable(route):
+        raise ValueError("GITHUB_TRANSITORIO:API")
+    monkeypatch.setattr(cl, "api", unreadable)
+    cl._S2_RUNS.clear()
+    # FORMATO whose run listing could not be read: every known verdict present, still PARCIAL.
+    (fmt,) = cl._s2_blocked(["L1"], {"L1": {"task_name": TASK}}, {}, {}, {},
                             cl.FORMAT_BLOCK_CODE, format_tasks={TASK})
     assert fmt["universe_complete"] is False
     out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [fmt], lambda i: 77)
     assert out[0]["completeness"] == "PARCIAL"
     assert _lots(gh)[0]["missing"] == ["UNIVERSE_UNRESOLVED"]
-    # INTEGRADO: the integration run alone is not the universe; the ledger is resolved lazily.
+    # INTEGRADO: the integration run alone is not the universe; it is resolved lazily.
     (integrated,) = cl._s2_integrated({"L1": {"task_name": TASK, "merge_sha": "b" * 40}},
                                       {"L1": {"task_name": TASK}})
     integrated["resolve_expected"] = lambda: ([11, 12], True)
@@ -636,3 +667,269 @@ def test_r2_b6_2_two_different_verdicts_for_one_run_are_a_conflict(tmp_path, gh_
     assert out == [{"request": "req-9", "task": TASK, "exam_issue": 77,
                     "status": "S2_LOT_VERDICT_CONFLICT"}]
     assert gh.posts == [] and gh.patches == [] and gh.deletes == []
+
+
+# --- R3: the summary universe is not the attempt ledger (B6.2a, B6.2b) ----------
+
+FAKE_GH = r"""#!{python}
+import json, os, re, sys
+path = os.environ["LF_FAKE_GH_WORLD"]
+with open(path) as handle:
+    w = json.load(handle)
+a = sys.argv[1:]
+w["calls"].append(a)
+prefix = "repos/{repo}/"
+
+def done(out=""):
+    with open(path, "w") as handle:
+        json.dump(w, handle)
+    sys.stdout.write(out)
+    sys.exit(0)
+
+if a[:1] == ["api"] and a[1] != "-X":
+    assert a[1].startswith(prefix), a
+    route = a[1][len(prefix):]
+    if route in w["fail"]:
+        with open(path, "w") as handle:
+            json.dump(w, handle)
+        sys.stderr.write("gh: Not Found (HTTP 404)\n")
+        sys.exit(1)
+    if route == "actions/workflows/worker-native.yml/runs?per_page=100":
+        done(json.dumps({{"workflow_runs": w["runs"], "total_count": w.get("total", len(w["runs"]))}}))
+    m = re.fullmatch(r"actions/runs/([0-9]+)/artifacts\?per_page=100", route)
+    if m:
+        rows = [{{"name": n, "expired": False, "workflow_run": {{"id": int(m.group(1))}}}}
+                for n in w["artifacts"].get(m.group(1), [])]
+        done(json.dumps({{"artifacts": rows, "total_count": len(rows)}}))
+    m = re.fullmatch(r"actions/runs/([0-9]+)/jobs\?per_page=100", route)
+    if m:
+        steps = [{{"name": n, "conclusion": "success"}} for n in w["steps"]]
+        done(json.dumps({{"total_count": 1, "jobs": [{{"name": "native", "steps": steps}}]}}))
+    m = re.fullmatch(r"issues/([0-9]+)/comments\?per_page=100&page=([0-9]+)", route)
+    if m:
+        rows = w["comments"].get(m.group(1), [])
+        page = int(m.group(2))
+        done(json.dumps(rows[(page - 1) * 100: page * 100]))
+if a[:2] == ["issue", "comment"]:
+    w["next"] += 1
+    w["comments"].setdefault(a[2], []).append(
+        {{"id": w["next"], "body": a[a.index("--body") + 1], "user": {{"login": "{trusted}"}}}})
+    w["posts"] += 1
+    done()
+if a[:3] == ["api", "-X", "PATCH"]:
+    ident = int(a[3].rsplit("/", 1)[1])
+    for rows in w["comments"].values():
+        for row in rows:
+            if row["id"] == ident:
+                row["body"] = a[a.index("-f") + 1][len("body="):]
+    w["patches"] += 1
+    done()
+sys.exit(98)
+"""
+
+
+def _real_reader_world(tmp_path, monkeypatch, *, runs, artifacts, comments, fail=()):
+    """R3: the REAL reader (chain_lots.api / run -> subprocess `gh`) against
+    synthetic GitHub responses served by a fake `gh` first on PATH. Nothing in
+    the reading path (history, artifacts, jobs, comments) is mocked; only D22,
+    the plan state and the exam-request number are fixed."""
+    import chain_lots as cl
+    import pilot.orchestrator.request_lifecycle as life
+    bin_dir = tmp_path / "synthetic-gh"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(FAKE_GH.format(python=sys.executable, repo=s2.REPO, trusted=s2.TRUSTED))
+    gh.chmod(0o755)
+    world = tmp_path / "world.json"
+    world.write_text(json.dumps({
+        "runs": runs, "artifacts": {str(k): v for k, v in artifacts.items()},
+        "steps": list(s2.PRODUCER_STEPS), "fail": list(fail),
+        "comments": {str(k): v for k, v in comments.items()},
+        "calls": [], "next": 5000, "posts": 0, "patches": 0}))
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("LF_FAKE_GH_WORLD", str(world))
+    meta = tmp_path / "pilot/runs/req-9/claude_meta" / (TASK + ".json")
+    meta.parent.mkdir(parents=True, exist_ok=True)
+    meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
+
+    def ledger_must_not_be_the_universe(*args, **kwargs):
+        raise AssertionError("failed_lots() was used as the S2 universe")
+    monkeypatch.setattr(cl, "ROOT", tmp_path)
+    monkeypatch.setattr(cl, "request_state", lambda request, api, root=None: life.OPEN)
+    monkeypatch.setattr(life, "request_state", lambda request, api, root=None: life.OPEN)
+    monkeypatch.setattr(cl, "completed_lots", lambda lots, bindings, history: {})
+    monkeypatch.setattr(cl, "lot_recoveries", lambda root, request, bindings: {})
+    monkeypatch.setattr(cl, "failed_lots", ledger_must_not_be_the_universe)
+    monkeypatch.setattr(cl, "s2_exam_issue", lambda request, item: 77)
+    state = {"stage": "BLOCKED", "reason_code": cl.FORMAT_BLOCK_CODE, "blocked_lot_ids": ["L1"]}
+    lots = {"lots": [{"id": "L1", "depends_on": []}]}
+
+    def sweep():
+        cl._S2_RUNS.clear()
+        return cl.process_one_plan("req-9", lots, state, {"L1": {"task_name": TASK}}, "h" * 40,
+                                   "TRAIN", True, None, None, [], format_exhausted={TASK})
+
+    def read():
+        return json.loads(world.read_text())
+
+    def write(update):
+        value = read()
+        update(value)
+        world.write_text(json.dumps(value))
+    return sweep, read, write
+
+
+def _uncharged(run_id, conclusion="failure"):
+    return dict(_run_item(run_id=run_id), conclusion=conclusion)
+
+
+def test_r3_01_02_03_format_uncharged_runs_with_the_real_reader(tmp_path, monkeypatch):
+    """Contraejemplo de GPT: two uncharged runs (no native-attempt-proof), one
+    verdict published and one pending. The attempt ledger gives [] for them;
+    the S2 universe does not (R3-01), the summary is PARCIAL (R3-02) and it is
+    completed by PATCH, without duplicates, when the verdict appears (R3-03)."""
+    from pilot.orchestrator.chain_contract import verified_failures
+    a101, a102 = _uncharged(101), _uncharged(102, "success")
+    other = _run_item(run_id=103, task="req9backend9")
+    preflight = _uncharged(104)                       # no receipt, no projection
+    old = _run_item(run_id=50, created="2026-11-30T10:00:00Z")
+    both = [s2.ARTIFACT, s2.RECEIPT_ARTIFACT]
+    # The ledger the R2 universe relied on: uncharged runs have no attempt proof.
+    assert verified_failures(TASK, [a101, a102], {}) == []
+    sweep, read, write = _real_reader_world(
+        tmp_path, monkeypatch, runs=[other, preflight, a102, a101, old],
+        artifacts={101: both, 102: both, 103: both}, comments={9: [_verdict(TASK, 101)]})
+    first = sweep()
+    assert {"request": "req-9", "status": "ALREADY_BLOCKED"} in first
+    w = read()
+    (summary,) = [s2.parse_lot(c) for c in w["comments"]["77"]]
+    assert summary["outcome"] == "FORMATO"
+    assert summary["expected_run_ids"] == [101, 102]                       # R3-01
+    assert (summary["completeness"], summary["missing"]) == ("PARCIAL", ["102"])   # R3-02
+    assert ["api", "repos/%s/actions/workflows/worker-native.yml/runs?per_page=100" % s2.REPO] in w["calls"]
+    assert not any("/actions/runs/50/" in " ".join(call) for call in w["calls"])   # pre-S2 run
+    write(lambda v: v["comments"]["9"].append(_verdict(TASK, 102)))
+    second = sweep()
+    assert any(o.get("status") == "S2_LOT_VERDICT_UPDATED" for o in second)
+    w = read()
+    (summary,) = [s2.parse_lot(c) for c in w["comments"]["77"]]
+    assert (summary["completeness"], summary["missing"]) == ("COMPLETO", [])      # R3-03
+    assert (w["posts"], w["patches"], len(w["comments"]["77"])) == (1, 1, 1)
+    third = sweep()                                                             # stable
+    assert any(o.get("status") == "S2_LOT_VERDICT_ALREADY_PUBLISHED" for o in third)
+    assert (read()["posts"], read()["patches"]) == (1, 1)
+
+
+def test_r3_04_unaccredited_universe_is_partial_real_reader(tmp_path, monkeypatch):
+    """The artifact listing of a run of the task cannot be read (real reader,
+    HTTP 404 from the synthetic gh): PARCIAL even with every known verdict."""
+    a101 = _uncharged(101)
+    sweep, read, _ = _real_reader_world(
+        tmp_path, monkeypatch, runs=[_uncharged(102), a101],
+        artifacts={101: [s2.ARTIFACT, s2.RECEIPT_ARTIFACT]},
+        comments={9: [_verdict(TASK, 101)]}, fail=["actions/runs/102/artifacts?per_page=100"])
+    sweep()
+    (summary,) = [s2.parse_lot(c) for c in read()["comments"]["77"]]
+    assert (summary["completeness"], summary["missing"]) == ("PARCIAL", ["UNIVERSE_UNRESOLVED"])
+
+
+@pytest.mark.parametrize("case", ["listing-short", "in-progress", "no-provenance", "jobs-unreadable"])
+def test_r3_04_universe_not_accredited_cases(case):
+    items = [_uncharged(101)]
+    gh = FakeGitHub(runs=items, artifacts={101: _projection(run_id=101)},
+                    receipts={101: _receipt_for(_projection(run_id=101))})
+    api = gh.api
+    if case == "listing-short":            # 100 newest runs do not reach back to S2's start
+        def api(route, base=gh.api):
+            value = base(route)
+            return dict(value, total_count=500) if route.endswith("runs?per_page=100") else value
+    elif case == "in-progress":
+        gh.runs.append(dict(_run_item(run_id=102), status="in_progress", conclusion=None))
+    elif case == "no-provenance":
+        gh.producer_ok = False
+    else:
+        gh.artifacts.pop(101)               # receipt only: S1 step must be read
+
+        def api(route, base=gh.api):
+            if route.endswith("/jobs?per_page=100"):
+                return {"jobs": []}
+            return base(route)
+    history = api("actions/workflows/worker-native.yml/runs?per_page=100")
+    runs, accredited = s2.verdict_universe(api, s2.REPO, TASK, history)
+    assert accredited is False
+    if case in ("listing-short", "in-progress"):
+        assert runs == [101]
+
+
+def test_r3_05_a_previous_complete_is_never_confirmed_silently(tmp_path, gh_world):
+    meta = tmp_path / "pilot/runs/req-9/claude_meta" / (TASK + ".json")
+    meta.parent.mkdir(parents=True)
+    meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
+    verdicts = [_verdict(TASK, 11)]
+    old = s2.lot_data(_lot_item(outcome="FORMATO", expected=(11,)),
+                      s2.attempt_verdicts(verdicts, TASK))
+    assert old["completeness"] == "COMPLETO"
+    stored = {"id": 900, "body": s2.render_lot(old), "user": {"login": s2.TRUSTED}}
+
+    def item(universe, accredited=True):
+        return dict(_lot_item(outcome="FORMATO", expected=()), universe_complete=False,
+                    resolve_expected=lambda: (universe, accredited))
+    # A new uncharged run of the task appears: the COMPLETO is reopened (PATCH to PARCIAL).
+    gh = FakeGitHub(comments={9: list(verdicts), 77: [dict(stored)]})
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [item([11, 12])],
+                                  lambda i: 77)
+    assert (out[0]["status"], out[0]["completeness"]) == ("S2_LOT_VERDICT_UPDATED", "PARCIAL")
+    assert s2.parse_lot(gh.comments[77][0])["missing"] == ["12"] and gh.posts == []
+    # The accredited universe drops a run the COMPLETO had: CONFLICT, nothing written.
+    gh = FakeGitHub(comments={9: list(verdicts), 77: [dict(stored)]})
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [item([12])],
+                                  lambda i: 77)
+    assert out[0]["status"] == "S2_LOT_VERDICT_CONFLICT" and gh.patches == gh.posts == []
+    # The universe cannot be accredited this sweep: the COMPLETO is neither confirmed nor rewritten.
+    gh = FakeGitHub(comments={9: list(verdicts), 77: [dict(stored)]})
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9",
+                                  [item([11], accredited=False)], lambda i: 77)
+    assert out[0]["status"] == "S2_LOT_VERDICT_UNIVERSE_UNRESOLVED"
+    assert gh.patches == gh.posts == [] and gh.comments[77][0]["body"] == stored["body"]
+    # Same accredited universe: ALREADY_PUBLISHED (recomputed, not reused).
+    gh = FakeGitHub(comments={9: list(verdicts), 77: [dict(stored)]})
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [item([11])],
+                                  lambda i: 77)
+    assert out[0]["status"] == "S2_LOT_VERDICT_ALREADY_PUBLISHED"
+
+
+def test_r3_06_successor_counts_only_its_own_runs(tmp_path, monkeypatch):
+    import chain_lots as cl
+    gh, sweep, reads = _blocked_world(
+        tmp_path, monkeypatch, reason=cl.BLOCK_CODE,
+        recoveries={"L1": {"successor_task": SUCCESSOR}},
+        ledgers={TASK: [1, 2, 3], SUCCESSOR: [9]}, tasks=[TASK, SUCCESSOR],
+        runs={TASK: [1, 2, 3, 4], SUCCESSOR: [9, 10]})      # 4 and 10: uncharged
+    gh.comments[9] = [_verdict(TASK, r) for r in (1, 2, 3, 4)] + [_verdict(SUCCESSOR, 9)]
+    sweep()
+    by_task = {d["task"]: d for d in _lots(gh)}
+    assert by_task[TASK]["expected_run_ids"] == [1, 2, 3, 4]
+    assert by_task[TASK]["completeness"] == "COMPLETO"
+    assert by_task[SUCCESSOR]["expected_run_ids"] == [9, 10]
+    assert (by_task[SUCCESSOR]["completeness"], by_task[SUCCESSOR]["missing"]) == ("PARCIAL", ["10"])
+    assert [v["run_id"] for v in by_task[SUCCESSOR]["verdicts"]] == [9]
+
+
+# R3-07: the attempt ledger and its historical consumers are byte-identical to
+# the base (c91e2305); only the S2 summary universe changed.
+LEDGER_PINNED = {
+    "pilot/orchestrator/chain_contract.py": "d135e3e3ea561e3538e412cc0636f10497b929e1a6466cfb0f00f9ce133e4063",
+    "pilot/worker_v08/native_feedback_delivery.py": "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+}
+FAILED_LOTS_SHA256 = "e0d39a368c40c12b84de9c797e0bb20ac5583d4ae9a02fef7900a6fb102195ae"
+
+
+def test_r3_07_attempt_ledger_and_consumers_unchanged():
+    import inspect
+    import chain_lots as cl
+    for path, digest in LEDGER_PINNED.items():
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+    source = inspect.getsource(cl.failed_lots).encode()
+    assert hashlib.sha256(source).hexdigest() == FAILED_LOTS_SHA256
+    assert "failed_lots(" not in inspect.getsource(cl._s2_universe)       # never called
+    assert "failed_lots(" not in inspect.getsource(s2.verdict_universe)
