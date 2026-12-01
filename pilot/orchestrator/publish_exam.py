@@ -432,26 +432,68 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
     if not isinstance(commands, list):
         raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
     commands = commands + standards_commands(folder, bound_task, commands)
+    # CHG-0741: as in run_oracle_v2, the publisher is the subreaper of what the
+    # visible commands start, so nothing outlives the preflight (a command that
+    # fails before backend-stop-openapi must not leave the JVM alive).
+    subreaper = _become_subreaper()
+    baseline = set(descendants(os.getpid()))
     with tempfile.TemporaryDirectory(prefix="lf-exam-visible-") as tmp:
-        candidate = clean_copy(worktree, Path(tmp) / "candidate")
-        overlay(candidate, reference, candidate)
-        case = worker_order_copy(candidate, Path(tmp) / "commands")
-        for cmd in commands:
-            argv = list(cmd.get("argv") or [])
-            name = str(cmd.get("name", "?"))
-            if not argv:
-                raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
-            if argv[0] == "lf-python":
-                argv[0] = python
+        try:
+            candidate = clean_copy(worktree, Path(tmp) / "candidate")
+            overlay(candidate, reference, candidate)
+            case = worker_order_copy(candidate, Path(tmp) / "commands")
+            for cmd in commands:
+                argv = list(cmd.get("argv") or [])
+                name = str(cmd.get("name", "?"))
+                if not argv:
+                    raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
+                if argv[0] == "lf-python":
+                    argv[0] = python
+                if _visible_command(argv, case, int(cmd.get("timeout_seconds", 600))) != 0:
+                    raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name)
+            elapsed = time.monotonic() - started
+        finally:
+            if subreaper:
+                _kill_survivors(baseline)
+    return elapsed
+
+
+def _visible_command(argv: list, case: Path, timeout: int):
+    """CHG-0741: one visible command with the Worker executor's semantics
+    (vendor run_acceptance_command): stdin closed, stdout/stderr to a file
+    (never a pipe: a background child that inherits them, like the JVM forked
+    by `mvn spring-boot:start`, would hold it open until the timeout), own
+    session, and the whole group killed on timeout. Same environment as
+    before (command_env). Returns the exit code, or None if it could not
+    start or timed out."""
+    import signal
+    with tempfile.TemporaryFile() as output:
+        try:
+            process = subprocess.Popen(argv, cwd=case, env=command_env(),
+                                       stdin=subprocess.DEVNULL, stdout=output,
+                                       stderr=output, start_new_session=True)
+        except OSError:
+            return None
+        try:
+            return process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
             try:
-                result = subprocess.run(argv, cwd=case, capture_output=True, text=True,
-                                        timeout=int(cmd.get("timeout_seconds", 600)),
-                                        env=command_env())
-            except (OSError, subprocess.TimeoutExpired):
-                raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name) from None
-            if result.returncode != 0:
-                raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name)
-    return time.monotonic() - started
+                os.killpg(process.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            process.wait()
+            return None
+
+
+def _kill_survivors(baseline: set[int]) -> None:
+    """Kill and reap any descendant started after `baseline` (as run_oracle_v2)."""
+    import signal
+    for pid in _survivors(baseline):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    _survivors(baseline)
 
 
 FAIL_CODE = re.compile(r"""fail\(\s*f?["']([A-Z][A-Z0-9_]*)""")

@@ -246,3 +246,87 @@ def test_preflight_adds_the_standards_command_of_backend_lots(tmp_path, monkeypa
     assert pe.standards_commands(folder, "unknown", []) == []
     already = pe.standards_commands(folder, "t1", [])
     assert pe.standards_commands(folder, "t1", already) == []
+
+
+# --- visible_preflight vs `mvn spring-boot:start` (CHG-0741) ----------------
+# The JVM forked by spring-boot:start inherits stdout/stderr and outlives the
+# command (exit 0 in ~7 s). A pipe-capturing runner waits for EOF until the
+# command timeout. These analogues use a Python background child instead.
+START_BG = ("import os,subprocess,sys; p=subprocess.Popen([sys.executable,'-c',"
+            "'import time; time.sleep(60)']); "
+            "open(os.environ['LF_T31_PIDFILE'],'w').write(str(p.pid)); sys.exit(0)")
+STOP_BG = ("import os,signal; os.kill(int(open(os.environ['LF_T31_PIDFILE']).read()),"
+           "signal.SIGTERM)")
+
+
+def _preflight_case(tmp_path, monkeypatch, commands):
+    import subprocess as _sp
+    work = tmp_path / "work"
+    work.mkdir()
+    _sp.run(["git", "init", "-q"], cwd=work, check=True)
+    (work / "base.txt").write_text("base")
+    _sp.run(["git", "add", "."], cwd=work, check=True)
+    ref = tmp_path / "ref"
+    (ref / "src").mkdir(parents=True)
+    (ref / "src/ok.txt").write_text("ok")
+    folder = tmp_path / "runs/req-1/templates"
+    folder.mkdir(parents=True)
+    folder.joinpath("t1.task.json").write_text(json.dumps(
+        {"task_spec": {"acceptance_commands": commands}}))
+    monkeypatch.setattr(pe, "storage_path", lambda key, root: tmp_path / "runs")
+    pidfile = tmp_path / "bg.pid"
+    monkeypatch.setenv("LF_T31_PIDFILE", str(pidfile))
+    return work, ref, pidfile
+
+
+def _gone(pid):
+    import os
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return Path(f"/proc/{pid}/stat").read_text().split(") ")[-1][:1] == "Z"
+
+
+def test_preflight_does_not_wait_for_a_background_child_holding_stdout(tmp_path, monkeypatch):
+    import time
+    work, ref, pidfile = _preflight_case(tmp_path, monkeypatch, [
+        {"name": "backend-start-openapi", "argv": ["lf-python", "-c", START_BG], "timeout_seconds": 30},
+        {"name": "backend-stop-openapi", "argv": ["lf-python", "-c", STOP_BG], "timeout_seconds": 30}])
+    started = time.monotonic()
+    seconds = pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert time.monotonic() - started < 8          # was: the full 30 s timeout, then blocked
+    assert 0 < seconds < 8                          # S2 measurement kept
+    assert _gone(int(pidfile.read_text()))
+
+
+def test_preflight_failure_before_stop_leaves_no_background_child(tmp_path, monkeypatch):
+    work, ref, pidfile = _preflight_case(tmp_path, monkeypatch, [
+        {"name": "backend-start-openapi", "argv": ["lf-python", "-c", START_BG], "timeout_seconds": 30},
+        {"name": "backend-contract", "argv": ["lf-python", "-c", "raise SystemExit(3)"],
+         "timeout_seconds": 30},
+        {"name": "backend-stop-openapi", "argv": ["lf-python", "-c", STOP_BG], "timeout_seconds": 30}])
+    with pytest.raises(pe.ExamBlocked, match="EXAM_REFERENCE_FAILS_VISIBLE:backend-contract$"):
+        pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert _gone(int(pidfile.read_text()))           # the "JVM" is not left alive
+
+
+def test_preflight_real_timeout_blocks_and_kills_the_group(tmp_path, monkeypatch):
+    import time
+    hang = ("import os,subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c',"
+            "'import time; time.sleep(60)']); "
+            "open(os.environ['LF_T31_PIDFILE'],'w').write(str(p.pid)); time.sleep(60)")
+    work, ref, pidfile = _preflight_case(tmp_path, monkeypatch, [
+        {"name": "visible-hangs", "argv": ["lf-python", "-c", hang], "timeout_seconds": 2}])
+    started = time.monotonic()
+    with pytest.raises(pe.ExamBlocked, match="EXAM_REFERENCE_FAILS_VISIBLE:visible-hangs$"):
+        pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert time.monotonic() - started < 15
+    assert _gone(int(pidfile.read_text()))
+
+
+def test_preflight_start_failure_blocks(tmp_path, monkeypatch):
+    work, ref, _ = _preflight_case(tmp_path, monkeypatch, [
+        {"name": "visible-missing", "argv": ["/nonexistent/lf-tool"], "timeout_seconds": 5}])
+    with pytest.raises(pe.ExamBlocked, match="EXAM_REFERENCE_FAILS_VISIBLE:visible-missing$"):
+        pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)

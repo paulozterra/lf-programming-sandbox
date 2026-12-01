@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0741",
+  "title": "visible_preflight: no esperar el EOF de procesos en segundo plano (mvn spring-boot:start)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Arreglo urgente pedido por el owner 01/12/2026 (claude/prompt-constructor-fix-visible-preflight-20261201.md): el examen de V2 (#1009, req1005backend1) se bloqueó dos veces con EXAM_REFERENCE_FAILS_VISIBLE:backend-start-openapi; el examinador lo reprodujo sobre main sin cambios."
+  },
+  "reason": "visible_preflight (publish_exam.py, CHG-0478) ejecutaba cada comando visible con subprocess.run(capture_output=True, timeout=...): espera el EOF de las tuberías. mvn spring-boot:start termina en ~7 s con código 0, pero el JVM bifurcado por Spring Boot hereda stdout/stderr y sigue vivo, así que la lectura no termina hasta agotar el timeout (600 s) y la referencia se daba por fallida. Ahora cada comando se ejecuta con la semántica del ejecutor del Worker (run_acceptance_command del vendor): stdin cerrado, stdout y stderr a un archivo temporal (nunca a una tubería), sesión propia y, ante timeout, se mata el grupo entero. El entorno no cambia (command_env, el mismo de antes): no se usa el entorno mínimo del vendor (PATH fijo y HOME nuevo por comando, sin la caché de Maven del examinador), porque no puede verificarse en la sesión del examinador y podría cambiar un bloqueo por otro. El criterio no cambia: salida distinta de 0, timeout o fallo de arranque -> EXAM_REFERENCE_FAILS_VISIBLE:<nombre>; la medición de tiempo de S2 se conserva (se mide antes de la limpieza). Limpieza con el mismo cuidado que run_oracle_v2: el publicador es subreaper durante el preflight y, al terminar (con éxito o con error), mata y recoge cualquier descendiente nacido en él; así un comando que falla antes de backend-stop-openapi no deja el JVM vivo. Regresiones en test_t31_publish_exam.py: un comando que deja un hijo en segundo plano con stdout heredado y otro que lo detiene (análogo a start/stop) termina en menos de 8 s (antes: los 30 s del timeout y EXAM_REFERENCE_FAILS_VISIBLE:backend-start-openapi); un fallo antes del stop bloquea y no deja el hijo vivo; un timeout real bloquea y mata el grupo, nieto incluido; un fallo de arranque bloquea. Sin cambios en el vendor, el Worker, S2 ni V2.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0741.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
