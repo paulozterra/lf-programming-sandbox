@@ -8,6 +8,26 @@ from pilot.orchestrator.lifecycle_test_support import fake_api
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pilot/orchestrator'))
 import native_verified_integration as cp35
+from pilot.orchestrator import request_lifecycle as rl
+
+
+@pytest.fixture(autouse=True)
+def no_real_gh(tmp_path, monkeypatch):
+    """Network isolation (CHG-0724): a fake `gh` first on PATH fails the test
+    if invoked, with a dummy token present; reader process state is reset."""
+    bin_dir = tmp_path / "fake-gh-bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "gh-invoked"
+    gh = bin_dir / "gh"
+    gh.write_text(f"#!/bin/sh\necho invoked >> '{marker}'\nexit 97\n")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir) + ":" + __import__("os").environ.get("PATH", ""))
+    monkeypatch.setenv("GH_TOKEN", "ghs_SYNTHETIC_DO_NOT_USE")
+    for name, value in (("budget_used", 0.0), ("ratelimit_remaining", None),
+                        ("blocked_until", None), ("blocked_cause", None), ("deadline", None)):
+        monkeypatch.setattr(rl._GitHubIO, name, value)
+    yield
+    assert not marker.exists(), "a CP3.5 test shelled out to gh"
 
 
 def setup(tmp_path):
@@ -36,10 +56,12 @@ def test_closed_rejects_before_branch_chg_or_pr(tmp_path, monkeypatch, state, va
         p.write_text(json.dumps({"entries": [{"request": "req-275",
             "lot": "SOL-001", "merge_sha": "a"*40, "status": "ATTESTED"}]}))
     calls = []
-    def gh(path):
+    def lifecycle(path):
+        # M3 (CHG-0724): CP3.5 reads D22 state through lifecycle_api.
         calls.append(("api", path))
-        return json.dumps(fake_api({}, issue_state=state)(path.split(f"repos/{cp35.REPOSITORY}/", 1)[1])).encode()
-    monkeypatch.setattr(cp35, "gh_api", gh)
+        return fake_api({}, issue_state=state)(path)
+    monkeypatch.setattr(cp35, "lifecycle_api", lifecycle)
+    monkeypatch.setattr(cp35, "gh_api", lambda *_a: pytest.fail("D22 read outside lifecycle_api"))
     monkeypatch.setattr(cp35, "command",
                         lambda *_a, **_kw: pytest.fail("branch/CHG/PR side effect"))
     status = {"task_id": "item1"}
@@ -57,7 +79,9 @@ def test_closed_rejects_before_branch_chg_or_pr(tmp_path, monkeypatch, state, va
 
 def test_cp35_unresolved_and_multiple_owners_deny(tmp_path, monkeypatch):
     setup(tmp_path)
-    monkeypatch.setattr(cp35, "gh_api", lambda *_: (_ for _ in ()).throw(OSError("offline")))
+    def offline(path):
+        raise cp35.RequestStateError("REQUEST_STATE_UNRESOLVED", cause="GITHUB_TIMEOUT")
+    monkeypatch.setattr(cp35, "lifecycle_api", offline)
     with pytest.raises(cp35.IntegrationBlocked, match="CP35_REQUEST_STATE_UNRESOLVED"):
         cp35._require_live_task(tmp_path, "item1")
     other = tmp_path / "pilot/runs/req-276"
@@ -74,8 +98,9 @@ def test_cp35_t46_source_run_replay_uses_same_gate(tmp_path, monkeypatch, capsys
     setup(tmp_path)
     monkeypatch.setenv("GITHUB_REPOSITORY", cp35.REPOSITORY)
     from pilot.orchestrator.lifecycle_test_support import fake_api
-    monkeypatch.setattr(cp35, "gh_api", lambda path: json.dumps(
-        fake_api({}, issue_state="closed", root=tmp_path)(path.removeprefix("repos/" + cp35.REPOSITORY + "/"))).encode())
+    # M3 (CHG-0724): D22 reads go through lifecycle_api; never the network in tests.
+    monkeypatch.setattr(cp35, "lifecycle_api", fake_api({}, issue_state="closed", root=tmp_path))
+    monkeypatch.setattr(cp35, "gh_api", lambda path: pytest.fail("D22 read outside lifecycle_api"))
     monkeypatch.setattr(cp35, "get_verified_patch",
                         lambda _id: (b"patch", {"task_id": "item1"}, {"task_id": "item1"}))
     monkeypatch.setattr(cp35, "command",

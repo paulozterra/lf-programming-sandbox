@@ -22,7 +22,8 @@ import sys
 import tempfile
 import zipfile
 
-from pilot.orchestrator.request_lifecycle import require_task_open, RequestStateError
+from pilot.orchestrator.request_lifecycle import (require_task_open, RequestStateError,
+                                                  github_issue_api, ratelimit_line)
 
 REPOSITORY = "paulozterra/lf-programming-sandbox"
 WORKFLOW = ".github/workflows/worker-native.yml"
@@ -403,13 +404,25 @@ def reconstruct_existing_branch(root: Path, branch: str, patch: bytes,
     return number, changed, parent
 
 
+def lifecycle_api(path: str):
+    """M3 (CHG-0724): D22 reads through the shared resilient reader (bounded
+    retry, typed cause), bound to this fixed repository and the job token."""
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise RequestStateError("REQUEST_STATE_UNRESOLVED", cause="GITHUB_AUTH")
+    return github_issue_api(path)
+
+
 def _require_live_task(root: Path, task: str) -> None:
     try:
-        require_task_open(task, root=root,
-                          api=lambda path: json.loads(gh_api(f"repos/{REPOSITORY}/" + path)))
+        require_task_open(task, root=root, api=lifecycle_api)
     except RequestStateError as exc:
         code = str(exc)
-        block(code if code in ("REQUEST_CLOSED", "REQUEST_SUSPENDED") else "REQUEST_STATE_UNRESOLVED")
+        if code in ("REQUEST_CLOSED", "REQUEST_SUSPENDED"):
+            block(code)
+        # M3.2: fixed typed cause only (never a body, token or issue data).
+        block("REQUEST_STATE_UNRESOLVED:" + exc.cause)
+    finally:
+        print(ratelimit_line(), file=sys.stderr)  # M3.3 diagnostic only
 
 
 def publish(root: Path, run_id: int, patch: bytes, status: dict, proof: dict) -> dict:

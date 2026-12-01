@@ -659,6 +659,40 @@
       "causa_raiz": "El brief y el publicador usaban búsquedas diferentes y no vinculadas a la fuente persistida del pedido.",
       "prevencion": "Resolver ambos con la identidad de A9, el pin de la ficha, evidencia explícita y estados válido, inexistente, inválido y ambiguo. No usar fallback textual ni legacy para una fuente de segunda pantalla. Acreditar además el hash histórico de A9 contra los bytes legacy o contra la evidencia del normalizador existente; un repin posterior no sustituye esa huella. Bloquear brief y publicación si cualquier obligación del lote no resuelve VALID, aunque las trazas sean de contrato, pedido, entorno o STD. Los requisitos derivados por área deben acreditar su padre A9 y evidencia coincidente.",
       "validacion": "PR 835 CHG-0586; pruebas sintéticas de colisiones, elusión textual, fallback legacy, alcance y evidencia en pilot/orchestrator/test_t58_auto_examiner.py. Regresiones de repin consistente y de fuentes no relacionadas; readback de artefactos públicos históricos."
+    },
+    "GITHUB_READ_NO_RETRY": {
+      "categoria": "ROUTE_TOOL",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder",
+        "Auditor"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Lecturas de GitHub sin reintento bloquean la ruta ante fallos pasajeros",
+      "descripcion": "Las comprobaciones que fallan cerradas (estado D22 del pedido en el gate del Worker, el disparador de propuestas, T7, T22 y CP3.5) leían GitHub con gh api una docena de veces por comprobación, sin reintento. Una sola respuesta pasajera (5xx, 429, 403 por límite primario o secundario, timeout) bastaba para bloquear la ruta con REQUEST_STATE_UNRESOLVED aunque el pedido estuviera abierto.",
+      "patron": "REQUEST_STATE_UNRESOLVED (u otro código fail-closed) en Actions mientras la misma comprobación da OPEN en local o minutos después, sin causa en el log",
+      "causa_raiz": "Cada módulo hacía sus propias llamadas gh api con check=True, sin política de reintentos ni causa tipada; fail-closed sin resiliencia convierte cualquier ruido de la API en un bloqueo de la ruta",
+      "prevencion": "Hacer toda lectura de GitHub que decide el flujo con el lector compartido y resiliente (request_lifecycle.github_issue_api desde CHG-0724): reintentos acotados solo en lecturas, respetar Retry-After y X-RateLimit-Reset, topes que quepan en el timeout del job, fail-closed al agotar el tope y causa tipada en el log (REQUEST_STATE_UNRESOLVED:<CAUSA>) sin cuerpo ni credenciales. No añadir llamadas gh api ad hoc en componentes nuevos que decidan el flujo.",
+      "validacion": "pilot/orchestrator/test_m3_github_reader.py: gh, reloj y sleep falsos con 5xx, rate limit, límite secundario, timeout, 404 sin reintento y tope agotado; regresiones de los consumidores que aceptan el sufijo de causa"
+    },
+    "GITHUB_ACTIONS_API_QUOTA": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder",
+        "Auditor"
+      ],
+      "root_cause_family": "R3_NO_PRIORIZA",
+      "detectability": "SILENT",
+      "titulo": "El consumo de la API de GitHub por los workflows de la ruta agota el cupo del token de Actions",
+      "descripcion": "Todos los workflows comparten el cupo horario de la API del token de Actions del repositorio. Lo agotaron las comprobaciones de alto consumo en cada corrida (D22: 10 a 20 lecturas) y los trabajos de fondo que regeneran artefactos en cada cambio de main (CP3.6 recicla borradores H_REPORT y CHAIN_COMPLETE de pedidos antiguos). Al agotarse hubo unos 45 minutos sin corridas programadas y fallos 403 en etapas críticas (T7, registro).",
+      "patron": "GITHUB_HTTP_403 por límite de peticiones, ventanas sin corridas programadas y varios componentes fallando a la vez sin cambios de código",
+      "causa_raiz": "Los componentes nuevos de la ruta se diseñaron sin presupuesto de llamadas a la API; se multiplicaron lecturas repetidas por corrida y regeneraciones de artefactos que no cambiaron",
+      "prevencion": "Para cada componente nuevo de la ruta estimar el presupuesto de API (lecturas por corrida por corridas por hora en el peor caso) y compararlo con el cupo compartido; reutilizar lecturas dentro de la misma corrida cuando la semántica lo permita; no regenerar artefactos cuyos insumos no cambiaron; registrar el cupo restante (GITHUB_RATELIMIT_REMAINING) en los puntos de decisión.",
+      "validacion": "Medición de GITHUB_RATELIMIT_REMAINING durante un pedido completo (CHG-0724, M3.3); la reducción del consumo queda pendiente para después de V1 con esos datos"
     }
   }
 }
