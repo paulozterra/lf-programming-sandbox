@@ -374,3 +374,74 @@ def test_entry_points_log_ratelimit_after_check():
     assert gate.count("print(ratelimit_line(), file=sys.stderr)") == 3
     assert "print(ratelimit_line(), file=__import__(\"sys\").stderr)" in t22
     assert cli.count("print(ratelimit_line(), file=_project_sys.stderr)") == 2
+
+
+# CP3.5 (owner extension): D22 read through the same resilient reader --------------------
+def _cp35():
+    import native_verified_integration as cp35
+    return cp35
+
+
+def test_cp35_reads_d22_with_resilient_reader_and_typed_cause(fake, monkeypatch, capsys):
+    cp35 = _cp35()
+    monkeypatch.setenv("GITHUB_REPOSITORY", cp35.REPOSITORY)
+    f = fake(resp(503, SECRET_BODY, {"X-RateLimit-Remaining": "321"}))
+    seen = []
+
+    def checker(task, root, api):
+        seen.append(api)
+        api("issues/973")  # the very reader CP3.5 hands to require_task_open
+    monkeypatch.setattr(cp35, "require_task_open", checker)
+    monkeypatch.setattr(cp35, "gh_api", lambda *a: pytest.fail("legacy transport used for D22"))
+    with pytest.raises(cp35.IntegrationBlocked) as info:
+        cp35._require_live_task(Path("."), "req973backend1")
+    assert str(info.value) == "CP35_REQUEST_STATE_UNRESOLVED:GITHUB_5XX"
+    assert seen == [cp35.lifecycle_api]
+    assert 1 < len(f.calls) <= rl.GITHUB_READ_MAX_RETRIES + 1  # retried, bounded
+    assert sum(f.sleeps) <= rl.GITHUB_READ_CALL_WAIT_SECONDS
+    assert f.calls[0][0] == ["gh", "api", "--include", f"repos/{cp35.REPOSITORY}/issues/973"]
+    err = capsys.readouterr().err
+    assert err.strip() == "GITHUB_RATELIMIT_REMAINING=321"
+    assert SECRET_BODY not in err and TOKEN not in err
+
+
+def test_cp35_retries_transient_then_passes(fake, monkeypatch):
+    cp35 = _cp35()
+    monkeypatch.setenv("GITHUB_REPOSITORY", cp35.REPOSITORY)
+    f = fake(resp(502, "bad"), resp(200, json.dumps({"number": 973})))
+    monkeypatch.setattr(cp35, "require_task_open", lambda task, root, api: api("issues/973"))
+    cp35._require_live_task(Path("."), "req973backend1")  # no IntegrationBlocked
+    assert len(f.calls) == 2 and len(f.sleeps) == 1
+
+
+@pytest.mark.parametrize("code", ["REQUEST_CLOSED", "REQUEST_SUSPENDED"])
+def test_cp35_inactive_codes_unchanged(monkeypatch, code):
+    cp35 = _cp35()
+
+    def checker(task, root, api):
+        raise rl.RequestStateError(code)
+    monkeypatch.setattr(cp35, "require_task_open", checker)
+    with pytest.raises(cp35.IntegrationBlocked) as info:
+        cp35._require_live_task(Path("."), "req973backend1")
+    assert str(info.value) == "CP35_" + code
+
+
+def test_cp35_reader_is_bound_to_fixed_repository(fake, monkeypatch):
+    cp35 = _cp35()
+    f = fake(resp(200))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "someone/else")
+    with pytest.raises(rl.RequestStateError) as info:
+        cp35.lifecycle_api("issues/973")
+    assert info.value.cause == rl.GITHUB_AUTH and f.calls == []
+
+
+def test_cp35_typed_code_survives_cp36_extraction():
+    """chain_lots keeps CP35 codes with ':' from prepare_native_lot's stderr line."""
+    import chain_lots
+    pattern = r"(CP35_BLOCKED|TEMPLATE_WORKER_SCHEMA_INVALID):([A-Z0-9_:-]{1,120})"
+    assert pattern in (ROOT / "pilot/orchestrator/chain_lots.py").read_text("utf-8")
+    line = "CP35_BLOCKED:CP35_REQUEST_STATE_UNRESOLVED:GITHUB_5XX:INSPECT_BRANCH_BEFORE_RETRY"
+    match = re.search(pattern, line)
+    detail = match.group(1) + ":" + match.group(2).rstrip(":")
+    code = "CP36_COMMAND_FAILED:prepare_native_lot.py:" + detail
+    assert chain_lots.safe_failure_code(ValueError(code)) == code
