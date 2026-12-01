@@ -346,4 +346,4 @@
 | CHG-0739 | ADDITIVE | Token de lectura propio de la ruta (GitHub App de solo lectura) para CP3.6, T9.1, R1 y el handoff del Train (route y watch) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1011 |
 | CHG-0741 | EDITORIAL | visible_preflight: no esperar el EOF de procesos en segundo plano (mvn spring-boot:start) |  | paulozterra |  |
 | CHG-0742 | EDITORIAL | publish_exam: base desechable limpia antes de cada caso del examen (paridad con el Worker) |  | paulozterra |  |
-| CHG-0744 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra |  |
+| CHG-0744 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1018 |
