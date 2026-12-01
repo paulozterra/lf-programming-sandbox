@@ -8,6 +8,26 @@ from pilot.orchestrator.lifecycle_test_support import fake_api
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pilot/orchestrator'))
 import native_verified_integration as cp35
+from pilot.orchestrator import request_lifecycle as rl
+
+
+@pytest.fixture(autouse=True)
+def no_real_gh(tmp_path, monkeypatch):
+    """Network isolation (CHG-0724): a fake `gh` first on PATH fails the test
+    if invoked, with a dummy token present; reader process state is reset."""
+    bin_dir = tmp_path / "fake-gh-bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "gh-invoked"
+    gh = bin_dir / "gh"
+    gh.write_text(f"#!/bin/sh\necho invoked >> '{marker}'\nexit 97\n")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir) + ":" + __import__("os").environ.get("PATH", ""))
+    monkeypatch.setenv("GH_TOKEN", "ghs_SYNTHETIC_DO_NOT_USE")
+    for name, value in (("budget_used", 0.0), ("ratelimit_remaining", None),
+                        ("blocked_until", None), ("blocked_cause", None), ("deadline", None)):
+        monkeypatch.setattr(rl._GitHubIO, name, value)
+    yield
+    assert not marker.exists(), "a CP3.5 test shelled out to gh"
 
 
 def setup(tmp_path):

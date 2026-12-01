@@ -172,7 +172,13 @@ def publish(run, api, repo: str, root: Path, task: str, sha: str,
         raise FeedbackBlocked("REQUEST_STATE_UNRESOLVED:" + exc.cause) from exc
     if state != OPEN:
         return inactive_reason(state)
-    issue = api(f"issues/{number}")
+    try:
+        issue = api(f"issues/{number}")
+    except RequestStateError as exc:
+        # M3 (R1 M2): same typed, sanitized exit as the lifecycle reads.
+        raise FeedbackBlocked("REQUEST_STATE_UNRESOLVED:" + exc.cause) from exc
+    if not isinstance(issue, dict):
+        deny("PUBLISH_3")
     # T35: the request identity is proven by issue_for_task (registered task
     # + trusted pilot/runs/req-N/request_meta.json on main). The lf-request
     # label is only added by the web form; Issues created through the API
@@ -336,14 +342,13 @@ def _api(repo: str, route: str) -> dict:
     return value
 
 
-def _lifecycle_api(route: str) -> dict:
-    """M3.1: GitHub reads (D22 state and issue) through the shared resilient
-    reader; same trusted token/repository, same dict-only contract as _api."""
+def _lifecycle_api(route: str):
+    """M3.1: GitHub reads (D22 state and the issue) through the shared
+    resilient reader, same trusted token and repository. Returns an object
+    or a list (D22 reads paginated events and reviews); a consumer that
+    needs an object checks it itself (publish: the issue read)."""
     from pilot.orchestrator.request_lifecycle import github_issue_api
-    value = github_issue_api(route)
-    if not isinstance(value, dict):
-        deny("API_2")
-    return value
+    return github_issue_api(route)
 
 
 def main() -> None:
