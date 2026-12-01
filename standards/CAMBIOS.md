@@ -348,3 +348,4 @@
 | CHG-0742 | EDITORIAL | publish_exam: base desechable limpia antes de cada caso del examen (paridad con el Worker) |  | paulozterra |  |
 | CHG-0744 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1018 |
 | CHG-0746 | EDITORIAL | Pruebas de CHG-0742: el examen sintético con estado tarda un mínimo estable (sonda de timeout determinista) |  | paulozterra |  |
+| CHG-0748 | EDITORIAL | CP3.5: integración verificada nativa req1005backend1 (run 46771909271) |  | paulozterra |  |
