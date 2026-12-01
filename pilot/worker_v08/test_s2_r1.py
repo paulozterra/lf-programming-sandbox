@@ -47,8 +47,10 @@ def no_real_gh(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def enabled(monkeypatch):
-    monkeypatch.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "ENABLED")
+def enabled():
+    """R1b: no override. Every R1 regression runs on the code's default,
+    which the owner set to ENABLED (decision of 01/12, option a)."""
+    assert s2.FUNCTIONAL_OBLIGATION_POLICY == "ENABLED"
 
 
 def _plant(private, obligation="REQ-SBX-R-ONE"):
@@ -448,3 +450,42 @@ def test_r1_20_v1_artifacts_and_pg07_mechanisms_stay_intact(tmp_path, monkeypatc
                                   legacy_oracle=legacy_oracle)
         current = snapshot(after)
     assert current == legacy
+
+
+# --- R1b: owner decision (a), the functional obligation is published ------------
+
+def test_r1b_code_default_policy_is_enabled():
+    source = (ROOT / "pilot/worker_v08/native_s2_signal.py").read_text("utf-8")
+    assert '\nFUNCTIONAL_OBLIGATION_POLICY = "ENABLED"\n' in source
+    assert s2.FUNCTIONAL_OBLIGATION_POLICY == "ENABLED"
+
+
+def test_r1b_accredited_functional_failure_publishes_one_obligation(tmp_path, monkeypatch, gh_world):
+    """End to end with the default policy: hidden FAIL with a mapped code,
+    reference PASS, clean census -> exactly one obligation in the artifact
+    and in the canonical comment."""
+    _, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2)
+    value = s2.project(private / "public", private, task=TASK, run_id=RUN, attempt=ATTEMPT,
+                       proposal_sha=SHA40, delivered=lambda o: o in DELIVERED)
+    assert (value["defect_type"], value["control_status"], value["obligation"]) == (
+        "DEFECTO_PROPUESTA", "PASS", "REQ-SBX-R-ONE")
+    gh = FakeGitHub()
+    assert s2.publish_verdict(gh.run, gh.api, s2.REPO, tmp_path, value) == "S2_VERDICT_PUBLISHED"
+    ((_, body),) = gh.posts
+    assert body.count("Obligación incumplida detectada por el examen oculto: `REQ-SBX-R-ONE`") == 1
+    assert s2.parse_verdict({"id": 1, "body": body, "user": {"login": s2.TRUSTED}}) == value
+
+
+def test_r1b_enabled_still_withholds_on_any_doubt(tmp_path, monkeypatch):
+    """ENABLED does not relax R1: survivors, a decision not bound to the S1
+    receipt, or a failed public re-validation all give NO_DETERMINADA."""
+    public, private = _public_with(tmp_path, **CASES["DEFECTO_PROPUESTA"])
+    assert s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40,
+                      delivered=lambda o: False)["obligation"] == s2.NO_DETERMINADA
+    assert s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT,
+                      proposal_sha=SHA40)["obligation"] == s2.NO_DETERMINADA   # no re-validation
+    hidden = s2.read_hidden(private)
+    s2.write_hidden(private, **{k: hidden[k] for k in ("task", "run_id", "attempt", "holdout_sha256",
+                                                        "receipt_sha256", "obligation")},
+                    integrity="SURVIVORS")
+    assert _project(public, private)["obligation"] == s2.NO_DETERMINADA

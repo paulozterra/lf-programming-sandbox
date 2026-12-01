@@ -474,11 +474,14 @@ def test_execute_writes_the_private_obligation_and_projection_publishes_it(
     assert (case / "work-pass" / "runs.log").read_text().count("run") == 1 and seen == ["PASS"]
     assert hidden["integrity"] == "CLEAN"
     public = private / "public"
-    # Owner policy pending (R1 B1): the default never publishes the obligation.
-    value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40,
-                       delivered=lambda o: o in DELIVERED)
-    assert value["obligation"] == s2.NO_DETERMINADA
-    monkeypatch.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "ENABLED")
+    # Any policy other than ENABLED withholds the obligation (the gate holds).
+    with monkeypatch.context() as m:
+        m.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "BLOCKED_PENDING_OWNER")
+        withheld = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT,
+                              proposal_sha=SHA40, delivered=lambda o: o in DELIVERED)
+    assert withheld["obligation"] == s2.NO_DETERMINADA
+    # Owner decision (a): the code default publishes an accredited obligation.
+    assert s2.FUNCTIONAL_OBLIGATION_POLICY == "ENABLED"
     value = s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT, proposal_sha=SHA40,
                        delivered=lambda o: o in DELIVERED)
     assert value["defect_type"] == "DEFECTO_PROPUESTA" and value["route_phase"] == "OCULTO"
@@ -492,7 +495,6 @@ def test_execute_writes_the_private_obligation_and_projection_publishes_it(
 def test_proposal_defect_with_control_failure_gives_no_obligation(tmp_path, monkeypatch, lf_python):
     passed, private, _, _ = _execute(tmp_path, monkeypatch, mode="rule", reference=_v2,
                                      control_status="FAIL")
-    monkeypatch.setattr(s2, "FUNCTIONAL_OBLIGATION_POLICY", "ENABLED")
     value = s2.project(private / "public", private, task=TASK, run_id=RUN, attempt=ATTEMPT,
                        proposal_sha=SHA40, delivered=lambda o: True)
     assert value["defect_type"] == "DEFECTO_EXAMEN" and value["charged"] is False
@@ -594,15 +596,10 @@ def _public_with(tmp_path, *, phase, control_status, control_reason, scope, defe
 
 
 def _project(public, private):
-    """Projection with the owner policy ENABLED and the public re-validation
-    (the default policy is tested separately: it always withholds)."""
-    previous = s2.FUNCTIONAL_OBLIGATION_POLICY
-    s2.FUNCTIONAL_OBLIGATION_POLICY = "ENABLED"
-    try:
-        return s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT,
-                          proposal_sha=SHA40, delivered=lambda o: o in DELIVERED)
-    finally:
-        s2.FUNCTIONAL_OBLIGATION_POLICY = previous
+    """Projection with the code's own policy (ENABLED since the owner
+    decision of 01/12) and the public re-validation."""
+    return s2.project(public, private, task=TASK, run_id=RUN, attempt=ATTEMPT,
+                      proposal_sha=SHA40, delivered=lambda o: o in DELIVERED)
 
 
 CASES = {

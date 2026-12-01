@@ -35,14 +35,12 @@ S2.B (after the S1 reconciliation, never inside the Worker step):
   by outcome (INTEGRADO, AGOTADO, FORMATO), with COMPLETO/PARCIAL and a later
   in-place reconciliation of a partial summary (R1 B6).
 
-OWNER POLICY (R1 B1). Candidate code runs in the Worker job as the runner
-user, without a sandbox: after it ran, nothing on disk, in the environment or
-in later steps of that job can be fully accredited against an adversarial
-candidate (pre-existing condition, shared with S1 and T22). Closing it needs
-a protection change that this CHG may not make. Until the owner decides,
-``FUNCTIONAL_OBLIGATION_POLICY`` keeps the functional obligation withheld
-(NO_DETERMINADA); the whole S2.A pipeline runs and S2.B verdicts are
-published.
+OWNER POLICY (R1 B1, decision of 01/12 09:18 Lima, option a). Candidate code
+runs in the Worker job as the runner user, with sudo and without a sandbox:
+in the worst case it can fake its own hint. The owner accepts that residual
+for V2 (pre-existing, shared with S1 and T22; the hint is informative only).
+``FUNCTIONAL_OBLIGATION_POLICY`` is therefore ENABLED; every R1 control still
+yields NO_DETERMINADA on any doubt. Hardening (b) is pending after V2.
 
 The signal is informative only: it never changes charging, the S1 verdict,
 the attempt history or the integration authority. The visible feedback
@@ -82,10 +80,9 @@ MARKER = "LF_S2_VERDICT"
 DATA = "LF_S2_DATA"
 LOT_MARKER = "LF_S2_LOT_VERDICT"
 TRUSTED = "github-actions[bot]"
-# Owner decision pending (see module docstring). "ENABLED" only by a
-# governed change after the owner accepts the residual or authorizes the
-# protection change.
-FUNCTIONAL_OBLIGATION_POLICY = "BLOCKED_PENDING_OWNER"
+# Owner decision 01/12 (option a): residual accepted for V2 (module docstring).
+# Any other value withholds the obligation (NO_DETERMINADA).
+FUNCTIONAL_OBLIGATION_POLICY = "ENABLED"
 # CP3.6 recovery only looks at runs that can carry the artifact.
 SINCE = "2026-12-01T00:00:00Z"
 FIELDS = frozenset({
