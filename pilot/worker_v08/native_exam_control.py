@@ -15,6 +15,11 @@ Two uses, same code path (the original vendored run_verified_worker):
 
 Nothing here is shown to the constructor except the verdict line
 EXAMINER_DEFECT_NOT_CHARGED.
+
+S2 (CHG-0729): a convention-v2 reference is LF_EXAM_REFERENCE_V2 and adds the
+private ``signal`` map (exit code -> public obligation | null). parse_reference
+keeps its contract for both versions; load_reference_signal returns the map
+only for V2 bound to the exact oracle (V1 never gives a signal).
 """
 from __future__ import annotations
 
@@ -55,21 +60,32 @@ def changed_paths(patch: str) -> list[str]:
     return sorted(set(paths))
 
 
-def parse_reference(raw: bytes, task: str, holdout_sha256: str) -> str:
-    """Return the reference patch, or raise ValueError."""
+def _parse_reference_data(raw: bytes, task: str, holdout_sha256: str) -> dict:
+    """Validated reference package (V1 or S2 V2), or raise ValueError."""
     if len(raw) > MAX_BYTES:
         raise ValueError("EXAM_REFERENCE_TOO_LARGE")
     data = strict_json_loads(raw.decode("utf-8"))
+    schema = data.get("schema_version") if isinstance(data, dict) else None
+    fields = ({"schema_version", "task", "holdout_sha256", "patch", "signal"}
+              if schema == SCHEMA_V2 else
+              {"schema_version", "task", "holdout_sha256", "patch"})
     if (not isinstance(data, dict)
-            or set(data) != {"schema_version", "task", "holdout_sha256", "patch"}
-            or data["schema_version"] != SCHEMA or data["task"] != task
+            or set(data) != fields
+            or data["schema_version"] not in (SCHEMA, SCHEMA_V2) or data["task"] != task
             or not isinstance(data["holdout_sha256"], str)
             or not SHA64.fullmatch(data["holdout_sha256"])
             or not isinstance(data["patch"], str) or not data["patch"].strip()):
         raise ValueError("EXAM_REFERENCE_INVALID")
+    if schema == SCHEMA_V2:
+        validate_signal(data["signal"])
     if data["holdout_sha256"] != holdout_sha256:
         raise ValueError("EXAM_REFERENCE_FOR_OTHER_EXAM")
-    return data["patch"]
+    return data
+
+
+def parse_reference(raw: bytes, task: str, holdout_sha256: str) -> str:
+    """Return the reference patch, or raise ValueError."""
+    return _parse_reference_data(raw, task, holdout_sha256)["patch"]
 
 
 def load_reference(private: Path, task: str, holdout_sha256: str) -> str | None:
@@ -78,6 +94,61 @@ def load_reference(private: Path, task: str, holdout_sha256: str) -> str | None:
     if file.is_symlink() or not file.is_file():
         return None
     return parse_reference(file.read_bytes(), task, holdout_sha256)
+
+
+# ---------------------------------------------------------------------------
+# S2 (convention v2): private, immutable map exit code -> public obligation.
+#
+# Only an LF_EXAM_REFERENCE_V2 package carries it; it is bound to the exact
+# oracle by holdout_sha256 and stays in the private runner directory. A V1
+# (legacy) reference never gives a signal.
+# ---------------------------------------------------------------------------
+SCHEMA_V2 = "LF_EXAM_REFERENCE_V2"
+SIGNAL_EXIT_MIN = 64
+SIGNAL_EXIT_MAX = 125
+OBLIGATION = re.compile(
+    r"(?:REQ-[A-Z0-9][A-Z0-9_.-]{0,127}"
+    r"|STD-[A-Z]{2,8}-[0-9]{2,3}"
+    r"|CONTRACT:[A-Za-z0-9_.-][A-Za-z0-9_./-]{0,199}"
+    r"|REQUEST)\Z")
+
+
+def valid_obligation(value) -> bool:
+    if not isinstance(value, str) or OBLIGATION.fullmatch(value) is None:
+        return False
+    if value.startswith("CONTRACT:"):
+        parts = value[len("CONTRACT:"):].split("/")
+        if any(part in ("", ".", "..") for part in parts):
+            return False
+    return True
+
+
+def validate_signal(value) -> dict:
+    """Closed shape of the private signal map, or raise ValueError."""
+    if (not isinstance(value, dict) or not value
+            or len(value) > SIGNAL_EXIT_MAX - SIGNAL_EXIT_MIN + 1):
+        raise ValueError("EXAM_REFERENCE_SIGNAL_INVALID")
+    for key, obligation in value.items():
+        if (not isinstance(key, str) or not key.isdigit() or key != str(int(key))
+                or not SIGNAL_EXIT_MIN <= int(key) <= SIGNAL_EXIT_MAX):
+            raise ValueError("EXAM_REFERENCE_SIGNAL_INVALID")
+        if obligation is not None and not valid_obligation(obligation):
+            raise ValueError("EXAM_REFERENCE_SIGNAL_INVALID")
+    return value
+
+
+def load_reference_signal(private: Path, task: str, holdout_sha256: str) -> dict | None:
+    """The V2 signal map bound to this exact oracle, or None (absent, legacy
+    V1, invalid or bound to another exam). Never raises: no signal is the
+    safe outcome."""
+    file = Path(private) / "reference.json"
+    try:
+        if file.is_symlink() or not file.is_file():
+            return None
+        data = _parse_reference_data(file.read_bytes(), task, holdout_sha256)
+    except (OSError, UnicodeError, ValueError, TypeError, AttributeError):
+        return None
+    return dict(data["signal"]) if data["schema_version"] == SCHEMA_V2 else None
 
 
 class ReferenceClient:

@@ -32,6 +32,7 @@ from programming_agent_runner.worker_receipt import validate_worker_receipt
 from programming_agent_runner.worker_patch import parse_patch_proposal, inspect_patch
 from programming_agent_runner.verified_worker import run_verified_worker, validate_verified_worker_receipt
 import programming_agent_runner.verified_worker as verified_module
+import programming_agent_runner.worker_oracle as worker_oracle_module
 from native_proposal_client import NativeProposalClient, read_proposal_envelope
 from lot_preflight import check_task, LotBlocked
 from holdout_age import holdout_ref
@@ -156,6 +157,12 @@ def execute_recorded(control: Path, source: Path, proposal_checkout: Path,
                        run_id, route_retry=route_retry, proposal_sha=proposal_sha,
                        stage=stage)
     except Exception:
+        # S2 R1 B1: an error never leaves a reusable private decision.
+        try:
+            from native_s2_signal import discard_hidden_quietly
+            discard_hidden_quietly(private)
+        except Exception:
+            pass
         # B2: the secondary write never replaces the original exception, and a
         # refusal before the attempt is never confused with a later control
         # verdict: after NO_ATTEMPT(EXAMINER_CONTROL) the receipt is left as is
@@ -192,6 +199,9 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     stage = stage if stage is not None else {}
     public = private / "public"
     public.mkdir(parents=True, exist_ok=True)
+    # S2 R1 B1: no previous private decision survives into this run.
+    from native_s2_signal import discard_hidden_quietly, HiddenCapture, prepare, census, finalize
+    s2_clean_start = discard_hidden_quietly(private)
     # This marker is written by trusted runner code before any possibility of
     # spending an attempt. The proof replaces it immediately before acceptance.
     # Either artifact is tied to this Actions run by its immutable job archive.
@@ -319,9 +329,25 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
         seen.append(result.receipt)
         return result
 
+    # S2 (CHG-0729): capture only status/reason/returncode of the hidden
+    # oracle of THIS proposal call (worker_oracle's own import; the visible
+    # commands use worker.py's import and are not touched). The exam runs once
+    # and its original result goes back to the vendor unchanged.
+    # R1 B1: the private map, the delivered obligations and a process census
+    # are taken here, BEFORE any candidate code runs, and kept in memory.
+    try:
+        s2_state = (prepare(control=control, source=source, private=private, task=task,
+                            expected_sha=expected_sha, raw_task=raw_task, oracle=oracle)
+                    if s2_clean_start else None)
+    except Exception:
+        s2_state = None
+    capture = HiddenCapture(worker_oracle_module.run_acceptance_suite)
     with worker_database_environment(), patch.object(
-            verified_module, "run_worker", side_effect=collect):
+            verified_module, "run_worker", side_effect=collect), patch.object(
+            worker_oracle_module, "run_acceptance_suite", side_effect=capture):
         outcome = run_verified_worker(source, spec, client, oracle, work_parent=private)
+    if s2_state is not None:
+        s2_state["after_proposal"] = census()
     if validate_verified_worker_receipt(outcome.receipt, outcome.patch):
         raise ValueError("NATIVE_VERIFIED_RECEIPT_INVALID")
     visible = seen[0] if seen else None
@@ -351,6 +377,14 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
         _examiner_control(source, spec, oracle, private, public, task, run_id,
                           expected_sha, attempt, visible, submitted,
                           outcome=outcome.receipt, control=control)
+        # R1 B1: decision only after the reference control, from memory,
+        # and only with a clean process census. Errors leave no decision.
+        try:
+            finalize(s2_state, private=private, public=public, task=task, run_id=run_id,
+                     attempt=attempt, expected_sha=expected_sha, receipt=outcome.receipt,
+                     calls=capture.calls)
+        except Exception:
+            discard_hidden_quietly(private)
         return False
     if not outcome.patch:
         raise ValueError("NATIVE_EMPTY_PASS_PATCH")

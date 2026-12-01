@@ -13,6 +13,14 @@ metadata that are consistent by construction:
 4. encrypt to the repository recipient, decrypt back and compare bytes;
 5. write metadata whose holdout_sha256 is the plaintext SHA the Worker checks.
 
+S2 (CHG-0729): new exams use the LF exam convention v2
+(exam_convention_v2.py): a fixed preamble defines fail(code) and the private
+exit code of each traced failure code; the reference package becomes
+LF_EXAM_REFERENCE_V2 with the private ``signal`` map; every mutant must fail
+with a mapped, non-null obligation; the cleanup of processes is accredited
+after a FAIL and after a timeout. ``--convention v1`` exists only to add a
+reference to a legacy exam that is already published (bytes unchanged).
+
 Any failure stops before writing to the repository. Plaintext never enters
 the repository; only ciphertext and metadata do.
 """
@@ -102,6 +110,7 @@ def command_env() -> dict:
 
 
 def run_oracle(raw: bytes, workdir: Path, python: str) -> bool:
+    """Legacy (v1) runner: True only if every command exits 0."""
     for cmd in json.loads(raw)["commands"]:
         argv = list(cmd["argv"])
         if argv[0] == "lf-python":
@@ -168,6 +177,219 @@ def exercise(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
     return results
 
 
+# --- S2 convention v2: exit codes, cleanup and time budget -----------------
+WORKER_STEP_BUDGET_SECONDS = 35 * 60   # worker-native.yml Worker step
+BUDGET_MARGIN_SECONDS = 3 * 60          # setup, DB resets and evidence writes
+CLEANUP_PROBE_SECONDS = 5
+VENDOR_PATH = "/usr/local/bin:/usr/bin:/bin"   # vendor _command_environment PATH
+_PR_SET_CHILD_SUBREAPER = 36
+
+
+def _become_subreaper() -> bool:
+    """M3: every orphan of an exam run is re-parented to this process, so a
+    survivor is found by ancestry, whatever its session, group or environment."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        return libc.prctl(_PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0
+    except (OSError, AttributeError):
+        return False
+
+
+def _proc_table() -> dict[int, tuple[int, str]]:
+    """pid -> (ppid, state) for every visible process (Linux /proc)."""
+    table = {}
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            raw = (entry / "stat").read_text()
+            fields = raw[raw.rindex(")") + 2:].split()
+            table[int(entry.name)] = (int(fields[1]), fields[0])
+        except (OSError, ValueError, IndexError):
+            continue
+    return table
+
+
+def descendants(root_pid: int, table: dict[int, tuple[int, str]] | None = None) -> list[int]:
+    table = _proc_table() if table is None else table
+    children: dict[int, list[int]] = {}
+    for pid, (ppid, _state) in table.items():
+        children.setdefault(ppid, []).append(pid)
+    found, stack = [], list(children.get(root_pid, []))
+    while stack:
+        pid = stack.pop()
+        found.append(pid)
+        stack.extend(children.get(pid, []))
+    return sorted(found)
+
+
+def _survivors(baseline: set[int]) -> list[int]:
+    """Live (non-zombie) descendants of this process that did not exist
+    before the run. Zombies of the run are reaped."""
+    import time
+    deadline = time.monotonic() + 10
+    while True:
+        table = _proc_table()
+        alive = []
+        for pid in descendants(os.getpid(), table):
+            if pid in baseline:
+                continue
+            if table.get(pid, (0, ""))[1] == "Z":
+                try:
+                    os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    pass
+                continue
+            alive.append(pid)
+        if not alive or time.monotonic() >= deadline:
+            return alive
+        time.sleep(0.2)
+
+
+def _vendor_command(raw: bytes, python: str, *, timeout=None):
+    """The oracle's single command as the vendor AcceptanceCommand. argv[0]
+    'lf-python' is kept when the Worker's wrapper exists on the vendor PATH;
+    otherwise the same interpreter is given by absolute path."""
+    from programming_agent_runner.worker_spec import AcceptanceCommand
+    commands = json.loads(raw)["commands"]
+    if len(commands) != 1:
+        raise ExamBlocked("EXAM_V2_SINGLE_COMMAND")
+    cmd = commands[0]
+    argv = list(cmd["argv"])
+    if argv[0] == "lf-python" and shutil.which("lf-python", path=VENDOR_PATH) is None:
+        argv[0] = python
+    return AcceptanceCommand(name=cmd["name"], argv=tuple(argv),
+                             timeout_seconds=cmd["timeout_seconds"] if timeout is None else timeout,
+                             max_output_bytes=cmd["max_output_bytes"])
+
+
+def run_oracle_v2(raw: bytes, workdir: Path, python: str, *, timeout=None):
+    """B5: run with the ORIGINAL vendor acceptance executor
+    (run_acceptance_command: minimal env, own session, timeout and
+    max_output_bytes on stdout+stderr, group kill) inside the same database
+    and fixture environment as the Worker. Returns (AcceptanceResult,
+    seconds). M3: any descendant that survives blocks (EXAM_CLEANUP_LEAK)."""
+    import signal
+    import time
+    from programming_agent_runner.worker_commands import run_acceptance_command
+    from pilot.worker_v08.worker_db_env import worker_database_environment
+    if not _become_subreaper():
+        raise ExamBlocked("EXAM_CLEANUP_UNVERIFIABLE")
+    command = _vendor_command(raw, python, timeout=timeout)
+    baseline = set(descendants(os.getpid()))
+    started = time.monotonic()
+    with worker_database_environment():
+        result = run_acceptance_command(workdir, command)
+    elapsed = time.monotonic() - started
+    survivors = _survivors(baseline)
+    if survivors:
+        for pid in survivors:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        _survivors(baseline)
+        raise ExamBlocked("EXAM_CLEANUP_LEAK")
+    return result, elapsed
+
+
+def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
+                python: str, signal: dict) -> dict:
+    """Reference: PASS. Each mutant: FAIL + EXIT_NONZERO + a reserved code
+    mapped to an obligation (timeout, output limit, start failure, exception
+    or an env: code do not count). Cleanup is checked after every run and
+    after a forced timeout of the reference, which must really time out."""
+    from pilot.orchestrator.exam_convention_v2 import functional_failure
+    if not mutants:
+        raise ExamBlocked("EXAM_WITHOUT_MUTANTS")
+    results, seconds = {}, {}
+    for label, files in [("reference", reference)] + [(m.name, m) for m in mutants]:
+        with tempfile.TemporaryDirectory(prefix="lf-exam-case-") as tmp:
+            candidate = clean_copy(worktree, Path(tmp) / "candidate")
+            overlay(candidate, files, candidate)
+            case = worker_order_copy(candidate, Path(tmp) / "commands")
+            results[label], seconds[label] = run_oracle_v2(raw, case, python)
+    if results["reference"].status != "PASS":
+        raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS")
+    weak = sorted(k for k, result in results.items()
+                  if k != "reference" and not functional_failure(result, signal))
+    if weak:
+        raise ExamBlocked("EXAM_MUTANTS_NOT_FUNCTIONAL:" + ",".join(weak))
+    # M3: the forced timeout must really happen (TIMEOUT reported by the
+    # vendor executor), then nothing may survive. Shorter deadlines are tried
+    # for a fast exam; never triggering it blocks publication.
+    probe = min(CLEANUP_PROBE_SECONDS, seconds["reference"] / 2)
+    timed = None
+    for _ in range(4):
+        with tempfile.TemporaryDirectory(prefix="lf-exam-timeout-") as tmp:
+            candidate = clean_copy(worktree, Path(tmp) / "candidate")
+            overlay(candidate, reference, candidate)
+            case = worker_order_copy(candidate, Path(tmp) / "commands")
+            timed, _ = run_oracle_v2(raw, case, python, timeout=max(0.01, probe))
+        if timed.reason == "TIMEOUT":
+            break
+        probe /= 2
+    if timed is None or timed.reason != "TIMEOUT":
+        raise ExamBlocked("EXAM_TIMEOUT_PROBE_NOT_TRIGGERED")
+    return {"results": {k: (r.status, r.reason, r.returncode) for k, r in results.items()},
+            "reference_seconds": seconds["reference"]}
+
+
+def time_budget(visible_seconds: float, hidden_seconds: float) -> None:
+    """Worker step: visible + hidden of the proposal, then the reference
+    control (visible + hidden again). Must fit in 35 min with a margin."""
+    needed = 2 * (visible_seconds + hidden_seconds)
+    if needed > WORKER_STEP_BUDGET_SECONDS - BUDGET_MARGIN_SECONDS:
+        raise ExamBlocked("EXAM_TIME_BUDGET_EXCEEDED")
+
+
+def lot_row(root: Path, request: str, task: str) -> dict:
+    folder = storage_path("requests_root", root=root) / request
+    try:
+        bound_task = public_task(root, request, task)
+        spec = json.loads((folder / "templates" / f"{bound_task}.task.json").read_text("utf-8"))["task_spec"]
+        lots = json.loads((folder / "lots.json").read_text("utf-8"))["lots"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED") from None
+    scope = sorted(spec.get("write_path_patterns") or [])
+    rows = [lot for lot in lots if isinstance(lot, dict) and sorted(lot.get("write_paths") or []) == scope]
+    if len(rows) != 1:
+        raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED")
+    return rows[0]
+
+
+def exam_signal(root: Path, request: str, task: str, script: str, trace: dict,
+                worktree: Path) -> dict:
+    """Private signal map, validated against the lot and the context that the
+    constructor is given (lot rules, delivered STD-*, public paths)."""
+    from pilot.orchestrator.exam_convention_v2 import build_signal, ConventionBlocked
+    lot = lot_row(root, request, task)
+    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
+             else lot.get("requirement_ids"))
+
+    def delivered_standards() -> set[str]:
+        receipt = worktree / ".lf/worker-context" / task / "lf_rules.receipt.json"
+        try:
+            if receipt.is_file() and not receipt.is_symlink():
+                return set(json.loads(receipt.read_text("utf-8"))["rule_ids"])
+            worker_dir = str(Path(__file__).resolve().parents[1] / "worker_v08")
+            if worker_dir not in sys.path:
+                sys.path.insert(0, worker_dir)
+            from lf_rule_context import material
+            return set(material(lot["area"])[1]["rule_ids"])
+        except Exception:
+            raise ExamBlocked("EXAM_SIGNAL_STD_CONTEXT_UNRESOLVED") from None
+
+    def public_path(value: str) -> bool:
+        return bool(value) and ".." not in Path(value).parts and not Path(value).is_absolute() and (
+            (worktree / value).is_file() or value in (lot.get("write_paths") or []))
+
+    try:
+        return build_signal(script, trace, lot_rules=set(bound or []),
+                            delivered_standards=delivered_standards, public_path=public_path)
+    except ConventionBlocked as exc:
+        raise ExamBlocked(str(exc)) from None
+
+
 def lot_area(folder: Path, task: str) -> str | None:
     """Area of the task's lot (chain_plan binding -> lots.json)."""
     try:
@@ -194,9 +416,12 @@ def standards_commands(folder: Path, task: str, commands: list) -> list:
 
 
 def visible_preflight(root: Path, request: str, task: str, worktree: Path,
-                      reference: Path, python: str) -> None:
+                      reference: Path, python: str) -> float:
     """Run the lot template's visible acceptance commands on base + reference
-    (Worker order) before publishing; fail with the first failing command."""
+    (Worker order) before publishing; fail with the first failing command.
+    Returns the measured seconds (S2 time budget)."""
+    import time
+    started = time.monotonic()
     folder = storage_path("requests_root", root=root) / request
     try:
         bound_task = public_task(root, request, task)
@@ -226,6 +451,7 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
                 raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name) from None
             if result.returncode != 0:
                 raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name)
+    return time.monotonic() - started
 
 
 FAIL_CODE = re.compile(r"""fail\(\s*f?["']([A-Z][A-Z0-9_]*)""")
@@ -382,10 +608,12 @@ def reference_patch(worktree: Path, reference: Path) -> str:
     return patch
 
 
-def reference_package(task: str, raw: bytes, patch: str) -> bytes:
-    return (json.dumps({"schema_version": "LF_EXAM_REFERENCE_V1", "task": task,
-                        "holdout_sha256": hashlib.sha256(raw).hexdigest(),
-                        "patch": patch}, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+def reference_package(task: str, raw: bytes, patch: str, signal: dict | None = None) -> bytes:
+    value = {"schema_version": "LF_EXAM_REFERENCE_V1", "task": task,
+             "holdout_sha256": hashlib.sha256(raw).hexdigest(), "patch": patch}
+    if signal is not None:  # S2 convention v2
+        value.update(schema_version="LF_EXAM_REFERENCE_V2", signal=signal)
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
 
 
 def encrypt_roundtrip(raw: bytes, recipient: Path, identity: Path | None, out: Path) -> None:
@@ -431,6 +659,9 @@ def main() -> int:
                    help="T40: JSON {FAIL_CODE: rule:<id>|contract:<path>|request:<slug> ...|env:<why>}")
     p.add_argument("--add-reference", action="store_true",
                    help="T40: exam already published unchanged; only add its reference")
+    p.add_argument("--convention", choices=("v2", "v1"), default="v2",
+                   help="S2: v2 (default) for every new exam; v1 only with --add-reference "
+                        "for a legacy exam already published")
     a = p.parse_args()
     try:
         from pilot.orchestrator.request_lifecycle import require_open, request_for_task, RequestStateError
@@ -443,10 +674,21 @@ def main() -> int:
         if a.worktree.resolve() == ROOT.resolve():
             raise ExamBlocked("EXAM_WORKTREE_MUST_BE_SCRATCH")
         lifecycle_guard()
+        v2 = a.convention == "v2"
+        if not v2 and not a.add_reference:
+            raise ExamBlocked("EXAM_CONVENTION_V1_ONLY_FOR_LEGACY_REFERENCE")
         script = a.script.read_text("utf-8")
         lint_script(script)
         lint_timeout(a.timeout)
-        raw = build_oracle(script, name=a.name, family=a.family,
+        oracle_script = script
+        if v2:
+            from pilot.orchestrator.exam_convention_v2 import lint as lint_v2, wrap, ConventionBlocked
+            try:
+                lint_v2(script)
+                oracle_script = wrap(script)
+            except ConventionBlocked as exc:
+                raise ExamBlocked(str(exc)) from None
+        raw = build_oracle(oracle_script, name=a.name, family=a.family,
                            version=a.version, timeout=a.timeout, max_output=a.max_output)
         # Load all chunks with the actual vendor oracle validator BEFORE
         # reference/mutant builds or any worktree copy.
@@ -457,14 +699,32 @@ def main() -> int:
             raise ExamBlocked("EXAM_TRACE_UNREADABLE") from None
         check_trace(script, trace, a.worktree, a.reference, a.request)
         check_trace_lot(ROOT, a.request, a.task, trace)
+        signal = exam_signal(ROOT, a.request, a.task, script, trace, a.worktree) if v2 else None
+        if v2:
+            # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
+            # (immutable once registered) therefore pins it: another trace is
+            # another oracle, i.e. a new exam version, never a silent reassign.
+            from pilot.orchestrator.exam_convention_v2 import (
+                wrap, signal_digest, oracle_signal_digest)
+            raw = build_oracle(wrap(script, signal_digest(signal)), name=a.name,
+                               family=a.family, version=a.version, timeout=a.timeout,
+                               max_output=a.max_output)
+            worker_load(raw, ROOT)
+            if oracle_signal_digest(raw) != signal_digest(signal):
+                raise ExamBlocked("EXAM_SIGNAL_DIGEST_MISMATCH")
         mutants = sorted(d for d in a.mutants.iterdir() if d.is_dir())
         lint_overlay_scope(ROOT, a.request, a.task, a.reference, mutants)
         # The reference must also pass the lot's VISIBLE commands, exactly as
         # the T40 rehearsal will run them (req-652: a BACKEND reference without
         # contract operations passed its own exam but failed T40).
-        visible_preflight(ROOT, a.request, a.task, a.worktree, a.reference, a.python)
-        results = exercise(raw, a.worktree, a.reference, mutants, a.python)
-        package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference))
+        visible_seconds = visible_preflight(ROOT, a.request, a.task, a.worktree, a.reference, a.python)
+        if v2:
+            exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal)
+            results = exercised["results"]
+            time_budget(visible_seconds, exercised["reference_seconds"])
+        else:
+            results = exercise(raw, a.worktree, a.reference, mutants, a.python)
+        package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal)
         cipher = ROOT / "pilot/holdouts" / f"{a.task}.oracle.json.age"
         ref_cipher = ROOT / "pilot/holdouts" / f"{a.task}.reference.json.age"
         recipient = ROOT / "pilot/holdouts/recipient.txt"
@@ -494,7 +754,9 @@ def main() -> int:
             "holdout_ref": f"pilot/holdouts/{a.task}.oracle.json.age",
             "holdout_sha256": hashlib.sha256(raw).hexdigest(),
             "project_ref": a.project_ref, "written_by": "claude",
-            "derived_from": a.derived_from}, indent=2, ensure_ascii=False) + "\n", "utf-8")
+            "derived_from": a.derived_from,
+            # S2: public marker of the convention (never the signal map).
+            "exam_convention": "LF_S2_V2"}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
         print(str(exc))
         return 1
