@@ -698,12 +698,15 @@ if a[:1] == ["api"] and a[1] != "-X":
         done(json.dumps({{"workflow_runs": w["runs"], "total_count": w.get("total", len(w["runs"]))}}))
     m = re.fullmatch(r"actions/runs/([0-9]+)/artifacts\?per_page=100", route)
     if m:
-        rows = [{{"name": n, "expired": False, "workflow_run": {{"id": int(m.group(1))}}}}
+        rows = [n if isinstance(n, dict) else
+                {{"name": n, "expired": False, "workflow_run": {{"id": int(m.group(1))}}}}
                 for n in w["artifacts"].get(m.group(1), [])]
         done(json.dumps({{"artifacts": rows, "total_count": len(rows)}}))
     m = re.fullmatch(r"actions/runs/([0-9]+)/jobs\?per_page=100", route)
     if m:
-        steps = [{{"name": n, "conclusion": "success"}} for n in w["steps"]]
+        failed = w.get("step_failures", {{}}).get(m.group(1), [])
+        steps = [{{"name": n, "conclusion": "failure" if n in failed else "success"}}
+                 for n in w["steps"]]
         done(json.dumps({{"total_count": 1, "jobs": [{{"name": "native", "steps": steps}}]}}))
     m = re.fullmatch(r"issues/([0-9]+)/comments\?per_page=100&page=([0-9]+)", route)
     if m:
@@ -728,7 +731,8 @@ sys.exit(98)
 """
 
 
-def _real_reader_world(tmp_path, monkeypatch, *, runs, artifacts, comments, fail=()):
+def _real_reader_world(tmp_path, monkeypatch, *, runs, artifacts, comments, fail=(),
+                       step_failures=None):
     """R3: the REAL reader (chain_lots.api / run -> subprocess `gh`) against
     synthetic GitHub responses served by a fake `gh` first on PATH. Nothing in
     the reading path (history, artifacts, jobs, comments) is mocked; only D22,
@@ -744,6 +748,7 @@ def _real_reader_world(tmp_path, monkeypatch, *, runs, artifacts, comments, fail
     world.write_text(json.dumps({
         "runs": runs, "artifacts": {str(k): v for k, v in artifacts.items()},
         "steps": list(s2.PRODUCER_STEPS), "fail": list(fail),
+        "step_failures": {str(k): v for k, v in (step_failures or {}).items()},
         "comments": {str(k): v for k, v in comments.items()},
         "calls": [], "next": 5000, "posts": 0, "patches": 0}))
     monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ["PATH"])
@@ -933,3 +938,110 @@ def test_r3_07_attempt_ledger_and_consumers_unchanged():
     assert hashlib.sha256(source).hexdigest() == FAILED_LOTS_SHA256
     assert "failed_lots(" not in inspect.getsource(cl._s2_universe)       # never called
     assert "failed_lots(" not in inspect.getsource(s2.verdict_universe)
+
+
+# --- R3.1: evidence that exists but is not accreditable is not absence (B6.2a.1) --
+
+S1_STEP = s2.PRODUCER_STEPS[0]
+BOTH = [s2.ARTIFACT, s2.RECEIPT_ARTIFACT]
+
+
+def _row(name, run_id, *, expired=False, owner=None):
+    return {"name": name, "expired": expired, "workflow_run": {"id": owner or run_id}}
+
+
+UNUSABLE_102 = {
+    "expired": [_row(s2.ARTIFACT, 102, expired=True), _row(s2.RECEIPT_ARTIFACT, 102, expired=True)],
+    "duplicated": [_row(s2.ARTIFACT, 102), _row(s2.ARTIFACT, 102),
+                   _row(s2.RECEIPT_ARTIFACT, 102), _row(s2.RECEIPT_ARTIFACT, 102)],
+    "foreign-run": [_row(s2.ARTIFACT, 102, owner=999), _row(s2.RECEIPT_ARTIFACT, 102, owner=999)],
+}
+
+
+def _summary(read):
+    (summary,) = [s2.parse_lot(c) for c in read()["comments"]["77"]]
+    return summary
+
+
+@pytest.mark.parametrize("case", sorted(UNUSABLE_102))
+def test_r3_1_01_unusable_evidence_without_alternative_is_unresolved(tmp_path, monkeypatch, case):
+    """GPT's counterexample: 101 valid with its verdict; 102 has artifacts but
+    they are expired, duplicated or another run's. Before R3.1 the universe
+    was [101], accredited -> COMPLETO. Now PARCIAL / UNIVERSE_UNRESOLVED."""
+    sweep, read, _ = _real_reader_world(
+        tmp_path, monkeypatch, runs=[_uncharged(102), _uncharged(101)],
+        artifacts={101: BOTH, 102: UNUSABLE_102[case]}, comments={9: [_verdict(TASK, 101)]})
+    sweep()
+    summary = _summary(read)
+    assert summary["completeness"] == "PARCIAL"
+    assert summary["missing"] == ["UNIVERSE_UNRESOLVED"]
+
+
+def test_r3_1_02_run_without_artifacts_by_design_is_out(tmp_path, monkeypatch):
+    """A preflight / earlier refusal leaves no artifact under either name:
+    legitimately OUT, no false block, the summary can be COMPLETO."""
+    sweep, read, _ = _real_reader_world(
+        tmp_path, monkeypatch, runs=[_uncharged(102), _uncharged(101)],
+        artifacts={101: BOTH, 102: [{"name": "native-visible-feedback-and-cost", "expired": False,
+                                     "workflow_run": {"id": 102}}]},
+        comments={9: [_verdict(TASK, 101)]})
+    sweep()
+    summary = _summary(read)
+    assert (summary["expected_run_ids"], summary["completeness"]) == ([101], "COMPLETO")
+
+
+@pytest.mark.parametrize("projection", ["expired", "absent"])
+def test_r3_1_03_reconciled_receipt_is_valid_alternative_evidence(tmp_path, monkeypatch, projection):
+    """The projection of 102 is expired (or was never uploaded) but its S1
+    receipt is valid and the reconciliation is accredited -> 102 is IN: PARCIAL
+    while its verdict is missing, COMPLETO once it is published."""
+    rows = [_row(s2.RECEIPT_ARTIFACT, 102)] + (
+        [_row(s2.ARTIFACT, 102, expired=True)] if projection == "expired" else [])
+    sweep, read, write = _real_reader_world(
+        tmp_path, monkeypatch, runs=[_uncharged(102), _uncharged(101)],
+        artifacts={101: BOTH, 102: rows}, comments={9: [_verdict(TASK, 101)]})
+    sweep()
+    summary = _summary(read)
+    assert (summary["expected_run_ids"], summary["completeness"], summary["missing"]) == (
+        [101, 102], "PARCIAL", ["102"])
+    write(lambda v: v["comments"]["9"].append(_verdict(TASK, 102)))
+    sweep()
+    assert _summary(read)["completeness"] == "COMPLETO"
+    assert (read()["posts"], read()["patches"]) == (1, 1)
+
+
+@pytest.mark.parametrize("projection", ["absent", "expired"])
+def test_r3_1_04_receipt_contradicted_by_the_job_listing_is_unresolved(tmp_path, monkeypatch,
+                                                                      projection):
+    """Former L770 case. native-exam-control is uploaded only when the S1
+    reconciliation succeeded (worker-native.yml), so a valid receipt with a job
+    listing whose S1 step did not succeed is contradictory evidence: UNRESOLVED,
+    never OUT."""
+    rows = [_row(s2.RECEIPT_ARTIFACT, 102)] + (
+        [_row(s2.ARTIFACT, 102, expired=True)] if projection == "expired" else [])
+    sweep, read, _ = _real_reader_world(
+        tmp_path, monkeypatch, runs=[_uncharged(102), _uncharged(101)],
+        artifacts={101: BOTH, 102: rows}, comments={9: [_verdict(TASK, 101)]},
+        step_failures={102: [S1_STEP]})
+    sweep()
+    summary = _summary(read)
+    assert (summary["completeness"], summary["missing"]) == ("PARCIAL", ["UNIVERSE_UNRESOLVED"])
+
+
+# R3.1: the ratified M2/T22 recovery reader is untouched.
+ARTIFACTS_SHA256 = "08c841fe4610ad66cc79f56b688febec77a08d95b77c345fbbeb854d61d7d5f5"
+
+
+@pytest.mark.parametrize("rows", [
+    [], BOTH, [s2.ARTIFACT], [s2.RECEIPT_ARTIFACT], *UNUSABLE_102.values(),
+    [_row(s2.ARTIFACT, 102), _row(s2.RECEIPT_ARTIFACT, 102, expired=True)],
+], ids=lambda r: "-".join((x if isinstance(x, str) else x["name"][7:11]) for x in r) or "none")
+def test_r3_1_05_artifacts_reader_of_m2_t22_unchanged(rows):
+    import inspect
+    source = inspect.getsource(s2._artifacts).encode()
+    assert hashlib.sha256(source).hexdigest() == ARTIFACTS_SHA256
+
+    def api(route):
+        return {"artifacts": [r if isinstance(r, dict) else _row(r, 102) for r in rows]}
+    valid = {name for name, state in s2._artifact_inventory(api, 102).items() if state == s2.VALID}
+    assert valid == set(s2._artifacts(api, 102))      # same validity rule, nothing hidden

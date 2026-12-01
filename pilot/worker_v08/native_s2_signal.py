@@ -711,6 +711,58 @@ def _producer_accredited(api, run_id: int) -> bool:
     return all(steps.get(name, {}).get("conclusion") == "success" for name in PRODUCER_STEPS)
 
 
+VALID, ABSENT, UNUSABLE = "VALID", "ABSENT", "UNUSABLE"
+
+
+def _artifact_inventory(api, run_id: int) -> dict[str, str]:
+    """R3.1 B6.2a.1: inventory for the summary universe only (``_artifacts``,
+    used by the ratified M2/T22 recovery, is unchanged). Same listing and the
+    same validity rule as ``_artifacts``, but it does not hide what it
+    discards: per artifact name, VALID (exactly one, not expired, this run),
+    ABSENT (no artifact with that name at all) or UNUSABLE (matches exist but
+    are expired, duplicated or bound to another run). An unreadable listing
+    raises."""
+    obj = api(f"actions/runs/{run_id}/artifacts?per_page=100")
+    rows = obj.get("artifacts") if isinstance(obj, dict) else None
+    if not isinstance(rows, list) or len(rows) >= 100:
+        deny("ARTIFACTS")
+    found = {}
+    for name in (ARTIFACT, RECEIPT_ARTIFACT):
+        matches = [a for a in rows if isinstance(a, dict) and a.get("name") == name]
+        if not matches:
+            found[name] = ABSENT
+        elif (len(matches) == 1 and matches[0].get("expired") is not True
+                and (matches[0].get("workflow_run") or {}).get("id", run_id) == run_id):
+            found[name] = VALID
+        else:
+            found[name] = UNUSABLE
+    return found
+
+
+def _universe_member(api, run_id: int) -> str:
+    """IN / OUT / UNRESOLVED for one eligible run of the task (R3.1).
+
+    - Accredited projection (valid receipt and M2 producer) -> IN.
+    - Projection present but not accredited -> UNRESOLVED.
+    - No usable projection: a valid receipt is alternative evidence. The
+      receipt is uploaded only after a successful S1 reconciliation
+      (worker-native.yml), so receipt + reconciled -> IN, and receipt with a
+      job listing that says the reconciliation did not succeed is
+      contradictory evidence -> UNRESOLVED (never read as absence).
+    - Evidence that exists but is unusable (expired, duplicated, another
+      run's), with no valid alternative -> UNRESOLVED.
+    - Nothing at all under either name (preflight, earlier refusal) -> OUT."""
+    inventory = _artifact_inventory(api, run_id)
+    projection, receipt = inventory[ARTIFACT], inventory[RECEIPT_ARTIFACT]
+    if projection == VALID:
+        return "IN" if receipt == VALID and _producer_accredited(api, run_id) else "UNRESOLVED"
+    if receipt == VALID:
+        return "IN" if _s1_reconciled(api, run_id) else "UNRESOLVED"
+    if projection == ABSENT and receipt == ABSENT:
+        return "OUT"
+    return "UNRESOLVED"
+
+
 def _s1_reconciled(api, run_id: int) -> bool:
     """The run's S1 reconciliation step finished in success (single native
     job). An unreadable or unexpected job listing raises: never a guess."""
@@ -735,8 +787,10 @@ def verdict_universe(api, repo: str, task: str, history, *, cache: dict | None =
 
     Not accredited (-> PARCIAL): listing missing or not reaching back to the
     start of S2, a run of the task still in progress, an artifact listing or
-    job listing that cannot be read, or a projection without accredited
-    provenance."""
+    job listing that cannot be read, a projection without accredited
+    provenance, evidence that exists but is expired, duplicated or another
+    run's, or a receipt contradicted by the job listing (``_universe_member``).
+    Only a run with no artifact under either name is legitimately OUT."""
     from native_feedback_delivery import _run_identity
     rows = history.get("workflow_runs") if isinstance(history, dict) else None
     if not isinstance(rows, list):
@@ -762,14 +816,7 @@ def verdict_universe(api, repo: str, task: str, history, *, cache: dict | None =
         member = cache.get(run_id) if cache is not None else None
         if member is None:
             try:
-                available = _artifacts(api, run_id)
-                if ARTIFACT in available:
-                    member = ("IN" if RECEIPT_ARTIFACT in available
-                              and _producer_accredited(api, run_id) else "UNRESOLVED")
-                elif RECEIPT_ARTIFACT in available:
-                    member = "IN" if _s1_reconciled(api, run_id) else "OUT"
-                else:
-                    member = "OUT"
+                member = _universe_member(api, run_id)
             except Exception:
                 member = "UNRESOLVED"
             if cache is not None and member != "UNRESOLVED":
