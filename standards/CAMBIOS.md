@@ -340,3 +340,4 @@
 | CHG-0697 | EDITORIAL | F1.5: proyección observacional de transferencias al backlog canónico |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/955 |
 | CHG-0705 | ADDITIVE | S1: recibo saneado del control positivo en todos los caminos (antes de V1) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/964 |
 | CHG-0709 | ADDITIVE | M1+M2: replanificar sobre un baseline con artefactos ya integrados (suite de caracterización y contrato) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/968 |
+| CHG-0717 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
