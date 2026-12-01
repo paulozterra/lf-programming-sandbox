@@ -1,4 +1,4 @@
-"""CHG-0738: the route's own read-only GitHub App token (offline).
+"""CHG-0739: the route's own read-only GitHub App token (offline).
 
 Reads (GET) of the four route workflows may use LF_GH_READ_TOKEN; every write
 keeps GH_TOKEN (github-actions[bot]); a missing secret changes nothing. A fake
@@ -27,12 +27,14 @@ import train_handoff as th  # noqa: E402
 
 READ, BOT = "read-app-token", "bot-actions-token"
 APP_SHA = "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"   # v3.4.0, verified release
-WORKFLOWS = {
-    "chain-lots.yml": ("chain", {"Reconcile trusted merge, DAG, attempts; prepare draft successors only"}),
-    "request-failure-watchdog.yml": ("notify", {"Notify request submitter from failed run"}),
-    "r1-reconcile.yml": ("wake", {"Inspect CP3.6 queue and dispatch current-main sweep only when stale"}),
-    "train-handoff.yml": ("route", {"Validate Train merger, dispatch ci.yml on exact main, gate next stage"}),
+JOBS = {   # (workflow, job) -> the only steps that receive LF_GH_READ_TOKEN
+    ("chain-lots.yml", "chain"): {"Reconcile trusted merge, DAG, attempts; prepare draft successors only"},
+    ("request-failure-watchdog.yml", "notify"): {"Notify request submitter from failed run"},
+    ("r1-reconcile.yml", "wake"): {"Inspect CP3.6 queue and dispatch current-main sweep only when stale"},
+    ("train-handoff.yml", "route"): {"Validate Train merger, dispatch ci.yml on exact main, gate next stage"},
+    ("train-handoff.yml", "watch"): {"Wait for exactly the expected next workflow or report stalled stage"},
 }
+WORKFLOWS = {name for name, _ in JOBS}
 READ_ENV = "${{ steps.read_token.outputs.token }}"
 
 
@@ -278,9 +280,9 @@ def _workflow(name):
     return yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", sorted(WORKFLOWS))
-def test_workflow_token_step_is_optional_pinned_and_read_only(name):
-    job_name, read_steps = WORKFLOWS[name]
+@pytest.mark.parametrize("name, job_name", sorted(JOBS))
+def test_workflow_token_step_is_optional_pinned_and_read_only(name, job_name):
+    read_steps = JOBS[(name, job_name)]
     steps = _workflow(name)["jobs"][job_name]["steps"]
     token = [s for s in steps if s.get("id") == "read_token"]
     assert len(token) == 1
@@ -301,6 +303,28 @@ def test_workflow_token_step_is_optional_pinned_and_read_only(name):
             assert name == "chain-lots.yml" or s["env"]["GH_TOKEN"] == "${{ github.token }}"
     text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
     assert "echo" not in "\n".join(l for l in text.splitlines() if "LF_GH_READ_TOKEN" in l)
+
+
+def test_every_job_of_the_four_workflows_is_accounted_for():
+    # Both Train handoff jobs (route and watch) carry the optional step; no
+    # other job of these workflows receives the read token.
+    for name in WORKFLOWS:
+        for job_name, job in _workflow(name)["jobs"].items():
+            has = "LF_GH_READ_TOKEN" in json.dumps(job) or "read_token" in json.dumps(job)
+            assert has == ((name, job_name) in JOBS), (name, job_name)
+    assert {job for name, job in JOBS if name == "train-handoff.yml"} == {"route", "watch"}
+
+
+def test_train_watch_polling_reuses_the_notifier_class(monkeypatch, urllib_auth):
+    import request_stage_watchdog as rsw
+    assert rsw.Github is rfn.Github            # same, already modified class
+    source = (ROOT / "pilot/request_stage_watchdog.py").read_text(encoding="utf-8")
+    assert 'api = Github(os.environ.get("GH_TOKEN", ""))' in source
+    monkeypatch.setenv("LF_GH_READ_TOKEN", READ)
+    api = rsw.Github(BOT)
+    api.api("GET", "/actions/runs?per_page=1")
+    api.api("POST", "/issues/1/comments", {"body": "x"})
+    assert urllib_auth == [("GET", "Bearer " + READ), ("POST", "Bearer " + BOT)]
 
 
 def test_chain_lots_keeps_gh_token_at_job_level():

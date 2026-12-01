@@ -1,4 +1,4 @@
-"""Route read token: the route's own read-only GitHub App budget (CHG-0738).
+"""Route read token: the route's own read-only GitHub App budget (CHG-0739).
 
 The Actions token (GITHUB_TOKEN) budget is shared by every workflow and ran
 out twice (V1 and V2). Four route workflows (chain-lots CP3.6, the T9.1

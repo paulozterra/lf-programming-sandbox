@@ -45,7 +45,7 @@ def test_six_completed_workflow_events_are_primary_and_cron_is_retained():
 
 
 def gate_step(r1):
-    """The single script step (CHG-0738 adds only the optional read token step)."""
+    """The single script step (CHG-0739 adds only the optional read token step)."""
     return [s for s in r1["jobs"]["wake"]["steps"] if "run" in s][0]
 
 
@@ -55,7 +55,7 @@ def test_no_checkout_no_event_code_and_sweep_run_name_is_marked():
     scripts = [s for s in job["steps"] if "run" in s]
     others = [s for s in job["steps"] if "run" not in s]
     assert len(scripts) == 1 and len(job["steps"]) == 2
-    # CHG-0738: the only other step is the read-only App token, pinned by SHA.
+    # CHG-0739: the only other step is the read-only App token, pinned by SHA.
     assert [(s["id"], s["uses"]) for s in others] == [(
         "read_token",
         "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc")]

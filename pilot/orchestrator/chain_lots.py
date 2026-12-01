@@ -88,7 +88,7 @@ def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
     # Only idempotent gh api GETs are retried; POSTs must not be replayed.
     api_get = len(args) >= 3 and args[:2] == ("gh", "api") and args[2] != "-X"
     attempts = 3 if api_get else 1
-    # CHG-0738: REST reads use the route's read-only App token when the
+    # CHG-0739: REST reads use the route's read-only App token when the
     # workflow exposes one; writes always keep GH_TOKEN (github-actions[bot]).
     env = gh_read_env(args)
     for attempt in range(attempts):

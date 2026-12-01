@@ -891,7 +891,7 @@ def github_issue_api(path: str):
     import os
     import subprocess
     from pilot.github_tokens import read_token
-    token = read_token()   # CHG-0738: the route's read-only App token when exposed
+    token = read_token()   # CHG-0739: the route's read-only App token when exposed
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo or not re.fullmatch(r"[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+", repo):
         unresolved(GITHUB_AUTH)

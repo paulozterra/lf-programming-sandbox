@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
-        # CHG-0738: own read budget. Missing secrets or a failed step leave the
+        # CHG-0739: own read budget. Missing secrets or a failed step leave the
         # token empty and every read falls back to GH_TOKEN, exactly as before.
         # Only steps that read receive it; writes keep GH_TOKEN.
         id: read_token
@@ -54,7 +54,7 @@ jobs:
           LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
         run: |
           set -euo pipefail
-          # CHG-0738: GETs only; the dispatch below keeps GH_TOKEN.
+          # CHG-0739: GETs only; the dispatch below keeps GH_TOKEN.
           read_gh() { GH_TOKEN="${LF_GH_READ_TOKEN:-${GH_TOKEN:-}}" gh "$@"; }
           # A completed event may already be driving a chain. Do not put a
           # second sweep in CP3.6's single pending concurrency slot.

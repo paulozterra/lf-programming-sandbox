@@ -91,7 +91,7 @@ jobs:
           ref: refs/heads/main
           fetch-depth: 0
       - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
-        # CHG-0738: own read budget. Missing secrets or a failed step leave the
+        # CHG-0739: own read budget. Missing secrets or a failed step leave the
         # token empty and every read falls back to GH_TOKEN, exactly as before.
         # Only steps that read receive it; writes keep GH_TOKEN.
         id: read_token

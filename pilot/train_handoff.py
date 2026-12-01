@@ -41,7 +41,7 @@ class Github:
         if not token:
             raise HandoffBlocked("HANDOFF_TOKEN_MISSING")
         self.token = token
-        # CHG-0738: GETs use the route's read-only App token when the workflow
+        # CHG-0739: GETs use the route's read-only App token when the workflow
         # exposes LF_GH_READ_TOKEN; otherwise this same token. Writes never.
         # (Imported here: the module's own import closure stays unchanged.)
         from pilot.github_tokens import app_read_token
