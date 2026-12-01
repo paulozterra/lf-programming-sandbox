@@ -39,8 +39,10 @@ OWNER POLICY (R1 B1, decision of 01/12 09:18 Lima, option a). Candidate code
 runs in the Worker job as the runner user, with sudo and without a sandbox:
 in the worst case it can fake its own hint. The owner accepts that residual
 for V2 (pre-existing, shared with S1 and T22; the hint is informative only).
-``FUNCTIONAL_OBLIGATION_POLICY`` is therefore ENABLED; every R1 control still
-yields NO_DETERMINADA on any doubt. Hardening (b) is pending after V2.
+``FUNCTIONAL_OBLIGATION_POLICY`` is therefore ENABLED as an owner governance
+exception, valid for V2 only: B1 is an ACCEPTED, NOT CLOSED security debt.
+The R1 controls yield NO_DETERMINADA on every DETECTED doubt; they are not a
+boundary against an adversarial candidate. Hardening (b) is pending.
 
 The signal is informative only: it never changes charging, the S1 verdict,
 the attempt history or the integration authority. The visible feedback
@@ -815,27 +817,46 @@ def exam_convention_v2(root: Path, request: str, task: str) -> bool:
         return False
 
 
-def attempt_verdicts(rows: list[dict], task: str) -> list[dict]:
-    """Canonical S2 verdicts of one task (B3: never substrings)."""
-    seen = {}
+def attempt_verdicts_checked(rows: list[dict], task: str) -> tuple[list[dict], list[int]]:
+    """Canonical S2 verdicts of one task (B3: never substrings), and the runs
+    with two DIFFERENT canonical verdicts (B6.2: a conflict, never a silent
+    choice). Byte-identical copies are not a conflict."""
+    seen, conflicts = {}, set()
     for comment in rows:
         value = parse_verdict(comment)
         if value is None or value["task"] != task:
             continue
-        seen.setdefault(value["run_id"], {"run_id": value["run_id"], "attempt": value["attempt"],
-                                          "defect_type": value["defect_type"],
-                                          "charged": charged_text(value["charged"])})
-    return sorted(seen.values(), key=lambda row: row["run_id"])
+        row = {"run_id": value["run_id"], "attempt": value["attempt"],
+               "defect_type": value["defect_type"], "charged": charged_text(value["charged"])}
+        previous = seen.setdefault(value["run_id"], (value, row))
+        if previous[0] != value:
+            conflicts.add(value["run_id"])
+    verdicts = sorted((row for _, row in seen.values()), key=lambda r: r["run_id"])
+    return verdicts, sorted(conflicts)
+
+
+def attempt_verdicts(rows: list[dict], task: str) -> list[dict]:
+    """Canonical verdicts of one task; a conflicting run makes this raise."""
+    verdicts, conflicts = attempt_verdicts_checked(rows, task)
+    if conflicts:
+        deny("VERDICT_CONFLICT")
+    return verdicts
 
 
 def lot_data(item: dict, verdicts: list[dict]) -> dict:
-    """Closed summary. COMPLETO only when every expected Worker run of the
-    terminal evidence has a canonical verdict; otherwise PARCIAL."""
+    """Closed summary. COMPLETO only when the universe of the outcome is
+    accredited AND every run in it has a canonical verdict; otherwise
+    PARCIAL. Universe (B6.2): AGOTADO = the task's own verified ledger;
+    FORMATO = the task's own verified Worker runs; INTEGRADO = the
+    integration run plus the task's own verified ledger. A successor's
+    summary never includes its predecessor's runs (each task has its own)."""
     expected = sorted({int(r) for r in item.get("expected_run_ids") or []})
     present = {row["run_id"] for row in verdicts}
     missing = [r for r in expected if r not in present]
     if item["outcome"] == "INTEGRADO" and not expected:
         missing = ["PASS_RUN_UNRESOLVED"]
+    if item.get("universe_complete", True) is not True:
+        missing.append("UNIVERSE_UNRESOLVED")
     return {"schema_version": LOT_SCHEMA, "task": item["task"], "outcome": item["outcome"],
             "evidence": item["evidence"], "expected_run_ids": expected,
             "completeness": "PARCIAL" if missing else "COMPLETO",
@@ -918,7 +939,7 @@ def publish_lot_verdicts(run, api, repo: str, root: Path, request: str,
     outcomes = []
     for item in sorted(items, key=lambda i: (i["task"], i["outcome"])):
         task = item["task"]
-        data = lot_data(item, attempt_verdicts(request_rows, task))
+        verdicts, conflicts = attempt_verdicts_checked(request_rows, task)
         try:
             number = resolve_exam_issue(item)
         except Exception:
@@ -927,11 +948,25 @@ def publish_lot_verdicts(run, api, repo: str, root: Path, request: str,
             outcomes.append({"request": request, "task": task,
                              "status": "S2_LOT_EXAM_REQUEST_UNRESOLVED"})
             continue
-        first = lot_key(task, data["outcome"], data["evidence"])
-        body = render_lot(data)
+        if conflicts:
+            outcomes.append({"request": request, "task": task, "exam_issue": number,
+                             "status": "S2_LOT_VERDICT_CONFLICT"})
+            continue
+        first = lot_key(task, item["outcome"], item["evidence"])
         rows = comments(run, repo, number)
         same = [c for c in rows if _trusted(c) and _first_line(c) == first]
         parsed = [parse_lot(c) for c in same]
+        if len(same) == 1 and parsed[0] is not None and parsed[0]["completeness"] == "COMPLETO":
+            # An accredited universe is reused: no ledger re-read for a finished lot.
+            item = dict(item, expected_run_ids=parsed[0]["expected_run_ids"], universe_complete=True)
+        elif callable(item.get("resolve_expected")):
+            try:
+                expected, complete = item["resolve_expected"]()
+            except Exception:
+                expected, complete = item.get("expected_run_ids") or [], False
+            item = dict(item, expected_run_ids=expected, universe_complete=complete)
+        data = lot_data(item, verdicts)
+        body = render_lot(data)
         status = None
         if same and len(same) == 1 and parsed[0] is not None and parsed[0] != data:
             old = parsed[0]

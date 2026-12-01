@@ -377,10 +377,11 @@ def test_r1_18_child_with_its_own_environment_is_still_detected(tmp_path):
                           family="backend", version="v1", timeout=30, max_output=8000)
     work = tmp_path / "ws"
     work.mkdir()
+    baseline = set(pe.descendants(os.getpid()))   # R2 M3.1: taken BEFORE the run
     with pytest.raises(pe.ExamBlocked, match="EXAM_CLEANUP_LEAK"):
         pe.run_oracle_v2(raw, work, sys.executable)
     time.sleep(0.3)
-    assert pe._survivors(set(pe.descendants(os.getpid()))) == []   # killed by the check
+    assert pe._survivors(baseline) == []   # nothing born during the run is left alive
 
 
 def test_r1_19_forced_probe_really_times_out(tmp_path, monkeypatch):
@@ -489,3 +490,149 @@ def test_r1b_enabled_still_withholds_on_any_doubt(tmp_path, monkeypatch):
                                                         "receipt_sha256", "obligation")},
                     integrity="SURVIVORS")
     assert _project(public, private)["obligation"] == s2.NO_DETERMINADA
+
+
+# --- R2: terminal summaries of an already BLOCKED request (B6.1, B6.2) ----------
+
+SUCCESSOR = "req9backend22"
+
+
+def _blocked_world(tmp_path, monkeypatch, *, reason, recoveries, ledgers, tasks, format_exhausted=()):
+    """process_one_plan on a request whose state is already BLOCKED. Only the
+    GitHub surface is faked (FakeGitHub); the chain code is real."""
+    import chain_lots as cl
+    import pilot.orchestrator.request_lifecycle as life
+    for task in tasks:
+        meta = tmp_path / "pilot/runs/req-9/claude_meta" / (task + ".json")
+        meta.parent.mkdir(parents=True, exist_ok=True)
+        meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
+    gh = FakeGitHub()
+    reads = []
+
+    def failed(bindings, *, strict=False):
+        ((lot, binding),) = bindings.items()
+        reads.append((binding["task_name"], strict))
+        return {lot: list(ledgers[binding["task_name"]])}
+    monkeypatch.setattr(cl, "ROOT", tmp_path)
+    monkeypatch.setattr(cl, "run", gh.run)
+    monkeypatch.setattr(cl, "lifecycle_api", gh.api)
+    monkeypatch.setattr(cl, "request_state", lambda request, api, root=None: life.OPEN)
+    monkeypatch.setattr(life, "request_state", lambda request, api, root=None: life.OPEN)
+    monkeypatch.setattr(cl, "completed_lots", lambda lots, bindings, history: {})
+    monkeypatch.setattr(cl, "lot_recoveries", lambda root, request, bindings: recoveries)
+    monkeypatch.setattr(cl, "failed_lots", failed)
+    monkeypatch.setattr(cl, "s2_exam_issue", lambda request, item: 77)
+    state = {"stage": "BLOCKED", "reason_code": reason, "blocked_lot_ids": ["L1"]}
+    lots = {"lots": [{"id": "L1", "depends_on": []}, {"id": "L2", "depends_on": ["L1"]}]}
+    bindings = {"L1": {"task_name": TASK}, "L2": {"task_name": "req9backend9"}}
+
+    def sweep():
+        return cl.process_one_plan("req-9", lots, state, bindings, "h" * 40, "TRAIN", True,
+                                   None, None, [], format_exhausted=format_exhausted)
+    return gh, sweep, reads
+
+
+def _verdict(task, run_id, attempt=1):
+    value = _projection(task=task, run_id=run_id, attempt=attempt)
+    return {"id": 100 + run_id, "body": s2.render_verdict(value), "user": {"login": s2.TRUSTED}}
+
+
+def _lots(gh):
+    return [s2.parse_lot(c) for c in gh.comments.get(77, []) if s2.parse_lot(c)]
+
+
+def test_r2_b6_1_format_block_two_sweeps_publish_then_complete(tmp_path, monkeypatch):
+    import chain_lots as cl
+    gh, sweep, reads = _blocked_world(tmp_path, monkeypatch, reason=cl.FORMAT_BLOCK_CODE,
+                                      recoveries={}, ledgers={TASK: [11, 12]}, tasks=[TASK],
+                                      format_exhausted={TASK})
+    gh.comments[9] = [_verdict(TASK, 11)]
+    first = sweep()
+    assert {"request": "req-9", "status": "ALREADY_BLOCKED"} in first
+    (summary,) = _lots(gh)                                  # absent -> published
+    assert (summary["outcome"], summary["completeness"], summary["missing"]) == (
+        "FORMATO", "PARCIAL", ["12"])
+    gh.comments[9].append(_verdict(TASK, 12, attempt=2))    # the missing verdict appears
+    second = sweep()
+    assert any(o.get("status") == "S2_LOT_VERDICT_UPDATED" for o in second)
+    (summary,) = _lots(gh)                                  # PARCIAL -> COMPLETO by PATCH
+    assert summary["completeness"] == "COMPLETO" and len(gh.comments[77]) == 1
+    assert len(gh.posts) == 1 and len(gh.patches) == 1 and gh.deletes == []
+
+
+def test_r2_b6_1_exhausted_successor_two_sweeps_publish_then_complete(tmp_path, monkeypatch):
+    import chain_lots as cl
+    gh, sweep, reads = _blocked_world(
+        tmp_path, monkeypatch, reason=cl.BLOCK_CODE,
+        recoveries={"L1": {"successor_task": SUCCESSOR}},
+        ledgers={TASK: [1, 2, 3], SUCCESSOR: [9]}, tasks=[TASK, SUCCESSOR])
+    gh.comments[9] = [_verdict(TASK, 1), _verdict(TASK, 2, 2), _verdict(TASK, 3, 3)]
+    sweep()
+    by_task = {d["task"]: d for d in _lots(gh)}
+    assert by_task[TASK]["completeness"] == "COMPLETO"                 # the original's own ledger
+    assert (by_task[SUCCESSOR]["outcome"], by_task[SUCCESSOR]["completeness"],
+            by_task[SUCCESSOR]["expected_run_ids"]) == ("AGOTADO", "PARCIAL", [9])
+    assert (SUCCESSOR, True) in reads                                 # successor ledger: strict
+    gh.comments[9].append(_verdict(SUCCESSOR, 9))
+    out = sweep()
+    statuses = {o.get("task"): o.get("status") for o in out if o.get("task")}
+    assert statuses == {TASK: "S2_LOT_VERDICT_ALREADY_PUBLISHED", SUCCESSOR: "S2_LOT_VERDICT_UPDATED"}
+    by_task = {d["task"]: d for d in _lots(gh)}
+    assert by_task[SUCCESSOR]["completeness"] == "COMPLETO"
+    assert len(gh.comments[77]) == 2 and len(gh.posts) == 2 and gh.deletes == []
+    assert 1 not in by_task[SUCCESSOR]["expected_run_ids"]          # never the predecessor's runs
+
+
+def test_r2_b6_1_legacy_blocked_request_makes_no_extra_reads(tmp_path, monkeypatch):
+    import chain_lots as cl
+    gh, sweep, reads = _blocked_world(tmp_path, monkeypatch, reason=cl.FORMAT_BLOCK_CODE,
+                                      recoveries={}, ledgers={TASK: [11]}, tasks=[],
+                                      format_exhausted={TASK})
+    assert sweep() == [{"request": "req-9", "status": "ALREADY_BLOCKED"}]
+    assert reads == [] and gh.posts == []
+
+
+def test_r2_b6_2_unaccredited_universe_is_partial(tmp_path, gh_world):
+    import chain_lots as cl
+    meta = tmp_path / "pilot/runs/req-9/claude_meta" / (TASK + ".json")
+    meta.parent.mkdir(parents=True)
+    meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
+    gh = FakeGitHub(comments={9: [_verdict(TASK, 11)]})
+    # FORMATO whose ledger could not be read: every known verdict present, still PARCIAL.
+    (fmt,) = cl._s2_blocked(["L1"], {"L1": {"task_name": TASK}}, {}, {"L1": None}, {},
+                            cl.FORMAT_BLOCK_CODE, format_tasks={TASK})
+    assert fmt["universe_complete"] is False
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [fmt], lambda i: 77)
+    assert out[0]["completeness"] == "PARCIAL"
+    assert _lots(gh)[0]["missing"] == ["UNIVERSE_UNRESOLVED"]
+    # INTEGRADO: the integration run alone is not the universe; the ledger is resolved lazily.
+    (integrated,) = cl._s2_integrated({"L1": {"task_name": TASK, "merge_sha": "b" * 40}},
+                                      {"L1": {"task_name": TASK}})
+    integrated["resolve_expected"] = lambda: ([11, 12], True)
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9", [integrated],
+                                  lambda i: 77)
+    assert out[0]["completeness"] == "PARCIAL"
+    unresolved = dict(integrated, resolve_expected=lambda: (_ for _ in ()).throw(OSError("x")))
+    data = s2.lot_data(dict(unresolved, universe_complete=False), [])
+    assert data["completeness"] == "PARCIAL" and "UNIVERSE_UNRESOLVED" in data["missing"]
+
+
+def test_r2_b6_2_two_different_verdicts_for_one_run_are_a_conflict(tmp_path, gh_world):
+    meta = tmp_path / "pilot/runs/req-9/claude_meta" / (TASK + ".json")
+    meta.parent.mkdir(parents=True)
+    meta.write_text(json.dumps({"exam_convention": "LF_S2_V2"}))
+    one = _verdict(TASK, 11)
+    other = {"id": 300, "user": {"login": s2.TRUSTED}, "body": s2.render_verdict(_projection(
+        task=TASK, run_id=11, attempt=1, defect_type="INDETERMINADO",
+        control_status="INDETERMINADO", charged=None, obligation=None))}
+    same = dict(one, id=301)                       # byte-identical copy: not a conflict
+    assert s2.attempt_verdicts_checked([one, same], TASK)[1] == []
+    assert s2.attempt_verdicts_checked([one, other], TASK)[1] == [11]
+    with pytest.raises(s2.S2Blocked, match="VERDICT_CONFLICT"):
+        s2.attempt_verdicts([one, other], TASK)
+    gh = FakeGitHub(comments={9: [one, other]})
+    out = s2.publish_lot_verdicts(gh.run, gh.api, s2.REPO, tmp_path, "req-9",
+                                  [_lot_item(expected=(11,))], lambda i: 77)
+    assert out == [{"request": "req-9", "task": TASK, "exam_issue": 77,
+                    "status": "S2_LOT_VERDICT_CONFLICT"}]
+    assert gh.posts == [] and gh.patches == [] and gh.deletes == []
