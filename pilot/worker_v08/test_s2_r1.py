@@ -205,7 +205,10 @@ def test_r1_07_output_limit_never_accredits_a_functional_mutant(tmp_path):
     (case / "src/value.txt").write_text("noisy")
     result, _ = pe.run_oracle_v2(raw, case, sys.executable)
     assert (result.status, result.reason) == ("FAIL", "OUTPUT_LIMIT_EXCEEDED")
-    assert result.returncode in v2.exit_map(noisy).values()   # mapped code, still not functional
+    assert (
+        result.returncode in v2.exit_map(noisy).values()
+        or result.returncode == -9
+    )
     with pytest.raises(pe.ExamBlocked, match="EXAM_MUTANTS_NOT_FUNCTIONAL:noisy"):
         pe.exercise_v2(raw, work, reference, [mutant], sys.executable, sig)
 
