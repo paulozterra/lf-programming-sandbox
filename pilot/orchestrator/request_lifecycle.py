@@ -697,7 +697,10 @@ def request_for_task(task: str, *, root: Path = ROOT, registered: bool = True) -
 #   monotonic deadline of GITHUB_READ_CHECK_DEADLINE_SECONDS covering ALL its
 #   reads, successful or not, so it fits the 5-minute trigger job.
 # - GITHUB_READ_PROCESS_BUDGET_SECONDS of retry time (sleeps + failed attempts)
-#   per process: extra protection for long sweeps only.
+#   per process: extra protection for long sweeps only. It is supplementary:
+#   it caps the accumulated recovery (waits plus failed attempts), not the
+#   whole duration of the process, which may still run up to one call timeout
+#   past it; the per-check deadline is the primary bound.
 # A mandatory wait (Retry-After, rate-limit reset, secondary minimum) that does
 # not fit is never truncated: the read fails closed with its typed cause.
 GITHUB_READ_MAX_RETRIES = 4
@@ -747,9 +750,15 @@ def bounded_check(function):
     def wrapper(*args, **kwargs):
         if _GitHubIO.deadline is not None:
             return function(*args, **kwargs)
-        _GitHubIO.deadline = _io_defaults()[3]() + GITHUB_READ_CHECK_DEADLINE_SECONDS
+        monotonic = _io_defaults()[3]
+        _GitHubIO.deadline = deadline = monotonic() + GITHUB_READ_CHECK_DEADLINE_SECONDS
         try:
-            return function(*args, **kwargs)
+            result = function(*args, **kwargs)
+            # Local work after the last read (e.g. git in current_view) may run
+            # past the deadline: never return a decision taken out of time.
+            if monotonic() >= deadline:
+                unresolved(GITHUB_TIMEOUT)
+            return result
         finally:
             _GitHubIO.deadline = None
     return wrapper
@@ -816,22 +825,42 @@ def _classify(status, headers, body):
     return OTHER, False
 
 
+def _retry_after(headers, wall_now):
+    """Seconds from a valid Retry-After (delta-seconds or HTTP-date, RFC 9110),
+    else None. An HTTP-date in the past is 0; an invalid value is ignored."""
+    value = headers.get("retry-after")
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if re.fullmatch(r"[0-9]{1,12}", value):
+        return float(int(value))
+    from email.utils import parsedate_to_datetime
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    if when is None or when.tzinfo is None:
+        return None
+    return max(0.0, when.timestamp() - wall_now)
+
+
 def _required_wait(cause, headers, retry, wall_now, rand):
     """(seconds, mandatory) to wait before the next attempt, by cause.
 
-    5xx: 2/4/8/16 s with up to 25 % jitter. Timeout/network: same backoff
-    capped at 8 s. Primary rate limit: until X-RateLimit-Reset (+1 s).
-    Secondary limit: Retry-After, else at least 60 s then exponential.
-    Retry-After and a primary reset together: the larger of both.
-    Rate-limit waits are mandatory (never shortened)."""
-    after = _int_header(headers, "retry-after")
+    A valid Retry-After on any retryable response (5xx, 429, 403 rate limit)
+    is mandatory; with a primary reset too, the larger of both. Otherwise:
+    5xx 2/4/8/16 s with up to 25 % jitter; timeout/network the same backoff
+    capped at 8 s; primary rate limit until X-RateLimit-Reset (+1 s);
+    secondary limit at least 60 s then exponential. Mandatory waits are never
+    shortened: if one does not fit, the read fails closed."""
+    after = _retry_after(headers, wall_now)
     reset = _int_header(headers, "x-ratelimit-reset")
     primary = (max(0.0, reset - wall_now) + 1.0
                if cause == GITHUB_RATE_LIMIT and reset is not None else None)
+    candidates = [v for v in (after, primary) if v is not None]
+    if candidates:
+        return max(candidates), True
     if cause in (GITHUB_RATE_LIMIT, GITHUB_SECONDARY_LIMIT):
-        candidates = [float(v) for v in (after, primary) if v is not None]
-        if candidates:
-            return max(candidates), True
         if cause == GITHUB_SECONDARY_LIMIT:
             return GITHUB_SECONDARY_MIN_WAIT_SECONDS * (2 ** retry), True
     base = float(2 ** (retry + 1))                 # 2, 4, 8, 16 s

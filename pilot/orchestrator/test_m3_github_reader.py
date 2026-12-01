@@ -206,6 +206,69 @@ def test_mandatory_wait_longer_than_bound_is_not_truncated(fake):
     assert error.cause == rl.GITHUB_SECONDARY_LIMIT and f.sleeps == [] and len(f.calls) == 1
 
 
+# B1.1 (R2): a valid Retry-After is mandatory on any retryable response ----------------
+def _http_date(seconds_from_now, now):
+    from email.utils import formatdate
+    return formatdate(now + seconds_from_now, usegmt=True)
+
+
+def test_503_without_retry_after_uses_ordinary_backoff(fake):
+    f = fake(resp(503, "unavailable"), resp(200))
+    rl.github_issue_api("issues/1")
+    assert f.sleeps == [pytest.approx(2.25)] and rl._GitHubIO.blocked_until is None
+
+
+def test_503_retry_after_is_mandatory(fake):
+    f = fake(resp(503, "unavailable", {"Retry-After": "60"}), resp(200))
+    assert rl.github_issue_api("issues/1") == {"number": 1}
+    assert f.sleeps == [60.0] and f.calls[1][2] - f.calls[0][2] >= 60.0
+
+
+def test_503_retry_after_that_does_not_fit_fails_closed_without_sleep(fake):
+    f = fake(resp(503, "unavailable", {"Retry-After": "120"}))
+    error = _fail()
+    assert error.cause == rl.GITHUB_5XX and f.sleeps == [] and len(f.calls) == 1
+
+
+def test_503_retry_after_http_date(fake):
+    f = fake(None)
+    f.script = [resp(503, "unavailable", {"Retry-After": _http_date(60, f.now)}), resp(200)]
+    rl.github_issue_api("issues/1")
+    assert f.sleeps == [pytest.approx(60.0, abs=1.0)]
+    assert rl._retry_after({"retry-after": _http_date(-30, f.now)}, f.now) == 0.0
+
+
+@pytest.mark.parametrize("value", ["soon", "-5", "1.5", "Mon, 99 Foo 2026 10:00:00 GMT", ""])
+def test_invalid_retry_after_is_ignored(fake, value):
+    f = fake(resp(503, "unavailable", {"Retry-After": value}), resp(200))
+    rl.github_issue_api("issues/1")
+    assert f.sleeps == [pytest.approx(2.25)]
+    assert rl._retry_after({"retry-after": value}, f.now) is None
+
+
+def test_503_mandatory_wait_blocks_other_checks(fake):
+    f = fake(resp(503, "unavailable", {"Retry-After": "120"}), resp(200))
+    assert _fail().cause == rl.GITHUB_5XX
+    calls = len(f.calls)
+
+    @rl.bounded_check
+    def another_check():
+        return rl.github_issue_api("issues/2")
+    with pytest.raises(rl.RequestStateError) as info:
+        another_check()                          # 120 s pending does not fit: no request
+    assert info.value.cause == rl.GITHUB_5XX and len(f.calls) == calls and f.sleeps == []
+    blocked = rl._GitHubIO.blocked_until
+    f.now += 100                                 # 20 s left: waited, then the request
+    assert another_check() == {"number": 1}
+    assert f.sleeps == [pytest.approx(20.0)] and f.calls[-1][2] >= blocked
+
+
+def test_429_without_headers_still_waits_at_least_60s(fake):
+    f = fake(resp(429, "{}"), resp(200))
+    rl.github_issue_api("issues/1")
+    assert f.sleeps == [60.0]
+
+
 # 4 ------------------------------------------------------------------------------------
 def test_timeout_twice_then_200(fake):
     timeout = subprocess.TimeoutExpired(cmd="gh", timeout=30)
@@ -282,6 +345,30 @@ def test_check_deadline_blocks_before_another_call(fake):
         check()
     assert info.value.cause == rl.GITHUB_TIMEOUT
     assert len(f.calls) == 5  # 5 x 29.9 s = 149.5 s; < 1 s left: typed block, no 6th call
+
+
+def test_decision_after_deadline_is_blocked_on_return(fake):
+    """B2.1 (R2): local work after the last read (e.g. git in current_view) that
+    passes the deadline cannot return OPEN."""
+    f = fake(resp(200))
+
+    @rl.bounded_check
+    def late():
+        rl.github_issue_api("issues/1")
+        f.now += rl.GITHUB_READ_CHECK_DEADLINE_SECONDS   # local git, no HTTP
+        return rl.OPEN
+    with pytest.raises(rl.RequestStateError) as info:
+        late()
+    assert info.value.cause == rl.GITHUB_TIMEOUT
+    assert rl.describe(info.value) == "REQUEST_STATE_UNRESOLVED:GITHUB_TIMEOUT"
+    assert rl._GitHubIO.deadline is None
+
+    @rl.bounded_check
+    def in_time():
+        rl.github_issue_api("issues/1")
+        f.now += rl.GITHUB_READ_CHECK_DEADLINE_SECONDS - 1
+        return rl.OPEN
+    assert in_time() == rl.OPEN
 
 
 def test_request_state_has_its_own_deadline(fake, monkeypatch):
