@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0746",
+  "title": "Pruebas de CHG-0742: el examen sintético con estado tarda un mínimo estable (sonda de timeout determinista)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner 01/12/2026 (claude/prompt-constructor-fix-flaky-chg0742-tests-20261201.md): el CI del PR de registro de V2 (#1018, run 46760547255, job estándares) falló en test_chg0742_mutant_is_functional_only_on_a_clean_database y test_chg0742_reset_once_before_every_case_in_order con EXAM_TIMEOUT_PROBE_NOT_TRIGGERED; las otras 797 pasaron."
+  },
+  "reason": "Solo pruebas. La sonda de timeout de exercise_v2 vuelve a ejecutar la referencia con un límite de min(CLEANUP_PROBE_SECONDS, referencia/2), que se reduce a la mitad hasta 4 veces. El examen sintético _stateful(db) de las regresiones de CHG-0742 tardaba milisegundos (solo el arranque de Python): si un pico de carga del runner hacía lenta la ejecución de la referencia y luego rápidas las de la sonda, los 4 límites quedaban por encima de la duración real y la prueba bloqueaba con EXAM_TIMEOUT_PROBE_NOT_TRIGGERED. Ahora el script sintético hace time.sleep(0.5) al inicio, dentro de la parte que controla el ejecutor: como las pruebas fijan CLEANUP_PROBE_SECONDS en 1, los límites de la sonda son a lo sumo 1, 0.5, 0.25 y 0.125 s, y el tercero siempre es menor que la duración mínima del caso, sea cual sea la duración medida de la referencia. No cambia la semántica de la prueba (fila en db, DB_DIRTY -> env:database, RULE_ONE -> regla del lote, exit_map) ni ningún archivo de producción: publish_exam.py y CLEANUP_PROBE_SECONDS quedan igual. Ninguna otra regresión de CHG-0742 llega a la sonda con un script trivial (failed_reset bloquea antes; la de T31 no tiene sonda). Comprobado: 50 ejecuciones seguidas de las 3 pruebas test_chg0742_* sin carga y 50 con carga en paralelo, 0 fallos; si se quitan las llamadas a _reset_case_database() de exercise_v2 las 3 siguen fallando; T16 en verde.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_s2_exam_convention.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0746.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

@@ -325,9 +325,13 @@ def test_rehearsal_of_legacy_exams_is_unchanged(tmp_path, monkeypatch):
 def _stateful(db):
     """A synthetic exam that depends on the database state: every case leaves
     a row; a case that finds a row already there fails with an env: code
-    (not functional), as a mutant inheriting the reference's accounts did."""
+    (not functional), as a mutant inheriting the reference's accounts did.
+    CHG-0746: the case takes a stable minimum time inside the part the
+    executor controls, so the timeout probe (<= reference / 2) always fires;
+    a near-instant script could finish before it on a loaded runner."""
     script = (
-        "import pathlib\n"
+        "import pathlib, time\n"
+        "time.sleep(0.5)\n"
         f"db = pathlib.Path({str(db)!r})\n"
         "value = pathlib.Path('src/value.txt').read_text().strip()\n"
         "dirty = db.exists()\n"
