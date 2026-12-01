@@ -347,3 +347,4 @@
 | CHG-0741 | EDITORIAL | visible_preflight: no esperar el EOF de procesos en segundo plano (mvn spring-boot:start) |  | paulozterra |  |
 | CHG-0742 | EDITORIAL | publish_exam: base desechable limpia antes de cada caso del examen (paridad con el Worker) |  | paulozterra |  |
 | CHG-0744 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1018 |
+| CHG-0746 | EDITORIAL | Pruebas de CHG-0742: el examen sintético con estado tarda un mínimo estable (sonda de timeout determinista) |  | paulozterra |  |
