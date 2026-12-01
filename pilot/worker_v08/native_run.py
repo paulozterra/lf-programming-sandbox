@@ -32,6 +32,7 @@ from programming_agent_runner.worker_receipt import validate_worker_receipt
 from programming_agent_runner.worker_patch import parse_patch_proposal, inspect_patch
 from programming_agent_runner.verified_worker import run_verified_worker, validate_verified_worker_receipt
 import programming_agent_runner.verified_worker as verified_module
+import programming_agent_runner.worker_oracle as worker_oracle_module
 from native_proposal_client import NativeProposalClient, read_proposal_envelope
 from lot_preflight import check_task, LotBlocked
 from holdout_age import holdout_ref
@@ -319,11 +320,21 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
         seen.append(result.receipt)
         return result
 
+    # S2 (CHG-0729): capture only status/reason/returncode of the hidden
+    # oracle of THIS proposal call (worker_oracle's own import; the visible
+    # commands use worker.py's import and are not touched). The exam runs once
+    # and its original result goes back to the vendor unchanged.
+    from native_s2_signal import HiddenCapture
+    capture = HiddenCapture(worker_oracle_module.run_acceptance_suite)
     with worker_database_environment(), patch.object(
-            verified_module, "run_worker", side_effect=collect):
+            verified_module, "run_worker", side_effect=collect), patch.object(
+            worker_oracle_module, "run_acceptance_suite", side_effect=capture):
         outcome = run_verified_worker(source, spec, client, oracle, work_parent=private)
     if validate_verified_worker_receipt(outcome.receipt, outcome.patch):
         raise ValueError("NATIVE_VERIFIED_RECEIPT_INVALID")
+    if outcome.receipt.get("status") != "PASS":
+        _s2_hidden_signal(control, source, private, task, run_id, attempt, expected_sha,
+                          raw_task, oracle, outcome.receipt, capture.calls)
     visible = seen[0] if seen else None
     if rule_receipts:
         from lf_rule_gate import verified_visible_commands
@@ -360,6 +371,27 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     with (public / "worker.patch").open("xb") as target:
         target.write(outcome.patch.encode("utf-8"))
     return True
+
+
+def _s2_hidden_signal(control, source, private, task, run_id, attempt, expected_sha,
+                      raw_task, oracle, receipt, calls) -> None:
+    """S2.A: private decision (one public obligation or NO_DETERMINADA).
+    Best effort and side-effect free for the route: any error leaves no file,
+    which the S2 projection reads as NO_DETERMINADA."""
+    try:
+        from native_exam_control import load_reference_signal
+        from native_s2_signal import functional_obligation, delivered_checker, write_hidden
+        hidden = receipt.get("hidden_oracle") if isinstance(receipt.get("hidden_oracle"), dict) else {}
+        signal = load_reference_signal(private, task, expected_sha)
+        obligation = functional_obligation(
+            hidden_status=hidden.get("status"),
+            oracle_command_count=len(oracle.commands), calls=calls, signal=signal,
+            bound=(signal is not None and oracle.manifest_sha256 == expected_sha),
+            delivered=delivered_checker(control, source, task, raw_task))
+        write_hidden(private, task=task, run_id=run_id, attempt=attempt,
+                     holdout_sha256=expected_sha, obligation=obligation)
+    except Exception:
+        pass
 
 
 def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,

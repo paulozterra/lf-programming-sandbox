@@ -342,3 +342,4 @@
 | CHG-0709 | ADDITIVE | M1+M2: replanificar sobre un baseline con artefactos ya integrados (suite de caracterización y contrato) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/968 |
 | CHG-0720 | EDITORIAL | CP3.6: encadenamiento gobernado req-973 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/988 |
 | CHG-0724 | ADDITIVE | M3: lector de GitHub resiliente para D22 (reintento acotado, causa tipada, cupo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/992 |
+| CHG-0729 | ADDITIVE | S2: señal accionable del examen oculto por obligación y dictamen automático (F2.3b + F2.5) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |

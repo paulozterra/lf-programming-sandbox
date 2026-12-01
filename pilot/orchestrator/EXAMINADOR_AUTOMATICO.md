@@ -40,10 +40,17 @@ python3 pilot/orchestrator/examiner_brief.py --request <req> --task <task> \
 
 ## 3. Escribir examen, referencia y mutantes (en `/tmp/examiner/<task>/`)
 
-- `exam.py`: script Python autocontenido que corre en la raíz del candidato. Define su propio `fail(code)` (imprime el código y `sys.exit(1)`); **sin `assert`**; cada `fail("CODIGO")` es una exigencia observable (build, arranque, HTTP, SQL, Playwright…). Debe caber en el límite del Worker (≈ 240 KB troceado).
+- `exam.py` (**convención LF S2 v2**, CHG-0729; obligatoria para todo examen nuevo): script Python autocontenido que corre en la raíz del candidato, como **un solo comando** (preparación → casos → limpieza). **No** define `fail`: `publish_exam.py` inyecta un preámbulo fijo que define `fail("CODIGO…")`, `lf_cleanup(fn)` y `lf_popen(...)`.
+  - Cada `fail("CODIGO")` es una exigencia observable (build, arranque, HTTP, SQL, Playwright…); el texto tras el código es libre. Sin `assert`.
+  - El preámbulo asigna a cada código un código de salida **privado** en 64–125 (códigos ordenados, 64 + índice). Si el cuerpo termina, sale con 0; una excepción no capturada o un código desconocido salen con 1 ("no determinado"); un kill o una señal dan un código negativo (también "no determinado").
+  - Limpieza: registrar con `lf_cleanup(fn)` (backend, archivos, base) y arrancar procesos con `lf_popen(...)`; el preámbulo los cierra en `finally`, también ante `fail` o excepción. Ante un timeout el Worker mata el grupo de procesos completo y la base desechable se reinicia antes de cada ejecución.
+  - Prohibido (lint AST, `EXAM_V2_LINT_*`): `sys.exit`, `os._exit`, `exit`, `quit`, `SystemExit`, `os.exec*`, redefinir `fail`/`lf_cleanup`/`lf_popen` o nombres `_lf_*`, `exec`/`eval`/`compile`/`__import__`, y `except:` o `except BaseException` (tragarían `fail`). Así ningún código de salida de un subproceso puede pasar a ser el del examen.
+  - Debe caber en el límite del Worker (≈ 240 KB troceado, ya con el preámbulo).
 - `trace.json`: `{CODIGO: "rule:<CODE>" | "contract:<ruta>" | "request:<req> <decisión>" | "env:<build/arranque>"}`. Un `rule:` solo puede citar una regla **del lote** (sus `REQ-<CODE>`) o un estándar `STD-*`; si no, `publish_exam.py` bloquea con `EXAM_TRACE_RULE_NOT_IN_LOT`. Nunca exigir lo que ninguna regla del lote pide.
+  - De la traza sale el mapa privado `signal` (`{"<código de salida>": obligación | null}`), cifrado dentro de la referencia `LF_EXAM_REFERENCE_V2` y ligado al oráculo por `holdout_sha256`. Obligación pública: `REQ-<CODE>` (regla del lote), un `STD-*` **del contexto entregado** al constructor (`EXAM_SIGNAL_STD_NOT_DELIVERED` si no), `CONTRACT:<ruta pública>` (`EXAM_SIGNAL_CONTRACT_NOT_PUBLIC` si no) o `REQUEST`. `env:` siempre es `null` (nunca da señal).
+  - Divulgación autorizada (owner, 01/12): como mucho **una** obligación por evaluación acreditada (oculto FAIL con la referencia PASS en el mismo job). Nunca casos, datos, códigos internos, códigos de salida, el mapa ni salidas.
 - `ref/`: implementación de referencia, **solo** con archivos de las rutas de escritura del lote (`EXAM_REFERENCE_OUT_OF_SCOPE` si no). En BACKEND, formatear el Java de la referencia con `mvn -f <pom> spotless:apply` antes de copiarlo: el registro agrega `std-be-05-spotless-check` (STD-BE-05) y `publish_exam.py` lo corre en el preflight.
-- `mut/<nombre>/`: al menos 3 mutantes plausibles (el error que cometería un constructor real), cada uno dentro de las rutas del lote, y cada uno debe hacer fallar el examen.
+- `mut/<nombre>/`: al menos 3 mutantes plausibles (el error que cometería un constructor real), cada uno dentro de las rutas del lote, y cada uno debe hacer fallar el examen **por una exigencia funcional**: un código de salida 64–125 cuya obligación no sea `null`. Un mutante que solo falla por timeout, excepción, arranque o un código `env:` no cuenta (`EXAM_MUTANTS_NOT_FUNCTIONAL`).
 - Para BACKEND/DATA usar el PostgreSQL desechable de la sesión (`/usr/lib/postgresql/*/bin`, base temporal, variables `DB_URL`/`DB_USERNAME`/`DB_PASSWORD`) como hace el Worker.
 - Credenciales ficticias del sandbox (p. ej. el usuario demo): leerlas de las variables `SBX_FIXTURE_*` (`os.environ`), declaradas en `pilot/config/fixture_credentials.json`. **Nunca** escribirlas literales en el examen ni en el argv: el Worker rechaza secretos probables. El Worker y `publish_exam.py` exponen esas variables. Si hace falta una credencial ficticia que no está declarada, bloquear con `EXAM_FIXTURE_CREDENTIAL_UNDECLARED` (decide el owner).
 
@@ -66,7 +73,9 @@ python3 pilot/orchestrator/publish_exam.py --task <task> --request <req> \
   --derived-from "ficha <fixture> (<códigos>)"
 ```
 
-Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`), referencia PASS en el examen, todos los mutantes FAIL y cifrado verificado. Si bloquea: leer el código, corregir y repetir. **Máximo 3 vueltas** por tarea.
+Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`), referencia PASS en el examen, todos los mutantes con fallo funcional, limpieza acreditada tras cada FAIL y tras un timeout forzado (`EXAM_CLEANUP_LEAK`), presupuesto de tiempo (`EXAM_TIME_BUDGET_EXCEEDED`: visibles + oculto de la propuesta y control de referencia caben en los 35 min del paso del Worker) y cifrado verificado. El ensayo T40 vuelve a medir el tiempo con el Worker original (`REHEARSAL_PASS time_budget=<n>/35min`). Si bloquea: leer el código, corregir y repetir. **Máximo 3 vueltas** por tarea.
+
+`--convention v1` solo sirve con `--add-reference` para agregar la referencia a un examen **legado ya publicado** (sus bytes no cambian; su referencia queda V1 y no da señal). Los exámenes legado no se tocan.
 
 ## 5. Publicar
 

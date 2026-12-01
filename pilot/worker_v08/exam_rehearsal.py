@@ -30,6 +30,10 @@ import time
 GATE_MAX_AGE_NS = 60 * 1_000_000_000
 
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
+# S2 (CHG-0729): a convention-v2 exam must fit the Worker step (35 min):
+# visible + hidden of the proposal, then the reference control (same again).
+WORKER_STEP_BUDGET_SECONDS = 35 * 60
+BUDGET_MARGIN_SECONDS = 3 * 60
 WATCHED = re.compile(
     r"pilot/(?:worker_v08/native_tasks/([a-z][a-z0-9_-]{0,31})\.json"
     r"|holdouts/([a-z][a-z0-9_-]{0,31})\.(?:oracle|reference)\.json\.age)\Z")
@@ -70,7 +74,7 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     from dataclasses import replace
     from native_run import load_registration
     from holdout_age import decrypt_private, decrypt_reference, AgeBlocked
-    from native_exam_control import load_reference, run_reference
+    from native_exam_control import load_reference, run_reference, load_reference_signal
     from programming_agent_runner.worker_spec import parse_worker_task
     from programming_agent_runner.worker_oracle import load_hidden_oracle
 
@@ -101,11 +105,21 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         if gate_failure is not None:
             return "REHEARSAL_FAIL:" + gate_failure
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
+        convention_v2 = load_reference_signal(private, task, holdout_sha) is not None
+        started = time.monotonic()
         result = run_reference(source, spec, oracle, patch, private / "work")
+        elapsed = time.monotonic() - started
     finally:
         subprocess.run(["git", "-C", str(data), "worktree", "remove", "--force", str(source)],
                        capture_output=True)
     if result["status"] == "PASS":
+        if convention_v2:
+            # Measured on the original Worker. Only the rounded total is shown.
+            needed = 2 * elapsed
+            minutes = f"{int(needed // 60) + 1}/{WORKER_STEP_BUDGET_SECONDS // 60}min"
+            if needed > WORKER_STEP_BUDGET_SECONDS - BUDGET_MARGIN_SECONDS:
+                return "REHEARSAL_FAIL:EXAM_TIME_BUDGET_EXCEEDED " + minutes
+            return "REHEARSAL_PASS time_budget=" + minutes
         return "REHEARSAL_PASS"
     failed = [n for n in result.get("visible_failed", []) if re.fullmatch(r"[a-z0-9_-]{1,64}", n)]
     patch = result.get("patch_reason")
