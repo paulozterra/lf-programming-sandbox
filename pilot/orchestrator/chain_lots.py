@@ -2397,6 +2397,16 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
     return outcomes or [{"status": "NO_RELEASE_OR_BLOCK"}]
 
 
+def _s2_integrated(completed) -> list[tuple[str, str]]:
+    """(task, INTEGRADO-<merge sha>) of attested lots; anything else is skipped."""
+    items = []
+    for row in (completed.values() if isinstance(completed, dict) else []):
+        if (isinstance(row, dict) and isinstance(row.get("task_name"), str)
+                and isinstance(row.get("merge_sha"), str)):
+            items.append((row["task_name"], "INTEGRADO-" + row["merge_sha"]))
+    return items
+
+
 def _s2_exhausted(lot_ids, bindings: dict, recoveries: dict) -> list[tuple[str, str]]:
     items = []
     for lot_id in lot_ids if isinstance(lot_ids, list) else []:
@@ -2450,8 +2460,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     for lot_id, row in recoveries.items():
         if lot_id in completed and completed[lot_id]["task_name"] != row["successor_task"]:
             deny("LOT_RECOVERY_COMPLETION_UNAUTHORIZED")
-    outcomes.extend(s2_lot_verdicts(request, [
-        (row["task_name"], "INTEGRADO-" + row["merge_sha"]) for row in completed.values()]))
+    outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed)))
     if manual_sha is not None and not any(
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes

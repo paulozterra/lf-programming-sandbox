@@ -865,6 +865,9 @@ def test_chain_lots_hook_is_isolated_and_maps_exhausted_lots(monkeypatch):
     assert cl._s2_exhausted(["L1"], bindings, recoveries) == [
         (TASK, "AGOTADO"), ("req9backend22", "AGOTADO")]
     assert cl._s2_exhausted(None, bindings, recoveries) == []
+    assert cl._s2_integrated({"L1": {"task_name": TASK, "merge_sha": "b" * 40},
+                              "L2": {"lot_id": "L2", "merge_sha": "c" * 40}, "L3": None}) == [
+        (TASK, "INTEGRADO-" + "b" * 40)]
     source = (ROOT / "pilot/orchestrator/chain_lots.py").read_text("utf-8")
     assert '("S2_VERDICT",' in source
     plan = source.split("def process_one_plan(", 1)[1]
