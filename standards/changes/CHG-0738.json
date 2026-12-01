@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0738",
+  "title": "Token de lectura propio de la ruta (GitHub App de solo lectura) para CP3.6, T9.1, R1 y el handoff del Train",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner 01/12/2026 (claude/prompt-constructor-token-lectura-app-20261201.md): el cupo del token de Actions se agotó en V1 y en V2 (18:11Z, HTTP 403 API rate limit exceeded for installation); el owner creó la GitHub App lf-route-reader-paulozterra (solo lectura: Actions, Checks, Contents, Issues, Pull requests, Metadata), instalada solo en este repo, y los secretos LF_READER_APP_ID y LF_READER_APP_PRIVATE_KEY."
+  },
+  "reason": "La ruta obtiene un cupo propio para lecturas. En chain-lots.yml (CP3.6), request-failure-watchdog.yml (T9.1), r1-reconcile.yml y el job route de train-handoff.yml, un paso actions/create-github-app-token fijado por SHA (f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc, v3.4.0, release oficial e inmutable) con continue-on-error genera un token de instalación con permisos solo de lectura; su salida se expone como LF_GH_READ_TOKEN únicamente en los pasos que leen. Si faltan los secretos o el paso falla, la variable queda vacía y todo sigue como antes con GH_TOKEN. Resolvedor central pilot/github_tokens.py: read_token() devuelve LF_GH_READ_TOKEN o, si no, GH_TOKEN/GITHUB_TOKEN; is_gh_rest_read() clasifica como lectura solo gh api sin método, campos ni cuerpo, y gh run download. Inyección solo en lecturas: chain_lots.run (transporte de api, lifecycle_api, api_list y de las lecturas de native_feedback_delivery y native_s2_signal que CP3.6 hace con ese run; sin cambios de reintentos ni presupuesto), request_lifecycle.github_issue_api (lector M3: solo cambia el token inyectado; reintentos y deadline intactos), y las clases Github de urllib de train_handoff.py y request_failure_notify.py (GET con el token de lectura, POST con GH_TOKEN). Las escrituras (POST, PATCH, DELETE, git push, gh pr create, comentarios, etiquetas y dispatch) siguen con GH_TOKEN, la identidad github-actions[bot] de la que dependen TRIGGER_NOT_TRUSTED, los marcadores T22/S2 y Policy C. El token nunca se imprime y no llega a pasos que ejecuten código candidato; worker-native.yml queda fuera de alcance. Regresiones nuevas (test_route_read_token.py, en T16): resolvedor y clasificación, gh falso que registra el token de cada llamada para chain_lots, la publicación T22 y el comentario canónico S2 de CP3.6 (lecturas con el token de la App, escrituras y borrados con GH_TOKEN), el lector M3, las clases urllib, el script real de R1 ejecutado con ambos casos, y pruebas estáticas de los cuatro workflows (paso opcional fijado y de solo lectura, variable solo en los pasos de lectura, ningún otro workflow la recibe). test_r1_event_wake admite como único paso adicional el del token. Sin cambios en vendor, worker-native.yml, la lógica de M3 o S2, protecciones, Supabase, exámenes ni V2. Pendiente de revisión independiente de GPT; no autoriza merge.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/chain-lots.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/r1-reconcile.yml",
+      ".github/workflows/request-failure-watchdog.yml",
+      ".github/workflows/train-handoff.yml",
+      "pilot/github_tokens.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/orchestrator/test_r1_event_wake.py",
+      "pilot/orchestrator/test_route_read_token.py",
+      "pilot/request_failure_notify.py",
+      "pilot/train_handoff.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0738.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1010"
+  }
+}

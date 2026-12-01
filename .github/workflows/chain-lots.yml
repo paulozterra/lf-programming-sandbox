@@ -90,6 +90,21 @@ jobs:
         with:
           ref: refs/heads/main
           fetch-depth: 0
+      - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
+        # CHG-0738: own read budget. Missing secrets or a failed step leave the
+        # token empty and every read falls back to GH_TOKEN, exactly as before.
+        # Only steps that read receive it; writes keep GH_TOKEN.
+        id: read_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.LF_READER_APP_ID }}
+          private-key: ${{ secrets.LF_READER_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
       - name: Set up Python 3.12
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -137,6 +152,7 @@ jobs:
           # T56: read-only EKB secret for the lot's ekb.md. Only trusted main
           # code runs here (no proposal is executed); it never prints content.
           LF_EKB_READONLY_URL: ${{ secrets.LF_EKB_READONLY_URL }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
         run: |
           set -eo pipefail
           if [ -n "$TERMINAL_REQUEST$TERMINAL_RESULT" ]; then

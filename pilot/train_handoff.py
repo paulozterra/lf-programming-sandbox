@@ -37,10 +37,15 @@ def git(*args: str) -> str:
 
 
 class Github:
-    def __init__(self, token: str):
+    def __init__(self, token: str, read_token: str = ""):
         if not token:
             raise HandoffBlocked("HANDOFF_TOKEN_MISSING")
         self.token = token
+        # CHG-0738: GETs use the route's read-only App token when the workflow
+        # exposes LF_GH_READ_TOKEN; otherwise this same token. Writes never.
+        # (Imported here: the module's own import closure stays unchanged.)
+        from pilot.github_tokens import app_read_token
+        self.read_token = read_token or app_read_token() or token
 
     def call(self, method: str, path: str, payload=None):
         if not path.startswith("/") or "//" in path or ".." in path:
@@ -49,7 +54,8 @@ class Github:
         request = urllib.request.Request(
             "https://api.github.com/repos/" + REPO + path, data=data,
             method=method,
-            headers={"Authorization": "Bearer " + self.token,
+            headers={"Authorization": "Bearer " + (self.read_token if method == "GET"
+                                                   else self.token),
                      "Accept": "application/vnd.github+json",
                      "Content-Type": "application/json",
                      "X-GitHub-Api-Version": "2022-11-28",

@@ -44,11 +44,22 @@ def test_six_completed_workflow_events_are_primary_and_cron_is_retained():
             in r1["jobs"]["wake"]["if"])
 
 
+def gate_step(r1):
+    """The single script step (CHG-0738 adds only the optional read token step)."""
+    return [s for s in r1["jobs"]["wake"]["steps"] if "run" in s][0]
+
+
 def test_no_checkout_no_event_code_and_sweep_run_name_is_marked():
     r1 = workflow(R1)
     job = r1["jobs"]["wake"]
-    assert len(job["steps"]) == 1
-    step = job["steps"][0]
+    scripts = [s for s in job["steps"] if "run" in s]
+    others = [s for s in job["steps"] if "run" not in s]
+    assert len(scripts) == 1 and len(job["steps"]) == 2
+    # CHG-0738: the only other step is the read-only App token, pinned by SHA.
+    assert [(s["id"], s["uses"]) for s in others] == [(
+        "read_token",
+        "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc")]
+    step = scripts[0]
     assert "uses" not in step
     script = step["run"]
     assert "actions/checkout" not in script
@@ -78,7 +89,7 @@ def completed(*, age_seconds, title="CP3.6 sweep 123456"):
 
 def execute_gate(tmp_path, *, queued=0, active=0, rows=(), malformed=False):
     r1 = workflow(R1)
-    script = r1["jobs"]["wake"]["steps"][0]["run"]
+    script = gate_step(r1)["run"]
     binary = tmp_path / "bin"
     binary.mkdir()
     fake_gh = binary / "gh"
