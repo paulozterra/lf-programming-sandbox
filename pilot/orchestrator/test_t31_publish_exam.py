@@ -369,3 +369,70 @@ def test_chg0742_visible_preflight_starts_on_a_clean_database(tmp_path, monkeypa
     with pytest.raises(pe.ExamBlocked, match="^EXAM_DB_RESET_FAILED$"):
         pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
     assert not log.exists()
+
+
+# --- Commands workspace is a disposable git repository, like the Worker -----
+# The vendor's worker_workspace.copy_candidate_for_commands copies the files
+# and commits them as "worker baseline"; `contract_validate.py --check-client`
+# (frontend-typed-client-diff) runs `git diff --exit-code` against it.
+REGEN_AND_DIFF = ("import pathlib,subprocess,sys; "
+                  "pathlib.Path('gen.txt').write_text(pathlib.Path('src/ok.txt').read_text().upper()); "
+                  "sys.exit(subprocess.run(['git','diff','--exit-code','--quiet','--','gen.txt']).returncode)")
+
+
+def _git_out(case, *args):
+    import subprocess as _sp
+    return _sp.run(["git", *args], cwd=case, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_commands_workspace_has_a_single_worker_baseline_commit(tmp_path):
+    candidate = tmp_path / "candidate"
+    (candidate / "src").mkdir(parents=True)
+    (candidate / "src/ok.txt").write_text("ok")
+    (candidate / "z.txt").write_text("z")
+    case = pe.worker_order_copy(candidate, tmp_path / "commands")
+    assert _git_out(case, "rev-list", "--count", "HEAD") == "1"
+    assert _git_out(case, "log", "-1", "--format=%s") == "worker baseline"
+    assert _git_out(case, "rev-parse", "--abbrev-ref", "HEAD") == "worker"
+    assert _git_out(case, "status", "--porcelain", "--untracked-files=all") == ""
+    assert _git_out(case, "ls-files").split("\n") == ["src/ok.txt", "z.txt"]
+    assert not (tmp_path / "commands-empty-git-template").exists()
+
+
+@pytest.mark.parametrize("generated, ok", [("OK", True), ("stale", False)])
+def test_visible_git_diff_against_the_worker_baseline(tmp_path, monkeypatch, generated, ok):
+    work, ref, _ = _preflight_case(tmp_path, monkeypatch, [
+        {"name": "frontend-typed-client-diff", "argv": ["lf-python", "-c", REGEN_AND_DIFF],
+         "timeout_seconds": 30}])
+    (ref / "gen.txt").write_text(generated)          # committed generated output
+    if ok:
+        assert pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable) > 0
+    else:
+        with pytest.raises(pe.ExamBlocked,
+                           match="^EXAM_REFERENCE_FAILS_VISIBLE:frontend-typed-client-diff$"):
+            pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+
+
+def test_git_failure_blocks_with_its_own_code_before_any_case(tmp_path, monkeypatch):
+    from programming_agent_runner import worker_workspace as ww
+
+    def broken(destination):
+        raise ww.WorkspaceError("cannot initialize disposable Git workspace")
+    monkeypatch.setattr(ww, "_initialize_disposable_git", broken)
+    marker = tmp_path / "ran"
+    work, ref, _ = _preflight_case(tmp_path, monkeypatch, [
+        {"name": "visible", "argv": ["lf-python", "-c", f"open({str(marker)!r},'w')"],
+         "timeout_seconds": 30}])
+    with pytest.raises(pe.ExamBlocked, match="^EXAM_WORKSPACE_GIT_FAILED$"):
+        pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert not marker.exists()                       # no visible command ran
+    ran = []
+    monkeypatch.setattr(pe, "run_oracle_v2", lambda *a, **k: ran.append(a))
+    monkeypatch.setattr(pe, "run_oracle", lambda *a, **k: ran.append(a))
+    mutant = tmp_path / "mut" / "m1"
+    mutant.mkdir(parents=True)
+    with pytest.raises(pe.ExamBlocked, match="^EXAM_WORKSPACE_GIT_FAILED$"):
+        pe.exercise_v2(b"{}", work, ref, [mutant], sys.executable, {})
+    with pytest.raises(pe.ExamBlocked, match="^EXAM_WORKSPACE_GIT_FAILED$"):
+        pe.exercise(b"{}", work, ref, [mutant], sys.executable)
+    assert ran == []                                 # no oracle case ran

@@ -152,7 +152,24 @@ def worker_order_copy(candidate: Path, dest: Path) -> Path:
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(candidate / rel, target)
+    _commands_workspace_git(dest)
     return dest
+
+
+def _commands_workspace_git(dest: Path) -> None:
+    """CHG-0750: like the Worker (copy_candidate_for_commands), the commands
+    workspace is a disposable git repository whose single commit "worker
+    baseline" is base + change, so visible commands that compare against it
+    (`contract_validate.py --check-client`: git diff / ls-files) behave as in
+    the Worker. The vendor's own initializer is reused unchanged (same init
+    branch, empty template, local identity, hooks/fsmonitor off and git
+    environment). A git failure blocks publication; it is never an exam result."""
+    from programming_agent_runner.worker_workspace import (WorkspaceError,
+                                                           _initialize_disposable_git)
+    try:
+        _initialize_disposable_git(dest)
+    except (WorkspaceError, OSError):
+        raise ExamBlocked("EXAM_WORKSPACE_GIT_FAILED") from None
 
 
 def exercise(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],

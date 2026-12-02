@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0750",
+  "title": "publish_exam: el espacio de comandos es un repositorio git desechable con el commit \"worker baseline\", como en el Worker",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner 01/12/2026 (claude/prompt-constructor-fix-git-workspace-publish-exam-20261201.md): el examen FRONTEND de V2 (req1005frontend2) bloqueó con EXAM_REFERENCE_FAILS_VISIBLE:frontend-typed-client-diff porque el comando visible contract_validate.py --check-client compara contra git y el espacio de comandos del publicador no era un repositorio."
+  },
+  "reason": "El Worker ejecuta los comandos de aceptación en una copia que copy_candidate_for_commands convierte en un repositorio git desechable con un único commit \"worker baseline\" (base + cambio). worker_order_copy del publicador copiaba los mismos archivos en el mismo orden pero sin git, así que todo comando visible que compara contra el árbol confirmado (git diff --exit-code, git ls-files) fallaba siempre en el publicador aunque la referencia fuera correcta. Ahora worker_order_copy, después de copiar, llama a _initialize_disposable_git del vendor sin modificarlo (opción a: misma rama inicial, plantilla vacía, identidad local, hooks y fsmonitor desactivados y el mismo entorno de git), con lo que la inicialización no puede divergir de la del Worker. Se descartó la opción b (replicarla) porque crearía una segunda copia que habría que mantener alineada; y no se usa copy_candidate_for_commands entero porque inventaría las rutas con git ls-files del workspace de origen, y el candidato del publicador (clean_copy + overlay) no es un repositorio. Si git falla, la publicación bloquea con el código propio EXAM_WORKSPACE_GIT_FAILED antes de ejecutar ningún caso; nunca se convierte en un resultado del examen. Afecta a visible_preflight, exercise_v2 (referencia, mutantes y sonda de timeout) y exercise (legado), que comparten worker_order_copy. Sin cambios en contract_validate.py, comandos visibles, plantillas, vendor ni workflows. Coste medido con 2115 archivos rastreados: git añade entre 0,45 y 1,27 s por caso (mediana 0,92 s) a la copia (mediana 0,36 s); no entra en el tiempo medido del oculto ni de la sonda (run_oracle_v2 solo cronometra el comando) y sí, una vez, en visible_seconds del preflight. Regresiones nuevas en test_t31_publish_exam.py: HEAD con un único commit \"worker baseline\" en la rama worker y status --porcelain vacío; un comando visible sintético con git diff --exit-code pasa si el archivo regenerado coincide y falla si no; un fallo simulado de git init da EXAM_WORKSPACE_GIT_FAILED en visible_preflight, exercise_v2 y exercise sin ejecutar ningún caso. Con el código anterior fallaban 3 de las 4 (el caso que coincide fallaba siempre). Se conservan las regresiones de CHG-0741, CHG-0742 y CHG-0746; T16 y T17 en verde.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0750.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
