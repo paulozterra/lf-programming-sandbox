@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import Image from "next/image";
 import { authenticate, errorCatalog, returnPath, SESSION_KEY, tokens, type ErrorCode } from "@/lib/sbx-b2b-login";
 
 const t = tokens;
@@ -73,15 +74,77 @@ export default function SbxB2bLoginPage() {
 
   const currentError = error ? errorCatalog[error.code] : null;
   return (
-    <main style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", boxSizing: "border-box",
-      background: t.warm_surface, color: t.navy_core, fontFamily: t.font_family_base, padding: t.space_24 }}>
+    <main className="sbx-b2b-page" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", boxSizing: "border-box",
+      background: t.warm_surface, color: t.navy_core, fontFamily: t.font_family_base }}>
       <style>{`
-        .sbx-b2b-shell { container-type: inline-size; flex: 1; display: grid; place-items: center; }
-        .sbx-b2b-form { width: 100%; max-width: calc(${t.space_64} * 8); }
+        body:has(.sbx-b2b-page) { margin: 0; }
+        .sbx-b2b-page { container-type: inline-size; position: relative; overflow: hidden; }
+        .sbx-b2b-header, .sbx-b2b-shell, .sbx-b2b-footer {
+          margin-inline: ${t.sbx_page_padding_x.desktop};
+          position: relative;
+          z-index: 1;
+        }
+        .sbx-b2b-header {
+          display: flex; align-items: center; justify-content: space-between;
+          padding-top: ${t.space_24};
+        }
+        .sbx-b2b-brand { display: block; width: auto; height: ${t.sbx_brand_logo_height.desktop}; }
+        .sbx-b2b-context { text-align: end; }
+        .sbx-b2b-watermark {
+          position: absolute; top: 50%; left: 0;
+          width: auto; height: ${t.sbx_watermark_height};
+          transform: translate(calc(${t.sbx_watermark_width} - 100%), -50%);
+          opacity: ${t.sbx_watermark_opacity}; pointer-events: none;
+        }
+        .sbx-b2b-shell {
+          flex: 1; display: flex; justify-content: flex-end; align-items: flex-start;
+          padding-top: ${t.sbx_main_offset_top.desktop};
+          padding-bottom: ${t.space_24};
+        }
+        .sbx-b2b-form {
+          width: 100%; max-width: ${t.sbx_auth_form_max_width};
+          margin-inline-end: calc(${t.sbx_auth_form_inset_end_desktop} - ${t.sbx_page_padding_x.desktop});
+        }
+        .sbx-b2b-field, .sbx-b2b-submit {
+          box-sizing: border-box; min-height: ${t.sbx_control_height.desktop};
+        }
+        .sbx-b2b-field { height: ${t.sbx_control_height.desktop}; }
+        .sbx-b2b-footer {
+          box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start;
+          flex-wrap: wrap; gap: ${t.space_32}; min-height: ${t.sbx_footer_height.desktop};
+          border-top: 1px solid ${t.border_soft};
+        }
         .sbx-b2b-focus:focus-visible { outline: 3px solid ${t.blue_brand_accent}; outline-offset: ${t.space_4}; }
         .sbx-b2b-submit:hover:not(:disabled) { background: ${t.green_action_hover} !important; }
         .sbx-b2b-submit:disabled { opacity: .7; cursor: wait; }
-        @container (max-width: 480px) { .sbx-b2b-form { max-width: 100%; } }
+        @container (max-width: ${t.sbx_viewport_tablet_max}) {
+          .sbx-b2b-header, .sbx-b2b-shell, .sbx-b2b-footer { margin-inline: ${t.sbx_page_padding_x.tablet}; }
+          .sbx-b2b-brand { height: ${t.sbx_brand_logo_height.tablet}; }
+          .sbx-b2b-watermark { left: -${t.space_48}; transform: translateY(-50%); }
+          .sbx-b2b-shell { justify-content: center; padding-top: ${t.sbx_main_offset_top.tablet}; }
+          .sbx-b2b-form { width: ${t.sbx_auth_form_width_tablet_ratio}; margin-inline-end: 0; }
+          .sbx-b2b-field, .sbx-b2b-submit { min-height: ${t.sbx_control_height.tablet}; }
+          .sbx-b2b-field { height: ${t.sbx_control_height.tablet}; }
+          .sbx-b2b-footer { min-height: ${t.sbx_footer_height.tablet}; }
+        }
+        @container (max-width: ${t.sbx_viewport_mobile_max}) {
+          .sbx-b2b-header, .sbx-b2b-shell, .sbx-b2b-footer { margin-inline: ${t.sbx_page_padding_x.mobile}; }
+          .sbx-b2b-brand { height: ${t.sbx_brand_logo_height.mobile}; }
+          .sbx-b2b-context span { display: block; }
+          .sbx-b2b-watermark { display: none; }
+          .sbx-b2b-shell { padding-top: ${t.sbx_main_offset_top.mobile}; }
+          .sbx-b2b-form { width: 100%; max-width: 100%; }
+          .sbx-b2b-field, .sbx-b2b-submit { min-height: ${t.sbx_control_height.mobile}; }
+          .sbx-b2b-field { height: ${t.sbx_control_height.mobile}; }
+          .sbx-b2b-footer {
+            min-height: ${t.sbx_footer_height.mobile}; justify-content: center;
+            gap: ${t.space_12}; align-content: center;
+          }
+          .sbx-b2b-footer a {
+            font-size: ${t.text_disclaimer.fontSize} !important;
+            line-height: ${t.text_disclaimer.lineHeight} !important;
+          }
+        }
         @media (forced-colors: active) {
           .sbx-b2b-focus:focus-visible { outline-color: Highlight; }
           .sbx-b2b-submit, .sbx-b2b-field { border: 1px solid ButtonText !important; }
@@ -90,18 +153,20 @@ export default function SbxB2bLoginPage() {
           .sbx-b2b-form * { transition: none !important; animation: none !important; }
         }
       `}</style>
-      <header style={{ display: "flex", justifyContent: "flex-end", paddingBottom: t.space_24 }}>
-        <strong style={{ textAlign: "right" }}>Backoffice Empresa</strong>
+      <header className="sbx-b2b-header">
+        <Image className="sbx-b2b-brand" {...t.sbx_logo_asset} alt="Libertad Financiera" unoptimized priority />
+        <strong className="sbx-b2b-context" style={t.text_card_title}>Backoffice <span>Empresa</span></strong>
       </header>
+      <Image className="sbx-b2b-watermark" {...t.sbx_watermark_asset} alt="" aria-hidden="true" unoptimized />
       <section className="sbx-b2b-shell" aria-label="Iniciar sesión">
         <form className="sbx-b2b-form" onSubmit={(event) => void submit(event)} noValidate>
-          <h1 style={{ ...t.text_section_h2, margin: `0 0 ${t.space_32}` }}>Iniciar sesión</h1>
-          <div style={{ marginBottom: t.space_24 }}>
-            <label htmlFor="sbx-email" style={{ display: "block", marginBottom: t.space_8, ...t.text_body_small }}>
+          <h1 style={{ ...t.text_section_h2, margin: `0 0 ${t.space_40}` }}>Iniciar sesión</h1>
+          <div style={{ marginBottom: t.space_32 }}>
+            <label htmlFor="sbx-email" style={{ display: "block", marginBottom: t.space_12, ...t.text_label }}>
               Correo electrónico
             </label>
             <div style={{ position: "relative" }}>
-              <span aria-hidden="true" style={{ position: "absolute", left: t.space_16, top: t.space_16, color: t.navy_muted }}>
+              <span aria-hidden="true" style={{ position: "absolute", left: t.space_16, top: "50%", transform: "translateY(-50%)", color: t.navy_muted }}>
                 <Icon name="Mail" />
               </span>
               <input className="sbx-b2b-field sbx-b2b-focus" id="sbx-email" type="email" name="email"
@@ -112,11 +177,11 @@ export default function SbxB2bLoginPage() {
             {emailError && <p role="alert" id="sbx-email-error" style={{ color: t.error_text, ...t.text_body_small }}>{emailMessage}</p>}
           </div>
           <div>
-            <label htmlFor="sbx-password" style={{ display: "block", marginBottom: t.space_8, ...t.text_body_small }}>
+            <label htmlFor="sbx-password" style={{ display: "block", marginBottom: t.space_12, ...t.text_label }}>
               Contraseña
             </label>
             <div style={{ position: "relative" }}>
-              <span aria-hidden="true" style={{ position: "absolute", top: t.space_16, left: t.space_16, color: t.navy_muted }}>
+              <span aria-hidden="true" style={{ position: "absolute", top: "50%", transform: "translateY(-50%)", left: t.space_16, color: t.navy_muted }}>
                 <Icon name="LockKeyhole" />
               </span>
               <input className="sbx-b2b-field sbx-b2b-focus" id="sbx-password" name="password" required
@@ -126,13 +191,13 @@ export default function SbxB2bLoginPage() {
                 onChange={(event) => { setPassword(event.target.value); setPasswordError(false); }} style={inputStyle} />
               <button type="button" className="sbx-b2b-focus" aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
                 aria-pressed={visible} onClick={() => setVisible((wasVisible) => !wasVisible)}
-                style={{ position: "absolute", right: t.space_8, top: t.space_4, minHeight: t.space_48, minWidth: t.space_48,
+                style={{ position: "absolute", right: t.space_8, top: "50%", transform: "translateY(-50%)", minHeight: t.space_48, minWidth: t.space_48,
                   background: "transparent", border: 0, color: t.navy_muted, cursor: "pointer" }}>
                 <Icon name={visible ? "EyeOff" : "Eye"} />
               </button>
             </div>
             {passwordError && <p role="alert" id="sbx-password-error" style={{ color: t.error_text, ...t.text_body_small }}>{passwordMessage}</p>}
-            <div style={{ marginTop: t.space_12, textAlign: "right" }}>
+            <div style={{ marginTop: t.space_24, textAlign: "right" }}>
               <a className="sbx-b2b-focus" href="#" style={linkStyle} onClick={(event) => event.preventDefault()}>
                 ¿Olvidaste tu contraseña?
               </a>
@@ -156,7 +221,7 @@ export default function SbxB2bLoginPage() {
           </span>
         </form>
       </section>
-      <footer style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: t.space_24, paddingTop: t.space_32 }}>
+      <footer className="sbx-b2b-footer">
         {["Términos y condiciones", "Política de privacidad", "Contáctanos"].map((label) => (
           <a className="sbx-b2b-focus" key={label} href="#" style={linkStyle}
             onClick={(event) => event.preventDefault()}>{label}</a>

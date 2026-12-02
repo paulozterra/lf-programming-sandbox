@@ -1,6 +1,7 @@
 import copy
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -175,3 +176,21 @@ def test_previously_registered_manifest_cannot_be_deleted(tmp_path):
     git("commit", "-m", "delete previously enrolled policy")
     with pytest.raises(ValueError, match="LOT_RECOVERY_AUTHORIZATION_INVALID"):
         load(tmp_path)
+
+
+def test_req1005_recovery_is_the_lot_of_its_pending_visible_cases():
+    """The successor enrolled for req-1005 SOL-001 is exactly the task named
+    by the visible cases that wait for it (CHG-0761 pending_lot), so the
+    visible suite requires them for the successor and once it integrates."""
+    root = Path(__file__).resolve().parents[2]
+    rows = parse((root / POLICY).read_bytes())
+    row = rows[("req-1005", "SOL-001")]
+    assert (row["original_task"], row["successor_task"]) == ("req1005frontend2", "req1005frontend22")
+    assert row["original_run_ids"] == [46825545450, 46826479702, 46827858961]
+    assert row["forgiven_run_ids"] == [] and row["max_additional_attempts"] == 1
+    assert (row["blocked_pr"], row["blocked_pr_head"]) == (1038, "81408eeb54b64ddf21d78dc579da824650a3409a")
+    cases = json.loads((root / "frontend/visible-tests/sol-k91c33077cc68.json").read_text())["cases"]
+    pending = {case["pending_lot"] for case in cases if "pending_lot" in case}
+    assert pending == {row["successor_task"]}
+    from pilot.worker_v08 import playwright_gate as gate
+    assert gate.lot_of_task(root, row["successor_task"]) == ("req-1005", "SOL-001")

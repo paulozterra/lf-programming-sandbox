@@ -549,8 +549,52 @@
       "unchanged_paths": [
         "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginController.java"
       ]
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/home/page.tsx",
+          "sha256": "480e3ed5e6c7c8634984890de54ba144021a5267707d7a96d368154658a58d9c"
+        },
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "e785885d379c1db983c62d654398e7ab2e21a8bd",
+      "reasons": [],
+      "request": "req-1005",
+      "requirement_ids": [
+        "REQ-SBX-B2B-R-INT-HOME",
+        "REQ-SBX-B2B-R-INT-ROUTE",
+        "REQ-SBX-B2B-R-LAYOUT-COMPOSITION"
+      ],
+      "rule_codes": [
+        "SBX-B2B-R-INT-HOME",
+        "SBX-B2B-R-INT-ROUTE",
+        "SBX-B2B-R-LAYOUT-COMPOSITION"
+      ],
+      "status": "ATTESTED",
+      "unchanged_paths": [
+        "frontend/src/app/sbx-rem-list/page.tsx"
+      ]
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "f46d09bdf6341a5c8e54a3e9ba39c1f6004ce312"
+  "source_main_sha": "e785885d379c1db983c62d654398e7ab2e21a8bd"
 }

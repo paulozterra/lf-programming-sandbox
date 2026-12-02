@@ -693,6 +693,23 @@
       "causa_raiz": "Los componentes nuevos de la ruta se diseñaron sin presupuesto de llamadas a la API; se multiplicaron lecturas repetidas por corrida y regeneraciones de artefactos que no cambiaron",
       "prevencion": "Para cada componente nuevo de la ruta estimar el presupuesto de API (lecturas por corrida por corridas por hora en el peor caso) y compararlo con el cupo compartido; reutilizar lecturas dentro de la misma corrida cuando la semántica lo permita; no regenerar artefactos cuyos insumos no cambiaron; registrar el cupo restante (GITHUB_RATELIMIT_REMAINING) en los puntos de decisión.",
       "validacion": "Medición de GITHUB_RATELIMIT_REMAINING durante un pedido completo (CHG-0724, M3.3); la reducción del consumo queda pendiente para después de V1 con esos datos"
+    },
+    "REGRESION_CAPACIDAD_EN_USO": {
+      "categoria": "ROUTE_TOOL",
+      "severidad": "Critical",
+      "lifecycle_phase": "governance",
+      "consumer_role": [
+        "Builder",
+        "Auditor"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Un cambio de la ruta quita o sustituye algo que funcionaba y el ejercicio se detiene por fallos que antes no existían",
+      "descripcion": "S2 (CHG-0729, 01/12) cambió el publicador de exámenes para ejecutar el examen con el ejecutor del Worker (PATH fijo /usr/local/bin:/usr/bin:/bin y HOME vacío) en lugar del entorno de la sesión, y exigió fallos funcionales de los mutantes. CHG-0478 (25/11) añadió la comprobación previa de comandos visibles en una copia sin git. Lo que funcionaba (exámenes FRONTEND y BACKEND publicados hasta el 24/11) dejó de funcionar sin que nadie lo decidiera: en V2 (req-1005) el examen se bloqueó cuatro veces seguidas (pipe del preflight CHG-0741, base sin reiniciar CHG-0742, espacio sin git CHG-0750, Node/Maven fuera del PATH del vendor en la sesión del examinador), con casi una hora por examen y el ejercicio parado.",
+      "patron": "Bloqueos nuevos en una etapa que antes pasaba, justo después de un cambio que sustituye un mecanismo por otro (ejecutor, entorno, espacio de trabajo, criterio de aceptación); los cambios se validaron solo con pruebas sintéticas",
+      "causa_raiz": "Se reemplazó un mecanismo en uso por otro sin inventariar de qué dependía el anterior (entorno heredado, git, base limpia, binarios en PATH) y sin ensayar el cambio de punta a punta con un caso real de cada área antes de usarlo en un ejercicio",
+      "prevencion": "REGLA DURA del owner (01/12/2026): lo que funciona no se quita. Un cambio que sustituya o retire un mecanismo en uso debe (1) listar explícitamente qué hacía el anterior y de qué dependía, (2) conservar cada una de esas capacidades o declararla retirada con aprobación explícita del owner, y (3) ensayarse de punta a punta con un caso real de cada área afectada (p. ej. un lote BACKEND y uno FRONTEND reales en el entorno real del examinador y del Worker) antes de integrarse o de usarse en un ejercicio. Las pruebas sintéticas y el CI verde no bastan. Ante la duda, el mecanismo nuevo se añade al lado del anterior y el anterior se retira solo cuando el nuevo pasó el ensayo real.",
+      "validacion": "Cada CHG que sustituya un mecanismo de la ruta incluye la lista de capacidades del anterior y la evidencia del ensayo real por área (runs o PR); el revisor rechaza el cambio si falta"
     }
   }
 }

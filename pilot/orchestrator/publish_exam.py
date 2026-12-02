@@ -560,7 +560,7 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
                     raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
                 if argv[0] == "lf-python":
                     argv[0] = python
-                if _visible_command(argv, case, int(cmd.get("timeout_seconds", 600))) != 0:
+                if _visible_command(argv, case, int(cmd.get("timeout_seconds", 600)), task=task) != 0:
                     raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name)
             elapsed = time.monotonic() - started
         finally:
@@ -569,18 +569,24 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
     return elapsed
 
 
-def _visible_command(argv: list, case: Path, timeout: int):
+def _visible_command(argv: list, case: Path, timeout: int, task: str | None = None):
     """CHG-0741: one visible command with the Worker executor's semantics
     (vendor run_acceptance_command): stdin closed, stdout/stderr to a file
     (never a pipe: a background child that inherits them, like the JVM forked
     by `mvn spring-boot:start`, would hold it open until the timeout), own
     session, and the whole group killed on timeout. Same environment as
     before (command_env). Returns the exit code, or None if it could not
-    start or timed out."""
+    start or timed out. CHG-0761: LF_WORKER_TASK is the task being published
+    (as the Worker's bridge sets it), never one inherited from the session."""
     import signal
+    from pilot.worker_v08.worker_db_env import TASK_NAME
+    env = command_env()
+    env.pop("LF_WORKER_TASK", None)
+    if isinstance(task, str) and TASK_NAME.fullmatch(task):
+        env["LF_WORKER_TASK"] = task
     with tempfile.TemporaryFile() as output:
         try:
-            process = subprocess.Popen(argv, cwd=case, env=command_env(),
+            process = subprocess.Popen(argv, cwd=case, env=env,
                                        stdin=subprocess.DEVNULL, stdout=output,
                                        stderr=output, start_new_session=True)
         except OSError:

@@ -61,15 +61,33 @@ def reset_disposable_database():
             raise ValueError("WORKER_DB_RESET_FAILED") from None
 
 
+TASK_NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
+NATIVE_SPEC_PREFIX = "LF-WORKER-NATIVE-"
+
+
+def native_task_name(spec_task_id) -> str | None:
+    """The native task of a registered spec (task_id LF-WORKER-NATIVE-<TASK>)."""
+    if not isinstance(spec_task_id, str) or not spec_task_id.startswith(NATIVE_SPEC_PREFIX):
+        return None
+    task = spec_task_id[len(NATIVE_SPEC_PREFIX):].lower()
+    return task if TASK_NAME.fullmatch(task) else None
+
+
 @contextmanager
-def worker_database_environment():
+def worker_database_environment(task: str | None = None):
+    """CHG-0761: ``task`` (the native task this run belongs to, from its
+    trusted registered spec) reaches every command as LF_WORKER_TASK, so the
+    visible suite can apply cases pending for that task's lot. Without a
+    valid task nothing is added (the gate then requires those cases)."""
     from programming_agent_runner import worker_commands
 
     from pilot.worker_v08.fixture_credentials import fixture_environment
 
     approved = _approved_environment()
     fixtures = fixture_environment()
-    if approved is None and not fixtures:
+    identity = ({"LF_WORKER_TASK": task}
+                if isinstance(task, str) and TASK_NAME.fullmatch(task) else {})
+    if approved is None and not fixtures and not identity:
         yield
         return
     values, pg = approved if approved is not None else ({}, {})
@@ -79,7 +97,7 @@ def worker_database_environment():
         env = original(runtime_root)
         # Fictitious SBX_FIXTURE_* credentials (published in their spec) let
         # hidden oracles sign in without a literal secret in their argv.
-        return {**env, **fixtures, **values, **pg}
+        return {**env, **fixtures, **values, **pg, **identity}
 
     with patch.object(worker_commands, "_command_environment",
                       side_effect=isolated_with_db):

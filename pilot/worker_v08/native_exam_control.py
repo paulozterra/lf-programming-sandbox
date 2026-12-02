@@ -213,13 +213,14 @@ def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path,
     try:
         work_parent = Path(work_parent)
         work_parent.mkdir(parents=True, exist_ok=True)
-        from pilot.worker_v08.worker_db_env import (reset_disposable_database,
+        from pilot.worker_v08.worker_db_env import (native_task_name, reset_disposable_database,
                                                    worker_database_environment)
+        task = native_task_name(getattr(spec, "task_id", None))   # CHG-0761
         try:
             reset_disposable_database()
         except Exception:
             return {"status": "ERROR", "reason": CONTROL_INFRA_DB_RESET}
-        with worker_database_environment():
+        with worker_database_environment(task):
             outcome = run_verified_worker(source, spec, ReferenceClient(patch), oracle,
                                           work_parent=work_parent)
         receipt = outcome.receipt
@@ -229,7 +230,7 @@ def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path,
             # the visible part alone (never the hidden oracle) for public detail.
             from programming_agent_runner.worker import run_worker
             reset_disposable_database()
-            with worker_database_environment():
+            with worker_database_environment(task):
                 visible = run_worker(source, spec, ReferenceClient(patch),
                                      work_parent=work_parent)
             result["visible_failed"] = visible_failures(visible.receipt)
