@@ -1,0 +1,37 @@
+{
+  "affected": {
+    "paths": [
+      "pilot/runs/req-1005/H_REPORT.md",
+      "pilot/runs/req-1005/evidence/SOL-001-e785885d379c.json",
+      "pilot/runs/req-1005/evidence/SOL-002-f46d09bdf634.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0774.json"
+    ],
+    "rule_ids": [],
+    "term_ids": []
+  },
+  "approved_by": "paulozterra",
+  "artifacts": [],
+  "change_class": "EDITORIAL",
+  "change_id": "CHG-0774",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1055"
+  },
+  "existing_code_impact": {
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING",
+    "mode": "NEW_OR_MODIFIED_ONLY"
+  },
+  "reason": "CP3.7 pinned source-only evidence for verified integration merges at 169c813db905fc086a48dcd9ba791284df5e15eb; no production authority",
+  "requested_by": "agent:gpt",
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "security_pin_invalidation": {
+    "affected_artifacts": [],
+    "invalidates": false
+  },
+  "title": "CP3.6: encadenamiento gobernado req-1005",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Paulo 2026-11-11 CP3.6 encadenamiento automático"
+  }
+}
