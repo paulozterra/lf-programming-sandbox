@@ -362,4 +362,4 @@
 | CHG-0772 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1053 |
 | CHG-0774 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1055 |
 | CHG-0775 | EDITORIAL | Canario del examinador: diagnóstico visible del comando que falla y arreglo de su entorno en el runner limpio del CI |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1056 |
-| CHG-0776 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0776 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1058 |
