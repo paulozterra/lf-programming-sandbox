@@ -108,37 +108,40 @@
       "path": "/sbx-b2b-login",
       "selector": ".sbx-b2b-form",
       "css": {
-        "max-width": "512px"
+        "max-width": "560px"
       },
       "viewport": {
         "width": 1440,
         "height": 900
-      }
+      },
+      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_max_width = 560 px (viewport_desktop width); antes 512px (caracterización req-652)"
     },
     {
       "id": "req652-characterization-desktop-field-width",
       "path": "/sbx-b2b-login",
       "selector": "#sbx-email",
       "box": {
-        "width": 512,
+        "width": 560,
         "tolerance_px": 2
       },
       "viewport": {
         "width": 1440,
         "height": 900
-      }
+      },
+      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_max_width = 560 px; el campo ocupa el ancho del formulario (relación de la caracterización); antes 512"
     },
     {
       "id": "req652-characterization-tablet",
       "path": "/sbx-b2b-login",
       "selector": ".sbx-b2b-form",
       "css": {
-        "max-width": "512px"
+        "max-width": "560px"
       },
       "viewport": {
         "width": 768,
         "height": 1024
-      }
+      },
+      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_width_tablet_ratio, tope max_token sbx_auth_form_max_width = 560 px; antes 512px. La proporción 0.6 no se asevera: el contrato no dice de qué ancho"
     },
     {
       "id": "req652-characterization-mobile",

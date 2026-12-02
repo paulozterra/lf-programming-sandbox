@@ -54,7 +54,9 @@ def check_path(path: str) -> str:
 
 
 CASE_KEYS = {"id", "path", "selector", "text", "title", "count", "css", "box",
-             "viewport"}
+             "viewport", "derived_from"}
+# CHG-0761: "derived_from" is a provenance note (e.g. the contract token a
+# corrected value comes from). Data only: never asserted, never executed.
 BOX_KEYS = {"width", "height", "tolerance_px"}
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
@@ -75,7 +77,7 @@ def check_case(case) -> dict:
     selector = case.get("selector")
     if not isinstance(selector, str) or not selector or len(selector) > 512:
         raise BrowserBlocked("BROWSER_CASE_INVALID")
-    for key in ("text", "title"):
+    for key in ("text", "title", "derived_from"):
         if key in case and (not isinstance(case[key], str) or not case[key]
                             or len(case[key]) > 512):
             raise BrowserBlocked("BROWSER_CASE_INVALID")
@@ -135,39 +137,80 @@ def load_suite(root: Path, suite: str) -> list[dict]:
 
 
 def assert_case(page, case: dict, timeout_ms: int) -> None:
+    if case_mismatches(page, case, timeout_ms):
+        raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
+
+
+def _short(value, limit: int = 80) -> str:
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def case_mismatches(page, case: dict, timeout_ms: int) -> list[dict]:
+    """CHG-0761: every assertion of one case that does not hold, as
+    (property, expected, observed). Same checks, order and early stops as
+    before (count, visibility, then text/title/css/box); empty if it passes."""
     if case.get("viewport"):
         page.set_viewport_size(case["viewport"])
-    page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
-              wait_until="domcontentloaded", timeout=timeout_ms)
+    response = page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
+                         wait_until="domcontentloaded", timeout=timeout_ms)
+    # Only the HTTP status, a fixed number, never page content: it tells a
+    # page that did not render (e.g. 500) from an element that is missing.
+    status = getattr(response, "status", None)
+    http = f" (HTTP {status})" if type(status) is int and status != 200 else ""
     found = page.locator(case["selector"])
     if "count" in case:
         if case["count"] == 0:
-            if found.count() != 0:
-                raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
-            return
-        found.first.wait_for(state="attached", timeout=timeout_ms)
+            observed = found.count()
+            return [] if observed == 0 else [_miss("count", 0, observed)]
+        try:
+            found.first.wait_for(state="attached", timeout=timeout_ms)
+        except Exception:
+            return [_miss("count", case["count"], f"0{http}")]
         if found.count() != case["count"]:
-            raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
+            return [_miss("count", case["count"], found.count())]
     item = found.first
-    item.wait_for(state="visible", timeout=timeout_ms)
-    _assert_loaded(page, case, item, timeout_ms)
+    try:
+        item.wait_for(state="visible", timeout=timeout_ms)
+    except Exception:
+        return [_miss("visible", "visible", f"no visible en {timeout_ms} ms{http}")]
+    return _loaded_mismatches(page, case, item, timeout_ms)
 
 
-def _assert_loaded(page, case: dict, item, timeout_ms: int) -> None:
-    if "text" in case and case["text"] not in item.inner_text(timeout=timeout_ms):
-        raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
-    if "title" in case and case["title"] not in page.title():
-        raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
+def _miss(prop: str, expected, observed) -> dict:
+    return {"property": prop, "expected": _short(expected), "observed": _short(observed)}
+
+
+def _loaded_mismatches(page, case: dict, item, timeout_ms: int) -> list[dict]:
+    misses = []
+    if "text" in case:
+        got = item.inner_text(timeout=timeout_ms)
+        if case["text"] not in got:
+            misses.append(_miss("text", case["text"], got))
+    if "title" in case:
+        got = page.title()
+        if case["title"] not in got:
+            misses.append(_miss("title", case["title"], got))
     for prop, want in case.get("css", {}).items():
         got = item.evaluate("(el, p) => getComputedStyle(el).getPropertyValue(p)", prop)
         if str(got).strip() != want:
-            raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
+            misses.append(_miss("css:" + prop, want, str(got).strip()))
     box = case.get("box")
     if box:
         rect = item.bounding_box()
         tol = box.get("tolerance_px", 1)
-        if rect is None or any(abs(rect[k] - box[k]) > tol for k in ("width", "height") if k in box):
-            raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
+        for key in ("width", "height"):
+            if key not in box:
+                continue
+            got = None if rect is None else round(rect[key], 1)
+            if got is None or abs(got - box[key]) > tol:
+                misses.append(_miss("box:" + key, f"{box[key]} ± {tol}", got))
+    return misses
+
+
+def _assert_loaded(page, case: dict, item, timeout_ms: int) -> None:
+    if _loaded_mismatches(page, case, item, timeout_ms):
+        raise BrowserBlocked("BROWSER_ASSERTION_FAILED:" + case["id"])
 
 
 # Applies the first candidate value that really changes the computed style;
@@ -216,6 +259,61 @@ def discriminates(page, case: dict, timeout_ms: int) -> None:
         except BrowserBlocked:
             continue
         raise BrowserBlocked("BROWSER_CASE_NOT_DISCRIMINATING:" + case["id"])
+
+
+# CHG-0761: the suite runs every case (it used to stop at the first failure)
+# while it fits; the cases it could not reach are reported as pending.
+SUITE_BUDGET_SECONDS = 300
+REPORT_MAX_CHARS = 3200   # the Worker's feedback excerpt is the last 4000 chars
+
+
+def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[list[dict], int]:
+    """Failures of every case, in suite order, and how many were not run."""
+    failures, deadline = [], time.monotonic() + SUITE_BUDGET_SECONDS
+    for index, case in enumerate(cases):
+        if time.monotonic() > deadline:
+            return failures, len(cases) - index
+        where = {"id": case["id"], "path": case.get("path", "/"),
+                 "selector": _short(case["selector"], 160),
+                 "viewport": (f"{case['viewport']['width']}x{case['viewport']['height']}"
+                              if case.get("viewport") else "default")}
+        try:
+            misses = case_mismatches(page, case, timeout_ms)
+        except BrowserBlocked:
+            raise
+        except Exception as exc:
+            misses = [_miss("navigation", "página cargada", type(exc).__name__)]
+        if misses:
+            failures.extend({**where, **miss, "code": "BROWSER_ASSERTION_FAILED:" + case["id"]}
+                            for miss in misses)
+            continue
+        if mutate and (case.get("css") or case.get("box")):
+            try:
+                discriminates(page, case, timeout_ms)
+            except BrowserBlocked as exc:
+                failures.append({**where, **_miss("mutation-check", "falla con cada mutación", str(exc)),
+                                 "code": str(exc)})
+    return failures, 0
+
+
+def report(failures: list[dict], pending: int, total: int) -> None:
+    """Public visible tests: id, path, selector, viewport, property, expected
+    and observed of each failure, compact, within the Worker's excerpt."""
+    ids = list(dict.fromkeys(item["id"] for item in failures))
+    lines = [f"BROWSER_SUITE_FAILED: {len(ids)} de {total} casos fallan"
+             + (f"; {pending} sin ejecutar por tiempo" if pending else "")]
+    shown = 0
+    for item in failures:
+        line = "BROWSER_CASE_FAILED " + json.dumps(
+            {k: item[k] for k in ("id", "path", "viewport", "selector", "property", "expected", "observed")},
+            ensure_ascii=False, separators=(",", ":"))
+        if sum(len(x) + 1 for x in lines) + len(line) > REPORT_MAX_CHARS:
+            break
+        lines.append(line)
+        shown += 1
+    if shown < len(failures):
+        lines.append(f"BROWSER_CASE_FAILED_MORE: {len(failures) - shown}")
+    print("\n".join(lines), file=sys.stderr)
 
 
 def available() -> None:
@@ -370,11 +468,12 @@ def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
                                          else ws.close())
                 page = context.new_page()
                 if cases is not None:
-                    for case in cases:
-                        assert_case(page, case, timeout_ms)
-                        if mutate and (case.get("css") or case.get("box")):
-                            discriminates(page, case, timeout_ms)
+                    failures, pending = run_suite(page, cases, timeout_ms, mutate)
                     context.close()
+                    if failures or pending:
+                        report(failures, pending, len(cases))
+                        raise BrowserBlocked(failures[0]["code"] if failures
+                                             else "BROWSER_SUITE_INCOMPLETE")
                     return
                 page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{path}",
                           wait_until="domcontentloaded", timeout=timeout_ms)

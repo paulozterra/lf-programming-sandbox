@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0761",
+  "title": "V2 FRONTEND: las pruebas visibles protegidas siguen el contrato de req-1005 (560 px) y la suite visible informa cada caso fallido con lo esperado y lo observado",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 02/12/2026 02:05 Lima (\"procede\"; claude/prompt-constructor-V2-frontend-contradiccion-y-recuperacion-20261202.md): en un pedido modifica SBX-B2B-LOGIN manda el contrato nuevo (pantalla.json de req1005frontend2). Se corrigen las pruebas visibles que lo contradicen y se mejora el feedback de la suite."
+  },
+  "reason": "Auditoría de los 22 casos de frontend/visible-tests contra .lf/worker-context/req1005frontend2/pantalla.json. Contradicen el contrato 3 casos de la caracterización de req-652 (CHG-0635): req652-characterization-desktop (max-width 512px a 1440x900), req652-characterization-desktop-field-width (#sbx-email 512 ± 2) y req652-characterization-tablet (max-width 512px a 768x1024). El token sbx_auth_form_max_width vale 560 px, y es también el tope de sbx_auth_form_width_tablet_ratio. Pasan a exigir 560px, 560 ± 2 y 560px; conservan su id y llevan una nota derived_from con el token. La proporción de tablet (0.6) no se asevera, porque el contrato no dice sobre qué ancho se aplica: queda como bloqueo para el owner. Los otros 19 casos son compatibles y no cambian; una prueba lo comprueba reconstruyendo byte a byte el archivo original (sha256 5d05244c…). El esquema de casos de playwright_gate.py acepta derived_from: un texto de procedencia de 1 a 512 caracteres que nunca se asevera ni se ejecuta. Como CP3.6 comprueba el hash de la suite caracterizada al regenerar el lote pendiente, se actualiza el ancla de req-1005: en lots.json, characterization_ref.suite_sha256 = 23a43f1d…, y lots_sha256 en state.json y chain_plan.json. Sin ese cambio, la regeneración fallaba con CARACTERIZACION_SUITE_EXISTENTE_DERIVA; con él, la simulación de solo lectura de CP3.6 regenera la plantilla de req1005frontend2 idéntica. Feedback de la suite visible (playwright_gate.py): ejecuta todos los casos en lugar de detenerse en el primer fallo, con un límite de 300 s; los que no alcanza se informan como pendientes. Por cada fallo informa id, path, viewport, selector, propiedad, esperado y observado, y el código HTTP si la página no se renderizó. El informe es compacto (3200 caracteres como máximo, dentro del extracto de 4000 del Worker) y no activa la redacción de secretos. Se conservan el código de salida, la última línea BROWSER_ASSERTION_FAILED:<id> (o el código de --mutation-check) del primer fallo y el comportamiento de --mutation-check, que solo muta los casos que pasan. Ensayo real con el ejecutor del vendor y la plantilla de req1005frontend2. (1) main actual (512) con las pruebas corregidas: falla solo en los 3 casos corregidos (esperado 560px u 560 ± 2, observado 512px o 512). (2) Banco con la propuesta del intento 3 de GPT (0cc7b78f) y next/image con unoptimized: los 10 comandos visibles pasan. (3) La propuesta del intento 3 tal cual: la página /sbx-b2b-login responde HTTP 500 porque next/image no es compatible con output export. Este defecto propio está en los tres intentos y fue la causa primera de sus fallos; con el gate anterior, el Worker solo publicó BROWSER_ASSERTION_FAILED, sin caso.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "frontend/visible-tests/sol-k91c33077cc68.json",
+      "pilot/runs/req-1005/chain_plan.json",
+      "pilot/runs/req-1005/lots.json",
+      "pilot/runs/req-1005/state.json",
+      "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_playwright_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0761.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

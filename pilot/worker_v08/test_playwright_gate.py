@@ -232,3 +232,206 @@ def test_diagnosis_bounded_tail_and_preserves_write_offset(tmp_path, capsys):
         assert proc._lf_log.tell() == pos
     finally:
         gate._stop(proc)
+
+
+# --- CHG-0761: run every case and report expected vs observed ---------------
+class _TimeoutError(Exception):
+    pass
+
+
+class _FakeElement:
+    def __init__(self, page, spec):
+        self.page, self.spec = page, spec
+
+    def wait_for(self, state, timeout):
+        if self.spec is None or (state == "visible" and not self.spec.get("visible", True)):
+            raise _TimeoutError("timeout")
+
+    def inner_text(self, timeout):
+        return self.spec.get("text", "")
+
+    def evaluate(self, js, arg):
+        if js == gate.MUTATION_JS:
+            self.page.mutated = self.spec.get("mutable", True)
+            return self.spec.get("mutable_ok", True)
+        if self.page.mutated:
+            return "mutated"
+        return self.spec.get("css", {}).get(arg, "")
+
+    def bounding_box(self):
+        if self.page.mutated:
+            return {"width": 9999, "height": 9999}
+        return self.spec.get("box")
+
+
+class _FakeLocator:
+    def __init__(self, page, selector):
+        self.page, self.selector = page, selector
+
+    def count(self):
+        return self.page.dom.get(self.selector, {}).get("count", 1 if self.selector in self.page.dom else 0)
+
+    @property
+    def first(self):
+        return _FakeElement(self.page, self.page.dom.get(self.selector))
+
+
+class _FakePage:
+    def __init__(self, dom):
+        self.dom, self.visits, self.mutated = dom, [], False
+
+    def set_viewport_size(self, size):
+        pass
+
+    def goto(self, url, **kw):
+        self.visits.append(url)
+        self.mutated = False
+        return type("Response", (), {"status": self.dom.get("__status__", 200)})()
+
+    def locator(self, selector):
+        return _FakeLocator(self, selector)
+
+    def title(self):
+        return "LF"
+
+
+SUITE = [
+    {"id": "c-width", "path": "/sbx-b2b-login", "selector": ".form", "css": {"max-width": "560px"},
+     "viewport": {"width": 1440, "height": 900}},
+    {"id": "c-missing", "path": "/sbx-b2b-login", "selector": "#absent", "count": 1},
+    {"id": "c-ok", "path": "/sbx-b2b-login", "selector": "h1", "text": "Iniciar sesión"},
+    {"id": "c-field", "path": "/sbx-b2b-login", "selector": "#sbx-email", "box": {"width": 560, "tolerance_px": 2}},
+]
+DOM = {".form": {"css": {"max-width": "512px"}}, "h1": {"text": "Iniciar sesión"},
+       "#sbx-email": {"box": {"width": 512.0, "height": 64.0}}}
+
+
+def test_suite_runs_every_case_and_names_expected_and_observed():
+    page = _FakePage(DOM)
+    failures, pending = gate.run_suite(page, SUITE, 1000, mutate=False)
+    assert pending == 0 and len(page.visits) == 4                 # it did not stop at the first
+    assert [(f["id"], f["property"], f["expected"], f["observed"]) for f in failures] == [
+        ("c-width", "css:max-width", "560px", "512px"),
+        ("c-missing", "count", "1", "0"),
+        ("c-field", "box:width", "560 ± 2", "512.0")]
+    assert failures[0]["viewport"] == "1440x900" and failures[1]["viewport"] == "default"
+    assert {f["code"] for f in failures} == {"BROWSER_ASSERTION_FAILED:c-width",
+                                            "BROWSER_ASSERTION_FAILED:c-missing",
+                                            "BROWSER_ASSERTION_FAILED:c-field"}
+
+
+def test_suite_exit_code_and_first_failure_code_are_kept(monkeypatch, capsys):
+    """main() still prints the first failing case's code last and returns 1."""
+    def fake_verify(root, **kw):
+        failures, pending = gate.run_suite(_FakePage(DOM), kw["cases"], 1000, kw["mutate"])
+        gate.report(failures, pending, len(kw["cases"]))
+        raise gate.BrowserBlocked(failures[0]["code"])
+    monkeypatch.setattr(gate, "verify", fake_verify)
+    monkeypatch.setattr(gate, "load_suite", lambda root, suite: SUITE)
+    monkeypatch.setattr("sys.argv", ["gate", "--suite", "frontend/visible-tests", "--mutation-check"])
+    assert gate.main() == 1
+    err = capsys.readouterr().err.strip().splitlines()
+    assert err[0] == "BROWSER_SUITE_FAILED: 3 de 4 casos fallan"
+    assert err[-1] == "BROWSER_ASSERTION_FAILED:c-width"
+    lines = [json.loads(line.split(" ", 1)[1]) for line in err if line.startswith("BROWSER_CASE_FAILED ")]
+    assert lines[0] == {"id": "c-width", "path": "/sbx-b2b-login", "viewport": "1440x900",
+                        "selector": ".form", "property": "css:max-width",
+                        "expected": "560px", "observed": "512px"}
+
+
+def test_mutation_check_still_rejects_a_non_discriminating_case():
+    case = {"id": "c-weak", "selector": ".form", "css": {"max-width": "560px"}}
+    page = _FakePage({".form": {"css": {"max-width": "560px"}, "mutable": False}})
+    failures, _ = gate.run_suite(page, [case], 1000, mutate=True)
+    assert [(f["id"], f["property"], f["code"]) for f in failures] == [
+        ("c-weak", "mutation-check", "BROWSER_CASE_NOT_DISCRIMINATING:c-weak")]
+    page = _FakePage({".form": {"css": {"max-width": "560px"}}})
+    assert gate.run_suite(page, [case], 1000, mutate=True) == ([], 0)    # discriminating: passes
+    # a failing case is never mutated (as before: mutation only after it passes)
+    page = _FakePage({".form": {"css": {"max-width": "512px"}, "mutable": False}})
+    failures, _ = gate.run_suite(page, [case], 1000, mutate=True)
+    assert [f["property"] for f in failures] == ["css:max-width"]
+
+
+def test_report_fits_the_worker_excerpt_and_is_not_redacted(capsys):
+    from programming_agent_runner.worker_secrets import secret_text_reason
+    suite = json.loads((Path(__file__).resolve().parents[2]
+                        / "frontend/visible-tests/sol-k91c33077cc68.json").read_text())["cases"]
+    failures = [{"id": c["id"], "path": c.get("path", "/"), "selector": gate._short(c["selector"], 160),
+                 "viewport": "1440x900", "property": "css:max-width",
+                 "expected": "560px", "observed": "512px",
+                 "code": "BROWSER_ASSERTION_FAILED:" + c["id"]} for c in suite * 3]
+    gate.report(failures, 2, len(suite))
+    err = capsys.readouterr().err
+    assert len(err) <= gate.REPORT_MAX_CHARS + 200 < 4000          # Worker keeps the last 4000 chars
+    assert err.splitlines()[0] == f"BROWSER_SUITE_FAILED: {len(suite)} de {len(suite)} casos fallan; 2 sin ejecutar por tiempo"
+    assert err.splitlines()[-1].startswith("BROWSER_CASE_FAILED_MORE: ")
+    assert secret_text_reason(err) is None                          # never "[REDACTED_PROBABLE_SECRET]"
+
+
+def test_suite_budget_reports_pending_cases(monkeypatch):
+    monkeypatch.setattr(gate, "SUITE_BUDGET_SECONDS", -1)
+    failures, pending = gate.run_suite(_FakePage(DOM), SUITE, 1000, mutate=False)
+    assert (failures, pending) == ([], len(SUITE))
+
+
+def test_derived_from_is_a_bounded_string_note(tmp_path):
+    rel = "suite"
+    (tmp_path / rel).mkdir()
+    ok = {"id": "c", "selector": "main", "count": 1, "derived_from": "pantalla.json token x"}
+    (tmp_path / rel / "a.json").write_text(json.dumps({"cases": [ok]}))
+    assert gate.load_suite(tmp_path, rel)[0]["derived_from"] == "pantalla.json token x"
+    for bad in (7, "", "x" * 513):
+        (tmp_path / rel / "a.json").write_text(json.dumps({"cases": [dict(ok, derived_from=bad)]}))
+        with pytest.raises(gate.BrowserBlocked, match="BROWSER_CASE_INVALID"):
+            gate.load_suite(tmp_path, rel)
+
+
+def test_req1005_corrections_follow_the_contract_and_keep_every_other_case():
+    """CHG-0761: only the cases that contradicted pantalla.json changed. Undoing
+    exactly those three corrections gives back, byte for byte, the req-652
+    characterization (sha256 pinned in the registry and in the old plan)."""
+    import hashlib
+    root = Path(__file__).resolve().parents[2]
+    rel = "frontend/visible-tests/sol-k91c33077cc68.json"
+    data = json.loads((root / rel).read_text())
+    tokens = {t["token"]: t for t in json.loads((root / ".lf/worker-context/req1005frontend2/pantalla.json")
+                                                .read_text())["sections"]["visual"]["layout_tokens"]}
+    width = tokens["sbx_auth_form_max_width"]["px"]
+    assert tokens["sbx_auth_form_width_tablet_ratio"]["max_token"] == "sbx_auth_form_max_width"
+    changed = {"req652-characterization-desktop": ("css", {"max-width": f"{width}px"}, {"max-width": "512px"}),
+               "req652-characterization-desktop-field-width": (
+                   "box", {"width": width, "tolerance_px": 2}, {"width": 512, "tolerance_px": 2}),
+               "req652-characterization-tablet": ("css", {"max-width": f"{width}px"}, {"max-width": "512px"})}
+    for case in data["cases"]:
+        if case["id"] in changed:
+            key, now, before = changed.pop(case["id"])
+            assert case[key] == now and "pantalla.json req1005frontend2" in case["derived_from"]
+            case[key] = before
+            del case["derived_from"]
+        else:
+            assert "derived_from" not in case
+    assert changed == {}
+    original = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    assert hashlib.sha256(original).hexdigest() == \
+        "5d05244c4883a90008db3d3565f1516949581b85cab0ffc4a970cd7f0de5e077"
+
+
+def test_req1005_plan_pins_the_current_characterization_suite():
+    """CP3.6 regenerates the pending lot only if the pin matches the suite."""
+    import hashlib
+    root = Path(__file__).resolve().parents[2]
+    rel = "frontend/visible-tests/sol-k91c33077cc68.json"
+    lots = json.loads((root / "pilot/runs/req-1005/lots.json").read_text())
+    refs = [lot["characterization_ref"] for lot in lots["lots"] if "characterization_ref" in lot]
+    assert [r["suite_path"] for r in refs] == [rel]
+    assert refs[0]["suite_sha256"] == hashlib.sha256((root / rel).read_bytes()).hexdigest()
+
+
+def test_a_page_that_does_not_render_says_its_http_status():
+    """req1005frontend2 (3 attempts): the login page answered 500, every case
+    was 'not visible' and the old feedback only said BROWSER_ASSERTION_FAILED."""
+    page = _FakePage({"__status__": 500})
+    failures, _ = gate.run_suite(page, SUITE[:2], 1000, mutate=False)
+    assert [(f["property"], f["observed"]) for f in failures] == [
+        ("visible", "no visible en 1000 ms (HTTP 500)"), ("count", "0 (HTTP 500)")]
