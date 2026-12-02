@@ -352,6 +352,7 @@
 | CHG-0750 | EDITORIAL | publish_exam: el espacio de comandos es un repositorio git desechable con el commit "worker baseline", como en el Worker |  | paulozterra |  |
 | CHG-0754 | EDITORIAL | Regla dura del owner: lo que funciona no se quita (CLAUDE.md regla 8 y EKB LF-ROUTE-REGRESION-CAPACIDAD-EN-USO) |  | paulozterra |  |
 | CHG-0755 | EDITORIAL | Examinador: entorno igual al del Worker (examiner_env.sh), doctor previo, motivo en los rechazos y canario de examen por área |  | paulozterra |  |
+| CHG-0756 | ADDITIVE | Job de CI examiner-canary: el canario de examen por área en un runner limpio preparado solo con examiner_env.sh |  | paulozterra |  |
 | CHG-0758 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1035 |
 | CHG-0761 | EDITORIAL | V2 FRONTEND: pruebas visibles de req-652 alineadas con el contrato de req-1005 (560 px) como casos pendientes del lote req1005frontend22, y feedback por caso en la suite visible |  | paulozterra |  |
 | CHG-0764 | EDITORIAL | Recuperación gobernada de req-1005 SOL-001: sucesora req1005frontend22 con un intento adicional |  | paulozterra |  |
