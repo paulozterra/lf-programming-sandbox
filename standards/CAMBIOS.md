@@ -350,4 +350,4 @@
 | CHG-0746 | EDITORIAL | Pruebas de CHG-0742: el examen sintético con estado tarda un mínimo estable (sonda de timeout determinista) |  | paulozterra |  |
 | CHG-0748 | EDITORIAL | CP3.5: integración verificada nativa req1005backend1 (run 46771909271) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1022 |
 | CHG-0750 | EDITORIAL | publish_exam: el espacio de comandos es un repositorio git desechable con el commit "worker baseline", como en el Worker |  | paulozterra |  |
-| CHG-0751 | ADDITIVE | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra |  |
+| CHG-0751 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra |  |
