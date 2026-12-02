@@ -467,8 +467,12 @@ def _fake_bin(tmp_path, omit=()):
 
 
 def _env_check(bin_dir, **extra):
-    env = {**os.environ, "LF_EXAMINER_BIN_DIR": str(bin_dir),
-           "LF_EXAMINER_FIXED_PATH": f"{bin_dir}:/usr/bin:/bin", **extra}
+    # CHG-0775: the smoke test reads the session JAVA_HOME and the env file;
+    # isolate both from the machine running the tests unless a test sets them.
+    env = {k: v for k, v in os.environ.items() if k != "JAVA_HOME"}
+    env.update({"LF_EXAMINER_BIN_DIR": str(bin_dir),
+                "LF_EXAMINER_FIXED_PATH": f"{bin_dir}:/usr/bin:/bin",
+                "LF_EXAMINER_ENV_FILE": str(bin_dir.parent / "no-examiner.env"), **extra})
     return subprocess.run(["bash", str(ENV_SCRIPT), "--check"], env=env,
                           capture_output=True, text=True, timeout=120)
 
@@ -492,6 +496,46 @@ def test_examiner_env_smoke_rejects_a_foreign_sitecustomize(tmp_path):
     (bin_dir / "site.loaded").write_text("")
     result = _env_check(bin_dir)
     assert (result.returncode, result.stdout) == (1, "EXAMINER_ENV_NOT_READY:sitecustomize\n")
+
+
+def _fake_jdk(tmp_path, name, version):
+    home = tmp_path / name
+    (home / "bin").mkdir(parents=True)
+    java = home / "bin/java"
+    java.write_text(f"#!/bin/sh\necho 'openjdk version \"{version}\" 2025-01-01' >&2\n")
+    java.chmod(0o755)
+    return home
+
+
+def test_examiner_env_smoke_rejects_a_session_java_home_that_is_not_java21(tmp_path):
+    """CHG-0775: the visible preflight runs with the session JAVA_HOME (mvn prefers
+    it over PATH); the ubuntu-24.04 default (Java 17) made backend-package fail."""
+    bin_dir = _fake_bin(tmp_path)
+    j17, j21 = _fake_jdk(tmp_path, "jdk17", "17.0.19"), _fake_jdk(tmp_path, "jdk21", "21.0.11")
+    result = _env_check(bin_dir, JAVA_HOME=str(j17))
+    assert (result.returncode, result.stdout) == (1, "EXAMINER_ENV_NOT_READY:session-java-home\n")
+    assert _env_check(bin_dir, JAVA_HOME=str(j21)).stdout == "EXAMINER_ENV_READY\n"
+    assert _env_check(bin_dir, JAVA_HOME=str(tmp_path / "missing")).stdout.endswith(":session-java-home\n")
+    # The env file's JAVA_HOME is what the session uses after `. file`: it wins.
+    env_file = tmp_path / "examiner.env"
+    env_file.write_text(f"export DB_URL=x\nexport JAVA_HOME={j21}\n")
+    ok = _env_check(bin_dir, JAVA_HOME=str(j17), LF_EXAMINER_ENV_FILE=str(env_file))
+    assert (ok.returncode, ok.stdout) == (0, "EXAMINER_ENV_READY\n")
+    env_file.write_text(f"export JAVA_HOME={j17}\n")
+    bad = _env_check(bin_dir, JAVA_HOME=str(j21), LF_EXAMINER_ENV_FILE=str(env_file))
+    assert bad.stdout == "EXAMINER_ENV_NOT_READY:session-java-home\n"
+    env_file.write_text("export DB_URL=x\n")               # an older file without JAVA_HOME
+    assert _env_check(bin_dir, JAVA_HOME=str(j21), LF_EXAMINER_ENV_FILE=str(env_file)).returncode == 0
+    assert _env_check(bin_dir, JAVA_HOME=str(j17), LF_EXAMINER_ENV_FILE=str(env_file)).returncode == 1
+
+
+def test_examiner_env_file_exports_the_linked_java21():
+    """CHG-0775: the env file carries DB_* and the JAVA_HOME of the Java 21 it linked."""
+    script = ENV_SCRIPT.read_text()
+    body = re.search(r'cat > "\$ENV_FILE" <<EOF\n(.*?)\nEOF', script, re.S).group(1)
+    assert [line.split("=")[0] for line in body.splitlines() if line.startswith("export")] == [
+        "export DB_URL", "export DB_USERNAME", "export DB_PASSWORD", "export JAVA_HOME"]
+    assert "export JAVA_HOME=$J21" in body
 
 
 def _heredoc_xml(text):
@@ -665,3 +709,77 @@ def test_canary_ci_job_is_smoke_until_the_owner_makes_it_blocking():
     assert "always()" in verdict["if"]
     assert verdict["env"]["CANARY_OUTCOME"] == "${{ steps.canary.outcome }}"
     assert "::warning" in verdict["run"] and "CANARY_SMOKE_FAILED" in verdict["run"]
+
+
+# --- CHG-0775: diagnostic of a failing visible command (canary only) --------
+
+def test_visible_command_diagnostic_is_opt_in(tmp_path, monkeypatch):
+    """Without the hook nothing is reported and the exit code is unchanged."""
+    assert pe.VISIBLE_DIAGNOSTIC is None
+    code = "import sys; print('boom'); sys.exit(3)"
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 3
+    seen = []
+    monkeypatch.setattr(pe, "VISIBLE_DIAGNOSTIC", lambda *a: seen.append(a))
+    assert pe._visible_command([sys.executable, "-c", "pass"], tmp_path, 30) == 0
+    assert seen == []                                   # success: no diagnostic
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 3
+    argv, ended, tail = seen[-1]
+    assert ended == "EXIT:3" and "boom" in tail and argv[-1] == code
+    assert pe._visible_command([sys.executable, "-c", "import time; time.sleep(9)"], tmp_path, 1) is None
+    assert seen[-1][1] == "TIMEOUT"
+    assert pe._visible_command([str(tmp_path / "missing")], tmp_path, 5) is None
+    assert seen[-1][1:] == ("START_FAILED", "")
+    monkeypatch.setattr(pe, "VISIBLE_DIAGNOSTIC", lambda *a: 1 / 0)
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 3  # hook errors ignored
+
+
+def test_visible_command_diagnostic_keeps_only_the_tail(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(pe, "VISIBLE_DIAGNOSTIC", lambda *a: seen.append(a))
+    code = "import sys; sys.stdout.write('x' * 200000 + '\\nLAST'); sys.exit(1)"
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 1
+    tail = seen[-1][2]
+    assert len(tail) == pe.DIAGNOSTIC_TAIL_BYTES and tail.endswith("LAST")
+
+
+def test_canary_diagnostic_is_sanitized_and_short(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary
+    text = "\n".join(f"line {i}" for i in range(100)) + (
+        "\n\x1b[31mERROR\x1b[0m jdbc:postgresql://u:p@db.example.com:5432/x"
+        "\ntoken=ghp_abcdefghijklmnopqrstuvwxyz user@example.com\n")
+    lines = exam_canary.sanitize_lines(text)
+    assert len(lines) == exam_canary.DIAGNOSTIC_LINES and lines[0] == "line 62"
+    joined = "\n".join(lines)
+    for leaked in ("example.com", "ghp_", "u:p@", "\x1b["):
+        assert leaked not in joined
+    assert "ERROR" in joined
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    exam_canary.report("BACKEND", {"status": "EXAM_REFERENCE_FAILS_VISIBLE:backend-package"},
+                       {"argv": ["mvn", "-B", "package"], "ended": "EXIT:1", "tail": text})
+    written = summary.read_text()
+    assert "$ mvn -B package" in written and "EXIT:1" in written and "ghp_" not in written
+    assert written.count("~~~~") == 2
+
+
+def test_canary_reports_the_failing_visible_command_without_changing_the_verdict(monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary, publish_exam as cpe
+
+    def rehearse(root, args, v2):
+        cpe._diagnose(["mvn", "package"], "EXIT:1", None)
+        raise cpe.ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:backend-package")
+    monkeypatch.setattr(cpe, "rehearse", rehearse)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    out = exam_canary.run("BACKEND", ROOT, sys.executable)
+    assert out["status"] == "EXAM_REFERENCE_FAILS_VISIBLE:backend-package" and out["ended"] == "EXIT:1"
+    assert cpe.VISIBLE_DIAGNOSTIC is None                # restored
+    assert "::group::canary BACKEND" in capsys.readouterr().err
+
+    def blocked(root, args, v2):
+        cpe._diagnose(["x"], "EXIT:1", None)
+        raise cpe.ExamBlocked("EXAM_ENV_NOT_READY:java21")
+    monkeypatch.setattr(cpe, "rehearse", blocked)
+    out = exam_canary.run("BACKEND", ROOT, sys.executable)
+    assert "ended" not in out and capsys.readouterr().err == ""

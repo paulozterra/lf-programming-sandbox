@@ -7,7 +7,7 @@
 #
 #   bash pilot/orchestrator/examiner_env.sh          # prepare + smoke test
 #   bash pilot/orchestrator/examiner_env.sh --check  # smoke test only, no change
-#   . /tmp/lf-examiner.env                           # DB_* for publish_exam.py
+#   . /tmp/lf-examiner.env                           # DB_* and JAVA_HOME for publish_exam.py
 #
 # Worker steps reproduced, in the same order:
 #   T13  pinned Python runtime /tmp/lf-python-runtime + lf-python wrapper
@@ -64,6 +64,18 @@ p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); 
   if [[ " ${missing[*]} " != *" java "* ]]; then
     isolated /bin/sh -c 'test -z "${JAVA_HOME:-}"' || missing+=("java-home-leak")
     isolated java -version 2>&1 | grep -Eq 'version "21([.+_-]|")' || missing+=("java21")
+  fi
+  # CHG-0775: publish_exam's visible preflight (and the browser gate's
+  # `mvn spring-boot:run`) runs with the SESSION environment, after
+  # `. $ENV_FILE`, not under env -i: the JAVA_HOME it sees (the file's, else
+  # the session's) must be a Java 21, as the Worker's setup-java sets it.
+  # Unset is fine (mvn then uses the java of PATH).
+  local session_jh="${JAVA_HOME:-}" file_jh=""
+  [ -r "$ENV_FILE" ] && file_jh="$(sed -n 's/^export JAVA_HOME=//p' "$ENV_FILE" | tail -1)"
+  [ -n "$file_jh" ] && session_jh="$file_jh"
+  if [ -n "$session_jh" ]; then
+    { [ -x "$session_jh/bin/java" ] && "$session_jh/bin/java" -version 2>&1 \
+        | grep -Eq 'version "21([.+_-]|")'; } || missing+=("session-java-home")
   fi
   if [[ " ${missing[*]} " != *" mvn "* ]]; then
     local mv; mv="$(isolated mvn -v 2>&1)"
@@ -281,15 +293,21 @@ PY
   fi
 fi
 
-# ---------------------------------------------------------------- DB_* file
+# ---------------------------------------------------------------- env file
+# DB_*: the Worker job's disposable, local database (worker-native.yml env).
+# JAVA_HOME (CHG-0775): the Java 21 linked above, as the Worker's setup-java
+# sets it. The visible preflight runs with the session environment and mvn
+# prefers JAVA_HOME over PATH: on a runner whose default JAVA_HOME is another
+# JDK (ubuntu-24.04: Java 17), backend-package and the browser gate's backend
+# failed with "release version 21 not supported" while the Worker passed.
 umask 077
 cat > "$ENV_FILE" <<EOF
-# Written by pilot/orchestrator/examiner_env.sh: the Worker job's disposable,
-# local database (worker-native.yml env). Never a real secret.
+# Written by pilot/orchestrator/examiner_env.sh. Never a real secret.
 export DB_URL=$DB_URL_LOCAL
 export DB_USERNAME=pilot
 export DB_PASSWORD=pilot
+export JAVA_HOME=$J21
 EOF
-log "DB_* for publish_exam.py: . $ENV_FILE ; run it with --python $BIN_DIR/lf-python"
+log "DB_* and JAVA_HOME for publish_exam.py: . $ENV_FILE ; run it with --python $BIN_DIR/lf-python"
 
 smoke
