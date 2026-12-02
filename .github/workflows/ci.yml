@@ -759,8 +759,15 @@ jobs:
           bash pilot/orchestrator/examiner_env.sh
           bash pilot/orchestrator/examiner_env.sh --check
           echo "examiner_env.sh: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
+      # CHG-0756 SMOKE (owner, 02/12/2026): for a few days the canary step
+      # reports but does not block. A failing step keeps the job green (the
+      # Train blocks on ANY failing check, sandbox_train EXTRA_CHECK_FAILED), and
+      # the next step turns the failure into a visible warning. To make the
+      # canary blocking, delete `continue-on-error` below (one-line PR).
       - name: Canary exams through publish_exam (must end in EXAM_READY_TO_PUBLISH)
+        id: canary
         if: steps.scope.outputs.run == 'true'
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -769,6 +776,17 @@ jobs:
           lf-python -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary.py --python /usr/local/bin/lf-python | tee /tmp/canary.jsonl
           echo "canaries: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' /tmp/canary.jsonl >> "$GITHUB_STEP_SUMMARY"
+      - name: Canary smoke verdict (warning only while in smoke)
+        if: steps.scope.outputs.run == 'true' && always()
+        shell: bash
+        env:
+          CANARY_OUTCOME: ${{ steps.canary.outcome }}
+        run: |
+          set -euo pipefail
+          echo "canary smoke: $CANARY_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CANARY_OUTCOME" != "success" ]; then
+            echo "::warning title=examiner canary (smoke)::CANARY_SMOKE_FAILED:$CANARY_OUTCOME (no bloquea mientras el canario esté en smoke; ver el resumen del job)"
+          fi
 
   worker-pilot-offline:
     name: Worker pilot (offline budget, policy, vendor integrity)

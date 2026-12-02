@@ -650,3 +650,18 @@ def test_canary_ci_scope_covers_the_examiner_and_worker_path():
     assert "services" not in job                     # the database comes from examiner_env.sh
     for forbidden in ("ln -sfn", "settings.xml", "playwright install", "pg_isready"):
         assert forbidden not in runs                 # no worker-native.yml step is repeated
+
+
+def test_canary_ci_job_is_smoke_until_the_owner_makes_it_blocking():
+    """CHG-0756 (smoke): while in smoke, the canary step cannot fail the job (the Train
+    blocks on any failing check) and its failure becomes a visible warning."""
+    import yaml
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+    steps = jobs["examiner-canary"]["steps"]
+    canary = next(s for s in steps if s.get("id") == "canary")
+    assert canary["continue-on-error"] is True
+    assert "continue-on-error" not in jobs["examiner-canary"]
+    verdict = steps[steps.index(canary) + 1]
+    assert "always()" in verdict["if"]
+    assert verdict["env"]["CANARY_OUTCOME"] == "${{ steps.canary.outcome }}"
+    assert "::warning" in verdict["run"] and "CANARY_SMOKE_FAILED" in verdict["run"]
