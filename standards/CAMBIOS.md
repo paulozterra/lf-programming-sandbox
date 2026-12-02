@@ -361,4 +361,4 @@
 | CHG-0770 | EDITORIAL | CP3.5: integración verificada nativa req1005frontend22 (run 46941024183) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1050 |
 | CHG-0772 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1053 |
 | CHG-0774 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1055 |
-| CHG-0776 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0776 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1057 |
