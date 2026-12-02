@@ -1,0 +1,5 @@
+{
+  "CANARY_ENV_BROWSER": "env:Worker browser gate (backend, next dev, Chromium)",
+  "CANARY_ENV_NODE": "env:node and npm on the Worker fixed PATH",
+  "CANARY_HOME_TEXT": "contract:frontend/src/app/page.tsx"
+}

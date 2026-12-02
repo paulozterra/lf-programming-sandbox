@@ -323,6 +323,18 @@ def _reset_case_database() -> None:
         raise ExamBlocked("EXAM_DB_RESET_FAILED") from None
 
 
+def _outcome(result) -> str:
+    """CHG-0755 (A3): the executor's own verdict of one exam run, safe for the
+    public exam-request: only the vendor ``reason`` (a fixed enum such as
+    EXIT_NONZERO, TIMEOUT, OUTPUT_LIMIT_EXCEEDED, START_FAILED) and the exit
+    code. Never stdout, stderr, cases or the private ``signal`` map."""
+    reason = str(getattr(result, "reason", "") or "UNKNOWN")
+    if re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", reason) is None:
+        reason = "UNKNOWN"
+    code = getattr(result, "returncode", None)
+    return reason + ":" + (str(code) if type(code) is int else "none")
+
+
 def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
                 python: str, signal: dict) -> dict:
     """Reference: PASS. Each mutant: FAIL + EXIT_NONZERO + a reserved code
@@ -341,11 +353,12 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
             _reset_case_database()
             results[label], seconds[label] = run_oracle_v2(raw, case, python)
     if results["reference"].status != "PASS":
-        raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS")
+        raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS:" + _outcome(results["reference"]))
     weak = sorted(k for k, result in results.items()
                   if k != "reference" and not functional_failure(result, signal))
     if weak:
-        raise ExamBlocked("EXAM_MUTANTS_NOT_FUNCTIONAL:" + ",".join(weak))
+        raise ExamBlocked("EXAM_MUTANTS_NOT_FUNCTIONAL:" + ",".join(
+            k + "=" + _outcome(results[k]) for k in weak))
     # M3: the forced timeout must really happen (TIMEOUT reported by the
     # vendor executor), then nothing may survive. Shorter deadlines are tried
     # for a fast exam; never triggering it blocks publication.
@@ -446,6 +459,70 @@ def standards_commands(folder: Path, task: str, commands: list) -> list:
     from pilot.worker_v08.register_task_context import format_command
     extra = format_command()
     return [extra] if extra is not None and extra not in commands else []
+
+
+# CHG-0755 (A2): what the Worker's own job prepares on the vendor's fixed PATH
+# (worker-native.yml: T13 lf-python, EX6 java/mvn, Node/npm/psql) and what
+# pilot/orchestrator/examiner_env.sh reproduces in the examiner's session.
+WORKER_RUNTIME_MODULES = ("yaml", "jsonschema", "openapi_spec_validator", "playwright.sync_api")
+AREA_TOOLS = {"BACKEND": ("java", "mvn"), "FRONTEND": ("node", "npm")}
+
+
+def environment_doctor(root: Path, request: str, task: str, python: str) -> None:
+    """CHG-0755 (A2): before any case, check with the vendor's fixed PATH that
+    the environment can run what the Worker will run: argv[0] of every visible
+    command, after substituting lf-python by the interpreter the publisher
+    really uses for it (``python``, which must have the Worker's pinned
+    runtime; the oracle keeps its existing fallback to that interpreter when
+    no lf-python wrapper is on the fixed PATH), the area's toolchain, git
+    (CHG-0750) and the disposable database. Anything missing blocks with
+    EXAM_ENV_NOT_READY:<what>, an environment fault, never a verdict on the
+    reference or the mutants."""
+    folder = storage_path("requests_root", root=root) / request
+    try:
+        bound_task = public_task(root, request, task)
+        spec = json.loads((folder / "templates" / f"{bound_task}.task.json").read_text("utf-8"))["task_spec"]
+        commands = spec["acceptance_commands"]
+        commands = commands + standards_commands(folder, bound_task, commands)
+        names = [str(cmd["argv"][0]) for cmd in commands]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED") from None
+    wanted = [name for name in names if name != EXEC_PREFIX[0]]   # lf-python -> python, below
+    wanted += [*AREA_TOOLS.get(lot_area(folder, bound_task), ()), "git"]
+    missing = [name for name in dict.fromkeys(wanted)
+               if "/" not in name and shutil.which(name, path=VENDOR_PATH) is None]
+    probe = "import " + ", ".join(WORKER_RUNTIME_MODULES)
+    try:
+        runtime_ok = subprocess.run([python, "-c", probe], env={"PATH": VENDOR_PATH, "LANG": "C.UTF-8"},
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        runtime_ok = False
+    if not runtime_ok:
+        missing.append("python-runtime")
+    if not _database_ready():
+        missing.append("database")
+    if missing:
+        raise ExamBlocked("EXAM_ENV_NOT_READY:" + ",".join(missing))
+
+
+def _database_ready() -> bool:
+    """The Worker job always has its disposable PostgreSQL (DB_* + libpq)."""
+    from pilot.worker_v08 import worker_db_env
+    try:
+        approved = worker_db_env._approved_environment()
+    except ValueError:
+        return False
+    psql = shutil.which("psql", path=VENDOR_PATH)
+    if approved is None or psql is None:
+        return False
+    env = {"PATH": VENDOR_PATH, "LANG": "C", **approved[1], "PGCONNECT_TIMEOUT": "10"}
+    try:
+        result = subprocess.run([psql, "-X", "-w", "-Atqc", "SELECT 1"], env=env,
+                                stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == b"1"
 
 
 def visible_preflight(root: Path, request: str, task: str, worktree: Path,
@@ -705,6 +782,66 @@ def encrypt_roundtrip(raw: bytes, recipient: Path, identity: Path | None, out: P
         raise ExamBlocked("EXAM_ENCRYPTION_ROUNDTRIP_MISMATCH")
 
 
+def rehearse(root: Path, a, v2: bool):
+    """Everything publish_exam checks and runs before publishing, in this
+    order: oracle (lint, wrap, vendor loader), trace and signal, overlay
+    scope, environment doctor, visible preflight, then the exam with
+    reference, mutants and the timeout probe, and the time budget.
+    CHG-0755: one function shared by main() and the examiner canary
+    (exam_canary.py), so the canary exercises exactly this sequence.
+    ``root`` is the data root of the request (ROOT in main()).
+    Returns (raw oracle, results, signal)."""
+    script = a.script.read_text("utf-8")
+    lint_script(script)
+    lint_timeout(a.timeout)
+    oracle_script = script
+    if v2:
+        from pilot.orchestrator.exam_convention_v2 import lint as lint_v2, wrap, ConventionBlocked
+        try:
+            lint_v2(script)
+            oracle_script = wrap(script)
+        except ConventionBlocked as exc:
+            raise ExamBlocked(str(exc)) from None
+    raw = build_oracle(oracle_script, name=a.name, family=a.family,
+                       version=a.version, timeout=a.timeout, max_output=a.max_output)
+    # Load all chunks with the actual vendor oracle validator BEFORE
+    # reference/mutant builds or any worktree copy.
+    worker_load(raw, ROOT)
+    try:
+        trace = json.loads(a.trace.read_text("utf-8"))
+    except (OSError, ValueError):
+        raise ExamBlocked("EXAM_TRACE_UNREADABLE") from None
+    check_trace(script, trace, a.worktree, a.reference, a.request)
+    check_trace_lot(root, a.request, a.task, trace)
+    signal = exam_signal(root, a.request, a.task, script, trace, a.worktree) if v2 else None
+    if v2:
+        # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
+        # (immutable once registered) therefore pins it: another trace is
+        # another oracle, i.e. a new exam version, never a silent reassign.
+        from pilot.orchestrator.exam_convention_v2 import (
+            wrap, signal_digest, oracle_signal_digest)
+        raw = build_oracle(wrap(script, signal_digest(signal)), name=a.name,
+                           family=a.family, version=a.version, timeout=a.timeout,
+                           max_output=a.max_output)
+        worker_load(raw, ROOT)
+        if oracle_signal_digest(raw) != signal_digest(signal):
+            raise ExamBlocked("EXAM_SIGNAL_DIGEST_MISMATCH")
+    mutants = sorted(d for d in a.mutants.iterdir() if d.is_dir())
+    lint_overlay_scope(root, a.request, a.task, a.reference, mutants)
+    environment_doctor(root, a.request, a.task, a.python)   # CHG-0755: before any case
+    # The reference must also pass the lot's VISIBLE commands, exactly as
+    # the T40 rehearsal will run them (req-652: a BACKEND reference without
+    # contract operations passed its own exam but failed T40).
+    visible_seconds = visible_preflight(root, a.request, a.task, a.worktree, a.reference, a.python)
+    if v2:
+        exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal)
+        results = exercised["results"]
+        time_budget(visible_seconds, exercised["reference_seconds"])
+    else:
+        results = exercise(raw, a.worktree, a.reference, mutants, a.python)
+    return raw, results, signal
+
+
 def lifecycle_api(path):
     """Read live authorization via the examiner's authenticated gh session."""
     return json.loads(subprocess.run(["gh", "api", "repos/paulozterra/lf-programming-sandbox/" + path],
@@ -753,53 +890,7 @@ def main() -> int:
         v2 = a.convention == "v2"
         if not v2 and not a.add_reference:
             raise ExamBlocked("EXAM_CONVENTION_V1_ONLY_FOR_LEGACY_REFERENCE")
-        script = a.script.read_text("utf-8")
-        lint_script(script)
-        lint_timeout(a.timeout)
-        oracle_script = script
-        if v2:
-            from pilot.orchestrator.exam_convention_v2 import lint as lint_v2, wrap, ConventionBlocked
-            try:
-                lint_v2(script)
-                oracle_script = wrap(script)
-            except ConventionBlocked as exc:
-                raise ExamBlocked(str(exc)) from None
-        raw = build_oracle(oracle_script, name=a.name, family=a.family,
-                           version=a.version, timeout=a.timeout, max_output=a.max_output)
-        # Load all chunks with the actual vendor oracle validator BEFORE
-        # reference/mutant builds or any worktree copy.
-        worker_load(raw, ROOT)
-        try:
-            trace = json.loads(a.trace.read_text("utf-8"))
-        except (OSError, ValueError):
-            raise ExamBlocked("EXAM_TRACE_UNREADABLE") from None
-        check_trace(script, trace, a.worktree, a.reference, a.request)
-        check_trace_lot(ROOT, a.request, a.task, trace)
-        signal = exam_signal(ROOT, a.request, a.task, script, trace, a.worktree) if v2 else None
-        if v2:
-            # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
-            # (immutable once registered) therefore pins it: another trace is
-            # another oracle, i.e. a new exam version, never a silent reassign.
-            from pilot.orchestrator.exam_convention_v2 import (
-                wrap, signal_digest, oracle_signal_digest)
-            raw = build_oracle(wrap(script, signal_digest(signal)), name=a.name,
-                               family=a.family, version=a.version, timeout=a.timeout,
-                               max_output=a.max_output)
-            worker_load(raw, ROOT)
-            if oracle_signal_digest(raw) != signal_digest(signal):
-                raise ExamBlocked("EXAM_SIGNAL_DIGEST_MISMATCH")
-        mutants = sorted(d for d in a.mutants.iterdir() if d.is_dir())
-        lint_overlay_scope(ROOT, a.request, a.task, a.reference, mutants)
-        # The reference must also pass the lot's VISIBLE commands, exactly as
-        # the T40 rehearsal will run them (req-652: a BACKEND reference without
-        # contract operations passed its own exam but failed T40).
-        visible_seconds = visible_preflight(ROOT, a.request, a.task, a.worktree, a.reference, a.python)
-        if v2:
-            exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal)
-            results = exercised["results"]
-            time_budget(visible_seconds, exercised["reference_seconds"])
-        else:
-            results = exercise(raw, a.worktree, a.reference, mutants, a.python)
+        raw, results, signal = rehearse(ROOT, a, v2)
         package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal)
         cipher = ROOT / "pilot/holdouts" / f"{a.task}.oracle.json.age"
         ref_cipher = ROOT / "pilot/holdouts" / f"{a.task}.reference.json.age"

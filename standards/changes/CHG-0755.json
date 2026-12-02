@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0755",
+  "title": "Examinador: entorno igual al del Worker (examiner_env.sh), doctor previo, motivo en los rechazos y canario de examen por área",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner 01/12/2026 (claude/prompt-constructor-examinador-entorno-y-canario-20261201.md): el examen FRONTEND de V2 (req1005frontend2) quedó en examiner-blocked con EXAM_REFERENCE_DOES_NOT_PASS. Desde S2, publish_exam ejecuta el examen con el ejecutor del vendor (PATH fijo /usr/local/bin:/usr/bin:/bin y HOME vacío), que el job del Worker prepara en worker-native.yml y la sesión del examinador no."
+  },
+  "reason": "Parte A, más el instrumento del canario. (A1) pilot/orchestrator/examiner_env.sh reproduce los pasos de worker-native.yml en la sesión del examinador, en el mismo orden: el runtime de Python fijado con el wrapper lf-python (T13); java, javac y jar de Java 21 y mvn enlazados en /usr/local/bin (EX6); el settings.xml global con el espejo de T57, idéntico byte a byte; node y npm de Node 22, psql y pg_isready (CP1.1); la base desechable pilot/pilot@127.0.0.1:5432/pilot, que se arranca con el clúster local si no hay servicio; y Chromium en /tmp/lf-playwright-browsers. Termina con el mismo smoke test (env -i PATH fijo) y sale con EXAMINER_ENV_NOT_READY:<lo que falta>. Es idempotente (la segunda ejecución tarda unos 4 s y deja el mismo estado) y nunca instala Java, Node ni PostgreSQL. Añadidos propios de la sesión, documentados: neutraliza cualquier sitecustomize o usercustomize ajeno con un .pth dentro del runtime, y el smoke test lo verifica; si npm no llega al registro con las CA que trae Node (pasarela de salida), la configuración builtin de npm usa el bundle del sistema; si la descarga fijada de Chromium está bloqueada, enlaza el headless shell de la imagen con un aviso y comprueba que arranca. Una prueba de deriva compara el script con worker-native.yml (XML de T57, binarios, imports de T13, Chromium, base y PATH fijo). (A2) Doctor en publish_exam antes de cualquier caso, con el PATH fijo del vendor: argv[0] de cada comando visible, con lf-python sustituido por el intérprete --python, que debe tener el runtime del Worker; java/mvn o node/npm según el área; git; y la base. Si falta algo devuelve EXAM_ENV_NOT_READY:<qué> sin ejecutar nada. (A3) Los rechazos llevan solo el reason del ejecutor y el código de salida, nunca su salida: EXAM_REFERENCE_DOES_NOT_PASS:<reason>:<rc> y EXAM_MUTANTS_NOT_FUNCTIONAL:<mutante>=<reason>:<rc>. (A4) EXAMINADOR_AUTOMATICO.md: el script es el primer paso obligatorio, publish_exam se ejecuta con --python /usr/local/bin/lf-python, EXAM_ENV_NOT_READY no cuenta como vuelta y queda prohibido arreglar el entorno a mano. Canario: main() se divide sin cambiar el orden ni las llamadas; todo lo que ejecuta antes de publicar pasa a rehearse(), que comparten main() y pilot/orchestrator/exam_canary.py. El canario ensaya un examen real por área con la convención v2, sin cifrar ni publicar nada: BACKEND compila y arranca el backend real con su base y comprueba /api/time; FRONTEND hace npm ci y pasa el gate de navegador del Worker. Sus comandos visibles salen de generate_chain.acceptance, la referencia es main sin cambios y cada área tiene un mutante. Ensayo en una sesión del tipo del examinador partiendo de cero: examiner_env.sh queda en verde y una segunda ejecución deja el mismo estado. Los comandos visibles reales de req1005backend1 y req1005frontend2 pasan con el ejecutor del vendor y el doctor los da por buenos. Los canarios terminan en EXAM_READY_TO_PUBLISH: BACKEND en 65 s y FRONTEND en 225 s. El canario detecta los cuatro bloqueos de hoy, cada uno con su código: con el preflight por tuberías (CHG-0741), EXAM_REFERENCE_FAILS_VISIBLE:backend-start-openapi; sin reinicio de base (CHG-0742), salida 66 (CANARY_ENV_DB_NOT_CLEAN) en la referencia o en el mutante; sin git (CHG-0750), EXAM_REFERENCE_FAILS_VISIBLE:frontend-typed-client-diff; sin Node en el PATH fijo, EXAM_ENV_NOT_READY:node, y sin doctor, EXAM_REFERENCE_DOES_NOT_PASS:EXIT_NONZERO:65. El job de CI del canario va en un PR aparte.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/examiner_env.sh",
+      "pilot/orchestrator/fixtures/exam_canary/backend/exam.py",
+      "pilot/orchestrator/fixtures/exam_canary/backend/mut/zone-utc/apps/time-service/src/main/java/lf/sandbox/time/TimeController.java",
+      "pilot/orchestrator/fixtures/exam_canary/backend/trace.json",
+      "pilot/orchestrator/fixtures/exam_canary/frontend/exam.py",
+      "pilot/orchestrator/fixtures/exam_canary/frontend/mut/home-text/frontend/src/app/page.tsx",
+      "pilot/orchestrator/fixtures/exam_canary/frontend/trace.json",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_s2_exam_convention.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0755.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
