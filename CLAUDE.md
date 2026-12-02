@@ -29,3 +29,9 @@ Este repo es el entorno de calificación de la Fase 2 (Programación). **No es p
 5. Nada se despliega en la nube. Floci emula AWS en local; ningún endpoint de AWS en el código.
 6. Terminado = probado: el CI de este repo es la verificación; si no corrió, no está listo.
 7. Estándares: catálogo STD-* (PG-00). Mientras se publica aquí, el plan de la Fase 2 es la referencia.
+8. **Regla dura del owner (01/12/2026): lo que funciona no se quita.** Un cambio que sustituya o retire un mecanismo
+   en uso (ejecutor, entorno, espacio de trabajo, criterio de aceptación, workflow) debe: (1) listar qué hacía el anterior y
+   de qué dependía; (2) conservar cada capacidad o declararla retirada con aprobación explícita del owner; (3) ensayarse de
+   punta a punta con un caso real de cada área afectada, en el entorno real, antes de integrarse o usarse en un ejercicio.
+   Pruebas sintéticas y CI verde no bastan. Ante la duda, lo nuevo va al lado de lo anterior hasta pasar ese ensayo.
+   EKB: `LF-ROUTE-REGRESION-CAPACIDAD-EN-USO`.
