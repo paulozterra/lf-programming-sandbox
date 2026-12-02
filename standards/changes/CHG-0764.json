@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0764",
+  "title": "Recuperación gobernada de req-1005 SOL-001: sucesora req1005frontend22 con un intento adicional",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 02/12/2026 02:05 Lima (\"procede\"; claude/prompt-constructor-V2-frontend-contradiccion-y-recuperacion-20261202.md, PR 2) y orden del owner del 02/12 10:16 Lima de subirla tras integrar #1039 (CHG-0761)."
+  },
+  "reason": "Se añade a pilot/orchestrator/lot_recovery.json (append-only) la entrada de req-1005, lote SOL-001: original_task req1005frontend2; successor_task req1005frontend22, según la convención que fija lot_recovery.parse (original + sufijo, como req652backend2 → req652backend22); original_run_ids [46825545450, 46826479702, 46827858961], que son las tres corridas del Worker de la tarea original, todas failure; forgiven_run_ids []; max_additional_attempts 1, valor que fija el código; blocked_pr 1038; blocked_pr_head 81408eeb54b64ddf21d78dc579da824650a3409a. En Actions hay exactamente esas tres corridas de la tarea y ningún perdón T32 o T37 acreditado, y el Worker (verify_original) exige que forgiven_run_ids coincida exactamente con los perdones acreditados; por eso la lista es vacía. La sucesora es la tarea que nombran como pending_lot los tres casos visibles corregidos en CHG-0761, así que la suite visible los exige para ella y, una vez integrado el lote, también en main. Una prueba nueva de test_lot_recovery.py fija esta correspondencia y la entrada completa. Ensayo de solo lectura con el estado real de req-1005: request_state OPEN; lot_recovery.load (append-only sobre el historial) y for_request correctos; completed_lots = SOL-002 (req1005backend1); los fallos originales en Actions coinciden con original_run_ids; schedule_recovery = True; progress = CHAIN_READY con ready_lot_ids [SOL-001]; public_task(req1005frontend22) = req1005frontend2; las precondiciones de retire_recovery_block sobre #1038 se cumplen (autor github-actions[bot], base main, head 81408eeb…, rama lf/chain-blocked/req-1005-…, título con CP36_MAX_VERIFIED_ATTEMPTS_EXCEEDED). test_lot_recovery.py y test_chain_lots.py: 38 passed. No se cierra ni se toca #1038 a mano: lo cierra CP3.6 al procesar la recuperación, conservando su rama.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/lot_recovery.json",
+      "pilot/orchestrator/test_lot_recovery.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0764.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
