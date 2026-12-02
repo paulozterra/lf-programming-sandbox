@@ -1,0 +1,35 @@
+{
+  "affected": {
+    "paths": [
+      "pilot/runs/req-1005/state.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0760.json"
+    ],
+    "rule_ids": [],
+    "term_ids": []
+  },
+  "approved_by": "paulozterra",
+  "artifacts": [],
+  "change_class": "ADDITIVE",
+  "change_id": "CHG-0760",
+  "evidence": {
+    "pr_url": ""
+  },
+  "existing_code_impact": {
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING",
+    "mode": "NEW_OR_MODIFIED_ONLY"
+  },
+  "reason": "CP36_MAX_VERIFIED_ATTEMPTS_EXCEEDED after exhaustion of the effective Actions-proven attempt budget; state update requires owner-reviewed Train merge.",
+  "requested_by": "agent:gpt",
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "security_pin_invalidation": {
+    "affected_artifacts": [],
+    "invalidates": false
+  },
+  "title": "CP3.6: encadenamiento gobernado req-1005",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Paulo 2026-11-11 CP3.6 encadenamiento automático"
+  }
+}
