@@ -232,3 +232,357 @@ def test_diagnosis_bounded_tail_and_preserves_write_offset(tmp_path, capsys):
         assert proc._lf_log.tell() == pos
     finally:
         gate._stop(proc)
+
+
+# --- CHG-0761: run every case and report expected vs observed ---------------
+class _TimeoutError(Exception):
+    pass
+
+
+class _FakeElement:
+    def __init__(self, page, spec):
+        self.page, self.spec = page, spec
+
+    def wait_for(self, state, timeout):
+        if self.spec is None or (state == "visible" and not self.spec.get("visible", True)):
+            raise _TimeoutError("timeout")
+
+    def inner_text(self, timeout):
+        return self.spec.get("text", "")
+
+    def evaluate(self, js, arg):
+        if js == gate.MUTATION_JS:
+            self.page.mutated = self.spec.get("mutable", True)
+            return self.spec.get("mutable_ok", True)
+        if self.page.mutated:
+            return "mutated"
+        return self.spec.get("css", {}).get(arg, "")
+
+    def bounding_box(self):
+        if self.page.mutated:
+            return {"width": 9999, "height": 9999}
+        return self.spec.get("box")
+
+
+class _FakeLocator:
+    def __init__(self, page, selector):
+        self.page, self.selector = page, selector
+
+    def count(self):
+        return self.page.dom.get(self.selector, {}).get("count", 1 if self.selector in self.page.dom else 0)
+
+    @property
+    def first(self):
+        return _FakeElement(self.page, self.page.dom.get(self.selector))
+
+
+class _FakePage:
+    def __init__(self, dom):
+        self.dom, self.visits, self.mutated = dom, [], False
+
+    def set_viewport_size(self, size):
+        pass
+
+    def goto(self, url, **kw):
+        self.visits.append(url)
+        self.mutated = False
+        return type("Response", (), {"status": self.dom.get("__status__", 200)})()
+
+    def locator(self, selector):
+        return _FakeLocator(self, selector)
+
+    def title(self):
+        return "LF"
+
+
+SUITE = [
+    {"id": "c-width", "path": "/sbx-b2b-login", "selector": ".form", "css": {"max-width": "560px"},
+     "viewport": {"width": 1440, "height": 900}},
+    {"id": "c-missing", "path": "/sbx-b2b-login", "selector": "#absent", "count": 1},
+    {"id": "c-ok", "path": "/sbx-b2b-login", "selector": "h1", "text": "Iniciar sesión"},
+    {"id": "c-field", "path": "/sbx-b2b-login", "selector": "#sbx-email", "box": {"width": 560, "tolerance_px": 2}},
+]
+DOM = {".form": {"css": {"max-width": "512px"}}, "h1": {"text": "Iniciar sesión"},
+       "#sbx-email": {"box": {"width": 512.0, "height": 64.0}}}
+
+
+def test_suite_runs_every_case_and_names_expected_and_observed():
+    page = _FakePage(DOM)
+    failures, pending = gate.run_suite(page, SUITE, 1000, mutate=False)
+    assert pending == 0 and len(page.visits) == 4                 # it did not stop at the first
+    assert [(f["id"], f["property"], f["expected"], f["observed"]) for f in failures] == [
+        ("c-width", "css:max-width", "560px", "512px"),
+        ("c-missing", "count", "1", "0"),
+        ("c-field", "box:width", "560 ± 2", "512.0")]
+    assert failures[0]["viewport"] == "1440x900" and failures[1]["viewport"] == "default"
+    assert {f["code"] for f in failures} == {"BROWSER_ASSERTION_FAILED:c-width",
+                                            "BROWSER_ASSERTION_FAILED:c-missing",
+                                            "BROWSER_ASSERTION_FAILED:c-field"}
+
+
+def test_suite_exit_code_and_first_failure_code_are_kept(monkeypatch, capsys):
+    """main() still prints the first failing case's code last and returns 1."""
+    def fake_verify(root, **kw):
+        failures, pending = gate.run_suite(_FakePage(DOM), kw["cases"], 1000, kw["mutate"])
+        gate.report(failures, pending, len(kw["cases"]))
+        raise gate.BrowserBlocked(failures[0]["code"])
+    monkeypatch.setattr(gate, "verify", fake_verify)
+    monkeypatch.setattr(gate, "load_suite", lambda root, suite: SUITE)
+    monkeypatch.setattr("sys.argv", ["gate", "--suite", "frontend/visible-tests", "--mutation-check"])
+    assert gate.main() == 1
+    err = capsys.readouterr().err.strip().splitlines()
+    assert err[0] == "BROWSER_SUITE_FAILED: 3 de 4 casos fallan"
+    assert err[-1] == "BROWSER_ASSERTION_FAILED:c-width"
+    lines = [json.loads(line.split(" ", 1)[1]) for line in err if line.startswith("BROWSER_CASE_FAILED ")]
+    assert lines[0] == {"id": "c-width", "path": "/sbx-b2b-login", "viewport": "1440x900",
+                        "selector": ".form", "property": "css:max-width",
+                        "expected": "560px", "observed": "512px"}
+
+
+def test_mutation_check_still_rejects_a_non_discriminating_case():
+    case = {"id": "c-weak", "selector": ".form", "css": {"max-width": "560px"}}
+    page = _FakePage({".form": {"css": {"max-width": "560px"}, "mutable": False}})
+    failures, _ = gate.run_suite(page, [case], 1000, mutate=True)
+    assert [(f["id"], f["property"], f["code"]) for f in failures] == [
+        ("c-weak", "mutation-check", "BROWSER_CASE_NOT_DISCRIMINATING:c-weak")]
+    page = _FakePage({".form": {"css": {"max-width": "560px"}}})
+    assert gate.run_suite(page, [case], 1000, mutate=True) == ([], 0)    # discriminating: passes
+    # a failing case is never mutated (as before: mutation only after it passes)
+    page = _FakePage({".form": {"css": {"max-width": "512px"}, "mutable": False}})
+    failures, _ = gate.run_suite(page, [case], 1000, mutate=True)
+    assert [f["property"] for f in failures] == ["css:max-width"]
+
+
+def test_report_fits_the_worker_excerpt_and_is_not_redacted(capsys):
+    from programming_agent_runner.worker_secrets import secret_text_reason
+    suite = json.loads((Path(__file__).resolve().parents[2]
+                        / "frontend/visible-tests/sol-k91c33077cc68.json").read_text())["cases"]
+    failures = [{"id": c["id"], "path": c.get("path", "/"), "selector": gate._short(c["selector"], 160),
+                 "viewport": "1440x900", "property": "css:max-width",
+                 "expected": "560px", "observed": "512px",
+                 "code": "BROWSER_ASSERTION_FAILED:" + c["id"]} for c in suite * 3]
+    gate.report(failures, 2, len(suite))
+    err = capsys.readouterr().err
+    assert len(err) <= gate.REPORT_MAX_CHARS + 200 < 4000          # Worker keeps the last 4000 chars
+    assert err.splitlines()[0] == f"BROWSER_SUITE_FAILED: {len(suite)} de {len(suite)} casos fallan; 2 sin ejecutar por tiempo"
+    assert err.splitlines()[-1].startswith("BROWSER_CASE_FAILED_MORE: ")
+    assert secret_text_reason(err) is None                          # never "[REDACTED_PROBABLE_SECRET]"
+
+
+def test_suite_budget_reports_pending_cases(monkeypatch):
+    monkeypatch.setattr(gate, "SUITE_BUDGET_SECONDS", -1)
+    failures, pending = gate.run_suite(_FakePage(DOM), SUITE, 1000, mutate=False)
+    assert (failures, pending) == ([], len(SUITE))
+
+
+def test_derived_from_is_a_bounded_string_note(tmp_path):
+    rel = "suite"
+    (tmp_path / rel).mkdir()
+    ok = {"id": "c", "selector": "main", "count": 1, "derived_from": "pantalla.json token x"}
+    (tmp_path / rel / "a.json").write_text(json.dumps({"cases": [ok]}))
+    assert gate.load_suite(tmp_path, rel)[0]["derived_from"] == "pantalla.json token x"
+    for bad in (7, "", "x" * 513):
+        (tmp_path / rel / "a.json").write_text(json.dumps({"cases": [dict(ok, derived_from=bad)]}))
+        with pytest.raises(gate.BrowserBlocked, match="BROWSER_CASE_INVALID"):
+            gate.load_suite(tmp_path, rel)
+
+
+def test_req1005_corrections_follow_the_contract_and_keep_every_other_case():
+    """CHG-0761: only the cases that contradicted pantalla.json changed. Undoing
+    exactly those three corrections gives back, byte for byte, the req-652
+    characterization (sha256 pinned in the registry and in the old plan)."""
+    import hashlib
+    root = Path(__file__).resolve().parents[2]
+    rel = "frontend/visible-tests/sol-k91c33077cc68.json"
+    data = json.loads((root / rel).read_text())
+    tokens = {t["token"]: t for t in json.loads((root / ".lf/worker-context/req1005frontend2/pantalla.json")
+                                                .read_text())["sections"]["visual"]["layout_tokens"]}
+    width = tokens["sbx_auth_form_max_width"]["px"]
+    assert tokens["sbx_auth_form_width_tablet_ratio"]["max_token"] == "sbx_auth_form_max_width"
+    changed = {"req652-characterization-desktop": ("css", {"max-width": f"{width}px"}, {"max-width": "512px"}),
+               "req652-characterization-desktop-field-width": (
+                   "box", {"width": width, "tolerance_px": 2}, {"width": 512, "tolerance_px": 2}),
+               "req652-characterization-tablet": ("css", {"max-width": f"{width}px"}, {"max-width": "512px"})}
+    for case in data["cases"]:
+        if case["id"] in changed:
+            key, now, before = changed.pop(case["id"])
+            assert case[key] == now and "pantalla.json req1005frontend2" in case["derived_from"]
+            assert case["pending_lot"] == "req1005frontend22"
+            case[key] = before
+            del case["derived_from"], case["pending_lot"]
+        else:
+            assert "derived_from" not in case and "pending_lot" not in case
+    assert changed == {}
+    original = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    assert hashlib.sha256(original).hexdigest() == \
+        "5d05244c4883a90008db3d3565f1516949581b85cab0ffc4a970cd7f0de5e077"
+
+
+def test_req1005_plan_pins_the_current_characterization_suite():
+    """CP3.6 regenerates the pending lot only if the pin matches the suite."""
+    import hashlib
+    root = Path(__file__).resolve().parents[2]
+    rel = "frontend/visible-tests/sol-k91c33077cc68.json"
+    lots = json.loads((root / "pilot/runs/req-1005/lots.json").read_text())
+    refs = [lot["characterization_ref"] for lot in lots["lots"] if "characterization_ref" in lot]
+    assert [r["suite_path"] for r in refs] == [rel]
+    assert refs[0]["suite_sha256"] == hashlib.sha256((root / rel).read_bytes()).hexdigest()
+
+
+def test_a_page_that_does_not_render_says_its_http_status():
+    """A page that fails to render must not look like a missing element."""
+    page = _FakePage({"__status__": 503})
+    failures, _ = gate.run_suite(page, SUITE[:2], 1000, mutate=False)
+    assert [(f["property"], f["observed"]) for f in failures] == [
+        ("visible", "no visible en 1000 ms (HTTP 503)"), ("count", "0 (HTTP 503)")]
+
+
+# --- CHG-0761 (2): cases pending for a lot -----------------------------------
+def _ctx(monkeypatch, *, task=None, job=None):
+    for key in ("LF_WORKER_TASK", "GITHUB_ACTIONS", "GITHUB_JOB"):
+        monkeypatch.delenv(key, raising=False)
+    if task is not None:
+        monkeypatch.setenv("LF_WORKER_TASK", task)
+    if job is not None:
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        monkeypatch.setenv("GITHUB_JOB", job)
+    return gate.suite_context()
+
+
+def _root(tmp_path, *, successor="req7frontend12", registry=(), recovery=True):
+    (tmp_path / "pilot/orchestrator").mkdir(parents=True)
+    (tmp_path / "pilot/registry").mkdir(parents=True)
+    (tmp_path / "pilot/runs/req-7").mkdir(parents=True)
+    if recovery:
+        (tmp_path / gate.RECOVERY_POLICY).write_text(json.dumps({"schema_version": "LF_LOT_RECOVERY_V1",
+            "recoveries": [{"request_id": "req-7", "lot_id": "SOL-001", "original_task": "req7frontend1",
+                            "successor_task": successor}]}))
+    (tmp_path / "pilot/runs/req-7/chain_plan.json").write_text(json.dumps({"request_id": "req-7",
+        "bindings": [{"lot_id": "SOL-001", "task_name": "req7frontend1"}]}))
+    (tmp_path / gate.REGISTRY).write_text(json.dumps({"entries": [
+        {"request": r, "lot": l} for r, l in registry]}))
+    return tmp_path
+
+
+PENDING = {"id": "c560", "selector": ".form", "css": {"max-width": "560px"}, "pending_lot": "req7frontend12"}
+
+
+def test_suite_context_comes_only_from_trusted_sources(monkeypatch):
+    assert _ctx(monkeypatch, task="req7frontend12") == ("task", "req7frontend12")
+    assert _ctx(monkeypatch, job="t5-browser-visible") == ("main", None)
+    assert _ctx(monkeypatch) == ("unknown", None)                       # identity absent
+    assert _ctx(monkeypatch, task="") == ("unknown", None)              # present but empty
+    assert _ctx(monkeypatch, task="a,b") == ("unknown", None)           # ambiguous
+    assert _ctx(monkeypatch, task="REQ") == ("unknown", None)
+    assert _ctx(monkeypatch, job="other-job") == ("unknown", None)
+    # a task identity always wins over the job (the Worker strips GITHUB_*)
+    assert _ctx(monkeypatch, task="req7frontend1", job="t5-browser-visible") == ("task", "req7frontend1")
+
+
+def test_pending_case_is_required_for_its_task_and_postponed_elsewhere(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    assert gate.pending_reason(PENDING, ("task", "req7frontend12"), root) is None
+    assert gate.pending_reason(PENDING, ("task", "req7frontend1"), root) == "OTRA_TAREA:req7frontend1"
+    assert gate.pending_reason(PENDING, ("main", None), root) == "MAIN_ANTES_DEL_LOTE"
+    assert gate.pending_reason(PENDING, ("unknown", None), root) is None          # fail closed
+    assert gate.pending_reason({k: v for k, v in PENDING.items() if k != "pending_lot"},
+                               ("main", None), root) is None
+
+
+def test_pending_case_is_required_once_its_lot_is_integrated(tmp_path):
+    root = _root(tmp_path, registry=[("req-7", "SOL-001")])
+    assert gate.pending_reason(PENDING, ("main", None), root) is None
+    assert gate.pending_reason(PENDING, ("task", "req9backend1"), root) is None
+
+
+@pytest.mark.parametrize("mark", [7, "", "REQ7", "req7 frontend12", ["req7frontend12"]])
+def test_malformed_pending_mark_is_required(tmp_path, mark):
+    assert gate.pending_reason(dict(PENDING, pending_lot=mark), ("main", None), _root(tmp_path)) is None
+
+
+def test_unverifiable_or_ambiguous_lot_is_required(tmp_path):
+    root = _root(tmp_path)
+    (root / gate.REGISTRY).write_text("{not json")
+    assert gate.pending_reason(PENDING, ("main", None), root) is None              # unreadable registry
+    (root / gate.REGISTRY).unlink()
+    assert gate.pending_reason(PENDING, ("main", None), root) is None              # registry missing
+    root2 = _root(tmp_path / "two", successor="req7frontend12")
+    (root2 / "pilot/runs/req-8").mkdir()
+    (root2 / "pilot/runs/req-8/chain_plan.json").write_text(json.dumps({"request_id": "req-8",
+        "bindings": [{"lot_id": "SOL-009", "task_name": "req7frontend12"}]}))
+    assert gate.pending_reason(PENDING, ("main", None), root2) is None             # two lots claim it
+
+
+def test_unknown_task_without_any_binding_is_not_integrated(tmp_path):
+    """Before the recovery is enrolled, no trusted file binds the successor:
+    its lot cannot be integrated, so main postpones (and reports) the case."""
+    root = _root(tmp_path, recovery=False)
+    assert gate.pending_reason(PENDING, ("main", None), root) == "MAIN_ANTES_DEL_LOTE"
+
+
+def test_main_reports_postponed_cases_and_never_runs_or_mutates_them(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path)
+    ran = {}
+    def fake_verify(root_, **kw):
+        ran.update(ids=[c["id"] for c in kw["cases"]], mutate=kw["mutate"], pending=kw["pending_lot"])
+    monkeypatch.setattr(gate, "verify", fake_verify)
+    monkeypatch.setattr(gate, "load_suite", lambda r, s: [PENDING, SUITE[2]])
+    _ctx(monkeypatch, job="t5-browser-visible")
+    monkeypatch.setattr("sys.argv", ["gate", "--root", str(root), "--suite", "x", "--mutation-check"])
+    assert gate.main() == 0
+    assert ran == {"ids": ["c-ok"], "mutate": True, "pending": 1}
+    out = capsys.readouterr().out.splitlines()
+    assert json.loads(out[0].split(" ", 1)[1]) == {"id": "c560", "pending_lot": "req7frontend12",
+                                                    "motivo": "MAIN_ANTES_DEL_LOTE"}
+    assert out[-2:] == ["BROWSER_SUITE: 1 PASS, 1 PENDING_LOT", "BROWSER_SUITE_PASS:1"]
+    # its own task: required and mutated like any other case
+    _ctx(monkeypatch, task="req7frontend12")
+    assert gate.main() == 0 and ran["ids"] == ["c560", "c-ok"] and ran["pending"] == 0
+
+
+def test_failure_report_counts_postponed_cases(capsys):
+    gate.report([{"id": "x", "path": "/", "viewport": "default", "selector": "a", "property": "count",
+                  "expected": "1", "observed": "0", "code": "BROWSER_ASSERTION_FAILED:x"}], 0, 19, 3)
+    assert capsys.readouterr().err.splitlines()[0] == "BROWSER_SUITE_FAILED: 1 de 19 casos fallan; 3 PENDING_LOT"
+
+
+def test_t5_is_the_only_main_suite_context():
+    import yaml
+    jobs = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text())["jobs"]
+    runs = "\n".join(str(step.get("run", "")) for step in jobs[gate.MAIN_SUITE_JOB]["steps"])
+    assert "playwright_gate.py --suite frontend/visible-tests --mutation-check" in runs
+    others = [name for name, job in jobs.items() if name != gate.MAIN_SUITE_JOB and "--suite frontend/visible-tests"
+              in "\n".join(str(step.get("run", "")) for step in job.get("steps", []))]
+    assert others == []
+
+
+def test_worker_bridge_carries_the_registered_task(monkeypatch, tmp_path):
+    from programming_agent_runner import worker_commands
+    from pilot.worker_v08 import worker_db_env
+    for key in worker_db_env.DB_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr("pilot.worker_v08.fixture_credentials.fixture_environment", lambda: {})
+    assert worker_db_env.native_task_name("LF-WORKER-NATIVE-REQ1005FRONTEND22") == "req1005frontend22"
+    assert worker_db_env.native_task_name("OTHER-REQ1") is None
+    with worker_db_env.worker_database_environment("req1005frontend22"):
+        assert worker_commands._command_environment(tmp_path)["LF_WORKER_TASK"] == "req1005frontend22"
+    for bad in (None, "", "Bad Task"):
+        with worker_db_env.worker_database_environment(bad):
+            assert "LF_WORKER_TASK" not in worker_commands._command_environment(tmp_path)
+
+
+def test_publish_preflight_sets_the_published_task_not_the_sessions(monkeypatch, tmp_path):
+    import subprocess as sp
+    from pilot.orchestrator import publish_exam as pe
+    seen = {}
+    class P:
+        pid = 1
+        def __init__(self, argv, env, **kw): seen.update(env)
+        def wait(self, timeout): return 0
+    monkeypatch.setattr(sp, "Popen", P)
+    monkeypatch.setenv("LF_WORKER_TASK", "stale-session-task")
+    assert pe._visible_command(["true"], tmp_path, 5, task="req1005frontend22") == 0
+    assert seen["LF_WORKER_TASK"] == "req1005frontend22"
+    seen.clear()
+    pe._visible_command(["true"], tmp_path, 5, task=None)
+    assert "LF_WORKER_TASK" not in seen

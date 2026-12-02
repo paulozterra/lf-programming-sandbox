@@ -342,7 +342,7 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     except Exception:
         s2_state = None
     capture = HiddenCapture(worker_oracle_module.run_acceptance_suite)
-    with worker_database_environment(), patch.object(
+    with worker_database_environment(task), patch.object(
             verified_module, "run_worker", side_effect=collect), patch.object(
             worker_oracle_module, "run_acceptance_suite", side_effect=capture):
         outcome = run_verified_worker(source, spec, client, oracle, work_parent=private)
