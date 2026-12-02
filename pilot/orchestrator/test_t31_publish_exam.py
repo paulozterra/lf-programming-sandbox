@@ -628,3 +628,25 @@ def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
         assert "frontend-typed-client-diff" in names   # git-dependent visible command (CHG-0750)
     else:
         assert "backend-start-openapi" in names        # background JVM in the preflight (CHG-0741)
+
+
+def test_canary_ci_scope_covers_the_examiner_and_worker_path():
+    """CHG-0756: the examiner-canary job runs for exactly these PRs."""
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator.exam_canary import in_scope
+    for path in ("pilot/orchestrator/publish_exam.py", "pilot/orchestrator/exam_convention_v2.py",
+                 "pilot/orchestrator/examiner_env.sh", "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+                 "pilot/worker_v08/worker_db_env.py", "vendor/programming-agent/src/x.py",
+                 ".github/workflows/worker-native.yml", "pilot/orchestrator/generate_chain.py",
+                 "pilot/orchestrator/contract_validate.py",
+                 "pilot/orchestrator/fixtures/exam_canary/backend/exam.py"):
+        assert in_scope([path]), path
+    for path in ("standards/CAMBIOS.md", "apps/time-service/pom.xml", "pilot/runs/req-1/lots.json",
+                 "pilot/orchestrator/examiner_queue.py", ".github/workflows/train.yml"):
+        assert not in_scope([path]), path
+    job = __import__("yaml").safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["examiner-canary"]
+    runs = "\n".join(str(step.get("run") or "") for step in job["steps"])
+    assert "bash pilot/orchestrator/examiner_env.sh" in runs and "exam_canary.py --python" in runs
+    assert "services" not in job                     # the database comes from examiner_env.sh
+    for forbidden in ("ln -sfn", "settings.xml", "playwright install", "pg_isready"):
+        assert forbidden not in runs                 # no worker-native.yml step is repeated

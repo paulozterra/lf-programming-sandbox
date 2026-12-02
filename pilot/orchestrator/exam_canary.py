@@ -39,8 +39,6 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from pilot.orchestrator import publish_exam as pe
-
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "pilot/orchestrator/fixtures/exam_canary"
 # Synthetic, never a real request: the request data root is temporary. The
@@ -85,6 +83,7 @@ def write_request(data_root: Path, canary: dict) -> None:
 
 
 def run(name: str, worktree: Path, python: str) -> dict:
+    from pilot.orchestrator import publish_exam as pe
     canary = CANARIES[name]
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="lf-exam-canary-") as tmp:
@@ -107,13 +106,43 @@ def run(name: str, worktree: Path, python: str) -> dict:
             "mutants_killed": len(results) - 1, "seconds": round(time.monotonic() - started)}
 
 
+# CHG-0756: PRs that can change what the examiner or the Worker runs. The CI
+# job examiner-canary runs the canaries only for these (and on dispatch).
+SCOPE = (
+    "pilot/orchestrator/publish_exam.py", "pilot/orchestrator/exam_convention_v2.py",
+    "pilot/orchestrator/examiner_env.sh", "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+    "pilot/orchestrator/exam_canary.py", "pilot/orchestrator/fixtures/exam_canary/*",
+    "pilot/orchestrator/generate_chain.py", "pilot/orchestrator/contract_validate.py",
+    "pilot/worker_v08/*", "vendor/*",
+    ".github/workflows/worker-native.yml", ".github/workflows/ci.yml",
+)
+
+
+def in_scope(paths: list[str]) -> bool:
+    import fnmatch
+    return any(fnmatch.fnmatchcase(path, pattern) for path in paths for pattern in SCOPE)
+
+
+def scope(base: str) -> int:
+    """Print run=true|false (GITHUB_OUTPUT line) for the diff base...HEAD."""
+    import subprocess
+    changed = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"], cwd=ROOT,
+                             check=True, capture_output=True, text=True).stdout.split()
+    print("run=" + ("true" if in_scope(changed) else "false"))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--scope", metavar="BASE_REF",
+                        help="only print run=true|false for the PR diff BASE_REF...HEAD")
     parser.add_argument("--area", type=str.upper, choices=(*CANARIES, "ALL"), default="ALL")
     parser.add_argument("--worktree", type=Path, default=ROOT,
                         help="checkout whose git-tracked files are the base (read only)")
     parser.add_argument("--python", default="/usr/local/bin/lf-python")
     args = parser.parse_args()
+    if args.scope:
+        return scope(args.scope)
     names = list(CANARIES) if args.area == "ALL" else [args.area]
     ok = True
     for name in names:

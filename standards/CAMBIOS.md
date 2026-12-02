@@ -351,3 +351,4 @@
 | CHG-0748 | EDITORIAL | CP3.5: integración verificada nativa req1005backend1 (run 46771909271) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1022 |
 | CHG-0750 | EDITORIAL | publish_exam: el espacio de comandos es un repositorio git desechable con el commit "worker baseline", como en el Worker |  | paulozterra |  |
 | CHG-0755 | EDITORIAL | Examinador: entorno igual al del Worker (examiner_env.sh), doctor previo, motivo en los rechazos y canario de examen por área |  | paulozterra |  |
+| CHG-0756 | ADDITIVE | Job de CI examiner-canary: el canario de examen por área en un runner limpio preparado solo con examiner_env.sh |  | paulozterra |  |
