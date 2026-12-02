@@ -54,9 +54,11 @@ def check_path(path: str) -> str:
 
 
 CASE_KEYS = {"id", "path", "selector", "text", "title", "count", "css", "box",
-             "viewport", "derived_from"}
+             "viewport", "derived_from", "pending_lot"}
 # CHG-0761: "derived_from" is a provenance note (e.g. the contract token a
 # corrected value comes from). Data only: never asserted, never executed.
+# "pending_lot" names the native task whose lot implements the case (see
+# pending_reason): data only, it can postpone a case, never weaken it.
 BOX_KEYS = {"width", "height", "tolerance_px"}
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
@@ -134,6 +136,89 @@ def load_suite(root: Path, suite: str) -> list[dict]:
     if len(cases) > MAX_CASES:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     return cases
+
+
+# --- CHG-0761: cases pending for a lot ---------------------------------------
+# A visible case corrected to the contract of a lot that is not integrated yet
+# (e.g. 560 px for req1005frontend22 while main still measures 512) carries
+# "pending_lot": <task>. It is REQUIRED when (a) this run belongs to that task
+# (LF_WORKER_TASK, set by the trusted Worker bridge from the registered spec,
+# and by publish_exam for the task being published) or (b) that lot is already
+# integrated according to pilot/registry/implemented.json. It is postponed, and
+# always reported, only in a verified other context: another task, or T5 on
+# main (GitHub job t5-browser-visible). Anything malformed, ambiguous or
+# unverifiable requires the case: it is never skipped by default.
+TASK_ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
+MAIN_SUITE_JOB = "t5-browser-visible"
+RECOVERY_POLICY = "pilot/orchestrator/lot_recovery.json"
+REGISTRY = "pilot/registry/implemented.json"
+
+
+def suite_context() -> tuple[str, str | None]:
+    """("task", <task>) | ("main", None) | ("unknown", None)."""
+    raw = os.environ.get("LF_WORKER_TASK")
+    if raw is not None:
+        return ("task", raw) if TASK_ID.fullmatch(raw) else ("unknown", None)
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("GITHUB_JOB") == MAIN_SUITE_JOB:
+        return ("main", None)
+    return ("unknown", None)
+
+
+def _json_file(root: Path, rel: str):
+    path = root / rel
+    if path.is_symlink():
+        raise ValueError("PENDING_LOT_SOURCE_INVALID")
+    return json.loads(path.read_text("utf-8")) if path.is_file() else None
+
+
+def lot_of_task(root: Path, task: str) -> tuple[str, str] | None:
+    """(request, lot) of a native task: a chain-plan binding or an enrolled
+    recovery successor. None if no trusted file names it yet."""
+    from pilot.config.project_config import storage_path
+    found = set()
+    policy = _json_file(root, RECOVERY_POLICY)
+    if policy is not None:
+        for row in policy["recoveries"]:
+            if row["successor_task"] == task:
+                found.add((row["request_id"], row["lot_id"]))
+    runs = storage_path("requests_root", root=root)
+    for plan_path in sorted(runs.glob("*/chain_plan.json")) if runs.is_dir() else []:
+        plan = _json_file(root, plan_path.relative_to(root).as_posix())
+        for binding in plan.get("bindings", []):
+            if binding.get("task_name") == task:
+                found.add((plan["request_id"], binding["lot_id"]))
+    if len(found) > 1:
+        raise ValueError("PENDING_LOT_AMBIGUOUS")
+    return next(iter(found), None)
+
+
+def lot_integrated(root: Path, task: str) -> bool | None:
+    """True/False from the trusted registry; None if it cannot be verified."""
+    try:
+        lot = lot_of_task(Path(root), task)
+        if lot is None:
+            return False      # no trusted file binds the task: nothing integrated
+        registry = _json_file(Path(root), REGISTRY)
+        if registry is None:
+            return None
+        return any((row["request"], row["lot"]) == lot for row in registry["entries"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def pending_reason(case: dict, context: tuple[str, str | None], root: Path) -> str | None:
+    """None: the case is required. Otherwise why it is postponed."""
+    lot = case.get("pending_lot")
+    if lot is None:
+        return None
+    if not isinstance(lot, str) or not TASK_ID.fullmatch(lot):
+        return None                                   # malformed mark: required
+    kind, task = context
+    if kind == "unknown" or (kind == "task" and task == lot):
+        return None
+    if lot_integrated(root, lot) is not False:
+        return None                                   # integrated or unverifiable: required
+    return "OTRA_TAREA:" + task if kind == "task" else "MAIN_ANTES_DEL_LOTE"
 
 
 def assert_case(page, case: dict, timeout_ms: int) -> None:
@@ -296,12 +381,13 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
     return failures, 0
 
 
-def report(failures: list[dict], pending: int, total: int) -> None:
+def report(failures: list[dict], pending: int, total: int, pending_lot: int = 0) -> None:
     """Public visible tests: id, path, selector, viewport, property, expected
     and observed of each failure, compact, within the Worker's excerpt."""
     ids = list(dict.fromkeys(item["id"] for item in failures))
     lines = [f"BROWSER_SUITE_FAILED: {len(ids)} de {total} casos fallan"
-             + (f"; {pending} sin ejecutar por tiempo" if pending else "")]
+             + (f"; {pending} sin ejecutar por tiempo" if pending else "")
+             + (f"; {pending_lot} PENDING_LOT" if pending_lot else "")]
     shown = 0
     for item in failures:
         line = "BROWSER_CASE_FAILED " + json.dumps(
@@ -429,7 +515,7 @@ def verify(root: Path, **kwargs) -> None:
 
 def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
            title: str | None, timeout_ms: int = 15000, cases: list | None = None,
-           mutate: bool = False) -> None:
+           mutate: bool = False, pending_lot: int = 0) -> None:
     path = check_path(path)
     from pilot.config import project_config as _project
     pom = _project.area_component("BACKEND", "maven")["build_file"]
@@ -471,7 +557,7 @@ def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
                     failures, pending = run_suite(page, cases, timeout_ms, mutate)
                     context.close()
                     if failures or pending:
-                        report(failures, pending, len(cases))
+                        report(failures, pending, len(cases), pending_lot)
                         raise BrowserBlocked(failures[0]["code"] if failures
                                              else "BROWSER_SUITE_INCOMPLETE")
                     return
@@ -513,9 +599,23 @@ def main() -> int:
             if not cases:
                 print("BROWSER_SUITE_NO_CASES")
                 return 0
-            verify(args.root, path="/", selector="body", text=None, title=None,
-                   timeout_ms=args.timeout_ms, cases=cases, mutate=args.mutation_check)
-            print("BROWSER_SUITE_PASS:" + str(len(cases)))
+            # CHG-0761: a postponed case is reported, never run, never mutated
+            # (so it never counts as discriminating) and never silent.
+            context = suite_context()
+            postponed = [(case, pending_reason(case, context, args.root)) for case in cases]
+            postponed = [(case, why) for case, why in postponed if why is not None]
+            skipped = {case["id"] for case, _ in postponed}
+            for case, why in postponed:
+                print("BROWSER_CASE_PENDING " + json.dumps(
+                    {"id": case["id"], "pending_lot": case["pending_lot"], "motivo": why},
+                    ensure_ascii=False, separators=(",", ":")))
+            required = [case for case in cases if case["id"] not in skipped]
+            if required:
+                verify(args.root, path="/", selector="body", text=None, title=None,
+                       timeout_ms=args.timeout_ms, cases=required, mutate=args.mutation_check,
+                       pending_lot=len(postponed))
+            print(f"BROWSER_SUITE: {len(required)} PASS, {len(postponed)} PENDING_LOT")
+            print("BROWSER_SUITE_PASS:" + str(len(required)))
             return 0
         if not args.selector:
             raise BrowserBlocked("BROWSER_CASE_INVALID")

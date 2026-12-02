@@ -114,7 +114,8 @@
         "width": 1440,
         "height": 900
       },
-      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_max_width = 560 px (viewport_desktop width); antes 512px (caracterización req-652)"
+      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_max_width = 560 px (viewport_desktop width); antes 512px (caracterización req-652)",
+      "pending_lot": "req1005frontend22"
     },
     {
       "id": "req652-characterization-desktop-field-width",
@@ -128,7 +129,8 @@
         "width": 1440,
         "height": 900
       },
-      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_max_width = 560 px; el campo ocupa el ancho del formulario (relación de la caracterización); antes 512"
+      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_max_width = 560 px; el campo ocupa el ancho del formulario (relación de la caracterización); antes 512",
+      "pending_lot": "req1005frontend22"
     },
     {
       "id": "req652-characterization-tablet",
@@ -141,7 +143,8 @@
         "width": 768,
         "height": 1024
       },
-      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_width_tablet_ratio, tope max_token sbx_auth_form_max_width = 560 px; antes 512px. La proporción 0.6 no se asevera: el contrato no dice de qué ancho"
+      "derived_from": "pantalla.json req1005frontend2: sbx_auth_form_width_tablet_ratio, tope max_token sbx_auth_form_max_width = 560 px; antes 512px. La proporción 0.6 no se asevera: el contrato no dice de qué ancho",
+      "pending_lot": "req1005frontend22"
     },
     {
       "id": "req652-characterization-mobile",

@@ -407,10 +407,11 @@ def test_req1005_corrections_follow_the_contract_and_keep_every_other_case():
         if case["id"] in changed:
             key, now, before = changed.pop(case["id"])
             assert case[key] == now and "pantalla.json req1005frontend2" in case["derived_from"]
+            assert case["pending_lot"] == "req1005frontend22"
             case[key] = before
-            del case["derived_from"]
+            del case["derived_from"], case["pending_lot"]
         else:
-            assert "derived_from" not in case
+            assert "derived_from" not in case and "pending_lot" not in case
     assert changed == {}
     original = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     assert hashlib.sha256(original).hexdigest() == \
@@ -429,9 +430,159 @@ def test_req1005_plan_pins_the_current_characterization_suite():
 
 
 def test_a_page_that_does_not_render_says_its_http_status():
-    """req1005frontend2 (3 attempts): the login page answered 500, every case
-    was 'not visible' and the old feedback only said BROWSER_ASSERTION_FAILED."""
-    page = _FakePage({"__status__": 500})
+    """A page that fails to render must not look like a missing element."""
+    page = _FakePage({"__status__": 503})
     failures, _ = gate.run_suite(page, SUITE[:2], 1000, mutate=False)
     assert [(f["property"], f["observed"]) for f in failures] == [
-        ("visible", "no visible en 1000 ms (HTTP 500)"), ("count", "0 (HTTP 500)")]
+        ("visible", "no visible en 1000 ms (HTTP 503)"), ("count", "0 (HTTP 503)")]
+
+
+# --- CHG-0761 (2): cases pending for a lot -----------------------------------
+def _ctx(monkeypatch, *, task=None, job=None):
+    for key in ("LF_WORKER_TASK", "GITHUB_ACTIONS", "GITHUB_JOB"):
+        monkeypatch.delenv(key, raising=False)
+    if task is not None:
+        monkeypatch.setenv("LF_WORKER_TASK", task)
+    if job is not None:
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        monkeypatch.setenv("GITHUB_JOB", job)
+    return gate.suite_context()
+
+
+def _root(tmp_path, *, successor="req7frontend12", registry=(), recovery=True):
+    (tmp_path / "pilot/orchestrator").mkdir(parents=True)
+    (tmp_path / "pilot/registry").mkdir(parents=True)
+    (tmp_path / "pilot/runs/req-7").mkdir(parents=True)
+    if recovery:
+        (tmp_path / gate.RECOVERY_POLICY).write_text(json.dumps({"schema_version": "LF_LOT_RECOVERY_V1",
+            "recoveries": [{"request_id": "req-7", "lot_id": "SOL-001", "original_task": "req7frontend1",
+                            "successor_task": successor}]}))
+    (tmp_path / "pilot/runs/req-7/chain_plan.json").write_text(json.dumps({"request_id": "req-7",
+        "bindings": [{"lot_id": "SOL-001", "task_name": "req7frontend1"}]}))
+    (tmp_path / gate.REGISTRY).write_text(json.dumps({"entries": [
+        {"request": r, "lot": l} for r, l in registry]}))
+    return tmp_path
+
+
+PENDING = {"id": "c560", "selector": ".form", "css": {"max-width": "560px"}, "pending_lot": "req7frontend12"}
+
+
+def test_suite_context_comes_only_from_trusted_sources(monkeypatch):
+    assert _ctx(monkeypatch, task="req7frontend12") == ("task", "req7frontend12")
+    assert _ctx(monkeypatch, job="t5-browser-visible") == ("main", None)
+    assert _ctx(monkeypatch) == ("unknown", None)                       # identity absent
+    assert _ctx(monkeypatch, task="") == ("unknown", None)              # present but empty
+    assert _ctx(monkeypatch, task="a,b") == ("unknown", None)           # ambiguous
+    assert _ctx(monkeypatch, task="REQ") == ("unknown", None)
+    assert _ctx(monkeypatch, job="other-job") == ("unknown", None)
+    # a task identity always wins over the job (the Worker strips GITHUB_*)
+    assert _ctx(monkeypatch, task="req7frontend1", job="t5-browser-visible") == ("task", "req7frontend1")
+
+
+def test_pending_case_is_required_for_its_task_and_postponed_elsewhere(tmp_path, monkeypatch):
+    root = _root(tmp_path)
+    assert gate.pending_reason(PENDING, ("task", "req7frontend12"), root) is None
+    assert gate.pending_reason(PENDING, ("task", "req7frontend1"), root) == "OTRA_TAREA:req7frontend1"
+    assert gate.pending_reason(PENDING, ("main", None), root) == "MAIN_ANTES_DEL_LOTE"
+    assert gate.pending_reason(PENDING, ("unknown", None), root) is None          # fail closed
+    assert gate.pending_reason({k: v for k, v in PENDING.items() if k != "pending_lot"},
+                               ("main", None), root) is None
+
+
+def test_pending_case_is_required_once_its_lot_is_integrated(tmp_path):
+    root = _root(tmp_path, registry=[("req-7", "SOL-001")])
+    assert gate.pending_reason(PENDING, ("main", None), root) is None
+    assert gate.pending_reason(PENDING, ("task", "req9backend1"), root) is None
+
+
+@pytest.mark.parametrize("mark", [7, "", "REQ7", "req7 frontend12", ["req7frontend12"]])
+def test_malformed_pending_mark_is_required(tmp_path, mark):
+    assert gate.pending_reason(dict(PENDING, pending_lot=mark), ("main", None), _root(tmp_path)) is None
+
+
+def test_unverifiable_or_ambiguous_lot_is_required(tmp_path):
+    root = _root(tmp_path)
+    (root / gate.REGISTRY).write_text("{not json")
+    assert gate.pending_reason(PENDING, ("main", None), root) is None              # unreadable registry
+    (root / gate.REGISTRY).unlink()
+    assert gate.pending_reason(PENDING, ("main", None), root) is None              # registry missing
+    root2 = _root(tmp_path / "two", successor="req7frontend12")
+    (root2 / "pilot/runs/req-8").mkdir()
+    (root2 / "pilot/runs/req-8/chain_plan.json").write_text(json.dumps({"request_id": "req-8",
+        "bindings": [{"lot_id": "SOL-009", "task_name": "req7frontend12"}]}))
+    assert gate.pending_reason(PENDING, ("main", None), root2) is None             # two lots claim it
+
+
+def test_unknown_task_without_any_binding_is_not_integrated(tmp_path):
+    """Before the recovery is enrolled, no trusted file binds the successor:
+    its lot cannot be integrated, so main postpones (and reports) the case."""
+    root = _root(tmp_path, recovery=False)
+    assert gate.pending_reason(PENDING, ("main", None), root) == "MAIN_ANTES_DEL_LOTE"
+
+
+def test_main_reports_postponed_cases_and_never_runs_or_mutates_them(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path)
+    ran = {}
+    def fake_verify(root_, **kw):
+        ran.update(ids=[c["id"] for c in kw["cases"]], mutate=kw["mutate"], pending=kw["pending_lot"])
+    monkeypatch.setattr(gate, "verify", fake_verify)
+    monkeypatch.setattr(gate, "load_suite", lambda r, s: [PENDING, SUITE[2]])
+    _ctx(monkeypatch, job="t5-browser-visible")
+    monkeypatch.setattr("sys.argv", ["gate", "--root", str(root), "--suite", "x", "--mutation-check"])
+    assert gate.main() == 0
+    assert ran == {"ids": ["c-ok"], "mutate": True, "pending": 1}
+    out = capsys.readouterr().out.splitlines()
+    assert json.loads(out[0].split(" ", 1)[1]) == {"id": "c560", "pending_lot": "req7frontend12",
+                                                    "motivo": "MAIN_ANTES_DEL_LOTE"}
+    assert out[-2:] == ["BROWSER_SUITE: 1 PASS, 1 PENDING_LOT", "BROWSER_SUITE_PASS:1"]
+    # its own task: required and mutated like any other case
+    _ctx(monkeypatch, task="req7frontend12")
+    assert gate.main() == 0 and ran["ids"] == ["c560", "c-ok"] and ran["pending"] == 0
+
+
+def test_failure_report_counts_postponed_cases(capsys):
+    gate.report([{"id": "x", "path": "/", "viewport": "default", "selector": "a", "property": "count",
+                  "expected": "1", "observed": "0", "code": "BROWSER_ASSERTION_FAILED:x"}], 0, 19, 3)
+    assert capsys.readouterr().err.splitlines()[0] == "BROWSER_SUITE_FAILED: 1 de 19 casos fallan; 3 PENDING_LOT"
+
+
+def test_t5_is_the_only_main_suite_context():
+    import yaml
+    jobs = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text())["jobs"]
+    runs = "\n".join(str(step.get("run", "")) for step in jobs[gate.MAIN_SUITE_JOB]["steps"])
+    assert "playwright_gate.py --suite frontend/visible-tests --mutation-check" in runs
+    others = [name for name, job in jobs.items() if name != gate.MAIN_SUITE_JOB and "--suite frontend/visible-tests"
+              in "\n".join(str(step.get("run", "")) for step in job.get("steps", []))]
+    assert others == []
+
+
+def test_worker_bridge_carries_the_registered_task(monkeypatch, tmp_path):
+    from programming_agent_runner import worker_commands
+    from pilot.worker_v08 import worker_db_env
+    for key in worker_db_env.DB_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr("pilot.worker_v08.fixture_credentials.fixture_environment", lambda: {})
+    assert worker_db_env.native_task_name("LF-WORKER-NATIVE-REQ1005FRONTEND22") == "req1005frontend22"
+    assert worker_db_env.native_task_name("OTHER-REQ1") is None
+    with worker_db_env.worker_database_environment("req1005frontend22"):
+        assert worker_commands._command_environment(tmp_path)["LF_WORKER_TASK"] == "req1005frontend22"
+    for bad in (None, "", "Bad Task"):
+        with worker_db_env.worker_database_environment(bad):
+            assert "LF_WORKER_TASK" not in worker_commands._command_environment(tmp_path)
+
+
+def test_publish_preflight_sets_the_published_task_not_the_sessions(monkeypatch, tmp_path):
+    import subprocess as sp
+    from pilot.orchestrator import publish_exam as pe
+    seen = {}
+    class P:
+        pid = 1
+        def __init__(self, argv, env, **kw): seen.update(env)
+        def wait(self, timeout): return 0
+    monkeypatch.setattr(sp, "Popen", P)
+    monkeypatch.setenv("LF_WORKER_TASK", "stale-session-task")
+    assert pe._visible_command(["true"], tmp_path, 5, task="req1005frontend22") == 0
+    assert seen["LF_WORKER_TASK"] == "req1005frontend22"
+    seen.clear()
+    pe._visible_command(["true"], tmp_path, 5, task=None)
+    assert "LF_WORKER_TASK" not in seen
