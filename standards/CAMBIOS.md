@@ -357,4 +357,4 @@
 | CHG-0764 | EDITORIAL | Recuperación gobernada de req-1005 SOL-001: sucesora req1005frontend22 con un intento adicional |  | paulozterra |  |
 | CHG-0766 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1046 |
 | CHG-0768 | EDITORIAL | Recuperación de lote: la sucesora exige activación de formato solo si tiene un comando de formato prevalidable (FRONTEND sin Spotless procede) |  | paulozterra |  |
-| CHG-0770 | EDITORIAL | CP3.5: integración verificada nativa req1005frontend22 (run 46941024183) |  | paulozterra |  |
+| CHG-0770 | EDITORIAL | CP3.5: integración verificada nativa req1005frontend22 (run 46941024183) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1050 |
