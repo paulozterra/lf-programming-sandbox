@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0768",
+  "title": "Recuperación de lote: la sucesora exige activación de formato solo si tiene un comando de formato prevalidable (FRONTEND sin Spotless procede)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Orden del owner 02/12/2026 (claude/prompt-constructor-recuperacion-frontend-sin-spotless-20261202.md): la corrida 46933097031 de req1005frontend22 falló con LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED."
+  },
+  "reason": "native_format_activation.select exigía la inscripción en native_format_activation.json de toda sucesora de recuperación (CHG-0634), pero esa inscripción solo admite tareas con el comando mvn spotless:check que reconoce native_format_preflight._select; una sucesora FRONTEND (Prettier) no puede inscribirse y quedaba bloqueada siempre. Ahora la sucesora no inscrita levanta LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED solo si format_prevalidable es verdadero: _select devuelve un comando, o el comando de formato es ambiguo o no soportado (se trata como prevalidable para seguir cerrado). Si la tarea no tiene comando prevalidable, select devuelve false (prevalidación de formato omitida, igual que una tarea ordinaria FRONTEND) e imprime LOT_RECOVERY_FORMAT_NOT_APPLICABLE en el log del paso. Capacidades conservadas: tareas inscritas (req825backend1, req652backend22) siguen con enabled=true y su frontera; tareas ordinarias no inscritas siguen con false y sin salida; una sucesora con Spotless no inscrita sigue rechazada; eligible, boundary, el presupuesto de rechazos de formato, native_format_recovery de CP3.6 y la contabilidad de intentos de la sucesora (require_unused, verify_original, strict) no cambian. No se toca native_format_activation.json. Se revisaron los demás usos de for_successor (native_run_history, request_lifecycle, lot_recovery, chain_lots/native_format_recovery, intervention_report): ninguno supone que la sucesora tenga el formato activado. CP3_6.md fija el criterio. Ensayo contra main real: req1005frontend22 → false + LOT_RECOVERY_FORMAT_NOT_APPLICABLE (antes LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED); sucesora BACKEND sintética con Spotless no inscrita → LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED; ordinarias req1005backend1 y req1005frontend2 → false sin salida; req652backend22 y req825backend1 → true con frontera verificada. Historial: las corridas 46932658693 y 46932661603 son del workflow worker-native-trigger (evento push) y la admisión solo lista corridas de worker-native.yml; la 46933097031 no tiene artefactos y su paso del Worker quedó skipped, así que _no_attempt_attested la descarta; _collect_prior estricto contra el historial real devuelve prior = [] y require_unused pasa (intento calculado 1).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/CP3_6.md",
+      "pilot/worker_v08/native_format_activation.py",
+      "pilot/worker_v08/test_native_format_activation.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0768.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

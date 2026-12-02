@@ -122,6 +122,20 @@ def git_policy(control, sha):
     return parse_policy(raw)
 
 
+def format_prevalidable(control, task):
+    """CHG-0768: whether the registered task has a format command that the
+    prevalidation can run (today: the exact Maven spotless:check, _select).
+    An ambiguous or unsupported format command is NOT "absent": it counts as
+    prevalidable, so a recovery successor stays fail-closed."""
+    raw, _ = load_registration(control, task)
+    spec = parse_worker_task(raw)
+    config = load(active_project(root=control), root=control)
+    try:
+        return _select(spec, config) is not None
+    except ValueError:
+        return True
+
+
 def select(control, task, workflow_sha, api):
     current = policy_at_root(control)
     original = git_policy(control, workflow_sha)
@@ -129,7 +143,14 @@ def select(control, task, workflow_sha, api):
     if not eligible(control, task, original):
         from pilot.orchestrator.lot_recovery import for_successor
         if for_successor(control, task):
-            raise ValueError("LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED")
+            # A one-attempt successor must not lose it to a format-only
+            # failure, so its format prevalidation must be enrolled first.
+            # CHG-0768: that applies only if the task has a prevalidable
+            # format command; without one (e.g. FRONTEND/Prettier) there is
+            # nothing to prevalidate and the recovery proceeds, recorded.
+            if format_prevalidable(control, task):
+                raise ValueError("LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED")
+            print("LOT_RECOVERY_FORMAT_NOT_APPLICABLE")
         return False
     boundary(api, task, original)
     return True

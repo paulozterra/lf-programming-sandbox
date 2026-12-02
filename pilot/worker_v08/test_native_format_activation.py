@@ -49,6 +49,57 @@ def test_enrollment_is_task_scoped(monkeypatch):
         a.eligible(ROOT,TASK,{TASK:900})
 
 
+def _successor(monkeypatch, selected, successor=True):
+    import pilot.orchestrator.lot_recovery as recovery
+    monkeypatch.setattr(a,"policy_at_root",lambda root:{})
+    monkeypatch.setattr(a,"git_policy",lambda *args:{})
+    monkeypatch.setattr(recovery,"for_successor",
+                        lambda root,task:{"successor_task":task} if successor else None)
+    monkeypatch.setattr(a,"load_registration",lambda *args:({},None))
+    monkeypatch.setattr(a,"parse_worker_task",lambda value:object())
+    monkeypatch.setattr(a,"load",lambda *args,**kw:{})
+    monkeypatch.setattr(a,"active_project",lambda **kw:"test")
+    monkeypatch.setattr(a,"_select",selected)
+
+
+def test_recovery_successor_without_prevalidable_format_proceeds(monkeypatch,capsys):
+    # CHG-0768: FRONTEND/Prettier successor has nothing to prevalidate.
+    _successor(monkeypatch,lambda *args:None)
+    assert not a.select(ROOT,TASK,SHA,lambda *args:pytest.fail("history queried"))
+    assert "LOT_RECOVERY_FORMAT_NOT_APPLICABLE" in capsys.readouterr().out
+
+
+def test_recovery_successor_with_spotless_still_requires_enrollment(monkeypatch):
+    _successor(monkeypatch,lambda *args:object())
+    with pytest.raises(ValueError,match="LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED"):
+        a.select(ROOT,TASK,SHA,None)
+
+
+@pytest.mark.parametrize("error",["ambiguous format command","unsupported format command"])
+def test_recovery_successor_with_unclear_format_fails_closed(monkeypatch,error):
+    def selected(*args):
+        raise ValueError(error)
+    _successor(monkeypatch,selected)
+    with pytest.raises(ValueError,match="LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED"):
+        a.select(ROOT,TASK,SHA,None)
+
+
+def test_ordinary_task_unchanged_and_silent(monkeypatch,capsys):
+    _successor(monkeypatch,lambda *args:pytest.fail("format inspected"),successor=False)
+    assert not a.select(ROOT,TASK,SHA,None)
+    assert capsys.readouterr().out==""
+
+
+def test_real_frontend_successor_has_no_prevalidable_format():
+    # The real req-1005 successor (lot_recovery.json) is FRONTEND without
+    # Spotless; the enrolled BACKEND tasks keep a prevalidable command.
+    from pilot.orchestrator.lot_recovery import for_successor
+    assert for_successor(ROOT,"req1005frontend22")["original_task"]=="req1005frontend2"
+    assert not a.format_prevalidable(ROOT,"req1005frontend22")
+    assert a.format_prevalidable(ROOT,"req652backend22")
+    assert a.format_prevalidable(ROOT,"req825backend1")
+
+
 @pytest.mark.parametrize("tasks",[{TASK:899},{TASK:816},{TASK:True},{"*":900}])
 def test_invalid_or_rewritten_policy(tasks):
     if tasks=={TASK:899}:
