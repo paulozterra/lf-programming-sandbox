@@ -436,3 +436,195 @@ def test_git_failure_blocks_with_its_own_code_before_any_case(tmp_path, monkeypa
     with pytest.raises(pe.ExamBlocked, match="^EXAM_WORKSPACE_GIT_FAILED$"):
         pe.exercise(b"{}", work, ref, [mutant], sys.executable)
     assert ran == []                                 # no oracle case ran
+
+
+# --- CHG-0755: examiner environment, doctor and canary -------------------
+import os  # noqa: E402
+import re  # noqa: E402
+import subprocess  # noqa: E402
+
+ENV_SCRIPT = ROOT / "pilot/orchestrator/examiner_env.sh"
+WORKER_YML = ROOT / ".github/workflows/worker-native.yml"
+FAKE_TOOLS = {
+    # env -i drops variables: a marker file next to the fake says "foreign sitecustomize".
+    "lf-python": 'case "$*" in *sitecustomize*) [ -e "$(dirname "$0")/site.loaded" ] && exit 1;; esac; exit 0',
+    "java": "echo 'openjdk version \"21.0.5\" 2024-10-15' >&2",
+    "javac": "exit 0", "jar": "exit 0",
+    "mvn": "echo 'Apache Maven 3.9.11'; echo 'Java version: 21.0.5, vendor: test'",
+    "node": "echo v22.11.0", "npm": "echo 10.9.0",
+    "psql": "echo 1", "pg_isready": "exit 0",
+}
+
+
+def _fake_bin(tmp_path, omit=()):
+    bin_dir = tmp_path / "fake-local-bin"
+    bin_dir.mkdir()
+    for name, body in FAKE_TOOLS.items():
+        if name not in omit:
+            (bin_dir / name).write_text("#!/bin/sh\n" + body + "\n")
+            (bin_dir / name).chmod(0o755)
+    return bin_dir
+
+
+def _env_check(bin_dir, **extra):
+    env = {**os.environ, "LF_EXAMINER_BIN_DIR": str(bin_dir),
+           "LF_EXAMINER_FIXED_PATH": f"{bin_dir}:/usr/bin:/bin", **extra}
+    return subprocess.run(["bash", str(ENV_SCRIPT), "--check"], env=env,
+                          capture_output=True, text=True, timeout=120)
+
+
+def test_examiner_env_smoke_passes_with_every_worker_binary(tmp_path):
+    bin_dir = _fake_bin(tmp_path)
+    first, again = _env_check(bin_dir), _env_check(bin_dir)
+    assert (first.returncode, first.stdout) == (0, "EXAMINER_ENV_READY\n")
+    assert (again.returncode, again.stdout) == (first.returncode, first.stdout)   # repeatable
+
+
+def test_examiner_env_smoke_names_a_missing_node(tmp_path):
+    result = _env_check(_fake_bin(tmp_path, omit=("node",)))
+    assert result.returncode == 1
+    assert result.stdout.startswith("EXAMINER_ENV_NOT_READY:")
+    assert "node" in result.stdout.strip().split(":", 1)[1].split(",")
+
+
+def test_examiner_env_smoke_rejects_a_foreign_sitecustomize(tmp_path):
+    bin_dir = _fake_bin(tmp_path)
+    (bin_dir / "site.loaded").write_text("")
+    result = _env_check(bin_dir)
+    assert (result.returncode, result.stdout) == (1, "EXAMINER_ENV_NOT_READY:sitecustomize\n")
+
+
+def _heredoc_xml(text):
+    match = re.search(r"<settings xmlns=.*?</settings>", text, re.S)
+    return [line.strip() for line in match.group(0).splitlines()]
+
+
+def test_examiner_env_reproduces_the_worker_job_exactly():
+    """Drift guard: what the script prepares is what worker-native.yml prepares."""
+    script, worker = ENV_SCRIPT.read_text(), WORKER_YML.read_text()
+    assert _heredoc_xml(script) == _heredoc_xml(worker)                       # T57 mirror
+    assert "for tool in java javac jar; do" in script and "for tool in java javac jar; do" in worker
+    assert "for binary in node npm psql pg_isready; do" in worker
+    assert all(f"link {b} " in script or f"for b in psql pg_isready" in script for b in ("node", "npm"))
+    assert "sudo ln -sfn \"$maven_source\" /usr/local/bin/mvn" in worker and "link mvn " in script
+    assert "install_lf_python.py --output" in worker and "install_lf_python.py\" --output" in script
+    imports = re.search(r"lf-python -c 'import ([^']+)'", worker).group(1)
+    assert f'RUNTIME_MODULES="{imports}"' in script
+    assert "--with-deps --only-shell chromium" in worker and "--with-deps --only-shell chromium" in script
+    assert "/tmp/lf-playwright-browsers" in worker and "BROWSERS=/tmp/lf-playwright-browsers" in script
+    assert "POSTGRES_USER: pilot" in worker and "postgresql://pilot:pilot@127.0.0.1:5432/pilot" in script
+    assert 'isolated_path="/usr/local/bin:/usr/bin:/bin"' in worker
+    assert pe.VENDOR_PATH == "/usr/local/bin:/usr/bin:/bin"
+    assert 'LF_EXAMINER_FIXED_PATH:-/usr/local/bin:/usr/bin:/bin}' in script
+
+
+def _doctor_case(tmp_path, monkeypatch, argv0, *, area_tools=(), present=(), db=True):
+    commands = [{"name": "visible-1", "argv": [argv0, "-c", "pass"], "timeout_seconds": 60}]
+    work, ref, _ = _preflight_case(tmp_path, monkeypatch, commands)
+    bin_dir = tmp_path / "vendor-path"
+    bin_dir.mkdir()
+    for name in present:
+        (bin_dir / name).write_text("#!/bin/sh\nexit 0\n")
+        (bin_dir / name).chmod(0o755)
+    monkeypatch.setattr(pe, "VENDOR_PATH", str(bin_dir))
+    monkeypatch.setattr(pe, "_database_ready", lambda: db)
+    monkeypatch.setattr(pe, "lot_area", lambda folder, task: "FRONTEND" if area_tools else None)
+    return work, ref
+
+
+def test_doctor_names_a_missing_visible_binary_before_any_case(tmp_path, monkeypatch):
+    work, ref = _doctor_case(tmp_path, monkeypatch, "npx", present=("lf-python", "git"))
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:npx$"):
+        pe.environment_doctor(tmp_path, "req-1", "t1", sys.executable)
+    # Through the publication sequence: nothing after the doctor runs.
+    ran = []
+    monkeypatch.setattr(pe, "visible_preflight", lambda *a: ran.append("preflight"))
+    monkeypatch.setattr(pe, "exercise_v2", lambda *a: ran.append("exam"))
+    for name in ("check_trace", "check_trace_lot", "lint_overlay_scope", "worker_load"):
+        monkeypatch.setattr(pe, name, lambda *a, **k: None)
+    monkeypatch.setattr(pe, "exam_signal", lambda *a: {"64": "REQUEST"})
+    script, trace = tmp_path / "exam.py", tmp_path / "trace.json"
+    script.write_text('fail("RULE_A")\n')
+    trace.write_text('{"RULE_A": "request:req-1 x"}')
+    (tmp_path / "mut").mkdir()
+    from types import SimpleNamespace
+    args = SimpleNamespace(task="t1", request="req-1", script=script, trace=trace, family="f",
+                           version="v1", name="holdout", timeout=60, max_output=8000,
+                           worktree=work, reference=ref, mutants=tmp_path / "mut",
+                           python=sys.executable)
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:npx$"):
+        pe.rehearse(tmp_path, args, True)
+    assert ran == []
+
+
+def test_doctor_checks_area_toolchain_git_runtime_and_database(tmp_path, monkeypatch):
+    _doctor_case(tmp_path, monkeypatch, "lf-python", area_tools=True, db=False,
+                 present=("lf-python", "node"))
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:npm,git,database$"):
+        pe.environment_doctor(tmp_path, "req-1", "t1", sys.executable)
+
+
+def test_doctor_requires_the_worker_runtime_in_the_preflight_interpreter(tmp_path, monkeypatch):
+    _doctor_case(tmp_path, monkeypatch, "lf-python", present=("lf-python", "git"))
+    bare = tmp_path / "bare-python"
+    bare.write_text("#!/bin/sh\nexit 1\n")
+    bare.chmod(0o755)
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:python-runtime$"):
+        pe.environment_doctor(tmp_path, "req-1", "t1", str(bare))
+
+
+def test_doctor_passes_when_the_worker_environment_is_complete(tmp_path, monkeypatch):
+    _doctor_case(tmp_path, monkeypatch, "lf-python", area_tools=True,
+                 present=("lf-python", "node", "npm", "git"))
+    runtime = tmp_path / "runtime-python"
+    runtime.write_text("#!/bin/sh\nexit 0\n")
+    runtime.chmod(0o755)
+    pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
+
+
+def test_outcome_is_only_reason_and_exit_code():
+    from types import SimpleNamespace as R
+    assert pe._outcome(R(reason="EXIT_NONZERO", returncode=1, stdout="SECRET", stderr="x")) == "EXIT_NONZERO:1"
+    assert pe._outcome(R(reason="TIMEOUT", returncode=None)) == "TIMEOUT:none"
+    assert pe._outcome(R(reason="leaked text: SECRET", returncode=3)) == "UNKNOWN:3"
+
+
+# The canary (exam_canary.py) runs end to end in the Worker environment; here,
+# offline, its fixtures are checked against the publication rules.
+CANARY = ROOT / "pilot/orchestrator/fixtures/exam_canary"
+
+
+@pytest.mark.parametrize("name", ["backend", "frontend"])
+def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary, exam_convention_v2 as v2
+    from pilot.orchestrator import publish_exam as real_pe
+    canary = exam_canary.CANARIES[name.upper()]
+    lot_paths = exam_canary.lot_paths(canary)
+    script = (CANARY / name / "exam.py").read_text()
+    trace = json.loads((CANARY / name / "trace.json").read_text())
+    v2.lint(script)
+    pe.lint_script(script)
+    assert set(trace) == set(v2.codes(script))
+    exam_canary.write_request(tmp_path, canary)
+    signal = real_pe.exam_signal(tmp_path, canary["request"], canary["task"], script, trace, ROOT)
+    assert any(signal.values())                       # a functional (non-env) obligation exists
+    raw = pe.build_oracle(v2.wrap(script, v2.signal_digest(signal)), name="holdout",
+                          family=name, version="canary", timeout=600, max_output=8000)
+    pe.worker_load(raw, ROOT)
+    mutants = sorted(d for d in (CANARY / name / "mut").iterdir() if d.is_dir())
+    empty = tmp_path / "ref"
+    empty.mkdir()
+    real_pe.lint_overlay_scope(tmp_path, canary["request"], canary["task"], empty, mutants)
+    for mutant in mutants:                            # each mutant changes its lot file
+        for item in (p for p in mutant.rglob("*") if p.is_file()):
+            rel = item.relative_to(mutant).as_posix()
+            assert rel in lot_paths and item.read_text() != (ROOT / rel).read_text()
+    spec = json.loads(next((tmp_path / "pilot/runs" / canary["request"] / "templates").glob("*.json"))
+                      .read_text())["task_spec"]
+    names = [c["name"] for c in spec["acceptance_commands"]]
+    assert names[0] == ("backend-package" if name == "backend" else "frontend-install")
+    if name == "frontend":
+        assert "frontend-typed-client-diff" in names   # git-dependent visible command (CHG-0750)
+    else:
+        assert "backend-start-openapi" in names        # background JVM in the preflight (CHG-0741)

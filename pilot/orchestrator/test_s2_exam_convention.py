@@ -210,6 +210,9 @@ def _stub_pipeline(tmp_path, monkeypatch, written):
     for name in ("check_trace", "check_trace_lot", "lint_overlay_scope"):
         monkeypatch.setattr(pe, name, lambda *a, **k: None)
     monkeypatch.setattr(pe, "exam_signal", lambda *a: _signal())
+    # CHG-0755: the environment doctor checks the real session (fixed PATH, DB);
+    # these tests stub every runtime step after the static checks.
+    monkeypatch.setattr(pe, "environment_doctor", lambda *a: None)
     monkeypatch.setattr(pe, "visible_preflight", lambda *a: 60.0)
     monkeypatch.setattr(pe, "exercise_v2", lambda *a: {
         "results": {"reference": ("PASS", "COMMAND_SUCCEEDED", 0), "m": ("FAIL", "EXIT_NONZERO", 65)},
@@ -422,3 +425,19 @@ def test_chg0742_failed_reset_blocks_with_its_own_code(tmp_path, monkeypatch):
     with pytest.raises(pe.ExamBlocked) as blocked:
         pe.exercise_v2(raw, work, reference, [mutant], sys.executable, signal)
     assert str(blocked.value) == "EXAM_DB_RESET_FAILED" and calls == ["reset"]
+
+
+def test_rejections_carry_only_the_executor_reason_and_exit_code(tmp_path, monkeypatch):
+    """CHG-0755 (A3): the public block code says why, never what the oracle printed."""
+    monkeypatch.setattr(pe, "CLEANUP_PROBE_SECONDS", 1)
+    work = _worktree(tmp_path)
+    crash = _overlay(tmp_path, "crash", "crash")              # RuntimeError("boom") -> 1
+    with pytest.raises(pe.ExamBlocked) as blocked:
+        pe.exercise_v2(_raw(), work, crash, [crash], sys.executable, _signal())
+    assert str(blocked.value) == "EXAM_REFERENCE_DOES_NOT_PASS:EXIT_NONZERO:1"
+    reference = _overlay(tmp_path, "ref", "reference")
+    env_only = _overlay(tmp_path / "m1", "env", "env-only")   # BUILD_START -> 64, env: (no signal)
+    with pytest.raises(pe.ExamBlocked) as blocked:
+        pe.exercise_v2(_raw(), work, reference, [env_only, crash], sys.executable, _signal())
+    assert str(blocked.value) == "EXAM_MUTANTS_NOT_FUNCTIONAL:crash=EXIT_NONZERO:1,env=EXIT_NONZERO:64"
+    assert "boom" not in str(blocked.value) and "FAIL" not in str(blocked.value).split(":", 1)[1]

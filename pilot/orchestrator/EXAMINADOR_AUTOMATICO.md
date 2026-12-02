@@ -19,6 +19,29 @@ El clon debe tener historial completo: `lot_recovery.py` (CHG-0634) exige un rep
 - `in_flight` (PR `exam/<task>` abierto o etiqueta `examiner-working`) y `blocked` (`examiner-blocked`): no se tocan.
 - Como máximo **2 tareas por corrida**, en el orden de la cola (las demás quedan para la hora siguiente).
 
+## 0.1 Entorno del examinador (obligatorio, antes de escribir nada)
+
+Con trabajo pendiente, el **primer paso** es preparar el entorno con el script versionado (CHG-0755), desde el clon de main:
+
+```bash
+bash pilot/orchestrator/examiner_env.sh    # idempotente; termina en EXAMINER_ENV_READY
+. /tmp/lf-examiner.env                      # DB_URL/DB_USERNAME/DB_PASSWORD de la base desechable local
+```
+
+- **Qué hace.** Reproduce los pasos de `worker-native.yml` para que `publish_exam.py`, que ejecuta el examen con el ejecutor del vendor (PATH fijo `/usr/local/bin:/usr/bin:/bin`, `HOME` vacío y sin variables heredadas), encuentre lo mismo que el Worker:
+  - el runtime de Python fijado y `lf-python`;
+  - `java`/`javac`/`jar` (Java 21) y `mvn`, con el espejo de T57;
+  - `node`/`npm` (Node 22), `psql` y `pg_isready`;
+  - PostgreSQL `pilot/pilot@127.0.0.1:5432/pilot`;
+  - Chromium de Playwright.
+  Termina con el mismo smoke test del Worker.
+- **Si falla.** Sale con `EXAMINER_ENV_NOT_READY:<lo que falta>` y no instala versiones por su cuenta. Si falta Java 21, Node 22 o PostgreSQL, hay que arreglar el entorno.
+- **`sitecustomize`/`usercustomize` ajenos.** Se **neutralizan** dentro del runtime y el smoke test lo verifica.
+- **Con el script en verde.** Ejecutar `publish_exam.py` siempre con `--python /usr/local/bin/lf-python`.
+- **Comprobación opcional.** Si hay dudas sobre el entorno, `python3 pilot/orchestrator/exam_canary.py --area <backend|frontend>` ensaya un examen real del área de punta a punta, sin publicar nada. Debe terminar en `EXAM_READY_TO_PUBLISH`.
+
+**Prohibido arreglar el entorno a mano sin añadirlo al script.** Nada de enlaces sueltos, `settings.xml` editados a mano ni `sitecustomize` propios. Si falta algo que el script no cubre, se **informa en el issue `exam-request`** (qué faltaba y el código) para incorporarlo al script, y la tarea queda pendiente.
+
 ## 1. Reclamar la tarea
 
 D22: desde un checkout de main vigente, con `GITHUB_REPOSITORY` apuntando al repositorio y `GH_TOKEN` autorizado para lectura, ejecutar `python3 pilot/orchestrator/request_lifecycle.py --request <req>` antes de reclamar, etiquetar, comentar, publicar archivos, abrir PR o despachar CI. Repetir justo antes de cada efecto, incluso tras una espera. Si devuelve `REQUEST_SUSPENDED`, `REQUEST_CLOSED` o `REQUEST_STATE_UNRESOLVED` (con o sin sufijo `:<CAUSA>`, p. ej. `REQUEST_STATE_UNRESOLVED:GITHUB_5XX`), terminar sin publicación ni reintento. Una reserva ya existente no autoriza continuar; el owner debe coordinar su drenaje. La rutina externa debe adoptar este procedimiento antes de acreditar SUSPENDED.
@@ -61,7 +84,7 @@ python3 pilot/orchestrator/examiner_brief.py --request <req> --task <task> \
   - Resumen terminal del lote (`LF_S2_LOT_VERDICT`, solo esta convención): es **COMPLETO** cuando todos los runs de su universo tienen dictamen canónico. El universo **no** es el ledger de intentos cobrados: son los runs del Worker de **esa misma tarea** (desde el inicio de S2) que produjeron una proyección `native-s2-signal` acreditada o un recibo S1 reconciliado, **cobrados o no**. AGOTADO suma además sus intentos consumidos e INTEGRADO su run de integración; el sucesor solo cuenta los suyos. Se recalcula en cada sweep (nunca se reutiliza un COMPLETO previo): si aparecen runs nuevos se reabre por PATCH; si el universo acreditado contradice el resumen, `CONFLICT` sin escribir. Si el universo no se puede acreditar (listado de runs que no llega al inicio de S2, un run de la tarea en curso, artefactos o jobs ilegibles, proyección sin productor acreditado, artefactos que existen pero están expirados, duplicados o son de otro run sin otra evidencia válida, o un recibo S1 contradicho por el listado de jobs; solo un run sin ningún artefacto `native-s2-signal` ni `native-exam-control` queda fuera), el resumen queda PARCIAL (`UNIVERSE_UNRESOLVED`) y un COMPLETO existente no se reescribe ni se confirma.
 - `ref/`: implementación de referencia, **solo** con archivos de las rutas de escritura del lote (`EXAM_REFERENCE_OUT_OF_SCOPE` si no). En BACKEND, formatear el Java de la referencia con `mvn -f <pom> spotless:apply` antes de copiarlo: el registro agrega `std-be-05-spotless-check` (STD-BE-05) y `publish_exam.py` lo corre en el preflight.
 - `mut/<nombre>/`: al menos 3 mutantes plausibles (el error que cometería un constructor real), cada uno dentro de las rutas del lote, y cada uno debe hacer fallar el examen **por una exigencia funcional, tal como lo vería el Worker**: `publish_exam.py` ejecuta referencia y mutantes con el ejecutor de aceptación original del vendor (`run_acceptance_command`: entorno mínimo, timeout, `max_output_bytes` sobre stdout+stderr, kill del grupo) y exige a la vez `status FAIL`, `reason EXIT_NONZERO` y un código 64–125 cuya obligación no sea `null`. Un mutante que falla por timeout, exceso de salida, excepción, arranque o un código `env:` no cuenta (`EXAM_MUTANTS_NOT_FUNCTIONAL`).
-- Para BACKEND/DATA usar el PostgreSQL desechable de la sesión (`/usr/lib/postgresql/*/bin`, base temporal, variables `DB_URL`/`DB_USERNAME`/`DB_PASSWORD`) como hace el Worker.
+- Para BACKEND/DATA usar el PostgreSQL desechable que deja `examiner_env.sh` (§0.1: `pilot/pilot@127.0.0.1:5432/pilot`, variables `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` de `/tmp/lf-examiner.env`), como hace el Worker.
 - Credenciales ficticias del sandbox (p. ej. el usuario demo): leerlas de las variables `SBX_FIXTURE_*` (`os.environ`), declaradas en `pilot/config/fixture_credentials.json`. **Nunca** escribirlas literales en el examen ni en el argv: el Worker rechaza secretos probables. El Worker y `publish_exam.py` exponen esas variables. Si hace falta una credencial ficticia que no está declarada, bloquear con `EXAM_FIXTURE_CREDENTIAL_UNDECLARED` (decide el owner).
 
 ### Lote de caracterización (`lot_kind: CHARACTERIZATION` en el brief)
@@ -80,8 +103,24 @@ python3 pilot/orchestrator/publish_exam.py --task <task> --request <req> \
   --script /tmp/examiner/<task>/exam.py --trace /tmp/examiner/<task>/trace.json \
   --family <area en minúsculas> --version v1 --worktree /tmp/examiner/<task>/main \
   --reference /tmp/examiner/<task>/ref --mutants /tmp/examiner/<task>/mut \
-  --derived-from "ficha <fixture> (<códigos>)"
+  --python /usr/local/bin/lf-python --derived-from "ficha <fixture> (<códigos>)"
 ```
+
+Antes de ejecutar cualquier caso, un "doctor" comprueba con el PATH fijo del vendor:
+- el `argv[0]` de cada comando visible;
+- `lf-python`;
+- la cadena del área (`java`/`mvn` o `node`/`npm`);
+- `git`;
+- el runtime del intérprete `--python`;
+- la base desechable.
+
+Si falta algo, el doctor devuelve `EXAM_ENV_NOT_READY:<qué>` sin ejecutar nada. **Ese bloqueo no cuenta como vuelta**: se arregla el entorno con `examiner_env.sh` (o se informa lo que falta, ver §0.1) y se repite.
+
+Los rechazos del examen incluyen el motivo del ejecutor, sin ninguna salida del oráculo:
+- `EXAM_REFERENCE_DOES_NOT_PASS:<reason>:<código>`;
+- `EXAM_MUTANTS_NOT_FUNCTIONAL:<mutante>=<reason>:<código>,...`.
+
+Por ejemplo, `EXIT_NONZERO:1` es una excepción del examen; un 64–125 es el `fail` de ese índice; `TIMEOUT:none` es un timeout.
 
 Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`), referencia PASS en el examen, todos los mutantes con fallo funcional, limpieza acreditada tras cada ejecución y tras un timeout forzado que **debe** producirse (`EXAM_TIMEOUT_PROBE_NOT_TRIGGERED` si no): el publicador es *subreaper* de los procesos del examen, así que cualquier descendiente vivo, cambie o no su sesión o su entorno, bloquea (`EXAM_CLEANUP_LEAK`). También el presupuesto de tiempo (`EXAM_TIME_BUDGET_EXCEEDED`: visibles + oculto de la propuesta y control de referencia caben en los 35 min del paso del Worker) y el cifrado verificado. El ensayo T40 vuelve a medir el tiempo con el Worker original (`REHEARSAL_PASS time_budget=<n>/35min`). El presupuesto es una **estimación** (2 × el tiempo de la referencia), no el peor caso de una propuesta (O1). Si bloquea: leer el código, corregir y repetir. **Máximo 3 vueltas** por tarea.
 

@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""CHG-0755: examiner canary, one real exam per area, end to end.
+
+Runs publish_exam.rehearse(), the same sequence main() runs before publishing
+(oracle lint/wrap/vendor loader, trace and signal, overlay scope, environment
+doctor, visible preflight, exercise_v2 with reference, mutants and timeout
+probe, time budget), on a versioned canary exam per area:
+
+* BACKEND: the project's real backend (maven component: mvn package,
+  java -jar, /api/time, disposable PostgreSQL);
+* FRONTEND: the real frontend (npm ci, the Worker's browser gate with the
+  real backend + next dev + Chromium); its visible commands include
+  frontend-typed-client-diff (git, CHG-0750).
+
+The lot's visible commands are generated now by generate_chain.acceptance(),
+so the canary follows the templates the route really produces. The
+reference is main unchanged (empty overlay); one mutant per area breaks the
+observable behavior. Nothing is encrypted, published or written to the
+repository: the request data lives in a temporary root. Not an exam of any
+request; it never touches pilot/holdouts/.
+
+    python3 pilot/orchestrator/exam_canary.py --area BACKEND|FRONTEND|ALL \
+        [--worktree <checkout>] [--python /usr/local/bin/lf-python]
+
+Prints one JSON line per area; exit 0 only if every area ends in
+EXAM_READY_TO_PUBLISH (canary). Requires the Worker environment
+(pilot/orchestrator/examiner_env.sh and DB_* from /tmp/lf-examiner.env).
+"""
+from __future__ import annotations
+import sys as _project_sys
+from pathlib import Path as _project_Path
+_project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
+
+import argparse
+import json
+import sys
+import tempfile
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+from pilot.orchestrator import publish_exam as pe
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "pilot/orchestrator/fixtures/exam_canary"
+# Synthetic, never a real request: the request data root is temporary. The
+# lot file sits under the area component's source root (pilot/config).
+CANARIES = {
+    "BACKEND": {"request": "req-990001", "task": "req990001backend1", "area": "BACKEND",
+                "lot": "L-CANARY-BACKEND", "kind": "maven",
+                "file": "lf/sandbox/time/TimeController.java"},
+    "FRONTEND": {"request": "req-990002", "task": "req990002frontend1", "area": "FRONTEND",
+                 "lot": "L-CANARY-FRONTEND", "kind": "npm", "file": "app/page.tsx"},
+}
+
+
+def lot_paths(canary: dict) -> list[str]:
+    from pilot.config.project_config import area_component
+    source = area_component(canary["area"], canary["kind"])["source_roots"][0]
+    return [source.rstrip("/") + "/" + canary["file"]]
+
+
+def write_request(data_root: Path, canary: dict) -> None:
+    """lots.json, chain_plan.json and the lot template, with visible commands
+    from the route's own generator (has_contract, like the req-1005 lots)."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)  # generate_chain imports its siblings flat
+    from pilot.orchestrator.generate_chain import acceptance
+    from pilot.config.project_config import storage_path
+    folder = storage_path("requests_root", root=data_root) / canary["request"]
+    template = folder / "templates" / f"{canary['task']}.task.json"
+    template.parent.mkdir(parents=True)
+    paths = lot_paths(canary)
+    lot = {"id": canary["lot"], "area": canary["area"], "write_paths": paths,
+           "requirement_ids": []}
+    (folder / "lots.json").write_text(json.dumps({"lots": [lot]}), "utf-8")
+    (folder / "chain_plan.json").write_text(json.dumps({
+        "request_id": canary["request"],
+        "bindings": [{"lot_id": canary["lot"], "task_name": canary["task"],
+                      "template_path": template.relative_to(data_root).as_posix()}]}), "utf-8")
+    template.write_text(json.dumps({"task_spec": {
+        "write_path_patterns": paths,
+        "acceptance_commands": acceptance(canary["area"], paths, has_contract=True)}}), "utf-8")
+
+
+def run(name: str, worktree: Path, python: str) -> dict:
+    canary = CANARIES[name]
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="lf-exam-canary-") as tmp:
+        data_root = Path(tmp) / "data"
+        write_request(data_root, canary)
+        reference = Path(tmp) / "ref"          # main unchanged
+        reference.mkdir()
+        args = SimpleNamespace(
+            task=canary["task"], request=canary["request"],
+            script=FIXTURES / name.lower() / "exam.py", trace=FIXTURES / name.lower() / "trace.json",
+            family=name.lower(), version="canary", name="holdout", timeout=600, max_output=8000,
+            worktree=worktree, reference=reference, mutants=FIXTURES / name.lower() / "mut",
+            python=python)
+        try:
+            _, results, _ = pe.rehearse(data_root, args, True)
+        except pe.ExamBlocked as exc:
+            return {"canary": name, "status": str(exc),
+                    "seconds": round(time.monotonic() - started)}
+    return {"canary": name, "status": "EXAM_READY_TO_PUBLISH",
+            "mutants_killed": len(results) - 1, "seconds": round(time.monotonic() - started)}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--area", type=str.upper, choices=(*CANARIES, "ALL"), default="ALL")
+    parser.add_argument("--worktree", type=Path, default=ROOT,
+                        help="checkout whose git-tracked files are the base (read only)")
+    parser.add_argument("--python", default="/usr/local/bin/lf-python")
+    args = parser.parse_args()
+    names = list(CANARIES) if args.area == "ALL" else [args.area]
+    ok = True
+    for name in names:
+        outcome = run(name, args.worktree, args.python)
+        print(json.dumps(outcome, sort_keys=True), flush=True)
+        ok = ok and outcome["status"] == "EXAM_READY_TO_PUBLISH"
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

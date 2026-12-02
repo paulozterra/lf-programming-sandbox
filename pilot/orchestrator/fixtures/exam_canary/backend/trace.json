@@ -1,0 +1,7 @@
+{
+  "CANARY_ENV_BUILD": "env:mvn package of the real backend",
+  "CANARY_ENV_DATABASE": "env:disposable PostgreSQL of the Worker bridge",
+  "CANARY_ENV_DB_NOT_CLEAN": "env:clean database before every case (CHG-0742)",
+  "CANARY_ENV_START": "env:java -jar of the real backend on 127.0.0.1:8080",
+  "CANARY_TIME_ZONE": "contract:apps/time-service/src/main/resources/application.properties"
+}
