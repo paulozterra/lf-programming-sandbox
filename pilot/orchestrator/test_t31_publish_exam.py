@@ -467,8 +467,12 @@ def _fake_bin(tmp_path, omit=()):
 
 
 def _env_check(bin_dir, **extra):
-    env = {**os.environ, "LF_EXAMINER_BIN_DIR": str(bin_dir),
-           "LF_EXAMINER_FIXED_PATH": f"{bin_dir}:/usr/bin:/bin", **extra}
+    # CHG-0775: the smoke test reads the session JAVA_HOME and the env file;
+    # isolate both from the machine running the tests unless a test sets them.
+    env = {k: v for k, v in os.environ.items() if k != "JAVA_HOME"}
+    env.update({"LF_EXAMINER_BIN_DIR": str(bin_dir),
+                "LF_EXAMINER_FIXED_PATH": f"{bin_dir}:/usr/bin:/bin",
+                "LF_EXAMINER_ENV_FILE": str(bin_dir.parent / "no-examiner.env"), **extra})
     return subprocess.run(["bash", str(ENV_SCRIPT), "--check"], env=env,
                           capture_output=True, text=True, timeout=120)
 
@@ -492,6 +496,46 @@ def test_examiner_env_smoke_rejects_a_foreign_sitecustomize(tmp_path):
     (bin_dir / "site.loaded").write_text("")
     result = _env_check(bin_dir)
     assert (result.returncode, result.stdout) == (1, "EXAMINER_ENV_NOT_READY:sitecustomize\n")
+
+
+def _fake_jdk(tmp_path, name, version):
+    home = tmp_path / name
+    (home / "bin").mkdir(parents=True)
+    java = home / "bin/java"
+    java.write_text(f"#!/bin/sh\necho 'openjdk version \"{version}\" 2025-01-01' >&2\n")
+    java.chmod(0o755)
+    return home
+
+
+def test_examiner_env_smoke_rejects_a_session_java_home_that_is_not_java21(tmp_path):
+    """CHG-0775: the visible preflight runs with the session JAVA_HOME (mvn prefers
+    it over PATH); the ubuntu-24.04 default (Java 17) made backend-package fail."""
+    bin_dir = _fake_bin(tmp_path)
+    j17, j21 = _fake_jdk(tmp_path, "jdk17", "17.0.19"), _fake_jdk(tmp_path, "jdk21", "21.0.11")
+    result = _env_check(bin_dir, JAVA_HOME=str(j17))
+    assert (result.returncode, result.stdout) == (1, "EXAMINER_ENV_NOT_READY:session-java-home\n")
+    assert _env_check(bin_dir, JAVA_HOME=str(j21)).stdout == "EXAMINER_ENV_READY\n"
+    assert _env_check(bin_dir, JAVA_HOME=str(tmp_path / "missing")).stdout.endswith(":session-java-home\n")
+    # The env file's JAVA_HOME is what the session uses after `. file`: it wins.
+    env_file = tmp_path / "examiner.env"
+    env_file.write_text(f"export DB_URL=x\nexport JAVA_HOME={j21}\n")
+    ok = _env_check(bin_dir, JAVA_HOME=str(j17), LF_EXAMINER_ENV_FILE=str(env_file))
+    assert (ok.returncode, ok.stdout) == (0, "EXAMINER_ENV_READY\n")
+    env_file.write_text(f"export JAVA_HOME={j17}\n")
+    bad = _env_check(bin_dir, JAVA_HOME=str(j21), LF_EXAMINER_ENV_FILE=str(env_file))
+    assert bad.stdout == "EXAMINER_ENV_NOT_READY:session-java-home\n"
+    env_file.write_text("export DB_URL=x\n")               # an older file without JAVA_HOME
+    assert _env_check(bin_dir, JAVA_HOME=str(j21), LF_EXAMINER_ENV_FILE=str(env_file)).returncode == 0
+    assert _env_check(bin_dir, JAVA_HOME=str(j17), LF_EXAMINER_ENV_FILE=str(env_file)).returncode == 1
+
+
+def test_examiner_env_file_exports_the_linked_java21():
+    """CHG-0775: the env file carries DB_* and the JAVA_HOME of the Java 21 it linked."""
+    script = ENV_SCRIPT.read_text()
+    body = re.search(r'cat > "\$ENV_FILE" <<EOF\n(.*?)\nEOF', script, re.S).group(1)
+    assert [line.split("=")[0] for line in body.splitlines() if line.startswith("export")] == [
+        "export DB_URL", "export DB_USERNAME", "export DB_PASSWORD", "export JAVA_HOME"]
+    assert "export JAVA_HOME=$J21" in body
 
 
 def _heredoc_xml(text):

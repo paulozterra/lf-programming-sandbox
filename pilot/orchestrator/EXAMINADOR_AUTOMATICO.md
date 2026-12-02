@@ -25,7 +25,7 @@ Con trabajo pendiente, el **primer paso** es preparar el entorno con el script v
 
 ```bash
 bash pilot/orchestrator/examiner_env.sh    # idempotente; termina en EXAMINER_ENV_READY
-. /tmp/lf-examiner.env                      # DB_URL/DB_USERNAME/DB_PASSWORD de la base desechable local
+. /tmp/lf-examiner.env                      # DB_URL/DB_USERNAME/DB_PASSWORD de la base desechable local y JAVA_HOME (Java 21, CHG-0775)
 ```
 
 - **Qué hace.** Reproduce los pasos de `worker-native.yml` para que `publish_exam.py`, que ejecuta el examen con el ejecutor del vendor (PATH fijo `/usr/local/bin:/usr/bin:/bin`, `HOME` vacío y sin variables heredadas), encuentre lo mismo que el Worker:
