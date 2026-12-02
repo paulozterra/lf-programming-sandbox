@@ -3,6 +3,7 @@ import type { components, paths } from "@/lib/api/generated/sbx-b2b-login";
 
 export const LOGIN_ROUTE = "/sbx-b2b-login";
 export const REMINDERS_ROUTE = "/sbx-rem-list";
+export const HOME_ROUTE = "/home";
 export const SESSION_KEY = "sbx-session-token";
 const api = createClient<paths>({ baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "" });
 
@@ -23,12 +24,33 @@ export const tokens = {
   space_16: "16px",
   space_24: "24px",
   space_32: "32px",
+  space_40: "40px",
   space_48: "48px",
   space_64: "64px",
+  space_128: "128px",
+  sbx_auth_form_max_width: "560px",
+  sbx_auth_form_inset_end_desktop: "200px",
+  sbx_auth_form_width_tablet_ratio: "60%",
+  sbx_page_padding_x: { desktop: "40px", tablet: "40px", mobile: "24px" },
+  sbx_control_height: { desktop: "64px", tablet: "60px", mobile: "56px" },
+  sbx_brand_logo_height: { desktop: "72px", tablet: "64px", mobile: "52px" },
+  sbx_footer_height: { desktop: "72px", tablet: "92px", mobile: "68px" },
+  sbx_main_offset_top: { desktop: "64px", tablet: "128px", mobile: "48px" },
+  sbx_viewport_desktop_min: "1280px",
+  sbx_viewport_tablet_max: "1279px",
+  sbx_viewport_mobile_max: "767px",
+  sbx_watermark_width: "25vw",
+  sbx_watermark_height: "60vh",
+  sbx_watermark_opacity: 0.06,
+  sbx_logo_asset: { src: "/brand/sbx-brand-logo-2l-light.png", width: 635, height: 255 },
+  sbx_watermark_asset: { src: "/brand/sbx-brand-shield-watermark.png", width: 315, height: 357 },
   radius_12: "12px",
   radius_16: "16px",
   radius_24: "24px",
   text_section_h2: { fontSize: "32px", lineHeight: "40px", fontWeight: 700 },
+  text_card_title: { fontSize: "18px", lineHeight: "26px", fontWeight: 700 },
+  text_label: { fontSize: "14px", lineHeight: "20px", fontWeight: 600 },
+  text_disclaimer: { fontSize: "12px", lineHeight: "18px", fontWeight: 400 },
   text_body: { fontSize: "16px", lineHeight: "24px" },
   text_body_small: { fontSize: "14px", lineHeight: "20px" },
   text_button: { fontSize: "14px", lineHeight: "20px", fontWeight: 700 },
@@ -90,6 +112,25 @@ export async function authenticate(email: string, password: string): Promise<Res
 }
 export function returnPath(search: string): string {
   const next = new URLSearchParams(search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") && !/[\r\n]/.test(next)
-    ? next : REMINDERS_ROUTE;
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
+    return HOME_ROUTE;
+  }
+  const hasControl = [...next].some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+  return hasControl ? HOME_ROUTE : next;
+}
+
+export async function sessionIsValid(token: string): Promise<boolean> {
+  if (!token) return false;
+  try {
+    const { response, data } = await api.GET("/api/auth/session", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    return response.status === 200 && typeof data?.username === "string";
+  } catch {
+    return false;
+  }
 }
