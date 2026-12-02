@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0775",
+  "title": "Canario del examinador: diagnóstico visible del comando que falla y arreglo de su entorno en el runner limpio del CI",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 02/12/2026, 16:22 Lima (claude/prompt-constructor-canario-ci-verde-20261202.md): integrar #1032 en modo smoke y arreglar el canario aparte."
+  },
+  "reason": "El canario nunca pasó en el CI (EXAM_REFERENCE_FAILS_VISIBLE:backend-package y :frontend-browser-visible) y solo imprimía el código de rechazo. publish_exam._visible_command admite ahora un gancho opcional VISIBLE_DIAGNOSTIC (None por defecto: publish_exam nunca imprime salidas y el veredicto no cambia) que recibe el argv, cómo terminó (EXIT:<n>, TIMEOUT, START_FAILED) y la cola cruda de la salida; exam_canary.py lo usa y escribe en stderr y en el resumen del job el comando y las últimas 40 líneas saneadas con los patrones de pilot/ekb/route_ekb.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0775.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

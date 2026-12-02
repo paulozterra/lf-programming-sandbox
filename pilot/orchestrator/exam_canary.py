@@ -33,6 +33,8 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
 import json
+import os
+import re
 import sys
 import tempfile
 import time
@@ -50,6 +52,42 @@ CANARIES = {
     "FRONTEND": {"request": "req-990002", "task": "req990002frontend1", "area": "FRONTEND",
                  "lot": "L-CANARY-FRONTEND", "kind": "npm", "file": "app/page.tsx"},
 }
+
+
+# CHG-0775: when the reference fails a visible command, the canary shows the
+# command, how it ended and the sanitized tail of its output (stderr and the
+# job summary). Diagnostic only: the verdict and its criteria are unchanged.
+DIAGNOSTIC_LINES = 40
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def sanitize_lines(text: str, limit: int = DIAGNOSTIC_LINES) -> list[str]:
+    """Last `limit` non-empty lines, ANSI-stripped, cut at 400 characters and
+    redacted with the route's own patterns (pilot/ekb/route_ekb.SENSITIVE:
+    URLs/DSNs, e-mails, JWTs, API keys, key=value secrets, opaque blobs)."""
+    from pilot.ekb.route_ekb import sanitize
+    lines = [ANSI.sub("", line).rstrip() for line in text.replace("\r", "\n").splitlines()]
+    lines = [line for line in lines if line.strip()][-limit:]
+    return [sanitize(line[:400])[0] for line in lines]
+
+
+def report(name: str, outcome: dict, diagnostic: dict) -> None:
+    command = sanitize_lines(" ".join(map(str, diagnostic["argv"])), 1)
+    command = command[0] if command else "?"
+    tail = sanitize_lines(diagnostic["tail"])
+    print(f"::group::canary {name}: {outcome['status']} ({diagnostic['ended']}) {command}",
+          file=sys.stderr)
+    for line in tail:
+        print(line, file=sys.stderr)
+    print("::endgroup::", file=sys.stderr, flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        fence = "~~~~"
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(f"\n**canary {name}**: `{outcome['status']}` ({diagnostic['ended']})\n\n"
+                     f"{fence}text\n$ {command}\n")
+            fh.write("\n".join(line.replace(fence, "~ ~ ~ ~") for line in tail))
+            fh.write(f"\n{fence}\n")
 
 
 def lot_paths(canary: dict) -> list[str]:
@@ -97,11 +135,21 @@ def run(name: str, worktree: Path, python: str) -> dict:
             family=name.lower(), version="canary", name="holdout", timeout=600, max_output=8000,
             worktree=worktree, reference=reference, mutants=FIXTURES / name.lower() / "mut",
             python=python)
+        seen: list[dict] = []
+        previous = pe.VISIBLE_DIAGNOSTIC
+        pe.VISIBLE_DIAGNOSTIC = lambda argv, ended, tail: seen.append(
+            {"argv": argv, "ended": ended, "tail": tail})
         try:
             _, results, _ = pe.rehearse(data_root, args, True)
         except pe.ExamBlocked as exc:
-            return {"canary": name, "status": str(exc),
-                    "seconds": round(time.monotonic() - started)}
+            outcome = {"canary": name, "status": str(exc),
+                       "seconds": round(time.monotonic() - started)}
+            if seen and outcome["status"].startswith("EXAM_REFERENCE_FAILS_VISIBLE:"):
+                outcome["ended"] = seen[-1]["ended"]
+                report(name, outcome, seen[-1])
+            return outcome
+        finally:
+            pe.VISIBLE_DIAGNOSTIC = previous
     return {"canary": name, "status": "EXAM_READY_TO_PUBLISH",
             "mutants_killed": len(results) - 1, "seconds": round(time.monotonic() - started)}
 

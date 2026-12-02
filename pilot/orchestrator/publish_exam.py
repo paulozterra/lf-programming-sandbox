@@ -590,16 +590,47 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
                                        stdin=subprocess.DEVNULL, stdout=output,
                                        stderr=output, start_new_session=True)
         except OSError:
+            _diagnose(argv, "START_FAILED", None)
             return None
         try:
-            return process.wait(timeout=timeout)
+            code = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except OSError:
                 pass
             process.wait()
+            _diagnose(argv, "TIMEOUT", output)
             return None
+        if code != 0:
+            _diagnose(argv, "EXIT:" + str(code), output)
+        return code
+
+
+# CHG-0775: opt-in diagnostic of a failing visible command, for the examiner
+# canary (exam_canary.py) only. None by default: publish_exam itself never
+# prints a command's output, and the verdict does not depend on it. The hook
+# gets the argv, how it ended and the raw tail; the caller must sanitize it.
+VISIBLE_DIAGNOSTIC = None
+DIAGNOSTIC_TAIL_BYTES = 64 * 1024
+
+
+def _diagnose(argv: list, ended: str, output) -> None:
+    hook = VISIBLE_DIAGNOSTIC
+    if hook is None:
+        return
+    tail = b""
+    if output is not None:
+        try:
+            size = output.seek(0, os.SEEK_END)
+            output.seek(max(0, size - DIAGNOSTIC_TAIL_BYTES))
+            tail = output.read()
+        except OSError:
+            tail = b""
+    try:
+        hook(list(argv), ended, tail.decode("utf-8", "replace"))
+    except Exception:
+        pass
 
 
 def _kill_survivors(baseline: set[int]) -> None:

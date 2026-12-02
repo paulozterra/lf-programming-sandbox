@@ -665,3 +665,77 @@ def test_canary_ci_job_is_smoke_until_the_owner_makes_it_blocking():
     assert "always()" in verdict["if"]
     assert verdict["env"]["CANARY_OUTCOME"] == "${{ steps.canary.outcome }}"
     assert "::warning" in verdict["run"] and "CANARY_SMOKE_FAILED" in verdict["run"]
+
+
+# --- CHG-0775: diagnostic of a failing visible command (canary only) --------
+
+def test_visible_command_diagnostic_is_opt_in(tmp_path, monkeypatch):
+    """Without the hook nothing is reported and the exit code is unchanged."""
+    assert pe.VISIBLE_DIAGNOSTIC is None
+    code = "import sys; print('boom'); sys.exit(3)"
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 3
+    seen = []
+    monkeypatch.setattr(pe, "VISIBLE_DIAGNOSTIC", lambda *a: seen.append(a))
+    assert pe._visible_command([sys.executable, "-c", "pass"], tmp_path, 30) == 0
+    assert seen == []                                   # success: no diagnostic
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 3
+    argv, ended, tail = seen[-1]
+    assert ended == "EXIT:3" and "boom" in tail and argv[-1] == code
+    assert pe._visible_command([sys.executable, "-c", "import time; time.sleep(9)"], tmp_path, 1) is None
+    assert seen[-1][1] == "TIMEOUT"
+    assert pe._visible_command([str(tmp_path / "missing")], tmp_path, 5) is None
+    assert seen[-1][1:] == ("START_FAILED", "")
+    monkeypatch.setattr(pe, "VISIBLE_DIAGNOSTIC", lambda *a: 1 / 0)
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 3  # hook errors ignored
+
+
+def test_visible_command_diagnostic_keeps_only_the_tail(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(pe, "VISIBLE_DIAGNOSTIC", lambda *a: seen.append(a))
+    code = "import sys; sys.stdout.write('x' * 200000 + '\\nLAST'); sys.exit(1)"
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 1
+    tail = seen[-1][2]
+    assert len(tail) == pe.DIAGNOSTIC_TAIL_BYTES and tail.endswith("LAST")
+
+
+def test_canary_diagnostic_is_sanitized_and_short(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary
+    text = "\n".join(f"line {i}" for i in range(100)) + (
+        "\n\x1b[31mERROR\x1b[0m jdbc:postgresql://u:p@db.example.com:5432/x"
+        "\ntoken=ghp_abcdefghijklmnopqrstuvwxyz user@example.com\n")
+    lines = exam_canary.sanitize_lines(text)
+    assert len(lines) == exam_canary.DIAGNOSTIC_LINES and lines[0] == "line 62"
+    joined = "\n".join(lines)
+    for leaked in ("example.com", "ghp_", "u:p@", "\x1b["):
+        assert leaked not in joined
+    assert "ERROR" in joined
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    exam_canary.report("BACKEND", {"status": "EXAM_REFERENCE_FAILS_VISIBLE:backend-package"},
+                       {"argv": ["mvn", "-B", "package"], "ended": "EXIT:1", "tail": text})
+    written = summary.read_text()
+    assert "$ mvn -B package" in written and "EXIT:1" in written and "ghp_" not in written
+    assert written.count("~~~~") == 2
+
+
+def test_canary_reports_the_failing_visible_command_without_changing_the_verdict(monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary, publish_exam as cpe
+
+    def rehearse(root, args, v2):
+        cpe._diagnose(["mvn", "package"], "EXIT:1", None)
+        raise cpe.ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:backend-package")
+    monkeypatch.setattr(cpe, "rehearse", rehearse)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    out = exam_canary.run("BACKEND", ROOT, sys.executable)
+    assert out["status"] == "EXAM_REFERENCE_FAILS_VISIBLE:backend-package" and out["ended"] == "EXIT:1"
+    assert cpe.VISIBLE_DIAGNOSTIC is None                # restored
+    assert "::group::canary BACKEND" in capsys.readouterr().err
+
+    def blocked(root, args, v2):
+        cpe._diagnose(["x"], "EXIT:1", None)
+        raise cpe.ExamBlocked("EXAM_ENV_NOT_READY:java21")
+    monkeypatch.setattr(cpe, "rehearse", blocked)
+    out = exam_canary.run("BACKEND", ROOT, sys.executable)
+    assert "ended" not in out and capsys.readouterr().err == ""
