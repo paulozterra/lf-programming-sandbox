@@ -359,3 +359,4 @@
 | CHG-0768 | EDITORIAL | Recuperación de lote: la sucesora exige activación de formato solo si tiene un comando de formato prevalidable (FRONTEND sin Spotless procede) |  | paulozterra |  |
 | CHG-0770 | EDITORIAL | CP3.5: integración verificada nativa req1005frontend22 (run 46941024183) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1050 |
 | CHG-0772 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1053 |
+| CHG-0774 | ADDITIVE | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra |  |
