@@ -352,4 +352,4 @@
 | CHG-0750 | EDITORIAL | publish_exam: el espacio de comandos es un repositorio git desechable con el commit "worker baseline", como en el Worker |  | paulozterra |  |
 | CHG-0754 | EDITORIAL | Regla dura del owner: lo que funciona no se quita (CLAUDE.md regla 8 y EKB LF-ROUTE-REGRESION-CAPACIDAD-EN-USO) |  | paulozterra |  |
 | CHG-0755 | EDITORIAL | Examinador: entorno igual al del Worker (examiner_env.sh), doctor previo, motivo en los rechazos y canario de examen por área |  | paulozterra |  |
-| CHG-0759 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0759 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1036 |
