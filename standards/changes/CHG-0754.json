@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0754",
+  "title": "Regla dura del owner: lo que funciona no se quita (CLAUDE.md regla 8 y EKB LF-ROUTE-REGRESION-CAPACIDAD-EN-USO)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Instrucción del owner 01/12/2026 21:27 Lima: nueva regla dura, si algo funciona no se quita; registrarla en el EKB tras cuatro bloqueos seguidos del examen en V2 (req-1005) causados por cambios que sustituyeron mecanismos en uso."
+  },
+  "reason": "Solo gobierno y conocimiento, sin cambio de comportamiento de la ruta. CLAUDE.md suma la regla 8: un cambio que sustituya o retire un mecanismo en uso debe listar qué hacía el anterior y de qué dependía, conservar cada capacidad o declararla retirada con aprobación del owner, y ensayarse de punta a punta con un caso real por área en el entorno real antes de integrarse o usarse en un ejercicio; pruebas sintéticas y CI verde no bastan. pilot/ekb/route_error_catalog.json suma REGRESION_CAPACIDAD_EN_USO (categoría ROUTE_TOOL, Critical, governance, R2_NO_VE, LOUD_LATE) con el caso de V2: S2 (CHG-0729) y CHG-0478 sustituyeron el entorno heredado y el espacio de trabajo del publicador sin trasladar sus dependencias, y el examen se bloqueó cuatro veces (CHG-0741, CHG-0742, CHG-0750 y el entorno del examinador). Tras integrarse, el registro en el EKB se hace por la vía gobernada existente (route-ekb-register.yml) con lectura de vuelta. La entrada pasa validate_entry de route_ekb.py y las 32 pruebas de pilot/ekb.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "CLAUDE.md",
+      "pilot/ekb/route_error_catalog.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0754.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
