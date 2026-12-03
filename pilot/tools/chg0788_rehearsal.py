@@ -8,7 +8,7 @@ GitHub API (GH_TOKEN/GITHUB_TOKEN are removed from every T7 run).
 1. A in shadow on real requests (req-1005, req-286) at their base: original
    code vs base + this PR's diff; the four planning files are compared byte
    for byte with main, and the shadow report is printed.
-2. B on a simulated V3 ("modifica SBX-B2B-LOGIN") on main code vs this PR.
+2. B on a simulated V3 (request text of req-1005) on main code vs this PR.
 3. Old requests: T7 replay at their base (original vs + PR diff) and on the
    current main (main vs this PR); outcomes must match.
 """
@@ -224,7 +224,10 @@ def rehearsal_2():
         dest = clone("v3-" + mode.lower(), ref, ref)
         folder = dest / RUNS / V3
         folder.mkdir(parents=True)
-        (folder / "request.md").write_bytes(b"modifica SBX-B2B-LOGIN")
+        # Same request text as the last real login request (req-1005).
+        (folder / "request.md").write_bytes(subprocess.run(
+            ["git", "show", f"{MAIN}:{RUNS}/req-1005/request.md"], cwd=ROOT,
+            capture_output=True, check=True).stdout)
         run = t7(dest, V3, ref)
         view = {"outcome": run["outcome"],
                 "policy_notes": [l for l in run["stderr"].splitlines() if l.startswith("T7_FINDING_POLICY:")]}
@@ -235,6 +238,8 @@ def rehearsal_2():
             view["requirements"] = len(analysis["requirements"])
             view["derived"] = sorted(r["requirement_id"] for r in analysis["requirements"]
                                      if r.get("derived_from_requirement_id"))
+            view["data_rules"] = {r["source_requirement_id"] for r in analysis["requirements"]
+                                  if str(r.get("scope_id", "")).endswith("-DATA")}
         if reuse:
             view["decisions"] = {r["requirement_id"]: r["decision"] for r in reuse["obligations"]}
             view["reuse_rows"] = {r["requirement_id"]: r for r in reuse["obligations"]}
@@ -285,7 +290,7 @@ def rehearsal_2():
     log("V3_POLICY_NOTES", pr.get("policy_notes"))
     data_rows = {rid: {k: r.get(k) for k in ("decision", "reason", "write_paths", "path")}
                  | {"open_findings": r.get("evidence", {}).get("open_findings")}
-                 for rid, r in pr.get("reuse_rows", {}).items() if rid.startswith("REQ-SBX-B2B-R-DATA-")}
+                 for rid, r in pr.get("reuse_rows", {}).items() if _rule(rid) in pr.get("data_rules", set())}
     log("V3_DATA", {"rows": data_rows,
                     "data_lots": [l for l in pr.get("lots") or [] if l["area"] == "DATA"]})
     placement = []
@@ -299,7 +304,7 @@ def rehearsal_2():
     scope = lambda v: {l["id"] + ":" + str(l["area"]): sorted({_rule(r) for r in l["requirement_ids"]})
                        for l in v.get("lots") or [] if l["area"] not in ("CONTRATO", "INFRA") and not l.get("lot_kind")}
     log("V3_EXAM_SCOPE_RULES", {"MAIN": scope(main), "PR": scope(pr)})
-    lines = ["### Ensayo 2 — V3 simulado (`modifica SBX-B2B-LOGIN`)", "",
+    lines = ["### Ensayo 2 — V3 simulado (mismo texto de pedido que req-1005)", "",
              f"T7 main: `{main['outcome']}` · T7 PR: `{pr['outcome']}`", "",
              "Obligaciones derivadas nuevas: " + ", ".join(sorted(set(pr.get("derived") or [])
                                                                   - set(main.get("derived") or []))), "",
