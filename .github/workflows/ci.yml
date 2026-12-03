@@ -1333,38 +1333,6 @@ jobs:
   # GitHub does not emit workflow_run for a ci run started with GITHUB_TOKEN
   # (the ci CP3.6/T7 dispatch on their own generated PR), and scheduled sweeps
   # can be delayed for a long time. Hand off to policy C explicitly instead.
-  chg0788-rehearsal:
-    # TEMPORARY (CHG-0788 rehearsal): removed before the merge is requested.
-    # Never changes a verdict: continue-on-error, own job, no artifacts, no
-    # pushes/PRs/issues, no GitHub API from T7. Log and step summary only.
-    name: CHG-0788 rehearsal (temporary, non-blocking)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    continue-on-error: true
-    permissions:
-      contents: read
-    env:
-      PYTHONDONTWRITEBYTECODE: "1"
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: "3.12"
-      - name: Prepare disposable PG17 selector (shared script; the pinned guard needs a loopback server)
-        run: |
-          python3 -m pip install --disable-pip-version-check --no-input jsonschema==4.25.1 PyYAML==6.0.3 openapi-spec-validator==0.7.2
-          bash pilot/orchestrator/prepare_selector.sh
-      - name: Rehearsals 1-3 (log and step summary only)
-        timeout-minutes: 70
-        run: |
-          git config --global user.name "chg0788-rehearsal"
-          git config --global user.email "chg0788-rehearsal@example.invalid"
-          python3 -m pilot.workflow_entrypoint pilot/tools/chg0788_rehearsal.py
-
   notify-policy-c:
     name: Hand off generated PR to policy C
     needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning]

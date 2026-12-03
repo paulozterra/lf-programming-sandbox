@@ -373,7 +373,7 @@ class T7GeneratedPolicyTests(unittest.TestCase):
             stage = __import__("pathlib").Path(tmp)
             outputs = iter([SimpleNamespace(stdout=HEAD + "\n", returncode=0),
                             SimpleNamespace(stdout=b"request SCREEN-A\n", returncode=0)])
-            def run_f4(root, slug, fixtures):
+            def run_f4(root, slug, fixtures, finding_areas=None):
                 folder = root / "pilot/runs" / slug
                 (folder / "analysis.json").write_bytes(b'{"trusted":true}\n')
             with patch.object(ai.subprocess, "run", side_effect=lambda *a, **kw: next(outputs)):
@@ -388,6 +388,112 @@ class T7GeneratedPolicyTests(unittest.TestCase):
                                                        "GENERATED_CONTENT_DRIFT"):
                                 ai.evaluate_one(api, 129)
         self.assertEqual(api.writes, [])
+
+    def _t7_finding_policy_check(self, alter=lambda policy: policy, *, ancestor=True,
+                                 recomputed=None):
+        """CHG-0788: verify_generated_content on a T7 PR whose reuse_assessment.json
+        carries a finding_policy. Reaching request_meta.json means the policy check
+        passed; GENERATED_CONTENT_DRIFT before that means it blocked."""
+        from types import SimpleNamespace
+        import tempfile
+        from pilot.orchestrator.reuse_assessment import finding_policy
+        slug = "req-9"
+        paths = [f"pilot/runs/{slug}/{name}"
+                 for name in ("analysis.json", "reuse_assessment.json", "ANALYSIS_REPORT.md")]
+        item = self.generated("lf/generated-t7", paths)
+        api = FakeAPI(item, paths, self.generated_checks())
+        collected = {"cutoff_commit": "c" * 40, "invalid_reports": [], "closed": [],
+                     "informed": [],
+                     "defects": [{"finding": "req-1:F-T", "rule_code": "SBX-X-R-T",
+                                  "report": "pilot/runs/req-1/audit/report.json",
+                                  "blob": "b" * 40, "area": "BACKEND", "problem": None,
+                                  "file": "apps/time-service/src/main/java/X.java"}]}
+        analysis = b'{"applicable_rules":[{"rule_code":"SBX-X-R-T"}]}\n'
+        policy = alter(copy.deepcopy(finding_policy(collected, {"SBX-X-R-T"})[0]))
+        reuse = json.dumps({"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": [],
+                            "finding_policy": policy}).encode()
+        calls = self.last_calls = {"collect": [], "areas": []}
+
+        class Reached(Exception):
+            pass
+
+        def fake_run(args, **kw):
+            if "merge-base" in args:
+                return SimpleNamespace(returncode=0 if ancestor else 1, stdout="")
+            if args[:2] == ["git", "rev-parse"]:
+                return SimpleNamespace(stdout=HEAD + "\n", returncode=0)
+            if args[:2] == ["git", "show"] and args[2].endswith("/request.md"):
+                return SimpleNamespace(stdout=b"request SCREEN-A\n", returncode=0)
+            raise Reached(args)
+
+        def run_f4(root, slug, fixtures, finding_areas=None):
+            calls["areas"].append(finding_areas)
+            (root / ai.storage()["requests_root"] / slug / "analysis.json").write_bytes(analysis)
+
+        def collect(root, commit, request):
+            calls["collect"].append(commit)
+            return recomputed if recomputed is not None else collected
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(ai.subprocess, "run", side_effect=fake_run),                  patch("analysis.host.request_catalog.resolve",
+                       return_value=("SCREEN-A", Path(tmp))),                  patch("analysis.host.run_a1_a9_fixture.run_f4", side_effect=run_f4),                  patch("pilot.orchestrator.reuse_assessment.collect_findings",
+                       side_effect=collect),                  patch.object(ai, "_content",
+                              side_effect=lambda api, path, head:
+                              reuse if path.endswith("reuse_assessment.json") else analysis):
+                try:
+                    ai.verify_generated_content(api, item, paths, "generated-t7")
+                except Reached:
+                    calls["passed_policy"] = True
+        return calls
+
+    def test_t7_finding_policy_recomputed_on_main_passes(self):
+        calls = self._t7_finding_policy_check()
+        self.assertTrue(calls.get("passed_policy"))
+        self.assertEqual(calls["collect"], ["c" * 40])
+        self.assertEqual(calls["areas"], [[{"rule_code": "SBX-X-R-T", "area": "BACKEND"}]])
+
+    def test_t7_finding_policy_cutoff_not_on_main_blocks(self):
+        for kwargs in ({"ancestor": False},
+                       {"alter": lambda p: dict(p, cutoff_commit="not-a-sha")},
+                       {"alter": lambda p: dict(p, cutoff_commit=None)}):
+            with self.subTest(kwargs=sorted(kwargs)):
+                with self.assertRaisesRegex(ai.PolicyBlocked, "GENERATED_CONTENT_DRIFT"):
+                    self._t7_finding_policy_check(**kwargs)
+                # Blocked before reading any finding or running A9.
+                self.assertEqual(self.last_calls, {"collect": [], "areas": []})
+
+    def test_t7_finding_policy_with_altered_open_defects_blocks(self):
+        alterations = (
+            lambda p: dict(p, open_defects=[]),
+            lambda p: dict(p, open_defects=[dict(p["open_defects"][0], area="FRONTEND")]),
+            lambda p: dict(p, open_defects=[dict(p["open_defects"][0],
+                                                 file="frontend/src/app/x/page.tsx")]),
+        )
+        for index, alter in enumerate(alterations):
+            with self.subTest(alteration=index):
+                with self.assertRaisesRegex(ai.PolicyBlocked, "GENERATED_CONTENT_DRIFT"):
+                    self._t7_finding_policy_check(alter)
+                # Blocked at the policy comparison, after A9 was regenerated.
+                self.assertEqual(self.last_calls["collect"], ["c" * 40])
+                self.assertEqual(len(self.last_calls["areas"]), 1)
+                self.assertNotIn("passed_policy", self.last_calls)
+
+    def test_t7_finding_policy_different_from_recomputed_blocks(self):
+        # Same cutoff, but trusted main's reports give another policy: the
+        # candidate's copy is never trusted as sent.
+        recomputed = {"cutoff_commit": "c" * 40, "invalid_reports": [], "informed": [],
+                      "defects": [], "closed": [{"finding": "req-1:F-T",
+                                                 "rule_code": "SBX-X-R-T"}]}
+        for kwargs in ({"recomputed": recomputed},
+                       {"alter": lambda p: dict(p, closed=["req-1:F-T"])},
+                       {"alter": lambda p: dict(p, reports={})},
+                       {"alter": lambda p: dict(p, version="OTHER")}):
+            with self.subTest(kwargs=sorted(kwargs)):
+                with self.assertRaisesRegex(ai.PolicyBlocked, "GENERATED_CONTENT_DRIFT"):
+                    self._t7_finding_policy_check(**kwargs)
+                self.assertEqual(self.last_calls["collect"], ["c" * 40])
+                self.assertEqual(len(self.last_calls["areas"]), 1)
+                self.assertNotIn("passed_policy", self.last_calls)
 
     def test_generated_commit_is_reported_automatic(self):
         from orchestrator.intervention_report import (
