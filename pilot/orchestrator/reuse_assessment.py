@@ -565,6 +565,29 @@ def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path |
     return row
 
 
+def _release_finding_files(rows: list[dict], obligations: list[dict]) -> list[dict]:
+    """A file a finding makes writable in an area is no longer read-only
+    context for another EXTEND or BUILD_NEW row of that area: the lot writes
+    it (generate_chain rejects a non-reuse row whose context is writable).
+    REUSE_AS_IS rows keep it: generate_chain protects their behavior."""
+    writable = {}
+    for row, obligation in zip(rows, obligations, strict=True):
+        if row.get("evidence", {}).get("kind") == "open_audit_finding":
+            writable.setdefault(_scope_area(obligation), set()).update(row["write_paths"])
+    for row, obligation in zip(rows, obligations, strict=True):
+        files = writable.get(_scope_area(obligation), set())
+        if (not files or row["decision"] == "REUSE_AS_IS"
+                or row.get("evidence", {}).get("kind") == "open_audit_finding"):
+            continue
+        released = [x for x in row.get("reuse_context", [])
+                    if isinstance(x, dict) and x.get("role") != "DEPENDENCIA"
+                    and x.get("path") in files]
+        if released:
+            row["reuse_context"] = [x for x in row["reuse_context"] if x not in released]
+            row["evidence"] = {**row["evidence"], "context_writable_by_finding": released}
+    return rows
+
+
 def assess(index_obj: dict, obligations: list[dict], *,
            current_paths: list[str] | None = None,
            registry: dict | None = None, root: Path | None = None,
@@ -673,6 +696,7 @@ def assess(index_obj: dict, obligations: list[dict], *,
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_VERSION")
     rows = [_apply_open_findings(row, obligation, finding_policy, root)
             for row, obligation in zip(rows, obligations, strict=True)]
+    rows = _release_finding_files(rows, obligations)
     return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows,
             "finding_policy": finding_policy}
 

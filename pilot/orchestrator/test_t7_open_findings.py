@@ -14,7 +14,7 @@ import pytest
 
 from pilot.orchestrator import plan_lots
 from pilot.orchestrator.reuse_assessment import (
-    FINDING_POLICY_VERSION, ReuseBlocked, _apply_open_findings, assess,
+    FINDING_POLICY_VERSION, ReuseBlocked, _apply_open_findings, _release_finding_files, assess,
     collect_findings, finding_areas, finding_policy, stored_finding_policy)
 
 BACKEND = "apps/time-service/src/main/java/lf/sandbox/time/x/XController.java"
@@ -327,3 +327,25 @@ def test_a9_derives_area_obligation_from_finding_and_is_identical_without(tmp_pa
     assert clone["execution_area"] == "FRONTEND"
     assert rows[target["requirement_id"]]["scope_id"] == target["scope_id"]
     assert len(rows) == len(base["requirements"]) + 1
+
+
+def test_finding_file_is_released_from_other_extend_rows_context_only(repo):
+    """A registered EXTEND of the same area loses the finding file as read-only
+    context (the lot now writes it); REUSE_AS_IS rows and other areas keep it."""
+    backend = {"source_requirement_id": "SBX-X-R-TRACE", "execution_area": "BACKEND"}
+    finding = _apply_open_findings(_row("REQ-SBX-X-R-TRACE", "REUSE_AS_IS", BACKEND, [BACKEND]),
+                                   backend, _policy(("req-1:F-TRACE", "SBX-X-R-TRACE", BACKEND,
+                                                     "BACKEND")), repo)
+    extend = _row("REQ-SBX-X-R-LOGIN", "EXTEND", "apps/time-service/src/main/java/Y.java", [BACKEND])
+    reused = _row("REQ-SBX-X-R-SAFE", "REUSE_AS_IS", BACKEND, [BACKEND])
+    other = _row("REQ-SBX-X-R-UI", "EXTEND", FRONTEND, [BACKEND])
+    rows = _release_finding_files(
+        [finding, extend, reused, other],
+        [backend, {"source_requirement_id": "SBX-X-R-LOGIN", "execution_area": "BACKEND"},
+         {"source_requirement_id": "SBX-X-R-SAFE", "execution_area": "BACKEND"},
+         {"source_requirement_id": "SBX-X-R-UI", "execution_area": "FRONTEND"}])
+    assert rows[1]["reuse_context"] == []
+    assert rows[1]["evidence"]["context_writable_by_finding"] == [{"path": BACKEND, "sha256": "0" * 64}]
+    assert rows[2]["reuse_context"] == [{"path": BACKEND, "sha256": "0" * 64}]
+    assert rows[3]["reuse_context"] == [{"path": BACKEND, "sha256": "0" * 64}]
+    assert "context_writable_by_finding" not in rows[2]["evidence"]
