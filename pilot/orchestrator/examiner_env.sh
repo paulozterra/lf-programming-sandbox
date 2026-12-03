@@ -178,6 +178,9 @@ cat > "$SETTINGS" <<'XML'
   <profiles>
     <profile>
       <id>lf-maven-mirror</id>
+      <properties>
+        <aether.remoteRepositoryFilter.prefixes>false</aether.remoteRepositoryFilter.prefixes>
+      </properties>
       <repositories>
         <repository>
           <id>google-maven-central</id>
