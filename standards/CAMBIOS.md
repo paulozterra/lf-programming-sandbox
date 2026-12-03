@@ -367,4 +367,4 @@
 | CHG-0779 | EDITORIAL | T7 registry: la deriva de un archivo registrado que el PR no modifica se juzga con la historia de main (merge de main en la rama) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1062 |
 | CHG-0782 | ADDITIVE | Vigilante de Maven: volcado de hilos y conexiones de un mvn lento o colgado, y sondeo de red al inicio (solo diagnóstico, sin cambiar comandos, timeouts ni veredictos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1065 |
 | CHG-0783 | EDITORIAL | T48: un pedido con estado irresoluble se omite (sin auditarse) en lugar de abortar el barrido; los sintéticos de la allowlist vuelven a saltarse como antes de CHG-0625; aviso y alerta al owner |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1068 |
-| CHG-0786 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0786 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
