@@ -364,3 +364,4 @@
 | CHG-0774 | EDITORIAL | CP3.6: encadenamiento gobernado req-1005 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1055 |
 | CHG-0775 | EDITORIAL | Canario del examinador: diagnóstico visible del comando que falla y arreglo de su entorno en el runner limpio del CI |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1056 |
 | CHG-0777 | EDITORIAL | Paquete P separado: prueba M3 T22 determinista (P2) y espera del handoff del Train (P3), sin P1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1059 |
+| CHG-0780 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
