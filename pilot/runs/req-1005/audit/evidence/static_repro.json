@@ -1,0 +1,77 @@
+[
+ {
+  "case": "TRACE_positive",
+  "term": "trace_code",
+  "hits": 0
+ },
+ {
+  "case": "TRACE_negative_control",
+  "term": "correlation_id",
+  "hits": 4
+ },
+ {
+  "case": "LOTS_positive_rules_without_lot",
+  "total_rules": 38,
+  "without_lot": [
+   "SBX-B2B-R-A11Y-CONTRAST",
+   "SBX-B2B-R-A11Y-FORCED-COLORS",
+   "SBX-B2B-R-A11Y-INTERACTION",
+   "SBX-B2B-R-A11Y-MOTION",
+   "SBX-B2B-R-AUTH-DENY-DEFAULT",
+   "SBX-B2B-R-AUTH-ENVELOPE",
+   "SBX-B2B-R-AUTH-FAIL-CLOSED",
+   "SBX-B2B-R-AUTH-GENERIC",
+   "SBX-B2B-R-AUTH-OUTCOMES",
+   "SBX-B2B-R-AUTH-REQUEST",
+   "SBX-B2B-R-AUTH-RUNTIME-PASSWORD",
+   "SBX-B2B-R-AUTH-SESSION-AFTER-AUTH",
+   "SBX-B2B-R-AUTH-TIMEOUT",
+   "SBX-B2B-R-DESIGN-NO-HARDCODE",
+   "SBX-B2B-R-DESIGN-TOKENS",
+   "SBX-B2B-R-ERROR-CODE",
+   "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+   "SBX-B2B-R-ERROR-TRACE",
+   "SBX-B2B-R-INT-RETURN",
+   "SBX-B2B-R-INT-SESSION-STORE",
+   "SBX-B2B-R-PRIVACY-TELEMETRY",
+   "SBX-B2B-R-RATE-LIMIT",
+   "SBX-B2B-R-RESP-BREAKPOINTS",
+   "SBX-B2B-R-SESSION-CONCURRENCY",
+   "SBX-B2B-R-SESSION-IDLE",
+   "SBX-B2B-R-THEME-LIGHT",
+   "SBX-B2B-R-UX-ACTIONS",
+   "SBX-B2B-R-UX-PASSWORD-MANAGERS",
+   "SBX-B2B-R-UX-PASSWORD-VISIBILITY",
+   "SBX-B2B-R-UX-RECOVERY",
+   "SBX-B2B-R-UX-SINGLE-FLIGHT"
+  ]
+ },
+ {
+  "case": "LOTS_negative_control_rules_with_lot",
+  "with_lot": [
+   "SBX-B2B-R-DATA-ATTEMPTS",
+   "SBX-B2B-R-DATA-SESSIONS",
+   "SBX-B2B-R-DATA-USER-STORE",
+   "SBX-B2B-R-INT-EMAIL-LOGIN",
+   "SBX-B2B-R-INT-HOME",
+   "SBX-B2B-R-INT-ROUTE",
+   "SBX-B2B-R-LAYOUT-COMPOSITION"
+  ],
+  "lots": {
+   "SOL-002": "BACKEND",
+   "SOL-001": "FRONTEND"
+  }
+ },
+ {
+  "case": "HEX_positive_lib",
+  "file": "frontend/src/lib/sbx-b2b-login.ts",
+  "hex_literals": 10,
+  "px_literals": 47
+ },
+ {
+  "case": "HEX_negative_control_page",
+  "file": "frontend/src/app/sbx-b2b-login/page.tsx",
+  "hex_literals": 0,
+  "px_literals": 4
+ }
+]

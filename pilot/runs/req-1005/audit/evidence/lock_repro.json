@@ -1,0 +1,69 @@
+{
+ "query_literal": "SELECT count(*) FROM sbx_b2b_login_attempts WHERE email_normalized = ? AND outcome = 'INVALID_CREDENTIALS' AND created_at > ? AND created_at > COALESCE((SELECT max(created_at) FROM sbx_b2b_sessions WHERE account_id = ?), '-infinity'::timestamptz)",
+ "cases": [
+  {
+   "case": "POSITIVE_spaced_failures",
+   "failure_minutes": [
+    0,
+    3,
+    6,
+    9,
+    12
+   ],
+   "locked_right_after_last_failure": true,
+   "persisted_unlocks_at_minute": 15.0,
+   "persisted_lock_duration_min": 3.0,
+   "legacy_unlocks_at_minute": 27,
+   "legacy_lock_duration_min": 15,
+   "samples": [
+    {
+     "minute": 12.05,
+     "failures_counted": 5,
+     "locked": true
+    },
+    {
+     "minute": 15.55,
+     "failures_counted": 4,
+     "locked": false
+    },
+    {
+     "minute": 26.95,
+     "failures_counted": 1,
+     "locked": false
+    }
+   ]
+  },
+  {
+   "case": "NEGATIVE_control_burst_failures",
+   "failure_minutes": [
+    0,
+    0.1,
+    0.2,
+    0.3,
+    0.4
+   ],
+   "locked_right_after_last_failure": true,
+   "persisted_unlocks_at_minute": 15.0,
+   "persisted_lock_duration_min": 14.6,
+   "legacy_unlocks_at_minute": 15.4,
+   "legacy_lock_duration_min": 15,
+   "samples": [
+    {
+     "minute": 0.45,
+     "failures_counted": 5,
+     "locked": true
+    },
+    {
+     "minute": 3.95,
+     "failures_counted": 5,
+     "locked": true
+    },
+    {
+     "minute": 15.35,
+     "failures_counted": 1,
+     "locked": false
+    }
+   ]
+  }
+ ]
+}
