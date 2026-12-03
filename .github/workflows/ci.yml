@@ -125,13 +125,20 @@ jobs:
           </settings>
           XML
           grep -q "maven-central.storage-download.googleapis.com" "$maven_home/conf/settings.xml"
+      - name: "CHG-0782: Maven network probe (diagnostic, never fails)"
+        working-directory: .
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py probe --max-seconds 30
       - name: STD-BE-05 Spotless/Palantir (required for time-service)
         working-directory: .
-        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg06_baseline.py --cwd . --capture time-service-lint -- mvn -U -B -q -f apps/time-service/pom.xml spotless:check
-      - run: python3 ../standards/tools/stack_checks.py run --set spring-boot --check-id spring-verify
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label time-service-lint -- python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg06_baseline.py --cwd . --capture time-service-lint -- mvn -U -B -q -f apps/time-service/pom.xml spotless:check
+      - name: Run python3 ../standards/tools/stack_checks.py run --set spring-boot --check-id spring-verify
+        working-directory: .
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label spring-verify --cwd backend -- python3 ../standards/tools/stack_checks.py run --set spring-boot --check-id spring-verify
       - name: Compile and run staged reminders visible tests (no model)
         working-directory: .
-        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg06_baseline.py --cwd . --capture time-service-build -- mvn -U -B -q -f apps/time-service/pom.xml test
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label time-service-build -- python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg06_baseline.py --cwd . --capture time-service-build -- mvn -U -B -q -f apps/time-service/pom.xml test
       - name: DATA template psql in isolated Worker (disposable PostgreSQL)
         working-directory: .
         env:
@@ -150,12 +157,32 @@ jobs:
             sudo ln -sfn "$JAVA_HOME/bin/$tool" "/usr/local/bin/$tool"
           done
           sudo ln -sfn "$(readlink -f "$(command -v mvn)")" /usr/local/bin/mvn
-          python3 -m pytest -q pilot/worker_v08/test_native_format_real.py -p no:cacheprovider
+          python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label native-format-real -- python3 -m pytest -q pilot/worker_v08/test_native_format_real.py -p no:cacheprovider
+      # CHG-0782 SMOKE (owner, 03/12/2026): the real watcher test reports but
+      # never blocks (a runner where jcmd cannot attach must not stop the
+      # Train); the next step turns a failure into a visible warning.
+      - name: "CHG-0782: Maven watcher against a mirror that never answers (real, smoke)"
+        id: maven-watch-real
+        working-directory: .
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          LF_TEST_REAL_MAVEN_WATCH: "YES"
+        run: python3 -m pytest -q -s pilot/tools/test_maven_watch.py -p no:cacheprovider
+      - name: "CHG-0782: Maven watcher smoke verdict (warning only)"
+        if: always() && steps.maven-watch-real.outcome != 'skipped'
+        env:
+          WATCH_OUTCOME: ${{ steps.maven-watch-real.outcome }}
+        run: |
+          echo "maven watcher real test: $WATCH_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$WATCH_OUTCOME" != "success" ]; then
+            echo "::warning title=Maven watcher (smoke)::MAVEN_WATCH_REAL_FAILED:$WATCH_OUTCOME (no bloquea; ver el log del paso)"
+          fi
       - name: "T2: verify live springdoc operations against every contract"
         working-directory: .
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
-          mvn -U -B -q -f apps/time-service/pom.xml spring-boot:start
+          python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label t2-start -- mvn -U -B -q -f apps/time-service/pom.xml spring-boot:start
           python3 -m pilot.workflow_entrypoint pilot/orchestrator/contract_validate.py --compare-live http://127.0.0.1:8080/v3/api-docs --defer-pending-backend
           if grep -q '<artifactId>spring-boot-starter-flyway</artifactId>' apps/time-service/pom.xml; then
             PGPASSWORD="$DB_PASSWORD" psql -h 127.0.0.1 -U "$DB_USERNAME" -d lf_ci \
@@ -164,7 +191,15 @@ jobs:
       - name: "T2: stop springdoc verification backend"
         if: always()
         working-directory: .
-        run: mvn -B -q -f apps/time-service/pom.xml spring-boot:stop || true
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label t2-stop -- mvn -B -q -f apps/time-service/pom.xml spring-boot:stop || true
+      - name: "CHG-0782: Maven watcher dumps (diagnostic)"
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: maven-watch-backend-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/maven-watch
+          if-no-files-found: ignore
 
       - name: Publish PG06 baseline time-service-lint
         if: always() && github.ref == 'refs/heads/main'
@@ -307,7 +342,7 @@ jobs:
       - name: T16 generated Worker schema across five areas and stderr sanitization
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt pytest==8.4.2
-          python3 -m pytest -q pilot/orchestrator/test_t16_worker_schema.py pilot/orchestrator/test_t16_worker_errors.py pilot/orchestrator/test_t16_worker_e2e.py pilot/worker_v08/test_worker_context_safety.py pilot/worker_v08/test_t33_business_context.py pilot/orchestrator/test_t33_2_t7_rerun.py pilot/orchestrator/test_t33_3_contract_page.py pilot/orchestrator/test_t36_contract_ref.py pilot/worker_v08/test_t37_route_tool_defect.py pilot/orchestrator/test_t37_route_tool_proof.py pilot/worker_v08/test_t38_patch_intake.py pilot/worker_v08/test_t38_1_push_notice.py pilot/orchestrator/test_t39_exam_worker_order.py pilot/worker_v08/test_t39_1_history_forgiveness_scope.py pilot/worker_v08/test_t40_exam_controls.py pilot/worker_v08/test_s1_control_receipt.py pilot/worker_v08/test_s2_signal.py pilot/worker_v08/test_s2_r1.py pilot/orchestrator/test_s2_exam_convention.py pilot/test_t40_train_rehearsal.py pilot/orchestrator/test_t41_registry_lineage.py pilot/test_t42_owner_label_dispatch.py pilot/orchestrator/test_t43_lot_completion_actual.py pilot/orchestrator/test_t45_generated_index_conflict.py pilot/orchestrator/test_t46_conflict_replay.py pilot/orchestrator/test_t46_1_bounded_replay.py pilot/orchestrator/test_t46_2_history_pagination.py pilot/orchestrator/test_t47_template_fingerprint.py pilot/orchestrator/test_t48_exam_request_idempotence.py pilot/orchestrator/test_t49_lifecycle.py pilot/orchestrator/test_request_lifecycle_suspension.py pilot/orchestrator/test_m3_github_reader.py pilot/orchestrator/test_route_read_token.py pilot/worker_v08/test_t49_1_worker.py pilot/worker_v08/test_t49_1_worker_token_isolation.py pilot/orchestrator/test_t49_1_cp35.py pilot/orchestrator/test_t49_1_pg37.py pilot/audit/test_t49_1_audit.py pilot/audit/test_t46_audit_stage.py pilot/audit/test_a4_report_scaffold.py pilot/audit/test_a5_auditor_job.py pilot/orchestrator/test_t50_history.py pilot/orchestrator/test_t50_pg37.py pilot/test_t51_watchdog.py pilot/test_t52_main_ci.py pilot/test_t52_watchdog_measure.py pilot/test_t57_maven_mirror.py pilot/ekb/test_t56_route_ekb.py pilot/ekb/test_t56_phase2.py pilot/orchestrator/test_api_budget.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_t16_worker_schema.py pilot/orchestrator/test_t16_worker_errors.py pilot/orchestrator/test_t16_worker_e2e.py pilot/worker_v08/test_worker_context_safety.py pilot/worker_v08/test_t33_business_context.py pilot/orchestrator/test_t33_2_t7_rerun.py pilot/orchestrator/test_t33_3_contract_page.py pilot/orchestrator/test_t36_contract_ref.py pilot/worker_v08/test_t37_route_tool_defect.py pilot/orchestrator/test_t37_route_tool_proof.py pilot/worker_v08/test_t38_patch_intake.py pilot/worker_v08/test_t38_1_push_notice.py pilot/orchestrator/test_t39_exam_worker_order.py pilot/worker_v08/test_t39_1_history_forgiveness_scope.py pilot/worker_v08/test_t40_exam_controls.py pilot/worker_v08/test_s1_control_receipt.py pilot/worker_v08/test_s2_signal.py pilot/worker_v08/test_s2_r1.py pilot/orchestrator/test_s2_exam_convention.py pilot/test_t40_train_rehearsal.py pilot/orchestrator/test_t41_registry_lineage.py pilot/test_t42_owner_label_dispatch.py pilot/orchestrator/test_t43_lot_completion_actual.py pilot/orchestrator/test_t45_generated_index_conflict.py pilot/orchestrator/test_t46_conflict_replay.py pilot/orchestrator/test_t46_1_bounded_replay.py pilot/orchestrator/test_t46_2_history_pagination.py pilot/orchestrator/test_t47_template_fingerprint.py pilot/orchestrator/test_t48_exam_request_idempotence.py pilot/orchestrator/test_t49_lifecycle.py pilot/orchestrator/test_request_lifecycle_suspension.py pilot/orchestrator/test_m3_github_reader.py pilot/orchestrator/test_route_read_token.py pilot/worker_v08/test_t49_1_worker.py pilot/worker_v08/test_t49_1_worker_token_isolation.py pilot/orchestrator/test_t49_1_cp35.py pilot/orchestrator/test_t49_1_pg37.py pilot/audit/test_t49_1_audit.py pilot/audit/test_t46_audit_stage.py pilot/audit/test_a4_report_scaffold.py pilot/audit/test_a5_auditor_job.py pilot/orchestrator/test_t50_history.py pilot/orchestrator/test_t50_pg37.py pilot/test_t51_watchdog.py pilot/test_t52_main_ci.py pilot/test_t52_watchdog_measure.py pilot/test_t57_maven_mirror.py pilot/tools/test_maven_watch.py pilot/ekb/test_t56_route_ekb.py pilot/ekb/test_t56_phase2.py pilot/orchestrator/test_api_budget.py -p no:cacheprovider
       - name: T17 standards contract for five generated branch types and CI recovery (offline)
         run: |
           python3 -m pytest -q pilot/orchestrator/test_t17_generated_standards.py pilot/orchestrator/test_t17_recovery_watchdog.py pilot/orchestrator/test_t17_4_conflict_recovery.py pilot/test_t17_1_ci_selection.py pilot/worker_v08/test_t32_examiner_defect.py pilot/orchestrator/test_t31_publish_exam.py pilot/orchestrator/test_t58_auto_examiner.py pilot/metrics/test_request_timeline.py -p no:cacheprovider
@@ -584,16 +619,36 @@ jobs:
           /tmp/lf-python-runtime/bin/python -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
           PLAYWRIGHT_BROWSERS_PATH=/tmp/lf-playwright-browsers \
             /tmp/lf-python-runtime/bin/python -m playwright install --with-deps --only-shell chromium
+      - name: "CHG-0782: Maven network probe (diagnostic, never fails)"
+        working-directory: .
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py probe --max-seconds 30
       - name: Prepare real app (no oracle and no model)
         run: |
           npm --prefix frontend ci
-          mvn -B -q -f apps/time-service/pom.xml -DskipTests package
+          python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label prepare-package -- mvn -B -q -f apps/time-service/pom.xml -DskipTests package
+      # CHG-0782: the gate's `spring-boot:run` lives as long as the app, so it
+      # is not wrapped; with LF_MAVEN_WATCH_DIR the gate dumps that Maven JVM's
+      # threads only when the 90 s start times out (APP_NO_ARRANCA detail).
       - name: Run actual local Chromium against backend plus frontend
+        env:
+          LF_MAVEN_WATCH_DIR: ${{ runner.temp }}/maven-watch
         run: |
           python3 -m pilot.workflow_entrypoint pilot/worker_v08/playwright_gate.py --path / --selector main
       - name: Run declarative frontend visible suite against the real app
+        env:
+          LF_MAVEN_WATCH_DIR: ${{ runner.temp }}/maven-watch
         run: |
           python3 -m pilot.workflow_entrypoint pilot/worker_v08/playwright_gate.py --suite frontend/visible-tests --mutation-check
+      - name: "CHG-0782: Maven watcher dumps (diagnostic)"
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: maven-watch-t5-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/maven-watch
+          if-no-files-found: ignore
 
   standards-shadow:
     # D11: modo sombra. Cada paso reporta violaciones pero no bloquea el PR.
@@ -759,6 +814,26 @@ jobs:
           bash pilot/orchestrator/examiner_env.sh
           bash pilot/orchestrator/examiner_env.sh --check
           echo "examiner_env.sh: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
+      - name: "CHG-0782: Maven network probe (diagnostic, never fails)"
+        if: steps.scope.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          . /tmp/lf-examiner.env
+          python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py probe --max-seconds 30
+      # CHG-0782: the canary's mvn run inside publish_exam (untouched); a
+      # sidecar dumps any Maven JVM of this runner older than 60 s. Its summary
+      # is written to a file that the stop step adds to the job summary.
+      - name: "CHG-0782: Maven watcher sidecar start (diagnostic)"
+        if: steps.scope.outputs.run == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/maven-watch"
+          GITHUB_STEP_SUMMARY="$RUNNER_TEMP/maven-watch/sidecar-summary.md" nohup \
+            python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py sidecar --label canary --pidfile "$RUNNER_TEMP/maven-watch-sidecar.pid" \
+            --out "$RUNNER_TEMP/maven-watch" >/dev/null 2>&1 &
       # CHG-0756 SMOKE (owner, 02/12/2026): for a few days the canary step
       # reports but does not block. A failing step keeps the job green (the
       # Train blocks on ANY failing check, sandbox_train EXTRA_CHECK_FAILED), and
@@ -769,6 +844,8 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         continue-on-error: true
         shell: bash
+        env:
+          LF_MAVEN_WATCH_DIR: ${{ runner.temp }}/maven-watch
         run: |
           set -euo pipefail
           . /tmp/lf-examiner.env
@@ -787,6 +864,23 @@ jobs:
           if [ "$CANARY_OUTCOME" != "success" ]; then
             echo "::warning title=examiner canary (smoke)::CANARY_SMOKE_FAILED:$CANARY_OUTCOME (no bloquea mientras el canario esté en smoke; ver el resumen del job)"
           fi
+      - name: "CHG-0782: Maven watcher sidecar stop (diagnostic)"
+        if: steps.scope.outputs.run == 'true' && always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py sidecar-stop --pidfile "$RUNNER_TEMP/maven-watch-sidecar.pid" --out "$RUNNER_TEMP/maven-watch"
+          if [ -s "$RUNNER_TEMP/maven-watch/sidecar-summary.md" ]; then
+            cat "$RUNNER_TEMP/maven-watch/sidecar-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: "CHG-0782: Maven watcher dumps (diagnostic)"
+        if: steps.scope.outputs.run == 'true' && always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: maven-watch-canary-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/maven-watch
+          if-no-files-found: ignore
 
   worker-pilot-offline:
     name: Worker pilot (offline budget, policy, vendor integrity)

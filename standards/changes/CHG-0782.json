@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0782",
+  "title": "Vigilante de Maven: volcado de hilos y conexiones de un mvn lento o colgado, y sondeo de red al inicio (solo diagnóstico, sin cambiar comandos, timeouts ni veredictos)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 03/12/2026: registrar qué espera Maven cuando se cuelga o va lento en una VM del CI (dispatch 47015686420, job 143944468129: mvn package 437 s frente a ~21 s), causa probable del APP_NO_ARRANCA BACKEND TIMEOUT_90S intermitente del gate (T5 de #1055 y #1059, canario sobre #1008, desde req-652)."
+  },
+  "reason": "Solo diagnóstico; el arreglo de la causa irá en otro CHG. pilot/tools/maven_watch.py: run envuelve un comando con el mismo argv, cwd, entorno, stdio, grupo de procesos y código de salida, sin ningún timeout nuevo y sin matarlo nunca; si un JVM de Maven (plexus-classworlds Launcher) pasa de 60 s saca jcmd Thread.print (jstack de respaldo) y las conexiones (ss -tanp o /proc/<pid>/net) cada 60 s hasta 3 veces, con las IP mapeadas a los hosts de los repositorios configurados y los archivos abiertos del repositorio local; escribe en el artefacto maven-watch-* y en el resumen del job, nunca en stdout/stderr del paso. sidecar vigila cualquier JVM de Maven del runner (canario, sin tocar publish_exam). probe mide DNS, TCP, TLS y primer byte con curl -w contra los repositorios de la configuración real (settings global y de usuario, super POM), registra ImageOS/ImageVersion, tope 30 s, nunca falla. Saneado: de settings.xml solo los <url> de repository, pluginRepository y mirror; URLs cortadas a host/ruta y luego route_ekb.sanitize. playwright_gate.py: solo con LF_MAVEN_WATCH_DIR (que pone solo el CI), al vencer el arranque de 90 s del BACKEND vuelca los hilos de ese JVM de Maven y de la app antes del kill y agrega APP_NO_ARRANCA_VOLCADO/_ESPERA/_CONEXION; el import va dentro del gancho tras comprobar la variable y bajo try (sin la variable no se importa, lo prueba un test: camino del Worker igual). ci.yml: sondeo y vigilante en backend (Maven verify), T5 (Prepare real app y gate) y canario (sidecar y gate); prueba real con un servidor que acepta y no responde, en modo smoke (continue-on-error y ::warning::). Regla 8: mismo comando, ningún timeout nuevo, mismo código de salida, misma salida visible y mismo veredicto del gate; en el camino de fallo del gate se agregan como máximo 30 s de volcado antes del kill. No se retira nada. Sin cambios en MAVEN_ARGS, T57, Worker, publish_exam, vendor, upstream, Supabase, RLS, delegaciones, protecciones, exámenes, sandbox_train.py ni continue-on-error del canario.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/tools/maven_watch.py",
+      "pilot/tools/test_maven_watch.py",
+      "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_playwright_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0782.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1065"
+  }
+}
