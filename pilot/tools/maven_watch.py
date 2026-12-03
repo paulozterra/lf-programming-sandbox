@@ -113,16 +113,73 @@ def maven_home() -> Path | None:
     return home if (home / "conf").is_dir() else None
 
 
-def super_pom_urls(home: Path | None) -> list[str]:
+PROPERTY = re.compile(r"\$\{([A-Za-z0-9_.-]+)\}")
+CENTRAL_KEY = "maven.repo.central"
+INTERPOLATOR = "org/apache/maven/model/interpolation/ModelInterpolator.class"
+
+
+def _model_builder_jar(home: Path | None) -> str | None:
     if home is None:
+        return None
+    jars = sorted(glob.glob(str(home / "lib" / "maven-model-builder-*.jar")))
+    return jars[0] if jars else None
+
+
+def central_default(home: Path | None) -> str | None:
+    """Maven >= 3.10 writes ${maven.repo.central} in its super POM; the default
+    is a constant of its own ModelInterpolator, read here from the jar."""
+    jar = _model_builder_jar(home)
+    if jar is None:
+        return None
+    try:
+        with zipfile.ZipFile(jar) as archive:
+            raw = archive.read(INTERPOLATOR)
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return None
+    found = re.findall(rb"https?://[!-~]+", raw)
+    return found[0].decode("ascii") if found else None
+
+
+def _defines(args: list[str]) -> dict[str, str]:
+    values = {}
+    for arg in args:
+        if arg.startswith("-D") and "=" in arg:
+            key, value = arg[2:].split("=", 1)
+            values[key] = value
+    return values
+
+
+def interpolate(url: str, args: list[str] | None = None, home: Path | None = None) -> str:
+    """Resolve ${...} the way Maven does for repository URLs: -D of the
+    command line (and MAVEN_ARGS/MAVEN_OPTS), env.X, then for Central the
+    MAVEN_REPO_CENTRAL variable and Maven's own default."""
+    if "${" not in url:
+        return url
+    defines = _defines((os.environ.get("MAVEN_OPTS", "") + " " + os.environ.get("MAVEN_ARGS", "")).split())
+    defines.update(_defines(args or []))
+
+    def value(match: re.Match) -> str:
+        key = match.group(1)
+        if key in defines:
+            return defines[key]
+        if key.startswith("env.") and key[4:] in os.environ:
+            return os.environ[key[4:]]
+        if key == CENTRAL_KEY:
+            return os.environ.get("MAVEN_REPO_CENTRAL") or central_default(home) or match.group(0)
+        return match.group(0)
+    return PROPERTY.sub(value, url)
+
+
+def super_pom_urls(home: Path | None, args: list[str] | None = None) -> list[str]:
+    jar = _model_builder_jar(home)
+    if jar is None:
         return []
-    for jar in sorted(glob.glob(str(home / "lib" / "maven-model-builder-*.jar"))):
-        try:
-            with zipfile.ZipFile(jar) as archive:
-                return _xml_urls(archive.read("org/apache/maven/model/pom-4.0.0.xml").decode("utf-8"))
-        except (OSError, KeyError, zipfile.BadZipFile, UnicodeDecodeError):
-            continue
-    return []
+    try:
+        with zipfile.ZipFile(jar) as archive:
+            urls = _xml_urls(archive.read("org/apache/maven/model/pom-4.0.0.xml").decode("utf-8"))
+    except (OSError, KeyError, zipfile.BadZipFile, UnicodeDecodeError):
+        return []
+    return [interpolate(url, args, home) for url in urls]
 
 
 def settings_files(extra: list[str] | None = None) -> list[Path]:
@@ -135,7 +192,8 @@ def settings_files(extra: list[str] | None = None) -> list[Path]:
     return files
 
 
-def repository_urls(extra_settings: list[str] | None = None) -> list[tuple[str, str]]:
+def repository_urls(extra_settings: list[str] | None = None,
+                    args: list[str] | None = None) -> list[tuple[str, str]]:
     """(source, url) from the real configuration: settings (global, user and
     any -s/-gs of a Maven command line) and Maven's own super POM (Central)."""
     found: list[tuple[str, str]] = []
@@ -144,8 +202,8 @@ def repository_urls(extra_settings: list[str] | None = None) -> list[tuple[str, 
             text = path.read_text("utf-8")
         except OSError:
             continue
-        found += [(f"settings:{path.name}", url) for url in _xml_urls(text)]
-    found += [("super-pom", url) for url in super_pom_urls(maven_home())]
+        found += [(f"settings:{path.name}", interpolate(url, args)) for url in _xml_urls(text)]
+    found += [("super-pom", url) for url in super_pom_urls(maven_home(), args)]
     seen, unique = set(), []
     for source, url in found:
         if url not in seen:
@@ -324,6 +382,31 @@ def parse_threads(dump: str) -> list[dict]:
     return threads
 
 
+# What a thread is waiting on, from fixed frame names (first match wins).
+WAIT_KINDS = (
+    ("reintento-429/503", re.compile(r"ServiceUnavailableRetryExec|RetryHandler.*sleep|retryHandler", re.I)),
+    ("reintento-io", re.compile(r"execchain\.RetryExec\.execute.*|HttpRequestRetryHandler", re.I)),
+    ("conectando", re.compile(r"NioSocketImpl\.(?:connect|timedFinishConnect)|Net\.connect|SSLSocketImpl\.startHandshake")),
+    ("leyendo-socket", re.compile(r"NioSocketImpl\.(?:read|timedRead|implRead)|SocketInputStream\.read|SSLSocketImpl.*read")),
+    ("dns", re.compile(r"InetAddress.*(?:lookup|getAllByName)|Inet[46]AddressImpl\.lookup")),
+)
+
+
+def wait_kind(frames: list[str]) -> str:
+    """Classify on the frames nearest the top; the sleep of a 429/503 retry
+    sits above the transport, a socket read below it."""
+    top = frames[:12]
+    for kind, pattern in WAIT_KINDS[:1]:
+        if any(pattern.search(f) for f in top[:4]):
+            return kind
+    for kind, pattern in WAIT_KINDS[2:]:
+        if any(pattern.search(f) for f in top):
+            return kind
+    if any(WAIT_KINDS[1][1].search(f) for f in top[:4]):
+        return WAIT_KINDS[1][0]
+    return "otro"
+
+
 def waiting_threads(threads: list[dict]) -> list[dict]:
     """Threads in RUNNABLE/WAITING/TIMED_WAITING inside network or resolver code."""
     found = []
@@ -335,7 +418,7 @@ def waiting_threads(threads: list[dict]) -> list[dict]:
         resolver = next((f for f in thread["frames"] if RESOLVER_FRAME.search(f)), "")
         found.append({"name": thread["name"], "state": thread["state"],
                       "top": thread["frames"][0] if thread["frames"] else "",
-                      "resolver": resolver})
+                      "resolver": resolver, "kind": wait_kind(thread["frames"])})
     return found
 
 
@@ -495,7 +578,7 @@ def dump(pid: int, label: str, out: str | None = None, index: int = 1,
     deadline = time.monotonic() + budget
     argv = cmdline(pid)
     jvms = [pid] + [p for p in descendants(pid) if is_java(p)]
-    urls = [u for _, u in repository_urls(_settings_args(argv))]
+    urls = [u for _, u in repository_urls(_settings_args(argv), argv)]
     hosts = host_map(urls)
     source, conns = connections(jvms)
     for row in conns:
@@ -556,7 +639,7 @@ def summary_lines(result: dict) -> list[str]:
     for name in result.get("recent", []):
         lines.append(f"reciente en repositorio local: {name}")
     for thread in result["waiting"][:SUMMARY_THREADS]:
-        lines.append(f"hilo: \"{thread['name']}\" {thread['state']} en {thread['top']}"
+        lines.append(f"hilo: \"{thread['name']}\" {thread['state']} ({thread.get('kind', 'otro')}) en {thread['top']}"
                      + (f" (resolver: {thread['resolver']})" if thread["resolver"] else ""))
     if not result["waiting"]:
         lines.append("hilo: ninguno en red o resolver")
@@ -586,7 +669,7 @@ def gate_dump(pid: int, out: str | None = None, budget: float = 30.0) -> tuple[s
     """For playwright_gate on BACKEND TIMEOUT_90S: one dump, plus short
     fixed-prefix lines (waiting threads and connections) for its detail."""
     result = dump(pid, "gate-backend", out, reason="APP_NO_ARRANCA TIMEOUT", budget=budget)
-    lines = [clean(f"ESPERA: {t['name']} {t['state']} {t['top']}"
+    lines = [clean(f"ESPERA: {t['name']} {t['state']} {t.get('kind', 'otro')} {t['top']}"
                    + (f" resolver={t['resolver']}" if t["resolver"] else ""))
              for t in result["waiting"][:5]]
     lines += [clean(f"ARTEFACTO: {name}") for name in result.get("recent", [])[:3]]

@@ -61,6 +61,12 @@ def test_parse_threads_and_select_network_waits():
         ("main", "RUNNABLE"), ("BasicRepositoryConnector-repo.example.test-0-0", "TIMED_WAITING")]
     assert waiting[0]["top"] == "sun.nio.ch.Net.poll(java.base@21.0.5/Native"
     assert waiting[0]["resolver"].startswith("org.eclipse.aether.transport.http.HttpTransporter.implGet")
+    assert [t["kind"] for t in waiting] == ["leyendo-socket", "otro"]
+    retry = ["java.lang.Thread.sleep0(java.base@21/Native", "java.lang.Thread.sleep(Thread.java:509)",
+             "org.apache.http.impl.execchain.ServiceUnavailableRetryExec.execute(ServiceUnavailableRetryExec.java:95)",
+             "org.eclipse.aether.transport.apache.ApacheTransporter.execute(ApacheTransporter.java:490)"]
+    assert mw.wait_kind(retry) == "reintento-429/503"
+    assert mw.wait_kind(["sun.nio.ch.Net.connect0(Native", "sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:592)"])         == "conectando"
 
 
 def test_parse_ss_keeps_only_watched_pids():
@@ -125,6 +131,28 @@ def test_settings_urls_never_read_servers(tmp_path):
         == ["/x/s.xml", "/y/g.xml"]
 
 
+def test_super_pom_central_resolved_like_maven_3_10(tmp_path, monkeypatch):
+    """Maven >= 3.10: <url>${maven.repo.central}</url>; -D wins over
+    MAVEN_REPO_CENTRAL, which wins over Maven's own default constant."""
+    import zipfile
+    home = tmp_path / "apache-maven-9.9.9"
+    (home / "lib").mkdir(parents=True)
+    with zipfile.ZipFile(home / "lib/maven-model-builder-9.9.9.jar", "w") as jar:
+        jar.writestr("org/apache/maven/model/pom-4.0.0.xml",
+                     "<project><repositories><repository><id>central</id>"
+                     "<url>${maven.repo.central}</url></repository></repositories></project>")
+        jar.writestr(mw.INTERPOLATOR, b"\xca\xfe\x01\x00\x24https://central.example.test/maven2\x01")
+    monkeypatch.delenv("MAVEN_REPO_CENTRAL", raising=False)
+    monkeypatch.delenv("MAVEN_ARGS", raising=False)
+    monkeypatch.delenv("MAVEN_OPTS", raising=False)
+    assert mw.super_pom_urls(home) == ["https://central.example.test/maven2"]
+    monkeypatch.setenv("MAVEN_REPO_CENTRAL", "https://env.example.test/m2")
+    assert mw.super_pom_urls(home) == ["https://env.example.test/m2"]
+    assert mw.super_pom_urls(home, ["java", "-Dmaven.repo.central=https://cli.example.test/m2"]) \
+        == ["https://cli.example.test/m2"]
+    assert mw.interpolate("${unknown.key}/x") == "${unknown.key}/x"
+
+
 def test_summary_lists_hosts_threads_and_artifacts(tmp_path, monkeypatch):
     summary = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
@@ -139,7 +167,7 @@ def test_summary_lists_hosts_threads_and_artifacts(tmp_path, monkeypatch):
     assert "Maven lento: pkg (volcado 1)" in text
     assert "conexion: ESTAB 142.250.1.207:443 (repo.example.test)" in text
     assert "artefacto abierto: org/x/x/1.0/x-1.0.jar.part" in text
-    assert 'hilo: "main" RUNNABLE en sun.nio.ch.Net.poll' in text
+    assert 'hilo: "main" RUNNABLE (leyendo-socket) en sun.nio.ch.Net.poll' in text
 
 
 def test_watcher_threshold_interval_and_cap(monkeypatch):
