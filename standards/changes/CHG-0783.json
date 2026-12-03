@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0783",
+  "title": "T48: un pedido con estado irresoluble se omite (sin auditarse) en lugar de abortar el barrido; los sintéticos de la allowlist vuelven a saltarse como antes de CHG-0625; aviso y alerta al owner",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 03/12/2026: audit-request.yml lleva 15 corridas en BLOCKED REQUEST_STATE_UNRESOLVED desde el 30/11 22:30 UTC (p. ej. run 46980216586 sobre 54d9a72b); V1 (req-973) y V2 (req-1005) no se auditaron; el dispatch con request=req-1005 (run 47140430510) sí abrió #1066. Decisiones del owner del 03/12 sobre p4-prioridad (NON_ISSUE_REQUEST sin aviso) y la alerta (issue propio, un comentario por código y día)."
+  },
+  "reason": "Causa confirmada con lecturas reales (solo GET): el único pedido irresoluble es p4-prioridad, sintético de request_lifecycle_allowlist.json; require_finalized_audit (request_lifecycle.py:613-614) rechaza todo slug que no sea req-N y su plan (pilot/orchestrator/chain_plans/p4-prioridad.json) va primero en plans(), así que el barrido abortaba entero. Regresión de CHG-0625 (7af00fb1, 27/11 21:24 UTC): antes _finalized_request usaba request_state(), que da OPEN a los sintéticos. Los pedidos cerrados a mano dan AUDIT_REQUEST_NOT_FINALIZED (CLOSED_CANCELLED) y ya se excluían. request_trigger.py: sweep() salta antes de verificar los sintéticos de la allowlist que no son req-N (AUDIT_SKIPPED:NON_ISSUE_REQUEST, sin aviso), omite y no audita cualquier otro pedido con RequestStateError distinto de REQUEST_SUSPENDED/AUDIT_REQUEST_NOT_FINALIZED (AUDIT_SKIPPED:REQUEST_STATE_UNRESOLVED con su código y evento audit_trigger_skip) y sigue bloqueando si el repositorio es inválido o todos los req-N son irresolubles; candidates() conserva su firma. main(): AUDIT_TRIGGER_DONE_WITH_SKIPS con salida 3 y un ::warning:: por pedido; BLOCKED agrega ::error::; el barrido alerta al owner en el issue '[LF ROUTE ALERT] T48 audit trigger' (convención de T9.1, sin tocar el vigilante), como máximo un comentario por asunto, código y día UTC; si la alerta falla, salida 1. audit-request.yml: input dry_run y salida 3 en verde con aviso. Regla 8: se conservan orden de plans(), filtro de finalización, completed_lots tolerante, since_commit, exclusión por audit/, close_done, existing_requests/ALREADY_REQUESTED, sample_n, doble reverificación, --request (un irresoluble forzado sigue fallando), --dry-run y BLOCKED global. Sin cambios en require_finalized_audit, la verificación de cierre, la skill de auditoría, el EKB, vendor, upstream, Supabase, RLS, delegaciones, protecciones, exámenes, sandbox_train.py ni cuerpos de issues.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/audit-request.yml",
+      "pilot/audit/request_trigger.py",
+      "pilot/audit/test_t49_1_audit.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0783.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1068"
+  }
+}
