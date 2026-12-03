@@ -449,10 +449,34 @@ _DIAG_PATTERNS = (
 )
 
 
+MAVEN_WATCH_BUDGET = 30
+
+
+def _maven_watch(name: str, proc: subprocess.Popen) -> None:
+    """CHG-0782 (diagnostic only, CI): when the backend start times out and
+    LF_MAVEN_WATCH_DIR is set, dump the threads of that Maven JVM (and of the
+    app JVM, if forked) before it is killed. Without the variable nothing is
+    imported or run: the Worker's path is unchanged. Never changes the verdict."""
+    out = os.environ.get("LF_MAVEN_WATCH_DIR")
+    if not out or name != "BACKEND":
+        return
+    try:
+        from pilot.tools import maven_watch
+        dump_file, lines = maven_watch.gate_dump(proc.pid, out, budget=MAVEN_WATCH_BUDGET)
+    except Exception as exc:
+        print(f"APP_NO_ARRANCA_VOLCADO: {name} NO_DISPONIBLE {type(exc).__name__}", file=sys.stderr)
+        return
+    print(f"APP_NO_ARRANCA_VOLCADO: {name} {dump_file}", file=sys.stderr)
+    for line in lines:
+        print(f"APP_NO_ARRANCA_{line}", file=sys.stderr)
+
+
 def _start_diagnosis(name: str, proc: subprocess.Popen, seconds: int) -> None:
     code = proc.poll()
     cause = f"TIMEOUT_{seconds}S" if code is None else f"EXIT_{code}"
     print(f"APP_NO_ARRANCA_DETALLE: {name} {cause}", file=sys.stderr)
+    if code is None:
+        _maven_watch(name, proc)
     log = getattr(proc, "_lf_log", None)
     if log is None:
         return

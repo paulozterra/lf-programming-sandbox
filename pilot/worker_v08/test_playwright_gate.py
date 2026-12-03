@@ -234,6 +234,77 @@ def test_diagnosis_bounded_tail_and_preserves_write_offset(tmp_path, capsys):
         gate._stop(proc)
 
 
+# --- CHG-0782: thread dump of the Maven JVM on BACKEND TIMEOUT (CI only) -----
+class _HungProc:
+    pid = 424242
+
+    def poll(self):
+        return None
+
+
+def test_without_watch_dir_maven_watch_is_never_imported():
+    """The Worker's path: no LF_MAVEN_WATCH_DIR, so the timeout diagnosis is
+    exactly as before and pilot.tools.maven_watch is not even imported."""
+    import os
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parents[2]
+    code = ("import sys\n"
+            "from pilot.worker_v08 import playwright_gate as gate\n"
+            "class P:\n pid = 424242\n def poll(self): return None\n"
+            "try:\n gate.wait_local(1, P(), seconds=0, name='BACKEND')\n"
+            "except gate.BrowserBlocked as exc:\n print('BLOCKED', exc)\n"
+            "print('IMPORTED', 'pilot.tools.maven_watch' in sys.modules)\n")
+    env = {k: v for k, v in os.environ.items() if k != "LF_MAVEN_WATCH_DIR"}
+    result = subprocess.run([sys.executable, "-c", code], cwd=root, env=env,
+                            capture_output=True, text=True, timeout=60)
+    assert "BLOCKED APP_NO_ARRANCA" in result.stdout, result.stderr
+    assert "IMPORTED False" in result.stdout
+    assert result.stderr.strip().splitlines() == ["APP_NO_ARRANCA_DETALLE: BACKEND TIMEOUT_0S"]
+
+
+def test_backend_timeout_with_watch_dir_attaches_dump(tmp_path, capsys, monkeypatch):
+    import sys
+    import types
+    calls = []
+    fake = types.ModuleType("pilot.tools.maven_watch")
+    fake.gate_dump = lambda pid, out, budget: (calls.append((pid, out, budget)) or (
+        "gate-backend-424242-1.txt",
+        ["ESPERA: main RUNNABLE sun.nio.ch.NioSocketImpl.read",
+         "CONEXION: ESTAB 10.1.2.3:443 (repo.example.test)"]))
+    monkeypatch.setitem(sys.modules, "pilot.tools.maven_watch", fake)
+    monkeypatch.setenv("LF_MAVEN_WATCH_DIR", str(tmp_path))
+    with pytest.raises(gate.BrowserBlocked, match="^APP_NO_ARRANCA$"):
+        gate.wait_local(1, _HungProc(), seconds=0, name="BACKEND")
+    err = capsys.readouterr().err.splitlines()
+    assert calls == [(424242, str(tmp_path), gate.MAVEN_WATCH_BUDGET)]
+    assert err == ["APP_NO_ARRANCA_DETALLE: BACKEND TIMEOUT_0S",
+                   "APP_NO_ARRANCA_VOLCADO: BACKEND gate-backend-424242-1.txt",
+                   "APP_NO_ARRANCA_ESPERA: main RUNNABLE sun.nio.ch.NioSocketImpl.read",
+                   "APP_NO_ARRANCA_CONEXION: ESTAB 10.1.2.3:443 (repo.example.test)"]
+    # Only the backend's Maven, and only on a timeout (never on a dead process).
+    with pytest.raises(gate.BrowserBlocked, match="^APP_NO_ARRANCA$"):
+        gate.wait_local(1, _HungProc(), seconds=0, name="FRONTEND")
+    assert len(calls) == 1
+
+
+def test_failing_dump_never_changes_the_verdict(tmp_path, capsys, monkeypatch):
+    import sys
+    import types
+    fake = types.ModuleType("pilot.tools.maven_watch")
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("no jcmd")
+    fake.gate_dump = broken
+    monkeypatch.setitem(sys.modules, "pilot.tools.maven_watch", fake)
+    monkeypatch.setenv("LF_MAVEN_WATCH_DIR", str(tmp_path))
+    with pytest.raises(gate.BrowserBlocked, match="^APP_NO_ARRANCA$"):
+        gate.wait_local(1, _HungProc(), seconds=0, name="BACKEND")
+    err = capsys.readouterr().err.splitlines()
+    assert err == ["APP_NO_ARRANCA_DETALLE: BACKEND TIMEOUT_0S",
+                   "APP_NO_ARRANCA_VOLCADO: BACKEND NO_DISPONIBLE RuntimeError"]
+
+
 # --- CHG-0761: run every case and report expected vs observed ---------------
 class _TimeoutError(Exception):
     pass
