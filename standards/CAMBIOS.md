@@ -369,4 +369,4 @@
 | CHG-0783 | EDITORIAL | T48: un pedido con estado irresoluble se omite (sin auditarse) en lugar de abortar el barrido; los sintéticos de la allowlist vuelven a saltarse como antes de CHG-0625; aviso y alerta al owner |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1068 |
 | CHG-0785 | EDITORIAL | Auditoría: la rama de la tarea programada se publica como github-actions[bot] por audit-publish.yml (INERTE hasta el ensayo) y fase de seguridad por pedido en AUDITOR.md §3.1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1070 |
 | CHG-0787 | ADDITIVE | Maven: filtro de prefijos de Maven Resolver apagado en toda la ruta y caché de ~/.m2/repository que solo se guarda desde un push a main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1074 |
-| CHG-0788 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0788 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
