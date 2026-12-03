@@ -366,3 +366,4 @@
 | CHG-0777 | EDITORIAL | Paquete P separado: prueba M3 T22 determinista (P2) y espera del handoff del Train (P3), sin P1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1059 |
 | CHG-0779 | EDITORIAL | T7 registry: la deriva de un archivo registrado que el PR no modifica se juzga con la historia de main (merge de main en la rama) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1062 |
 | CHG-0782 | ADDITIVE | Vigilante de Maven: volcado de hilos y conexiones de un mvn lento o colgado, y sondeo de red al inicio (solo diagnóstico, sin cambiar comandos, timeouts ni veredictos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1065 |
+| CHG-0784 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
