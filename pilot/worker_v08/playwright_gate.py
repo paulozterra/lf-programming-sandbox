@@ -552,7 +552,10 @@ def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
     available()
     running = []
     try:
+        # CHG-0787: no Resolver prefixes filter (its .meta/prefixes-* fetch
+        # slept on 429 retries past the 90 s start budget).
         backend = _spawn(["mvn", "-B", "-q", "-f", pom,
+                          "-Daether.remoteRepositoryFilter.prefixes=false",
                           "spring-boot:run", "-Dspring-boot.run.arguments=--server.address=127.0.0.1"],
                          root)
         running.append(backend)

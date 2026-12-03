@@ -25,6 +25,10 @@ env:
     -Daether.transport.http.retryHandler.count=6
     -Daether.transport.http.retryHandler.interval=10000
     -Daether.transport.http.retryHandler.serviceUnavailable=429,503
+    -Daether.remoteRepositoryFilter.prefixes=false
+  # CHG-0787: the last line turns Maven Resolver's prefixes filter off (it
+  # fetched .meta/prefixes-* and slept on 429 retries: BACKEND TIMEOUT_90S).
+  # The T57 global settings.xml sets the same property for mvn under env -i.
 concurrency:
   # Each Train merge SHA must complete its own main CI; later merges must not
   # cancel it. PR revisions retain cancellation to limit redundant usage.
@@ -87,7 +91,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
       - name: Maven Central mirror with Central fallback (T57)
         shell: bash
         run: |
@@ -128,6 +131,21 @@ jobs:
           </settings>
           XML
           grep -q "maven-central.storage-download.googleapis.com" "$maven_home/conf/settings.xml"
+      # CHG-0787: Maven dependencies only (never lf.sandbox build output, never
+      # resolver bookkeeping). Restored on every event; saved only from a green
+      # push to main (after the job's last mvn), so a PR never writes a cache.
+      - name: "CHG-0787: restore Maven dependencies (~/.m2/repository)"
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/lf
+            !~/.m2/repository/.meta
+            !~/.m2/repository/.locks
+            !~/.m2/repository/.remoteRepositoryFilters
+          key: lf-m2-v1-backend-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: lf-m2-v1-backend-${{ runner.os }}-
       - name: "CHG-0782: Maven network probe (diagnostic, never fails)"
         working-directory: .
         continue-on-error: true
@@ -214,6 +232,17 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: bash pilot/tools/maven_prefixes_check.sh scan
+      - name: "CHG-0787: save Maven dependencies (push to main only)"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/lf
+            !~/.m2/repository/.meta
+            !~/.m2/repository/.locks
+            !~/.m2/repository/.remoteRepositoryFilters
+          key: ${{ steps.m2.outputs.cache-primary-key }}
       - name: "CHG-0782: Maven watcher dumps (diagnostic)"
         if: always()
         continue-on-error: true
@@ -635,6 +664,21 @@ jobs:
           </settings>
           XML
           grep -q "maven-central.storage-download.googleapis.com" "$maven_home/conf/settings.xml"
+      # CHG-0787: Maven dependencies only (never lf.sandbox build output, never
+      # resolver bookkeeping). Restored on every event; saved only from a green
+      # push to main (after the job's last mvn), so a PR never writes a cache.
+      - name: "CHG-0787: restore Maven dependencies (~/.m2/repository)"
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/lf
+            !~/.m2/repository/.meta
+            !~/.m2/repository/.locks
+            !~/.m2/repository/.remoteRepositoryFilters
+          key: lf-m2-v1-t5-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: lf-m2-v1-t5-${{ runner.os }}-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
@@ -671,6 +715,17 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: bash pilot/tools/maven_prefixes_check.sh scan
+      - name: "CHG-0787: save Maven dependencies (push to main only)"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/lf
+            !~/.m2/repository/.meta
+            !~/.m2/repository/.locks
+            !~/.m2/repository/.remoteRepositoryFilters
+          key: ${{ steps.m2.outputs.cache-primary-key }}
       - name: "CHG-0782: Maven watcher dumps (diagnostic)"
         if: always()
         continue-on-error: true
@@ -692,7 +747,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
       - name: Maven Central mirror with Central fallback (T57)
         shell: bash
         run: |
@@ -733,6 +787,21 @@ jobs:
           </settings>
           XML
           grep -q "maven-central.storage-download.googleapis.com" "$maven_home/conf/settings.xml"
+      # CHG-0787: Maven dependencies only (never lf.sandbox build output, never
+      # resolver bookkeeping). Restored on every event; saved only from a green
+      # push to main (after the job's last mvn), so a PR never writes a cache.
+      - name: "CHG-0787: restore Maven dependencies (~/.m2/repository)"
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/lf
+            !~/.m2/repository/.meta
+            !~/.m2/repository/.locks
+            !~/.m2/repository/.remoteRepositoryFilters
+          key: lf-m2-v1-shadow-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: lf-m2-v1-shadow-${{ runner.os }}-
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
@@ -751,6 +820,17 @@ jobs:
       - name: STD-GIT-01 nombre de rama
         if: github.event_name == 'pull_request'
         run: python3 standards/tools/checks.py branch "${{ github.head_ref }}" | sed 's/^STD-/::warning title=STD-GIT-01 (sombra)::STD-/' || true
+      - name: "CHG-0787: save Maven dependencies (push to main only)"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/lf
+            !~/.m2/repository/.meta
+            !~/.m2/repository/.locks
+            !~/.m2/repository/.remoteRepositoryFilters
+          key: ${{ steps.m2.outputs.cache-primary-key }}
 
   infra-local:
     name: infra local (docker compose)

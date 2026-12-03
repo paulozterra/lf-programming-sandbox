@@ -8,7 +8,9 @@
 #
 # ab: runs `mvn -B -X -f <pom> validate` like the Worker and the exams do
 # (env -i, fixed PATH /usr/local/bin:/usr/bin:/bin, empty HOME, so the only
-# configuration is Maven's GLOBAL settings.xml, T57):
+# configuration is Maven's GLOBAL settings.xml, T57). Java takes user.home
+# from /etc/passwd, not from $HOME, so each run gets its own empty local
+# repository with -Dmaven.repo.local (B must not leave files in ~/.m2):
 #   A  with the global settings.xml as installed (expected: filter off);
 #   B  with a copy of it without its <properties> block (the T57 of before
 #      CHG-0787: filter on, Resolver's default).
@@ -30,7 +32,7 @@ say() {
 
 prefix_files() {  # prefix_files <local repository>
   [ -d "$1" ] || return 0
-  find "$1" -maxdepth 2 -path '*/.meta/prefixes*' -print 2>/dev/null
+  find "$1" -maxdepth 2 -path '*/.meta/prefixes*' -printf '%TY-%Tm-%TdT%TH:%TM:%TS %p\n' 2>/dev/null
 }
 
 run_one() {  # run_one <label> <pom> [extra mvn args...]; prints "<lines> <files>"
@@ -46,7 +48,7 @@ run_one() {  # run_one <label> <pom> [extra mvn args...]; prints "<lines> <files
   {
     printf -- '- %s: mvn exit=%s, prefixes log lines=%s, .meta/prefixes-* files=%s\n' "$label" "$rc" "$lines" "$files"
     grep -E "$PATTERN" "$log" | head -5 | sed 's/^/    /'
-    prefix_files "$home/.m2/repository" | sed "s|^$home|    ~|" | head -5
+    prefix_files "$home/.m2/repository" | sed "s|$home|~|; s|^|    |" | head -5
   } >&2
   rm -rf "$home" "$log"
   printf '%s %s\n' "$lines" "$files"

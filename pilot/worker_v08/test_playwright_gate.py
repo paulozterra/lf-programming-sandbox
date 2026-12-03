@@ -49,6 +49,23 @@ def test_application_start_failure_is_explicit(tmp_path):
             gate.verify(tmp_path, path="/", selector="main", text=None, title=None)
 
 
+def test_backend_start_turns_maven_prefixes_filter_off(tmp_path, monkeypatch):
+    # CHG-0787: the gate's own mvn never fetches .meta/prefixes-* (it slept on
+    # 429 retries: BACKEND TIMEOUT_90S), whatever settings.xml the host has.
+    (tmp_path / "apps/time-service").mkdir(parents=True)
+    (tmp_path / "apps/time-service/pom.xml").write_text("<project/>")
+    (tmp_path / "frontend").mkdir()
+    (tmp_path / "frontend/package.json").write_text("{}")
+    monkeypatch.setattr(gate, "APP_START_ATTEMPTS", 1)
+    with patch.object(gate, "available"), patch.object(
+            gate, "_spawn", side_effect=gate.BrowserBlocked("APP_NO_ARRANCA")) as launch:
+        with pytest.raises(gate.BrowserBlocked, match="APP_NO_ARRANCA"):
+            gate.verify(tmp_path, path="/", selector="main", text=None, title=None)
+    argv = launch.call_args_list[0].args[0]
+    assert argv[:2] == ["mvn", "-B"] and "spring-boot:run" in argv
+    assert "-Daether.remoteRepositoryFilter.prefixes=false" in argv
+
+
 def test_no_app_files_is_failure_not_success(tmp_path):
     with pytest.raises(gate.BrowserBlocked, match="APP_NO_ARRANCA"):
         gate.verify(tmp_path, path="/", selector="main", text=None, title=None)

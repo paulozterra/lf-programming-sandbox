@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0787",
+  "title": "Maven: filtro de prefijos de Maven Resolver apagado en toda la ruta y caché de ~/.m2/repository que solo se guarda desde un push a main",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 03/12/2026 (opciones 1 y 3) sobre el APP_NO_ARRANCA_DETALLE: BACKEND TIMEOUT_90S intermitente: el vigilante de CHG-0782 (corrida 47181978858, intento 1) mostró a Maven durmiendo en ServiceUnavailableRetryExec (429) dentro de PrefixesRemoteRepositoryFilterSource.loadPrefixes mientras pedía .meta/prefixes-* al repositorio remoto."
+  },
+  "reason": "Maven 3.10.2 del runner usa Maven Resolver 2.0.26, donde el filtro de prefijos (aether.remoteRepositoryFilter.prefixes, PrefixesRemoteRepositoryFilterSource) viene activo por defecto y descarga el archivo de prefijos de cada repositorio remoto; con 429 se queda en los reintentos (count=6, interval=10000) y vence los 90 s de arranque del gate. 1) aether.remoteRepositoryFilter.prefixes=false: en el perfil lf-maven-mirror de los cinco bloques T57 idénticos (ci.yml x3, worker-native.yml, exam-rehearsal.yml, pg37-evidence.yml, examiner_env.sh) como <properties> (Maven copia las propiedades de los perfiles activos de settings a la configuración del resolver, DefaultRepositorySystemSessionFactory; llega también a mvn con env -i), en MAVEN_ARGS de ci.yml y en el spring-boot:run de playwright_gate.py. Ni la URL del espejo ni los repositorios cambian; los reintentos siguen iguales. Efecto probado en el runner con el CI del PR: A/B bajo env -i con el settings global (A sin ninguna línea de prefijos, B carga los prefijos de google-maven-central y central). 2) Caché de ~/.m2/repository en backend, T5 y estándares (modo sombra) con actions/cache/restore y actions/cache/save fijados por sha (v6.1.0): solo dependencias (se excluyen lf/, .meta, .locks y .remoteRepositoryFilters), clave lf-m2-v1-<job>-<os>-<hash de **/pom.xml>, se restaura en todo evento y se guarda solo desde un push a main verde; en PR y workflow_dispatch solo se restaura. Se quita setup-java cache: maven de backend y estándares (modo sombra) porque guardaba también desde PR (capacidad retirada por decisión del owner; la caché de esos dos jobs se conserva con los pasos nuevos). examiner-canary sigue sin caché a propósito: reproduce la sesión del examinador. Regla 8: espejo, reintentos, MAVEN_ARGS, comandos, timeouts, maven_watch y veredictos se conservan; solo se quita la consulta de prefijos. worker-native solo corre desde main: se verifica en su primera corrida real después del merge. pilot/tools/maven_prefixes_check.sh queda para diagnóstico manual (sus pasos A/B del ensayo no quedan en ci.yml). Sin cambios en require_audit_pr, sandbox_train.py, exámenes, vendor, upstream, Supabase, RLS, delegaciones, protecciones, la skill de auditoría ni las tareas programadas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/exam-rehearsal.yml",
+      ".github/workflows/pg37-evidence.yml",
+      ".github/workflows/worker-native.yml",
+      "pilot/orchestrator/examiner_env.sh",
+      "pilot/test_t57_maven_mirror.py",
+      "pilot/tools/maven_prefixes_check.sh",
+      "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_playwright_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0787.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1074"
+  }
+}
