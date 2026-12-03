@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 from pilot.config.project_config import repo_storage  # noqa: E402
 RUNS = repo_storage()["requests_root"].rstrip("/")
 TEMP = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "chg0788"
-FILES = ("reuse_assessment.json", "atomized_inputs.json", "lots.json", "chain_plan.json")
+FILES = ("reuse_assessment.json", "atomized_inputs.json", "lots.json", "chain_plan.json", "state.json")
 OLD = ["req-175", "req-180", "req-186", "req-275", "req-286", "req-391", "req-619",
        "req-652", "req-825", "req-973", "req-1005"]
 V3 = "req-990001"
@@ -71,18 +71,26 @@ def clone(name: str, ref: str, main_ref: str) -> Path:
     return dest
 
 
-def overlay(dest: Path) -> str:
+def _clean_apply(dest: Path, text: str, *flags) -> bool:
     patch = TEMP / "pr.patch"
-    patch.write_text(PATCH, encoding="utf-8")
-    if sh("git", "apply", str(patch), cwd=dest, check=False).returncode == 0:
+    patch.write_text(text, encoding="utf-8")
+    done = sh("git", "apply", *flags, str(patch), cwd=dest, check=False)
+    conflicts = git("ls-files", "-u", cwd=dest)
+    compiled = all(sh(sys.executable, "-m", "py_compile", str(dest / f), check=False).returncode == 0
+                   for f in CODE if f.endswith(".py") and (dest / f).exists())
+    if done.returncode == 0 and not conflicts and compiled:
+        return True
+    git("checkout", "-q", "--force", "HEAD", "--", ".", cwd=dest)
+    git("reset", "-q", cwd=dest)
+    return False
+
+
+def overlay(dest: Path) -> str:
+    """This PR's diff on the request's base; never a partial or conflicted file."""
+    if _clean_apply(dest, PATCH):
         return "PR_DIFF"
-    if sh("git", "apply", "--3way", str(patch), cwd=dest, check=False).returncode == 0:
+    if _clean_apply(dest, PATCH, "--3way"):
         return "PR_DIFF_3WAY"
-    git("checkout", "-q", "--", ".", cwd=dest)
-    one = sh("git", "diff", "--binary", MAIN, HEAD, "--", "pilot/orchestrator/reuse_assessment.py").stdout
-    patch.write_text(one, encoding="utf-8")
-    if sh("git", "apply", "--3way", str(patch), cwd=dest, check=False).returncode == 0:
-        return "ONLY_REUSE_ASSESSMENT"
     return "PATCH_NOT_APPLICABLE"
 
 
@@ -99,6 +107,8 @@ def main_artifacts(dest: Path, req: str):
     sh("rm", "-rf", str(folder))
     folder.mkdir(parents=True)
     for name in git("ls-tree", "-r", "--name-only", source, "--", f"{RUNS}/{req}/").splitlines():
+        if name.endswith("/state.json"):
+            continue  # T7 regenerates it from INTAKE_ACCEPTED; compared below
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(subprocess.run(["git", "show", f"{source}:{name}"], cwd=ROOT,
@@ -193,13 +203,20 @@ def replay_at_base(req: str) -> dict:
         dest = clone(f"{req}-{mode.lower()}", base, base)
         if mode == "PR":
             result["overlay"] = overlay(dest)
+            if result["overlay"] == "PATCH_NOT_APPLICABLE":
+                result["PR"] = {"outcome": "SKIPPED:PATCH_NOT_APPLICABLE", "files": {}}
+                result["PR_lots"] = None
+                result["PR_dest"] = str(dest)
+                continue
         main_artifacts(dest, req)
         run = t7(dest, req, base)
         result[mode] = {"outcome": run["outcome"], "files": same_as_main(dest, req),
                         "legacy_notice": "T7_FINDING_POLICY:LEGACY_RECEIPT_WITHOUT_POLICY" in run["stderr"]}
         result[mode + "_lots"] = lots_without_pg06(dest, req)
         result[mode + "_dest"] = str(dest)
-    result["lots_equal_without_pg06_block"] = result.pop("ORIGINAL_lots") == result.pop("PR_lots")
+    original_lots, pr_lots = result.pop("ORIGINAL_lots"), result.pop("PR_lots")
+    result["lots_equal_without_pg06_block"] = (None if result.get("overlay") == "PATCH_NOT_APPLICABLE"
+                                               else original_lots == pr_lots)
     return result
 
 
@@ -209,20 +226,24 @@ def rehearsal_1_and_3():
         row = replay_at_base(req)
         dest = Path(row.pop("PR_dest"))
         row.pop("ORIGINAL_dest")
-        if req in ("req-1005", "req-286"):
-            report = sh(sys.executable, "pilot/orchestrator/rule_coverage.py", "--root", ".",
-                        "--request-id", req, cwd=dest, check=False)
-            if report.returncode == 0:
-                data = json.loads(report.stdout)
-                row["shadow_summary"] = data["summary"]
-                row["shadow_without_lot"] = data["without_lot"]
-                sys.path.insert(0, str(ROOT))
-                from pilot.orchestrator.rule_coverage import render
-                SUMMARY.append(render(data))
-            else:
-                row["shadow_error"] = report.stderr[-400:]
         log("BASE_REPLAY " + req, row)
         rows[req] = row
+    # Shadow report (A) on the real committed artifacts, with this PR's code.
+    shadow = clone("shadow-pr", HEAD, HEAD)
+    for req in ("req-1005", "req-286"):
+        report = sh(sys.executable, "pilot/orchestrator/rule_coverage.py", "--root", ".",
+                    "--request-id", req, cwd=shadow, check=False)
+        if report.returncode == 0:
+            data = json.loads(report.stdout)
+            rows[req]["shadow_summary"] = data["summary"]
+            rows[req]["shadow_without_lot"] = data["without_lot"]
+            log("SHADOW " + req, {"summary": data["summary"], "without_lot": data["without_lot"],
+                                  "cutoff": data["cutoff_commit"]})
+            sys.path.insert(0, str(ROOT))
+            from pilot.orchestrator.rule_coverage import render
+            SUMMARY.append(render(data))
+        else:
+            log("SHADOW_ERROR " + req, report.stderr[-400:])
     current = {}
     for mode, ref in (("MAIN", MAIN), ("PR", HEAD)):
         dest = clone("current-" + mode.lower(), ref, ref)
@@ -259,6 +280,9 @@ def rehearsal_2():
         # Same request text as the last real login request (req-1005).
         (folder / "request.md").write_bytes(subprocess.run(
             ["git", "show", f"{MAIN}:{RUNS}/req-1005/request.md"], cwd=ROOT,
+            capture_output=True, check=True).stdout)
+        (folder / "request_meta.json").write_bytes(subprocess.run(
+            ["git", "show", f"{MAIN}:{RUNS}/req-1005/request_meta.json"], cwd=ROOT,
             capture_output=True, check=True).stdout)
         run = t7(dest, V3, ref)
         chain_diagnostic(dest, V3)

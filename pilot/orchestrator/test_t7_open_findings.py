@@ -195,7 +195,21 @@ def test_reused_row_with_defect_in_its_area_extends_the_finding_file(repo):
     assert out["sha256"] == hashlib.sha256((repo / BACKEND).read_bytes()).hexdigest()
     assert out["evidence"] == {"kind": "open_audit_finding", "decision_before": "REUSE_AS_IS",
                                "findings": ["req-1:F-TRACE"],
-                               "reused_evidence": {"kind": "registered_rule", "key": "SBX-X-R-TRACE"}}
+                               "reused_evidence": {"kind": "registered_rule", "key": "SBX-X-R-TRACE"},
+                               "previous_reuse_context": [{"path": BACKEND, "sha256": "0" * 64}]}
+
+
+def test_extend_by_finding_keeps_only_other_area_dependencies(repo):
+    other = "apps/time-service/src/main/java/lf/sandbox/time/x/XService.java"
+    row = _row("REQ-SBX-X-R-TRACE", "REUSE_AS_IS", BACKEND, [BACKEND, other])
+    row["reuse_context"].append({"path": DATA, "sha256": "0" * 64, "role": "DEPENDENCIA",
+                                 "component_area": "DATA"})
+    out = _apply_open_findings(row, {"source_requirement_id": "SBX-X-R-TRACE",
+                                     "execution_area": "BACKEND"},
+                               _policy(("req-1:F-TRACE", "SBX-X-R-TRACE", BACKEND, "BACKEND")), repo)
+    assert out["reuse_context"] == [{"path": DATA, "sha256": "0" * 64, "role": "DEPENDENCIA",
+                                     "component_area": "DATA"}]
+    assert [x["path"] for x in out["evidence"]["previous_reuse_context"]] == [BACKEND, other]
 
 
 def test_derived_row_of_other_area_extends_only_its_own_area_file(repo):

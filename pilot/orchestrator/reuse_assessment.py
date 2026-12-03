@@ -531,8 +531,8 @@ def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path |
     mine = [d for d in policy["open_defects"] if d["rule_code"] == rule]
     if not mine or area is None:
         return row
-    local = [d for d in mine if d["area"] == area]
-    if not local:
+    local_findings = [d for d in mine if d["area"] == area]
+    if not local_findings:
         if area == "DATA":
             row["reason"] = "HALLAZGO_ABIERTO_DATA_SOLO_LECTURA"
             row["evidence"] = {**row["evidence"],
@@ -540,22 +540,28 @@ def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path |
         return row
     if root is None:
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
-    files = sorted({d["file"] for d in local})
+    files = sorted({d["file"] for d in local_findings})
     for rel in files:
         file = root / rel
         if file.is_symlink() or not file.is_file():
             raise ReuseBlocked("HALLAZGO_ARCHIVO_INEXISTENTE:" + rel)
     writable = sorted(set(row.get("write_paths", [])) | set(files))
     owner = row["path"] if row.get("path") in writable else files[0]
+    context = row.get("reuse_context", [])
+    # Like a registered EXTEND, the row keeps no same-area reuse context: a
+    # same-area file another row of the lot extends cannot be protected by an
+    # EXTEND row (generate_chain). Other-area dependencies stay read-only.
+    foreign = [x for x in context if isinstance(x, dict) and x.get("role") == "DEPENDENCIA"]
+    local = [x for x in context if x not in foreign]
+    evidence = {"kind": "open_audit_finding", "decision_before": row["decision"],
+                "findings": sorted({d["finding"] for d in local_findings}),
+                "reused_evidence": row["evidence"]}
+    if local:
+        evidence["previous_reuse_context"] = local
     row.update(
         decision="EXTEND", path=owner,
         sha256=hashlib.sha256((root / owner).read_bytes()).hexdigest(),
-        write_paths=writable,
-        reuse_context=[x for x in row.get("reuse_context", [])
-                       if not (isinstance(x, dict) and x.get("path") in writable)],
-        evidence={"kind": "open_audit_finding", "decision_before": row["decision"],
-                  "findings": sorted({d["finding"] for d in local}),
-                  "reused_evidence": row["evidence"]})
+        write_paths=writable, reuse_context=foreign, evidence=evidence)
     return row
 
 
