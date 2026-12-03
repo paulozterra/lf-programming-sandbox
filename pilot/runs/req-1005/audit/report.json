@@ -57,7 +57,7 @@
   "audit_context": {
     "audit_id": "AUDIT-req-1005-2026-12-03",
     "source_revision": "e785885d379c1db983c62d654398e7ab2e21a8bd",
-    "started_at": "2026-12-03T16:14:59Z",
+    "started_at": "2026-12-03T16:21:56Z",
     "source_execution_id": null,
     "source_run_started_at": null,
     "new_e2e_executed": false,
@@ -455,7 +455,7 @@
       "capture_ref": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Controlador de login (correo y usuario), sesión y logout leído línea a línea en el commit de cierre.",
       "capture_sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
     },
@@ -466,7 +466,7 @@
       "capture_ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Servicio persistido: cuentas, intentos, bloqueo, sesiones y revocación leído línea a línea.",
       "capture_sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da"
     },
@@ -477,7 +477,7 @@
       "capture_ref": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Servicio de login existente reutilizado (política: bloqueo de 15 min tras 5 fallos, sesión 30 min).",
       "capture_sha256": "402d1c7fe84c5315ee1af41ddc39c02086e6ac02a6e9e0ca876c0e8769722100"
     },
@@ -488,7 +488,7 @@
       "capture_ref": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Migración Flyway de cuentas, intentos y sesiones.",
       "capture_sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
     },
@@ -499,7 +499,7 @@
       "capture_ref": "contracts/sbx-b2b-login.openapi.yaml",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Contrato OpenAPI: login, session y logout con sus códigos.",
       "capture_sha256": "f69d0dc5f9625b3c8a7d5a129529c4ee3029a49729a909c4ad2547f6b13f5cb0"
     },
@@ -510,7 +510,7 @@
       "capture_ref": "frontend/src/lib/api/generated/sbx-b2b-login.ts",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Cliente generado: incluye /api/auth/login, /api/auth/session y /api/auth/logout.",
       "capture_sha256": "ce749a98e2bb1aa8c4b27da76db57e1b616f5f359b31efc1c8c11298131ad44b"
     },
@@ -521,7 +521,7 @@
       "capture_ref": "frontend/src/app/sbx-b2b-login/page.tsx",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Pantalla /sbx-b2b-login leída línea a línea.",
       "capture_sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
     },
@@ -532,7 +532,7 @@
       "capture_ref": "frontend/src/lib/sbx-b2b-login.ts",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Cliente, tokens, catálogo de errores, returnPath y sessionIsValid leídos.",
       "capture_sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
     },
@@ -543,7 +543,7 @@
       "capture_ref": "frontend/src/app/home/page.tsx",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Pantalla /home: valida sesión en servidor y redirige a login con next=/home.",
       "capture_sha256": "480e3ed5e6c7c8634984890de54ba144021a5267707d7a96d368154658a58d9c"
     },
@@ -554,7 +554,7 @@
       "capture_ref": "frontend/src/app/sbx-rem-list/page.tsx",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Pantalla protegida existente: redirección a /sbx-b2b-login?next=/sbx-rem-list (línea 10).",
       "capture_sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
     },
@@ -565,7 +565,7 @@
       "capture_ref": "pilot/runs/req-1005/analysis.json",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Análisis del pedido: 38 reglas; 28 frentes cerrados SOURCE_ONLY/SIMULATED_ADMISSION_LIFT sin lote.",
       "capture_sha256": "d9da6951e490866128d27b109d20ad9d12811db141b6642942ab9ca43870d044"
     },
@@ -576,7 +576,7 @@
       "capture_ref": "pilot/runs/req-1005/lots.json",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Lotes SOL-001 (FRONTEND) y SOL-002 (BACKEND) con 7 reglas en total.",
       "capture_sha256": "eaf2947c1c3efe1dc6daea71eae149376f9a418254e28afa95186ed6129e2f1f"
     },
@@ -587,7 +587,7 @@
       "capture_ref": "pilot/runs/req-1005/audit/evidence/lock_repro.json",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Consulta literal de conteo de fallos ejecutada sobre la migración literal en Postgres 16 local, minuto a minuto.",
       "capture_sha256": "5611df264f991342c8daacbd1ec7b9ffb04c6e5ba8a7798f223b324bac30463a"
     },
@@ -598,7 +598,7 @@
       "capture_ref": "pilot/runs/req-1005/audit/evidence/frontend_repro.json",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Pantalla del commit de cierre renderizada con React 19.2.4 en jsdom y respuestas simuladas.",
       "capture_sha256": "c83eda88397132a82964007c482babad3f1f2fffaeea0865d9abc231ca730618"
     },
@@ -609,7 +609,7 @@
       "capture_ref": "pilot/runs/req-1005/audit/evidence/static_repro.json",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Búsqueda de trace_code, reparto de reglas por lote y literales HEX/px en el commit de cierre.",
       "capture_sha256": "de998e1a2553b1e95707090ab08df2a64a008077a69cbe73b67c52de36baaaa5"
     },
@@ -620,9 +620,9 @@
       "capture_ref": "pilot/runs/req-1005/audit/evidence/lock_repro.py",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Código del reproductor de bloqueo (argumentos en lock_repro_args.json).",
-      "capture_sha256": "d3a1e42d454525fcd30919e026e112f4405be610be5d14a33cbd5ccd045c6d6f"
+      "capture_sha256": "96b984612ceece834d0501c38761aba4ddd422754fa28c36a7e04359b9f76c35"
     },
     {
       "id": "EV-FE-SRC",
@@ -631,7 +631,7 @@
       "capture_ref": "pilot/runs/req-1005/audit/evidence/frontend_reproducer.mjs",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Código del reproductor de pantalla.",
       "capture_sha256": "c79fe21854c2545f91f30bdca3d540755c75e83967e8a39d4c1d7477d9ea12ae"
     },
@@ -642,7 +642,7 @@
       "capture_ref": "pilot/runs/req-1005/audit/evidence/static_repro.py",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Código del reproductor estático (argumentos en static_repro_args.json).",
       "capture_sha256": "a84fe54d83b708dae4b8c183c465366b34ff15d76e7ba56a5a16132f009c3bba"
     },
@@ -653,7 +653,7 @@
       "capture_ref": "pilot/runs/req-1005/audit/cohort_sample.json#/rows",
       "source_execution_id": null,
       "observed_at": null,
-      "collected_at": "2026-12-03T16:14:59Z",
+      "collected_at": "2026-12-03T16:21:56Z",
       "claim": "Sin corridas del pipeline LF para este pedido: cohorte vacía.",
       "capture_sha256": "0fc3c38b2208033a70a1fff03b2ff41c6d866e25beaaf0f310a8ab3e30ef17c6"
     }

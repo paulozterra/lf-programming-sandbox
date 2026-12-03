@@ -7,7 +7,30 @@
   "max_failures": 5,
   "lock_minutes": 15,
   "cases": [
-    {"case": "POSITIVE_spaced_failures", "failure_minutes": [0, 3, 6, 9, 12]},
-    {"case": "NEGATIVE_control_burst_failures", "failure_minutes": [0, 0.1, 0.2, 0.3, 0.4]}
-  ]
+    {
+      "case": "POSITIVE_spaced_failures",
+      "failure_minutes": [
+        0,
+        3,
+        6,
+        9,
+        12
+      ]
+    },
+    {
+      "case": "NEGATIVE_control_burst_failures",
+      "failure_minutes": [
+        0,
+        0.1,
+        0.2,
+        0.3,
+        0.4
+      ]
+    }
+  ],
+  "account_insert_values": {
+    "company_code": "SBX-EMP-001",
+    "profile": "SBX_B2B_OPERADOR",
+    "status": "ACTIVE"
+  }
 }

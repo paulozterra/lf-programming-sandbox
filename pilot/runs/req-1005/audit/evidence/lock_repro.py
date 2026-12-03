@@ -21,11 +21,12 @@ def psql(sql):
 psql("DROP SCHEMA IF EXISTS audit CASCADE; CREATE SCHEMA audit;")
 subprocess.run(["psql", *conn, "-v", "ON_ERROR_STOP=1", "-q", "-c", "SET search_path=audit;" + show(args["migration"])], check=True, capture_output=True, text=True)
 email = args["email"]
+acc = args["account_insert_values"]
 base = "2026-12-01 10:00:00+00"
 out = {"query_literal": query, "cases": []}
 for case in args["cases"]:
     psql("SET search_path=audit; TRUNCATE sbx_b2b_login_attempts, sbx_b2b_sessions, sbx_b2b_accounts RESTART IDENTITY CASCADE;"
-         f"INSERT INTO sbx_b2b_accounts(email,password_hash,company_code,profile,status) VALUES ('{email}','{args['fake_hash']}','SBX-EMP-001','SBX_B2B_OPERADOR','ACTIVE');")
+         f"INSERT INTO sbx_b2b_accounts(email,password_hash,company_code,profile,status) VALUES ('{email}','{args['fake_hash']}','{acc['company_code']}','{acc['profile']}','{acc['status']}');")
     for m in case["failure_minutes"]:
         psql(f"SET search_path=audit; INSERT INTO sbx_b2b_login_attempts(account_id,email_normalized,outcome,correlation_id,created_at) VALUES (1,'{email}','INVALID_CREDENTIALS','c-{m}', timestamptz '{base}' + interval '{m} minutes');")
     last = max(case["failure_minutes"])
