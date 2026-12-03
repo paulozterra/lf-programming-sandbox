@@ -30,7 +30,7 @@ jobs:
   route:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Checkout trusted main, never PR code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

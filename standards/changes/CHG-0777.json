@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0777",
+  "title": "Paquete P separado: prueba M3 T22 determinista (P2) y espera del handoff del Train (P3), sin P1",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 02/12/2026: separar el paquete P de #1008; P2 y P3 entran aparte y P1 queda en #1008 con diagnóstico antes que arreglo."
+  },
+  "reason": "Separación del paquete P del PR #1008 (CHG-0737): este cambio lleva solo P2 y P3, sin P1 (publish_exam._survivors y sus pruebas en test_s2_r1.py), porque el canario del examinador falló una vez sobre #1008 (run 46990767268, job 143856813201: BACKEND EXAM_TIME_BUDGET_EXCEEDED a 1439 s; FRONTEND APP_NO_ARRANCA_DETALLE: BACKEND TIMEOUT_90S) y P1 sigue en diagnóstico en #1008. Ninguno de los archivos de este cambio está en el alcance del canario (exam_canary.SCOPE). P2: test_t22_positive_end_to_end_publishes_exactly_once falló una vez en el CI de main (run 46700732854, job 142833206725) con REQUEST_STATE_UNRESOLVED:OTHER. La causa no es el lector M3 ni el gh falso: request_state -> current_view -> MainView ejecuta git cat-file con timeout=15, y Popen.wait(timeout) de la biblioteca estándar sondea con time.sleep cuando el proceso cerró sus tuberías pero aún no se puede recoger (frecuente bajo carga); el fixture prohibía cualquier time.sleep, y el AssertionError se tipaba como OTHER. Se corrige solo el fixture: un sleep real cuyo llamador es el módulo subprocess se permite; cualquier otro, incluido un sleep real del lector, sigue fallando. request_lifecycle.py no cambia. Regresiones: el camino de sondeo forzado de forma determinista y que el fixture sigue rechazando un sleep real del lector. Con el fixture anterior y la CPU saturada fallaron 43 de 50 ejecuciones; con el nuevo, 0 de 50. P3: el handoff del Train tras el PR #992 (run 46572342568) dio BASE_NO_VERDE porque esperó 15 min y backend (Maven verify) tardó 19. wait_seconds pasa de 900 a 1500 (dentro del rango validado 60-1800) y timeout-minutes del job route de train-handoff.yml de 25 a 35, para que el job no muera antes que push_wait (240 s) + espera + un sondeo + 3 min de preparación. Se actualiza el pin de test_workflow_base_ci.py y una prueba T52 nueva fija ese invariante. Observación: el reintento único de jobs fallidos (T27.1) reinicia la espera; ese caso ya no cabía con 25 min y tampoco cabe con 35. Regla 8, espera anterior del handoff: el job route de train-handoff.yml tenía timeout-minutes 25 y la puerta train_main_ci_gate_v1.json esperaba el CI de main wait_seconds 900 con poll_seconds 15 y push_wait_seconds sin cambios; se conservan el workflow despachado (ci.yml en main), los eventos aceptados, el sondeo, el reintento único T27.1 y el veredicto BASE_NO_VERDE; solo se alargan la espera y el límite del job. Pendiente: la evidencia real es el primer handoff del Train después de integrar este cambio. Sin cambios en vendor, upstream, Supabase, RLS, delegaciones, protecciones ni exámenes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/train-handoff.yml",
+      "pilot/orchestrator/test_m3_github_reader.py",
+      "pilot/test_t52_main_ci.py",
+      "pilot/test_workflow_base_ci.py",
+      "pilot/train_main_ci_gate_v1.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0777.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1059"
+  }
+}

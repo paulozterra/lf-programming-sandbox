@@ -91,10 +91,19 @@ def no_real_gh(tmp_path, monkeypatch):
 
 @pytest.fixture
 def fake(monkeypatch):
-    """Point 11: time is injected; a real sleep would fail the test."""
+    """Point 11: time is injected; a real sleep would fail the test.
+    P2 (CHG-0737): except the stdlib's own Popen.wait(timeout) poll of a local
+    subprocess (git in MainView): it is not the reader's backoff, is bounded
+    by that subprocess timeout and, under load, may sleep a few milliseconds."""
     import time
+    real_sleep = time.sleep
+
+    def guarded_sleep(seconds):
+        if sys._getframe(1).f_globals.get("__name__") == "subprocess":
+            return real_sleep(seconds)
+        raise AssertionError("real sleep")
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setattr(time, "sleep", lambda s: (_ for _ in ()).throw(AssertionError("real sleep")))
+    monkeypatch.setattr(time, "sleep", guarded_sleep)
 
     def install(*script, router=None):
         f = Fake(script, router=router)
@@ -689,6 +698,41 @@ def test_t22_lifecycle_api_returns_lists(fake):
 
 
 def test_t22_positive_end_to_end_publishes_exactly_once(fake, tmp_path, monkeypatch):
+    _t22_publish_twice(fake, tmp_path, monkeypatch)
+
+
+def _git_reaped_after_its_pipes_close(monkeypatch):
+    """P2 (CHG-0737): under load a local `git` (MainView, timeout=15) closes
+    its pipes before it can be reaped, so the stdlib's Popen.wait(timeout)
+    polls with time.sleep. Force that path once per process."""
+    import weakref
+    original, missed, polled = subprocess.Popen._try_wait, weakref.WeakSet(), []
+
+    def try_wait(self, flags):
+        if flags == os.WNOHANG and self not in missed:
+            missed.add(self)
+            polled.append(list(self.args))
+            return (0, 0)
+        return original(self, flags)
+    monkeypatch.setattr(subprocess.Popen, "_try_wait", try_wait)
+    return polled
+
+
+def test_p2_t22_stdlib_wait_poll_of_local_git_is_not_a_reader_sleep(fake, tmp_path, monkeypatch):
+    polled = _git_reaped_after_its_pipes_close(monkeypatch)
+    _t22_publish_twice(fake, tmp_path, monkeypatch)
+    assert polled and all(argv[0] == "git" for argv in polled)
+
+
+def test_p2_fixture_still_rejects_a_real_sleep_of_the_reader(fake):
+    f = fake(resp(502, "<html>bad gateway</html>"), resp(200))
+    rl._GitHubIO.sleep = None          # the reader falls back to time.sleep
+    with pytest.raises(AssertionError, match="real sleep"):
+        rl.github_issue_api("issues/1")
+    assert len(f.calls) == 1
+
+
+def _t22_publish_twice(fake, tmp_path, monkeypatch):
     import native_feedback_delivery as nfd
     root = _t22_root(tmp_path)
     seen = []
