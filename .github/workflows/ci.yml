@@ -1384,7 +1384,7 @@ jobs:
         run: |
           git config --global user.name "chg0788-rehearsal"
           git config --global user.email "chg0788-rehearsal@example.invalid"
-          python3 pilot/tools/chg0788_rehearsal.py
+          python3 -m pilot.workflow_entrypoint pilot/tools/chg0788_rehearsal.py
 
   notify-policy-c:
     name: Hand off generated PR to policy C

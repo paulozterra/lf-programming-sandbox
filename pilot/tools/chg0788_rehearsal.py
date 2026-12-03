@@ -22,6 +22,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(os.environ.get("GITHUB_WORKSPACE", ".")).resolve()
+sys.path.insert(0, str(ROOT))
+from pilot.config.project_config import repo_storage  # noqa: E402
+RUNS = repo_storage()["requests_root"].rstrip("/")
 TEMP = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "chg0788"
 FILES = ("reuse_assessment.json", "atomized_inputs.json", "lots.json", "chain_plan.json")
 OLD = ["req-175", "req-180", "req-186", "req-275", "req-286", "req-391", "req-619",
@@ -42,12 +45,19 @@ def git(*argv, cwd=ROOT, check=True):
     return sh("git", *argv, cwd=cwd, check=check).stdout.strip()
 
 
-MAIN = git("rev-parse", "origin/main")
-HEAD = git("rev-parse", "HEAD")
-CODE = [p for p in git("diff", "--name-only", MAIN, HEAD).splitlines()
-        if (p.startswith(("analysis/", "pilot/")) and not p.startswith("pilot/tools/chg0788")
-            and "/test_" not in p)]
-PATCH = sh("git", "diff", "--binary", MAIN, HEAD, "--", *CODE).stdout
+MAIN = HEAD = PATCH = ""
+CODE: list = []
+
+
+def init():
+    """Resolved at run time only (the workflow command smoke check imports)."""
+    global MAIN, HEAD, CODE, PATCH
+    MAIN = git("rev-parse", "origin/main")
+    HEAD = git("rev-parse", "HEAD")
+    CODE = [p for p in git("diff", "--name-only", MAIN, HEAD).splitlines()
+            if (p.startswith(("analysis/", "pilot/")) and not p.startswith("pilot/tools/chg0788")
+                and "/test_" not in p)]
+    PATCH = sh("git", "diff", "--binary", MAIN, HEAD, "--", *CODE).stdout
 
 
 def clone(name: str, ref: str, main_ref: str) -> Path:
@@ -77,10 +87,10 @@ def overlay(dest: Path) -> str:
 
 
 def main_artifacts(dest: Path, req: str):
-    folder = dest / "pilot/runs" / req
+    folder = dest / RUNS / req
     sh("rm", "-rf", str(folder))
     folder.mkdir(parents=True)
-    for name in git("ls-tree", "-r", "--name-only", MAIN, "--", f"pilot/runs/{req}/").splitlines():
+    for name in git("ls-tree", "-r", "--name-only", MAIN, "--", f"{RUNS}/{req}/").splitlines():
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(subprocess.run(["git", "show", f"{MAIN}:{name}"], cwd=ROOT,
@@ -109,8 +119,8 @@ def t7(dest: Path, req: str, base: str) -> dict:
 def same_as_main(dest: Path, req: str) -> dict:
     out = {}
     for name in FILES:
-        path = dest / "pilot/runs" / req / name
-        ref = subprocess.run(["git", "show", f"{MAIN}:pilot/runs/{req}/{name}"], cwd=ROOT,
+        path = dest / RUNS / req / name
+        ref = subprocess.run(["git", "show", f"{MAIN}:{RUNS}/{req}/{name}"], cwd=ROOT,
                              capture_output=True)
         if ref.returncode != 0:
             out[name] = "ABSENT_ON_MAIN" if not path.exists() else "NEW_FILE"
@@ -123,16 +133,16 @@ def same_as_main(dest: Path, req: str) -> dict:
 
 
 def base_of(req: str) -> str:
-    raw = subprocess.run(["git", "show", f"{MAIN}:pilot/runs/{req}/atomized_inputs.json"],
+    raw = subprocess.run(["git", "show", f"{MAIN}:{RUNS}/{req}/atomized_inputs.json"],
                          cwd=ROOT, capture_output=True)
     if raw.returncode == 0:
         return json.loads(raw.stdout)["target_binding"]["base_head_sha"]
     # REUSE_AS_IS-only requests: the commit that submitted request.md on main.
-    return git("log", "--format=%H", "--diff-filter=A", MAIN, "--", f"pilot/runs/{req}/request.md").splitlines()[-1]
+    return git("log", "--format=%H", "--diff-filter=A", MAIN, "--", f"{RUNS}/{req}/request.md").splitlines()[-1]
 
 
 def lots_without_pg06(dest: Path, req: str):
-    path = dest / "pilot/runs" / req / "lots.json"
+    path = dest / RUNS / req / "lots.json"
     if not path.exists():
         return None
     data = json.loads(path.read_text("utf-8"))
@@ -212,7 +222,7 @@ def rehearsal_2():
     views = {}
     for mode, ref in (("MAIN", MAIN), ("PR", HEAD)):
         dest = clone("v3-" + mode.lower(), ref, ref)
-        folder = dest / "pilot/runs" / V3
+        folder = dest / RUNS / V3
         folder.mkdir(parents=True)
         (folder / "request.md").write_bytes(b"modifica SBX-B2B-LOGIN")
         run = t7(dest, V3, ref)
@@ -317,6 +327,7 @@ def render_v3_coverage(data):
 
 
 def main() -> int:
+    init()
     TEMP.mkdir(parents=True, exist_ok=True)
     log("CONTEXT", {"main": MAIN, "head": HEAD, "pr_code_files": CODE})
     for step in (rehearsal_2, rehearsal_1_and_3):
