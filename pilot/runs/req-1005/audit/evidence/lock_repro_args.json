@@ -1,0 +1,13 @@
+{
+  "base_commit": "e785885d379c1db983c62d654398e7ab2e21a8bd",
+  "service": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+  "migration": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "email": "ficticio@sandbox.test",
+  "fake_hash": "$2a$10$abcdefghijklmnopqrstuvabcdefghijklmnopqrstuvwxyz01234",
+  "max_failures": 5,
+  "lock_minutes": 15,
+  "cases": [
+    {"case": "POSITIVE_spaced_failures", "failure_minutes": [0, 3, 6, 9, 12]},
+    {"case": "NEGATIVE_control_burst_failures", "failure_minutes": [0, 0.1, 0.2, 0.3, 0.4]}
+  ]
+}

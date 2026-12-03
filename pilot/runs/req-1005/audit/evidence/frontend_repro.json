@@ -1,0 +1,34 @@
+[
+ {
+  "case": "CTA_503",
+  "alert_shown": true,
+  "alert_text_has_cta": true,
+  "cta_actionable": false,
+  "reference_code_shown": true
+ },
+ {
+  "case": "CTA_401",
+  "alert_shown": true,
+  "alert_text_has_cta": true,
+  "cta_actionable": false,
+  "reference_code_shown": true
+ },
+ {
+  "case": "CTA_control_submit_is_button",
+  "value": true
+ },
+ {
+  "case": "PENDING_state",
+  "disabled": true,
+  "aria_busy": "true",
+  "button_text": "Acceder",
+  "live_region": "Acceder",
+  "fetch_calls_after_3_submits": 1,
+  "measured_ms": 21
+ },
+ {
+  "case": "PENDING_control_after_response",
+  "disabled": false,
+  "live_region": ""
+ }
+]
