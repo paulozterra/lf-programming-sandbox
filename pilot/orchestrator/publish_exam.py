@@ -239,14 +239,33 @@ def descendants(root_pid: int, table: dict[int, tuple[int, str]] | None = None) 
     return sorted(found)
 
 
+CLEANUP_DEADLINE_SECONDS = 10
+CLEANUP_STABLE_PASSES = 3               # P1 (CHG-0737)
+CLEANUP_PASS_INTERVAL_SECONDS = 0.1
+
+
 def _survivors(baseline: set[int]) -> list[int]:
     """Live (non-zombie) descendants of this process that did not exist
-    before the run. Zombies of the run are reaped."""
+    before the run. Zombies of the run are reaped.
+
+    P1 (CHG-0737): /proc is not read atomically. One pass can list the
+    directory before an orphan is born and read its parent's stat after that
+    parent died, so it sees only a zombie while the re-parented grandchild is
+    alive. Clean is therefore declared only after CLEANUP_STABLE_PASSES
+    consecutive passes that saw NO process of the run, alive or zombie. A
+    pass that reaped a zombie is never clean. Anything alive at the deadline
+    is returned (it blocks, as before). If the deadline passes with nothing
+    alive but the run still ending, at most CLEANUP_STABLE_PASSES more passes
+    are taken; cleanup that never settles is EXAM_CLEANUP_UNVERIFIABLE."""
     import time
-    deadline = time.monotonic() + 10
+    started = time.monotonic()
+    deadline = started + CLEANUP_DEADLINE_SECONDS
+    clean = late = passes = 0
+    reaped: list[int] = []
     while True:
+        passes += 1
         table = _proc_table()
-        alive = []
+        alive, ended = [], []
         for pid in descendants(os.getpid(), table):
             if pid in baseline:
                 continue
@@ -255,11 +274,63 @@ def _survivors(baseline: set[int]) -> list[int]:
                     os.waitpid(pid, os.WNOHANG)
                 except ChildProcessError:
                     pass
+                ended.append(pid)
                 continue
             alive.append(pid)
-        if not alive or time.monotonic() >= deadline:
-            return alive
-        time.sleep(0.2)
+        reaped += ended
+        clean = 0 if alive or ended else clean + 1
+        if clean >= CLEANUP_STABLE_PASSES:
+            _cleanup_report("clean", passes, started, [], reaped, table)
+            return []
+        if time.monotonic() >= deadline:
+            if alive:
+                _cleanup_report("survivors", passes, started, alive, reaped, table)
+                return alive
+            late += 1
+            if late > CLEANUP_STABLE_PASSES:
+                _cleanup_report("unverifiable", passes, started, [], reaped, table)
+                raise ExamBlocked("EXAM_CLEANUP_UNVERIFIABLE")
+        time.sleep(CLEANUP_PASS_INTERVAL_SECONDS)
+
+
+# CHG-0737 (diagnostic): opt-in timeline of the exam for the examiner canary
+# (exam_canary.py) only, like VISIBLE_DIAGNOSTIC. None by default: publish_exam
+# itself never reports it and no verdict depends on it. The hook gets one dict
+# per event: "cleanup" (every _survivors call: outcome, passes, seconds, the
+# PIDs still alive with state and comm, the zombies reaped), "visible" (each
+# visible preflight command: argv, how it ended, seconds, raw output tail; the
+# caller must sanitize it) and "oracle" (each
+# vendor run: reason, seconds, forced timeout). Hook errors are ignored.
+CLEANUP_DIAGNOSTIC = None
+
+
+def _report(event: dict) -> None:
+    hook = CLEANUP_DIAGNOSTIC
+    if hook is None:
+        return
+    try:
+        hook(event)
+    except Exception:
+        pass
+
+
+def _comm(pid: int) -> str:
+    try:
+        return (Path("/proc") / str(pid) / "comm").read_text().strip()[:32]
+    except OSError:
+        return "?"
+
+
+def _cleanup_report(outcome: str, passes: int, started: float, alive: list[int],
+                    reaped: list[int], table: dict) -> None:
+    import time
+    if CLEANUP_DIAGNOSTIC is None:
+        return
+    _report({"event": "cleanup", "outcome": outcome, "passes": passes,
+             "seconds": round(time.monotonic() - started, 3),
+             "alive": [{"pid": pid, "state": table.get(pid, (0, "?"))[1], "comm": _comm(pid)}
+                       for pid in alive],
+             "zombies": sorted(reaped)})
 
 
 def _vendor_command(raw: bytes, python: str, *, timeout=None):
@@ -297,6 +368,8 @@ def run_oracle_v2(raw: bytes, workdir: Path, python: str, *, timeout=None):
     with worker_database_environment():
         result = run_acceptance_command(workdir, command)
     elapsed = time.monotonic() - started
+    _report({"event": "oracle", "reason": str(getattr(result, "reason", "")),
+             "seconds": round(elapsed, 3), "timeout": timeout})
     survivors = _survivors(baseline)
     if survivors:
         for pid in survivors:
@@ -579,7 +652,14 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
     start or timed out. CHG-0761: LF_WORKER_TASK is the task being published
     (as the Worker's bridge sets it), never one inherited from the session."""
     import signal
+    import time
     from pilot.worker_v08.worker_db_env import TASK_NAME
+    started = time.monotonic()
+
+    def timed(ended: str, output=None) -> None:
+        if CLEANUP_DIAGNOSTIC is not None:
+            _report({"event": "visible", "argv": list(argv), "ended": ended,
+                     "seconds": round(time.monotonic() - started, 3), "tail": _tail(output)})
     env = command_env()
     env.pop("LF_WORKER_TASK", None)
     if isinstance(task, str) and TASK_NAME.fullmatch(task):
@@ -590,6 +670,7 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
                                        stdin=subprocess.DEVNULL, stdout=output,
                                        stderr=output, start_new_session=True)
         except OSError:
+            timed("START_FAILED")
             _diagnose(argv, "START_FAILED", None)
             return None
         try:
@@ -600,8 +681,10 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
             except OSError:
                 pass
             process.wait()
+            timed("TIMEOUT", output)
             _diagnose(argv, "TIMEOUT", output)
             return None
+        timed("EXIT:" + str(code), output)
         if code != 0:
             _diagnose(argv, "EXIT:" + str(code), output)
         return code
@@ -615,10 +698,8 @@ VISIBLE_DIAGNOSTIC = None
 DIAGNOSTIC_TAIL_BYTES = 64 * 1024
 
 
-def _diagnose(argv: list, ended: str, output) -> None:
-    hook = VISIBLE_DIAGNOSTIC
-    if hook is None:
-        return
+def _tail(output) -> str:
+    """Raw last DIAGNOSTIC_TAIL_BYTES of a command's output file ("" if none)."""
     tail = b""
     if output is not None:
         try:
@@ -627,8 +708,16 @@ def _diagnose(argv: list, ended: str, output) -> None:
             tail = output.read()
         except OSError:
             tail = b""
+    return tail.decode("utf-8", "replace")
+
+
+def _diagnose(argv: list, ended: str, output) -> None:
+    hook = VISIBLE_DIAGNOSTIC
+    if hook is None:
+        return
+    tail = _tail(output)
     try:
-        hook(list(argv), ended, tail.decode("utf-8", "replace"))
+        hook(list(argv), ended, tail)
     except Exception:
         pass
 
