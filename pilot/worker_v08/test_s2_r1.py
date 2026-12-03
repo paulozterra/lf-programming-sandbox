@@ -387,6 +387,101 @@ def test_r1_18_child_with_its_own_environment_is_still_detected(tmp_path):
     assert pe._survivors(baseline) == []   # nothing born during the run is left alive
 
 
+# P1 (CHG-0737): R1-18 was intermittent because one /proc pass could look clean.
+CHILD, GRANDCHILD, OLD = 4_000_001, 4_000_002, 4_000_003   # fake pids, never ours
+
+
+def _sequenced_proc(monkeypatch, *snapshots, deadline=0.3):
+    """Each _proc_table() read returns the next snapshot (the last repeats);
+    ppid None means this process, the subreaper."""
+    me, reads = os.getpid(), []
+
+    def table():
+        reads.append(1)
+        snap = snapshots[min(len(reads), len(snapshots)) - 1]
+        return {pid: (me if ppid is None else ppid, state) for pid, (ppid, state) in snap.items()}
+    monkeypatch.setattr(pe, "_proc_table", table)
+    monkeypatch.setattr(pe, "CLEANUP_DEADLINE_SECONDS", deadline)
+    monkeypatch.setattr(pe, "CLEANUP_PASS_INTERVAL_SECONDS", 0.01)
+    return reads
+
+
+def test_p1_zombie_child_cannot_hide_its_reparented_grandchild(monkeypatch):
+    # The R1-18 race: the pass lists /proc before the grandchild is born and
+    # reads the child after it died; the next read shows the orphan.
+    _sequenced_proc(monkeypatch, {CHILD: (None, "Z")}, {GRANDCHILD: (None, "S")})
+    assert pe._survivors(set()) == [GRANDCHILD]
+
+
+def test_p1_one_empty_pass_is_not_enough(monkeypatch):
+    _sequenced_proc(monkeypatch, {}, {GRANDCHILD: (None, "S")})
+    assert pe._survivors(set()) == [GRANDCHILD]
+    _sequenced_proc(monkeypatch, {}, {}, {GRANDCHILD: (CHILD, "S"), CHILD: (None, "S")})
+    assert pe._survivors(set()) == [CHILD, GRANDCHILD]
+
+
+def test_p1_clean_needs_consecutive_passes_and_ignores_the_baseline(monkeypatch):
+    reads = _sequenced_proc(monkeypatch, {OLD: (None, "S")})
+    assert pe._survivors({OLD}) == [] and len(reads) == pe.CLEANUP_STABLE_PASSES
+    reads = _sequenced_proc(monkeypatch, {}, {CHILD: (None, "Z")}, {})
+    assert pe._survivors(set()) == [] and len(reads) == 2 + pe.CLEANUP_STABLE_PASSES
+
+
+def test_p1_survivor_at_the_deadline_still_blocks_the_run(monkeypatch, tmp_path):
+    _sequenced_proc(monkeypatch, {GRANDCHILD: (None, "S")}, deadline=0.05)
+    assert pe._survivors(set()) == [GRANDCHILD]
+    # run_oracle_v2 kills what survives and blocks; the baseline read is empty.
+    _sequenced_proc(monkeypatch, {}, {GRANDCHILD: (None, "S")}, deadline=0.05)
+    monkeypatch.setattr(pe, "_become_subreaper", lambda: True)
+    monkeypatch.setattr(pe, "_vendor_command", lambda raw, python, timeout=None: None)
+    import contextlib
+    import programming_agent_runner.worker_commands as wc
+    from pilot.worker_v08 import worker_db_env
+    monkeypatch.setattr(wc, "run_acceptance_command", lambda workdir, command: "result")
+    monkeypatch.setattr(worker_db_env, "worker_database_environment", contextlib.nullcontext)
+    killed = []
+    monkeypatch.setattr(pe.os, "kill", lambda pid, sig: killed.append(pid))
+    with pytest.raises(pe.ExamBlocked, match="EXAM_CLEANUP_LEAK"):
+        pe.run_oracle_v2(b"{}", tmp_path, sys.executable)
+    assert killed == [GRANDCHILD]
+
+
+def test_p1_cleanup_that_never_settles_is_unverifiable(monkeypatch):
+    # Only zombies, never alive and never stable: not clean, nothing to kill.
+    zombies = [{pid: (None, "Z")} for pid in range(5_000_000, 5_000_400)]
+    reads = _sequenced_proc(monkeypatch, *zombies, deadline=0.05)
+    with pytest.raises(pe.ExamBlocked, match="EXAM_CLEANUP_UNVERIFIABLE"):
+        pe._survivors(set())
+    assert len(reads) < len(zombies)
+
+
+def test_p1_cleanup_diagnostic_is_opt_in_and_reports_each_cleanup(monkeypatch):
+    # CHG-0737 (diagnostic): passes, seconds, PIDs alive or reaped, outcome.
+    assert pe.CLEANUP_DIAGNOSTIC is None
+    _sequenced_proc(monkeypatch, {CHILD: (None, "Z")}, {})
+    assert pe._survivors(set()) == []               # no hook: same result
+    seen = []
+    monkeypatch.setattr(pe, "CLEANUP_DIAGNOSTIC", seen.append)
+    _sequenced_proc(monkeypatch, {CHILD: (None, "Z")}, {})
+    assert pe._survivors(set()) == []
+    event = seen[-1]
+    assert event["event"] == "cleanup" and event["outcome"] == "clean"
+    assert event["passes"] == 1 + pe.CLEANUP_STABLE_PASSES and event["zombies"] == [CHILD]
+    assert event["alive"] == [] and event["seconds"] >= 0
+    _sequenced_proc(monkeypatch, {GRANDCHILD: (None, "S")}, deadline=0.05)
+    assert pe._survivors(set()) == [GRANDCHILD]
+    assert seen[-1]["outcome"] == "survivors"
+    assert seen[-1]["alive"] == [{"pid": GRANDCHILD, "state": "S", "comm": "?"}]
+    zombies = [{pid: (None, "Z")} for pid in range(5_000_000, 5_000_400)]
+    _sequenced_proc(monkeypatch, *zombies, deadline=0.05)
+    with pytest.raises(pe.ExamBlocked, match="EXAM_CLEANUP_UNVERIFIABLE"):
+        pe._survivors(set())
+    assert seen[-1]["outcome"] == "unverifiable"
+    monkeypatch.setattr(pe, "CLEANUP_DIAGNOSTIC", lambda event: 1 / 0)
+    _sequenced_proc(monkeypatch, {})
+    assert pe._survivors(set()) == []               # hook errors ignored
+
+
 def test_r1_19_forced_probe_really_times_out(tmp_path, monkeypatch):
     from test_s2_exam_convention import _worktree, _overlay, _raw
     work = _worktree(tmp_path)

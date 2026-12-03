@@ -783,3 +783,66 @@ def test_canary_reports_the_failing_visible_command_without_changing_the_verdict
     monkeypatch.setattr(cpe, "rehearse", blocked)
     out = exam_canary.run("BACKEND", ROOT, sys.executable)
     assert "ended" not in out and capsys.readouterr().err == ""
+
+
+# --- CHG-0737: opt-in exam timeline for the canary (cleanup diagnostic) -----
+
+def test_visible_command_timeline_is_opt_in(tmp_path, monkeypatch):
+    assert pe.CLEANUP_DIAGNOSTIC is None
+    assert pe._visible_command([sys.executable, "-c", "pass"], tmp_path, 30) == 0
+    seen = []
+    monkeypatch.setattr(pe, "CLEANUP_DIAGNOSTIC", seen.append)
+    assert pe._visible_command([sys.executable, "-c", "import sys; sys.exit(2)"], tmp_path, 30) == 2
+    assert seen[-1]["event"] == "visible" and seen[-1]["ended"] == "EXIT:2"
+    assert seen[-1]["tail"] == ""
+    code = "import sys; print('Downloading from central'); sys.exit(0)"
+    assert pe._visible_command([sys.executable, "-c", code], tmp_path, 30) == 0
+    assert "Downloading from central" in seen[-1]["tail"]
+    assert seen[-1]["seconds"] >= 0
+    assert pe._visible_command([str(tmp_path / "missing")], tmp_path, 5) is None
+    assert seen[-1]["ended"] == "START_FAILED"
+
+
+def test_canary_prints_the_timeline_and_restores_the_hook(monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary, publish_exam as cpe
+    monkeypatch.setattr(exam_canary, "listening", lambda port: port == 8080)
+
+    def rehearse(root, args, v2):
+        cpe._report({"event": "visible", "argv": ["mvn", "-B", "package"], "ended": "EXIT:0",
+                     "seconds": 12.5})
+        cpe._report({"event": "oracle", "reason": "TIMEOUT", "seconds": 0.5, "timeout": 0.5})
+        cpe._report({"event": "cleanup", "outcome": "survivors", "passes": 100, "seconds": 10.2,
+                     "alive": [{"pid": 42, "state": "S", "comm": "java"}], "zombies": [7]})
+        raise cpe.ExamBlocked("EXAM_CLEANUP_LEAK")
+    monkeypatch.setattr(cpe, "rehearse", rehearse)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    out = exam_canary.run("BACKEND", ROOT, sys.executable)
+    assert out["status"] == "EXAM_CLEANUP_LEAK"
+    assert cpe.CLEANUP_DIAGNOSTIC is None                # restored
+    err = capsys.readouterr().err.splitlines()
+    assert err[0].startswith("[canary BACKEND +") and "visible EXIT:0 12.5s mvn -B package" in err[0]
+    assert "oracle TIMEOUT 0.5s timeout=0.5" in err[1]
+    assert ("cleanup survivors passes=100 10.2s alive=42:S:java zombies=1 8080=busy 3000=free"
+            in err[2])
+
+
+def test_canary_shows_the_tail_of_a_slow_visible_command_and_restores_maven_args(monkeypatch):
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary, publish_exam as cpe
+    monkeypatch.setattr(exam_canary, "listening", lambda port: False)
+    event = {"event": "visible", "argv": ["mvn", "package"], "ended": "EXIT:0", "seconds": 5.0,
+             "tail": "10:00:00.000 Downloading from google: https://example.com/x.pom\n"}
+    assert "\n" not in exam_canary.timeline_line("BACKEND", 1.0, event)     # fast: no tail
+    slow = exam_canary.timeline_line("BACKEND", 1.0, {**event, "seconds": 300.0})
+    assert "Downloading from google" in slow and "example.com" not in slow  # sanitized
+    monkeypatch.setenv("MAVEN_ARGS", "-Dbase=1")
+    seen = []
+
+    def rehearse(root, args, v2):
+        seen.append(os.environ["MAVEN_ARGS"])
+        raise cpe.ExamBlocked("EXAM_ENV_NOT_READY:java21")
+    monkeypatch.setattr(cpe, "rehearse", rehearse)
+    exam_canary.run("BACKEND", ROOT, sys.executable)
+    assert seen[0].startswith("-Dbase=1 ") and exam_canary.MAVEN_TRACE_ARGS[0] in seen[0]
+    assert os.environ["MAVEN_ARGS"] == "-Dbase=1"                          # restored

@@ -90,6 +90,50 @@ def report(name: str, outcome: dict, diagnostic: dict) -> None:
             fh.write(f"\n{fence}\n")
 
 
+# CHG-0737 (diagnostic): the canary also prints the exam timeline that
+# publish_exam reports through CLEANUP_DIAGNOSTIC: every cleanup (outcome,
+# passes, seconds, PIDs alive or reaped as zombies) with whether the app ports
+# are still listening, each visible command and each oracle run, with the
+# seconds since the area started. Diagnostic only: verdicts are unchanged.
+APP_PORTS = (8080, 3000)    # playwright_gate BACKEND_PORT, FRONTEND_PORT
+# A visible command slower than this prints its sanitized output tail. The
+# canary also asks Maven (MAVEN_ARGS, logging only) for timestamped transfer
+# and resolver lines, which -q would hide, so a slow mvn shows what it waited on.
+SLOW_VISIBLE_SECONDS = 60
+MAVEN_TRACE_ARGS = (
+    "-Dorg.slf4j.simpleLogger.showDateTime=true",
+    "-Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss.SSS",
+    "-Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer=info",
+    "-Dorg.slf4j.simpleLogger.log.org.eclipse.aether=info",
+)
+
+
+def listening(port: int) -> bool:
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.2)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
+def timeline_line(name: str, offset: float, event: dict) -> str:
+    kind = event.get("event")
+    head = f"[canary {name} +{offset:.1f}s] {kind}"
+    if kind == "cleanup":
+        alive = ",".join(f"{a['pid']}:{a['state']}:{a['comm']}" for a in event["alive"]) or "-"
+        ports = " ".join(f"{port}={'busy' if listening(port) else 'free'}" for port in APP_PORTS)
+        return (f"{head} {event['outcome']} passes={event['passes']} {event['seconds']}s "
+                f"alive={alive} zombies={len(event['zombies'])} {ports}")
+    if kind == "visible":
+        command = sanitize_lines(" ".join(map(str, event["argv"])), 1)
+        line = f"{head} {event['ended']} {event['seconds']}s {command[0] if command else '?'}"
+        if event["seconds"] > SLOW_VISIBLE_SECONDS and event.get("tail"):
+            line += "\n" + "\n".join(f"    {text}" for text in sanitize_lines(event["tail"]))
+        return line
+    if kind == "oracle":
+        return f"{head} {event['reason']} {event['seconds']}s timeout={event['timeout']}"
+    return head
+
+
 def lot_paths(canary: dict) -> list[str]:
     from pilot.config.project_config import area_component
     source = area_component(canary["area"], canary["kind"])["source_roots"][0]
@@ -139,6 +183,11 @@ def run(name: str, worktree: Path, python: str) -> dict:
         previous = pe.VISIBLE_DIAGNOSTIC
         pe.VISIBLE_DIAGNOSTIC = lambda argv, ended, tail: seen.append(
             {"argv": argv, "ended": ended, "tail": tail})
+        previous_cleanup = pe.CLEANUP_DIAGNOSTIC
+        previous_maven = os.environ.get("MAVEN_ARGS")
+        os.environ["MAVEN_ARGS"] = " ".join(filter(None, (previous_maven, *MAVEN_TRACE_ARGS)))
+        pe.CLEANUP_DIAGNOSTIC = lambda event: print(
+            timeline_line(name, time.monotonic() - started, event), file=sys.stderr, flush=True)
         try:
             _, results, _ = pe.rehearse(data_root, args, True)
         except pe.ExamBlocked as exc:
@@ -150,6 +199,11 @@ def run(name: str, worktree: Path, python: str) -> dict:
             return outcome
         finally:
             pe.VISIBLE_DIAGNOSTIC = previous
+            pe.CLEANUP_DIAGNOSTIC = previous_cleanup
+            if previous_maven is None:
+                os.environ.pop("MAVEN_ARGS", None)
+            else:
+                os.environ["MAVEN_ARGS"] = previous_maven
     return {"canary": name, "status": "EXAM_READY_TO_PUBLISH",
             "mutants_killed": len(results) - 1, "seconds": round(time.monotonic() - started)}
 

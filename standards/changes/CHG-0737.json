@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0737",
+  "title": "Estabilización post-S2 (P1): limpieza estable de _survivors y diagnóstico de limpieza del canario",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Handoff del owner 01/12/2026 12:45 Lima, paquete P (claude/handoff-paralelo-durante-V2-20261201.md), construido en paralelo a V2 sobre main 1293a5c2; integración solo después de V2."
+  },
+  "reason": "P1: R1-18 falló una vez en el CI del PR #997 (run 46695134856, intento 1) porque run_oracle_v2 no levantó EXAM_CLEANUP_LEAK. /proc no se lee de forma atómica: una pasada de _survivors puede listar el directorio antes de que nazca el nieto y leer después al hijo ya muerto (zombi); el nieto, re-parentado al subreaper, no aparece y la pasada se daba por limpia. Ahora la limpieza solo se acredita con CLEANUP_STABLE_PASSES (3) pasadas consecutivas, separadas por CLEANUP_PASS_INTERVAL_SECONDS (0,1 s), que no vean ningún proceso de la corrida, ni vivo ni zombi; una pasada que recoge un zombi nunca es limpia. Lo vivo al vencer el plazo (CLEANUP_DEADLINE_SECONDS, 10 s, sin cambios) se devuelve y bloquea igual que antes (EXAM_CLEANUP_LEAK con kill). Si el plazo vence sin nada vivo pero sin estabilizarse, se toman como mucho CLEANUP_STABLE_PASSES pasadas más; si no se estabiliza, EXAM_CLEANUP_UNVERIFIABLE (código ya existente): nunca se mata un PID ya recogido. Regresiones deterministas con un _proc_table secuenciado (zombi que oculta al nieto, una pasada vacía, pasadas consecutivas y baseline, superviviente al vencer el plazo con kill y bloqueo, limpieza que no se estabiliza); fallan con el _survivors anterior. Separación (decisión del owner, 02/12/2026): P2 (prueba M3 T22) y P3 (espera del handoff del Train) salen de este PR y entran por CHG-0777 (#1059); aquí queda solo P1. Diagnóstico antes que arreglo: el canario del examinador falló una vez sobre este PR (run 46990767268, job 143856813201: BACKEND EXAM_TIME_BUDGET_EXCEEDED a 1439 s; FRONTEND APP_NO_ARRANCA_DETALLE: BACKEND TIMEOUT_90S) y su log no muestra en qué se fue el tiempo. publish_exam admite un gancho opcional CLEANUP_DIAGNOSTIC (None por defecto, como VISIBLE_DIAGNOSTIC de CHG-0775: publish_exam nunca lo imprime y ningún veredicto depende de él) que recibe un evento por limpieza (resultado, pasadas, segundos, PID vivos con estado y comm, zombis recogidos), por comando visible (argv, cómo terminó, segundos) y por corrida del oráculo (reason, segundos, timeout forzado). exam_canary.py lo activa e imprime en stderr la línea de tiempo con los segundos desde el inicio del área y si 8080 y 3000 siguen escuchando tras cada limpieza. Dispatch 47015686420 reprodujo la falla (BACKEND 1436 s; FRONTEND BACKEND TIMEOUT_90S x2): el tiempo se fue en cada mvn visible (package 437 s, spring-boot:start 426 s, spring-boot:stop 212 s, spotless:check 214 s) y en el oráculo (68 s frente a 11 s), con limpiezas de 0,2 a 0,45 s, sin procesos vivos y con 8080 y 3000 libres. Para ver en qué espera Maven, el canario añade a MAVEN_ARGS (solo registro, restaurado al terminar) líneas de transferencia y del resolver con hora, que -q ocultaba, y muestra la cola saneada de un comando visible de más de 60 s (el evento visible lleva la cola cruda). Sin cambios en vendor, upstream, Supabase, RLS, delegaciones, protecciones ni exámenes; continue-on-error del canario intacto. No autoriza merge.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0737.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1008"
+  }
+}
