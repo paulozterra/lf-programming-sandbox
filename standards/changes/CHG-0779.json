@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0779",
+  "title": "T7 registry: la deriva de un archivo registrado que el PR no modifica se juzga con la historia de main (merge de main en la rama)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 03/12/2026: arreglo acotado del job T7 registry, que bloqueó a #1008 y al Train (run 47041081842) con REGISTRY_SHA_DRIFT por un merge de main en la rama."
+  },
+  "reason": "Problema: reuse_assessment.extended_by_verified_integrations recorre git log --first-parent since..HEAD -- <archivo> y solo acepta merges del Train (TRAIN_MERGE) o, con LF_PENDING_INTEGRATION_BRANCH de una integración verificada, commits que aún no están en origin/main. Un merge de main dentro de la rama (manual o 'Merge main into PR branch (sandbox-train)') queda en la línea de primer padre con los cambios de main al archivo; su asunto no es TRAIN_MERGE y no está en origin/main, así que el job falla por workflow_dispatch con REUTILIZACION_INDETERMINADA:REGISTRY_SHA_DRIFT y el Train se bloquea a sí mismo (EXTRA_CHECK_FAILED). Por pull_request no falla porque refs/pull/N/merge tiene a main como primer padre. Caso real: #1008, HEAD f9f8242c (merge f7d7373a y merge del Train), AuthController.java cambiado en main por f46d09bd (Merge PR #1022 via sandbox-train); dispatch 47022820586, 47025613964, 47030512531, 47031243187, 47032109568, 47034551651, 47037422761 y 47041135916 en rojo. Arreglo: la regla actual corre primero sin cambios (_extended_on_head). Solo si devuelve None se prueba _extended_on_main_base: si el PR no modifica el archivo (mismo blob en HEAD, en el árbol de trabajo y en el merge-base de HEAD con origin/main), la deriva se juzga con la historia de primer padre de main since..merge-base, donde todo commit que tocó el archivo debe ser TRAIN_MERGE, sin excepción por integración pendiente. Sin origin/main (checkout superficial) sigue bloqueado. Regla 8, lo que aceptaba y bloqueaba antes, todo conservado: acepta A1 (todos los commits de primer padre since..HEAD que tocaron el archivo son TRAIN_MERGE) y A2 (además commits fuera de origin/main con LF_PENDING_INTEGRATION_BRANCH de integración verificada); bloquea B1 (since inválido), B2 (since no ancestro de HEAD), B3 (git log falla), B4 (cualquier otro commit: edición directa en main, commit del PR sin integración pendiente, merge de main) y B5 (sin commits). Solo cambia B4 para un merge de main en una rama que no toca el archivo cuando la historia de main de ese archivo son solo merges del Train. Pruebas: test_t41_registry_lineage.py, 5 existentes sin cambios y 7 nuevas (merge manual de main y merge del Train pasan; PR que modifica el archivo sigue con REGISTRY_SHA_DRIFT; integración verificada pendiente que modifica el archivo sigue pasando; commit no-Train en main sigue bloqueado; sin origin/main sigue bloqueado; PR que deja el archivo idéntico al de main pasa). Sin el arreglo fallan exactamente las 3 que deben pasar. Ensayo real sobre f9f8242c con los dos pasos del job T7 de ci.yml (worktree LF, LF_PENDING_INTEGRATION_BRANCH=lf/chg-0737-estabilizacion-post-s2, origin/main 74eddd96): antes, REGISTRY_SHA_DRIFT:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java; después, T7_HISTORICAL_REUSE_AS_IS_PROVEN 2. Sin cambios en ci.yml, sandbox_train.py, vendor, upstream, Supabase, RLS, delegaciones, protecciones ni exámenes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_t41_registry_lineage.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0779.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1062"
+  }
+}

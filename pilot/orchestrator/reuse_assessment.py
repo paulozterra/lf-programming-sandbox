@@ -123,7 +123,18 @@ def extended_by_verified_integrations(root: Path, rel: str, since: str) -> list[
     later lot EXTENDs the same component. Accept the drift only if every
     main-line commit that touched the file since the entry's merge is a
     Train merge; in CI of a pending verified-integration PR, also the PR's
-    own commits (not yet on main). Returns the extending commits, or None."""
+    own commits (not yet on main). Returns the extending commits, or None.
+
+    CHG-0779: a branch that merged main (by hand or the Train's "Merge main
+    into PR branch") carries main's changes to the file in a merge commit on
+    its own first-parent line. When the PR does not modify the file, its
+    lineage is main's: see _extended_on_main_base. Tried only after the rule
+    above, which is unchanged."""
+    commits = _extended_on_head(root, rel, since)
+    return commits if commits is not None else _extended_on_main_base(root, rel, since)
+
+
+def _extended_on_head(root: Path, rel: str, since: str) -> list[str] | None:
     if not isinstance(since, str) or not re.fullmatch(r"[0-9a-f]{40}", since):
         return None
     if _git(root, "merge-base", "--is-ancestor", since, "HEAD").returncode != 0:
@@ -144,6 +155,39 @@ def extended_by_verified_integrations(root: Path, rel: str, since: str) -> list[
             commits.append(commit)  # the verified integration under review
             continue
         return None
+    return commits or None
+
+
+def _extended_on_main_base(root: Path, rel: str, since: str) -> list[str] | None:
+    """CHG-0779: the PR does not modify the file (HEAD, the working tree and
+    the merge-base of HEAD with origin/main hold the same blob), so the drift
+    is judged on main's own history since..merge-base, where every commit
+    that touched the file must be a Train merge. No pending-integration
+    exception here. Without origin/main (shallow checkout) it stays blocked."""
+    if not isinstance(since, str) or not re.fullmatch(r"[0-9a-f]{40}", since):
+        return None
+    base = _git(root, "merge-base", "HEAD", "origin/main")
+    if base.returncode != 0:
+        return None
+    base = base.stdout.strip()
+    at_head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD:" + rel)
+    at_base = _git(root, "rev-parse", "--verify", "--quiet", base + ":" + rel)
+    live = _git(root, "hash-object", "--", rel)
+    if (at_head.returncode != 0 or at_base.returncode != 0 or live.returncode != 0
+            or not at_head.stdout.strip()
+            or len({at_head.stdout.strip(), at_base.stdout.strip(), live.stdout.strip()}) != 1):
+        return None
+    if _git(root, "merge-base", "--is-ancestor", since, base).returncode != 0:
+        return None
+    log = _git(root, "log", "--first-parent", "--format=%H%x09%s", since + ".." + base, "--", rel)
+    if log.returncode != 0:
+        return None
+    commits = []
+    for line in log.stdout.splitlines():
+        commit, _, subject = line.partition("\t")
+        if not TRAIN_MERGE.fullmatch(subject):
+            return None
+        commits.append(commit)
     return commits or None
 
 
