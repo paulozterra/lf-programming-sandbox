@@ -343,9 +343,14 @@ def waiting_threads(threads: list[dict]) -> list[dict]:
 SS_PID = re.compile(r"pid=(\d+)")
 
 
+def _plain_ip(ip: str) -> str:
+    ip = ip.strip("[]").split("%")[0]
+    return ip[7:] if ip.lower().startswith("::ffff:") and "." in ip else ip
+
+
 def _split_endpoint(endpoint: str) -> tuple[str, str]:
     host, _, port = endpoint.rpartition(":")
-    return host.strip("[]").split("%")[0], port
+    return _plain_ip(host), port
 
 
 def parse_ss(text: str, pids: set[int]) -> list[dict]:
@@ -358,9 +363,9 @@ def parse_ss(text: str, pids: set[int]) -> list[dict]:
         owners = {int(p) for p in SS_PID.findall(line)}
         if not owners & pids:
             continue
-        local, peer = parts[3], parts[4]
-        peer_host, peer_port = _split_endpoint(peer)
-        found.append({"state": parts[0], "local": local, "peer_ip": peer_host,
+        local_ip, local_port = _split_endpoint(parts[3])
+        peer_host, peer_port = _split_endpoint(parts[4])
+        found.append({"state": parts[0], "local": f"{local_ip}:{local_port}", "peer_ip": peer_host,
                       "peer_port": peer_port})
     return found
 
@@ -442,6 +447,34 @@ def open_repository_files(pid: int, repository: str) -> list[str]:
     return sorted(set(found))
 
 
+def recent_repository_entries(repository: str, since: float, limit: int = 3,
+                              budget: float = 3.0) -> list[str]:
+    """Newest files and folders of the local repository modified after the
+    JVM started: the resolver creates the artifact's folder before it asks
+    the remote, so while a request hangs this names the artifact path."""
+    deadline = time.monotonic() + budget
+    found: list[tuple[float, str]] = []
+    for folder, dirs, files in os.walk(repository):
+        if time.monotonic() > deadline:
+            break
+        for name in dirs + files:
+            path = os.path.join(folder, name)
+            try:
+                mtime = os.stat(path).st_mtime
+            except OSError:
+                continue
+            if mtime >= since:
+                found.append((mtime, os.path.relpath(path, repository)))
+    found.sort(reverse=True)
+    leaves = []
+    for _, rel in found:
+        if not any(other.startswith(rel + os.sep) for other in leaves):
+            leaves.append(rel)
+        if len(leaves) >= limit:
+            break
+    return leaves
+
+
 # ------------------------------------------------------------------ dumps
 def out_dir(value: str | None) -> Path:
     base = value or os.environ.get("LF_MAVEN_WATCH_DIR") \
@@ -468,9 +501,12 @@ def dump(pid: int, label: str, out: str | None = None, index: int = 1,
     for row in conns:
         row["host"] = hosts.get(row["peer_ip"], "")
     repository = local_repository(argv)
+    started = time.time() - age(pid)
+    recent = recent_repository_entries(repository, started)
     lines = [f"# maven_watch {label} pid={pid} volcado={index} {reason}".rstrip(),
              f"# hora={time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} edad={age(pid):.0f}s",
-             "# repositorios configurados: " + (", ".join(compact_url(u) for u in urls) or "-"),
+             "# repositorios configurados: " + (", ".join(compact_url(u) or u[:60] for u in urls) or "-"),
+             "# recientes en el repositorio local: " + (", ".join(recent) or "-"),
              f"# conexiones ({source}):"]
     for row in conns:
         lines.append(f"#   {row['state']} {row['local']} -> {row['peer_ip']}:{row['peer_port']}"
@@ -499,7 +535,7 @@ def dump(pid: int, label: str, out: str | None = None, index: int = 1,
     path.write_text("\n".join(clean(line) for line in lines) + "\n", "utf-8")
     result = {"path": str(path), "pid": pid, "label": label, "index": index,
               "reason": reason, "tools": tools, "waiting": waiting,
-              "connections": conns, "artifacts": sorted(set(artifacts)),
+              "connections": conns, "artifacts": sorted(set(artifacts)), "recent": recent,
               "age": round(age(pid))}
     write_summary(result)
     return result
@@ -517,6 +553,8 @@ def summary_lines(result: dict) -> list[str]:
         lines.append("conexion: ninguna TCP abierta")
     for name in result["artifacts"][:SUMMARY_CONNECTIONS]:
         lines.append(f"artefacto abierto: {name}")
+    for name in result.get("recent", []):
+        lines.append(f"reciente en repositorio local: {name}")
     for thread in result["waiting"][:SUMMARY_THREADS]:
         lines.append(f"hilo: \"{thread['name']}\" {thread['state']} en {thread['top']}"
                      + (f" (resolver: {thread['resolver']})" if thread["resolver"] else ""))
@@ -548,8 +586,10 @@ def gate_dump(pid: int, out: str | None = None, budget: float = 30.0) -> tuple[s
     """For playwright_gate on BACKEND TIMEOUT_90S: one dump, plus short
     fixed-prefix lines (waiting threads and connections) for its detail."""
     result = dump(pid, "gate-backend", out, reason="APP_NO_ARRANCA TIMEOUT", budget=budget)
-    lines = [clean(f"{t['name']} {t['state']} {t['top']}") for t in result["waiting"][:5]]
-    lines = [f"ESPERA: {line}" for line in lines]
+    lines = [clean(f"ESPERA: {t['name']} {t['state']} {t['top']}"
+                   + (f" resolver={t['resolver']}" if t["resolver"] else ""))
+             for t in result["waiting"][:5]]
+    lines += [clean(f"ARTEFACTO: {name}") for name in result.get("recent", [])[:3]]
     lines += [clean(f"CONEXION: {r['state']} {r['peer_ip']}:{r['peer_port']}"
                     + (f" ({r['host']})" if r.get("host") else ""))
               for r in result["connections"][:5]]
@@ -688,9 +728,14 @@ def probe(max_seconds: float = 30.0) -> int:
     except Exception as exc:
         urls = []
         lines.append(f"configuración no legible: {type(exc).__name__}")
+    home = maven_home()
+    lines.append(f"maven={home.name if home else '-'}")
     curl = shutil.which("curl")
     lines.append("origen | host/ruta | dns s | tcp s | tls s | primer byte s | total s | http | ip")
     for source, url in urls:
+        if not compact_url(url):
+            lines.append(f"{source} | URL no legible: {url[:80]}")
+            continue
         remaining = deadline - time.monotonic()
         if remaining < 1 or not curl:
             lines.append(f"{source} | {compact_url(url)} | sin medir ("

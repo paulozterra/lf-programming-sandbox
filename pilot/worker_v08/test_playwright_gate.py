@@ -242,6 +242,14 @@ class _HungProc:
         return None
 
 
+def _fake_maven_watch(monkeypatch, fake):
+    import importlib
+    import sys
+    monkeypatch.setitem(sys.modules, "pilot.tools.maven_watch", fake)
+    # `from pilot.tools import maven_watch` reads the package attribute first.
+    monkeypatch.setattr(importlib.import_module("pilot.tools"), "maven_watch", fake, raising=False)
+
+
 def test_without_watch_dir_maven_watch_is_never_imported():
     """The Worker's path: no LF_MAVEN_WATCH_DIR, so the timeout diagnosis is
     exactly as before and pilot.tools.maven_watch is not even imported."""
@@ -272,7 +280,7 @@ def test_backend_timeout_with_watch_dir_attaches_dump(tmp_path, capsys, monkeypa
         "gate-backend-424242-1.txt",
         ["ESPERA: main RUNNABLE sun.nio.ch.NioSocketImpl.read",
          "CONEXION: ESTAB 10.1.2.3:443 (repo.example.test)"]))
-    monkeypatch.setitem(sys.modules, "pilot.tools.maven_watch", fake)
+    _fake_maven_watch(monkeypatch, fake)
     monkeypatch.setenv("LF_MAVEN_WATCH_DIR", str(tmp_path))
     with pytest.raises(gate.BrowserBlocked, match="^APP_NO_ARRANCA$"):
         gate.wait_local(1, _HungProc(), seconds=0, name="BACKEND")
@@ -296,7 +304,7 @@ def test_failing_dump_never_changes_the_verdict(tmp_path, capsys, monkeypatch):
     def broken(*_args, **_kwargs):
         raise RuntimeError("no jcmd")
     fake.gate_dump = broken
-    monkeypatch.setitem(sys.modules, "pilot.tools.maven_watch", fake)
+    _fake_maven_watch(monkeypatch, fake)
     monkeypatch.setenv("LF_MAVEN_WATCH_DIR", str(tmp_path))
     with pytest.raises(gate.BrowserBlocked, match="^APP_NO_ARRANCA$"):
         gate.wait_local(1, _HungProc(), seconds=0, name="BACKEND")

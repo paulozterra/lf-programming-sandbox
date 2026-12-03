@@ -68,10 +68,27 @@ def test_parse_ss_keeps_only_watched_pids():
         "State    Recv-Q Send-Q Local Address:Port   Peer Address:Port Process\n"
         "ESTAB    0      0      10.1.0.4:41234       142.250.1.207:443  users:((\"java\",pid=1234,fd=40))\n"
         "SYN-SENT 0      1      10.1.0.4:41236       [2607:f8b0::1]:443 users:((\"java\",pid=1300,fd=41))\n"
+        "ESTAB    0      0      [::ffff:127.0.0.1]:51184 [::ffff:127.0.0.1]:47953 users:((\"java\",pid=1234,fd=42))\n"
         "ESTAB    0      0      10.1.0.4:22          10.0.0.9:51000     users:((\"sshd\",pid=99,fd=3))\n")
     rows = mw.parse_ss(text, {1234, 1300})
     assert [(r["state"], r["peer_ip"], r["peer_port"]) for r in rows] == [
-        ("ESTAB", "142.250.1.207", "443"), ("SYN-SENT", "2607:f8b0::1", "443")]
+        ("ESTAB", "142.250.1.207", "443"), ("SYN-SENT", "2607:f8b0::1", "443"),
+        ("ESTAB", "127.0.0.1", "47953")]
+    assert rows[2]["local"] == "127.0.0.1:51184"
+
+
+def test_recent_repository_entries_name_the_artifact_in_flight(tmp_path):
+    tmp_path = tmp_path / "repository"   # the pilot conftest fills tmp_path itself
+    old = tmp_path / "org/old/old/1.0"
+    old.mkdir(parents=True)
+    (old / "old-1.0.jar").write_text("x")
+    for path in (old / "old-1.0.jar", old, tmp_path / "org/old/old", tmp_path / "org/old"):
+        os.utime(path, (1, 1))
+    since = time.time() - 1
+    fresh = tmp_path / "org/apache/maven/plugins/maven-help-plugin/3.4.0"
+    fresh.mkdir(parents=True)
+    assert mw.recent_repository_entries(str(tmp_path), since) == [
+        os.path.join("org", "apache", "maven", "plugins", "maven-help-plugin", "3.4.0")]
 
 
 def test_parse_proc_net_by_socket_inode():
