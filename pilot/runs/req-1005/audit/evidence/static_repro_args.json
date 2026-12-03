@@ -1,0 +1,10 @@
+{
+  "base_commit": "e785885d379c1db983c62d654398e7ab2e21a8bd",
+  "audit_input": "pilot/runs/req-1005/audit/audit_input_v2.json",
+  "lots": "pilot/runs/req-1005/lots.json",
+  "backend_dir": "apps/time-service/src/main",
+  "trace_term": "trace_code",
+  "trace_control_term": "correlation_id",
+  "page": "frontend/src/app/sbx-b2b-login/page.tsx",
+  "lib": "frontend/src/lib/sbx-b2b-login.ts"
+}
