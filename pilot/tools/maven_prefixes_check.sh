@@ -41,7 +41,7 @@ run_one() {  # run_one <label> <pom> [extra mvn args...]; prints "<lines> <files
   home="$(mktemp -d)"
   log="$(mktemp)"
   timeout 150 env -i PATH="$FIXED_PATH" HOME="$home" LANG=C.UTF-8 \
-    mvn -B -X -f "$pom" "$@" validate >"$log" 2>&1
+    mvn -B -X -f "$pom" -Dmaven.repo.local="$home/.m2/repository" "$@" validate >"$log" 2>&1
   local rc=$?
   lines="$(grep -cE "$PATTERN" "$log")"
   files="$(prefix_files "$home/.m2/repository" | wc -l | tr -d ' ')"

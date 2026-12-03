@@ -555,8 +555,8 @@ def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
         # CHG-0787: no Resolver prefixes filter (its .meta/prefixes-* fetch
         # slept on 429 retries past the 90 s start budget).
         backend = _spawn(["mvn", "-B", "-q", "-f", pom,
-                          "-Daether.remoteRepositoryFilter.prefixes=false",
-                          "spring-boot:run", "-Dspring-boot.run.arguments=--server.address=127.0.0.1"],
+                          "spring-boot:run", "-Dspring-boot.run.arguments=--server.address=127.0.0.1",
+                          "-Daether.remoteRepositoryFilter.prefixes=false"],
                          root)
         running.append(backend)
         wait_local(BACKEND_PORT, backend, name="BACKEND")
