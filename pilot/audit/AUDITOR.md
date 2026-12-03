@@ -22,7 +22,8 @@ git reset --hard
 
 ## 1. Tomar el pedido
 1. Elegir el issue abierto `audit-request` más antiguo que **no** tenga ya un PR
-   abierto con la rama `audit-<pedido>`. Uno por corrida.
+   abierto con la rama `audit-<pedido>`. Uno por corrida. No auditar un pedido cuyo
+   informe ya está en main (`pilot/runs/<pedido>/audit/report.json`): T48 cierra su issue.
 2. Del cuerpo del issue: pedido (`<!-- audit-request:<pedido> -->`), proyecto
    (título `[AUDIT][<proyecto>]`) y la entrada JSON.
 3. Rama `audit-<pedido>` desde `main`. Guardar la entrada sin cambios en
@@ -51,6 +52,43 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
   en vivo); `NOT_APPLICABLE` con motivo.
 - No ejecutar código ajeno sin leerlo, no usar credenciales, no tocar producción.
 
+## 3.1 Fase de seguridad del pedido
+Parte de la misma auditoría, con el mismo criterio de evidencia. **Alcance:** solo el código del
+pedido: `entrypoints` y `read_scope` de `audit_input_v2.json` en `base_commit`, y lo que esos
+archivos invocan cuando hace falta para juzgar un ítem (p. ej. el servicio que hashea la
+contraseña). **Fuera de alcance:** la ruta (workflows, Train, tokens de la ruta, exámenes); eso
+va en la revisión periódica `lf-security-review`.
+
+Checklist mínimo: una tarea por ítem en `draft.json` → `tasks`, con estas claves. Cada tarea
+`SEC:` lleva su propio `description` (el scaffold solo lo completa para las `RULE:`; sin él la
+skill rechaza el informe):
+
+| Tarea | Qué se revisa |
+|---|---|
+| `SEC:AUTH-LOCKOUT` | autenticación y bloqueo por intentos (umbral, ventana, desbloqueo, por cuenta y por origen) |
+| `SEC:USER-ENUM` | enumeración de usuarios: mismo estado, texto y tiempo para cuenta inexistente y clave errada |
+| `SEC:PASSWORD-HASH` | hash de contraseñas (algoritmo, sal, costo; nunca en claro ni en logs) |
+| `SEC:SESSION-TOKENS` | sesiones y tokens: dónde se guardan (cookie `HttpOnly`/`Secure`/`SameSite`, storage), expiración e invalidación (logout, bloqueo) |
+| `SEC:REDIRECTS` | redirecciones (`next`, `returnTo`): solo rutas internas, sin open redirect |
+| `SEC:SQLI-INPUT` | inyección SQL (parámetros enlazados, sin concatenar) y validación de entrada |
+| `SEC:XSS-HTML` | XSS y manejo de HTML en el frontend (`dangerouslySetInnerHTML`, `innerHTML`, URLs `javascript:`) |
+| `SEC:CORS-HEADERS` | CORS (orígenes, credenciales) y cabeceras de seguridad que el pedido define o cambia |
+| `SEC:ERROR-LEAK` | errores que filtren información (stack, SQL, existencia de cuentas, detalles internos) |
+| `SEC:SECRETS-REAL-DATA` | secretos o datos reales en el diff del pedido (regla 3 de `CLAUDE.md`) |
+
+- Estado: `VERIFIED` con evidencia y motivo `CUMPLE` / `CUMPLE parcial` / `INCUMPLE: ver <hallazgo>`;
+  `NOT_APPLICABLE` con motivo cuando el pedido no toca ese ítem.
+- **Hallazgos de seguridad:** id `F-SEC-<SLUG>`, `kind` `DEFECT`; `code` = `RULE:<código>` si una
+  regla del pedido lo cubre, si no `SEC:<ítem>`; el texto de `defect` empieza con `[SEGURIDAD] `.
+  Si el problema ya es un hallazgo de una regla, no se duplica: la tarea `SEC:` lo cita.
+- `CONFIRMED` solo con reproductor ejecutado (positivo y negativo); si no, `HYPOTHESIS`.
+  Reproductores solo contra el sandbox local (Postgres local, el servicio levantado en local,
+  jsdom); nunca contra otro sistema. Las cargas útiles van en el JSON de argumentos (guarda T2).
+- Formato: la taxonomía de la skill (`LF_DEEP_AUDIT_TAXONOMY_V1`) no tiene clase de seguridad y
+  `kind` solo admite `DEFECT` / `OPTIMIZATION` / `GOVERNANCE_GAP`. Por eso los hallazgos se marcan
+  con el prefijo `F-SEC-`, el `code` y la etiqueta `[SEGURIDAD]`; la skill no se modifica. Las
+  tareas `SEC:` cuentan en la cobertura del informe igual que las `RULE:`.
+
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
 (`LF_ROUTE_AUDIT_DRAFT_V1`; ver `report_scaffold.py` y el ejemplo de `req-286`), más
@@ -69,6 +107,19 @@ Las dos validaciones deben dar `PASS` / `AUDIT_REPORT_VALID`.
 - Comentar en el issue: enlace al PR y resumen en español
   `Alcance | Hallazgos (n, severidad) | Reglas cumplidas/parciales/incumplidas | Límites`.
 - Al fusionarse el informe, `audit-request.yml` cierra el issue solo.
+
+## 5.1 Publicar por el bot (`audit-publish.yml`) — en ensayo
+**INERTE hasta el ensayo (CHG-0785):** se usa solo cuando el prompt de la tarea programada lo
+indique; hasta entonces rige §5. El Train solo integra un PR de auditoría abierto por
+`github-actions[bot]` (`require_audit_pr`), así que el auditor no abre el PR con su cuenta:
+1. Sube la rama `audit-<pedido>` solo con archivos nuevos bajo `pilot/runs/<pedido>/audit/`
+   y las dos validaciones de §4 en verde.
+2. Despacha `audit-publish.yml` (`issue`, `request`, `hand_to_train`) con la API REST.
+3. El workflow, con el código de main y la skill fijada, comprueba alcance, entrada idéntica a la
+   del issue, issue abierto del bot, finalización del pedido (D22) y las dos validaciones; abre el
+   PR como bot, despacha `ci.yml` y `audit-stage.yml` y, con `hand_to_train`, espera el CI, pone
+   `ready-to-merge` y entrega al Train. Si algo no cuadra no publica y comenta el código en el issue.
+4. El auditor no pone `ready-to-merge` ni abre PRs de auditoría con su cuenta.
 
 ## Límites
 Modo `SHADOW`: el informe no bloquea el pedido ni autoriza efectos

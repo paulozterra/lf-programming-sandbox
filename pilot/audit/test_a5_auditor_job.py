@@ -61,3 +61,133 @@ def test_workflow_strips_github_credentials_from_the_model_step():
     # A6: API-billed path is owner-dispatched only, never fired by issue events.
     on = wf.split("\non:", 1)[1].split("\npermissions:", 1)[0]
     assert "workflow_dispatch" in on and "issues" not in on
+
+
+# --- CHG-0785: bot publication of a branch pushed by the scheduled auditor ---
+import subprocess  # noqa: E402
+
+import yaml  # noqa: E402
+
+from pilot.orchestrator.request_lifecycle import RequestStateError  # noqa: E402
+
+PUBLISH_WF = HERE.parents[1] / ".github/workflows/audit-publish.yml"
+
+
+def test_publish_workflow_is_dispatch_only_with_minimal_permissions():
+    doc = yaml.safe_load(PUBLISH_WF.read_text(encoding="utf-8"))
+    on = doc.get("on", doc.get(True))
+    assert list(on) == ["workflow_dispatch"]
+    assert set(on["workflow_dispatch"]["inputs"]) == {"issue", "request", "rehearsal", "hand_to_train"}
+    assert doc["permissions"] == {}
+    job = doc["jobs"]["publish"]
+    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write",
+                                  "actions": "write", "checks": "read"}
+    assert job["if"] == ("github.actor == github.repository_owner && "
+                         "github.triggering_actor == github.repository_owner")
+    text = PUBLISH_WF.read_text(encoding="utf-8")
+    assert "ANTHROPIC" not in text and "claude-code" not in text and "secrets." not in text
+    assert "persist-credentials: false" in text
+    steps = {s.get("name"): s for s in job["steps"]}
+    assert steps["Hand to the train when every check is green"]["if"] == \
+        "${{ !inputs.rehearsal && inputs.hand_to_train }}"
+    assert "!inputs.rehearsal" in steps["Report a blocked publication on the issue"]["if"]
+
+
+def test_api_auditor_path_is_kept_as_it_was():
+    wf = (HERE.parents[1] / ".github/workflows/audit-auditor.yml").read_text()
+    assert "auditor_job.py publish --request" in wf and "publish-branch" not in wf
+    import inspect
+    assert list(inspect.signature(aj.publish).parameters) == ["request", "project", "issue", "repo", "summary"]
+
+
+SUMMARY = {"rules": 38, "security": 10, "findings": 6, "confirmed": 6}
+
+
+def test_pr_body_starts_with_the_guard_prefix_and_marks_only_rehearsals():
+    import re
+    guard = re.compile(r"^Auditoría automática del pedido `(req-[1-9][0-9]*)` \(issue #([1-9][0-9]*)\)\. ")
+    normal, rehearsal = aj.pr_body("req-9", 901, SUMMARY), aj.pr_body("req-9", 901, SUMMARY, True)
+    assert guard.match(normal).groups() == ("req-9", "901") == guard.match(rehearsal).groups()
+    assert aj.REHEARSAL_LINE not in normal
+    assert rehearsal == normal + "\n\n" + aj.REHEARSAL_LINE
+
+
+def test_blocked_reason_is_a_fixed_code_only():
+    assert aj.safe_code("AUDITOR_EMPTY_BRANCH") == "AUDITOR_EMPTY_BRANCH"
+    assert aj.safe_code("AUDITOR_REPORT_INVALID:SKILL:LOCATION_HASH_MISMATCH:F-x") == "AUDITOR_REPORT_INVALID"
+    assert aj.safe_code("Command '['git']' returned") == "UNCLASSIFIED"
+    assert aj.safe_code("") == "UNCLASSIFIED"
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """Temporary repository: main with an earlier commit, no remote."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                               "-c", "core.autocrlf=false", *args], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    def commit(files: dict, msg="c", allow_empty=False):
+        for name, text in files.items():
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text(text)
+            git("add", name)
+        git("commit", "-qm", msg, *(["--allow-empty"] if allow_empty else []))
+        return git("rev-parse", "HEAD")
+    git("init", "-q", "-b", "main")
+    first = commit({"README.md": "x\n"})
+    main = commit({"app.txt": "y\n"})
+    return tmp_path, git, commit, first, main
+
+
+AUDIT = {"pilot/runs/req-9/audit/audit_input_v2.json": "{}\n", "pilot/runs/req-9/audit/report.json": "{}\n"}
+
+
+@pytest.mark.parametrize("rehearsal", [False, True])
+def test_empty_branch_is_rejected(repo, rehearsal):
+    root, git, commit, _first, main = repo
+    sha = commit({}, "ENSAYO", allow_empty=True)
+    with pytest.raises(aj.JobError, match="AUDITOR_EMPTY_BRANCH"):
+        aj.check_commits(root, main, sha, "req-9", rehearsal)
+
+
+@pytest.mark.parametrize("rehearsal", [False, True])
+def test_branch_already_in_main_is_rejected(repo, rehearsal):
+    root, git, commit, first, main = repo
+    for sha in (first, main):
+        with pytest.raises(aj.JobError, match="AUDITOR_BRANCH_ALREADY_IN_MAIN"):
+            aj.check_commits(root, main, sha, "req-9", rehearsal)
+
+
+def test_new_audit_passes_only_in_normal_mode(repo):
+    root, git, commit, _first, main = repo
+    sha = commit(AUDIT)
+    assert aj.check_commits(root, main, sha, "req-9", False) == ("pilot/runs/req-9/audit/", sorted(AUDIT))
+    with pytest.raises(aj.JobError, match="AUDITOR_REHEARSAL_NOT_IDENTICAL"):
+        aj.check_commits(root, main, sha, "req-9", True)
+
+
+def test_rehearsal_needs_a_copy_identical_to_main(repo):
+    root, git, commit, _first, before = repo
+    main = commit(AUDIT, "audit merged")
+    git("checkout", "-q", "-b", "rehearsal", before)
+    same = commit(AUDIT, "ENSAYO")
+    assert aj.check_commits(root, main, same, "req-9", True)[0] == "pilot/runs/req-9/audit/"
+    with pytest.raises(aj.JobError, match="AUDITOR_AUDIT_ALREADY_PRESENT"):
+        aj.check_commits(root, main, same, "req-9", False)
+    git("checkout", "-q", "-b", "drift", before)
+    drift = commit(dict(AUDIT, **{"pilot/runs/req-9/audit/report.json": '{"x": 1}\n'}), "ENSAYO")
+    with pytest.raises(aj.JobError, match="AUDITOR_REHEARSAL_NOT_IDENTICAL"):
+        aj.check_commits(root, main, drift, "req-9", True)
+
+
+@pytest.mark.parametrize("extra,error", [
+    ({"app.txt": "changed\n"}, aj.JobError),                              # modified, not added
+    ({"pilot/runs/req-9/state.json": "{}\n"}, RequestStateError),          # outside the audit folder
+    ({"pilot/runs/req-10/audit/x.json": "{}\n"}, RequestStateError),       # another request
+    ({"pilot/runs/req-9/audit/.gitattributes": "* filter=x\n"}, aj.JobError),
+])
+def test_branch_scope_is_only_new_files_of_the_request_audit(repo, extra, error):
+    root, git, commit, _first, main = repo
+    sha = commit(dict(AUDIT, **extra))
+    with pytest.raises(error):
+        aj.check_commits(root, main, sha, "req-9", False)

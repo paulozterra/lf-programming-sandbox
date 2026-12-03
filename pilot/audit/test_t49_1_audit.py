@@ -567,3 +567,40 @@ def test_alert_creates_issue_once_and_comments_once_per_day(monkeypatch):
         "<!-- LF_T48_ALERT:UNCLASSIFIED:CODE:2026-12-04 -->"]
     created = [d for e, d in fake.writes if e == "issues"]
     assert created == [{"title": rt.ALERT_TITLE, "body": rt.ALERT_BODY}]
+
+
+# CHG-0785: the bot publication body passes the unchanged require_audit_pr guard.
+PUBLISH_SUMMARY = {"rules": 1, "security": 10, "findings": 0, "confirmed": 0}
+
+
+@pytest.mark.parametrize("rehearsal", [False, True])
+def test_bot_publication_passes_the_unchanged_guard(historical_route, rehearsal):
+    from pilot.audit import audit_lifecycle as al
+    from pilot.audit import auditor_job as aj
+    r = historical_route
+    r.state["issue"] = "closed"
+    r.pr["body"] = aj.pr_body("req-9", 901, PUBLISH_SUMMARY, rehearsal)
+    assert al.require_audit_pr(r.pr, r.api, root=r.root)[0] == "req-9"
+
+
+@pytest.mark.parametrize("fault", ["other_author", "other_branch", "feature_branch", "other_body", "outside_scope"])
+def test_bot_publication_guard_rejects(historical_route, fault):
+    from pilot.audit import audit_lifecycle as al
+    from pilot.audit import auditor_job as aj
+    from pilot.orchestrator import request_lifecycle as life
+    r = historical_route
+    r.state["issue"] = "closed"
+    r.pr["body"] = aj.pr_body("req-9", 901, PUBLISH_SUMMARY, True)
+    if fault == "other_author":
+        r.pr["user"] = {"login": "paulozterra"}
+    elif fault == "other_branch":
+        r.pr["head"]["ref"] = "audit-req-10"
+    elif fault == "feature_branch":
+        r.pr["head"]["ref"] = "feature-x"
+    elif fault == "other_body":
+        r.pr["body"] = "Auditoría del pedido `req-9` (issue #901). " + aj.REHEARSAL_LINE
+    else:
+        r.files.append({"filename": "pilot/runs/req-9/state.json", "status": "added", "sha": "e"*40})
+        r.pr["changed_files"] = len(r.files)
+    with pytest.raises(life.RequestStateError):
+        al.require_audit_pr(r.pr, r.api, root=r.root)

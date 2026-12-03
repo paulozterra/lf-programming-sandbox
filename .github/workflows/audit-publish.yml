@@ -1,0 +1,78 @@
+name: Audit publish (scheduled auditor branch)
+run-name: Audit publish ${{ inputs.request }} issue ${{ inputs.issue }}${{ inputs.rehearsal && ' (rehearsal)' || '' }}
+# CHG-0785: the scheduled auditor (owner subscription) pushes audit-<request>
+# and dispatches this workflow. It verifies the branch with main's code and the
+# pinned skill and opens the PR as github-actions[bot], so require_audit_pr
+# accepts it unchanged. No model step, no API key. Dispatch only.
+# INERTE hasta el ensayo: nothing calls it until the coordinator changes the task prompt.
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: audit-request issue number (route bot, open)
+        required: true
+      request:
+        description: request slug, e.g. req-1005 (branch audit-<request>)
+        required: true
+      rehearsal:
+        description: Rehearsal (branch identical to main's audit; no comment, label, land or Train)
+        type: boolean
+        default: false
+      hand_to_train:
+        description: After publishing, wait for CI and hand to the Train (land)
+        type: boolean
+        default: true
+permissions: {}
+concurrency:
+  group: audit-publish-${{ inputs.request }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    # Only the owner's account (the scheduled task) may start a bot publication.
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read        # checkout main and fetch audit-<request>; no push
+      pull-requests: write  # open the bot PR; close it if the head moved
+      issues: write         # issue comment and blocked notice; land comments and labels
+      actions: write        # dispatch ci.yml and audit-stage.yml (land: sandbox-train.yml)
+      checks: read          # land reads the head's check runs
+    env:
+      ISSUE: ${{ inputs.issue }}
+      REQUEST: ${{ inputs.request }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install validator dependencies
+        run: python3 -m pip install --quiet --break-system-packages 'jsonschema==4.23.0'
+      - name: Fetch and verify the pinned audit skill
+        run: |
+          set -euo pipefail
+          python3 -m pilot.workflow_entrypoint pilot/audit/skill_pin.py --project lf --dest "$RUNNER_TEMP/audit-skill"
+          echo "SKILL_DIR=$RUNNER_TEMP/audit-skill/$(python3 -c "import json;print(json.load(open('pilot/audit/projects/lf.json'))['audit']['skill']['path'])")" >> "$GITHUB_ENV"
+      - name: Verify the branch and open the PR as the route bot (deterministic)
+        id: pub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REHEARSAL: ${{ inputs.rehearsal && '--rehearsal' || '' }}
+        run: |
+          python3 -m pilot.workflow_entrypoint pilot/audit/auditor_job.py publish-branch \
+            --issue "$ISSUE" --request "$REQUEST" --skill-dir "$SKILL_DIR" $REHEARSAL
+      - name: Hand to the train when every check is green
+        if: ${{ !inputs.rehearsal && inputs.hand_to_train }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m pilot.workflow_entrypoint pilot/audit/auditor_job.py land --pr "${{ steps.pub.outputs.pr }}"
+      - name: Report a blocked publication on the issue
+        if: ${{ failure() && !inputs.rehearsal && steps.pub.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.pub.outputs.reason }}
+        run: |
+          python3 -m pilot.workflow_entrypoint pilot/audit/auditor_job.py notify-publish-blocked \
+            --issue "$ISSUE" --request "$REQUEST" --reason "${REASON:-UNCLASSIFIED}"
