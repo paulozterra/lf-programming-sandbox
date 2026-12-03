@@ -220,9 +220,202 @@ def notify_blocked(issue, repo):
     return {"outcome": "AUDIT_BLOCKED_NOTIFIED"}
 
 
+# --- CHG-0785: publish a branch already pushed by the scheduled auditor --------
+# The scheduled task (owner subscription) audits and pushes `audit-<req>`; this
+# trusted path verifies it and opens the PR as the route bot, so the Train's
+# require_audit_pr guard accepts it unchanged. Nothing from the branch is
+# executed: it is read as data and validated with main's code and the pinned
+# skill. The API path above (prepare/finalize/publish) is kept as it was.
+
+SAFE_CODE = re.compile(r"[A-Z][A-Z0-9_:]{1,95}")
+REHEARSAL_LINE = "ENSAYO CHG-0785: no integrar."
+
+
+def safe_code(value: str) -> str:
+    """The leading fixed code only; never paths or free text from the branch."""
+    code = (value or "").split(":", 1)[0]
+    return code if SAFE_CODE.fullmatch(code) else "UNCLASSIFIED"
+
+
+def _basename(path: str) -> str:
+    return path.rsplit("/", 1)[-1]
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
+
+
+def _git_ok(root: Path, *args: str) -> bool:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True).returncode == 0
+
+
+def pr_body(request: str, issue: int, summary: dict, rehearsal: bool = False) -> str:
+    """The guard's exact prefix first; the rehearsal mark only as the last line."""
+    body = (f"Auditoría automática del pedido `{request}` (issue #{issue}). "
+            "Auditor: tarea programada de Claude (suscripción del owner); el bot publica la rama "
+            "tras verificarla (audit-publish.yml).\n\n"
+            f"Reglas: {summary['rules']} · controles de seguridad: {summary['security']} · "
+            f"hallazgos: {summary['findings']} ({summary['confirmed']} confirmados).\n"
+            "Validado antes de publicar (skill V2 + controles de la ruta); el CI añade el EKB en vivo. Modo SHADOW.")
+    return body + ("\n\n" + REHEARSAL_LINE if rehearsal else "")
+
+
+def branch_changes(root: Path, base: str, sha: str, request: str) -> tuple[str, list[str]]:
+    """Only new regular files under the request's audit folder, never empty."""
+    if _git_ok(root, "merge-base", "--is-ancestor", sha, base):
+        raise JobError("AUDITOR_BRANCH_ALREADY_IN_MAIN")
+    parts = _git(root, "diff", "--name-status", "--no-renames", "-z", f"{base}...{sha}").split("\0")
+    if parts and parts[-1] == "":
+        parts.pop()
+    if not parts:
+        raise JobError("AUDITOR_EMPTY_BRANCH")
+    if len(parts) % 2 or any(status != "A" for status in parts[::2]):
+        raise JobError("AUDITOR_COMMIT_SCOPE_INVALID")
+    paths = parts[1::2]
+    if any(_basename(p).startswith(".git") for p in paths):
+        raise JobError("AUDITOR_COMMIT_SCOPE_INVALID")
+    prefix = al.scope(request, paths)
+    from pilot.audit.historical_evidence import tree_blob
+    for name in paths:  # regular blobs only: no symlink or submodule
+        tree_blob(root, sha, name)
+    return prefix, paths
+
+
+def main_state(root: Path, base: str, sha: str, prefix: str, rehearsal: bool) -> None:
+    """Normal: the audit is new to main. Rehearsal: identical to main's copy."""
+    folder = prefix.rstrip("/")
+    on_main = _git_ok(root, "cat-file", "-e", f"{base}:{folder}")
+    if not rehearsal:
+        if on_main:
+            raise JobError("AUDITOR_AUDIT_ALREADY_PRESENT")
+        return
+    if not on_main or (_git(root, "rev-parse", f"{base}:{folder}").strip()
+                       != _git(root, "rev-parse", f"{sha}:{folder}").strip()):
+        raise JobError("AUDITOR_REHEARSAL_NOT_IDENTICAL")
+
+
+def check_commits(root: Path, base: str, sha: str, request: str, rehearsal: bool) -> tuple[str, list[str]]:
+    """Git-only part of verify_branch (no GitHub): scope plus state on main."""
+    prefix, paths = branch_changes(root, base, sha, request)
+    main_state(root, base, sha, prefix, rehearsal)
+    return prefix, paths
+
+
+def validate_tree(root: Path, sha: str, prefix: str, skill_dir: Path) -> dict:
+    """AUDITOR.md §4: skill validator PASS and route AUDIT_REPORT_VALID, on the branch tree."""
+    import tempfile
+    import validate_report as vr
+    with tempfile.TemporaryDirectory(prefix="lf-audit-branch-") as tmp:
+        tree = Path(tmp) / "tree"
+        # Byte-exact checkout (no EOL conversion): the checks hash the bytes.
+        _git(root, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+             "worktree", "add", "--detach", "-q", str(tree), sha)
+        try:
+            report_file = tree / prefix / "report.json"
+            out = subprocess.run([sys.executable, str(skill_dir / "validators" / "validate_audit_v2.py"),
+                                  str(report_file), "--repo-root", str(tree)],
+                                 capture_output=True, text=True, timeout=600,
+                                 env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+            try:
+                skill = json.loads(out.stdout)
+            except ValueError:
+                skill = {}
+            if out.returncode != 0 or skill.get("status") != "PASS":
+                raise JobError("AUDITOR_SKILL_VALIDATION_FAILED")
+            errors = vr.validate(report_file, skill_dir, tree, None)
+            if errors:
+                raise JobError("AUDITOR_REPORT_INVALID:" + ";".join(errors[:5]))
+            report = json.loads(report_file.read_text("utf-8"))
+        finally:
+            _git(root, "worktree", "remove", "--force", str(tree))
+    tasks = [t.get("id", "") for t in report["audit_tasks"]]
+    findings = report["findings"]
+    return {"rules": sum(t.startswith("RULE:") for t in tasks),
+            "security": sum(t.startswith("SEC:") for t in tasks),
+            "findings": len(findings), "confirmed": sum(f["status"] == "CONFIRMED" for f in findings)}
+
+
+def verify_branch(request: str, issue: int, repo: str, skill_dir: Path, rehearsal: bool = False,
+                  local_ref: str | None = None, root: Path = ROOT) -> dict:
+    """Read-only on GitHub. Every check before the bot publishes anything."""
+    reader = live_reader(repo)
+    _req, project, data = al.require_audit_issue(issue, repo, reader, root=root, expected_request=request)
+    branch = f"audit-{request}"
+    if json.loads(gh(f"repos/{repo}/pulls?state=open&head={repo.split('/')[0]}:{branch}")):
+        raise JobError("AUDITOR_PR_ALREADY_OPEN")
+    if local_ref:
+        sha = _git(root, "rev-parse", "--verify", f"{local_ref}^{{commit}}").strip()
+    else:
+        _git(root, "fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main",
+             f"+refs/heads/{branch}:refs/audit-candidate/{request}")
+        sha = _git(root, "rev-parse", "--verify", f"refs/audit-candidate/{request}^{{commit}}").strip()
+    base = _git(root, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}").strip()
+    prefix, paths = check_commits(root, base, sha, request, rehearsal)
+    from pilot.audit.historical_evidence import tree_blob
+    if al.strict_json(tree_blob(root, sha, prefix + "audit_input_v2.json")) != data:
+        raise JobError("AUDITOR_INPUT_CHANGED")
+    ctx = al.strict_json(tree_blob(root, sha, prefix + "report.json")).get("audit_context", {})
+    if ctx.get("source_revision") != data["base_commit"] or ctx.get("promotion_authorized") is not False:
+        raise JobError("AUDITOR_REPORT_PROVENANCE_INVALID")
+    summary = validate_tree(root, sha, prefix, skill_dir)
+    return {"sha": sha, "project": project, "files": len(paths), "summary": summary}
+
+
+def publish_branch(request: str, issue: int, repo: str, skill_dir: Path, rehearsal: bool = False) -> int:
+    checked = verify_branch(request, issue, repo, skill_dir, rehearsal)
+    project, sha, summary = checked["project"], checked["sha"], checked["summary"]
+    branch = f"audit-{request}"
+    reader = live_reader(repo)
+    data = al.require_audit_issue(issue, repo, reader, root=ROOT,
+                                  expected_request=request, expected_project=project)[2]
+    def guard():
+        if al.require_audit_issue(issue, repo, reader, root=ROOT,
+                                  expected_request=request, expected_project=project)[2] != data:
+            raise JobError("AUDITOR_INPUT_CHANGED")
+    guard()
+    pr = json.loads(gh(f"repos/{repo}/pulls", data={
+        "title": f"[AUDIT][{project}] {request}", "head": branch, "base": "main",
+        "body": pr_body(request, issue, summary, rehearsal)}))
+    if (pr.get("head") or {}).get("sha") != sha:
+        # Someone pushed between the checks and the PR: never leave it open.
+        gh("-X", "PATCH", f"repos/{repo}/pulls/{pr['number']}", data={"state": "closed"})
+        raise JobError("AUDITOR_BRANCH_MOVED")
+    al.require_audit_pr(pr, reader, root=ROOT)
+    guard()
+    if not rehearsal:
+        gh(f"repos/{repo}/issues/{issue}/comments", data={"body":
+           f"Informe en el PR #{pr['number']} (publicado por el bot desde la rama de la tarea programada): "
+           f"{summary['rules']} reglas, {summary['security']} controles de seguridad, {summary['findings']} hallazgos "
+           f"({summary['confirmed']} confirmados con reproductor). Se fusionará solo si el CI pasa."})
+    # Bot-token PRs fire no pull_request workflows: dispatch CI on the head, as publish does.
+    for workflow in ("ci.yml", "audit-stage.yml"):
+        al.require_audit_pr(pr, reader, root=ROOT)
+        guard()
+        gh("-X", "POST", f"repos/{repo}/actions/workflows/{workflow}/dispatches",
+           data={"ref": branch, **({"inputs": {"project": project}} if workflow == "audit-stage.yml" else {})})
+    return pr["number"]
+
+
+def run_url() -> str:
+    server, repo, run = (os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
+    return f"{server}/{repo}/actions/runs/{run}" if server and repo and run.isdigit() else "(sin corrida de Actions)"
+
+
+def notify_publish_blocked(issue: int, repo: str, request: str, reason: str) -> dict:
+    al.require_audit_issue(issue, repo, live_reader(repo), root=ROOT, expected_request=request)
+    gh(f"repos/{repo}/issues/{issue}/comments", data={"body":
+       f"La publicación de la rama `audit-{request}` se detuvo: `{safe_code(reason)}`. "
+       f"No se abrió PR. Corrida: {run_url()}"})
+    return {"outcome": "PUBLISH_BLOCKED_NOTIFIED"}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["prepare", "finalize", "publish", "land", "notify-blocked"])
+    ap.add_argument("action", choices=["prepare", "finalize", "publish", "land", "notify-blocked",
+                                       "check-branch", "publish-branch", "notify-publish-blocked"])
+    ap.add_argument("--rehearsal", action="store_true")
+    ap.add_argument("--local-ref", help="check-branch only: verify a local ref instead of fetching")
+    ap.add_argument("--reason", default="")
     ap.add_argument("--issue", type=int)
     ap.add_argument("--request")
     ap.add_argument("--project")
@@ -240,10 +433,21 @@ def main() -> int:
             result = {"pr": publish(a.request, a.project, a.issue, a.repository, summary)}
         elif a.action == "land":
             result = {"outcome": land(a.pr, a.repository)}
+        elif a.action == "check-branch":
+            checked = verify_branch(a.request, a.issue, a.repository, a.skill_dir, a.rehearsal, a.local_ref)
+            result = {"sha": checked["sha"], "files": checked["files"], **checked["summary"]}
+        elif a.action == "publish-branch":
+            result = {"pr": publish_branch(a.request, a.issue, a.repository, a.skill_dir, a.rehearsal)}
+        elif a.action == "notify-publish-blocked":
+            result = notify_publish_blocked(a.issue, a.repository, a.request, a.reason)
         else:
             result = notify_blocked(a.issue, a.repository)
     except (JobError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         print(json.dumps({"status": "BLOCKED", "reason": str(exc)[:300]}))
+        out = os.environ.get("GITHUB_OUTPUT")
+        if out and a.action == "publish-branch":  # CHG-0785: only the new path exports it
+            with open(out, "a") as fh:
+                fh.write(f"reason={safe_code(str(exc))}\n")
         return 1
     print(json.dumps({"status": "OK", **result}))
     out = os.environ.get("GITHUB_OUTPUT")
