@@ -43,7 +43,7 @@ def check(root: Path = ROOT) -> list[str]:
             or '/actions/workflows/ci.yml/dispatches' not in handoff
             or 'main_ci_run(api, sha, config)' not in handoff
             or "pilot/train_handoff.py" not in train
-            or "timeout-minutes: 25" not in train):
+            or "timeout-minutes: 35" not in train):
         failures.append("WORKFLOW_BASE_SIN_CI:TRAIN_HANDOFF")
     for route in mapping.get("routes", []):
         if route.get("workflow") != "chain-lots.yml":

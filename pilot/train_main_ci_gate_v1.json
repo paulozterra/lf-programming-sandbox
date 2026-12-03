@@ -2,7 +2,7 @@
   "schema_version": "LF_TRAIN_MAIN_CI_GATE_V1",
   "workflow": "ci.yml",
   "dispatch_ref": "main",
-  "wait_seconds": 900,
+  "wait_seconds": 1500,
   "poll_seconds": 15,
   "required_branch": "main",
   "accepted_events": [

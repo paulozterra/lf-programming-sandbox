@@ -234,6 +234,18 @@ class Tests(unittest.TestCase):
         push = workflow[True]["push"]  # PyYAML parses `on:` as True
         self.assertEqual(push, {"branches": ["main"]})  # no paths filter on main
 
+    def test_p3_wait_covers_maven_and_the_job_outlives_the_wait(self):
+        """P3 (CHG-0737): run 46572342568 gave up at 15 min while
+        `backend (Maven verify)` took 19. The wait keeps 5 min over that, and
+        the route job must not be killed before its own wait ends: push wait
+        + CI wait + one poll + 3 min for checkout and setup."""
+        self.assertGreaterEqual(GATE["wait_seconds"], 19 * 60 + 5 * 60)
+        workflow = yaml.safe_load((ROOT / ".github/workflows/train-handoff.yml")
+                                  .read_text(encoding="utf-8"))
+        job_seconds = workflow["jobs"]["route"]["timeout-minutes"] * 60
+        self.assertGreaterEqual(job_seconds, GATE["push_wait_seconds"] + GATE["wait_seconds"]
+                                + GATE["poll_seconds"] + 3 * 60)
+
 
 if __name__ == "__main__":
     unittest.main()
