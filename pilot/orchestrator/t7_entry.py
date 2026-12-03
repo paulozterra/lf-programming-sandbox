@@ -60,8 +60,10 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     else:
         print("T7_FINDING_POLICY:LEGACY_RECEIPT_WITHOUT_POLICY", file=sys.stderr)
     try:
+        # Only passed when there is an open DEFECT; A9 is identical without it.
+        areas = finding_areas(collected)
         generated = run_f4(root, slug=slug, fixtures=source,
-                           finding_areas=finding_areas(collected))
+                           **({"finding_areas": areas} if areas else {}))
     except ValueError as exc:
         # A1/A2's typed semantic signals are pinned to their original text.
         # A different request cannot silently inherit the old classification.

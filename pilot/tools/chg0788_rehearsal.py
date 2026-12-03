@@ -86,14 +86,22 @@ def overlay(dest: Path) -> str:
     return "PATCH_NOT_APPLICABLE"
 
 
+def generated_commit(req: str) -> str:
+    """Commit where T7's generated files for req first entered main."""
+    return git("log", "--format=%H", "--diff-filter=A", MAIN, "--",
+               f"{RUNS}/{req}/reuse_assessment.json").splitlines()[-1]
+
+
 def main_artifacts(dest: Path, req: str):
+    """The request folder exactly as T7 generated it (not later stages)."""
+    source = generated_commit(req)
     folder = dest / RUNS / req
     sh("rm", "-rf", str(folder))
     folder.mkdir(parents=True)
-    for name in git("ls-tree", "-r", "--name-only", MAIN, "--", f"{RUNS}/{req}/").splitlines():
+    for name in git("ls-tree", "-r", "--name-only", source, "--", f"{RUNS}/{req}/").splitlines():
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(subprocess.run(["git", "show", f"{MAIN}:{name}"], cwd=ROOT,
+        target.write_bytes(subprocess.run(["git", "show", f"{source}:{name}"], cwd=ROOT,
                                           capture_output=True, check=True).stdout)
 
 
@@ -113,15 +121,39 @@ def t7(dest: Path, req: str, base: str) -> dict:
         outcome = blocked[-1]
     else:
         outcome = "ERROR:" + (done.stderr.strip().splitlines() or ["?"])[-1][:160]
+    if done.returncode != 0:
+        tail = [l for l in done.stderr.splitlines()
+                if not l.startswith(("T7_FINDING_POLICY:", "RULE_COVERAGE_SHADOW:"))][-12:]
+        log("T7_STDERR_TAIL " + req + " " + str(dest.name), tail)
     return {"outcome": outcome, "stderr": done.stderr}
+
+
+def chain_diagnostic(dest: Path, req: str):
+    """When lots exist but no chain plan: rerun generate_chain with traceback."""
+    folder = dest / RUNS / req
+    if not (folder / "lots.json").exists() or (folder / "chain_plan.json").exists():
+        return
+    probe = ("import json,sys,traceback\n"
+             "from pathlib import Path\n"
+             "sys.path[:0]=['.','pilot/orchestrator']\n"
+             "from pilot.orchestrator import generate_chain\n"
+             "lots=json.loads(Path(sys.argv[1]).read_text())\n"
+             "try:\n"
+             "    generate_chain.generate(Path('.'),sys.argv[2],lots)\n"
+             "    print('CHAIN_OK')\n"
+             "except Exception:\n"
+             "    traceback.print_exc(limit=6)\n")
+    done = sh(sys.executable, "-c", probe, str(folder / "lots.json"), req, cwd=dest, check=False)
+    log("CHAIN_DIAGNOSTIC " + req + " " + dest.name,
+        (done.stdout + done.stderr).strip().splitlines()[-14:])
 
 
 def same_as_main(dest: Path, req: str) -> dict:
     out = {}
     for name in FILES:
         path = dest / RUNS / req / name
-        ref = subprocess.run(["git", "show", f"{MAIN}:{RUNS}/{req}/{name}"], cwd=ROOT,
-                             capture_output=True)
+        ref = subprocess.run(["git", "show", f"{generated_commit(req)}:{RUNS}/{req}/{name}"],
+                             cwd=ROOT, capture_output=True)
         if ref.returncode != 0:
             out[name] = "ABSENT_ON_MAIN" if not path.exists() else "NEW_FILE"
         elif not path.exists():
@@ -229,6 +261,7 @@ def rehearsal_2():
             ["git", "show", f"{MAIN}:{RUNS}/req-1005/request.md"], cwd=ROOT,
             capture_output=True, check=True).stdout)
         run = t7(dest, V3, ref)
+        chain_diagnostic(dest, V3)
         view = {"outcome": run["outcome"],
                 "policy_notes": [l for l in run["stderr"].splitlines() if l.startswith("T7_FINDING_POLICY:")]}
         load = lambda n: json.loads((folder / n).read_text("utf-8")) if (folder / n).exists() else None
