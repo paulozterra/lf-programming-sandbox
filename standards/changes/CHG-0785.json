@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0785",
+  "title": "Auditoría: la rama de la tarea programada se publica como github-actions[bot] por audit-publish.yml (INERTE hasta el ensayo) y fase de seguridad por pedido en AUDITOR.md §3.1",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 03/12/2026: el PR #1067 (auditoría de req-1005, CI 17/17) quedó en TRAIN_BLOCKED AUDIT_SCOPE_UNVERIFIED porque la tarea programada abre el PR con la cuenta del owner y require_audit_pr exige github-actions[bot]; se integró a mano (67b2c1cc). La guarda no se relaja. Además, fase de seguridad acotada al pedido en el adaptador de la ruta, sin tocar la skill."
+  },
+  "reason": "INERTE hasta el ensayo: nada llama a audit-publish.yml hasta que el coordinador cambie el prompt de la tarea programada después de ensayarlo de punta a punta con el bot (regla 8). audit-publish.yml: solo workflow_dispatch, permissions {} a nivel de workflow y en el job contents read, pull-requests/issues/actions write y checks read; solo el owner lo dispara; sin paso de modelo ni secretos. auditor_job.py agrega check-branch, publish-branch y notify-publish-blocked: con el código de main y la skill fijada verifica la rama audit-<pedido> (issue abierto del bot y D22 con require_audit_issue, sin PR abierto, no integrada ya en main, diff no vacío, solo archivos nuevos y regulares bajo pilot/runs/<pedido>/audit/, audit_input_v2.json idéntico al del issue, procedencia del informe, informe no presente en main o, en ensayo, idéntico al de main, y las dos validaciones de AUDITOR.md §4 sobre un worktree de la rama sin ejecutar nada de ella); abre el PR como bot con el cuerpo exacto que exige la guarda, cierra el PR si la cabeza se movió, corre require_audit_pr sin cambios y despacha ci.yml y audit-stage.yml; en modo normal comenta el issue y, con hand_to_train, land (sin cambios) pone ready-to-merge y entrega al Train; en ensayo no comenta, no etiqueta, no hace land ni despacha el Train. Un bloqueo comenta solo el código fijo en el issue. AUDITOR.md: §1 no audita un pedido con informe en main; §3.1 fase de seguridad (diez tareas SEC:, hallazgos F-SEC- con code RULE:/SEC: y etiqueta [SEGURIDAD] porque la taxonomía de la skill no tiene clase de seguridad; reproductores solo locales); §5.1 publicación por el bot, en ensayo. Ensayo local de §3.1 sobre req-1005 (rama desechable, sin publicar): las dos validaciones en PASS/AUDIT_REPORT_VALID y un hallazgo nuevo confirmado. Regla 8: audit-auditor.yml, auditor_prompt.md, prepare, finalize, publish, land y notify-blocked se conservan sin cambios (solo se agregan acciones nuevas a main()); §5 sigue vigente. Sin cambios en require_audit_pr, audit_lifecycle.py, sandbox_train.py, la skill y su manifiesto, el EKB, vendor, upstream, Supabase, RLS, delegaciones, protecciones, exámenes, la tarea programada ni cuerpos de issues.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/audit-publish.yml",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/auditor_job.py",
+      "pilot/audit/test_a5_auditor_job.py",
+      "pilot/audit/test_t49_1_audit.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0785.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/PENDIENTE"
+  }
+}
