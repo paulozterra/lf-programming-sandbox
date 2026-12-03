@@ -91,6 +91,10 @@ def overlay(dest: Path) -> str:
         return "PR_DIFF"
     if _clean_apply(dest, PATCH, "--3way"):
         return "PR_DIFF_3WAY"
+    reduced = sh("git", "diff", "--binary", MAIN, HEAD, "--", "pilot/orchestrator/reuse_assessment.py",
+                 "analysis/a9/front_bindings.py", "analysis/a9/package.py").stdout
+    if _clean_apply(dest, reduced, "--3way"):
+        return "REUSE_AND_A9_ONLY"
     return "PATCH_NOT_APPLICABLE"
 
 
@@ -156,6 +160,16 @@ def chain_diagnostic(dest: Path, req: str):
     done = sh(sys.executable, "-c", probe, str(folder / "lots.json"), req, cwd=dest, check=False)
     log("CHAIN_DIAGNOSTIC " + req + " " + dest.name,
         (done.stdout + done.stderr).strip().splitlines()[-14:])
+    lots = json.loads((folder / "lots.json").read_text("utf-8"))["lots"]
+    reuse = json.loads((folder / "reuse_assessment.json").read_text("utf-8"))["obligations"]
+    for lot in lots:
+        paths = set(lot.get("write_paths", []))
+        contexts = [[r["requirement_id"], r["decision"], c.get("path"), (c.get("sha256") or "")[:10]]
+                    for r in reuse for c in r.get("reuse_context", []) if c.get("path") in paths]
+        extends = [[r["requirement_id"], r.get("path"), (r.get("sha256") or "")[:10], r.get("write_paths")]
+                   for r in reuse if r["decision"] == "EXTEND"
+                   and r["requirement_id"] in lot.get("requirement_ids", [])]
+        log("CHAIN_CONTEXT " + lot["id"], {"contexts_in_paths": contexts, "extends": extends})
 
 
 def same_as_main(dest: Path, req: str) -> dict:
