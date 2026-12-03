@@ -16,6 +16,11 @@ on:
         description: Force one request (optional)
         required: false
         default: ''
+      dry_run:
+        description: Read-only rehearsal (opens, closes and comments nothing)
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
   issues: write
@@ -30,6 +35,7 @@ jobs:
     env:
       PROJECT: ${{ inputs.project || 'lf' }}
       REQUEST: ${{ inputs.request }}
+      DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
       GH_TOKEN: ${{ github.token }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -43,4 +49,10 @@ jobs:
           set -euo pipefail
           args=(--project "$PROJECT")
           if [ -n "$REQUEST" ]; then args+=(--request "$REQUEST"); fi
-          python3 -m pilot.workflow_entrypoint pilot/audit/request_trigger.py "${args[@]}"
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          rc=0
+          python3 -m pilot.workflow_entrypoint pilot/audit/request_trigger.py "${args[@]}" || rc=$?
+          # CHG-0783: 3 = sweep finished with unresolved requests skipped. The
+          # script already printed one ::warning:: per request and alerted the owner.
+          if [ "$rc" -eq 3 ]; then exit 0; fi
+          exit "$rc"

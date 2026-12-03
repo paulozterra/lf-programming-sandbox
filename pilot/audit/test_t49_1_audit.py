@@ -337,3 +337,233 @@ def test_audit_stage_receipt_must_be_latest_and_exact(historical_route):
         al.require_audit_check(r.api, "d"*40)
     r.runs.append({"id": 4, "head_sha": "d"*40, "status": "completed", "conclusion": "success"})
     al.require_audit_check(r.api, "d"*40)
+
+
+# ---- CHG-0783: one unresolvable request never aborts the sweep -------------
+UNRESOLVED = "REQUEST_STATE_UNRESOLVED"
+
+
+class FakeGitHub:
+    """Typed double for rt.gh: records every write, fails on unknown calls."""
+
+    def __init__(self, alert_issues=(), comments=(), fail_alert=False):
+        self.alert_issues = list(alert_issues)
+        self.comments = list(comments)
+        self.fail_alert = fail_alert
+        self.writes = []
+
+    def __call__(self, *args, data=None):
+        endpoint = args[0].removeprefix("repos/o/r/")
+        if data is not None:
+            self.writes.append((endpoint, data))
+            if endpoint == "issues" and data["title"] == rt.ALERT_TITLE:
+                self.alert_issues.append({"number": 1200, "title": rt.ALERT_TITLE})
+                return json.dumps({"number": 1200})
+            if endpoint == "issues":
+                return json.dumps({"number": 1100 + len(self.writes)})
+            if endpoint.endswith("/comments"):
+                self.comments.append({"body": data["body"]})
+                return "{}"
+            pytest.fail("unexpected GitHub side effect " + endpoint)
+        if endpoint.startswith("issues?labels=audit-request"):
+            return "[]"
+        if endpoint.startswith("issues?state=open"):
+            if self.fail_alert:
+                raise RuntimeError("AUDIT_TRIGGER_GITHUB_FAILED")
+            return json.dumps(self.alert_issues)
+        if endpoint.startswith("issues/1200/comments"):
+            return json.dumps(self.comments)
+        pytest.fail("unexpected GitHub read " + endpoint)
+
+
+@pytest.fixture
+def route(tmp_path, monkeypatch):
+    """Requests with a scripted require_finalized_audit outcome.
+
+    True means CLOSED_FINALIZED; a string is the RequestStateError code it
+    raises (UNRESOLVED carries a typed cause, as the real reader does)."""
+    allowlist = tmp_path / "allowlist.json"
+    allowlist.write_text(json.dumps({"allowed_non_issue_requests": ["p4-prioridad"]}))
+    monkeypatch.setattr(rt.rl, "ALLOWLIST", allowlist)
+    states, calls = {}, []
+
+    def require(request, _api, *, root):
+        calls.append(request)
+        value = states[request]
+        if value is True:
+            return None
+        raise rt.RequestStateError(value, cause="GITHUB_5XX" if value == UNRESOLVED else None)
+
+    def plans():
+        lots = {"lots": [{"id": "A"}]}
+        return [(req, lots, {}, {"A": {"merge_sha": "a" * 40}}) for req in states]
+
+    monkeypatch.setattr(rt, "require_finalized_audit", require)
+    monkeypatch.setitem(sys.modules, "chain_lots", SimpleNamespace(
+        plans=plans, first_parent_merges=lambda *_a, **_k: [],
+        completed_lots=lambda _lots, bindings, _history: bindings))
+    monkeypatch.setattr(rt.bi, "closing_merge", lambda shas, _root: shas[0])
+    monkeypatch.setattr(rt, "ROOT", tmp_path)
+    monkeypatch.setattr(rt, "storage_path", lambda _kind, req, root=None: tmp_path / "pilot/runs" / req)
+    monkeypatch.setattr(rt, "load", lambda *_: {"audit": {
+        "enabled": True, "trigger": "REQUEST_CLOSED", "sample_n": 5, "since_commit": None,
+        "mode": "SHADOW", "auditor": "CLAUDE_ROUTINE",
+        "skill": {"repository": "o/r", "commit": "a" * 40, "path": "skills/a"}}})
+    monkeypatch.setattr(rt.bi, "completed_from_history", lambda req: (
+        {"lots": [{"id": "A"}]}, {"A": {"merge_sha": "a" * 40}}))
+    monkeypatch.setattr(rt.bi, "build", lambda req, *_: {
+        "base_commit": "a" * 40, "evidence_destination": f"pilot/runs/{req}/audit"})
+
+    def run(*extra, fake=None):
+        for req in states:
+            (tmp_path / "pilot/runs" / req).mkdir(parents=True, exist_ok=True)
+            (tmp_path / "pilot/runs" / req / "analysis.json").write_text("{}")
+        fake = fake or FakeGitHub()
+        monkeypatch.setattr(rt, "gh", fake)
+        monkeypatch.setattr(sys, "argv", ["request_trigger", "--project", "lf",
+                                          "--repository", "o/r", *extra])
+        return rt.main(), fake
+
+    config = {"audit": {"since_commit": None}}
+    return SimpleNamespace(states=states, calls=calls, plans=plans, run=run,
+                           config=config, allowlist=allowlist)
+
+
+def _status(out):
+    return json.loads(out.strip().splitlines()[-1])
+
+
+def test_unresolved_request_between_two_valid_is_skipped(route, capsys):
+    route.states.update({"req-1": True, "req-2": UNRESOLVED, "req-3": True})
+    found, skipped = rt.sweep(route.config, route.plans(), rt.ROOT, repository="o/r")
+    assert found == ["req-1", "req-3"]
+    assert skipped == [{"request": "req-2", "reason": rt.UNRESOLVED_SKIP,
+                        "code": "REQUEST_STATE_UNRESOLVED:GITHUB_5XX"}]
+    event = json.loads(capsys.readouterr().err.strip())
+    assert event == {"event": "audit_trigger_skip", "request": "req-2",
+                     "reason": "REQUEST_STATE_UNRESOLVED:GITHUB_5XX"}
+    assert rt.candidates(route.config, route.plans(), rt.ROOT, repository="o/r") == ["req-1", "req-3"]
+
+
+@pytest.mark.parametrize("code", ["REQUEST_SUSPENDED", "AUDIT_REQUEST_NOT_FINALIZED"])
+def test_tolerated_codes_keep_todays_silent_exclusion(route, capsys, code):
+    route.states.update({"req-1": True, "req-2": code})
+    assert rt.sweep(route.config, route.plans(), rt.ROOT, repository="o/r") == (["req-1"], [])
+    exit_code, fake = route.run()
+    out = capsys.readouterr().out
+    assert exit_code == 0 and "::warning" not in out
+    assert _status(out) == {"status": "AUDIT_TRIGGER_DONE", "opened": [{"request": "req-1", "issue": 1101}],
+                            "skipped": [], "closed": []}
+    assert [w[0] for w in fake.writes] == ["issues"]
+
+
+def test_every_issue_request_unresolved_still_blocks(route):
+    route.states.update({"p4-prioridad": True, "req-1": UNRESOLVED, "req-2": UNRESOLVED})
+    with pytest.raises(rt.RequestStateError, match=UNRESOLVED):
+        rt.sweep(route.config, route.plans(), rt.ROOT, repository="o/r")
+
+
+def test_invalid_repository_still_blocks(route):
+    route.states.update({"req-1": UNRESOLVED, "req-2": True})
+    with pytest.raises(rt.RequestStateError, match=UNRESOLVED):
+        rt.sweep(route.config, route.plans(), rt.ROOT, repository="")
+
+
+def test_non_issue_request_skipped_before_check_without_warning(route, capsys):
+    route.states.update({"p4-prioridad": "MUST_NOT_BE_CHECKED", "req-1": True})
+    exit_code, fake = route.run()
+    out = capsys.readouterr().out
+    assert "p4-prioridad" not in route.calls
+    assert exit_code == 0 and "::warning" not in out
+    assert _status(out)["status"] == "AUDIT_TRIGGER_DONE"
+    assert _status(out)["skipped"] == [{"request": "p4-prioridad", "reason": rt.NON_ISSUE_SKIP}]
+    assert not any(e.startswith("issues?state=open") for e, _ in fake.writes)
+    assert [w[1]["title"] for w in fake.writes] == ["[AUDIT][lf] req-1"]
+
+
+def test_non_issue_quiet_but_unresolved_issue_request_warns(route, capsys):
+    route.states.update({"p4-prioridad": True, "req-1": True, "req-2": UNRESOLVED, "req-3": True})
+    exit_code, fake = route.run()
+    out = capsys.readouterr().out
+    assert exit_code == rt.EXIT_SKIPPED == 3
+    warnings = [line for line in out.splitlines() if line.startswith("::warning")]
+    assert warnings == ["::warning title=T48 audit trigger::req-2 omitido: "
+                        "REQUEST_STATE_UNRESOLVED:GITHUB_5XX"]
+    status = _status(out)
+    assert status["status"] == "AUDIT_TRIGGER_DONE_WITH_SKIPS"
+    assert [o["request"] for o in status["opened"]] == ["req-1", "req-3"]
+    assert status["skipped"][:2] == [
+        {"request": "p4-prioridad", "reason": rt.NON_ISSUE_SKIP},
+        {"request": "req-2", "reason": rt.UNRESOLVED_SKIP,
+         "code": "REQUEST_STATE_UNRESOLVED:GITHUB_5XX"}]
+    alert = [d for e, d in fake.writes if e == "issues/1200/comments"]
+    assert len(alert) == 1 and "LF_T48_ALERT:req-2:REQUEST_STATE_UNRESOLVED:GITHUB_5XX:" in alert[0]["body"]
+    assert "p4-prioridad" not in alert[0]["body"]
+
+
+def test_invalid_allowlist_fails_closed_as_unresolved(route, capsys):
+    route.allowlist.write_text("not json")
+    route.states.update({"p4-prioridad": True, "req-1": True})
+    found, skipped = rt.sweep(route.config, route.plans(), rt.ROOT, repository="o/r")
+    assert found == ["req-1"]
+    assert skipped == [{"request": "p4-prioridad", "reason": rt.UNRESOLVED_SKIP,
+                        "code": "REQUEST_STATE_UNRESOLVED:OTHER"}]
+
+
+def test_forced_unresolvable_request_still_blocks(route, capsys):
+    route.states.update({"req-2": UNRESOLVED})
+    exit_code, fake = route.run("--request", "req-2")
+    out = capsys.readouterr().out
+    assert exit_code == 1 and _status(out) == {"status": "BLOCKED", "reason": UNRESOLVED}
+    assert fake.writes == []
+
+
+def test_forced_non_issue_request_still_blocks_with_real_check(route, monkeypatch, capsys):
+    from pilot.orchestrator.request_lifecycle import require_finalized_audit
+    monkeypatch.setattr(rt, "require_finalized_audit", require_finalized_audit)
+    route.states.update({"p4-prioridad": True})
+    exit_code, fake = route.run("--request", "p4-prioridad")
+    out = capsys.readouterr().out
+    assert exit_code == 1 and _status(out) == {"status": "BLOCKED", "reason": UNRESOLVED}
+    assert fake.writes == []
+
+
+def test_blocked_sweep_errors_and_alerts(route, capsys):
+    route.states.update({"req-1": UNRESOLVED, "req-2": UNRESOLVED})
+    exit_code, fake = route.run()
+    out = capsys.readouterr().out
+    assert exit_code == 1 and _status(out) == {"status": "BLOCKED", "reason": UNRESOLVED}
+    assert "::error title=T48 audit trigger::barrido bloqueado: REQUEST_STATE_UNRESOLVED" in out
+    bodies = [d["body"] for e, d in fake.writes if e == "issues/1200/comments"]
+    assert len(bodies) == 1 and "LF_T48_ALERT:BARRIDO:REQUEST_STATE_UNRESOLVED:" in bodies[0]
+
+
+def test_dry_run_warns_but_never_writes(route, capsys):
+    route.states.update({"req-1": True, "req-2": UNRESOLVED})
+    exit_code, fake = route.run("--dry-run")
+    out = capsys.readouterr().out
+    assert exit_code == 3 and "::warning title=T48 audit trigger::req-2" in out
+    assert fake.writes == []
+
+
+def test_alert_failure_turns_the_job_red(route, capsys):
+    route.states.update({"req-1": True, "req-2": UNRESOLVED})
+    exit_code, _fake = route.run(fake=FakeGitHub(fail_alert=True))
+    out = capsys.readouterr().out
+    assert exit_code == 1
+    assert "::error title=T48 audit trigger::alerta al owner no publicada: AUDIT_TRIGGER_GITHUB_FAILED" in out
+    assert _status(out)["status"] == "AUDIT_TRIGGER_DONE_WITH_SKIPS"
+
+
+def test_alert_creates_issue_once_and_comments_once_per_day(monkeypatch):
+    fake = FakeGitHub()
+    monkeypatch.setattr(rt, "gh", fake)
+    entries = [("req-2", "REQUEST_STATE_UNRESOLVED:OTHER")]
+    assert len(rt.alert_owner("o/r", entries, today="2026-12-03")) == 1
+    assert rt.alert_owner("o/r", entries, today="2026-12-03") == []
+    assert len(rt.alert_owner("o/r", entries, today="2026-12-04")) == 1
+    assert rt.alert_owner("o/r", [("BARRIDO", "x; rm"), ("bad slug!", "CODE")], today="2026-12-04") == [
+        "<!-- LF_T48_ALERT:BARRIDO:UNCLASSIFIED:2026-12-04 -->",
+        "<!-- LF_T48_ALERT:UNCLASSIFIED:CODE:2026-12-04 -->"]
+    created = [d for e, d in fake.writes if e == "issues"]
+    assert created == [{"title": rt.ALERT_TITLE, "body": rt.ALERT_BODY}]
