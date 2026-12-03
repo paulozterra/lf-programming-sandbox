@@ -1,0 +1,26 @@
+{
+  "exceptions": [
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-03",
+      "decision_ref": "CHG-0788",
+      "reason": "dependencia declarada del login existente; no verificada",
+      "rule_code": "SBX-B2B-R-RATE-LIMIT"
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-03",
+      "decision_ref": "CHG-0788",
+      "reason": "dependencia declarada del login existente; no verificada",
+      "rule_code": "SBX-B2B-R-SESSION-CONCURRENCY"
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-03",
+      "decision_ref": "CHG-0788",
+      "reason": "dependencia declarada del login existente; no verificada",
+      "rule_code": "SBX-B2B-R-SESSION-IDLE"
+    }
+  ],
+  "schema_version": "T7_RULE_COVERAGE_EXCEPTIONS_V1"
+}

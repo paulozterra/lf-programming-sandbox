@@ -22,7 +22,8 @@ import sys
 from analysis.host.request_catalog import resolve, CatalogueBlocked
 from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import atomize, plan_lots, generate_chain, intake
-from pilot.orchestrator.reuse_assessment import write_assessment, ReuseBlocked
+from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
+    stored_finding_policy, collect_findings, finding_areas, finding_policy)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
 SAFE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
@@ -47,8 +48,20 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     if pin.get("schema_version") not in ("SBX_FIXTURE_PIN_V1",
                                          "SOURCE_SCREEN_PIN_V1"):
         raise EntryBlocked("ANALISIS_FUENTE_NO_COMPATIBLE")
+    # CHG-0788 (B): the open-finding policy is fixed once, at the request's
+    # base commit, and stored in its reuse receipt. A receipt without one is
+    # a legacy request and keeps its original decisions (no policy).
+    present, stored_policy = stored_finding_policy(root, slug)
+    collected = None
+    if not present:
+        collected = collect_findings(root, base_sha, slug)
+    elif stored_policy is not None:
+        collected = collect_findings(root, stored_policy["cutoff_commit"], slug)
+    else:
+        print("T7_FINDING_POLICY:LEGACY_RECEIPT_WITHOUT_POLICY", file=sys.stderr)
     try:
-        generated = run_f4(root, slug=slug, fixtures=source)
+        generated = run_f4(root, slug=slug, fixtures=source,
+                           finding_areas=finding_areas(collected))
     except ValueError as exc:
         # A1/A2's typed semantic signals are pinned to their original text.
         # A different request cannot silently inherit the old classification.
@@ -63,13 +76,23 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     dependencies = inventory.get("dependencies")
     if not isinstance(dependencies, list):
         raise EntryBlocked("DEPENDENCIA_DECLARADA_AUSENTE")
+    policy = None
+    if collected is not None:
+        policy, notes = finding_policy(
+            collected, {r["rule_code"] for r in package.get("applicable_rules", [])})
+        if stored_policy is not None and policy != stored_policy:
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_DRIFT")
+        for note in notes:
+            print("T7_FINDING_POLICY:" + note, file=sys.stderr)
     reuse = write_assessment(root, slug, package,
-                             declared_dependencies=dependencies)
+                             declared_dependencies=dependencies,
+                             finding_policy=policy)
     decisions = reuse["obligations"]
     if not decisions or len(decisions) != len(package.get("requirements", [])):
         raise EntryBlocked("REUTILIZACION_INDETERMINADA")
     if all(row["decision"] == "REUSE_AS_IS" for row in decisions):
         write_analysis_report(root, slug, source)
+        _shadow_rule_coverage(root, slug)
         return {"request": slug, "screen": code, "status": "REUSE_AS_IS",
                 "obligations": len(decisions), "lots": 0}
     # Existing planning stages are reused verbatim. No fictional new area,
@@ -102,8 +125,19 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
                           baseline_context=baseline_context)
     chain = generate_chain.generate(root, slug, lots)
     write_analysis_report(root, slug, source)
+    _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def _shadow_rule_coverage(root: Path, slug: str) -> None:
+    """CHG-0788 (A, shadow): log and step summary only; never changes T7's
+    output, exit code or files. Any error is reduced to one warning line."""
+    try:
+        from pilot.orchestrator.rule_coverage import shadow_report
+        shadow_report(root, slug)
+    except Exception:  # noqa: BLE001 - shadow mode must not alter T7
+        print("::warning::RULE_COVERAGE_SHADOW_ERROR", file=sys.stderr)
 
 
 def main() -> int:

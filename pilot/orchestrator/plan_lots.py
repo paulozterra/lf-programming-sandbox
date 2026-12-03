@@ -907,6 +907,31 @@ def _active_after_reuse(package, fixture, folder):
     return active
 
 
+_AREA_SUFFIX=re.compile(r"-(BACKEND|FRONTEND|DATA|CONTRATO|INFRA)\Z")
+
+
+def _check_open_findings(folder: Path, lots: list) -> None:
+    """CHG-0788: every open DEFECT of the reuse receipt's finding policy must
+    land, with its file writable, in an implementing lot of its own area that
+    carries a requirement of its rule. Lots are never edited here."""
+    receipt=folder/"reuse_assessment.json"
+    if receipt.is_symlink() or not receipt.is_file():
+        return
+    policy=json.loads(receipt.read_text("utf-8")).get("finding_policy")
+    if policy is None:
+        return
+    def rule_of(rid):
+        code=rid[4:] if isinstance(rid,str) and rid.startswith("REQ-") else rid
+        return _AREA_SUFFIX.sub("",code) if isinstance(code,str) else None
+    for defect in policy.get("open_defects",[]):
+        if not any(lot.get("area")==defect["area"] and not lot.get("lot_kind")
+                   and defect["file"] in lot.get("write_paths",[])
+                   and any(rid=="REQ-"+defect["rule_code"] or rule_of(rid)==defect["rule_code"]
+                           for rid in lot.get("requirement_ids",[]))
+                   for lot in lots):
+            blocked("REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE:"+defect["finding"])
+
+
 def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> dict:
     from intake import SLUG, normalized_request_bytes
     if not isinstance(run,str) or not SLUG.fullmatch(run):
@@ -970,6 +995,8 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         lots=_characterization_lots(package,folder,lots,root)
     except (OSError,RuntimeError):
         blocked("SELECTOR_REQUIERE_ENTORNO")
+    if generated:
+        _check_open_findings(folder,lots)
     document={"schema_version":"CP33_LOTS_CANDIDATE_V1","request_id":run,
         "request_sha256":sha,"analysis_sha256":state["analysis_sha256"],
         **({"atomized_inputs_sha256":digest(fixture)} if generated else {"planning_fixture_sha256":digest(fixture)}),

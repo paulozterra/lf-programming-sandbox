@@ -333,10 +333,237 @@ def _restrict_area(row: dict, requirement: dict, patterns: dict) -> dict:
     return row
 
 
+# CHG-0788 (B): a CONFIRMED DEFECT of a prior audit, not closed in the
+# owner-approved closures registry, reopens its rule. Read only from git
+# objects at a fixed cutoff commit, so a later replay sees the same inputs.
+FINDING_POLICY_VERSION = "T7_OPEN_FINDING_REUSE_V1"
+FINDING_CLOSURES = "pilot/registry/finding_closures.json"
+CLOSURES_VERSION = "T7_FINDING_CLOSURES_V1"
+CLOSURE_KEYS = {"finding", "rule_code", "correction_ref", "verification",
+                "approved_by", "approved_on"}
+FINDING_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}:F-[A-Z0-9][A-Z0-9_-]{0,127}\Z")
+FINDING_RULE = re.compile(r"RULE:([A-Z0-9][A-Z0-9_-]{0,127})\Z")
+RULE_MENTION = re.compile(r"RULE:([A-Z0-9][A-Z0-9_-]{0,127})")
+FINDING_AREAS = ("BACKEND", "FRONTEND")
+
+
+def _git_text(root: Path, *argv: str) -> str | None:
+    """UTF-8 stdout of a git read, or None (never the locale's encoding)."""
+    import subprocess
+    done = subprocess.run(["git", "-C", str(root), *argv], capture_output=True)
+    if done.returncode != 0:
+        return None
+    try:
+        return done.stdout.decode("utf-8")
+    except UnicodeError:
+        return ""
+
+
+def _closures_at(root: Path, commit: str) -> dict:
+    shown = _git_text(root, "show", commit + ":" + FINDING_CLOSURES)
+    if shown is None:
+        listed = _git(root, "ls-tree", "--name-only", commit, "--", FINDING_CLOSURES)
+        if listed.returncode == 0 and not listed.stdout.strip():
+            return {}  # registry not yet published at that commit
+        raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
+    try:
+        data = json.loads(shown)
+    except ValueError as exc:
+        raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO") from exc
+    rows = data.get("closures") if isinstance(data, dict) else None
+    if (not isinstance(data, dict) or set(data) != {"schema_version", "closures"}
+            or data["schema_version"] != CLOSURES_VERSION or not isinstance(rows, list)):
+        raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
+    closed = {}
+    for row in rows:
+        verification = row.get("verification") if isinstance(row, dict) else None
+        if (not isinstance(row, dict) or set(row) != CLOSURE_KEYS
+                or not isinstance(row["finding"], str) or not FINDING_ID.fullmatch(row["finding"])
+                or not isinstance(row["rule_code"], str) or not row["rule_code"]
+                or not isinstance(row["correction_ref"], str)
+                or not re.fullmatch(r"PR #[1-9][0-9]*|CHG-[0-9]{4}", row["correction_ref"])
+                or not isinstance(verification, dict) or set(verification) != {"kind", "ref"}
+                or verification["kind"] not in ("AUDIT", "EXAM")
+                or not isinstance(verification["ref"], str) or not verification["ref"]
+                or row["approved_by"] != "owner"
+                or not isinstance(row["approved_on"], str)
+                or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", row["approved_on"])
+                or row["finding"] in closed):
+            raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
+        closed[row["finding"]] = row["rule_code"]
+    return closed
+
+
+def _finding_area(path, patterns: dict, tree: set) -> tuple[str | None, str | None]:
+    """(area, problem) of a finding's location.file at the cutoff commit."""
+    if (not isinstance(path, str) or not path or path.startswith("/")
+            or "\\" in path or ".." in Path(path).parts):
+        return None, "REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE"
+    if path not in tree:
+        return None, "HALLAZGO_ARCHIVO_INEXISTENTE"
+    try:
+        area = _path_area(path, patterns)
+    except ReuseBlocked:
+        return None, "REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE"
+    if area == "DATA":
+        return area, "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE"
+    if area not in FINDING_AREAS:
+        return area, "REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE"
+    return area, None
+
+
+def collect_findings(root: Path, commit: str, slug: str) -> dict:
+    """Every audit finding visible at `commit`, read from git objects only.
+
+    Nothing here stops T7: problems are attached to each finding or report and
+    `finding_policy` raises only for rules of the current request.
+    """
+    resolved = _git(root, "rev-parse", "--verify", "--quiet", str(commit) + "^{commit}")
+    if resolved.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", resolved.stdout.strip()):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_CORTE_NO_DISPONIBLE")
+    sha = resolved.stdout.strip()
+    listed = _git_text(root, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", sha)
+    if not listed:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_CORTE_NO_DISPONIBLE")
+    tree = set(listed.splitlines())
+    runs = storage()["requests_root"].rstrip("/")
+    report_path = re.compile(re.escape(runs) + r"/([a-z][a-z0-9_-]{0,63})/audit/report[.]json\Z")
+    patterns = _project_patterns()
+    closed = _closures_at(root, sha)
+    defects, informed, invalid, closures_applied = [], [], [], []
+    for path in sorted(tree):
+        match = report_path.fullmatch(path)
+        if not match or match.group(1) == slug:
+            continue
+        request = match.group(1)
+        blob = _git(root, "rev-parse", sha + ":" + path).stdout.strip()
+        shown = _git_text(root, "show", sha + ":" + path) or ""
+        rows = None
+        try:
+            data = json.loads(shown)
+            rows = data.get("findings") if isinstance(data, dict) else None
+        except ValueError:
+            rows = None
+        mentioned = sorted(set(RULE_MENTION.findall(shown)))
+        if not isinstance(rows, list) or any(
+                not isinstance(f, dict) or not isinstance(f.get("id"), str)
+                or not isinstance(f.get("status"), str) or not isinstance(f.get("kind"), str)
+                or not isinstance(f.get("code", ""), str)
+                or not isinstance(f.get("location", {}), dict) for f in rows):
+            invalid.append({"report": path, "blob": blob, "rule_codes": mentioned})
+            continue
+        for f in rows:
+            rule = FINDING_RULE.fullmatch(f.get("code", ""))
+            if f["status"] != "CONFIRMED" or rule is None:
+                continue
+            finding = request + ":" + f["id"]
+            if not FINDING_ID.fullmatch(finding):
+                invalid.append({"report": path, "blob": blob, "rule_codes": [rule.group(1)]})
+                continue
+            row = {"finding": finding, "rule_code": rule.group(1), "report": path, "blob": blob}
+            if closed.get(finding) == rule.group(1):
+                closures_applied.append(row)
+                continue
+            if f["kind"] != "DEFECT":
+                informed.append({**row, "kind": f["kind"]})
+                continue
+            area, problem = _finding_area(f.get("location", {}).get("file"), patterns, tree)
+            defects.append({**row, "file": f.get("location", {}).get("file"),
+                            "area": area, "problem": problem})
+    return {"cutoff_commit": sha, "defects": defects, "informed": informed,
+            "invalid_reports": invalid, "closed": closures_applied}
+
+
+def finding_areas(source) -> list[dict] | None:
+    """A9 input: area of every usable open DEFECT (from collect_findings or a
+    stored policy). A9 itself keeps only the rules of the request."""
+    if source is None:
+        return None
+    rows = source["defects"] if "defects" in source else source["open_defects"]
+    pairs = {(d["rule_code"], d["area"]) for d in rows if d.get("problem") is None}
+    return [{"rule_code": rule, "area": area} for rule, area in sorted(pairs)]
+
+
+def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
+    """Policy for the current request's rules; stops only for those rules.
+
+    Returns (policy, notes); notes are informative lines for the log.
+    """
+    rules = set(rule_codes)
+    notes = []
+    for report in collected["invalid_reports"]:
+        hit = sorted(rules & set(report["rule_codes"]))
+        if hit:
+            raise ReuseBlocked("HALLAZGOS_INFORME_INVALIDO:" + report["report"])
+        notes.append("HALLAZGOS_INFORME_INVALIDO_FUERA_DEL_PEDIDO:" + report["report"])
+    reports = {}
+    open_defects = []
+    for d in collected["defects"]:
+        if d["rule_code"] not in rules:
+            notes.append("HALLAZGO_FUERA_DEL_PEDIDO:" + d["finding"] + ":" + d["rule_code"]
+                         + (":" + d["problem"] if d["problem"] else ""))
+            continue
+        if d["problem"]:
+            raise ReuseBlocked(d["problem"] + ":" + d["finding"])
+        reports[d["report"]] = d["blob"]
+        open_defects.append({k: d[k] for k in ("finding", "rule_code", "file", "area")})
+    informed = []
+    for d in collected["informed"]:
+        if d["rule_code"] in rules:
+            reports[d["report"]] = d["blob"]
+            informed.append({k: d[k] for k in ("finding", "rule_code", "kind")})
+            notes.append("HALLAZGO_INFORMADO_NO_REABRE:" + d["finding"] + ":" + d["kind"])
+        else:
+            notes.append("HALLAZGO_FUERA_DEL_PEDIDO:" + d["finding"] + ":" + d["rule_code"])
+    closed = sorted({d["finding"] for d in collected["closed"] if d["rule_code"] in rules})
+    key = lambda x: (x["finding"], x["rule_code"], x.get("file", ""))
+    return ({"version": FINDING_POLICY_VERSION, "cutoff_commit": collected["cutoff_commit"],
+             "reports": dict(sorted(reports.items())), "closed": closed,
+             "open_defects": sorted(open_defects, key=key),
+             "informed": sorted(informed, key=key)}, notes)
+
+
+def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path | None) -> dict:
+    """B: an open DEFECT in this row's own area reopens it as EXTEND of the
+    finding's file. A DATA row is only annotated: no DATA lot by findings."""
+    area = _scope_area(obligation)
+    rule = obligation.get("source_requirement_id")
+    mine = [d for d in policy["open_defects"] if d["rule_code"] == rule]
+    if not mine or area is None:
+        return row
+    local = [d for d in mine if d["area"] == area]
+    if not local:
+        if area == "DATA":
+            row["reason"] = "HALLAZGO_ABIERTO_DATA_SOLO_LECTURA"
+            row["evidence"] = {**row["evidence"],
+                               "open_findings": sorted({d["finding"] for d in mine})}
+        return row
+    if root is None:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    files = sorted({d["file"] for d in local})
+    for rel in files:
+        file = root / rel
+        if file.is_symlink() or not file.is_file():
+            raise ReuseBlocked("HALLAZGO_ARCHIVO_INEXISTENTE:" + rel)
+    writable = sorted(set(row.get("write_paths", [])) | set(files))
+    owner = row["path"] if row.get("path") in writable else files[0]
+    row.update(
+        decision="EXTEND", path=owner,
+        sha256=hashlib.sha256((root / owner).read_bytes()).hexdigest(),
+        write_paths=writable,
+        reuse_context=[x for x in row.get("reuse_context", [])
+                       if not (isinstance(x, dict) and x.get("path") in writable)],
+        evidence={"kind": "open_audit_finding", "decision_before": row["decision"],
+                  "findings": sorted({d["finding"] for d in local}),
+                  "reused_evidence": row["evidence"]})
+    return row
+
+
 def assess(index_obj: dict, obligations: list[dict], *,
            current_paths: list[str] | None = None,
            registry: dict | None = None, root: Path | None = None,
-           declared_dependencies: list[dict] | None = None) -> dict:
+           declared_dependencies: list[dict] | None = None,
+           finding_policy: dict | None = None) -> dict:
     if (index_obj.get("schema_version") != "T7_CODE_INDEX_V1"
             or not isinstance(obligations, list)):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -434,12 +661,38 @@ def assess(index_obj: dict, obligations: list[dict], *,
     patterns = _project_patterns()
     rows = [_restrict_area(row, obligation, patterns)
             for row, obligation in zip(rows, obligations, strict=True)]
-    return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows}
+    if finding_policy is None:
+        return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows}
+    if finding_policy.get("version") != FINDING_POLICY_VERSION:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_VERSION")
+    rows = [_apply_open_findings(row, obligation, finding_policy, root)
+            for row, obligation in zip(rows, obligations, strict=True)]
+    return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows,
+            "finding_policy": finding_policy}
 
+
+
+def stored_finding_policy(root: Path, slug: str):
+    """(present, policy) of an existing receipt: legacy receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    policy = data.get("finding_policy") if isinstance(data, dict) else None
+    if policy is not None and (not isinstance(policy, dict)
+                               or not isinstance(policy.get("cutoff_commit"), str)):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_DRIFT")
+    return True, policy
 
 
 def write_assessment(root: Path, slug: str, package: dict, *,
-                     declared_dependencies: list[dict] | None = None) -> dict:
+                     declared_dependencies: list[dict] | None = None,
+                     finding_policy: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -452,7 +705,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
     report = assess(index(root), package.get("requirements", []),
                     registry=registry, root=root,
-                    declared_dependencies=declared_dependencies)
+                    declared_dependencies=declared_dependencies,
+                    finding_policy=finding_policy)
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):
