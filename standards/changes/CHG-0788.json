@@ -1,0 +1,50 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0788",
+  "title": "T7: un hallazgo DEFECT abierto de una auditoría reabre su regla (B) y cobertura de reglas por regla en sombra (A)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 03/12/2026 sobre F-ANALYSIS-RULES-WITHOUT-LOT (pilot/runs/req-1005/audit/report.json): opción C reordenada (fase 1 = A en sombra + B con registro de cierres, antes de V3), con los ajustes de aprobación del plan (B solo con kind DEFECT; área y write_paths desde location.file; paradas solo para reglas del pedido)."
+  },
+  "reason": "El reuso REUSE_AS_IS se apoyaba en evidencia de existencia (registro o dependencia declarada), no de cumplimiento, y nada leía los informes de auditoría: 31 de 38 reglas de req-1005 quedaron fuera de todo lote y defectos confirmados en req-286 se arrastraron. B: T7 fija, en el commit base del pedido, una política de hallazgos leída solo de objetos git (informes pilot/runs/*/audit/report.json y pilot/registry/finding_closures.json) y la sella en reuse_assessment.json (finding_policy). Un hallazgo CONFIRMED kind DEFECT con code RULE:<regla> de una regla del pedido y no cerrado reabre esa regla en el área de su location.file: A9 deriva REQ-<regla>-<ÁREA> si el archivo es de otra área (area_projection existente) y la reutilización marca EXTEND con el archivo del hallazgo; un requisito DATA queda de solo lectura y anotado (sin lote DATA por hallazgos). plan_lots comprueba que cada archivo con hallazgo quede escribible en un lote de su área con un requisito de su regla. GOVERNANCE_GAP y OPTIMIZATION se informan y no reabren. Las paradas (HALLAZGO_ARCHIVO_INEXISTENTE, REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE, REUTILIZACION_HALLAZGO_DATA_SIN_LOTE, HALLAZGOS_INFORME_INVALIDO) aplican solo a reglas del pedido; las demás se informan (HALLAZGO_FUERA_DEL_PEDIDO). Un recibo sin política (pedido viejo) se reproduce sin cambios; el replay de PG-06 y la verificación de contenido generado de auto_integrate recalculan la política sellada en su commit de corte. A: pilot/orchestrator/rule_coverage.py da un veredicto por regla en modo estricto (la caracterización no cuenta) solo al log y al resumen del paso; un error no cambia T7. Registros: finding_closures.json vacío (el coordinador propone filas tras V3 con la auditoría o el examen como verificación; el owner aprueba cada una) y rule_coverage_exceptions.json con RATE-LIMIT, SESSION-CONCURRENCY y SESSION-IDLE. Regla 8: sin política, A9, reutilización, plan y PG-06 quedan iguales byte a byte; los comandos envueltos no reciben timeouts nuevos; ensayo de punta a punta en el CI del PR con un job temporal que se retira antes del merge. Sin cambios en require_audit_pr, sandbox_train.py, exámenes, oráculo, vendor, upstream, productores fijados, Supabase, RLS, delegaciones, protecciones, la skill de auditoría, tareas programadas, informes integrados ni cuerpos de issues. auto_integrate.py cambia solo en verify_generated_content (+22/-1): si el reuse_assessment.json de un PR generado de T7 trae finding_policy, su cutoff_commit debe ser un sha ancestro de main, los hallazgos se recalculan en ese commit desde main de confianza, A9 se regenera con sus áreas y la política recalculada debe ser igual a la del PR; si no, GENERATED_CONTENT_DRIFT. Sin esto, el PR generado de V3 se bloquearía siempre, porque su analysis.json incluye las obligaciones derivadas por hallazgos. Tests negativos en pilot/test_auto_integrate.py (corte fuera de main, open_defects alterados, política distinta de la recalculada). El hash fijado de pilot/auto_integrate.py en pilot/worker_v08/test_s2_r1.py (PINNED, CHG-0729) se actualizó con aprobación explícita del owner del 03/12/2026.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/a9/front_bindings.py",
+      "analysis/a9/package.py",
+      "analysis/host/run_a1_a9_fixture.py",
+      "pilot/auto_integrate.py",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/rule_coverage.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_rule_coverage.py",
+      "pilot/orchestrator/test_t7_open_findings.py",
+      "pilot/registry/finding_closures.json",
+      "pilot/registry/rule_coverage_exceptions.json",
+      "pilot/test_auto_integrate.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0788.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1076"
+  }
+}

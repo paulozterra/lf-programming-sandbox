@@ -476,13 +476,34 @@ def verify_generated_content(api, pr, paths, kind):
             if original.returncode:
                 block("GENERATED_CONTENT_DRIFT")
             _, fixture = resolve(root, original.stdout)
+            # CHG-0788: a receipt's open-finding policy is never trusted as
+            # sent. Its cutoff must be on trusted main; the findings are
+            # recomputed there and must give the same policy and A9 package.
+            collected = None
+            candidate_reuse = f"pilot/runs/{slug}/reuse_assessment.json"
+            if candidate_reuse in paths:
+                policy = json.loads(_content(api, candidate_reuse, head)).get("finding_policy")
+                if policy is not None:
+                    from pilot.orchestrator.reuse_assessment import collect_findings
+                    cutoff = policy.get("cutoff_commit") if isinstance(policy, dict) else None
+                    if (not isinstance(cutoff, str) or not re.fullmatch(r"[0-9a-f]{40}", cutoff)
+                            or subprocess.run(["git", "merge-base", "--is-ancestor", cutoff, main],
+                                              cwd=root, capture_output=True).returncode != 0):
+                        block("GENERATED_CONTENT_DRIFT")
+                    collected = collect_findings(root, cutoff, slug)
+            from pilot.orchestrator.reuse_assessment import finding_areas, finding_policy
             with tempfile.TemporaryDirectory(prefix="t7-content-check-") as temp:
                 staging = Path(temp) / storage()["requests_root"] / slug
                 staging.mkdir(parents=True)
                 (staging / "request.md").write_bytes(original.stdout)
-                run_f4(Path(temp), slug=slug, fixtures=fixture)
+                run_f4(Path(temp), slug=slug, fixtures=fixture,
+                       finding_areas=finding_areas(collected))
                 expected = (staging / "analysis.json").read_bytes()
             if _content(api, path, head) != expected:
+                block("GENERATED_CONTENT_DRIFT")
+            if collected is not None and finding_policy(collected, {
+                    r["rule_code"] for r in json.loads(expected).get("applicable_rules", [])
+            })[0] != policy:
                 block("GENERATED_CONTENT_DRIFT")
             report_path = f"pilot/runs/{slug}/ANALYSIS_REPORT.md"
             reuse_path = f"pilot/runs/{slug}/reuse_assessment.json"

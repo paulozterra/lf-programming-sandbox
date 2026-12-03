@@ -86,7 +86,7 @@ def modify_scope_from_a4(a4):
 
 
 def partition(fronts, requirements, sections, effective_rules, *, scope,
-              create_empty_inventory, modify_scope=None):
+              create_empty_inventory, modify_scope=None, finding_areas=None):
     modify_scope = modify_scope or {}
     policy = _policy()
     if not isinstance(scope, str) or not scope:
@@ -195,6 +195,25 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
             gaps.append("A9_RULE_AREA_UNRESOLVED:" + code)
             continue
         add(areas[0], rule_ref, rule_ref)
+
+    # CHG-0788: an open audit DEFECT located in another area's file binds its
+    # requirement to that area too; area_projection then derives the
+    # REQ-<rule>-<AREA> obligation. The current primary owner is kept.
+    for item in finding_areas or ():
+        if (not isinstance(item, dict) or set(item) != {"rule_code", "area"}
+                or item["area"] not in ("BACKEND", "FRONTEND")):
+            raise FrontBindingGap("A9_FINDING_AREA_INVALID")
+        req = by_code.get(item["rule_code"])
+        if req is None:
+            continue
+        rid, area = req["requirement_id"], item["area"]
+        if rid in ids.get(area, ()):
+            continue
+        current = [a for a in ("DATA", "BACKEND", "FRONTEND") if rid in ids.get(a, ())]
+        order = ("DATA", "BACKEND", "FRONTEND")
+        if current and rid not in preferred and order.index(area) < order.index(current[0]):
+            preferred[rid] = current[0]
+        add(area, req["evidence_refs"][0], req["evidence_refs"][0])
 
     for front in fronts:
         source = front["candidate_ref"]

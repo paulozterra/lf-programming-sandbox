@@ -350,7 +350,9 @@ def build(result, request_raw):
         front_rows, non_atomized = partition_fronts(
             a7["material_fronts"], reqs, sections, effective,
             scope=scope_id, create_empty_inventory=empty_create,
-            modify_scope=modify_scope)
+            modify_scope=modify_scope,
+            **({"finding_areas": result["finding_areas"]}
+               if "finding_areas" in result else {}))
     except FrontBindingGap as exc:
         fail(str(exc))
     from analysis.a9.front_bindings import MODIFY_NON_BLOCKING_A4_GAPS, a4_gap_code

@@ -915,18 +915,29 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
         request_text=raw.decode("utf-8").strip()
         source=run_f3(fixtures=fixture_dir,request=request_text)
         source["rule_sources"]=make_rule_sources(fixture_dir,request=request_text)
+        reuse=tree_blob(root,seal,prefix+"reuse_assessment.json",optional=True)
+        ledger=decode(reuse) if reuse is not None else None
+        # CHG-0788: a sealed open-finding policy is recomputed from git at its
+        # own cutoff commit; without one (legacy) the replay is unchanged.
+        policy=ledger.get("finding_policy") if isinstance(ledger,dict) else None
+        if policy is not None:
+            from pilot.orchestrator.reuse_assessment import (collect_findings,
+                finding_areas,finding_policy)
+            collected=collect_findings(root,policy["cutoff_commit"],request)
+            if finding_policy(collected,{r["rule_code"] for r in package.get("applicable_rules",[])})[0]!=policy:
+                fail("REUSE_SOURCE_REPLAY_DRIFT")
+            source["finding_areas"]=finding_areas(collected)
         if build_a9(source,raw)!=package:
             fail("A9_SOURCE_REPLAY_DRIFT")
         if source["a7"]!=_a7_original(package):
             fail("A7_SOURCE_DRIFT")
         folder=project_config.storage_path("requests_root",request,root=historical)
         folder.mkdir(parents=True,exist_ok=True)
-        reuse=tree_blob(root,seal,prefix+"reuse_assessment.json",optional=True)
-        ledger=decode(reuse) if reuse is not None else None
         if ledger is not None:
             original=FixtureHost(fixture_dir).read_all(request_text)
             replay=assess(index(historical),package["requirements"],registry=registry,root=historical,
-                          declared_dependencies=original["inventory.json"]["dependencies"])
+                          declared_dependencies=original["inventory.json"]["dependencies"],
+                          **({"finding_policy":policy} if policy is not None else {}))
             if replay!=ledger:
                 fail("REUSE_SOURCE_REPLAY_DRIFT")
             (folder/"reuse_assessment.json").write_bytes(reuse)
