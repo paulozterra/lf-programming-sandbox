@@ -101,6 +101,9 @@ jobs:
             <profiles>
               <profile>
                 <id>lf-maven-mirror</id>
+                <properties>
+                  <aether.remoteRepositoryFilter.prefixes>false</aether.remoteRepositoryFilter.prefixes>
+                </properties>
                 <repositories>
                   <repository>
                     <id>google-maven-central</id>
@@ -130,6 +133,19 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py probe --max-seconds 30
+      # CHG-0787 REHEARSAL ONLY (removed before merge): A/B proof that the
+      # global settings.xml property turns the Resolver prefixes filter off
+      # under env -i and an empty HOME, as the Worker and the exams run mvn.
+      - name: "CHG-0787 rehearsal: prefixes filter A/B under env -i (diagnostic)"
+        working-directory: .
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          for tool in java javac jar; do
+            sudo ln -sfn "$JAVA_HOME/bin/$tool" "/usr/local/bin/$tool"
+          done
+          sudo ln -sfn "$(readlink -f "$(command -v mvn)")" /usr/local/bin/mvn
+          bash pilot/tools/maven_prefixes_check.sh ab apps/time-service/pom.xml
       - name: STD-BE-05 Spotless/Palantir (required for time-service)
         working-directory: .
         run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label time-service-lint -- python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg06_baseline.py --cwd . --capture time-service-lint -- mvn -U -B -q -f apps/time-service/pom.xml spotless:check
@@ -192,6 +208,12 @@ jobs:
         if: always()
         working-directory: .
         run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label t2-stop -- mvn -B -q -f apps/time-service/pom.xml spring-boot:stop || true
+      - name: "CHG-0787: no Maven prefixes files in ~/.m2 (local scan, diagnostic)"
+        if: always()
+        working-directory: .
+        continue-on-error: true
+        timeout-minutes: 1
+        run: bash pilot/tools/maven_prefixes_check.sh scan
       - name: "CHG-0782: Maven watcher dumps (diagnostic)"
         if: always()
         continue-on-error: true
@@ -586,6 +608,9 @@ jobs:
             <profiles>
               <profile>
                 <id>lf-maven-mirror</id>
+                <properties>
+                  <aether.remoteRepositoryFilter.prefixes>false</aether.remoteRepositoryFilter.prefixes>
+                </properties>
                 <repositories>
                   <repository>
                     <id>google-maven-central</id>
@@ -641,6 +666,11 @@ jobs:
           LF_MAVEN_WATCH_DIR: ${{ runner.temp }}/maven-watch
         run: |
           python3 -m pilot.workflow_entrypoint pilot/worker_v08/playwright_gate.py --suite frontend/visible-tests --mutation-check
+      - name: "CHG-0787: no Maven prefixes files in ~/.m2 (local scan, diagnostic)"
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        run: bash pilot/tools/maven_prefixes_check.sh scan
       - name: "CHG-0782: Maven watcher dumps (diagnostic)"
         if: always()
         continue-on-error: true
@@ -676,6 +706,9 @@ jobs:
             <profiles>
               <profile>
                 <id>lf-maven-mirror</id>
+                <properties>
+                  <aether.remoteRepositoryFilter.prefixes>false</aether.remoteRepositoryFilter.prefixes>
+                </properties>
                 <repositories>
                   <repository>
                     <id>google-maven-central</id>
@@ -814,6 +847,15 @@ jobs:
           bash pilot/orchestrator/examiner_env.sh
           bash pilot/orchestrator/examiner_env.sh --check
           echo "examiner_env.sh: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
+      # CHG-0787 REHEARSAL ONLY (removed before merge): with the settings.xml
+      # that examiner_env.sh wrote, mvn under env -i does not run the prefixes
+      # filter. Own step, no id: the canary verdict steps never read it.
+      - name: "CHG-0787 rehearsal: prefixes filter off under env -i, examiner_env.sh settings (diagnostic)"
+        if: steps.scope.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: bash
+        run: bash pilot/tools/maven_prefixes_check.sh ab apps/time-service/pom.xml --a-only
       - name: "CHG-0782: Maven network probe (diagnostic, never fails)"
         if: steps.scope.outputs.run == 'true'
         continue-on-error: true
