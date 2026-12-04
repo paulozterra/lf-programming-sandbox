@@ -1,0 +1,58 @@
+name: CHG-0793 DATA examiner rehearsal (temporary)
+# TEMPORARY (CHG-0793 rehearsal): removed with pilot/tools/chg0793_data_rehearsal.py
+# before the merge is requested. Pull requests only. Never changes a verdict:
+# continue-on-error, no other workflow depends on it, no secrets, no artifacts,
+# no pushes/PRs/issues. The runner is prepared only by examiner_env.sh, as in
+# the examiner-canary job; output is the canary JSON lines and a summary.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chg0793-data-rehearsal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: CHG-0793 DATA examiner rehearsal (temporary, non-blocking)
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'lf/chg-0793-examinador-data'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Examiner environment (examiner_env.sh only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash pilot/orchestrator/examiner_env.sh
+          bash pilot/orchestrator/examiner_env.sh --check
+      - name: Control - DATA canary without the PG* bridge (must fail in data-migration-visible)
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          lf-python -m pilot.workflow_entrypoint pilot/tools/chg0793_data_rehearsal.py control
+      - name: DATA canary, 5 runs (each must end in EXAM_READY_TO_PUBLISH, 2 mutants killed)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          lf-python -m pilot.workflow_entrypoint pilot/tools/chg0793_data_rehearsal.py repeat 5
