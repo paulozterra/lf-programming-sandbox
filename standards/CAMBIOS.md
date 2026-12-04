@@ -373,4 +373,4 @@
 | CHG-0789 | ADDITIVE | F4.6: el EKB del lote se recupera por códigos del catálogo de la ruta, con la búsqueda por texto conservada al lado |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1078 |
 | CHG-0791 | ADDITIVE | F4.3: memoria de pedido para variantes y sucesoras, y desdoble de PEDIDO_WORKER_FALLIDO por el defect_type de S1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1080 |
 | CHG-0793 | ADDITIVE | Examinador DATA: PG* del Worker en el preflight visible, psql en el doctor y canario req-990003 en smoke |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1082 |
-| CHG-0795 | ADDITIVE | DATA incremental: índice de esquema en T7 (EXTEND por módulo), gate T3_DATA_OBJECT_RECREATED en check_data y visibles DATA V2 en cadena con rollback |  | paulozterra | PENDING |
+| CHG-0795 | ADDITIVE | DATA incremental: índice de esquema en T7 (EXTEND por módulo), gate T3_DATA_OBJECT_RECREATED en check_data y visibles DATA V2 en cadena con rollback |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1084 |
