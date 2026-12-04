@@ -932,6 +932,9 @@ def simulate(api, run_id: int) -> dict:
     run = api.api("GET", f"/actions/runs/{run_id}")
     jobs = api.api("GET", f"/actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])
     task = _worker_title_task(run)
+    if task is None:
+        # The split only concerns Worker/CP3.5 runs; other routes are unchanged.
+        return {"mode": "SIMULACION", "run_id": run_id, "result": "SIMULACION_SOLO_WORKER"}
     number = task_stage_issue(run)
     if number is None:
         return {"mode": "SIMULACION", "run_id": run_id, "result": "RUTA_NO_ISSUE_ASSOCIATION"}
