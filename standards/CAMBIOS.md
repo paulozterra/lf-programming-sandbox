@@ -370,4 +370,4 @@
 | CHG-0785 | EDITORIAL | Auditoría: la rama de la tarea programada se publica como github-actions[bot] por audit-publish.yml (INERTE hasta el ensayo) y fase de seguridad por pedido en AUDITOR.md §3.1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1070 |
 | CHG-0787 | ADDITIVE | Maven: filtro de prefijos de Maven Resolver apagado en toda la ruta y caché de ~/.m2/repository que solo se guarda desde un push a main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1074 |
 | CHG-0788 | ADDITIVE | T7: un hallazgo DEFECT abierto de una auditoría reabre su regla (B) y cobertura de reglas por regla en sombra (A) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1076 |
-| CHG-0789 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0789 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
