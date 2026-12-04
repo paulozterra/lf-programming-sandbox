@@ -69,13 +69,13 @@ if present() != list(TABLES):
 # 2. Constraints hold: a valid account is accepted; a domain in capitals, a
 # duplicate by lower(email) and a session of an unknown account are not.
 if not accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
-                f"VALUES ('ana@example.test', {HASH}, 'SBX-EMP-01', 'SBX_B2B_OPERADOR')"):
+                f"VALUES ('ana@example.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
     fail("CANARY_DATA_CONSTRAINT a valid account is rejected")
 if accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
-            f"VALUES ('luis@EXAMPLE.test', {HASH}, 'SBX-EMP-01', 'SBX_B2B_OPERADOR')"):
+            f"VALUES ('luis@EXAMPLE.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
     fail("CANARY_DATA_CONSTRAINT an e-mail with a domain in capitals is accepted")
 if accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
-            f"VALUES ('ANA@example.test', {HASH}, 'SBX-EMP-01', 'SBX_B2B_OPERADOR')"):
+            f"VALUES ('ANA@example.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
     fail("CANARY_DATA_CONSTRAINT a duplicate e-mail (case-insensitive) is accepted")
 if accepted("INSERT INTO sbx_b2b_sessions (account_id, token_hash, expires_at) "
             "VALUES (999999, repeat('0', 64), now() + interval '1 hour')"):
