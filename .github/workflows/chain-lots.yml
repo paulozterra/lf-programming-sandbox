@@ -153,6 +153,10 @@ jobs:
           # code runs here (no proposal is executed); it never prints content.
           LF_EKB_READONLY_URL: ${{ secrets.LF_EKB_READONLY_URL }}
           LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
+          # F4.3 (CHG-0791): a variant/successor registration reads this
+          # request's public bot markers (read-only) for memoria_pedido.md.
+          # Set to "0" to switch it off; registration then is as before.
+          LF_REQUEST_MEMORY: "1"
         run: |
           set -eo pipefail
           if [ -n "$TERMINAL_REQUEST$TERMINAL_RESULT" ]; then

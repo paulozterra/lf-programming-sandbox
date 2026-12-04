@@ -18,6 +18,7 @@ from pilot.config.project_config import storage_path, storage
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -170,6 +171,20 @@ def _lot_ekb_context(area: str, artifacts: dict[str, bytes], task_name: str,
     return lot_context(area, skills, paths)
 
 
+def _lot_request_memory(root: Path, folder: Path, lot: dict, task_name: str,
+                        output: dict, artifacts: dict[str, bytes]) -> tuple[bytes | None, str]:
+    """F4.3 (CHG-0791): memoria_pedido.md for a variant/successor; never blocks."""
+    if os.environ.get("LF_REQUEST_MEMORY") != "1":
+        return None, "REQUEST_MEMORY_DISABLED"
+    try:
+        from request_memory import for_registration
+        spec = output.get("task_spec", output)
+        rules = artifacts.get(f".lf/worker-context/{task_name}/reglas_negocio.json")
+        return for_registration(root, folder.name, lot["id"], task_name, spec, rules)
+    except Exception as exc:  # the memory is advisory: registration goes on without it
+        return None, "REQUEST_MEMORY_FAILED:" + type(exc).__name__
+
+
 def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
                  paths: list[str], task_name: str, template: dict,
                  holdout: dict, *, template_path: str | None = None) -> dict:
@@ -185,14 +200,34 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
     # a trusted step with the read secret adds ekb.md; it never blocks.
     ekb, ekb_manifest, ekb_status = _lot_ekb_context(lot["area"], artifacts, task_name, paths)
     print(json.dumps({"route_ekb": ekb_status, "task_name": task_name}), file=sys.stderr)
-    if ekb is not None or ekb_manifest is not None:
-        output, artifacts = register(
-            template, project=holdout.get("project_ref", "lf_java"),
-            area=lot["area"], lot_paths=paths, task_name=task_name,
-            budget=spec.get("max_context_bytes", 240000),
-            root=root, persist=False,
-            requirement_ids=examinable_requirements(lot), ekb_markdown=ekb,
-            ekb_manifest=ekb_manifest)
+    # F4.3 (CHG-0791): a variant/successor also receives the memory of this
+    # same task in this same request. Gated by LF_REQUEST_MEMORY=1 (trusted
+    # CP3.6 step only); it never blocks the registration.
+    memory, memory_status = _lot_request_memory(root, folder, lot, task_name, output, artifacts)
+    print(json.dumps({"request_memory": memory_status, "task_name": task_name}), file=sys.stderr)
+    if ekb is not None or ekb_manifest is not None or memory is not None:
+        extras = {"ekb_markdown": ekb, "ekb_manifest": ekb_manifest}
+        if memory is not None:
+            extras["request_memory"] = memory
+        try:
+            output, artifacts = register(
+                template, project=holdout.get("project_ref", "lf_java"),
+                area=lot["area"], lot_paths=paths, task_name=task_name,
+                budget=spec.get("max_context_bytes", 240000),
+                root=root, persist=False,
+                requirement_ids=examinable_requirements(lot), **extras)
+        except ContextBlocked as exc:
+            if memory is None or "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
+                raise
+            print(json.dumps({"request_memory": "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET",
+                              "task_name": task_name}), file=sys.stderr)
+            output, artifacts = register(
+                template, project=holdout.get("project_ref", "lf_java"),
+                area=lot["area"], lot_paths=paths, task_name=task_name,
+                budget=spec.get("max_context_bytes", 240000),
+                root=root, persist=False,
+                requirement_ids=examinable_requirements(lot), ekb_markdown=ekb,
+                ekb_manifest=ekb_manifest)
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)

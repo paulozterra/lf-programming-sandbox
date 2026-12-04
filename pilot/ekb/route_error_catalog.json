@@ -246,6 +246,72 @@
         ]
       }
     },
+    "PEDIDO_WORKER_FALLIDO_EXAMEN": {
+      "categoria": "EXAMINER",
+      "severidad": "High",
+      "lifecycle_phase": "E2E_EXECUTION",
+      "consumer_role": [
+        "Judge"
+      ],
+      "root_cause_family": "UNCLASSIFIED_WITH_REASON",
+      "detectability": "LOUD_EARLY",
+      "titulo": "La verificación nativa falló por un defecto del examen (S1 DEFECTO_EXAMEN)",
+      "descripcion": "El Worker nativo falló y el dictamen S1 fue DEFECTO_EXAMEN: la referencia del examinador tampoco superó el control, así que el intento no se cobra.",
+      "patron": "LF Worker native en failure con veredicto S2 canónico DEFECTO_EXAMEN para ese run",
+      "causa_raiz": "El examen o su referencia no se sostienen sobre la base registrada del lote",
+      "prevencion": "Revisar el examen y su referencia contra la base registrada antes de volver a examinar el lote",
+      "validacion": "Veredicto S2 canónico del run en el issue del pedido y ensayo T40 de la referencia",
+      "aplicabilidad": {
+        "area": [
+          "ANY"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Examiner"
+        ],
+        "phase": [
+          "EXAMEN"
+        ]
+      }
+    },
+    "PEDIDO_WORKER_FALLIDO_INFRAESTRUCTURA": {
+      "categoria": "ENGINEERING_ORCHESTRATION",
+      "severidad": "Medium",
+      "lifecycle_phase": "E2E_EXECUTION",
+      "consumer_role": [
+        "DevOps"
+      ],
+      "root_cause_family": "UNCLASSIFIED_WITH_REASON",
+      "detectability": "LOUD_EARLY",
+      "titulo": "La verificación nativa falló por infraestructura (S1 DEFECTO_INFRAESTRUCTURA)",
+      "descripcion": "El Worker nativo falló y el dictamen S1 fue DEFECTO_INFRAESTRUCTURA: un fallo de infraestructura acreditado durante el control, no un error del constructor.",
+      "patron": "LF Worker native en failure con veredicto S2 canónico DEFECTO_INFRAESTRUCTURA para ese run",
+      "causa_raiz": "Infraestructura del control (runner, servicios o red) falló durante la verificación",
+      "prevencion": "Reintentar por la vía de infraestructura de la ruta y revisar el runner antes de cobrar el intento",
+      "validacion": "Veredicto S2 canónico del run en el issue del pedido y el job del Worker nativo",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
+    },
     "PEDIDO_INTEGRACION_FALLIDA": {
       "categoria": "ENGINEERING_ORCHESTRATION",
       "severidad": "Medium",

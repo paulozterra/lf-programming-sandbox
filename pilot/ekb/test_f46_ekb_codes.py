@@ -92,9 +92,10 @@ def calls(tmp: Path) -> list[dict]:
 
 
 class Catalogue(unittest.TestCase):
-    def test_all_43_codes_carry_valid_tags(self):
+    def test_all_45_codes_carry_valid_tags(self):
         catalog = r.load_catalog()
-        self.assertEqual(len(catalog), 43)
+        # 43 (CHG-0789) + PEDIDO_WORKER_FALLIDO_EXAMEN / _INFRAESTRUCTURA (CHG-0791).
+        self.assertEqual(len(catalog), 45)
         for code, entry in catalog.items():
             self.assertTrue(r._valid_tags(entry.get("aplicabilidad")), code)
 
