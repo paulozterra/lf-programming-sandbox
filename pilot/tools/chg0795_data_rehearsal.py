@@ -160,13 +160,33 @@ def data_rows(reuse):
 
 # ------------------------------------------------------------------ 3. V3 (+ 1b)
 
+def normalized(dest: Path, rel: str):
+    """sha256 of a generated file with the base commit replaced: main and the
+    PR plan from different base commits by construction."""
+    path = dest / rel
+    if not path.is_file():
+        return None
+    text = path.read_text("utf-8").replace(MAIN, "<BASE>").replace(HEAD, "<BASE>")
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def differing_keys(a: Path, b: Path, rel: str):
+    left, right = load(a, rel), load(b, rel)
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return None
+    dump = lambda v: json.dumps(v, sort_keys=True).replace(MAIN, "<BASE>").replace(HEAD, "<BASE>")
+    return sorted(k for k in set(left) | set(right) if dump(left.get(k)) != dump(right.get(k)))
+
+
 def rehearsal_v3():
     views = {}
+    dests = {}
     for mode, ref in (("MAIN", MAIN), ("PR", HEAD)):
         dest = clone("v3-" + mode.lower(), ref)
         new_request(dest, V3)
         run = t7(dest, V3, ref)
         lots = load(dest, f"{RUNS}/{V3}/lots.json")
+        dests[mode] = dest
         views[mode] = {"outcome": run["outcome"], "notes": run["notes"], "files": generated(dest, V3),
                        "areas": [l["area"] for l in (lots or {}).get("lots", [])],
                        "data_fields": [k for l in (lots or {}).get("lots", []) for k in l
@@ -175,14 +195,21 @@ def rehearsal_v3():
     main, pr = views["MAIN"], views["PR"]
     reuse_pr = dict(pr["reuse"] or {})
     schema_key = reuse_pr.pop("schema_index", None)
+    dump = lambda v: json.dumps(v, sort_keys=True).replace(MAIN, "<BASE>").replace(HEAD, "<BASE>")
+    same = {}
+    for rel in ("lots.json", "analysis.json", "ANALYSIS_REPORT.md", "atomized_inputs.json", "state.json"):
+        same[rel] = normalized(dests["MAIN"], f"{RUNS}/{V3}/{rel}") == normalized(dests["PR"], f"{RUNS}/{V3}/{rel}")
+    same["chain_plan"] = normalized(dests["MAIN"], f"{PLANS}/{V3}.json") == normalized(dests["PR"], f"{PLANS}/{V3}.json")
     result = {
         "outcome": [main["outcome"], pr["outcome"]],
-        "lots_identical": main["files"]["lots.json"] == pr["files"]["lots.json"] is not None,
-        "chain_plan_identical": main["files"]["chain_plan"] == pr["files"]["chain_plan"] is not None,
+        "identical with the base sha normalized": same,
+        "bytes identical (raw)": {"lots.json": main["files"]["lots.json"] == pr["files"]["lots.json"],
+                                  "chain_plan": main["files"]["chain_plan"] == pr["files"]["chain_plan"]},
+        "differing keys lots.json": differing_keys(dests["MAIN"], dests["PR"], f"{RUNS}/{V3}/lots.json"),
+        "differing keys chain_plan": differing_keys(dests["MAIN"], dests["PR"], f"{PLANS}/{V3}.json"),
+        "differing keys analysis.json": differing_keys(dests["MAIN"], dests["PR"], f"{RUNS}/{V3}/analysis.json"),
         "templates_identical": main["files"]["templates"] == pr["files"]["templates"],
-        "analysis_identical": main["files"]["analysis.json"] == pr["files"]["analysis.json"],
-        "report_identical": main["files"]["ANALYSIS_REPORT.md"] == pr["files"]["ANALYSIS_REPORT.md"],
-        "reuse_identical_but_schema_key": reuse_pr == main["reuse"],
+        "reuse_identical_but_schema_key": dump(reuse_pr) == dump(main["reuse"]),
         "schema_key": schema_key, "notes_pr": pr["notes"],
         "areas": pr["areas"], "data_lot": "DATA" in pr["areas"], "data_fields": pr["data_fields"],
         "data_rows_pr (1b: req-391 rules by registry)": data_rows(pr["reuse"])}
@@ -199,7 +226,12 @@ def strip_v1_registry(dest: Path) -> str:
     registry["entries"] = [e for e in registry["entries"]
                            if not any(f.get("path") == V1 for f in e.get("files", []))]
     path.write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n", "utf-8")
-    return commit(dest, "rehearsal: V1 registry entry not yet written")
+    base = commit(dest, "rehearsal: V1 registry entry not yet written")
+    # This commit is the clone's main (lot_preflight.base_tree requires the
+    # task base to be an ancestor of origin/main).
+    git("update-ref", "refs/remotes/origin/main", base, cwd=dest)
+    git("update-ref", "refs/heads/main", base, cwd=dest)
+    return base
 
 
 def data_lot_view(dest: Path, req: str) -> dict:
@@ -427,25 +459,154 @@ def rehearsal_new_module(dest: Path):
 
 # ------------------------------------------------------------------ 2. old receipts
 
+OLD_REPLAY = r'''
+import hashlib, json, sys
+from pathlib import Path
+root = Path(sys.argv[1]); reqs = json.loads(sys.argv[2])
+sys.path[:0] = [str(root), str(root / "pilot/orchestrator")]
+from pilot.orchestrator import reuse_assessment as ra, generate_chain
+from pilot.config.project_config import storage_path
+canon = lambda v: hashlib.sha256(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+registry = json.loads((root / "pilot/registry/implemented.json").read_text("utf-8"))
+index = ra.index(root)
+out = {}
+def attempt(fn):
+    try:
+        return canon(fn())
+    except Exception as exc:
+        return "ERROR:" + repr(exc)[:160]
+for req in reqs:
+    folder = storage_path("requests_root", root=root) / req
+    row = {}
+    stored = folder / "reuse_assessment.json"
+    receipt = json.loads(stored.read_text("utf-8")) if stored.is_file() else None
+    row["receipt_has_schema_index"] = isinstance(receipt, dict) and "schema_index" in receipt
+    if hasattr(ra, "stored_schema_index"):
+        row["stored_schema_index"] = list(ra.stored_schema_index(root, req))
+    analysis = folder / "analysis.json"
+    package = json.loads(analysis.read_text("utf-8")) if analysis.is_file() else None
+    if package:
+        kwargs = {}
+        if isinstance(receipt, dict) and receipt.get("finding_policy") is not None:
+            kwargs["finding_policy"] = receipt["finding_policy"]
+        row["assess_index_only"] = attempt(lambda: ra.assess(index, package["requirements"], root=root, **kwargs))
+        row["assess_current_registry"] = attempt(lambda: ra.assess(index, package["requirements"],
+                                                                    registry=registry, root=root, **kwargs))
+    lots_path = folder / "lots.json"
+    templates = folder / "templates"
+    if lots_path.is_file() and templates.is_dir():
+        lots = json.loads(lots_path.read_text("utf-8"))["lots"]
+        data = {}
+        for path in sorted(templates.glob("*.task.json")):
+            spec = json.loads(path.read_text("utf-8"))["task_spec"]
+            lot = next((l for l in lots if l["area"] == "DATA"
+                        and sorted(l["write_paths"]) == sorted(spec.get("write_path_patterns", []))), None)
+            if lot is None:
+                continue
+            committed = [[c["name"], c["argv"], c.get("timeout_seconds")] for c in spec["acceptance_commands"]]
+            fresh = [[c["name"], c["argv"], c.get("timeout_seconds")]
+                     for c in generate_chain.acceptance("DATA", lot["write_paths"])]
+            data[path.name] = {"equal_committed": fresh == committed,
+                               "data_visible": lot.get("data_visible"), "sha256": canon(fresh)}
+        row["data_templates"] = data
+    out[req] = row
+print(json.dumps(out, sort_keys=True))
+'''
+
+
+HISTORICAL = r'''
+import hashlib, json, sys
+from pathlib import Path
+code, root, req = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+sys.path[:0] = [str(code), str(code / "pilot/orchestrator")]
+from pilot.orchestrator import reuse_assessment as ra
+canon = lambda v: hashlib.sha256(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+stored = json.loads(Path(sys.argv[4]).read_text("utf-8"))
+package = json.loads(Path(sys.argv[5]).read_text("utf-8"))
+registry = json.loads((root / "pilot/registry/implemented.json").read_text("utf-8")) \
+    if (root / "pilot/registry/implemented.json").is_file() else None
+try:
+    replay = ra.assess(ra.index(root), package["requirements"], registry=registry, root=root)
+    print(json.dumps({"sha256": canon(replay), "equal_sealed_receipt": replay == stored,
+                      "schema_index_key": "schema_index" in replay}))
+except Exception as exc:
+    print(json.dumps({"sha256": "ERROR:" + repr(exc)[:200]}))
+'''
+
+SEALED = {"req-391": "1ff474140bade1ea856db53292394a445864e12a",
+          "req-619": "5700374f0b1aabf94bf962e0022644b00180903d"}
+
+
+def historical_replay(codes: dict) -> dict:
+    """req-391 and req-619 at their planning base (the sealing commit's first
+    parent), with the sealed analysis: reuse assessment on main code and on
+    this PR, against the sealed receipt."""
+    out = {}
+    for req, seal in SEALED.items():
+        base = git("rev-parse", seal + "^1")
+        tree = TEMP / ("hist-" + req)
+        shutil.rmtree(tree, ignore_errors=True)
+        tree.mkdir(parents=True)
+        archive = subprocess.run(["git", "archive", base], cwd=ROOT, capture_output=True, check=True).stdout
+        subprocess.run(["tar", "-xf", "-", "-C", str(tree)], input=archive, check=True)
+        files = {}
+        for name in ("reuse_assessment.json", "analysis.json"):
+            files[name] = TEMP / f"{req}-{name}"
+            files[name].write_bytes(subprocess.run(["git", "show", f"{seal}:{RUNS}/{req}/{name}"], cwd=ROOT,
+                                                   capture_output=True, check=True).stdout)
+        row = {"seal": seal, "base": base}
+        for mode, code in codes.items():
+            done = sh(sys.executable, "-c", HISTORICAL, str(code), str(tree), req,
+                      str(files["reuse_assessment.json"]), str(files["analysis.json"]),
+                      cwd=code, env=clean_env(), check=False, timeout=900)
+            row[mode] = (json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip()
+                         else {"sha256": "ERROR:" + done.stderr[-300:]})
+        row["main_equals_pr"] = row["MAIN"].get("sha256") == row["PR"].get("sha256")
+        out[req] = row
+    return out
+
+
 def rehearsal_old():
-    rows = {}
+    """Old receipts (no schema_index), on main code and on this PR over the
+    same tree: reuse assessment (index only, and with the current registry)
+    and the DATA visibles of every published template against the template.
+    A T7 rerun of an analysed request is not a replay (F4_A9_OUTPUT_DRIFT on
+    main and on the PR alike)."""
+    results, codes = {}, {}
     for mode, ref in (("MAIN", MAIN), ("PR", HEAD)):
         dest = clone("old-" + mode.lower(), ref)
-        for req in OLD:
-            before = generated(dest, req)
-            run = t7(dest, req, ref)
-            after = generated(dest, req)
-            rows.setdefault(req, {})[mode] = {"outcome": run["outcome"], "files_unchanged": before == after,
-                                              "legacy_notice": any("LEGACY" in n for n in run["notes"])}
-    lines = ["### 2. Recibos viejos (sin schema_index): T7 en main y en el PR", "",
-             "| Pedido | main | PR | Mismo resultado | Archivos intactos (main) | Archivos intactos (PR) |"
-             " Aviso legado (PR) |", "|---|---|---|---|---|---|---|"]
+        codes[mode] = dest
+        done = sh(sys.executable, "-c", OLD_REPLAY, str(dest), json.dumps(OLD), cwd=dest, env=clean_env(),
+                  check=False, timeout=1800)
+        results[mode] = (json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0
+                         else {"ERROR": done.stderr[-1500:]})
+    lines = ["### 2. Recibos viejos (sin schema_index): código de main frente al del PR, mismo árbol", "",
+             "| Pedido | Recibo con schema_index | stored_schema_index (PR) | assess solo índice igual |"
+             " assess con registro actual igual | plantillas DATA: (= publicada, main = PR, data_visible) |",
+             "|---|---|---|---|---|---|"]
     for req in OLD:
-        r = rows[req]
-        same = r["MAIN"]["outcome"] == r["PR"]["outcome"]
-        log("OLD " + req, {**r, "same": same})
-        lines.append(f"| {req} | {r['MAIN']['outcome']} | {r['PR']['outcome']} | {same} | "
-                     f"{r['MAIN']['files_unchanged']} | {r['PR']['files_unchanged']} | {r['PR']['legacy_notice']} |")
+        m, p = results["MAIN"].get(req, {}), results["PR"].get(req, {})
+        same_index = m.get("assess_index_only") == p.get("assess_index_only")
+        same_registry = m.get("assess_current_registry") == p.get("assess_current_registry")
+        templates = {t: (v["equal_committed"],
+                         (m.get("data_templates") or {}).get(t, {}).get("sha256") == v["sha256"],
+                         v["data_visible"]) for t, v in (p.get("data_templates") or {}).items()}
+        log("OLD " + req, {"MAIN": m, "PR": p, "same_index_only": same_index,
+                           "same_current_registry": same_registry, "data_templates": templates})
+        lines.append(f"| {req} | {p.get('receipt_has_schema_index')} | {p.get('stored_schema_index')} | "
+                     f"{same_index} | {same_registry} (`{str(p.get('assess_current_registry'))[:40]}`) | "
+                     f"{templates or '—'} |")
+    history = historical_replay(codes)
+    for req, row in history.items():
+        log("SEALED " + req, row)
+    lines += ["", "Replay en la base de planificación (padre del commit sellado), análisis sellado:", "",
+              "| Pedido | Sello | main = PR | main = recibo sellado | PR = recibo sellado | PR escribe schema_index |",
+              "|---|---|---|---|---|---|"]
+    lines += [f"| {req} | {r['seal'][:12]} | {r['main_equals_pr']} | {r['MAIN'].get('equal_sealed_receipt')} | "
+              f"{r['PR'].get('equal_sealed_receipt')} | {r['PR'].get('schema_index_key')} |"
+              for req, r in history.items()]
+    if "ERROR" in results["MAIN"] or "ERROR" in results["PR"]:
+        lines.append("\nERROR: `" + str(results.get("PR", {}).get("ERROR") or results["MAIN"].get("ERROR"))[-600:] + "`")
     SUMMARY.append("\n".join(lines) + "\n")
 
 
@@ -595,6 +756,9 @@ def rehearsal_guard(pr: Path, command: dict):
 # ------------------------------------------------------------------ 6. canary
 
 def rehearsal_canary():
+    here = str(ROOT / "pilot/orchestrator")
+    if here not in sys.path:
+        sys.path.insert(0, here)  # generate_chain imports its siblings flat
     from pilot.orchestrator import exam_canary, generate_chain
     rows = []
     original = generate_chain.acceptance
