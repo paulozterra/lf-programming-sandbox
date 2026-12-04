@@ -374,4 +374,4 @@
 | CHG-0791 | ADDITIVE | F4.3: memoria de pedido para variantes y sucesoras, y desdoble de PEDIDO_WORKER_FALLIDO por el defect_type de S1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1080 |
 | CHG-0793 | ADDITIVE | Examinador DATA: PG* del Worker en el preflight visible, psql en el doctor y canario req-990003 en smoke |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1082 |
 | CHG-0795 | ADDITIVE | DATA incremental: índice de esquema en T7 (EXTEND por módulo), gate T3_DATA_OBJECT_RECREATED en check_data y visibles DATA V2 en cadena con rollback |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1084 |
-| CHG-0796 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0796 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1085 |
