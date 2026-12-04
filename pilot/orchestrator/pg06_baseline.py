@@ -837,7 +837,13 @@ def _historical_source_view(root,sha,dest):
                 for r in project_config.area_component(area,kind)["source_roots"])
     registry="pilot/registry/implemented.json"
     config_paths=("pilot/config/active_project.json","pilot/config/projects/sandbox.json")
-    paths=set(git(root,"ls-tree","-r","--name-only",sha,"--","analysis/fixtures",*roots,registry,*config_paths).splitlines())
+    # CHG-0795: the schema index of a sealed receipt reads the DATA migrations
+    # and their rollbacks at the source commit (public SQL, like the source
+    # roots). The code index never reads .sql, so a legacy replay is unchanged.
+    migrations=project_config.area_component("DATA","maven").get("migrations_root") or ""
+    data_roots=(migrations,migrations.rsplit("/",1)[0]+"/rollback") if migrations else ()
+    paths=set(git(root,"ls-tree","-r","--name-only",sha,"--","analysis/fixtures",*roots,*data_roots,
+                  registry,*config_paths).splitlines())
     # Index reads only public implementation roots. Registry references to
     # analysis packages are explicit; never read their templates or exams.
     ledger=decode(tree_blob(root,sha,registry))
@@ -893,7 +899,7 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
     trusted=Path(__file__).resolve().parents[2] if source_root is None else Path(source_root)
     for name in ("analysis","pilot/lf_producers_pinned","pilot/orchestrator/plan_lots.py",
                  "pilot/orchestrator/atomize.py","pilot/orchestrator/atomize_rules_v1.json","pilot/orchestrator/intake.py",
-                 "pilot/orchestrator/reuse_assessment.py","pilot/config",
+                 "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/schema_index.py","pilot/config",
                  "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts"):
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)
                 or git(trusted,"status","--porcelain","--untracked-files=all","--",name)):
@@ -935,9 +941,13 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
         folder.mkdir(parents=True,exist_ok=True)
         if ledger is not None:
             original=FixtureHost(fixture_dir).read_all(request_text)
+            # CHG-0795: the sealed schema index (version and base commit), as
+            # with finding_policy; a legacy receipt has none and replays as before.
+            schema=ledger.get("schema_index") if isinstance(ledger,dict) else None
             replay=assess(index(historical),package["requirements"],registry=registry,root=historical,
                           declared_dependencies=original["inventory.json"]["dependencies"],
-                          **({"finding_policy":policy} if policy is not None else {}))
+                          **({"finding_policy":policy} if policy is not None else {}),
+                          **({"schema_index":schema} if schema is not None else {}))
             if replay!=ledger:
                 fail("REUSE_SOURCE_REPLAY_DRIFT")
             (folder/"reuse_assessment.json").write_bytes(reuse)

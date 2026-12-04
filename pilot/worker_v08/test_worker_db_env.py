@@ -166,3 +166,73 @@ def test_reference_runs_on_clean_database_and_preserves_attempt(tmp_path, monkey
         subprocess.run(["psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "-c",
                         "DROP DATABASE pilot WITH (FORCE)"], env=env, check=True,
                        capture_output=True)
+
+
+@pytest.mark.skipif(os.getenv("LF_TEST_REAL_WORKER_DB") != "YES",
+                    reason="Requires dedicated disposable PostgreSQL service")
+def test_v2_data_visibles_are_self_contained_and_guarded(tmp_path, monkeypatch):
+    """CHG-0795 on the CI postgres:17 service (the Worker's kind of database):
+    the DATA "V2" visibles pass in either order on the same database without
+    a reset in between, the guard passes over the TCP bridge, and it aborts
+    the whole transaction in any other database, leaving it intact."""
+    import shutil
+    import subprocess
+    monkeypatch.syspath_prepend(str(ROOT / "pilot/orchestrator"))
+    from pilot.orchestrator import atomize
+    from pilot.orchestrator.generate_chain import acceptance
+    from pilot.worker_v08.worker_db_env import reset_disposable_database
+
+    migrations = atomize._migrations_root()
+    rollback = Path(migrations).parent.as_posix() + "/rollback"
+    v1, u1 = migrations + "/V1__sbx_b2b_login.sql", rollback + "/U1__sbx_b2b_login.sql"
+    v2, u2 = migrations + "/V2__sbx_b2b_login.sql", rollback + "/U2__sbx_b2b_login.sql"
+    for rel in (v1, u1):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, tmp_path / rel)
+    # Fictitious extension of the integrated schema (no real data).
+    (tmp_path / v2).write_text("ALTER TABLE sbx_b2b_accounts ADD COLUMN locked_until timestamptz;\n"
+                               "CREATE INDEX sbx_b2b_accounts_locked_until_idx "
+                               "ON sbx_b2b_accounts (locked_until);\n", "utf-8")
+    (tmp_path / u2).write_text("DROP INDEX IF EXISTS sbx_b2b_accounts_locked_until_idx;\n"
+                               "ALTER TABLE sbx_b2b_accounts DROP COLUMN IF EXISTS locked_until;\n", "utf-8")
+    specs = {c["name"]: c for c in acceptance("DATA", [v2, u2], data_chain=[v1])}
+    run = {name: AcceptanceCommand(name, tuple(c["argv"]), c["timeout_seconds"], c["max_output_bytes"])
+           for name, c in specs.items() if c["argv"][0] == "psql"}
+    original = os.environ["DB_URL"]
+    assert original == "jdbc:postgresql://127.0.0.1:5432/lf_ci"
+    admin = {"PATH": "/usr/bin:/bin", "PGHOST": "127.0.0.1", "PGPORT": "5432",
+             "PGDATABASE": "postgres", "PGUSER": os.environ["DB_USERNAME"],
+             "PGPASSWORD": os.environ["DB_PASSWORD"]}
+    def sql(statement, database="postgres"):
+        return subprocess.run(["psql", "-X", "-w", "-At", "-v", "ON_ERROR_STOP=1", "-c", statement],
+                              env={**admin, "PGDATABASE": database}, check=True,
+                              capture_output=True, text=True).stdout.strip()
+    sql("CREATE DATABASE pilot TEMPLATE template0")
+    sql("CREATE DATABASE lf_guard_probe TEMPLATE template0")
+    monkeypatch.setenv("DB_URL", "jdbc:postgresql://127.0.0.1:5432/pilot")
+    try:
+        sql("CREATE TABLE sentinel (id integer); INSERT INTO sentinel VALUES (1)", "lf_guard_probe")
+        reset_disposable_database()
+        with worker_database_environment():
+            for order in (("data-migration-visible", "data-rollback-visible"),
+                          ("data-rollback-visible", "data-migration-visible")):
+                for name in order:
+                    result = worker_commands.run_acceptance_command(tmp_path, run[name])
+                    assert result.status == "PASS", (name, result.stderr)
+            probe = AcceptanceCommand("probe", ("psql", "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c",
+                "SELECT current_database(), current_user, inet_server_addr() IS NOT NULL, "
+                "(SELECT count(*) FROM information_schema.columns "
+                "WHERE table_name = 'sbx_b2b_accounts' AND column_name = 'locked_until')"), 15, 1024)
+            observed = worker_commands.run_acceptance_command(tmp_path, probe)
+            assert observed.status == "PASS" and observed.stdout.strip() == "pilot|pilot|t|1"
+            # The same argv pointed at another database: the guard aborts first.
+            other = run["data-rollback-visible"]
+            elsewhere = AcceptanceCommand("elsewhere", (*other.argv[:5], "-d", "lf_guard_probe",
+                                                        *other.argv[5:]), 60, 32000)
+            refused = worker_commands.run_acceptance_command(tmp_path, elsewhere)
+            assert refused.status != "PASS"
+            assert "LF_DATA_VISIBLE_DATABASE_UNTRUSTED" in refused.stderr
+        assert sql("SELECT count(*) FROM sentinel", "lf_guard_probe") == "1"
+    finally:
+        for name in ("pilot", "lf_guard_probe"):
+            sql(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")

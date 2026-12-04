@@ -1531,6 +1531,75 @@
           "OPERACION"
         ]
       }
+    },
+    "T3_DATA_OBJECT_RECREATED": {
+      "categoria": "ENGINEERING_ORCHESTRATION",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder",
+        "DevOps"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_EARLY",
+      "titulo": "Un lote DATA vuelve a crear un objeto de una migración integrada",
+      "descripcion": "La migración nueva de un lote DATA planificado con el índice de esquema crea otra vez una tabla, o un índice, secuencia, tipo o vista sin borrarlo antes, que ya creó una migración anterior.",
+      "patron": "Visible data-classpath-migrations (infra_validate.py --objects --check-data) falla con T3_DATA_OBJECT_RECREATED:<objeto>",
+      "causa_raiz": "El plan trató como BUILD_NEW un requisito DATA de un módulo cuyo esquema ya existe, o el constructor reescribió el esquema en vez de extenderlo",
+      "prevencion": "La reutilización T7 usa el índice de esquema: un módulo con migración integrada es EXTEND y su migración nueva solo altera o agrega objetos",
+      "validacion": "pilot/orchestrator/test_t7_schema_index.py y el visible data-classpath-migrations de los lotes DATA V2",
+      "aplicabilidad": {
+        "area": [
+          "DATA"
+        ],
+        "stack": [
+          "POSTGRES",
+          "FLYWAY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CONSTRUCCION"
+        ]
+      }
+    },
+    "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE": {
+      "categoria": "PLANNING",
+      "severidad": "Medium",
+      "lifecycle_phase": "construction",
+      "consumer_role": [
+        "Architect"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "PROCESS_DEPENDENT",
+      "titulo": "Hallazgo de auditoría abierto sobre un archivo DATA",
+      "descripcion": "Un DEFECT confirmado de auditoría de una regla del pedido apunta a una migración o rollback; la política de hallazgos no abre lotes DATA, así que T7 se detiene. Una regla DATA hermana con un hallazgo en otra área solo se anota (HALLAZGO_ABIERTO_DATA_SOLO_LECTURA).",
+      "patron": "T7 bloquea con REUTILIZACION_HALLAZGO_DATA_SIN_LOTE:<informe>:<hallazgo>",
+      "causa_raiz": "Corregir una migración integrada exige una migración nueva y una decisión de la persona; la ruta no la abre sola",
+      "prevencion": "Planificar una migración correctiva explícita en un pedido propio",
+      "validacion": "pilot/orchestrator/test_t7_open_findings.py",
+      "aplicabilidad": {
+        "area": [
+          "DATA"
+        ],
+        "stack": [
+          "POSTGRES",
+          "FLYWAY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
     }
   }
 }

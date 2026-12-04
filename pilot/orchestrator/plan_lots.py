@@ -932,6 +932,50 @@ def _check_open_findings(folder: Path, lots: list) -> None:
             blocked("REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE:"+defect["finding"])
 
 
+def _data_visible_lots(folder: Path, lots: list, root: Path) -> list:
+    """CHG-0795: a DATA lot of a reuse receipt with the schema index gets
+    data_visible "V2" and data_prior_migrations: the base's versioned
+    migrations older than the lot's own, plus the migrations of earlier DATA
+    lots of this plan, in version order. Fixed here, at planning, so the
+    generated visible commands regenerate byte for byte. A receipt without
+    the schema index (every plan before CHG-0795) leaves the lots as they are."""
+    receipt = folder/"reuse_assessment.json"
+    if receipt.is_symlink() or not receipt.is_file():
+        return lots
+    try:
+        indexed = "schema_index" in json.loads(receipt.read_text("utf-8"))
+    except (OSError, ValueError):
+        blocked("REUTILIZACION_INDETERMINADA")
+    if not indexed or not any(lot.get("area") == "DATA" for lot in lots):
+        return lots
+    from pilot.orchestrator import atomize, schema_index
+    migrations_root = atomize._migrations_root().rstrip("/")
+    def own(lot):
+        found = [p for p in lot.get("write_paths", [])
+                 if p.startswith(migrations_root + "/")
+                 and schema_index.MIGRATION.fullmatch(p[len(migrations_root) + 1:])]
+        if len(found) != 1:
+            blocked("T3_DATA_CHAIN_INVALID")
+        return int(schema_index.MIGRATION.fullmatch(found[0][len(migrations_root) + 1:]).group(1)), found[0]
+    planned = sorted(own(lot) for lot in lots if lot.get("area") == "DATA")
+    base = schema_index.migration_files(root, migrations_root)
+    out = []
+    for lot in lots:
+        if lot.get("area") != "DATA":
+            out.append(lot)
+            continue
+        version, _ = own(lot)
+        prior = {v: rel for v, _, rel in base if v < version}
+        for v, rel in planned:
+            if v < version:
+                if v in prior and prior[v] != rel:
+                    blocked("T3_DATA_CHAIN_INVALID")
+                prior[v] = rel
+        out.append({**lot, "data_visible": "V2",
+                    "data_prior_migrations": [prior[v] for v in sorted(prior)]})
+    return out
+
+
 def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> dict:
     from intake import SLUG, normalized_request_bytes
     if not isinstance(run,str) or not SLUG.fullmatch(run):
@@ -993,6 +1037,8 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         from affected_tests import with_affected_tests
         lots=with_affected_tests(root,run,lots)
         lots=_characterization_lots(package,folder,lots,root)
+        if generated:
+            lots=_data_visible_lots(folder,lots,root)
     except (OSError,RuntimeError):
         blocked("SELECTOR_REQUIERE_ENTORNO")
     if generated:

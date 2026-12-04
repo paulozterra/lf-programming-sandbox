@@ -90,7 +90,13 @@ python3 pilot/orchestrator/examiner_brief.py --request <req> --task <task> \
 
 El lote escribe una migración Flyway `V<n>__<módulo>.sql` en `migrations_root` y su rollback `U<n>__<módulo>.sql` en la carpeta hermana `db/rollback/`.
 
-- Visibles del lote: `data-classpath-migrations` (`infra_validate.py --check-data`: nombres y pares V/U) y `data-migration-visible` (`psql -X -v ON_ERROR_STOP=1 -f <V del lote>`). `publish_exam.py` los corre en el preflight con las variables `PG*` del Worker; el doctor exige `psql` (`AREA_TOOLS["DATA"]`).
+- Visibles de un lote planificado sin el índice de esquema (todos los anteriores a CHG-0795): `data-classpath-migrations` (`infra_validate.py --check-data`: nombres y pares V/U) y `data-migration-visible` (`psql -X -v ON_ERROR_STOP=1 -f <V del lote>`). `publish_exam.py` los corre en el preflight con las variables `PG*` del Worker; el doctor exige `psql` (`AREA_TOOLS["DATA"]`).
+- Lotes planificados con el índice de esquema (`data_visible: "V2"` en el lote, CHG-0795): los visibles son tres.
+  - `data-classpath-migrations` corre `infra_validate.py --objects --check-data`. Además de nombres y pares, rechaza que la `V` del lote vuelva a crear un objeto de una migración anterior (`T3_DATA_OBJECT_RECREATED`).
+  - `data-migration-visible` y `data-rollback-visible` corren `psql -X -v ON_ERROR_STOP=1 -1`, en una sola transacción. Primero un guard que aborta fuera de la base desechable del job (`pilot`/`lf_ci`, rol `pilot`, por TCP). Después un reset de `public` (`DROP SCHEMA IF EXISTS public CASCADE`, `CREATE SCHEMA public`). Luego las migraciones previas fijadas al planificar (`data_prior_migrations`, en orden de versión) y la `V` del lote. El de rollback sigue con `-f U<n>` y otra vez `-f V<n>`.
+  - Cada visible es autosuficiente: no depende del orden ni del estado que deja el anterior.
+  - El examen aplica las mismas migraciones previas antes de la del lote y prueba que `U<n>` revierte solo lo del lote y que `V<n>` se reaplica.
+  - Si el lote es un `EXTEND` de un módulo con esquema (`evidence.kind: schema_module` en `reuse_assessment.json`), las migraciones integradas del módulo son de solo lectura: el examen comprueba que el lote las extiende y no las recrea.
 - `exam.py` usa solo `psql`, sin mvn: Flyway real lo cubre el job `backend` del CI al integrar. Cada caso empieza con la base vacía. Si el lote depende de migraciones ya integradas, el examen las aplica primero, en orden de versión, y después la del lote.
 - Qué se prueba, siempre trazado a una regla del lote o al contrato del archivo:
   - la migración aplica y crea las tablas, columnas, índices y constraints que pide la regla (`information_schema`, `pg_indexes`);

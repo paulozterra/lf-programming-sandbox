@@ -588,14 +588,87 @@ def _release_finding_files(rows: list[dict], obligations: list[dict]) -> list[di
     return rows
 
 
+# CHG-0795: a DATA requirement whose functional module already has an
+# integrated Flyway migration extends that schema with a NEW migration
+# (EXTEND, existing migrations read-only), never a BUILD_NEW that recreates
+# it. Only for receipts that carry the schema index version; a receipt
+# without it (every request planned before) keeps its original decisions.
+from pilot.orchestrator.schema_index import VERSION as SCHEMA_INDEX_VERSION
+
+
+def _apply_schema_index(row: dict, obligation: dict, root: Path) -> dict:
+    if row["decision"] != "BUILD_NEW" or _scope_area(obligation) != "DATA":
+        return row
+    from pilot.orchestrator import atomize, schema_index
+    try:
+        module = atomize._slug(obligation.get("scope_id"), atomize._rules())
+        migrations_root = atomize._migrations_root()
+    except (ValueError, KeyError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:ESQUEMA_MODULO") from exc
+    files = schema_index.module_files(root, migrations_root, module)
+    migrations = [f for f in files if schema_index.MIGRATION.fullmatch(Path(f["path"]).name)]
+    if not migrations:
+        return row
+    found = set()
+    for item in migrations:
+        found.update(schema_index.objects((root / item["path"]).read_text("utf-8")))
+    foreign = [x for x in row.get("reuse_context", [])
+               if isinstance(x, dict) and x.get("role") == "DEPENDENCIA"]
+    row.update(decision="EXTEND", path=migrations[-1]["path"], sha256=migrations[-1]["sha256"],
+               write_paths=[], reuse_context=files + foreign,
+               evidence={"kind": "schema_module", "key": module,
+                         "migrations": [x["path"] for x in migrations],
+                         "objects": sorted(found)})
+    return row
+
+
+def _schema_index_valid(value) -> bool:
+    return (isinstance(value, dict) and set(value) == {"version", "base_commit"}
+            and value["version"] == SCHEMA_INDEX_VERSION
+            and isinstance(value["base_commit"], str)
+            and re.fullmatch(r"[0-9a-f]{40}", value["base_commit"]) is not None)
+
+
+def stored_schema_index(root: Path, slug: str):
+    """(present, schema_index) of an existing receipt: legacy receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get("schema_index") if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not _schema_index_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:ESQUEMA_VERSION")
+    return True, dict(stored)
+
+
+def pending_data_registry(root: Path, registry: dict) -> list[str]:
+    """CHG-0795 (informative only): integrated migrations that no registry
+    entry covers yet (req-619: T7 ran before CP3.6 registered req-391's V1)."""
+    from pilot.orchestrator import atomize, schema_index
+    covered = {f.get("path") for e in registry.get("entries", []) if isinstance(e, dict)
+               for f in e.get("files", []) if isinstance(f, dict)}
+    return [rel for _, _, rel in schema_index.migration_files(root, atomize._migrations_root())
+            if rel not in covered]
+
+
 def assess(index_obj: dict, obligations: list[dict], *,
            current_paths: list[str] | None = None,
            registry: dict | None = None, root: Path | None = None,
            declared_dependencies: list[dict] | None = None,
-           finding_policy: dict | None = None) -> dict:
+           finding_policy: dict | None = None,
+           schema_index: dict | None = None) -> dict:
     if (index_obj.get("schema_version") != "T7_CODE_INDEX_V1"
             or not isinstance(obligations, list)):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if schema_index is not None and (not _schema_index_valid(schema_index) or root is None):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:ESQUEMA_VERSION")
     if registry is not None and (registry.get("schema_version") !=
                                  "T7_IMPLEMENTED_REGISTRY_V1" or root is None):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -690,15 +763,23 @@ def assess(index_obj: dict, obligations: list[dict], *,
     patterns = _project_patterns()
     rows = [_restrict_area(row, obligation, patterns)
             for row, obligation in zip(rows, obligations, strict=True)]
+    extra = {}
+    if schema_index is not None:
+        # After the area restriction and before the open-finding policy
+        # (CHG-0788 then sees the same row kinds it always did for DATA).
+        rows = [_apply_schema_index(row, obligation, root)
+                for row, obligation in zip(rows, obligations, strict=True)]
+        extra = {"schema_index": {"version": schema_index["version"],
+                                  "base_commit": schema_index["base_commit"]}}
     if finding_policy is None:
-        return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows}
+        return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows, **extra}
     if finding_policy.get("version") != FINDING_POLICY_VERSION:
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_VERSION")
     rows = [_apply_open_findings(row, obligation, finding_policy, root)
             for row, obligation in zip(rows, obligations, strict=True)]
     rows = _release_finding_files(rows, obligations)
     return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows,
-            "finding_policy": finding_policy}
+            "finding_policy": finding_policy, **extra}
 
 
 
@@ -722,7 +803,8 @@ def stored_finding_policy(root: Path, slug: str):
 
 def write_assessment(root: Path, slug: str, package: dict, *,
                      declared_dependencies: list[dict] | None = None,
-                     finding_policy: dict | None = None) -> dict:
+                     finding_policy: dict | None = None,
+                     schema_index: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -736,7 +818,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
     report = assess(index(root), package.get("requirements", []),
                     registry=registry, root=root,
                     declared_dependencies=declared_dependencies,
-                    finding_policy=finding_policy)
+                    finding_policy=finding_policy,
+                    **({"schema_index": schema_index} if schema_index is not None else {}))
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):
