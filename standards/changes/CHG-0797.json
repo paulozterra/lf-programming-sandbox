@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0797",
+  "title": "Ficha SBX-COLAB-LIST (colaboradores de la empresa): primer ejercicio DATA con ficha propia",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 04/12/2026: ejercicio corto con una ficha propia antes de la presentación de Saly, para ejercer por primera vez un lote DATA programado por GPT con la preparación de CHG-0793 y CHG-0795; fase 1 (plan y borrador) aprobada el 04/12/2026 con condiciones"
+  },
+  "reason": "Se agrega la ficha analysis/fixtures/sbx_colab_list (SBX-COLAB-LIST): pantalla B2B de solo lectura con el listado de colaboradores de la empresa del usuario en sesión. Todo el texto es propio del sandbox (no deriva de reglas de LF) y los datos son ficticios; IDs simulados libres (screen_id 761, lf_ops.reglas 401-408, reglas_pantallas 81-88). Ocho reglas: DATA-COMPANIES y DATA-COLLABORATORS (categoría DATOS, obligation_areas DATA y BACKEND), LIST-OWN-COMPANY, ISOLATION y SESSION-REQUIRED (BACKEND), UI-ROUTE, UI-TABLE y UI-BULK-BUTTON (FRONTEND; el botón Carga masiva es visible y sin destino funcional). Cada regla lleva criterios de aceptación con su área. La simulación local de T7 sobre la ficha (selector PG05 sustituido) planifica cuatro lotes: DATA BUILD_NEW con V2/U2 sbx_colab_list, data_visible V2 y data_prior_migrations [V1]; CONTRATO; BACKEND; FRONTEND. DATA sale BUILD_NEW y no EXTEND porque el módulo funcional de una pantalla nueva no tiene migración integrada; decisión del owner: aceptado, la ruta no se toca. Desviaciones conscientes aprobadas por el owner: (1) los datos de prueba ficticios viven en la misma migración V2, solo en el sandbox (en Saly real la semilla va separada de las migraciones); (2) la pertenencia de la cuenta B2B existente a una empresa se modela con una FOREIGN KEY sobre la columna existente sbx_b2b_accounts.company_code y no con un company_id nuevo, para no romper la semilla del login existente; (3) primer uso en el sandbox de STD-API-01/03/04/08: ruta /api/v1, JSON snake_case, errores ProblemDetail (RFC 9457) y monto como texto decimal con currency, distinto de los endpoints existentes. Lo que el examinador no pueda verificar de las reglas FRONTEND queda NOT_VERIFIED justificado; las reglas no se reducen. Sin cambios en la ruta, en las fichas existentes (CHG-0236), vendor, upstream, productores o perfiles fijados, oráculo, holdouts, exámenes publicados ni Supabase.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "analysis/fixtures/sbx_colab_list/",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0797.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

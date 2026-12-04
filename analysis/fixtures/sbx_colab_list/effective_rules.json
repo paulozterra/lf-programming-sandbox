@@ -1,0 +1,431 @@
+{
+  "imitates": "programacion.fn_input_effective_rule_links_v1",
+  "schema_version": "LF_EFFECTIVE_RULE_LINKS_FIXTURE_V1",
+  "screen_id": 761,
+  "consumer": "INPUT_GOVERNANCE",
+  "rules": [
+    {
+      "code": "SBX-COLAB-R-DATA-COMPANIES",
+      "title": "Empresas en el almacén persistente",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/401",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "store": "SANDBOX_RELATIONAL_DB",
+        "engine": "postgres",
+        "schema": {
+          "table": "sbx_companies",
+          "columns": {
+            "id": "bigint identidad, PK (STD-DB-02)",
+            "code": "varchar(32) NOT NULL, UNIQUE",
+            "legal_name": "varchar(160) NOT NULL, razón social",
+            "created_at": "timestamptz NOT NULL DEFAULT now()",
+            "updated_at": "timestamptz NOT NULL DEFAULT now(), mantenido por trigger (STD-DB-04)"
+          }
+        },
+        "extends_existing": {
+          "table": "sbx_b2b_accounts",
+          "column": "company_code",
+          "existing_definition": "company_code varchar(32) NOT NULL (migración V1 integrada)",
+          "change": "FOREIGN KEY a sbx_companies(code); la columna, su tipo y sus datos no cambian",
+          "never": "recrear, renombrar o reescribir sbx_b2b_accounts ni la migración V1"
+        },
+        "seed": "FICTITIOUS_ONLY",
+        "seed_rows": [
+          {
+            "code": "SBX-EMP-001",
+            "legal_name": "Empresa Demo Uno S.A.C."
+          },
+          {
+            "code": "SBX-EMP-002",
+            "legal_name": "Empresa Demo Dos S.A.C."
+          }
+        ],
+        "seed_location": "en la misma migración V, antes de la FOREIGN KEY, para que la cuenta demo existente (SBX-EMP-001) quede válida",
+        "standards": [
+          "STD-DB-01..09 aplican: tablas en plural snake_case, PK bigint identidad, nombres de constraints e índices por defecto de Postgres, created_at/updated_at timestamptz con trigger (STD-DB-04), RLS activo sin privilegios a PUBLIC (STD-DB-06), migración V<n>__<descripcion>.sql con su rollback U<n>__<descripcion>.sql en el directorio de rollback: aplicar, revertir y reaplicar conservando los datos existentes (STD-DB-08)"
+        ],
+        "rollback_dir": "apps/time-service/src/main/resources/db/rollback (fuera de la ubicación de Flyway)",
+        "criterios_aceptacion": [
+          {
+            "area": "DATA",
+            "criterio": "Tras V1..Vn existe sbx_companies con code UNIQUE y las dos empresas ficticias."
+          },
+          {
+            "area": "DATA",
+            "criterio": "Un INSERT con code repetido falla por la constraint única."
+          },
+          {
+            "area": "DATA",
+            "criterio": "Un INSERT en sbx_b2b_accounts con company_code inexistente falla por la FOREIGN KEY; con SBX-EMP-002 pasa."
+          },
+          {
+            "area": "DATA",
+            "criterio": "Una cuenta guardada antes de la migración sigue igual después (STD-DB-08)."
+          },
+          {
+            "area": "DATA",
+            "criterio": "U quita la FOREIGN KEY y sbx_companies; V se reaplica."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "El servicio resuelve la empresa de la sesión por sbx_b2b_accounts.company_code = sbx_companies.code."
+          }
+        ],
+        "obligation_areas": [
+          "DATA",
+          "BACKEND"
+        ]
+      },
+      "categoria": "DATOS",
+      "descripcion": "Las empresas viven en el almacén persistente del sandbox con identificador, razón social y un código único. Las cuentas B2B existentes pasan a pertenecer a una empresa: el código de empresa de cada cuenta debe existir en la tabla de empresas, sin cambiar ni perder las cuentas ya guardadas. Los datos iniciales son dos empresas ficticias. Criterios: la migración crea la tabla de empresas con código único; un código repetido se rechaza; una cuenta con un código de empresa inexistente se rechaza; las cuentas existentes siguen igual tras aplicar la migración; el rollback quita lo agregado y la migración se puede volver a aplicar."
+    },
+    {
+      "code": "SBX-COLAB-R-DATA-COLLABORATORS",
+      "title": "Colaboradores por empresa",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/402",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "store": "SANDBOX_RELATIONAL_DB",
+        "engine": "postgres",
+        "schema": {
+          "table": "sbx_collaborators",
+          "columns": {
+            "id": "bigint identidad, PK (STD-DB-02)",
+            "company_id": "bigint NOT NULL, FK a sbx_companies(id)",
+            "document_number": "varchar(20) NOT NULL",
+            "full_name": "varchar(160) NOT NULL",
+            "monthly_salary": "numeric(18,2) NOT NULL, CHECK monthly_salary > 0 (STD-API-08, nunca float)",
+            "status": "varchar(8) NOT NULL, CHECK ACTIVO | INACTIVO (STD-DB-05)",
+            "created_at": "timestamptz NOT NULL DEFAULT now()",
+            "updated_at": "timestamptz NOT NULL DEFAULT now(), mantenido por trigger (STD-DB-04)"
+          },
+          "unique": "(company_id, document_number)"
+        },
+        "allowed_status": [
+          "ACTIVO",
+          "INACTIVO"
+        ],
+        "seed": "FICTITIOUS_ONLY",
+        "seed_rows": [
+          {
+            "company_code": "SBX-EMP-001",
+            "document_number": "90000001",
+            "full_name": "Ana Prueba Uno",
+            "monthly_salary": "2500.00",
+            "status": "ACTIVO"
+          },
+          {
+            "company_code": "SBX-EMP-001",
+            "document_number": "90000002",
+            "full_name": "Bruno Prueba Dos",
+            "monthly_salary": "3100.50",
+            "status": "ACTIVO"
+          },
+          {
+            "company_code": "SBX-EMP-001",
+            "document_number": "90000003",
+            "full_name": "Carla Prueba Tres",
+            "monthly_salary": "1800.00",
+            "status": "INACTIVO"
+          },
+          {
+            "company_code": "SBX-EMP-002",
+            "document_number": "90000001",
+            "full_name": "Diego Prueba Cuatro",
+            "monthly_salary": "4200.00",
+            "status": "ACTIVO"
+          },
+          {
+            "company_code": "SBX-EMP-002",
+            "document_number": "90000005",
+            "full_name": "Elena Prueba Cinco",
+            "monthly_salary": "2750.25",
+            "status": "ACTIVO"
+          }
+        ],
+        "seed_location": "en la misma migración V que crea la tabla",
+        "standards": [
+          "STD-DB-01..09 aplican: tablas en plural snake_case, PK bigint identidad, nombres de constraints e índices por defecto de Postgres, created_at/updated_at timestamptz con trigger (STD-DB-04), RLS activo sin privilegios a PUBLIC (STD-DB-06), migración V<n>__<descripcion>.sql con su rollback U<n>__<descripcion>.sql en el directorio de rollback: aplicar, revertir y reaplicar conservando los datos existentes (STD-DB-08)"
+        ],
+        "rollback_dir": "apps/time-service/src/main/resources/db/rollback (fuera de la ubicación de Flyway)",
+        "criterios_aceptacion": [
+          {
+            "area": "DATA",
+            "criterio": "Tras V1..Vn existe sbx_collaborators con los cinco colaboradores ficticios."
+          },
+          {
+            "area": "DATA",
+            "criterio": "Mismo document_number en la misma empresa falla; en otra empresa pasa."
+          },
+          {
+            "area": "DATA",
+            "criterio": "monthly_salary 0 o negativo falla; la columna es numeric(18,2)."
+          },
+          {
+            "area": "DATA",
+            "criterio": "status distinto de ACTIVO/INACTIVO falla."
+          },
+          {
+            "area": "DATA",
+            "criterio": "company_id inexistente falla por la FOREIGN KEY."
+          },
+          {
+            "area": "DATA",
+            "criterio": "U quita sbx_collaborators; V se reaplica."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "El servicio lee sbx_collaborators filtrando por el company_id de la empresa de la sesión."
+          }
+        ],
+        "obligation_areas": [
+          "DATA",
+          "BACKEND"
+        ]
+      },
+      "categoria": "DATOS",
+      "descripcion": "Cada colaborador pertenece a una empresa y guarda su documento, sus nombres, su sueldo mensual y su estado. El documento es único dentro de la empresa (puede repetirse en otra empresa). El sueldo es mayor que cero, con dos decimales y tipo exacto, nunca flotante. El estado es ACTIVO o INACTIVO. Los datos iniciales son ficticios: tres colaboradores en la primera empresa (uno INACTIVO) y dos en la segunda, con un documento repetido entre empresas. Criterios: un documento repetido en la misma empresa se rechaza y en otra empresa se acepta; un sueldo cero o negativo se rechaza; un estado distinto de ACTIVO o INACTIVO se rechaza; un colaborador sin empresa existente se rechaza; el rollback quita la tabla y la migración se puede volver a aplicar."
+    },
+    {
+      "code": "SBX-COLAB-R-LIST-OWN-COMPANY",
+      "title": "Listado solo de la empresa del usuario en sesión",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/403",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "method": "GET",
+        "path": "/api/v1/collaborators",
+        "response": {
+          "http_status": 200,
+          "body": {
+            "items": [
+              {
+                "id": "integer",
+                "document_number": "string",
+                "full_name": "string",
+                "status": "ACTIVO | INACTIVO",
+                "monthly_salary": {
+                  "amount": "string decimal con 2 decimales",
+                  "currency": "PEN"
+                }
+              }
+            ]
+          }
+        },
+        "order": [
+          "full_name ASC",
+          "id ASC"
+        ],
+        "empty_result": {
+          "http_status": 200,
+          "items": []
+        },
+        "company_source": "la empresa de la cuenta de la sesión B2B (company_code de sbx_b2b_accounts)",
+        "json_naming": "snake_case (STD-API-03)",
+        "money": "STD-API-08",
+        "criterios_aceptacion": [
+          {
+            "area": "BACKEND",
+            "criterio": "Con sesión de la cuenta demo (SBX-EMP-001): 200 con 3 items en orden full_name, id."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "Ningún item pertenece a SBX-EMP-002."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "monthly_salary.amount es texto con dos decimales y currency PEN."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "Empresa sin colaboradores: 200 con items vacío."
+          }
+        ]
+      },
+      "categoria": "api",
+      "descripcion": "GET /api/v1/collaborators devuelve 200 con los colaboradores de la empresa de la cuenta en sesión, y solo de ella, ordenados por nombres y luego por identificador. Cada elemento trae id, document_number, full_name, status y monthly_salary como monto decimal en texto con dos decimales y moneda PEN. Una empresa sin colaboradores devuelve una lista vacía con 200. Criterios: la cuenta demo de SBX-EMP-001 recibe sus tres colaboradores en ese orden y ninguno de SBX-EMP-002; el sueldo llega como texto con dos decimales."
+    },
+    {
+      "code": "SBX-COLAB-R-ISOLATION",
+      "title": "Nunca se exponen colaboradores de otra empresa",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/404",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "detail_path": "/api/v1/collaborators/{id}",
+        "foreign_or_missing": {
+          "http_status": 404,
+          "error_code": "SBX-COLAB-E-NOT-FOUND",
+          "indistinguishable": true
+        },
+        "ignored_query_params": [
+          "company_code",
+          "company_id"
+        ],
+        "criterios_aceptacion": [
+          {
+            "area": "BACKEND",
+            "criterio": "?company_code=SBX-EMP-002 no cambia el resultado del listado."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "GET por id de un colaborador de SBX-EMP-002: 404 SBX-COLAB-E-NOT-FOUND, mismo cuerpo que un id inexistente."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "GET por id de un colaborador propio: 200 con el mismo formato de item."
+          }
+        ]
+      },
+      "categoria": "seguridad",
+      "descripcion": "Ningún pedido devuelve colaboradores de otra empresa. El listado ignora cualquier parámetro que intente elegir la empresa (por ejemplo company_code o company_id) y usa siempre la empresa de la sesión. GET /api/v1/collaborators/{id} devuelve el colaborador solo si es de la empresa de la sesión; uno de otra empresa responde 404 con el mismo cuerpo que un identificador inexistente. Criterios: pedir el listado con company_code=SBX-EMP-002 sigue devolviendo solo SBX-EMP-001; pedir por identificador un colaborador de SBX-EMP-002 responde 404 igual que uno inexistente."
+    },
+    {
+      "code": "SBX-COLAB-R-SESSION-REQUIRED",
+      "title": "Sin sesión válida no se listan colaboradores",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/405",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "session_source": "sesión B2B persistida (sbx_b2b_sessions), la misma que valida GET /api/auth/session",
+        "session_validity": {
+          "credential": "cabecera Authorization: Bearer <token> emitida por POST /api/auth/login con email",
+          "lookup": "sbx_b2b_sessions.token_hash = SHA-256 hex en minúsculas del token; el token nunca se guarda",
+          "valid_when": [
+            "revoked_at IS NULL",
+            "expires_at > ahora",
+            "last_seen_at > ahora - app.auth.session-minutes (30 por defecto)",
+            "la cuenta sbx_b2b_accounts (id = account_id) tiene status ACTIVE"
+          ],
+          "company": "sbx_b2b_accounts.company_code de esa cuenta"
+        },
+        "unauthenticated": {
+          "http_status": 401,
+          "content_type": "application/problem+json",
+          "error_code": "SBX-COLAB-E-UNAUTHENTICATED",
+          "format": "STD-API-04 (RFC 9457)"
+        },
+        "criterios_aceptacion": [
+          {
+            "area": "BACKEND",
+            "criterio": "Sin Authorization: 401 problem+json con code SBX-COLAB-E-UNAUTHENTICATED y sin items."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "Token inventado: 401 con el mismo cuerpo."
+          },
+          {
+            "area": "BACKEND",
+            "criterio": "Token revocado con POST /api/auth/logout: 401."
+          }
+        ]
+      },
+      "categoria": "seguridad",
+      "descripcion": "Solo una sesión B2B válida (la que emite el login B2B existente y que acepta GET /api/auth/session) puede ver colaboradores. Sin token, con un token desconocido, vencido o revocado, el listado y el detalle responden 401 con el formato de error de STD-API (application/problem+json con status 401 y código SBX-COLAB-E-UNAUTHENTICATED) y sin datos. Criterios: sin cabecera Authorization responde 401 problem+json; con un token inventado responde 401; tras cerrar sesión el mismo token responde 401."
+    },
+    {
+      "code": "SBX-COLAB-R-UI-ROUTE",
+      "title": "Ruta protegida de la pantalla",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/406",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "route": "/sbx-colab-list",
+        "redirect_template": "/sbx-b2b-login?next=/sbx-colab-list",
+        "session_store": {
+          "storage": "sessionStorage",
+          "key": "sbx-session-token"
+        },
+        "criterios_aceptacion": [
+          {
+            "area": "FRONTEND",
+            "criterio": "Sin sesión: la URL final es /sbx-b2b-login?next=/sbx-colab-list."
+          },
+          {
+            "area": "FRONTEND",
+            "criterio": "Con un 401 del servicio: misma redirección y no se muestra la tabla."
+          }
+        ]
+      },
+      "categoria": "UX",
+      "descripcion": "La pantalla vive en la ruta /sbx-colab-list. Sin sesión redirige al login B2B existente con /sbx-b2b-login?next=/sbx-colab-list, igual que /sbx-rem-list, y no muestra datos. La sesión es la que el login B2B guarda en sessionStorage con la clave sbx-session-token. Criterios: abrir /sbx-colab-list sin sesión termina en /sbx-b2b-login?next=/sbx-colab-list; si el servicio responde 401 también redirige."
+    },
+    {
+      "code": "SBX-COLAB-R-UI-TABLE",
+      "title": "Tabla de colaboradores y estado vacío",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/407",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "title": "Colaboradores de la empresa",
+        "columns": [
+          "Nombres",
+          "Documento",
+          "Estado",
+          "Sueldo mensual"
+        ],
+        "money_format": "S/ #,##0.00",
+        "empty_text": "No hay colaboradores registrados para tu empresa.",
+        "criterios_aceptacion": [
+          {
+            "area": "FRONTEND",
+            "criterio": "Con 3 items: encabezados Nombres, Documento, Estado, Sueldo mensual y 3 filas en el orden recibido."
+          },
+          {
+            "area": "FRONTEND",
+            "criterio": "Sueldo 2500.00 PEN se ve como S/ 2,500.00."
+          },
+          {
+            "area": "FRONTEND",
+            "criterio": "Con items vacío: se ve el texto del estado vacío y no hay tabla."
+          }
+        ]
+      },
+      "categoria": "UX",
+      "descripcion": "Con sesión, la pantalla titulada Colaboradores de la empresa muestra una tabla con las columnas Nombres, Documento, Estado y Sueldo mensual, en el orden que devuelve el servicio. El sueldo se muestra con dos decimales y la moneda (por ejemplo S/ 2,500.00). Sin colaboradores muestra el texto No hay colaboradores registrados para tu empresa. y no muestra la tabla. Criterios: con datos se ven las cuatro columnas y una fila por colaborador; con lista vacía se ve el texto del estado vacío."
+    },
+    {
+      "code": "SBX-COLAB-R-UI-BULK-BUTTON",
+      "title": "Botón Carga masiva sin destino funcional",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "binding_source": "LEGACY_EXPLICIT",
+      "source_ref": "supabase://lf_ops.reglas/408",
+      "config": {
+        "origin": "SANDBOX_EXERCISE",
+        "label": "Carga masiva",
+        "visible": true,
+        "functional_target": null,
+        "out_of_scope": "carga masiva real",
+        "criterios_aceptacion": [
+          {
+            "area": "FRONTEND",
+            "criterio": "Botón con texto Carga masiva visible con sesión."
+          },
+          {
+            "area": "FRONTEND",
+            "criterio": "Activarlo no cambia la URL ni la tabla y no hace pedidos de red."
+          }
+        ]
+      },
+      "categoria": "UX",
+      "descripcion": "La pantalla muestra un botón visible con el texto Carga masiva. En este ejercicio el botón no tiene destino funcional: activarlo no navega, no abre nada y no llama al servicio. La carga masiva real está fuera de alcance. Criterios: el botón Carga masiva es visible con sesión; al activarlo la URL y la tabla no cambian y no hay pedidos de red."
+    }
+  ]
+}
