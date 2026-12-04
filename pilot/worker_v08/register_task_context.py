@@ -378,7 +378,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              pinned: Path = PINROOT, persist: bool = True,
              requirement_ids: list[str] | None = None,
              ekb_markdown: bytes | None = None,
-             ekb_manifest: bytes | None = None) -> tuple[dict, dict[str, bytes]]:
+             ekb_manifest: bytes | None = None,
+             request_memory: bytes | None = None) -> tuple[dict, dict[str, bytes]]:
     if not ID.fullmatch(task_name):
         block("TASK_ID_UNSAFE")
     if task_name.lower() in {"ex6", "ex7"}:
@@ -525,6 +526,14 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     if ekb_manifest is not None:
         check_ekb_manifest(ekb_manifest, ekb_markdown)
         names.append("ekb_manifest.json")
+    # F4.3 (CHG-0791): what earlier attempts of this same task did in this
+    # same request (variants/successors only; derived from public markers).
+    # Absent -> identical to registrations before it.
+    if request_memory is not None:
+        if (not isinstance(request_memory, bytes) or not request_memory
+                or len(request_memory) > 16_000):
+            block("REQUEST_MEMORY_CONTEXT_INVALID")
+        names.append("memoria_pedido.md")
     if lf_rules is not None:
         names.extend(["lf_rules.md", "lf_rules.receipt.json"])
     names.append("receipt.json")
@@ -593,6 +602,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
                            **({"ekb_manifest.json": digest(ekb_manifest)}
                               if ekb_manifest is not None else {}),
+                           **({"memoria_pedido.md": digest(request_memory)}
+                              if request_memory is not None else {}),
                            **({"lf_rules.md": digest(lf_rules),
                                "lf_rules.receipt.json": digest(canonical(lf_rule_receipt))}
                               if lf_rules is not None else {})},
@@ -613,6 +624,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         values.append(ekb_markdown)
     if ekb_manifest is not None:
         values.append(ekb_manifest)
+    if request_memory is not None:
+        values.append(request_memory)
     if lf_rules is not None:
         values.extend([lf_rules, canonical(lf_rule_receipt)])
     values.append(receipt_raw)

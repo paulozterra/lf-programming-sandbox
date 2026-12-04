@@ -1,0 +1,45 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0791",
+  "title": "F4.3: memoria de pedido para variantes y sucesoras, y desdoble de PEDIDO_WORKER_FALLIDO por el defect_type de S1",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Spec F4.1/F4.2 (01/12/2026) y decisiones del owner del 02/12/2026 (errores del constructor solo a la memoria de pedido; desdoblar PEDIDO_WORKER_FALLIDO; la fila histórica no se toca; solo datos del mismo pedido). Plan aprobado el 03/12/2026 con sus condiciones: códigos nuevos con aplicabilidad, el indeterminado conserva el comportamiento actual e informa DEFECT_TYPE_INDETERMINADO, HISTORICA con motivo (REGLA_CAMBIADA o BASE_TOCA_EL_LOTE), request_memory.json sin commitear y reproducible desde los marcadores del encabezado, etiqueta lf-request-blocked conservada, test de aislamiento entre pedidos."
+  },
+  "reason": "Problema 1: entre intentos de un mismo pedido el constructor no recibía qué pasó en el intento anterior. pilot/orchestrator/request_memory.py deriva mecánicamente request_memory.json (LF_REQUEST_MEMORY_V1) solo de los marcadores públicos que la ruta escribe en el issue del pedido y solo de los escritos por github-actions[bot] (LF_S2_VERDICT/LF_S2_DATA con parse_verdict, LF_S2_LOT_VERDICT con parse_lot, LF_NATIVE_VISIBLE_FEEDBACK con parse_feedback y re-render byte a byte), leídos con el lector resiliente M3; por intento: task, attempt, proposal_sha, run_id, defect_type, charged, route_phase, obligation (solo si S2 la publicó), nombres de los comandos visibles fallidos y resultado. memoria_pedido.md entra en el contexto registrado solo de variantes y sucesoras de la misma tarea (LF_REQUEST_MEMORY=1 en el paso confiable de CP3.6), con su hash en el recibo; T4 lo reproduce con los bytes del commit; sin el archivo el registro es idéntico byte a byte. Cada entrada se liga al hash del texto de la regla en reglas_negocio.json y a su base: pasa a HISTORICA (REGLA_CAMBIADA, BASE_TOCA_EL_LOTE con rutas, o BASE_NO_COMPARABLE) y entonces nunca se presenta como obligación; la ficha y la regla vigente mandan. request_memory.json se genera en RUNNER_TEMP, no en el checkout (el sellado CP3.4 exige árbol limpio); el encabezado de memoria_pedido.md lista los ids de comentario, los run_ids y el sha256 del JSON. El generador no lee pilot/holdouts/ ni claude_meta y nunca copia salida, códigos de salida, el mapa signal, casos ni tiempos; nunca bloquea el registro. Problema 2: request_failure_notify.py desdobla PEDIDO_WORKER_FALLIDO por el veredicto S2 canónico del run: DEFECTO_PROPUESTA recibe un aviso neutro (\"La propuesta no pasó la verificación\") y no va al EKB de la ruta; DEFECTO_EXAMEN y DEFECTO_INFRAESTRUCTURA van a los códigos nuevos PEDIDO_WORKER_FALLIDO_EXAMEN (role Examiner, phase EXAMEN) y PEDIDO_WORKER_FALLIDO_INFRAESTRUCTURA (area ROUTE, stack GITHUB_ACTIONS, tool ci, role Route, phase OPERACION), que nunca entran en el ekb.md de un constructor; sin veredicto, NINGUNO, INDETERMINADO o conflicto conservan el comportamiento actual (Ruta bloqueada y PEDIDO_WORKER_FALLIDO) e imprimen DEFECT_TYPE_INDETERMINADO. Modo --simulate de solo lectura. Regla 8: marcador de idempotencia, etiqueta lf-request-blocked, ciclo de vida, demás rutas y códigos, route_ekb.py record, ekb.md y T4 de recibos viejos sin cambios; la fila histórica LF-ROUTE-PEDIDO-WORKER-FALLIDO no se edita. Ensayo real de solo lectura sobre el issue #1005 y el run 46771259040, sin escrituras. Sin escrituras en Supabase; sin cambios en vendor, upstream, productores fijados, RLS, delegaciones, protecciones, exámenes, holdouts, oráculo, sandbox_train.py, la skill de auditoría, tareas programadas ni cuerpos de issues. Ningún archivo tocado está fijado por hash.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/chain-lots.yml",
+      ".github/workflows/ci.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "pilot/orchestrator/native_lot_registration.py",
+      "pilot/orchestrator/request_memory.py",
+      "pilot/orchestrator/t4_admission.py",
+      "pilot/orchestrator/test_f43_request_memory.py",
+      "pilot/request_failure_notify.py",
+      "pilot/test_f43_watchdog_split.py",
+      "pilot/worker_v08/register_task_context.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0791.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1080"
+  }
+}

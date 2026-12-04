@@ -151,12 +151,8 @@ def request_for_task(task: str) -> set[str]:
     return slugs
 
 
-def task_stage_issue(run: dict) -> int | None:
-    """Bind worker and integration run titles to committed chain-plan tasks.
-
-    The task is not a user-written PR title: it is the workflow's versioned
-    run-name expression, and the matching plan must be unique.
-    """
+def _worker_title_task(run: dict) -> str | None:
+    """The task named by a worker/integration run's versioned run-name."""
     path = str(run.get("path") or "").split("@")[0]
     title = str(run.get("display_title") or "")
     if path == ".github/workflows/native-verified-integration.yml":
@@ -172,6 +168,16 @@ def task_stage_issue(run: dict) -> int | None:
         task = m.group(1)
     elif (m := re.fullmatch(r"lf-native-auto-lf/native-proposal/([a-z][a-z0-9_-]{0,31})-[0-9a-f]{40}", title)):
         task = m.group(1)
+    return task
+
+
+def task_stage_issue(run: dict) -> int | None:
+    """Bind worker and integration run titles to committed chain-plan tasks.
+
+    The task is not a user-written PR title: it is the workflow's versioned
+    run-name expression, and the matching plan must be unique.
+    """
+    task = _worker_title_task(run)
     if task is None:
         return None
     slugs = request_for_task(task)
@@ -490,11 +496,90 @@ def emit(api: Github, run: dict, jobs: list[dict]) -> str:
     stop = notification_lifecycle(api, number)
     if stop:
         return stop
-    api.api("POST", f"/issues/{number}/comments",
-            {"body": f"{marker}\nRuta bloqueada: `{code}`.\nCorrida: {url}\n"
-                     + extra + "El pedido permanece abierto para revisión."})
-    ekb_candidate(code, run, number)
+    # F4.3 (CHG-0791): a failed Worker run is split by its S1 verdict.
+    defect, why = (s1_defect_type(comments, _worker_title_task(run), run.get("id"))
+                   if code == WORKER_CODE else (None, None))
+    body, ekb_code, info = notice(code, defect, why, marker, url, extra, run.get("id"))
+    api.api("POST", f"/issues/{number}/comments", {"body": body})
+    if info:
+        report(info)
+    if ekb_code is not None:
+        ekb_candidate(ekb_code, run, number)
     return "RUTA_NOTIFIED"
+
+
+# ---------------------------------------------------------------------------
+# F4.3 (CHG-0791): PEDIDO_WORKER_FALLIDO split by the S1 defect_type
+# ---------------------------------------------------------------------------
+WORKER_CODE = "PEDIDO_WORKER_FALLIDO"
+# Owner decision (02/12 and 03/12): the builder's own errors never go to the
+# route EKB; examiner and infrastructure defects get their own catalogue rows;
+# anything not conclusive keeps the historical behaviour (rule 8).
+WORKER_EKB_BY_DEFECT = {
+    "DEFECTO_EXAMEN": "PEDIDO_WORKER_FALLIDO_EXAMEN",
+    "DEFECTO_INFRAESTRUCTURA": "PEDIDO_WORKER_FALLIDO_INFRAESTRUCTURA",
+}
+PROPOSAL_DEFECT = "DEFECTO_PROPUESTA"
+
+
+def s1_defect_type(comments: list, task: str | None, run_id) -> tuple[str | None, str]:
+    """The S1 defect_type of one Worker run, from its canonical S2 verdict.
+
+    Only bot comments that re-render byte for byte (native_s2_signal.parse_verdict)
+    count. Returns (defect, reason); defect is None when it cannot be determined."""
+    if not isinstance(task, str) or type(run_id) is not int:
+        return None, "TASK_OR_RUN_UNKNOWN"
+    try:
+        worker = str(Path(__file__).resolve().parent / "worker_v08")
+        if worker not in sys.path:
+            sys.path.insert(0, worker)
+        from native_s2_signal import parse_verdict
+    except Exception:  # never block the notice on the reader
+        return None, "S2_READER_UNAVAILABLE"
+    found = set()
+    for comment in comments or []:
+        try:
+            value = parse_verdict(comment)
+        except Exception:
+            value = None
+        if value is not None and value["task"] == task and value["run_id"] == run_id:
+            found.add(value["defect_type"])
+    if not found:
+        return None, "S2_VERDICT_MISSING"
+    if len(found) > 1:
+        return None, "S2_VERDICT_CONFLICT"
+    defect = found.pop()
+    if defect == PROPOSAL_DEFECT or defect in WORKER_EKB_BY_DEFECT:
+        return defect, "S2_VERDICT"
+    return None, "S2_DEFECT_" + defect
+
+
+def notice(code: str, defect: str | None, why: str | None, marker: str, url: str,
+           extra: str, run_id=None) -> tuple[str, str | None, str | None]:
+    """Pure: (comment body, EKB code or None, information line or None)."""
+    classic = (f"{marker}\nRuta bloqueada: `{code}`.\nCorrida: {url}\n"
+               + extra + "El pedido permanece abierto para revisión.")
+    if code != WORKER_CODE:
+        return classic, code, None
+    if defect == PROPOSAL_DEFECT:
+        return (f"{marker}\nLa propuesta no pasó la verificación: `{code}` "
+                f"(dictamen S1 `{PROPOSAL_DEFECT}`).\nCorrida: {url}\n"
+                + extra + "El pedido permanece abierto para revisión."), None, None
+    if defect in WORKER_EKB_BY_DEFECT:
+        return classic, WORKER_EKB_BY_DEFECT[defect], None
+    return classic, code, f"DEFECT_TYPE_INDETERMINADO:{why or 'UNKNOWN'}:{run_id}"
+
+
+def report(info: str) -> None:
+    """Make an undetermined split visible in the watchdog output (never blocks)."""
+    print(info, file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(info + "\n")
+        except OSError:
+            pass
 
 
 def ekb_candidate(code: str, run: dict, number: int) -> None:
@@ -830,13 +915,63 @@ def arrival_record(source_run_id: int | None, run: dict | None, result: str) -> 
     return record
 
 
+class ReadOnlyGithub(Github):
+    """F4.3 simulation: GETs only; any write is refused before the network."""
+
+    def api(self, method: str, path: str, body=None):
+        if method != "GET":
+            raise ValueError("RUTA_SIMULACION_SOLO_LECTURA")
+        return super().api(method, path, body)
+
+
+def simulate(api, run_id: int) -> dict:
+    """Read-only: what the watchdog would post and record for one Worker run.
+
+    No label, comment or EKB candidate is written; open/already-notified
+    checks are reported, not enforced, so a past run can be replayed."""
+    run = api.api("GET", f"/actions/runs/{run_id}")
+    jobs = api.api("GET", f"/actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])
+    task = _worker_title_task(run)
+    if task is None:
+        # The split only concerns Worker/CP3.5 runs; other routes are unchanged.
+        return {"mode": "SIMULACION", "run_id": run_id, "result": "SIMULACION_SOLO_WORKER"}
+    number = task_stage_issue(run)
+    if number is None:
+        return {"mode": "SIMULACION", "run_id": run_id, "result": "RUTA_NO_ISSUE_ASSOCIATION"}
+    run = dict(run, head_branch=f"lf/request/req-{number}")
+    hit = notification(run, jobs)
+    if hit is None:
+        return {"mode": "SIMULACION", "run_id": run_id, "result": "RUTA_NO_ISSUE_ASSOCIATION"}
+    _, code, url = hit
+    comments = api.pages(f"/issues/{number}/comments")
+    conclusion = run.get("conclusion")
+    marker = f"<!-- LF_ROUTE_FAILURE_RUN:{run['id']}:{conclusion} -->"
+    defect, why = (s1_defect_type(comments, task, run.get("id"))
+                   if code == WORKER_CODE else (None, None))
+    body, ekb_code, info = notice(code, defect, why, marker, url, "", run.get("id"))
+    already = any(marker in str(c.get("body", "")) for c in comments
+                  if (c.get("user") or {}).get("login") == "github-actions[bot]")
+    return {"mode": "SIMULACION", "run_id": run_id, "issue": number, "task": task,
+            "code": code, "s1_defect_type": defect, "s1_reason": why,
+            "body": body, "ekb_candidate": ekb_code, "info": info,
+            "already_notified_in_issue": already, "writes": []}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-id", type=int)
     parser.add_argument("--sweep", action="store_true")
+    parser.add_argument("--simulate", action="store_true",
+                        help="F4.3: read-only decision for --run-id; writes nothing")
     args = parser.parse_args()
     if os.environ.get("GITHUB_REPOSITORY") != REPO:
         raise ValueError("RUTA_NOTIFIER_REPOSITORY_INVALID")
+    if args.simulate:
+        if not args.run_id:
+            raise ValueError("RUTA_SIMULACION_RUN_ID_REQUIRED")
+        print(json.dumps(simulate(ReadOnlyGithub(os.environ.get("GH_TOKEN", "")), args.run_id),
+                         ensure_ascii=False, indent=2, sort_keys=True))
+        return
     api = Github(os.environ.get("GH_TOKEN", ""))
     if args.run_id:
         run = api.api("GET", f"/actions/runs/{args.run_id}")

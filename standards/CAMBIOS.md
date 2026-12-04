@@ -371,3 +371,4 @@
 | CHG-0787 | ADDITIVE | Maven: filtro de prefijos de Maven Resolver apagado en toda la ruta y caché de ~/.m2/repository que solo se guarda desde un push a main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1074 |
 | CHG-0788 | ADDITIVE | T7: un hallazgo DEFECT abierto de una auditoría reabre su regla (B) y cobertura de reglas por regla en sombra (A) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1076 |
 | CHG-0789 | ADDITIVE | F4.6: el EKB del lote se recupera por códigos del catálogo de la ruta, con la búsqueda por texto conservada al lado |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1078 |
+| CHG-0791 | ADDITIVE | F4.3: memoria de pedido para variantes y sucesoras, y desdoble de PEDIDO_WORKER_FALLIDO por el defect_type de S1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1080 |

@@ -246,6 +246,13 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     if manifest_path.is_symlink() or not manifest_path.is_file():
                         return False
                     ekb_manifest = manifest_path.read_bytes()
+                # F4.3 (CHG-0791): the request memory is replayed the same way.
+                request_memory = None
+                if prefix + "memoria_pedido.md" in context_paths:
+                    memory_path = historical / (prefix + "memoria_pedido.md")
+                    if memory_path.is_symlink() or not memory_path.is_file():
+                        return False
+                    request_memory = memory_path.read_bytes()
                 rebuilt, _ = register(
                     {"task_spec": expected}, project=project, area=lot["area"],
                     lot_paths=list(lot["write_paths"]), task_name=newest,
@@ -253,7 +260,8 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     root=historical, pinned=historical / "pilot/lf_profiles_pinned",
                     persist=False, requirement_ids=requirements,
                     **({"ekb_markdown": ekb} if ekb is not None else {}),
-                    **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}))
+                    **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}),
+                    **({"request_memory": request_memory} if request_memory is not None else {}))
                 return rebuilt.get("task_spec") == registered
             finally:
                 subprocess.run(["git", "-C", str(root), "worktree", "remove",
