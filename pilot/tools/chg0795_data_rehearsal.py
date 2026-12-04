@@ -446,6 +446,8 @@ def rehearsal_verify_generated(candidate: Path, mode: str, base: str):
     shutil.rmtree(trusted, ignore_errors=True)
     sh("git", "clone", "-q", "--shared", "--no-checkout", str(candidate), str(trusted))
     git("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", base, cwd=trusted)
+    # The analysis names the repository from origin (evidence_refs), as T7's clone.
+    git("remote", "set-url", "origin", "https://github.com/paulozterra/lf-programming-sandbox.git", cwd=trusted)
     label = mode + " (main de confianza = base " + base[:12] + ")"
     paths = sorted(str(p.relative_to(candidate).as_posix()) for p in (candidate / RUNS / DATA_REQ).rglob("*")
                    if p.is_file() and p.name not in ("request.md", "request_meta.json"))
