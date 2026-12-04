@@ -25,6 +25,7 @@
       "pilot/orchestrator/reuse_assessment.py",
       "pilot/orchestrator/schema_index.py",
       "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_pg37_evidence.py",
       "pilot/orchestrator/test_t7_schema_index.py",
       "pilot/worker_v08/test_worker_db_env.py",
       "standards/CAMBIOS.md",
