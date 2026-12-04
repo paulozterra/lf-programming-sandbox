@@ -178,6 +178,23 @@ def differing_keys(a: Path, b: Path, rel: str):
     return sorted(k for k in set(left) | set(right) if dump(left.get(k)) != dump(right.get(k)))
 
 
+def deep_diff(a, b, path="$", out=None, limit=40):
+    """JSON paths where two documents differ (values truncated), base sha normalized."""
+    out = [] if out is None else out
+    norm = lambda v: v.replace(MAIN, "<BASE>").replace(HEAD, "<BASE>") if isinstance(v, str) else v
+    if len(out) >= limit:
+        return out
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            deep_diff(a.get(k), b.get(k), f"{path}.{k}", out, limit)
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b)):
+            deep_diff(x, y, f"{path}[{i}]", out, limit)
+    elif norm(a) != norm(b):
+        out.append([path, str(norm(a))[:160], str(norm(b))[:160]])
+    return out
+
+
 def rehearsal_v3():
     views = {}
     dests = {}
@@ -208,6 +225,10 @@ def rehearsal_v3():
         "differing keys lots.json": differing_keys(dests["MAIN"], dests["PR"], f"{RUNS}/{V3}/lots.json"),
         "differing keys chain_plan": differing_keys(dests["MAIN"], dests["PR"], f"{PLANS}/{V3}.json"),
         "differing keys analysis.json": differing_keys(dests["MAIN"], dests["PR"], f"{RUNS}/{V3}/analysis.json"),
+        "deep diff analysis.json (main, PR)": deep_diff(load(dests["MAIN"], f"{RUNS}/{V3}/analysis.json"),
+                                                        load(dests["PR"], f"{RUNS}/{V3}/analysis.json")),
+        "deep diff lots.json (main, PR)": deep_diff(load(dests["MAIN"], f"{RUNS}/{V3}/lots.json"),
+                                                    load(dests["PR"], f"{RUNS}/{V3}/lots.json")),
         "templates_identical": main["files"]["templates"] == pr["files"]["templates"],
         "reuse_identical_but_schema_key": dump(reuse_pr) == dump(main["reuse"]),
         "schema_key": schema_key, "notes_pr": pr["notes"],
@@ -283,7 +304,15 @@ def rehearsal_data():
     SUMMARY.append("\n".join(lines))
     state = {"views": views, "dests": {k: str(v) for k, v in dests.items()}}
     if "lot" in views["PR"]:
-        state["registration"] = rehearsal_registration(dests["PR"], views["PR"]["lot"])
+        # The Worker registers a lot after the T7 PR is merged: the T7 output
+        # is committed and becomes the clone's main.
+        merged = TEMP / "data-pr-merged"
+        shutil.rmtree(merged, ignore_errors=True)
+        shutil.copytree(dests["PR"], merged, symlinks=True)
+        after = commit(merged, "rehearsal: T7 output merged")
+        git("update-ref", "refs/remotes/origin/main", after, cwd=merged)
+        git("update-ref", "refs/heads/main", after, cwd=merged)
+        state["registration"] = rehearsal_registration(merged, views["PR"]["lot"])
         for label, trusted_ref in (("main de confianza (antes del merge)", MAIN),
                                    ("código del PR (main después del merge)", HEAD)):
             rehearsal_verify_generated(dests["PR"], label, trusted_ref)
