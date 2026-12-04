@@ -70,7 +70,7 @@ def _migrations_prefix():
     return found + "/"
 
 
-def check_data(root, paths):
+def check_data(root, paths, *, objects=False):
     root = Path(root)
     target = policy()["database"]["migration_directory"]
     # The planner places rollback beside migration, outside Flyway's location.
@@ -105,7 +105,28 @@ def check_data(root, paths):
         deny("T3_DATA_ROLLBACK_UNPAIRED")
     if not migrations:
         deny("T3_DATA_MIGRATIONS_MISSING")
+    if objects:
+        _check_not_recreated(root, target, [n for n in paths if n.startswith(target)])
     return True
+
+
+def _check_not_recreated(root, target, lot):
+    """CHG-0795 (EKB T3_DATA_OBJECT_RECREATED; only lots planned with the
+    schema index pass --objects): the lot's migration must not create again
+    what an earlier migration of the same directory created (any table; an
+    index, sequence, type or view the lot did not drop first). The
+    integrated schema is extended, never recreated."""
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from pilot.orchestrator import schema_index
+    for name in lot:
+        own = int(schema_index.MIGRATION.fullmatch(Path(name).name).group(1))
+        prior = [(root / rel).read_text("utf-8")
+                 for version, _, rel in schema_index.migration_files(root, target.rstrip("/"))
+                 if version < own]
+        hits = schema_index.recreated(prior, (root / name).read_text("utf-8"))
+        if hits:
+            deny("T3_DATA_OBJECT_RECREATED:" + ",".join(hits))
 
 
 def main():
@@ -115,13 +136,15 @@ def main():
     p.add_argument("--dependency-id",action="append",default=[])
     p.add_argument("--database",action="store_true")
     p.add_argument("--check-data",nargs="*")
+    # CHG-0795: the recreation gate of check_data (DATA "V2" lots only).
+    p.add_argument("--objects",action="store_true")
     args=p.parse_args()
     try:
         if args.check_infra:
             check_infra(args.root, args.dependency_id or None,
                         database=args.database)
         if args.check_data is not None:
-            check_data(args.root,args.check_data)
+            check_data(args.root,args.check_data,objects=args.objects)
     except (DependencyBlocked, OSError,ValueError) as exc:
         print("BLOCKED:"+str(exc))
         return 2

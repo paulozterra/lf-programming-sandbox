@@ -23,7 +23,8 @@ from analysis.host.request_catalog import resolve, CatalogueBlocked
 from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import atomize, plan_lots, generate_chain, intake
 from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
-    stored_finding_policy, collect_findings, finding_areas, finding_policy)
+    stored_finding_policy, collect_findings, finding_areas, finding_policy,
+    stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
 SAFE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
@@ -86,9 +87,18 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_DRIFT")
         for note in notes:
             print("T7_FINDING_POLICY:" + note, file=sys.stderr)
+    # CHG-0795: new requests get the schema index; a stored receipt without
+    # it (planned before) is replayed with its original decisions.
+    schema_present, stored_schema = stored_schema_index(root, slug)
+    schema = ({"version": SCHEMA_INDEX_VERSION, "base_commit": base_sha}
+              if not schema_present else stored_schema)
+    if schema is None:
+        print("T7_SCHEMA_INDEX:LEGACY_RECEIPT_WITHOUT_SCHEMA_INDEX", file=sys.stderr)
+    else:
+        _registry_notice(root)
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
-                             finding_policy=policy)
+                             finding_policy=policy, schema_index=schema)
     decisions = reuse["obligations"]
     if not decisions or len(decisions) != len(package.get("requirements", [])):
         raise EntryBlocked("REUTILIZACION_INDETERMINADA")
@@ -130,6 +140,26 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def _registry_notice(root: Path) -> None:
+    """CHG-0795 (informative, never blocks): integrated migrations the CP3.6
+    registry does not cover yet, to the log and the step summary."""
+    try:
+        registry = json.loads((root / "pilot/registry/implemented.json").read_text("utf-8"))
+        pending = pending_data_registry(root, registry)
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    lines = ["T7_SCHEMA_INDEX:REGISTRO_DATA_PENDIENTE:" + rel for rel in pending]
+    for line in lines:
+        print(line, file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if lines and summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write("\n".join("- `" + line + "`" for line in lines) + "\n")
+        except OSError:
+            pass
 
 
 def _shadow_rule_coverage(root: Path, slug: str) -> None:

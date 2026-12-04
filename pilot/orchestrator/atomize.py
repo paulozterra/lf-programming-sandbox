@@ -273,8 +273,13 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
             paths = _route(area, module, rules, root, data_ordinal=data_ordinal)
             if reuse:
                 chosen = [reuse[r["requirement_id"]] for r in related]
-                extends = [row for row in chosen if row["decision"] == "EXTEND"]
-                builds = [row for row in chosen if row["decision"] == "BUILD_NEW"]
+                # CHG-0795: a schema-module EXTEND writes a NEW migration (the
+                # route below); integrated migrations are never rewritten.
+                schema = [row for row in chosen if row["decision"] == "EXTEND"
+                          and row.get("evidence", {}).get("kind") == "schema_module"]
+                extends = [row for row in chosen if row["decision"] == "EXTEND"
+                           and row not in schema]
+                builds = [row for row in chosen if row["decision"] == "BUILD_NEW"] + schema
                 # A screen may add a new rule to one existing endpoint while
                 # introducing separate requirements in the same material front.
                 # Preserve both sourced existing paths and policy-derived new paths.

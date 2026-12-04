@@ -63,7 +63,60 @@ def lot_protection(area, paths):
     return protected
 
 
-def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None):
+# CHG-0795: the prefix of every DATA "V2" psql visible. The guard aborts the
+# whole transaction (-1, ON_ERROR_STOP) before anything is dropped unless the
+# session is the job's disposable database (pilot or lf_ci, role pilot) over
+# TCP. A Unix-socket session has inet_server_addr() NULL and is refused. The
+# 127.0.0.1 host itself is fixed on the client side: the argv carries no
+# connection option and worker_db_env derives PGHOST=127.0.0.1 only from the
+# validated DB_URL (the Worker's postgres service is a container, so the
+# server-side address is the container's, not 127.0.0.1).
+DATA_VISIBLE_GUARD = (
+    "DO $lf_guard$ BEGIN "
+    "IF current_database() NOT IN ('pilot','lf_ci') OR current_user <> 'pilot' "
+    "OR inet_server_addr() IS NULL THEN "
+    "RAISE EXCEPTION 'LF_DATA_VISIBLE_DATABASE_UNTRUSTED'; "
+    "END IF; END $lf_guard$")
+DATA_VISIBLE_PREFIX = ("-c", DATA_VISIBLE_GUARD,
+                       "-c", "DROP SCHEMA IF EXISTS public CASCADE",
+                       "-c", "CREATE SCHEMA public")
+DATA_VERSION = re.compile(r"V([1-9][0-9]*)__[a-z][a-z0-9_]*[.]sql\Z")
+
+
+def data_chain_paths(paths, chain):
+    """CHG-0795: (migration, rollback, prior migrations) of a DATA "V2" lot.
+    The prior migrations are the lot's data_prior_migrations: paths in the
+    configured migrations root, strictly ascending versions, all older than
+    the lot's own migration."""
+    from pilot.orchestrator import atomize
+    root=atomize._migrations_root().rstrip("/")+"/"
+    migration=[p for p in paths if p.startswith(root) and DATA_VERSION.fullmatch(p[len(root):])]
+    undo=[p for p in paths if "/rollback/U" in p]
+    if len(migration)!=1 or len(undo)!=1 or not isinstance(chain,list):
+        raise ValueError("T3_DATA_MIGRATIONS_MISSING")
+    versions=[]
+    for p in chain:
+        match=(DATA_VERSION.fullmatch(p[len(root):])
+               if isinstance(p,str) and p.startswith(root) else None)
+        if match is None:
+            raise ValueError("T3_DATA_CHAIN_INVALID")
+        versions.append(int(match.group(1)))
+    own=int(DATA_VERSION.fullmatch(migration[0][len(root):]).group(1))
+    if versions!=sorted(set(versions)) or (versions and versions[-1]>=own):
+        raise ValueError("T3_DATA_CHAIN_INVALID")
+    return migration[0],undo[0],list(chain)
+
+
+def lot_data_chain(lot):
+    """CHG-0795: the prior migrations of a lot planned with data_visible "V2"."""
+    chain=lot.get("data_prior_migrations")
+    if lot.get("data_visible")!="V2" or not isinstance(chain,list):
+        raise ValueError("T3_DATA_CHAIN_INVALID")
+    return chain
+
+
+def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
+               data_chain=None):
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -147,6 +200,24 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
                     result.append(item("infra-generated-client",
                         ["npm","--prefix",c["root"],"run",c["generated_client"]["script"]]))
         return result
+    if area=="DATA" and data_chain is not None:
+        # CHG-0795 (lots planned with data_visible "V2" only): every psql
+        # visible is self-contained. One transaction (-1): the guard, a reset
+        # of the disposable database's public schema (the Worker resets the
+        # database once per attempt, not per command), the integrated
+        # migrations fixed at planning in version order, then the lot's. The
+        # rollback visible also reverts and reapplies the lot's migration
+        # (STD-DB-08). The recreation gate runs inside check_data (--objects).
+        migration,undo,chain=data_chain_paths(paths,data_chain)
+        prefix=["psql","-X","-v","ON_ERROR_STOP=1","-1",*DATA_VISIBLE_PREFIX]
+        files=[x for p in [*chain,migration] for x in ("-f",p)]
+        rollback=[*prefix,*files,"-f",undo,"-f",migration]
+        if len(rollback)>64:
+            raise ValueError("T3_DATA_CHAIN_TOO_LONG")
+        return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
+                                                  "--objects","--check-data",*paths]),
+                item("data-migration-visible",[*prefix,*files],180),
+                item("data-rollback-visible",rollback,180)]
     if area=="DATA":
         return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
                                                   "--check-data",*paths]),
@@ -622,7 +693,13 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                              has_contract=bool(dependency_contract),
                                              skeleton_path=(skeleton_template.format(module=module)
                                                             if module and skeleton_template else None),
-                                             infra_dependencies=lot.get("infra_missing_dependencies"))),
+                                             infra_dependencies=lot.get("infra_missing_dependencies"),
+                                             # CHG-0795: only lots planned with the
+                                             # schema index; older lots regenerate
+                                             # their two original commands byte for byte.
+                                             **({"data_chain":lot_data_chain(lot)}
+                                                if lot["area"]=="DATA" and "data_visible" in lot
+                                                else {}))),
         }}
         validate_template_worker(template, lot["area"], pending_shas=True)
         output[tpath]=template
