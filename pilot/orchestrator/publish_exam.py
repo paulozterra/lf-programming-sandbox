@@ -538,7 +538,9 @@ def standards_commands(folder: Path, task: str, commands: list) -> list:
 # (worker-native.yml: T13 lf-python, EX6 java/mvn, Node/npm/psql) and what
 # pilot/orchestrator/examiner_env.sh reproduces in the examiner's session.
 WORKER_RUNTIME_MODULES = ("yaml", "jsonschema", "openapi_spec_validator", "playwright.sync_api")
-AREA_TOOLS = {"BACKEND": ("java", "mvn"), "FRONTEND": ("node", "npm")}
+# CHG-0793: DATA lots run psql (data-migration-visible); Flyway itself is
+# exercised by the CI backend job at integration, not by the DATA exam.
+AREA_TOOLS = {"BACKEND": ("java", "mvn"), "FRONTEND": ("node", "npm"), "DATA": ("psql",)}
 
 
 def environment_doctor(root: Path, request: str, task: str, python: str) -> None:
@@ -642,13 +644,35 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
     return elapsed
 
 
+def visible_env() -> dict:
+    """CHG-0793: the environment of a visible command in the preflight, as the
+    Worker gives it (worker_db_env.worker_database_environment): command_env()
+    plus the approved DB_* values and the libpq PG* variables derived from
+    them, so `psql` (DATA's data-migration-visible) reaches the disposable
+    database exactly as in the Worker (EKB DATA_VISIBLE_NO_DB_CONN). Without
+    DB_* nothing is added (offline tasks); incomplete or untrusted DB_* add
+    nothing either: the environment doctor has already blocked on them."""
+    from pilot.worker_v08 import worker_db_env
+    env = command_env()
+    try:
+        approved = worker_db_env._approved_environment()
+    except ValueError:
+        approved = None
+    if approved is not None:
+        values, pg = approved
+        env.update(values)
+        env.update(pg)
+    return env
+
+
 def _visible_command(argv: list, case: Path, timeout: int, task: str | None = None):
     """CHG-0741: one visible command with the Worker executor's semantics
     (vendor run_acceptance_command): stdin closed, stdout/stderr to a file
     (never a pipe: a background child that inherits them, like the JVM forked
     by `mvn spring-boot:start`, would hold it open until the timeout), own
     session, and the whole group killed on timeout. Same environment as
-    before (command_env). Returns the exit code, or None if it could not
+    before (command_env; CHG-0793: plus DB_*/PG* as in the Worker, see
+    visible_env). Returns the exit code, or None if it could not
     start or timed out. CHG-0761: LF_WORKER_TASK is the task being published
     (as the Worker's bridge sets it), never one inherited from the session."""
     import signal
@@ -660,7 +684,7 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
         if CLEANUP_DIAGNOSTIC is not None:
             _report({"event": "visible", "argv": list(argv), "ended": ended,
                      "seconds": round(time.monotonic() - started, 3), "tail": _tail(output)})
-    env = command_env()
+    env = visible_env()
     env.pop("LF_WORKER_TASK", None)
     if isinstance(task, str) and TASK_NAME.fullmatch(task):
         env["LF_WORKER_TASK"] = task

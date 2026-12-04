@@ -10,7 +10,13 @@ probe, time budget), on a versioned canary exam per area:
   java -jar, /api/time, disposable PostgreSQL);
 * FRONTEND: the real frontend (npm ci, the Worker's browser gate with the
   real backend + next dev + Chromium); its visible commands include
-  frontend-typed-client-diff (git, CHG-0750).
+  frontend-typed-client-diff (git, CHG-0750);
+* DATA (CHG-0793): the project's real Flyway migration and its rollback
+  (the DATA component's migrations_root and its sibling rollback folder),
+  with psql only on the disposable PostgreSQL: migration, constraints,
+  index, a query, rollback and re-apply. Its visible commands are the DATA
+  ones (infra_validate --check-data, psql -f), so the preflight needs the
+  Worker's PG* bridge (EKB DATA_VISIBLE_NO_DB_CONN).
 
 The lot's visible commands are generated now by generate_chain.acceptance(),
 so the canary follows the templates the route really produces. The
@@ -19,7 +25,7 @@ observable behavior. Nothing is encrypted, published or written to the
 repository: the request data lives in a temporary root. Not an exam of any
 request; it never touches pilot/holdouts/.
 
-    python3 pilot/orchestrator/exam_canary.py --area BACKEND|FRONTEND|ALL \
+    python3 pilot/orchestrator/exam_canary.py --area BACKEND|FRONTEND|DATA|ALL \
         [--worktree <checkout>] [--python /usr/local/bin/lf-python]
 
 Prints one JSON line per area; exit 0 only if every area ends in
@@ -51,6 +57,11 @@ CANARIES = {
                 "file": "lf/sandbox/time/TimeController.java"},
     "FRONTEND": {"request": "req-990002", "task": "req990002frontend1", "area": "FRONTEND",
                  "lot": "L-CANARY-FRONTEND", "kind": "npm", "file": "app/page.tsx"},
+    # CHG-0793: the lot is the existing migration and its rollback (main
+    # unchanged is the reference), never a new file of the repository.
+    "DATA": {"request": "req-990003", "task": "req990003data1", "area": "DATA",
+             "lot": "L-CANARY-DATA", "kind": "maven",
+             "files": ("V1__sbx_b2b_login.sql", "U1__sbx_b2b_login.sql")},
 }
 
 
@@ -136,7 +147,15 @@ def timeline_line(name: str, offset: float, event: dict) -> str:
 
 def lot_paths(canary: dict) -> list[str]:
     from pilot.config.project_config import area_component
-    source = area_component(canary["area"], canary["kind"])["source_roots"][0]
+    component = area_component(canary["area"], canary["kind"])
+    if canary["area"] == "DATA":
+        # CHG-0793: migrations_root and its sibling rollback folder, the same
+        # layout atomize plans and infra_validate.check_data accepts.
+        migration = component["migrations_root"].rstrip("/")
+        rollback = migration.rsplit("/", 1)[0] + "/rollback"
+        versioned, undo = canary["files"]
+        return [migration + "/" + versioned, rollback + "/" + undo]
+    source = component["source_roots"][0]
     return [source.rstrip("/") + "/" + canary["file"]]
 
 
@@ -215,6 +234,9 @@ SCOPE = (
     "pilot/orchestrator/examiner_env.sh", "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
     "pilot/orchestrator/exam_canary.py", "pilot/orchestrator/fixtures/exam_canary/*",
     "pilot/orchestrator/generate_chain.py", "pilot/orchestrator/contract_validate.py",
+    # CHG-0793: DATA's visible commands and the paths they resolve.
+    "pilot/orchestrator/infra_validate.py", "pilot/orchestrator/dependency_allowlist_v1.json",
+    "pilot/config/projects/*",
     "pilot/worker_v08/*", "vendor/*",
     ".github/workflows/worker-native.yml", ".github/workflows/ci.yml",
 )

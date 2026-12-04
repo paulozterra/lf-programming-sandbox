@@ -1,0 +1,10 @@
+{
+  "CANARY_DATA_CONSTRAINT": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "CANARY_DATA_INDEX": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "CANARY_DATA_MIGRATION": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "CANARY_DATA_QUERY": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "CANARY_DATA_REAPPLY": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "CANARY_DATA_ROLLBACK": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+  "CANARY_ENV_DATABASE": "env:disposable PostgreSQL of the Worker bridge",
+  "CANARY_ENV_DB_NOT_CLEAN": "env:clean database before every case (CHG-0742)"
+}
