@@ -205,29 +205,25 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
     # CP3.6 step only); it never blocks the registration.
     memory, memory_status = _lot_request_memory(root, folder, lot, task_name, output, artifacts)
     print(json.dumps({"request_memory": memory_status, "task_name": task_name}), file=sys.stderr)
-    if ekb is not None or ekb_manifest is not None or memory is not None:
-        extras = {"ekb_markdown": ekb, "ekb_manifest": ekb_manifest}
-        if memory is not None:
-            extras["request_memory"] = memory
+    # With the memory first; if it alone exceeds the context budget, once more
+    # without it (the memory is advisory and never blocks a registration).
+    attempts = ([{"request_memory": memory}] if memory is not None else []) + [{}]
+    while ekb is not None or ekb_manifest is not None or memory is not None:
+        memory_extra = attempts.pop(0)
         try:
             output, artifacts = register(
                 template, project=holdout.get("project_ref", "lf_java"),
                 area=lot["area"], lot_paths=paths, task_name=task_name,
                 budget=spec.get("max_context_bytes", 240000),
                 root=root, persist=False,
-                requirement_ids=examinable_requirements(lot), **extras)
+                requirement_ids=examinable_requirements(lot), **memory_extra, ekb_markdown=ekb,
+                ekb_manifest=ekb_manifest)
+            break
         except ContextBlocked as exc:
-            if memory is None or "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
+            if not memory_extra or "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
                 raise
             print(json.dumps({"request_memory": "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET",
                               "task_name": task_name}), file=sys.stderr)
-            output, artifacts = register(
-                template, project=holdout.get("project_ref", "lf_java"),
-                area=lot["area"], lot_paths=paths, task_name=task_name,
-                budget=spec.get("max_context_bytes", 240000),
-                root=root, persist=False,
-                requirement_ids=examinable_requirements(lot), ekb_markdown=ekb,
-                ekb_manifest=ekb_manifest)
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)
