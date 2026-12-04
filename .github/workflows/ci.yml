@@ -1333,27 +1333,6 @@ jobs:
   # GitHub does not emit workflow_run for a ci run started with GITHUB_TOKEN
   # (the ci CP3.6/T7 dispatch on their own generated PR), and scheduled sweeps
   # can be delayed for a long time. Hand off to policy C explicitly instead.
-  chg0789-ekb-rehearsal:
-    # TEMPORARY (CHG-0789 rehearsal): removed before the merge is requested.
-    # Never changes a verdict: continue-on-error, own job, nobody needs it, no
-    # artifacts, no pushes/PRs/issues. Read-only EKB secret; output is codes,
-    # source_context and counts (plus the sample titles), log and summary only.
-    name: CHG-0789 EKB rehearsal (temporary, non-blocking)
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Regenerate V2 lot EKB context read-only and compare (log and step summary only)
-        env:
-          LF_EKB_READONLY_URL: ${{ secrets.LF_EKB_READONLY_URL }}
-        run: python3 -m pilot.workflow_entrypoint pilot/tools/chg0789_ekb_rehearsal.py
-
   notify-policy-c:
     name: Hand off generated PR to policy C
     needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning]
