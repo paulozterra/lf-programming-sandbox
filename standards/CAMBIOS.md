@@ -376,3 +376,4 @@
 | CHG-0795 | ADDITIVE | DATA incremental: índice de esquema en T7 (EXTEND por módulo), gate T3_DATA_OBJECT_RECREATED en check_data y visibles DATA V2 en cadena con rollback |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1084 |
 | CHG-0797 | EDITORIAL | Ficha SBX-COLAB-LIST (colaboradores de la empresa): primer ejercicio DATA con ficha propia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1086 |
 | CHG-0798 | EDITORIAL | Registro T7: un solo tope de 20 páginas para el listado de PR cerrados, código real del listado y aviso temprano |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1087 |
+| CHG-0800 | EDITORIAL | F4.3: la prueba de privacidad de la memoria de pedido deja de ser inestable (returncode 77 como dato, sin hashes) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |

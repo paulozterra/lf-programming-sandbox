@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0800",
+  "title": "F4.3: la prueba de privacidad de la memoria de pedido deja de ser inestable (returncode 77 como dato, sin hashes)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 04/12/2026: arreglar la prueba inestable test_f43_request_memory::Privacy (CI de main run 47436716710 intento 1; CI del registro T9 de req-1091, PR #1092, run 47444930986) sin debilitar la garantía de privacidad"
+  },
+  "reason": "La prueba test_output_carries_no_hidden_output_codes_signal_cases_or_times (CHG-0791) buscaba la subcadena 77 (el returncode del comando fallido en la entrada simulada) en toda la salida; la salida incluye el SHA del commit base (40 hex) y el sha256 de request_memory.json (64 hex), que cambian en cada corrida porque la prueba crea sus commits, así que fallaba cuando uno de esos hashes contenía 77. Ahora la comprobación busca el returncode como dato: número 77 en cualquier valor o clave del JSON, y 77 con límites de dígito en los textos del JSON y en el Markdown, excluyendo solo los identificadores hexadecimales de 40 y 64 caracteres. Se conservan sin cambios el centinela de salida privada, las palabras prohibidas (returncode, exit, stdout, stderr, signal, caso, tiempo, etc.) y la comprobación sobre el documento JSON y el Markdown. Se agregan dos pruebas: un caso negativo que falla si la memoria incluyera el returncode 77 (campo numérico, texto del JSON, línea del Markdown o pegado a otra palabra) y uno que demuestra que un hash con 77 ya no es un falso positivo. Solo cambia la prueba; request_memory.py y la ruta no se tocan.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_f43_request_memory.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0800.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
