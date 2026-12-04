@@ -232,6 +232,18 @@ class Validity(Base):
         _, md = self.fx.render(self.fx.comments_11(), self.fx.c)
         self.assertIn(("- Estado: HISTORICA (BASE_TOCA_EL_LOTE: `" + LOT_FILE + "`)").encode(), md)
 
+    def test_the_targets_own_generated_context_is_not_a_lot_change(self):
+        root = self.fx.root
+        git(root, "checkout", "-q", "-b", "side", self.fx.b)
+        own = root / ".lf/worker-context/req11backend12/profile.md"
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text("generated\n")
+        git(root, "add", "-f", str(own))
+        git(root, "commit", "-qm", "D")
+        d = git(root, "rev-parse", "HEAD")
+        _, md = self.fx.render(self.fx.comments_11(), d)
+        self.assertEqual(md.count(b"- Estado: VIGENTE"), 2)
+
     def test_historical_obligation_is_never_presented_as_obligation(self):
         hidden = [verdict("req11backend1", 9100000003, SHA3, 3, phase="OCULTO",
                           obligation="REQ-SBX-ONE", comment_id=105)]

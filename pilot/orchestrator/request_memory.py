@@ -346,7 +346,10 @@ def render(document: dict, *, target_task: str, original: str, target_rules_raw:
     if not entries:
         return None
     target_rules = rule_hashes(target_rules_raw)
-    patterns = meaningful_patterns(target_spec)
+    # The target's own generated context (written by this very registration)
+    # is route output, not a change to the lot.
+    own = f".lf/worker-context/{target_task}/"
+    patterns = [p for p in meaningful_patterns(target_spec) if not p.startswith(own)]
     ids = sorted({i for e in entries for i in e["source_comment_ids"]})
     runs = sorted(e["run_id"] for e in entries if e["run_id"] is not None)
     lines = ["<!-- Memoria de pedido inyectada por la ruta (pilot/orchestrator/request_memory.py). "
