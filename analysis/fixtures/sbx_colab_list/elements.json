@@ -1,0 +1,13 @@
+{
+  "imitates": "lf_ops.pantalla_elementos",
+  "elements": [
+    {
+      "code": "SBX-COLAB-EL-TABLE",
+      "status": "VIGENTE"
+    },
+    {
+      "code": "SBX-COLAB-EL-BULK-BUTTON",
+      "status": "VIGENTE"
+    }
+  ]
+}

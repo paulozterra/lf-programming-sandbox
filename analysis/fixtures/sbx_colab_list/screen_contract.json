@@ -1,0 +1,117 @@
+{
+  "imitates": "lf_ops.fn_screen_contract_v1",
+  "schema_version": "SBX_SCREEN_CONTRACT_FIXTURE_V1",
+  "target_ref": "SBX-COLAB-LIST",
+  "screen_status": "VIGENTE",
+  "contract_version": "SBX-v1",
+  "contract": {
+    "fields": [],
+    "errors": [
+      {
+        "error_code": "SBX-COLAB-E-UNAUTHENTICATED",
+        "status": "VIGENTE",
+        "generic": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/405"
+        ]
+      },
+      {
+        "error_code": "SBX-COLAB-E-NOT-FOUND",
+        "status": "VIGENTE",
+        "generic": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/404"
+        ]
+      }
+    ],
+    "visual": {
+      "variants": [
+        {
+          "code": "SBX-COLAB-V-DESKTOP",
+          "status": "VIGENTE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/406",
+            "supabase://lf_ops.reglas/407",
+            "supabase://lf_ops.reglas/408"
+          ]
+        }
+      ]
+    },
+    "context": {
+      "module_code": "SBX-M-COLLABORATORS"
+    },
+    "metadata": {
+      "screen_code": "SBX-COLAB-LIST"
+    },
+    "profiles": [],
+    "analytics": [],
+    "evidence": [],
+    "rules": [
+      {
+        "code": "SBX-COLAB-R-DATA-COMPANIES",
+        "title": "Empresas en el almacén persistente",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/401",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/81"
+      },
+      {
+        "code": "SBX-COLAB-R-DATA-COLLABORATORS",
+        "title": "Colaboradores por empresa",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/402",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/82"
+      },
+      {
+        "code": "SBX-COLAB-R-LIST-OWN-COMPANY",
+        "title": "Listado solo de la empresa del usuario en sesión",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/403",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/83"
+      },
+      {
+        "code": "SBX-COLAB-R-ISOLATION",
+        "title": "Nunca se exponen colaboradores de otra empresa",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/404",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/84"
+      },
+      {
+        "code": "SBX-COLAB-R-SESSION-REQUIRED",
+        "title": "Sin sesión válida no se listan colaboradores",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/405",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/85"
+      },
+      {
+        "code": "SBX-COLAB-R-UI-ROUTE",
+        "title": "Ruta protegida de la pantalla",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/406",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/86"
+      },
+      {
+        "code": "SBX-COLAB-R-UI-TABLE",
+        "title": "Tabla de colaboradores y estado vacío",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/407",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/87"
+      },
+      {
+        "code": "SBX-COLAB-R-UI-BULK-BUTTON",
+        "title": "Botón Carga masiva sin destino funcional",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/408",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/88"
+      }
+    ],
+    "policies": []
+  }
+}

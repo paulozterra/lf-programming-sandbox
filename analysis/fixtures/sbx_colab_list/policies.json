@@ -1,0 +1,6 @@
+{
+  "imitates": "lf_ops.pantallas_politicas + lf_ops.politicas_*",
+  "schema_version": "LF_SCREEN_POLICIES_READBACK_V1",
+  "policy_links": [],
+  "policy_objects": []
+}
