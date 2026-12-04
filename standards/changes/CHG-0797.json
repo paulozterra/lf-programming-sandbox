@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0797",
   "title": "Ficha SBX-COLAB-LIST (colaboradores de la empresa): primer ejercicio DATA con ficha propia",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner del 04/12/2026: ejercicio corto con una ficha propia antes de la presentación de Saly, para ejercer por primera vez un lote DATA programado por GPT con la preparación de CHG-0793 y CHG-0795; fase 1 (plan y borrador) aprobada el 04/12/2026 con condiciones"
