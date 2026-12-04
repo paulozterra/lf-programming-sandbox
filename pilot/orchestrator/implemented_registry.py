@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import urllib.request
 
 from pilot.worker_v08.github_network_retry import transport_read
@@ -32,6 +33,11 @@ REPO = "paulozterra/lf-programming-sandbox"
 
 class RegistryBlocked(ValueError):
     pass
+
+
+class RegistryListBlocked(RegistryBlocked):
+    """CHG-0798: the closed-PR listing failed. Carries the listing's real code,
+    so it is never relabelled REGISTRY_PR_UNAVAILABLE (a single-PR read)."""
 
 
 def command(root: Path, *argv: str) -> str:
@@ -222,6 +228,42 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
 
 
 CLOSED_PULLS = "pulls?state=closed&base=main"
+# CHG-0798: the one page bound of the closed-PR listing, shared by the CP3.6
+# registry sync (chain_lots), policy C (auto_integrate) and the CI reader below.
+# Other GitHub collections keep their own bounds. A full last page still fails
+# closed; the sweep warns while CLOSED_PULLS_WARN_MARGIN pages remain.
+CLOSED_PULLS_MAX_PAGES = 20
+CLOSED_PULLS_WARN_MARGIN = 3
+_SAFE_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,80}(?::[A-Za-z0-9_./?&=-]{1,120}){0,4}")
+
+
+def _list_failure_code(exc: Exception) -> str:
+    """The listing's own machine code, never a response body or a token."""
+    raw = str(exc)
+    return raw if _SAFE_CODE.fullmatch(raw) else type(exc).__name__
+
+
+def closed_pulls_pages(rows: list) -> int:
+    """Pages the listing read: every page but the last one holds 100 rows."""
+    return len(rows) // 100 + 1
+
+
+def warn_closed_pulls_near_limit(pages: int) -> str | None:
+    """Non-blocking early notice in the log and the step summary."""
+    if pages < CLOSED_PULLS_MAX_PAGES - CLOSED_PULLS_WARN_MARGIN:
+        return None
+    line = f"REGISTRY_PR_LIST_NEAR_LIMIT:{pages}/{CLOSED_PULLS_MAX_PAGES}"
+    print(line, file=sys.stderr, flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(f"- `{line}`: el listado de PR cerrados está a "
+                             f"{CLOSED_PULLS_MAX_PAGES - pages} páginas o menos "
+                             "del tope (no bloquea).\n")
+        except OSError:
+            pass
+    return line
 
 
 def batched_pr_reader(list_closed, read_one):
@@ -236,9 +278,14 @@ def batched_pr_reader(list_closed, read_one):
     def reader(number):
         nonlocal cache
         if cache is None:
-            rows = list_closed()
+            try:
+                rows = list_closed()
+            except (ValueError, KeyError) as exc:
+                raise RegistryListBlocked(
+                    "REGISTRY_PR_LIST_BLOCKED:" + _list_failure_code(exc)) from exc
             if not isinstance(rows, list):
-                raise RegistryBlocked("REGISTRY_PR_LIST_INVALID")
+                raise RegistryListBlocked("REGISTRY_PR_LIST_BLOCKED:REGISTRY_PR_LIST_INVALID")
+            warn_closed_pulls_near_limit(closed_pulls_pages(rows))
             cache = {}
             for row in rows:
                 if isinstance(row, dict) and type(row.get("number")) is int:
@@ -265,6 +312,8 @@ def reconstruct(root: Path, current_sha: str, pr_reader) -> dict:
         # No manually inferred PR/head authority.
         try:
             pr = pr_reader(int(match.group(1)))
+        except RegistryListBlocked:
+            raise
         except (ValueError, KeyError):
             raise RegistryBlocked("REGISTRY_PR_UNAVAILABLE")
         if not BRANCH.fullmatch(pr.get("head", {}).get("ref", "")):
@@ -327,7 +376,7 @@ def main() -> int:
         if not token:
             raise RegistryBlocked("REGISTRY_GITHUB_TOKEN_MISSING")
         rows = []
-        for page in range(1, 21):
+        for page in range(1, CLOSED_PULLS_MAX_PAGES + 1):
             request = urllib.request.Request(
                 f"https://api.github.com/repos/{REPO}/{CLOSED_PULLS}&per_page=100&page={page}",
                 headers={"Authorization": f"Bearer {token}",

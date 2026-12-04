@@ -598,3 +598,57 @@ class ExamRetireTests(unittest.TestCase):
                          "status": "modified"}]
         with self.assertRaisesRegex(ai.PolicyBlocked, "EXAM_RETIRE_NOT_DELETION_ONLY"):
             ai.verify_exam_retire(Api(), 1, self.pr(), self.PATHS)
+
+
+class ClosedPullsBoundTests(unittest.TestCase):
+    """CHG-0798: the closed-PR listing uses the shared 20-page bound and still
+    fails closed on a full last page, with its real code (never hidden)."""
+
+    def api(self, last_page_rows):
+        api = ai.GitHub("token")
+        calls = []
+        def request(method, path, data=None, *, raw=False):
+            calls.append(path)
+            page = int(path.rsplit("page=", 1)[1])
+            size = 100 if page < ai_bound() else last_page_rows
+            return [{"number": page * 1000 + i, "merged_at": None} for i in range(size)]
+        api.request = request
+        return api, calls
+
+    def test_policy_c_uses_the_shared_bound_and_other_lists_keep_theirs(self):
+        from pilot.orchestrator import implemented_registry as reg
+        self.assertEqual(reg.CLOSED_PULLS_MAX_PAGES, 20)
+        self.assertEqual(ai.MAX_PAGES, 10)
+        import inspect
+        source = inspect.getsource(ai.verify_generated_content)
+        self.assertIn("max_pages=CLOSED_PULLS_MAX_PAGES", source)
+
+    def test_closed_pulls_partial_last_page_is_complete(self):
+        from pilot.orchestrator.implemented_registry import CLOSED_PULLS
+        api, calls = self.api(4)
+        rows = api.pages("/" + CLOSED_PULLS, None, max_pages=ai_bound())
+        self.assertEqual(len(rows), (ai_bound() - 1) * 100 + 4)
+        self.assertEqual(len(calls), ai_bound())
+
+    def test_closed_pulls_full_bound_still_blocks(self):
+        from types import SimpleNamespace
+        from pilot.orchestrator import implemented_registry as reg
+        api, calls = self.api(100)
+        item = T7GeneratedPolicyTests().generated(
+            "lf/implemented-registry", ["pilot/registry/implemented.json"])
+        def reconstruct(root, main, reader):
+            return reader(1)   # the first read triggers the one listing
+        with patch.object(ai.subprocess, "run",
+                          return_value=SimpleNamespace(stdout=HEAD, returncode=0)), \
+             patch.object(reg, "reconstruct", side_effect=reconstruct):
+            with self.assertRaisesRegex(
+                    ai.PolicyBlocked,
+                    r"\AREGISTRY_PR_LIST_BLOCKED:API_PAGINATION_LIMIT\Z"):
+                ai.verify_generated_content(
+                    api, item, ["pilot/registry/implemented.json"], "implemented-registry")
+        self.assertEqual(len(calls), ai_bound())
+
+
+def ai_bound():
+    from pilot.orchestrator.implemented_registry import CLOSED_PULLS_MAX_PAGES
+    return CLOSED_PULLS_MAX_PAGES

@@ -169,8 +169,12 @@ def api_list(path: str, *, max_pages: int = 10) -> list[dict]:
     Never coerce list replies into object replies. Fail closed when the last
     page is full, the response changes type, or pagination is incomplete.
     Each request uses a bounded explicit page, not an untrusted Link URL.
+    Only the closed-PR listing may use its shared CHG-0798 bound; every other
+    collection keeps the 10-page bound.
     """
-    if (not isinstance(path, str) or not path or not 1 <= max_pages <= 10
+    from implemented_registry import CLOSED_PULLS, CLOSED_PULLS_MAX_PAGES
+    bound = CLOSED_PULLS_MAX_PAGES if path == CLOSED_PULLS else 10
+    if (not isinstance(path, str) or not path or not 1 <= max_pages <= bound
             or "page=" in path or "per_page=" in path):
         deny("GITHUB_LIST_PAGINATION_INVALID")
     result: list[dict] = []
@@ -2054,9 +2058,10 @@ def sync_implemented_registry(head: str) -> dict:
     No labels or direct main writes. Historical seed uses the same derivation.
     """
     from implemented_registry import reconstruct, save
-    from implemented_registry import CLOSED_PULLS, batched_pr_reader
+    from implemented_registry import CLOSED_PULLS, CLOSED_PULLS_MAX_PAGES, batched_pr_reader
     result = reconstruct(ROOT, head, batched_pr_reader(
-        lambda: api_list(CLOSED_PULLS, max_pages=10), lambda number: api(f"pulls/{number}")))
+        lambda: api_list(CLOSED_PULLS, max_pages=CLOSED_PULLS_MAX_PAGES),
+        lambda number: api(f"pulls/{number}")))
     current = ROOT / "pilot/registry/implemented.json"
     old = json.loads(current.read_text("utf-8")) if current.exists() else None
     if old is not None and old.get("entries") == result["entries"]:

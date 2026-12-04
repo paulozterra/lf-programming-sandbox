@@ -80,6 +80,53 @@ def test_collection_pagination_fails_closed_on_repeated_or_unbounded_pages():
         chain_lots.api_list("pulls/227/files?per_page=100")
 
 
+def test_closed_pull_listing_uses_shared_bound_and_still_fails_closed_when_full():
+    """CHG-0798: only the closed-PR listing may read up to 20 pages; a full
+    20th page still fails closed; every other collection keeps 10."""
+    from implemented_registry import CLOSED_PULLS, CLOSED_PULLS_MAX_PAGES
+    assert CLOSED_PULLS_MAX_PAGES == 20
+    calls = []
+
+    def run(last_page_rows):
+        def fake(*args):
+            n = int(args[-1].rsplit("page=", 1)[1])
+            calls.append(n)
+            size = 100 if n < CLOSED_PULLS_MAX_PAGES else last_page_rows
+            return json.dumps([{"number": n * 1000 + i} for i in range(size)])
+        return fake
+    with patch.object(chain_lots, "run", side_effect=run(4)):
+        rows = chain_lots.api_list(CLOSED_PULLS, max_pages=CLOSED_PULLS_MAX_PAGES)
+    assert len(rows) == (CLOSED_PULLS_MAX_PAGES - 1) * 100 + 4
+    assert calls == list(range(1, CLOSED_PULLS_MAX_PAGES + 1))
+    calls.clear()
+    with patch.object(chain_lots, "run", side_effect=run(100)):
+        with pytest.raises(chain_lots.ChainBlocked, match="GITHUB_LIST_PAGINATION_LIMIT"):
+            chain_lots.api_list(CLOSED_PULLS, max_pages=CLOSED_PULLS_MAX_PAGES)
+    assert len(calls) == CLOSED_PULLS_MAX_PAGES
+    with pytest.raises(chain_lots.ChainBlocked, match="GITHUB_LIST_PAGINATION_INVALID"):
+        chain_lots.api_list(CLOSED_PULLS, max_pages=CLOSED_PULLS_MAX_PAGES + 1)
+    with pytest.raises(chain_lots.ChainBlocked, match="GITHUB_LIST_PAGINATION_INVALID"):
+        chain_lots.api_list("pulls/227/files", max_pages=11)
+
+
+def test_registry_sync_reports_the_real_listing_code():
+    """CHG-0798: a full closed-PR listing is no longer hidden under
+    REGISTRY_PR_UNAVAILABLE; CP3.6 prints the listing's own code."""
+    import implemented_registry as registry
+
+    def full(*args):
+        n = int(args[-1].rsplit("page=", 1)[1])
+        return json.dumps([{"number": n * 1000 + i} for i in range(100)])
+    history = SHA + "\tMerge PR #7 via sandbox-train"
+    with patch.object(chain_lots, "run", side_effect=full), \
+         patch.object(registry, "command", return_value=history):
+        with pytest.raises(registry.RegistryListBlocked) as caught:
+            chain_lots.sync_implemented_registry(SHA)
+    code = chain_lots.safe_failure_code(caught.value)
+    assert code == "REGISTRY_PR_LIST_BLOCKED:CP36_GITHUB_LIST_PAGINATION_LIMIT"
+    assert "REGISTRY_PR_UNAVAILABLE" not in code
+
+
 def test_real_227_bot_metadata_and_files_list_triggers_retirement_without_worker():
     identity = {"number": 227, "headRefName": BRANCH, "headRefOid": SHA,
                 "author": {"login": "github-actions[bot]"}}

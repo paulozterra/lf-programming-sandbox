@@ -520,7 +520,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
         "2149ae63b2a283cd300f13506d8ca427145173d1c08e95e4072c3be324b113e1",
     # CHG-0788 (owner-approved 2026-12-03): verify_generated_content recomputes a
     # T7 receipt's open-finding policy on trusted main (+22/-1, nothing else).
-    "pilot/auto_integrate.py": "81fa8daa8ea6e3ba88b6e0f6136c7720aa010c74d908503e47162fad34b815ac",
+    # CHG-0798 (owner-approved 2026-12-04): the closed-PR listing uses the shared
+    # CLOSED_PULLS_MAX_PAGES bound and blocks with its real code; a full last page
+    # still blocks (test_auto_integrate: test_closed_pulls_full_bound_still_blocks).
+    "pilot/auto_integrate.py": "7e0c90d11cd54e18a891ab71c5fd04d03940284a16af1eac0842b0fa10cd1992",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":
