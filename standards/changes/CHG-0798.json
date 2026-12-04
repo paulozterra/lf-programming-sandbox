@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0798",
+  "title": "Registro T7: un solo tope de 20 páginas para el listado de PR cerrados, código real del listado y aviso temprano",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Diagnóstico del 04/12/2026 (CP3.6 falla con REGISTRY_PR_UNAVAILABLE desde las 07:18Z, tras el merge de #1082, PR cerrado número 1000) y aprobación del owner del 04/12/2026 del arreglo mínimo con siete condiciones"
+  },
+  "reason": "El barrido y el evento de fin del CI de main de CP3.6 reconstruyen el registro T7 con una sola lista de PR cerrados (CHG-0252) topada en 10 páginas de 100. Con 1004 PR cerrados la página 10 llega llena, api_list falla cerrado con CP36_GITHUB_LIST_PAGINATION_LIMIT y reconstruct lo convertía en REGISTRY_PR_UNAVAILABLE; desde entonces ninguna corrida de CP3.6 con CI verde pasa de la fase REGISTRY, así que no se registran lotes ni se preparan sucesores. La Política C tenía el mismo tope (API_PAGINATION_LIMIT) para los borradores del registro. Cambio: (1) una sola constante CLOSED_PULLS_MAX_PAGES = 20 en implemented_registry.py, usada por chain_lots.sync_implemented_registry, por la Política C (auto_integrate.py, borradores lf/implemented-registry) y por el lector del CI (antes range(1, 21)); las demás listas conservan su tope (api_list 10, GitHub.pages MAX_PAGES 10); (2) aviso no bloqueante REGISTRY_PR_LIST_NEAR_LIMIT:<páginas>/20 en el log y en el resumen del paso cuando el listado lee 17 páginas o más (a 3 del tope); (3) un fallo del listado se propaga como REGISTRY_PR_LIST_BLOCKED:<código real> (CP36_GITHUB_LIST_PAGINATION_LIMIT en CP3.6, API_PAGINATION_LIMIT en la Política C) en vez de REGISTRY_PR_UNAVAILABLE, que queda solo para la lectura suelta de un PR; (4) hash fijado de auto_integrate.py actualizado en test_s2_r1.py con autorización del owner. Se conserva (regla 8): falla cerrado con la última página llena (pruebas negativas en CP3.6, Política C y lector común), una sola lista por reconstrucción, lectura suelta de un PR faltante o no integrado, autoridad solo desde los merges del Train por primer padre, mismo código de salida y misma clase de excepción. Límite conocido: a unos 23 PR cerrados por día el tope de 20 páginas dura unas 6 semanas; el aviso temprano avisa antes. Ensayo previo con un workflow temporal solo pull_request y token de solo lectura, retirado antes del merge.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/auto_integrate.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/implemented_registry.py",
+      "pilot/orchestrator/test_api_budget.py",
+      "pilot/orchestrator/test_t25_1_github_lists_isolation.py",
+      "pilot/test_auto_integrate.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0798.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1087"
+  }
+}

@@ -289,9 +289,9 @@ class GitHub:
         except (urllib.error.HTTPError, urllib.error.URLError, ValueError, TimeoutError):
             block("API_REQUEST_FAILED:" + method + ":" + path)
 
-    def pages(self, path, field):
+    def pages(self, path, field, max_pages=MAX_PAGES):
         values = []
-        for page in range(1, MAX_PAGES + 1):
+        for page in range(1, max_pages + 1):
             delim = "&" if "?" in path else "?"
             answer = self.request("GET", path + delim + "per_page=100&page=" + str(page))
             items = answer.get(field) if field else answer
@@ -437,10 +437,16 @@ def verify_generated_content(api, pr, paths, kind):
     try:
         if kind == "implemented-registry":
             from pilot.orchestrator.implemented_registry import (
-                CLOSED_PULLS, batched_pr_reader, reconstruct)
-            ledger = reconstruct(root, main, batched_pr_reader(
-                lambda: api.pages("/" + CLOSED_PULLS, None),
-                lambda n: api.request("GET", f"/pulls/{n}")))
+                CLOSED_PULLS, CLOSED_PULLS_MAX_PAGES, RegistryListBlocked,
+                batched_pr_reader, reconstruct)
+            try:
+                ledger = reconstruct(root, main, batched_pr_reader(
+                    lambda: api.pages("/" + CLOSED_PULLS, None,
+                                      max_pages=CLOSED_PULLS_MAX_PAGES),
+                    lambda n: api.request("GET", f"/pulls/{n}")))
+            except RegistryListBlocked as exc:
+                # CHG-0798: still blocked, with the listing's real code.
+                block(str(exc))
             raw = _content(api, "pilot/registry/implemented.json", head)
             try:
                 proposed = json.loads(raw)
