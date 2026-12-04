@@ -837,7 +837,13 @@ def _historical_source_view(root,sha,dest):
                 for r in project_config.area_component(area,kind)["source_roots"])
     registry="pilot/registry/implemented.json"
     config_paths=("pilot/config/active_project.json","pilot/config/projects/sandbox.json")
-    paths=set(git(root,"ls-tree","-r","--name-only",sha,"--","analysis/fixtures",*roots,registry,*config_paths).splitlines())
+    # CHG-0795: the schema index of a sealed receipt reads the DATA migrations
+    # and their rollbacks at the source commit (public SQL, like the source
+    # roots). The code index never reads .sql, so a legacy replay is unchanged.
+    migrations=project_config.area_component("DATA","maven").get("migrations_root") or ""
+    data_roots=(migrations,migrations.rsplit("/",1)[0]+"/rollback") if migrations else ()
+    paths=set(git(root,"ls-tree","-r","--name-only",sha,"--","analysis/fixtures",*roots,*data_roots,
+                  registry,*config_paths).splitlines())
     # Index reads only public implementation roots. Registry references to
     # analysis packages are explicit; never read their templates or exams.
     ledger=decode(tree_blob(root,sha,registry))

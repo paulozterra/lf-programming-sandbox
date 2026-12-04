@@ -358,3 +358,33 @@ def test_catalogue_entries_are_route_only():
         assert r._valid_tags(catalog[code]["aplicabilidad"])
         assert catalog[code]["aplicabilidad"]["role"] == ["Route"]
         assert r.route_code(code) not in r.select_codes(catalog, r.lot_profile("DATA", []))
+
+
+def test_pg06_source_view_materializes_the_data_migrations(tmp_path, monkeypatch):
+    """CHG-0795: PG-06 replays a sealed receipt with schema_index over its
+    historical source view, which must hold the migrations and rollbacks even
+    when the CP3.6 registry does not list them yet (the lagging-registry case)."""
+    import subprocess
+    from pilot.orchestrator import pg06_baseline
+    root = Path(__file__).resolve().parents[2]
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
+                         check=True).stdout.strip()
+    real_run = pg06_baseline.subprocess.run
+
+    def run(argv, *args, **kwargs):
+        # Only the view's own git metadata (git init, alternates refs) is
+        # skipped: this test checks the materialized files.
+        if str(tmp_path) in [str(a) for a in argv]:
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(pg06_baseline.subprocess, "run", run)
+    pg06_baseline._historical_source_view(root, sha, tmp_path)
+    monkeypatch.setattr(pg06_baseline.subprocess, "run", real_run)
+    migration = "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+    rollback = "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+    for rel in (migration, rollback):
+        assert (tmp_path / rel).read_bytes() == subprocess.run(
+            ["git", "show", f"{sha}:{rel}"], cwd=root, capture_output=True, check=True).stdout
+    assert [m[2] for m in schema_index.migration_files(tmp_path, str(Path(migration).parent.as_posix()))] \
+        == [migration]

@@ -225,6 +225,11 @@ def rehearsal_v3():
         "differing keys lots.json": differing_keys(dests["MAIN"], dests["PR"], f"{RUNS}/{V3}/lots.json"),
         "differing keys chain_plan": differing_keys(dests["MAIN"], dests["PR"], f"{PLANS}/{V3}.json"),
         "differing keys analysis.json": differing_keys(dests["MAIN"], dests["PR"], f"{RUNS}/{V3}/analysis.json"),
+        "non-hash differences (analysis, lots, chain_plan)": [
+            [d for d in deep_diff(load(dests["MAIN"], rel), load(dests["PR"], rel), limit=100000)
+             if not any(t in d[0].lower() for t in ("sha256", "_ref", "fingerprint", "evidence_refs",
+                                                     "source_refs"))]
+            for rel in (f"{RUNS}/{V3}/analysis.json", f"{RUNS}/{V3}/lots.json", f"{PLANS}/{V3}.json")],
         "deep diff analysis.json (main, PR)": deep_diff(load(dests["MAIN"], f"{RUNS}/{V3}/analysis.json"),
                                                         load(dests["PR"], f"{RUNS}/{V3}/analysis.json")),
         "deep diff lots.json (main, PR)": deep_diff(load(dests["MAIN"], f"{RUNS}/{V3}/lots.json"),
@@ -280,8 +285,12 @@ def rehearsal_data():
     views, dests, bases = {}, {}, {}
     for mode, ref in (("MAIN", MAIN), ("PR", HEAD)):
         dest = clone("data-" + mode.lower(), ref)
-        base = strip_v1_registry(dest)
+        strip_v1_registry(dest)
+        # As in production, the request is on main before T7 plans on it.
         new_request(dest, DATA_REQ)
+        base = commit(dest, "rehearsal: request on main")
+        git("update-ref", "refs/remotes/origin/main", base, cwd=dest)
+        git("update-ref", "refs/heads/main", base, cwd=dest)
         run = t7(dest, DATA_REQ, base)
         views[mode] = {"outcome": run["outcome"], "notes": run["notes"], **data_lot_view(dest, DATA_REQ)}
         dests[mode], bases[mode] = dest, base
@@ -313,10 +322,11 @@ def rehearsal_data():
         git("update-ref", "refs/remotes/origin/main", after, cwd=merged)
         git("update-ref", "refs/heads/main", after, cwd=merged)
         state["registration"] = rehearsal_registration(merged, views["PR"]["lot"])
-        for label, trusted_ref in (("main de confianza (antes del merge)", MAIN),
-                                   ("código del PR (main después del merge)", HEAD)):
-            rehearsal_verify_generated(dests["PR"], label, trusted_ref)
-        rehearsal_pg06(dests["PR"], bases["PR"])
+    # A1 and A3 on the PR's output, and on main's output as the control.
+    for mode in ("PR", "MAIN"):
+        if "lot" in views[mode]:
+            rehearsal_verify_generated(dests[mode], mode, bases[mode])
+            rehearsal_pg06(dests[mode], bases[mode], mode)
     rehearsal_new_module(dests["PR"])
     STATE.write_text(json.dumps(state, sort_keys=True), "utf-8")
 
@@ -383,14 +393,17 @@ except auto_integrate.PolicyBlocked as exc:
 '''
 
 
-def rehearsal_verify_generated(candidate: Path, label: str, trusted_ref: str):
-    """A1: read-only check of the T7 output with the pinned auto_integrate."""
-    trusted = clone("trusted-" + trusted_ref[:12], trusted_ref)
-    for name in ("request.md", "request_meta.json"):
-        target = trusted / RUNS / DATA_REQ / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(candidate / RUNS / DATA_REQ / name, target)
-    commit(trusted, "rehearsal: the request on trusted main")
+def rehearsal_verify_generated(candidate: Path, mode: str, base: str):
+    """A1: read-only check of the T7 output with the pinned auto_integrate,
+    run from the trusted main the output was generated on (T7 binds an
+    analysis to that exact main: the branch is lf/t7/<main[:12]>-...). For the
+    PR that main holds this PR's code, as after its merge; auto_integrate.py
+    there is byte-identical to main's (sha256 below)."""
+    trusted = TEMP / ("trusted-" + mode.lower())
+    shutil.rmtree(trusted, ignore_errors=True)
+    sh("git", "clone", "-q", "--shared", "--no-checkout", str(candidate), str(trusted))
+    git("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", base, cwd=trusted)
+    label = mode + " (main de confianza = base " + base[:12] + ")"
     paths = sorted(str(p.relative_to(candidate).as_posix()) for p in (candidate / RUNS / DATA_REQ).rglob("*")
                    if p.is_file() and p.name not in ("request.md", "request_meta.json"))
     done = sh(sys.executable, "-c", VERIFY, str(trusted), str(candidate), DATA_REQ, json.dumps(paths),
@@ -398,6 +411,7 @@ def rehearsal_verify_generated(candidate: Path, label: str, trusted_ref: str):
     result = (json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 and done.stdout.strip()
               else {"status": "ERROR", "stderr": done.stderr[-1500:]})
     result["auto_integrate_sha256"] = sha(trusted / "pilot/auto_integrate.py")
+    result["auto_integrate_equals_main"] = result["auto_integrate_sha256"] == sha(ROOT / "pilot/auto_integrate.py")         and sh("git", "diff", "--quiet", MAIN, HEAD, "--", "pilot/auto_integrate.py", check=False).returncode == 0
     result["paths"] = len(paths)
     log("VERIFY_GENERATED " + label, result)
     section("A1. verify_generated_content sobre la salida DATA V2, con " + label, result)
@@ -431,9 +445,9 @@ print(json.dumps(out))
 '''
 
 
-def rehearsal_pg06(dest: Path, base: str):
+def rehearsal_pg06(dest: Path, base: str, mode: str):
     """A3 and the PG-06 lot validators on the new receipt with schema_index."""
-    work = TEMP / "pg06-pr"
+    work = TEMP / ("pg06-" + mode.lower())
     shutil.rmtree(work, ignore_errors=True)
     shutil.copytree(dest, work, symlinks=True)
     seal = commit(work, "rehearsal: sealed T7 output with schema_index")
@@ -442,8 +456,8 @@ def rehearsal_pg06(dest: Path, base: str):
     result = (json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip()
               else {"status": "ERROR", "stderr": done.stderr[-1500:]})
     result["schema_index"] = (load(work, f"{RUNS}/{DATA_REQ}/reuse_assessment.json") or {}).get("schema_index")
-    log("PG06", result)
-    section("A3. PG-06: replay del recibo nuevo con schema_index y validadores de lots.json", result)
+    log("PG06 " + mode, result)
+    section("A3. PG-06 (" + mode + "): replay del recibo y validadores de lots.json", result)
 
 
 NEW_MODULE = r'''
