@@ -373,4 +373,4 @@
 | CHG-0789 | ADDITIVE | F4.6: el EKB del lote se recupera por códigos del catálogo de la ruta, con la búsqueda por texto conservada al lado |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1078 |
 | CHG-0791 | ADDITIVE | F4.3: memoria de pedido para variantes y sucesoras, y desdoble de PEDIDO_WORKER_FALLIDO por el defect_type de S1 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1080 |
 | CHG-0793 | ADDITIVE | Examinador DATA: PG* del Worker en el preflight visible, psql en el doctor y canario req-990003 en smoke |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1082 |
-| CHG-0794 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0794 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1083 |
