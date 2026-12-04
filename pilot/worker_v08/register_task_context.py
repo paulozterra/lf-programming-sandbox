@@ -220,6 +220,23 @@ def assert_generated_context_clean(artifacts: dict[str, bytes]) -> None:
             block("CONTEXT_OUTPUT_WHITESPACE:" + path)
 
 
+def check_ekb_manifest(manifest: bytes, ekb_markdown: bytes | None) -> None:
+    """The manifest must describe exactly the ekb.md it travels with (or its absence)."""
+    if not isinstance(manifest, bytes) or not manifest or len(manifest) > 64_000:
+        block("EKB_MANIFEST_INVALID")
+    try:
+        doc = json.loads(manifest.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        block("EKB_MANIFEST_INVALID")
+    expected = digest(ekb_markdown) if ekb_markdown is not None else None
+    if (not isinstance(doc, dict) or doc.get("schema_version") != "LF_ROUTE_EKB_MANIFEST_V1"
+            or doc.get("ekb_md_sha256") != expected
+            or doc.get("status") not in ("ADDED", "SKIPPED", "EMPTY")
+            or (doc.get("status") == "ADDED") != (ekb_markdown is not None)
+            or (doc.get("status") != "ADDED" and not isinstance(doc.get("omission_reason"), str))):
+        block("EKB_MANIFEST_INVALID")
+
+
 def source_text(files: dict[str, bytes], name: str) -> str:
     try:
         return files[name].decode("utf-8")
@@ -360,7 +377,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              task_name: str, budget: int, root: Path = ROOT,
              pinned: Path = PINROOT, persist: bool = True,
              requirement_ids: list[str] | None = None,
-             ekb_markdown: bytes | None = None) -> tuple[dict, dict[str, bytes]]:
+             ekb_markdown: bytes | None = None,
+             ekb_manifest: bytes | None = None) -> tuple[dict, dict[str, bytes]]:
     if not ID.fullmatch(task_name):
         block("TASK_ID_UNSAFE")
     if task_name.lower() in {"ex6", "ex7"}:
@@ -502,6 +520,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         if not isinstance(ekb_markdown, bytes) or not ekb_markdown or len(ekb_markdown) > 64_000:
             block("EKB_CONTEXT_INVALID")
         names.append("ekb.md")
+    # F4.6 (CHG-0789): what the route asked the EKB and why rows were left out
+    # (or why there is no ekb.md). Absent → identical to registrations before it.
+    if ekb_manifest is not None:
+        check_ekb_manifest(ekb_manifest, ekb_markdown)
+        names.append("ekb_manifest.json")
     if lf_rules is not None:
         names.extend(["lf_rules.md", "lf_rules.receipt.json"])
     names.append("receipt.json")
@@ -568,6 +591,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                               if reuse_markdown is not None else {}),
                            **{k: digest(v) for k, v in sorted(business.items())},
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
+                           **({"ekb_manifest.json": digest(ekb_manifest)}
+                              if ekb_manifest is not None else {}),
                            **({"lf_rules.md": digest(lf_rules),
                                "lf_rules.receipt.json": digest(canonical(lf_rule_receipt))}
                               if lf_rules is not None else {})},
@@ -586,6 +611,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     values.extend(business[k] for k in sorted(business))
     if ekb_markdown is not None:
         values.append(ekb_markdown)
+    if ekb_manifest is not None:
+        values.append(ekb_manifest)
     if lf_rules is not None:
         values.extend([lf_rules, canonical(lf_rule_receipt)])
     values.append(receipt_raw)

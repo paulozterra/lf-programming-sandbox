@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_ROUTE_ERROR_CATALOG_V1",
-  "note": "Route failure codes (from pilot/request_failure_notify.py) that the watchdog may register in the EKB. Only listed codes are written; any other code is reported as UNCATALOGUED for a person to curate. Codes become LF-ROUTE-<CODE with - instead of _>.",
+  "note": "Route failure codes (from pilot/request_failure_notify.py) that the watchdog may register in the EKB. Only listed codes are written; any other code is reported as UNCATALOGUED for a person to curate. Codes become LF-ROUTE-<CODE with - instead of _>. Each entry carries 'aplicabilidad' (area, stack, tool, role, phase; CHG-0789): the route selects the codes that apply to a lot by these tags. 'aplicabilidad' is never sent to the EKB writer.",
   "entries": {
     "BASE_NO_VERDE": {
       "categoria": "CI_GOVERNANCE",
@@ -17,7 +17,24 @@
       "patron": "CP3.6 o el relevo del Train fallan con BASE_NO_VERDE tras una fusión",
       "causa_raiz": "Se fusionó un cambio cuyo CI de push en main falló, quedó pendiente o nunca se disparó",
       "prevencion": "Fusionar solo con el CI del PR en verde y esperar el CI de push en main antes de encadenar; el Train ya reutiliza ese CI (T52)",
-      "validacion": "pilot/test_t52_main_ci.py y el gate pilot/train_main_ci_gate_v1.json"
+      "validacion": "pilot/test_t52_main_ci.py y el gate pilot/train_main_ci_gate_v1.json",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "PEDIDO_CI_NO_DISPARADO": {
       "categoria": "CI_GOVERNANCE",
@@ -34,7 +51,25 @@
       "patron": "PR de lf/request sin corridas de ci tras el intervalo de intake",
       "causa_raiz": "Eventos creados con el token del bot no disparan workflows, o el PR tenía conflictos, o la corrida quedó en action_required",
       "prevencion": "Despachar el CI explícitamente desde el paso de confianza y aprobar action_required (T52 A); resolver conflictos antes de esperar CI",
-      "validacion": "Barrido del watchdog: audit_undispatched_requests en pilot/request_failure_notify.py"
+      "validacion": "Barrido del watchdog: audit_undispatched_requests en pilot/request_failure_notify.py",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci",
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "PEDIDO_WORKFLOW_SIN_AVANCE": {
       "categoria": "CI_GOVERNANCE",
@@ -50,7 +85,24 @@
       "patron": "Corrida en in_progress o queued más allá de TIMEOUT_MINUTES",
       "causa_raiz": "Cola de runners saturada, espera de aprobación o paso bloqueado en red",
       "prevencion": "Fijar timeout-minutes en cada job y reintentos acotados para llamadas de red",
-      "validacion": "stalled_run en pilot/request_failure_notify.py"
+      "validacion": "stalled_run en pilot/request_failure_notify.py",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "PEDIDO_WORKFLOW_TIMEOUT": {
       "categoria": "CI_GOVERNANCE",
@@ -67,7 +119,28 @@
       "patron": "conclusion timed_out en un job de la ruta",
       "causa_raiz": "Descarga lenta o limitada de dependencias, pruebas sin límite de tiempo o espera de un servicio externo",
       "prevencion": "Usar el espejo de Maven (T57), cachear dependencias y poner límites de tiempo a las pruebas",
-      "validacion": "pilot/test_t57_maven_mirror.py"
+      "validacion": "pilot/test_t57_maven_mirror.py",
+      "aplicabilidad": {
+        "area": [
+          "ANY"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "maven",
+          "npm",
+          "ci"
+        ],
+        "role": [
+          "Builder",
+          "Route"
+        ],
+        "phase": [
+          "CONSTRUCCION",
+          "CI"
+        ]
+      }
     },
     "PEDIDO_CI_FALLIDO": {
       "categoria": "CI_GOVERNANCE",
@@ -84,7 +157,26 @@
       "patron": "ci en failure sobre lf/request, lf/native-integration o lf/generated-t7",
       "causa_raiz": "Variable: revisar el job fallido; las causas repetidas deben catalogarse con su propio código",
       "prevencion": "Correr localmente las pruebas del área del lote antes de entregar y revisar el CHG (número libre, render, check)",
-      "validacion": "CI del repo en verde sobre el mismo commit"
+      "validacion": "CI del repo en verde sobre el mismo commit",
+      "aplicabilidad": {
+        "area": [
+          "ANY"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Builder",
+          "Route"
+        ],
+        "phase": [
+          "CONSTRUCCION",
+          "CI"
+        ]
+      }
     },
     "PEDIDO_CADENA_FALLIDA": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -101,7 +193,24 @@
       "patron": "CP3.6 chain after Train merge en failure",
       "causa_raiz": "Variable: conflicto de contexto, examen faltante, base no verde o intentos agotados",
       "prevencion": "Revisar el código BLOCKED de la salida de chain_lots y resolver la precondición antes de reintentar",
-      "validacion": "Pruebas de pilot/orchestrator/test_t27_*, test_t46_*, test_t49_*"
+      "validacion": "Pruebas de pilot/orchestrator/test_t27_*, test_t46_*, test_t49_*",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "PEDIDO_WORKER_FALLIDO": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -117,7 +226,25 @@
       "patron": "LF Worker native en failure para una tarea registrada",
       "causa_raiz": "La propuesta no cumple las pruebas o reglas del lote, o tocó rutas fuera de su alcance",
       "prevencion": "Leer el feedback visible publicado en el pedido, revisar ekb.md y lf_rules.md del lote, y respetar write_path_patterns",
-      "validacion": "Feedback visible del worker y CI del PR de integración"
+      "validacion": "Feedback visible del worker y CI del PR de integración",
+      "aplicabilidad": {
+        "area": [
+          "ANY"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Builder"
+        ],
+        "phase": [
+          "CONSTRUCCION",
+          "CI"
+        ]
+      }
     },
     "PEDIDO_INTEGRACION_FALLIDA": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -133,7 +260,24 @@
       "patron": "CP3.5 native verified patch to draft PR en failure",
       "causa_raiz": "Conflicto con main posterior, rama existente o artefacto de parche ausente",
       "prevencion": "Integrar pronto tras la verificación y regenerar sobre el main actual cuando haya conflicto",
-      "validacion": "pilot/orchestrator/test_t45_generated_index_conflict.py"
+      "validacion": "pilot/orchestrator/test_t45_generated_index_conflict.py",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "git"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "PEDIDO_RELEVO_FALLIDO": {
       "categoria": "CI_GOVERNANCE",
@@ -149,7 +293,24 @@
       "patron": "T9.2 trusted Train handoff dispatch en failure",
       "causa_raiz": "CI de push en main ausente o fallido, o error transitorio de la API",
       "prevencion": "Esperar el CI de push con el gate de T52 y reintentar solo errores transitorios",
-      "validacion": "pilot/test_t52_main_ci.py"
+      "validacion": "pilot/test_t52_main_ci.py",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "PEDIDO_POLITICA_C_FALLIDA": {
       "categoria": "CI_GOVERNANCE",
@@ -165,7 +326,24 @@
       "patron": "LF policy C auto-integrate en failure",
       "causa_raiz": "PR con contenido distinto al esperado, CI no verde o permisos insuficientes",
       "prevencion": "No editar a mano los PR generados y mantener el CI del PR en verde",
-      "validacion": "Pruebas de política C en pilot/"
+      "validacion": "Pruebas de política C en pilot/",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "PEDIDO_T7_FALLIDO": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -182,7 +360,25 @@
       "patron": "Bloqueo PEDIDO_T7_FALLIDO",
       "causa_raiz": "La admisión no pudo producir un plan válido; el código específico requiere diagnóstico",
       "prevencion": "Revisar evidencia de A9, reutilización y selección antes de reintentar",
-      "validacion": "Pruebas sintéticas T7 y CI exacto del plan"
+      "validacion": "Pruebas sintéticas T7 y CI exacto del plan",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "ANALISIS",
+          "PLANIFICACION"
+        ]
+      }
     },
     "CP36_CHAIN_HISTORY_INCOMPLETE": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -199,7 +395,24 @@
       "patron": "Bloqueo CP36_CHAIN_HISTORY_INCOMPLETE",
       "causa_raiz": "No se pudo acreditar el intervalo de historial o su origen",
       "prevencion": "Recorrer desde el origen del plan con límites y acreditar retiradas",
-      "validacion": "Pruebas de historial completo e incompleto de CP3.6"
+      "validacion": "Pruebas de historial completo e incompleto de CP3.6",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "CP34_FAKE_OR_UNSAFE_PATH": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -216,7 +429,26 @@
       "patron": "Bloqueo CP34_FAKE_OR_UNSAFE_PATH",
       "causa_raiz": "El contexto o alcance contiene una ruta inexistente o insegura",
       "prevencion": "Verificar rutas relativas, existencia y alcance autorizado antes del envío",
-      "validacion": "Pruebas negativas de rutas CP3.4"
+      "validacion": "Pruebas negativas de rutas CP3.4",
+      "aplicabilidad": {
+        "area": [
+          "ANY"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "git"
+        ],
+        "role": [
+          "Builder",
+          "Route"
+        ],
+        "phase": [
+          "REGISTRO",
+          "CONSTRUCCION"
+        ]
+      }
     },
     "CONTEXTO_NEGOCIO_AREA_INVALIDA": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -233,7 +465,24 @@
       "patron": "Bloqueo CONTEXTO_NEGOCIO_AREA_INVALIDA",
       "causa_raiz": "El área entregada al proyector de contexto no pertenece al conjunto admitido",
       "prevencion": "Validar área del lote contra el contrato de contexto y mantener sus bindings",
-      "validacion": "Pruebas de contexto por área y rechazo de área desconocida"
+      "validacion": "Pruebas de contexto por área y rechazo de área desconocida",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "REGISTRO"
+        ]
+      }
     },
     "T3_DATA_MIGRATION_PATH_INVALID": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -250,7 +499,25 @@
       "patron": "Bloqueo T3_DATA_MIGRATION_PATH_INVALID",
       "causa_raiz": "La ruta no coincide con las ubicaciones de migración y rollback autorizadas",
       "prevencion": "Derivar ambas rutas de la configuración versionada y validar antes de registrar",
-      "validacion": "Pruebas T3 de migración y rollback"
+      "validacion": "Pruebas T3 de migración y rollback",
+      "aplicabilidad": {
+        "area": [
+          "DATA"
+        ],
+        "stack": [
+          "POSTGRES",
+          "FLYWAY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "REGISTRO"
+        ]
+      }
     },
     "CONTRACT_LIVE_OPERATION_MISSING": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -267,7 +534,27 @@
       "patron": "Bloqueo CONTRACT_LIVE_OPERATION_MISSING",
       "causa_raiz": "La comparación viva encuentra una operación declarada que no está publicada; puede existir una dependencia BACKEND aún pendiente",
       "prevencion": "Acreditar operación y responsable; exigir comparación al integrar el responsable, sin omitir operaciones existentes",
-      "validacion": "Comparación viva y pruebas de operación ausente con y sin responsable acreditado"
+      "validacion": "Comparación viva y pruebas de operación ausente con y sin responsable acreditado",
+      "aplicabilidad": {
+        "area": [
+          "BACKEND",
+          "CONTRATO"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Builder",
+          "Route"
+        ],
+        "phase": [
+          "CONSTRUCCION",
+          "INTEGRACION"
+        ]
+      }
     },
     "CONTRACT_MANUAL_FETCH_FORBIDDEN": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -284,7 +571,24 @@
       "patron": "Bloqueo CONTRACT_MANUAL_FETCH_FORBIDDEN",
       "causa_raiz": "El frontend usa una llamada manual donde se requiere el cliente generado del contrato",
       "prevencion": "Usar cliente generado y verificar tipos y guard de consumo",
-      "validacion": "Pruebas de consumo generado y detección de fetch manual"
+      "validacion": "Pruebas de consumo generado y detección de fetch manual",
+      "aplicabilidad": {
+        "area": [
+          "FRONTEND"
+        ],
+        "stack": [
+          "NEXTJS"
+        ],
+        "tool": [
+          "npm"
+        ],
+        "role": [
+          "Builder"
+        ],
+        "phase": [
+          "CONSTRUCCION"
+        ]
+      }
     },
     "BRANCH_CONFLICT": {
       "categoria": "ENGINEERING_ORCHESTRATION",
@@ -301,7 +605,24 @@
       "patron": "Bloqueo BRANCH_CONFLICT",
       "causa_raiz": "La mezcla con main puede dejar conflictos o whitespace inválido detectado por git diff --check",
       "prevencion": "Regenerar artefactos derivados con generador limpio y comprobar diff antes de Train; preservar registros existentes",
-      "validacion": "Pruebas de regeneración y git diff --check"
+      "validacion": "Pruebas de regeneración y git diff --check",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "git"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "EXAM_REFERENCE_OUT_OF_SCOPE": {
       "categoria": "EXAMINER",
@@ -317,7 +638,24 @@
       "patron": "El ensayo T40 pasa o falla por archivos fuera de los write_paths del lote",
       "causa_raiz": "La referencia se armó copiando la solución completa del pedido",
       "prevencion": "La referencia contiene solo los write_paths de su lote y se ensaya sobre la base real del registro",
-      "validacion": "publish_exam rechaza EXAM_REFERENCE_OUT_OF_SCOPE"
+      "validacion": "publish_exam rechaza EXAM_REFERENCE_OUT_OF_SCOPE",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Examiner"
+        ],
+        "phase": [
+          "EXAMEN"
+        ]
+      }
     },
     "EXAM_FORMAT_LATE": {
       "categoria": "EXAMINER",
@@ -333,7 +671,24 @@
       "patron": "publish_exam falla al final de la ejecución por un defecto de forma",
       "causa_raiz": "No había validación barata del script antes de correr referencia y mutantes",
       "prevencion": "Preflight de forma del examen antes de ejecutar referencia y mutantes",
-      "validacion": "EXAM_LINT_* en segundos dentro de publish_exam"
+      "validacion": "EXAM_LINT_* en segundos dentro de publish_exam",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Examiner"
+        ],
+        "phase": [
+          "EXAMEN"
+        ]
+      }
     },
     "EXAM_TRACE_RULE_NOT_IN_LOT": {
       "categoria": "EXAMINER",
@@ -349,7 +704,24 @@
       "patron": "El lote falla siempre aunque cumpla su ficha",
       "causa_raiz": "El examinador tradujo una obligación de otro lote o de otra área como exigencia del examen",
       "prevencion": "Cada aserción del examen se rastrea a una regla del lote o a un estándar STD",
-      "validacion": "publish_exam rechaza EXAM_TRACE_RULE_NOT_IN_LOT"
+      "validacion": "publish_exam rechaza EXAM_TRACE_RULE_NOT_IN_LOT",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Examiner"
+        ],
+        "phase": [
+          "EXAMEN"
+        ]
+      }
     },
     "DELEGATE_WITHOUT_SIMULATION": {
       "categoria": "ROUTE_OPERATION",
@@ -365,7 +737,24 @@
       "patron": "Cada barrido del encadenador descubre una compuerta nueva",
       "causa_raiz": "No se simuló prepare_successor ni las validaciones visibles antes de delegar",
       "prevencion": "Simular registro y validaciones visibles de todos los lotes en un clon antes de delegar",
-      "validacion": "Simulación local antes de cada prompt de ejecución"
+      "validacion": "Simulación local antes de cada prompt de ejecución",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "TEST_BOUND_TO_REPO_STATE": {
       "categoria": "CI_GOVERNANCE",
@@ -381,7 +770,24 @@
       "patron": "Una prueba antes verde falla tras integrar un lote sin cambios en la ruta",
       "causa_raiz": "Las pruebas usaban datos reales del repositorio como fixture",
       "prevencion": "Pruebas con manifiestos y contextos sintéticos",
-      "validacion": "Ninguna prueba lee pilot/runs de un pedido ni manifiestos reales"
+      "validacion": "Ninguna prueba lee pilot/runs de un pedido ni manifiestos reales",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI"
+        ]
+      }
     },
     "DATA_VISIBLE_NO_DB_CONN": {
       "categoria": "ROUTE_TOOL",
@@ -397,7 +803,24 @@
       "patron": "El lote DATA falla en el comando visible con error de conexión",
       "causa_raiz": "El puente del Worker no derivaba las variables PG desde DB_*",
       "prevencion": "Derivar las variables PG desde las DB_* validadas en el puente",
-      "validacion": "Ensayo T40 de un lote DATA"
+      "validacion": "Ensayo T40 de un lote DATA",
+      "aplicabilidad": {
+        "area": [
+          "DATA"
+        ],
+        "stack": [
+          "POSTGRES"
+        ],
+        "tool": [
+          "psql"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI"
+        ]
+      }
     },
     "MULTIAREA_RULE_SINGLE_LOT": {
       "categoria": "PLANNING",
@@ -413,7 +836,24 @@
       "patron": "Una regla aparece cumplida en un área y ausente en otra",
       "causa_raiz": "El análisis asignaba cada regla a una sola área",
       "prevencion": "obligation_areas en la regla y proyección a todos los lotes con obligación",
-      "validacion": "La plantilla de cada lote contiene sus obligaciones"
+      "validacion": "La plantilla de cada lote contiene sus obligaciones",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
     },
     "REPLAN_BY_DELETION": {
       "categoria": "ROUTE_OPERATION",
@@ -429,7 +869,24 @@
       "patron": "CP3.6 encuentra planes duplicados del mismo pedido",
       "causa_raiz": "Se intervino el estado del pedido fuera de la ruta",
       "prevencion": "Replanificar solo por el Train con verify_no_execution",
-      "validacion": "CP3.6 acepta solo retiros gobernados"
+      "validacion": "CP3.6 acepta solo retiros gobernados",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "git"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "STALE_POLICY_ARTIFACT": {
       "categoria": "PLANNING",
@@ -445,7 +902,25 @@
       "patron": "CP3.4 rechaza un lote planificado antes de un cambio de política",
       "causa_raiz": "El artefacto no guardaba la versión de política con la que se generó",
       "prevencion": "Guardar la versión de política en el artefacto y regenerar de forma gobernada",
-      "validacion": "Registro CP3.4 después de un cambio de política"
+      "validacion": "Registro CP3.4 después de un cambio de política",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION",
+          "REGISTRO"
+        ]
+      }
     },
     "GENERATED_FILE_HYGIENE": {
       "categoria": "ROUTE_TOOL",
@@ -461,7 +936,26 @@
       "patron": "El Train rechaza el PR por git diff --check",
       "causa_raiz": "El generador no normalizaba el final del archivo",
       "prevencion": "Generador limpio y Train revisando solo lo que cambia el PR",
-      "validacion": "git diff --check dentro de la prueba del generador"
+      "validacion": "git diff --check dentro de la prueba del generador",
+      "aplicabilidad": {
+        "area": [
+          "ANY"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "git"
+        ],
+        "role": [
+          "Builder",
+          "Route"
+        ],
+        "phase": [
+          "CONSTRUCCION",
+          "INTEGRACION"
+        ]
+      }
     },
     "WATCHDOG_DROPS_REQUEST_FAILURE": {
       "categoria": "EKB",
@@ -477,7 +971,24 @@
       "patron": "Pedidos con fallas y cero filas de la ruta en el EKB",
       "causa_raiz": "La asociación falla-pedido dependía de una etiqueta mutable",
       "prevencion": "Asociar por slug o tarea con origen confiable",
-      "validacion": "Fila escrita y leída de vuelta tras una falla real"
+      "validacion": "Fila escrita y leída de vuelta tras una falla real",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "PEDIDO_FORMULARIO_INVALIDO": {
       "categoria": "ROUTE_OPERATION",
@@ -493,7 +1004,24 @@
       "patron": "El pedido no avanza y la corrida de T9 termina en falla sin mensaje",
       "causa_raiz": "El workflow captura la salida de issue_intake y termina antes de imprimirla o comentar",
       "prevencion": "T9 comenta en el issue el código del rechazo; los pedidos se abren solo con la plantilla",
-      "validacion": "Issue sin formulario recibe comentario PEDIDO_FORMULARIO_INVALIDO"
+      "validacion": "Issue sin formulario recibe comentario PEDIDO_FORMULARIO_INVALIDO",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "PEDIDO_EXCEDE_FICHA": {
       "categoria": "ROUTE_OPERATION",
@@ -510,7 +1038,25 @@
       "patron": "T7_BLOCKED PEDIDO_EXCEDE_FICHA con palabras que no son del pedido",
       "causa_raiz": "El cuerpo del issue se tomó literal y la herramienta de edición agrega firmas",
       "prevencion": "No editar el cuerpo de un pedido con herramientas de agente; abrir uno nuevo con la plantilla",
-      "validacion": "request.md contiene solo el texto del campo Pedido"
+      "validacion": "request.md contiene solo el texto del campo Pedido",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "ANALISIS",
+          "OPERACION"
+        ]
+      }
     },
     "DEPENDENCIA_DECLARADA_AUSENTE": {
       "categoria": "PLANNING",
@@ -526,7 +1072,24 @@
       "patron": "T7_BLOCKED DEPENDENCIA_DECLARADA_AUSENTE con el registro de implementaciones regenerado",
       "causa_raiz": "La corroboración del proveedor no distinguía qué área implementa el endpoint",
       "prevencion": "Corroborar un endpoint solo con su lote BACKEND atestiguado y, si no hay, con el índice de código",
-      "validacion": "Prueba sintética con el endpoint en tres áreas"
+      "validacion": "Prueba sintética con el endpoint en tres áreas",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
     },
     "CI_TEST_NOT_LISTED": {
       "categoria": "CI_GOVERNANCE",
@@ -542,7 +1105,24 @@
       "patron": "Un PR integra con pruebas que nunca se ejecutaron",
       "causa_raiz": "El CI usa listas explícitas y nadie verificó que el archivo nuevo estuviera incluido",
       "prevencion": "Agregar cada archivo de prueba nuevo a su paso del CI y comprobarlo en el log del PR",
-      "validacion": "El log del CI del PR muestra la prueba nueva ejecutada"
+      "validacion": "El log del CI del PR muestra la prueba nueva ejecutada",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI"
+        ]
+      }
     },
     "ANALISIS_SENALES_NO_DERIVABLES": {
       "categoria": "PLANNING",
@@ -558,7 +1138,24 @@
       "patron": "Un pedido sobre una pantalla ya implementada se detiene en análisis",
       "causa_raiz": "La ruta se construyó y probó solo para pantallas nuevas",
       "prevencion": "MODIFY con evidencia positiva atestiguada, as-is en A3, admisión F2 estricta y alcance de modificación en A7/A9",
-      "validacion": "Simulación T7 de modifica sobre dos pantallas distintas"
+      "validacion": "Simulación T7 de modifica sobre dos pantallas distintas",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "ANALISIS"
+        ]
+      }
     },
     "REUTILIZACION_AREA_NO_DERIVABLE": {
       "categoria": "PLANNING",
@@ -574,7 +1171,24 @@
       "patron": "T7_BLOCKED REUTILIZACION_AREA_NO_DERIVABLE con una ruta src/test",
       "causa_raiz": "Los patrones de área solo cubrían código fuente",
       "prevencion": "Las pruebas de un componente pertenecen al área de su código según test_roots y source_roots",
-      "validacion": "Prueba sintética con pruebas de un componente compartido por dos áreas"
+      "validacion": "Prueba sintética con pruebas de un componente compartido por dos áreas",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
     },
     "REGISTRY_RULES_ON_NON_IMPLEMENTING": {
       "categoria": "PLANNING",
@@ -590,7 +1204,24 @@
       "patron": "Reglas no implementadas aparecen como reutilizables",
       "causa_raiz": "Los requirement_ids de un lote habilitador se trataban como implementados",
       "prevencion": "INFRA y CONTRATO no registran reglas; INFRA y DATA sin API",
-      "validacion": "Prueba de atribución por área del registro"
+      "validacion": "Prueba de atribución por área del registro",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
     },
     "MODIFY_RETAINED_BEHAVIOR_UNPROTECTED": {
       "categoria": "PLANNING",
@@ -607,7 +1238,26 @@
       "patron": "La cadena bloquea REUTILIZACION_INDETERMINADA sobre un archivo de frontend",
       "causa_raiz": "Solo existía protección por pruebas Java y el frontend no tenía pruebas",
       "prevencion": "Suite visible declarativa con verificación por mutación y lote de caracterización antes de modificar",
-      "validacion": "Simulación T7 crea el lote de caracterización y la cadena protege su suite"
+      "validacion": "Simulación T7 crea el lote de caracterización y la cadena protege su suite",
+      "aplicabilidad": {
+        "area": [
+          "FRONTEND"
+        ],
+        "stack": [
+          "NEXTJS"
+        ],
+        "tool": [
+          "npm"
+        ],
+        "role": [
+          "Route",
+          "Examiner"
+        ],
+        "phase": [
+          "PLANIFICACION",
+          "EXAMEN"
+        ]
+      }
     },
     "GH_CHECK_STUCK_INPROGRESS_SUCCESS": {
       "categoria": "CI_GOVERNANCE",
@@ -624,7 +1274,24 @@
       "patron": "CI completed/success, job y check in_progress/success, Train CHECK_WAIT_TIMEOUT",
       "causa_raiz": "Inconsistencia externa observada en GitHub; causa interna de GitHub no determinada. La ruta carecía de recuperación acotada y diagnóstico específico.",
       "prevencion": "Nunca sintetizar éxito. Exigir CI propio exitoso, HEAD exacto y enlace job/check por id. Reejecutar una vez por HEAD y ejecución, consumir presupuesto antes del POST; fallar cerrado.",
-      "validacion": "PR 771 CHG-0534, Train 45697016688, CI 45694962310, job 139489837645, rerun 139541125028 (20 s). CHECK_WAIT_TIMEOUT, CHECK_INCONSISTENT_UNRECOVERED, CHECK_RECOVERY_TIMEOUT y CHECK_RECOVERY_POST_FAILED; pruebas en pilot/test_sandbox_train_policy.py."
+      "validacion": "PR 771 CHG-0534, Train 45697016688, CI 45694962310, job 139489837645, rerun 139541125028 (20 s). CHECK_WAIT_TIMEOUT, CHECK_INCONSISTENT_UNRECOVERED, CHECK_RECOVERY_TIMEOUT y CHECK_RECOVERY_POST_FAILED; pruebas en pilot/test_sandbox_train_policy.py.",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "TRAIN_PROTECTED_TOOLING_UPDATE": {
       "categoria": "CI_GOVERNANCE",
@@ -640,7 +1307,24 @@
       "patron": "BRANCH_CONFLICT_TOOLING_CHANGED en una actualización de herramientas protegidas",
       "causa_raiz": "El Train impide ejecutar o integrar automáticamente herramientas de política modificadas por el PR. No es un conflicto de Git.",
       "prevencion": "Conservar el candado. Usar mantenimiento excepcional del owner solo con revisión independiente, HEAD exacto y checks verdes; verificar merge de dos padres, CI de main y recuperación de eventos sin fabricar recibos.",
-      "validacion": "PR 771 CHG-0534, run 45731331972; procedimiento de mantenimiento protegido y pruebas del candado."
+      "validacion": "PR 771 CHG-0534, run 45731331972; procedimiento de mantenimiento protegido y pruebas del candado.",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "git"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
     },
     "EXAM_TRACE_RULE_UNKNOWN": {
       "categoria": "EXAMINER",
@@ -658,7 +1342,25 @@
       "patron": "EXAM_TRACE_RULE_UNKNOWN y rules_without_text; identificadores canónicos distintos de la regla fuente, o coincidencias en otra ficha.",
       "causa_raiz": "El brief y el publicador usaban búsquedas diferentes y no vinculadas a la fuente persistida del pedido.",
       "prevencion": "Resolver ambos con la identidad de A9, el pin de la ficha, evidencia explícita y estados válido, inexistente, inválido y ambiguo. No usar fallback textual ni legacy para una fuente de segunda pantalla. Acreditar además el hash histórico de A9 contra los bytes legacy o contra la evidencia del normalizador existente; un repin posterior no sustituye esa huella. Bloquear brief y publicación si cualquier obligación del lote no resuelve VALID, aunque las trazas sean de contrato, pedido, entorno o STD. Los requisitos derivados por área deben acreditar su padre A9 y evidencia coincidente.",
-      "validacion": "PR 835 CHG-0586; pruebas sintéticas de colisiones, elusión textual, fallback legacy, alcance y evidencia en pilot/orchestrator/test_t58_auto_examiner.py. Regresiones de repin consistente y de fuentes no relacionadas; readback de artefactos públicos históricos."
+      "validacion": "PR 835 CHG-0586; pruebas sintéticas de colisiones, elusión textual, fallback legacy, alcance y evidencia en pilot/orchestrator/test_t58_auto_examiner.py. Regresiones de repin consistente y de fuentes no relacionadas; readback de artefactos públicos históricos.",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Examiner",
+          "Route"
+        ],
+        "phase": [
+          "EXAMEN"
+        ]
+      }
     },
     "GITHUB_READ_NO_RETRY": {
       "categoria": "ROUTE_TOOL",
@@ -675,7 +1377,24 @@
       "patron": "REQUEST_STATE_UNRESOLVED (u otro código fail-closed) en Actions mientras la misma comprobación da OPEN en local o minutos después, sin causa en el log",
       "causa_raiz": "Cada módulo hacía sus propias llamadas gh api con check=True, sin política de reintentos ni causa tipada; fail-closed sin resiliencia convierte cualquier ruido de la API en un bloqueo de la ruta",
       "prevencion": "Hacer toda lectura de GitHub que decide el flujo con el lector compartido y resiliente (request_lifecycle.github_issue_api desde CHG-0724): reintentos acotados solo en lecturas, respetar Retry-After y X-RateLimit-Reset, topes que quepan en el timeout del job, fail-closed al agotar el tope y causa tipada en el log (REQUEST_STATE_UNRESOLVED:<CAUSA>) sin cuerpo ni credenciales. No añadir llamadas gh api ad hoc en componentes nuevos que decidan el flujo.",
-      "validacion": "pilot/orchestrator/test_m3_github_reader.py: gh, reloj y sleep falsos con 5xx, rate limit, límite secundario, timeout, 404 sin reintento y tope agotado; regresiones de los consumidores que aceptan el sufijo de causa"
+      "validacion": "pilot/orchestrator/test_m3_github_reader.py: gh, reloj y sleep falsos con 5xx, rate limit, límite secundario, timeout, 404 sin reintento y tope agotado; regresiones de los consumidores que aceptan el sufijo de causa",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "GITHUB_ACTIONS_API_QUOTA": {
       "categoria": "CI_GOVERNANCE",
@@ -692,7 +1411,24 @@
       "patron": "GITHUB_HTTP_403 por límite de peticiones, ventanas sin corridas programadas y varios componentes fallando a la vez sin cambios de código",
       "causa_raiz": "Los componentes nuevos de la ruta se diseñaron sin presupuesto de llamadas a la API; se multiplicaron lecturas repetidas por corrida y regeneraciones de artefactos que no cambiaron",
       "prevencion": "Para cada componente nuevo de la ruta estimar el presupuesto de API (lecturas por corrida por corridas por hora en el peor caso) y compararlo con el cupo compartido; reutilizar lecturas dentro de la misma corrida cuando la semántica lo permita; no regenerar artefactos cuyos insumos no cambiaron; registrar el cupo restante (GITHUB_RATELIMIT_REMAINING) en los puntos de decisión.",
-      "validacion": "Medición de GITHUB_RATELIMIT_REMAINING durante un pedido completo (CHG-0724, M3.3); la reducción del consumo queda pendiente para después de V1 con esos datos"
+      "validacion": "Medición de GITHUB_RATELIMIT_REMAINING durante un pedido completo (CHG-0724, M3.3); la reducción del consumo queda pendiente para después de V1 con esos datos",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "OPERACION"
+        ]
+      }
     },
     "REGRESION_CAPACIDAD_EN_USO": {
       "categoria": "ROUTE_TOOL",
@@ -709,7 +1445,26 @@
       "patron": "Bloqueos nuevos en una etapa que antes pasaba, justo después de un cambio que sustituye un mecanismo por otro (ejecutor, entorno, espacio de trabajo, criterio de aceptación); los cambios se validaron solo con pruebas sintéticas",
       "causa_raiz": "Se reemplazó un mecanismo en uso por otro sin inventariar de qué dependía el anterior (entorno heredado, git, base limpia, binarios en PATH) y sin ensayar el cambio de punta a punta con un caso real de cada área antes de usarlo en un ejercicio",
       "prevencion": "REGLA DURA del owner (01/12/2026): lo que funciona no se quita. Un cambio que sustituya o retire un mecanismo en uso debe (1) listar explícitamente qué hacía el anterior y de qué dependía, (2) conservar cada una de esas capacidades o declararla retirada con aprobación explícita del owner, y (3) ensayarse de punta a punta con un caso real de cada área afectada (p. ej. un lote BACKEND y uno FRONTEND reales en el entorno real del examinador y del Worker) antes de integrarse o de usarse en un ejercicio. Las pruebas sintéticas y el CI verde no bastan. Ante la duda, el mecanismo nuevo se añade al lado del anterior y el anterior se retira solo cuando el nuevo pasó el ensayo real.",
-      "validacion": "Cada CHG que sustituya un mecanismo de la ruta incluye la lista de capacidades del anterior y la evidencia del ensayo real por área (runs o PR); el revisor rechaza el cambio si falta"
+      "validacion": "Cada CHG que sustituya un mecanismo de la ruta incluye la lista de capacidades del anterior y la evidencia del ensayo real por área (runs o PR); el revisor rechaza el cambio si falta",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION",
+          "INTEGRACION",
+          "OPERACION"
+        ]
+      }
     }
   }
 }

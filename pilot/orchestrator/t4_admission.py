@@ -239,13 +239,21 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     if ekb_path.is_symlink() or not ekb_path.is_file():
                         return False
                     ekb = ekb_path.read_bytes()
+                # F4.6 (CHG-0789): the EKB manifest is replayed the same way.
+                ekb_manifest = None
+                if prefix + "ekb_manifest.json" in context_paths:
+                    manifest_path = historical / (prefix + "ekb_manifest.json")
+                    if manifest_path.is_symlink() or not manifest_path.is_file():
+                        return False
+                    ekb_manifest = manifest_path.read_bytes()
                 rebuilt, _ = register(
                     {"task_spec": expected}, project=project, area=lot["area"],
                     lot_paths=list(lot["write_paths"]), task_name=newest,
                     budget=expected.get("max_context_bytes", 240000),
                     root=historical, pinned=historical / "pilot/lf_profiles_pinned",
                     persist=False, requirement_ids=requirements,
-                    **({"ekb_markdown": ekb} if ekb is not None else {}))
+                    **({"ekb_markdown": ekb} if ekb is not None else {}),
+                    **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}))
                 return rebuilt.get("task_spec") == registered
             finally:
                 subprocess.run(["git", "-C", str(root), "worktree", "remove",

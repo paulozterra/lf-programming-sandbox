@@ -1,0 +1,6 @@
+{
+  "schema_version": "LF_ROUTE_EKB_AUTHORITY_V1",
+  "note": "Owner-only (CHG-0789). EKB codes the owner promoted to prevention_rules and the active STD codes: only these make an ekb.md entry OBLIGATORIA. The route cannot read prevention_rules (CLAUDE.md rule 3: only the existing lookup function), so the owner records each promotion here. Everything else in ekb.md is RECOMENDACION.",
+  "promoted_prevention_rules": [],
+  "active_standards": []
+}

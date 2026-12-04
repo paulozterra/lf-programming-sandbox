@@ -152,7 +152,7 @@ def common(root: Path, folder: Path, lot: dict, mapped: dict,
 
 
 def _lot_ekb_context(area: str, artifacts: dict[str, bytes], task_name: str,
-                     paths: list[str]) -> tuple[bytes | None, str]:
+                     paths: list[str]) -> tuple[bytes | None, bytes | None, str]:
     try:
         receipt = json.loads(artifacts[f".lf/worker-context/{task_name}/receipt.json"])
         skills = [s.get("code") for s in receipt.get("skills", []) if isinstance(s, dict)]
@@ -162,10 +162,12 @@ def _lot_ekb_context(area: str, artifacts: dict[str, bytes], task_name: str,
     if str(ekb_dir) not in sys.path:
         sys.path.insert(0, str(ekb_dir))
     try:
-        from route_ekb import context_for_lot
+        from route_ekb import lot_context
     except ImportError:
-        return None, "EKB_CONTEXT_SKIPPED:CLIENT_MISSING"
-    return context_for_lot(area, skills, paths)
+        return None, None, "EKB_CONTEXT_SKIPPED:CLIENT_MISSING"
+    # F4.6 (CHG-0789): by catalogue codes + route-scoped text, with the T56
+    # text search kept as its own section; the manifest always says why.
+    return lot_context(area, skills, paths)
 
 
 def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
@@ -181,15 +183,16 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
         requirement_ids=examinable_requirements(lot))
     # T56: consult the EKB for this lot (area, its skills, its paths). Only
     # a trusted step with the read secret adds ekb.md; it never blocks.
-    ekb, ekb_status = _lot_ekb_context(lot["area"], artifacts, task_name, paths)
+    ekb, ekb_manifest, ekb_status = _lot_ekb_context(lot["area"], artifacts, task_name, paths)
     print(json.dumps({"route_ekb": ekb_status, "task_name": task_name}), file=sys.stderr)
-    if ekb is not None:
+    if ekb is not None or ekb_manifest is not None:
         output, artifacts = register(
             template, project=holdout.get("project_ref", "lf_java"),
             area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=spec.get("max_context_bytes", 240000),
             root=root, persist=False,
-            requirement_ids=examinable_requirements(lot), ekb_markdown=ekb)
+            requirement_ids=examinable_requirements(lot), ekb_markdown=ekb,
+            ekb_manifest=ekb_manifest)
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)

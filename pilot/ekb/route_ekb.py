@@ -160,29 +160,71 @@ def lookup(terms: list[str], *, area: str | None = None, cfg: dict | None = None
               "rollback;\n")
     raw = _psql(_url(env, cfg["read_secret"]), script,
                 {"terms": json.dumps(clean_terms), "lim": str(cfg["max_results"])}, psql, env)
-    merged: dict[str, dict] = {}
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line.startswith("{"):
-            continue
-        try:
-            doc = json.loads(line)
-        except ValueError:
-            raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE") from None
-        rows = doc.get("rows") if isinstance(doc, dict) else None
-        if not isinstance(rows, list):
+    docs = [rows for line in raw.splitlines() if (rows := _doc_rows(line)) is not None]
+    ranked, _ = _rank(docs, cfg["max_results"])
+    entries, redactions, dropped, _ = _clean_entries(ranked)
+    return {"schema_version": "LF_ROUTE_EKB_LOOKUP_V1", "terms": clean_terms,
+            "entries": entries, "redactions": redactions, "dropped": dropped}
+
+
+def _doc_rows(line: str) -> list[dict] | None:
+    """Rows of one lookup document line (None if the line is not a document)."""
+    line = line.strip()
+    if not line.startswith("{"):
+        return None
+    try:
+        doc = json.loads(line)
+    except ValueError:
+        raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE") from None
+    rows = doc.get("rows") if isinstance(doc, dict) else None
+    if not isinstance(rows, list):
+        raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE")
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("codigo"), str):
             raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE")
+    return rows
+
+
+def _rank(docs: list[list[dict]], limit: int, keep=None) -> tuple[list[dict], list[dict]]:
+    """Merge documents by code, rank like T56 and cut at limit.
+
+    Returns the ranked items and the omitted rows ({codigo, source_context, reason}).
+    keep(row) -> None to keep, or an omission reason.
+    """
+    merged: dict[str, dict] = {}
+    omitted: dict[str, dict] = {}
+    for rows in docs:
         for row in rows:
-            if not isinstance(row, dict) or not isinstance(row.get("codigo"), str):
-                raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE")
             if str(row.get("estado") or "").lower().startswith(("superseded", "candidate_rejected")):
+                omitted.setdefault(row["codigo"], _omit(row, "ESTADO_SUPERSEDED"))
+                continue
+            reason = keep(row) if keep else None
+            if reason:
+                omitted.setdefault(row["codigo"], _omit(row, reason))
                 continue
             hit = merged.setdefault(row["codigo"], {"row": row, "hits": 0})
             hit["hits"] += 1
     ranked = sorted(merged.values(), key=lambda h: (
         -h["hits"], SEV_RANK.get(str(h["row"].get("severidad") or "").lower(), 3),
-        -(h["row"].get("frecuencia") or 0), h["row"]["codigo"]))[:cfg["max_results"]]
-    entries, redactions, dropped = [], 0, 0
+        -(h["row"].get("frecuencia") or 0), h["row"]["codigo"]))
+    for item in ranked[limit:]:
+        omitted.setdefault(item["row"]["codigo"], _omit(item["row"], "CORTE_LIMITE"))
+    for code in merged:
+        omitted.pop(code, None)
+    return ranked[:limit], sorted(omitted.values(), key=lambda o: (o["reason"], o["codigo"]))
+
+
+def _omit(row: dict, reason: str) -> dict:
+    return {"codigo": row["codigo"], "source_context": _context(row), "reason": reason}
+
+
+def _context(row: dict) -> str | None:
+    value = row.get("source_context")
+    return value if isinstance(value, str) and re.fullmatch(r"[\w.-]{1,80}", value) else None
+
+
+def _clean_entries(ranked: list[dict]) -> tuple[list[dict], int, int, list[dict]]:
+    entries, redactions, dropped, omitted = [], 0, 0, []
     for item in ranked:
         row = item["row"]
         entry, hits = {}, 0
@@ -195,14 +237,15 @@ def lookup(terms: list[str], *, area: str | None = None, cfg: dict | None = None
             hits += n
         if not re.fullmatch(r"[\w.:-]{1,120}", entry["codigo"]):
             dropped += 1
+            omitted.append({"codigo": None, "source_context": _context(row), "reason": "CODIGO_INVALIDO"})
             continue
         if hits and hits >= 4:
             dropped += 1                       # mostly sensitive: never published
+            omitted.append(_omit(row, "MAYORMENTE_SENSIBLE"))
             continue
         redactions += hits
         entries.append(entry)
-    return {"schema_version": "LF_ROUTE_EKB_LOOKUP_V1", "terms": clean_terms,
-            "entries": entries, "redactions": redactions, "dropped": dropped}
+    return entries, redactions, dropped, omitted
 
 
 def to_markdown(result: dict) -> str:
@@ -289,7 +332,16 @@ def load_catalog(path: Path = CATALOG) -> dict[str, dict]:
     entries = data.get("entries") if data.get("schema_version") == "LF_ROUTE_ERROR_CATALOG_V1" else None
     if not isinstance(entries, dict) or not all(ROUTE_CODE.fullmatch(k) for k in entries):
         raise EkbError("ROUTE_EKB_CATALOG_INVALID")
+    for entry in entries.values():
+        if not isinstance(entry, dict) or ("aplicabilidad" in entry
+                                           and not _valid_tags(entry["aplicabilidad"])):
+            raise EkbError("ROUTE_EKB_CATALOG_INVALID")
     return entries
+
+
+def _writable(entry: dict) -> dict:
+    """Catalogue entry as the governed writer accepts it (tags stay in the repo)."""
+    return {k: v for k, v in entry.items() if k != "aplicabilidad"}
 
 
 def catalog_entry(code: str, *, run_id: int, request: str | None, cfg: dict,
@@ -297,7 +349,7 @@ def catalog_entry(code: str, *, run_id: int, request: str | None, cfg: dict,
     catalog = load_catalog() if catalog is None else catalog
     if code not in catalog:
         return None
-    entry = {**catalog[code], "codigo": "LF-ROUTE-" + code.replace("_", "-"),
+    entry = {**_writable(catalog[code]), "codigo": "LF-ROUTE-" + code.replace("_", "-"),
              "evidencia": f"run {run_id}" + (f"; lote {request}" if request else "")}
     if request:
         entry["lote_origen"] = request
@@ -347,7 +399,7 @@ def register_catalogued(code: str, reference: str, *, execution_id: str,
     catalog = load_catalog()
     if code not in catalog:
         raise EkbError("ROUTE_EKB_UNCATALOGUED")
-    entry = {**catalog[code], "codigo": "LF-ROUTE-" + code.replace("_", "-"),
+    entry = {**_writable(catalog[code]), "codigo": "LF-ROUTE-" + code.replace("_", "-"),
              "evidencia": reference}
     receipt = register(entry, execution_id=execution_id, cfg=cfg, env=env, psql=psql)
     result = lookup([entry["codigo"]], cfg=cfg, env=env, psql=psql)
@@ -395,6 +447,309 @@ def context_for_lot(area: str, skill_codes: list[str], paths: list[str], *,
     if len(raw) > 64_000:
         return None, "EKB_CONTEXT_SKIPPED:TOO_LARGE"
     return raw, "EKB_CONTEXT_ADDED:" + str(len(result["entries"]))
+
+
+# ---------------------------------------------------------------------------
+# F4.6 (CHG-0789): the lot's EKB context by catalogue codes, next to the T56
+# text search (kept, CLAUDE.md rule 8). Same function, same secret, same
+# sanitising; evidencia is removed inside the read-only query itself.
+# ---------------------------------------------------------------------------
+AUTHORITY = Path(__file__).resolve().parent / "route_ekb_authority.json"
+MANIFEST_SCHEMA = "LF_ROUTE_EKB_MANIFEST_V1"
+MANIFEST_MAX_OMITTED = 60                 # per section; the rest is only counted
+TAG_VOCAB = {
+    "area": ("BACKEND", "FRONTEND", "DATA", "CONTRATO", "INFRA", "ROUTE", "ANY"),
+    "stack": ("SPRINGBOOT", "KAFKA", "NEXTJS", "FLYWAY", "POSTGRES", "GITHUB_ACTIONS",
+              "PYTHON_ROUTE", "ANY"),
+    "tool": ("maven", "npm", "psql", "git", "github_api", "ci", "ANY"),
+    "role": ("Builder", "Examiner", "Route"),
+    "phase": ("ANALISIS", "PLANIFICACION", "REGISTRO", "CONSTRUCCION", "CI", "INTEGRACION",
+              "EXAMEN", "OPERACION", "ANY"),
+}
+SKILL_STACK = {"SPRINGBOOT_EXP": "SPRINGBOOT", "KAFKA_EXP": "KAFKA", "NEXTJS": "NEXTJS",
+               "FLYWAY_EXP": "FLYWAY"}
+AREA_STACK = {"DATA": ("POSTGRES",)}
+AREA_TOOLS = {"BACKEND": ("maven",), "FRONTEND": ("npm",), "DATA": ("psql",), "CONTRATO": ("maven",)}
+LOT_ROLE = "Builder"                       # ekb.md is read by the lot's builder
+LOT_PHASES = ("CONSTRUCCION", "CI")
+WIDE_LIMIT = 100                           # the function's own ceiling
+AUTH_REQUIRED, AUTH_ADVICE = "OBLIGATORIA", "RECOMENDACION"
+REQUIRED_KINDS = ("FICHA", "CONTRATO")     # always binding sources
+SECTION_TITLES = {
+    "codes": "Errores de la ruta aplicables a este lote (por código del catálogo)",
+    "route_text": "Errores de la ruta por texto (source_context LF_ROUTE*)",
+    "text_unfiltered": "Coincidencias por texto, sin filtrar (búsqueda anterior, conservada por la regla 8)",
+}
+
+
+def _valid_tags(tags: object) -> bool:
+    return (isinstance(tags, dict) and set(tags) == set(TAG_VOCAB)
+            and all(isinstance(tags[k], list) and tags[k] and len(set(tags[k])) == len(tags[k])
+                    and all(v in TAG_VOCAB[k] for v in tags[k]) for k in TAG_VOCAB))
+
+
+def catalog_version(path: Path = CATALOG) -> str:
+    import hashlib
+    try:
+        return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        raise EkbError("ROUTE_EKB_CATALOG_INVALID") from None
+
+
+def lot_profile(area: str, skill_codes: list[str]) -> dict:
+    """What the lot is, in the catalogue's tag vocabulary."""
+    stacks = sorted({SKILL_STACK[c] for c in skill_codes if c in SKILL_STACK}
+                    | set(AREA_STACK.get(area, ())))
+    tools = sorted({"git", "ci", *AREA_TOOLS.get(area, ())})
+    return {"area": area, "skills": sorted({c for c in skill_codes if isinstance(c, str)
+                                            and TERM.fullmatch(c)}),
+            "stack": stacks, "tool": tools, "role": LOT_ROLE, "phase": list(LOT_PHASES)}
+
+
+def applies(tags: dict, profile: dict) -> bool:
+    """A code applies to a lot only if all five tags match."""
+    def hit(key: str, values) -> bool:
+        return "ANY" in tags[key] or bool(set(tags[key]) & set(values))
+    return (hit("area", [profile["area"]]) and hit("stack", profile["stack"])
+            and hit("tool", profile["tool"]) and profile["role"] in tags["role"]
+            and hit("phase", profile["phase"]))
+
+
+def route_code(code: str) -> str:
+    return "LF-ROUTE-" + code.replace("_", "-")
+
+
+def select_codes(catalog: dict[str, dict], profile: dict) -> list[str]:
+    return sorted(route_code(k) for k, v in catalog.items()
+                  if _valid_tags(v.get("aplicabilidad")) and applies(v["aplicabilidad"], profile))
+
+
+def load_authority(path: Path = AUTHORITY) -> dict:
+    """Owner-only list of EKB codes promoted to prevention_rules (the route cannot read them)."""
+    try:
+        data = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        raise EkbError("ROUTE_EKB_AUTHORITY_INVALID") from None
+    promoted = data.get("promoted_prevention_rules") if isinstance(data, dict) else None
+    active = data.get("active_standards") if isinstance(data, dict) else None
+    if (data.get("schema_version") != "LF_ROUTE_EKB_AUTHORITY_V1"
+            or not isinstance(promoted, list) or not isinstance(active, list)
+            or not all(isinstance(c, str) and re.fullmatch(r"[\w.:-]{1,120}", c) for c in promoted)
+            or not all(isinstance(c, str) and re.fullmatch(r"STD-[\w.-]{1,60}", c) for c in active)):
+        raise EkbError("ROUTE_EKB_AUTHORITY_INVALID")
+    return {"promoted_prevention_rules": sorted(set(promoted)), "active_standards": sorted(set(active))}
+
+
+def authority(kind: str, code: str, policy: dict) -> str:
+    """OBLIGATORIA only for a ficha, a contract, an active STD or a promoted prevention rule."""
+    if kind in REQUIRED_KINDS:
+        return AUTH_REQUIRED
+    if kind == "STD" and code in policy["active_standards"]:
+        return AUTH_REQUIRED
+    if kind in ("PREVENTION_RULE", "EKB") and code in policy["promoted_prevention_rules"]:
+        return AUTH_REQUIRED
+    return AUTH_ADVICE
+
+
+def _route_context(cfg: dict):
+    prefix = re.match(r"LF_ROUTE", cfg["source_context"]).group(0)
+    return lambda row: None if (_context(row) or "").startswith(prefix) else "CONTEXTO_AJENO"
+
+
+def _codes_keep(codes: list[str], cfg: dict):
+    route = _route_context(cfg)
+    wanted = set(codes)
+    return lambda row: ("CODIGO_NO_PEDIDO" if row["codigo"] not in wanted else route(row))
+
+
+LOT_SCRIPT = (
+    "begin transaction read only;\n"
+    # evidencia never leaves the database: it is removed inside the query.
+    "select 'C' || jsonb_build_object('rows', coalesce((select jsonb_agg(r - 'evidencia') from "
+    "jsonb_array_elements({fn}(null, array(select jsonb_array_elements_text(:'codes'::jsonb)), "
+    ":wide)->'rows') r), '[]'::jsonb))::text where jsonb_array_length(:'codes'::jsonb) > 0;\n"
+    "select 'R' || jsonb_build_object('rows', coalesce((select jsonb_agg(r - 'evidencia') from "
+    "jsonb_array_elements({fn}(t, null, :wide)->'rows') r), '[]'::jsonb))::text "
+    "from jsonb_array_elements_text(:'terms'::jsonb) t;\n"
+    "select 'T' || jsonb_build_object('rows', coalesce((select jsonb_agg(r - 'evidencia') from "
+    "jsonb_array_elements({fn}(t, null, :lim)->'rows') r), '[]'::jsonb))::text "
+    "from jsonb_array_elements_text(:'terms'::jsonb) t;\n"
+    "rollback;\n")
+
+
+def _clean_terms(terms: list[str], area: str | None) -> list[str]:
+    clean = sorted({t.strip() for t in terms if isinstance(t, str) and TERM.fullmatch(t.strip())})
+    if area:
+        if not re.fullmatch(r"[A-Z_]{2,20}", area):
+            raise EkbError("ROUTE_EKB_AREA_INVALID")
+        clean = sorted(set(clean) | {area})
+    if not clean:
+        raise EkbError("ROUTE_EKB_TERMS_EMPTY")
+    return clean
+
+
+def lookup_lot(area: str, skill_codes: list[str], paths: list[str], *, cfg: dict | None = None,
+               catalog: dict | None = None, policy: dict | None = None,
+               env: dict | None = None, psql: str = "psql") -> dict:
+    """Three read-only queries in one transaction, through the existing function:
+    C) by the catalogue codes that apply to the lot (p_codes);
+    R) by the lot's terms, kept only for the route's source_context (LF_ROUTE*);
+    T) the T56 text search, unchanged (kept next to the others, rule 8).
+    """
+    cfg = cfg or load_config()
+    catalog = load_catalog() if catalog is None else catalog
+    policy = load_authority() if policy is None else policy
+    profile = lot_profile(area, skill_codes)
+    codes = select_codes(catalog, profile)
+    terms = _clean_terms(lot_terms(area, skill_codes, paths), area)
+    env = dict(os.environ if env is None else env)
+    raw = _psql(_url(env, cfg["read_secret"]), LOT_SCRIPT.format(fn=cfg["lookup_function"]),
+                {"codes": json.dumps(codes), "terms": json.dumps(terms),
+                 "wide": str(WIDE_LIMIT), "lim": str(cfg["max_results"])}, psql, env)
+    docs: dict[str, list[list[dict]]] = {"C": [], "R": [], "T": []}
+    for line in raw.splitlines():
+        line = line.strip()
+        if line[:1] in docs:
+            rows = _doc_rows(line[1:])
+            if rows is None:
+                raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE")
+            docs[line[:1]].append(rows)
+    if len(docs["T"]) != len(terms) or len(docs["R"]) != len(terms) or len(docs["C"]) != (1 if codes else 0):
+        raise EkbError("ROUTE_EKB_UNAVAILABLE:SHAPE")
+    sections: dict[str, dict] = {}
+    ranked, omitted = _rank(docs["C"], WIDE_LIMIT, _codes_keep(codes, cfg))
+    sections["codes"] = _section(ranked, omitted, policy)
+    found = {e["codigo"] for e in sections["codes"]["entries"]}
+    sections["codes"]["not_found"] = sorted(set(codes) - found - {o["codigo"] for o in omitted})
+    route = _route_context(cfg)
+    ranked, omitted = _rank(docs["R"], cfg["max_results"],
+                            lambda row: "DUPLICADA" if row["codigo"] in found else route(row))
+    sections["route_text"] = _section(ranked, omitted, policy)
+    ranked, omitted = _rank(docs["T"], cfg["max_results"])
+    sections["text_unfiltered"] = _section(ranked, omitted, policy)
+    return {"schema_version": "LF_ROUTE_EKB_LOT_LOOKUP_V1", "profile": profile,
+            "codes": codes, "terms": terms, "sections": sections,
+            "queries": [
+                {"id": "C", "section": "codes", "p_search": None, "p_codes": codes,
+                 "p_limit": WIDE_LIMIT, "source_context": "LF_ROUTE*", "skipped": not codes},
+                {"id": "R", "section": "route_text", "p_search": terms, "p_codes": None,
+                 "p_limit": WIDE_LIMIT, "source_context": "LF_ROUTE*", "cut": cfg["max_results"]},
+                {"id": "T", "section": "text_unfiltered", "p_search": terms, "p_codes": None,
+                 "p_limit": cfg["max_results"], "source_context": None, "cut": cfg["max_results"]}]}
+
+
+def _section(ranked: list[dict], omitted: list[dict], policy: dict) -> dict:
+    entries, redactions, dropped, sanitized_out = _clean_entries(ranked)
+    for entry in entries:
+        entry["autoridad"] = authority("EKB", entry["codigo"], policy)
+    # Other projects' rows are counted, never listed one by one.
+    foreign = [o for o in omitted if o["reason"] == "CONTEXTO_AJENO"]
+    listed = [o for o in omitted if o["reason"] != "CONTEXTO_AJENO"] + sanitized_out
+    return {"entries": entries, "redactions": redactions, "dropped": dropped,
+            "omitted": listed, "omitted_other_context": len(foreign)}
+
+
+def _entry_lines(e: dict) -> list[str]:
+    return [f"### {e['codigo']} — {e['titulo'] or '(sin título)'}",
+            f"- Autoridad: {e['autoridad']} · Origen: {e['source_context'] or '-'}",
+            f"- Severidad: {e['severidad'] or '-'} · Frecuencia: {e['frecuencia'] or '-'} · Categoría: {e['categoria'] or '-'}",
+            f"- Patrón: {e['patron'] or '-'}",
+            f"- Causa raíz: {e['causa_raiz'] or '-'}",
+            f"- Prevención: {e['prevencion'] or '-'}",
+            f"- Validación: {e['validacion'] or '-'}", ""]
+
+
+def to_lot_markdown(result: dict) -> str:
+    lines = ["# Errores conocidos (EKB) para este lote", "",
+             "Consultado por la ruta antes de implementar (T56, F4.6). Revisa cada uno: "
+             "si tu cambio puede repetirlo, aplica la prevención y deja la validación como prueba.", "",
+             "Autoridad: lo obligatorio de este lote está en su ficha (pantalla.json, "
+             "reglas_negocio.json), su contrato y lf_rules.md. Aquí cada entrada dice su autoridad: "
+             f"{AUTH_ADVICE} orienta y no reemplaza a la ficha ni al contrato; {AUTH_REQUIRED} "
+             "solo para una regla de prevención promovida por el owner o una STD activa.", "",
+             "El detalle de la consulta (códigos pedidos, filas omitidas y por qué) está en "
+             "ekb_manifest.json, junto a este archivo.", ""]
+    for key in ("codes", "route_text", "text_unfiltered"):
+        section = result["sections"][key]
+        lines += [f"## {SECTION_TITLES[key]}", ""]
+        if key == "text_unfiltered":
+            lines += ["Búsqueda por texto sin filtrar por origen: puede traer errores de otros "
+                      "proyectos. Se conserva al lado de las anteriores hasta que el owner "
+                      "decida retirarla.", ""]
+        if not section["entries"]:
+            lines += ["Sin entradas.", ""]
+        for e in section["entries"]:
+            lines += _entry_lines(e)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _manifest(profile: dict, codes: list[str], terms: list[str], *, cfg: dict | None,
+              result: dict | None, status: str, reason: str | None, md: bytes | None) -> bytes:
+    import hashlib
+    try:
+        version = catalog_version()
+    except EkbError:
+        version = None
+    doc = {"schema_version": MANIFEST_SCHEMA,
+           "catalog": {"schema_version": "LF_ROUTE_ERROR_CATALOG_V1", "version": version},
+           "authority_policy": {
+               "OBLIGATORIA": "ficha, contrato, STD activa o prevention_rules promovida por el owner",
+               "RECOMENDACION": "todo lo demás (toda entrada del EKB no promovida)",
+               "source": "pilot/ekb/route_ekb_authority.json"},
+           "lot": profile, "codes_requested": codes, "terms": terms,
+           "lookup_function": cfg["lookup_function"] if cfg else None,
+           "queries": result["queries"] if result else [],
+           "sections": {}, "status": status, "omission_reason": reason,
+           "ekb_md_sha256": hashlib.sha256(md).hexdigest() if md is not None else None}
+    if result:
+        for key, section in result["sections"].items():
+            doc["sections"][key] = {
+                "returned": [{"codigo": e["codigo"], "source_context": e["source_context"] or None,
+                              "autoridad": e["autoridad"]} for e in section["entries"]],
+                "omitted": section["omitted"][:MANIFEST_MAX_OMITTED],
+                "omitted_not_listed": max(0, len(section["omitted"]) - MANIFEST_MAX_OMITTED),
+                "omitted_other_context": section["omitted_other_context"],
+                "sanitized": {"redactions": section["redactions"], "dropped": section["dropped"]},
+                **({"not_found": section["not_found"]} if "not_found" in section else {})}
+    return (json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def lot_context(area: str, skill_codes: list[str], paths: list[str], *,
+                env: dict | None = None, psql: str = "psql") -> tuple[bytes | None, bytes, str]:
+    """(ekb.md or None, ekb_manifest.json, status). Never blocks the route."""
+    env = dict(os.environ if env is None else env)
+    profile = lot_profile(area, skill_codes)
+    codes, terms, cfg = [], [], None
+
+    def skipped(reason: str, status: str = "SKIPPED", result: dict | None = None):
+        manifest = _manifest(profile, codes, terms, cfg=cfg, result=result, status=status,
+                             reason=reason, md=None)
+        return None, manifest, ("EKB_CONTEXT_EMPTY" if status == "EMPTY"
+                                else "EKB_CONTEXT_SKIPPED:" + reason)
+    try:
+        cfg = load_config()
+        codes = select_codes(load_catalog(), profile)
+        terms = _clean_terms(lot_terms(area, skill_codes, paths), area)
+    except EkbError as exc:
+        return skipped(str(exc))
+    if not env.get(cfg["read_secret"], "").strip():
+        return skipped("SECRET_MISSING")
+    try:
+        result = lookup_lot(area, skill_codes, paths, cfg=cfg, env=env, psql=psql)
+    except EkbError as exc:
+        return skipped(str(exc))
+    if not any(s["entries"] for s in result["sections"].values()):
+        return skipped("NO_MATCHES", "EMPTY", result)
+    text = to_lot_markdown(result)
+    if not all(is_clean(line) for line in text.splitlines()):
+        return skipped("UNSANITISED", result=result)   # defence in depth
+    raw = text.encode("utf-8")
+    if len(raw) > 64_000:
+        return skipped("TOO_LARGE", result=result)
+    manifest = _manifest(profile, codes, terms, cfg=cfg, result=result, status="ADDED",
+                         reason=None, md=raw)
+    count = sum(len(s["entries"]) for s in result["sections"].values())
+    return raw, manifest, "EKB_CONTEXT_ADDED:" + str(count)
 
 
 def probe(*, cfg: dict | None = None, env: dict | None = None, psql: str = "psql") -> dict:
