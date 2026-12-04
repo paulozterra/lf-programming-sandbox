@@ -389,7 +389,50 @@ try:
     auto_integrate.verify_generated_content(Api(), pr, paths, "generated-t7")
     print(json.dumps({"status": "PASS"}))
 except auto_integrate.PolicyBlocked as exc:
-    print(json.dumps({"status": "BLOCKED", "reason": str(exc)}))
+    # Diagnostic only: which check of the (unchanged) auto_integrate blocked,
+    # and for the analysis check, where the regeneration differs.
+    tb, lines = exc.__traceback__, []
+    while tb is not None:
+        if tb.tb_frame.f_code.co_filename.endswith("auto_integrate.py"):
+            lines.append([tb.tb_frame.f_code.co_name, tb.tb_lineno])
+        tb = tb.tb_next
+    out = {"status": "BLOCKED", "reason": str(exc), "blocked_at": lines}
+    try:
+        import tempfile
+        from analysis.host.request_catalog import resolve
+        from analysis.host.run_a1_a9_fixture import run_f4
+        from pilot.orchestrator.reuse_assessment import collect_findings, finding_areas
+        original = (trusted / "pilot/runs" / slug / "request.md").read_bytes()
+        _, fixture = resolve(trusted, original)
+        policy = json.loads((candidate / "pilot/runs" / slug / "reuse_assessment.json").read_text("utf-8")).get(
+            "finding_policy")
+        collected = collect_findings(trusted, policy["cutoff_commit"], slug) if policy else None
+        out["finding_policy_cutoff"] = (policy or {}).get("cutoff_commit")
+        with tempfile.TemporaryDirectory() as temp:
+            staging = Path(temp) / "pilot/runs" / slug
+            staging.mkdir(parents=True)
+            (staging / "request.md").write_bytes(original)
+            run_f4(Path(temp), slug=slug, fixtures=fixture, finding_areas=finding_areas(collected))
+            expected = json.loads((staging / "analysis.json").read_text("utf-8"))
+        got = json.loads((candidate / "pilot/runs" / slug / "analysis.json").read_text("utf-8"))
+        diff = []
+        def walk(a, b, path):
+            if len(diff) >= 15:
+                return
+            if isinstance(a, dict) and isinstance(b, dict):
+                for k in sorted(set(a) | set(b)):
+                    walk(a.get(k), b.get(k), path + "." + k)
+            elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+                for i, (x, y) in enumerate(zip(a, b)):
+                    walk(x, y, f"{path}[{i}]")
+            elif a != b:
+                diff.append([path, str(a)[:120], str(b)[:120]])
+        walk(expected, got, "$")
+        out["analysis_diff (regenerated, candidate)"] = diff
+        out["analysis_bytes_equal"] = (candidate / "pilot/runs" / slug / "analysis.json").read_bytes() ==             json.dumps(expected).encode() or None
+    except Exception as err:
+        out["diagnostic_error"] = repr(err)[:300]
+    print(json.dumps(out))
 '''
 
 
