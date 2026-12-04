@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,40 @@ FORBIDDEN = ("returncode", "exit", "passed_count", "command_count", "result_sha2
              "stderr", "holdout_sha256", "signal", "argv", "caso", "case", "duration",
              "elapsed", "tiempo")
 SENTINEL = "CENTINELA-SALIDA-PRIVADA-9431"
+HIDDEN_RETURNCODE = 77   # the failing command's returncode in visible(); never memory data
+# CHG-0800: git SHAs (40 hex) and sha256 (64 hex) are identifiers, not data
+# values; the fixture's commits change them on every run, so a "77" inside one
+# is not a leak. Everything else is searched with digit boundaries.
+HEX_ID = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![0-9a-f])")
+RETURNCODE_TEXT = re.compile(r"(?<![0-9])" + str(HIDDEN_RETURNCODE) + r"(?![0-9])")
+
+
+def _leaves(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _leaves(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _leaves(item)
+    else:
+        yield value
+
+
+def returncode_leaks(document: dict, markdown: str) -> list[str]:
+    """Where the hidden returncode appears as a value: a JSON number, a JSON
+    key or string, or Markdown text (hex identifiers excluded)."""
+    found = []
+    for leaf in _leaves(document):
+        if type(leaf) is int and leaf == HIDDEN_RETURNCODE:
+            found.append("json-number")
+        elif isinstance(leaf, str) and RETURNCODE_TEXT.search(HEX_ID.sub("", leaf)):
+            found.append("json-text:" + leaf[:60])
+    if RETURNCODE_TEXT.search(HEX_ID.sub("", json.dumps(document, ensure_ascii=False))):
+        found.append("json-dump")
+    if RETURNCODE_TEXT.search(HEX_ID.sub("", markdown)):
+        found.append("markdown")
+    return found
 
 
 def git(root: Path, *args: str) -> str:
@@ -262,7 +297,43 @@ class Privacy(Base):
             lowered = text.lower()
             for word in FORBIDDEN:
                 self.assertNotIn(word, lowered, word)
-            self.assertNotIn("77", text.replace("9100000001", "").replace("9100000002", ""))
+        # The input really carries the hidden returncode; the output never does.
+        self.assertIn('"returncode": %d' % HIDDEN_RETURNCODE, self.fx.comments_11()[0]["body"])
+        self.assertEqual(returncode_leaks(document, md.decode("utf-8")), [])
+
+    def test_returncode_check_fails_when_the_memory_really_carries_77(self):
+        """CHG-0800 negative case: a generator that copied the hidden returncode
+        into the memory, as a JSON field, inside a JSON text or in the Markdown,
+        is caught."""
+        document, md = self.fx.render(self.fx.comments_11(), self.fx.b)
+        text = md.decode("utf-8")
+        body = self.fx.comments_11()[0]["body"]
+        leaked = json.loads(body.split("```json\n", 1)[1].split("\n```", 1)[0])
+        code = next(c["returncode"] for c in leaked["commands"] if c["status"] == "FAIL")
+        self.assertEqual(code, HIDDEN_RETURNCODE)
+        as_field = copy.deepcopy(document)
+        as_field["attempts"][0]["exit_status"] = code
+        self.assertIn("json-number", returncode_leaks(as_field, text))
+        as_text = copy.deepcopy(document)
+        as_text["attempts"][0]["visible_failed"] = [f"std-be-05-spotless-check (rc {code})"]
+        self.assertTrue(returncode_leaks(as_text, text))
+        in_markdown = text + f"- Código de salida del comando: {code}\n"
+        self.assertEqual(returncode_leaks(document, in_markdown), ["markdown"])
+        glued = text.replace("- Resultado: BLOCKED_OR_FAILED",
+                             f"- Resultado: BLOCKED_OR_FAILED/rc{code}", 1)
+        self.assertEqual(returncode_leaks(document, glued), ["markdown"])
+
+    def test_returncode_check_ignores_hex_identifiers_that_contain_77(self):
+        """CHG-0800: the instability cause. A git SHA or sha256 that happens to
+        contain 77 is an identifier, not the returncode."""
+        document, md = self.fx.render(self.fx.comments_11(), self.fx.b)
+        unlucky = copy.deepcopy(document)
+        unlucky["attempts"][0]["base_head_sha"] = "77" * 20
+        unlucky["attempts"][0]["rule_sha256"] = "0" * 30 + "77" + "0" * 32
+        text = md.decode("utf-8") + "- request_memory.json sha256: " + "ab77" * 16 + "\n"
+        self.assertEqual(returncode_leaks(unlucky, text), [])
+        # The old substring check would have failed on exactly this output.
+        self.assertIn("77", json.dumps(unlucky) + text)
 
     def test_generator_never_opens_holdouts_or_claude_meta(self):
         opened = []
