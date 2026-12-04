@@ -208,9 +208,9 @@ def _rank(docs: list[list[dict]], limit: int, keep=None) -> tuple[list[dict], li
         -h["hits"], SEV_RANK.get(str(h["row"].get("severidad") or "").lower(), 3),
         -(h["row"].get("frecuencia") or 0), h["row"]["codigo"]))
     for item in ranked[limit:]:
-        omitted.setdefault(item["row"]["codigo"], _omit(item["row"], "CORTE_LIMITE"))
-    for code in merged:
-        omitted.pop(code, None)
+        omitted[item["row"]["codigo"]] = _omit(item["row"], "CORTE_LIMITE")
+    for item in ranked[:limit]:
+        omitted.pop(item["row"]["codigo"], None)
     return ranked[:limit], sorted(omitted.values(), key=lambda o: (o["reason"], o["codigo"]))
 
 

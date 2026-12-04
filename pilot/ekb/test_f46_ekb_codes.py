@@ -205,6 +205,18 @@ class LookupLot(unittest.TestCase):
         self.assertTrue(new)
         self.assertEqual(new, old["entries"])
 
+    def test_rows_cut_by_the_limit_are_reported(self):
+        many = [row(f"LF-ROUTE-X-{i:03d}", "LF_ROUTE_SANDBOX", "auth") for i in range(20)]
+        res = r.lookup_lot("BACKEND", ["SPRINGBOOT_EXP"], BACKEND_PATHS, env=ENV, policy=NO_PROMOTION,
+                           psql=fake_function_psql(self.tmp, rows=many))
+        for key in ("route_text", "text_unfiltered"):
+            sec = res["sections"][key]
+            cut = {o["codigo"] for o in sec["omitted"] if o["reason"] == "CORTE_LIMITE"}
+            kept = {e["codigo"] for e in sec["entries"]}
+            self.assertEqual(len(kept), 12, key)
+            self.assertEqual(cut | kept, {x["codigo"] for x in many}, key)
+            self.assertFalse(cut & kept, key)
+
     def test_sensitive_rows_are_sanitised_or_dropped(self):
         res = self.run_lot()
         blob = json.dumps(res, ensure_ascii=False)
