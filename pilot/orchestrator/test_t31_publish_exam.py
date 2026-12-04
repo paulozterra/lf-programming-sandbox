@@ -626,6 +626,46 @@ def test_doctor_passes_when_the_worker_environment_is_complete(tmp_path, monkeyp
     pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
 
 
+def test_doctor_declares_the_data_toolchain(tmp_path, monkeypatch):
+    """CHG-0793: a DATA lot needs psql even if its visible commands change."""
+    assert pe.AREA_TOOLS["DATA"] == ("psql",)
+    assert pe.AREA_TOOLS["BACKEND"] == ("java", "mvn") and pe.AREA_TOOLS["FRONTEND"] == ("node", "npm")
+    _doctor_case(tmp_path, monkeypatch, "lf-python", present=("lf-python", "git"))
+    monkeypatch.setattr(pe, "lot_area", lambda folder, task: "DATA")
+    runtime = tmp_path / "runtime-python"
+    runtime.write_text("#!/bin/sh\nexit 0\n")
+    runtime.chmod(0o755)
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:psql$"):
+        pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
+    (tmp_path / "vendor-path" / "psql").write_text("#!/bin/sh\nexit 0\n")
+    (tmp_path / "vendor-path" / "psql").chmod(0o755)
+    pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
+
+
+def test_visible_commands_get_the_worker_pg_bridge(tmp_path, monkeypatch):
+    """CHG-0793 (EKB DATA_VISIBLE_NO_DB_CONN): in the preflight, psql reaches the
+    disposable database as in the Worker: PG* derived from the approved DB_*,
+    never from ambient PG*. Without DB_* nothing is added."""
+    for key in ("DB_URL", "DB_USERNAME", "DB_PASSWORD"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("PGDATABASE", "ambient")
+    assert pe.visible_env()["PGDATABASE"] == "ambient"            # offline: unchanged
+    monkeypatch.setenv("DB_URL", "jdbc:postgresql://127.0.0.1:5432/pilot")
+    monkeypatch.setenv("DB_USERNAME", "pilot")
+    monkeypatch.setenv("DB_PASSWORD", "pilot")
+    monkeypatch.setenv("PGHOST", "db.example.test")
+    env = pe.visible_env()
+    assert {k: env[k] for k in ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD")} == {
+        "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGDATABASE": "pilot",
+        "PGUSER": "pilot", "PGPASSWORD": "pilot"}
+    probe = ("import os, sys; sys.exit(0 if (os.environ['PGHOST'], os.environ['PGDATABASE'], "
+             "os.environ['PGUSER']) == ('127.0.0.1', 'pilot', 'pilot') else 5)")
+    assert pe._visible_command([sys.executable, "-c", probe], tmp_path, 30) == 0
+    monkeypatch.setenv("DB_URL", "jdbc:postgresql://db.example.test:5432/pilot")
+    env = pe.visible_env()                                       # untrusted: nothing derived
+    assert env["PGHOST"] == "db.example.test" and env["PGDATABASE"] == "ambient"
+
+
 def test_outcome_is_only_reason_and_exit_code():
     from types import SimpleNamespace as R
     assert pe._outcome(R(reason="EXIT_NONZERO", returncode=1, stdout="SECRET", stderr="x")) == "EXIT_NONZERO:1"
@@ -638,7 +678,7 @@ def test_outcome_is_only_reason_and_exit_code():
 CANARY = ROOT / "pilot/orchestrator/fixtures/exam_canary"
 
 
-@pytest.mark.parametrize("name", ["backend", "frontend"])
+@pytest.mark.parametrize("name", ["backend", "frontend", "data"])
 def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
     sys.path.insert(0, str(ROOT))
     from pilot.orchestrator import exam_canary, exam_convention_v2 as v2
@@ -667,6 +707,10 @@ def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
     spec = json.loads(next((tmp_path / "pilot/runs" / canary["request"] / "templates").glob("*.json"))
                       .read_text())["task_spec"]
     names = [c["name"] for c in spec["acceptance_commands"]]
+    if name == "data":                                # CHG-0793: psql needs the PG* bridge
+        assert names == ["data-classpath-migrations", "data-migration-visible"]
+        assert spec["acceptance_commands"][1]["argv"][-1] == lot_paths[0]
+        return
     assert names[0] == ("backend-package" if name == "backend" else "frontend-install")
     if name == "frontend":
         assert "frontend-typed-client-diff" in names   # git-dependent visible command (CHG-0750)
@@ -683,7 +727,10 @@ def test_canary_ci_scope_covers_the_examiner_and_worker_path():
                  "pilot/worker_v08/worker_db_env.py", "vendor/programming-agent/src/x.py",
                  ".github/workflows/worker-native.yml", "pilot/orchestrator/generate_chain.py",
                  "pilot/orchestrator/contract_validate.py",
-                 "pilot/orchestrator/fixtures/exam_canary/backend/exam.py"):
+                 "pilot/orchestrator/fixtures/exam_canary/backend/exam.py",
+                 "pilot/orchestrator/fixtures/exam_canary/data/exam.py",
+                 "pilot/orchestrator/infra_validate.py", "pilot/config/projects/sandbox.json",
+                 "pilot/orchestrator/dependency_allowlist_v1.json"):
         assert in_scope([path]), path
     for path in ("standards/CAMBIOS.md", "apps/time-service/pom.xml", "pilot/runs/req-1/lots.json",
                  "pilot/orchestrator/examiner_queue.py", ".github/workflows/train.yml"):
@@ -694,6 +741,28 @@ def test_canary_ci_scope_covers_the_examiner_and_worker_path():
     assert "services" not in job                     # the database comes from examiner_env.sh
     for forbidden in ("ln -sfn", "settings.xml", "playwright install", "pg_isready"):
         assert forbidden not in runs                 # no worker-native.yml step is repeated
+
+
+def test_data_canary_lot_is_the_existing_migration_and_its_rollback():
+    """CHG-0793: req-990003 is a free synthetic id; its lot is migrations_root's
+    V1 and the sibling rollback U1, which check_data accepts as they are."""
+    sys.path.insert(0, str(ROOT))
+    from pilot.orchestrator import exam_canary
+    from pilot.config.project_config import area_component
+    ids = {c["request"] for c in exam_canary.CANARIES.values()}
+    assert ids == {"req-990001", "req-990002", "req-990003"}
+    paths = exam_canary.lot_paths(exam_canary.CANARIES["DATA"])
+    root = area_component("DATA", "maven")["migrations_root"]
+    assert paths == [root + "/V1__sbx_b2b_login.sql",
+                     root.rsplit("/", 1)[0] + "/rollback/U1__sbx_b2b_login.sql"]
+    assert all((ROOT / p).is_file() for p in paths)
+    sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
+    import infra_validate
+    assert infra_validate.check_data(ROOT, paths) is True
+    killed = {"no-email-check": "CANARY_DATA_CONSTRAINT", "rollback-partial": "CANARY_DATA_ROLLBACK"}
+    assert sorted(d.name for d in (CANARY / "data/mut").iterdir()) == sorted(killed)
+    trace = json.loads((CANARY / "data/trace.json").read_text())
+    assert all(trace[code].startswith("contract:") for code in killed.values())
 
 
 def test_canary_ci_job_is_smoke_until_the_owner_makes_it_blocking():

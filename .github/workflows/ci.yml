@@ -869,7 +869,7 @@ jobs:
     # repeated here (so no setup-java + T57 pair either). Runs for PRs that touch the examiner/Worker path
     # (exam_canary.py SCOPE) and on manual dispatch. Nothing is encrypted or
     # published.
-    name: examiner canary (publish_exam end to end, BACKEND + FRONTEND)
+    name: examiner canary (publish_exam end to end, BACKEND + FRONTEND + DATA)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:

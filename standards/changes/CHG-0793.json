@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0793",
+  "title": "Examinador DATA: PG* del Worker en el preflight visible, psql en el doctor y canario req-990003 en smoke",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Entrega de preparación DATA del 04/12/2026 (diagnóstico B1, huecos 1 y 2) y decisiones del owner del 04/12/2026: PR A aprobado tal cual (B1 con PG* desde worker_db_env en el preflight; doctor con AREA_TOOLS[\"DATA\"] = (\"psql\",), opción (a), porque el examen DATA prueba SQL y Flyway real lo cubre el CI backend al integrar; canario req-990003 en smoke; sección DATA del manual). El canario DATA pasa a bloqueante tras 5 corridas verdes propias, en un PR de una línea aparte, desacoplado del 07/12."
+  },
+  "reason": "B1: publish_exam.visible_preflight ejecutaba los comandos visibles con command_env() (os.environ + SBX_FIXTURE_*), sin las variables libpq; examiner_env.sh solo exporta DB_* y JAVA_HOME, así que el visible DATA data-migration-visible (psql -f V…sql) se habría conectado por socket con el usuario del sistema y la referencia de todo examen DATA habría fallado (EXAM_REFERENCE_FAILS_VISIBLE). Es el defecto del EKB DATA_VISIBLE_NO_DB_CONN, corregido en el Worker el 24/11 (CHG-0352) y no heredado por el preflight (25/11). Ahora visible_env() agrega a command_env() los DB_* aprobados y los PG* que deriva worker_db_env._approved_environment(), la misma función del Worker, del oráculo y de _database_ready; sin DB_* (tareas offline) o con DB_* incompletos o no confiables no agrega nada, como antes (el doctor ya bloquea en ese caso). BACKEND y FRONTEND reciben también PG* en el preflight, igual que en el Worker. Hueco 2: AREA_TOOLS declara DATA = (psql,); antes psql solo se exigía por ser argv[0] de un visible. Hueco 1: exam_canary.py suma el canario DATA req-990003/req990003data1 (ids libres): su lote es la migración existente migrations_root/V1__sbx_b2b_login.sql y su rollback db/rollback/U1__sbx_b2b_login.sql (lot_paths usa migrations_root para DATA; BACKEND y FRONTEND no cambian), la referencia es main sin cambios y los visibles salen de generate_chain.acceptance(\"DATA\"). El examen (fixtures/exam_canary/data/exam.py, solo psql, datos ficticios) comprueba base limpia, que la migración aplica y crea sus tablas, constraints (cuenta válida aceptada; dominio en mayúsculas, duplicado por lower(email) y sesión de cuenta inexistente rechazados), el índice de intentos, una consulta cuenta-sesión, que el rollback aplica y quita tablas y función, y que la migración se reaplica. Mutantes: no-email-check (V1 sin el CHECK del correo, muere por CANARY_DATA_CONSTRAINT) y rollback-partial (U1 sin el DROP de sesiones, muere por CANARY_DATA_ROLLBACK). SCOPE del canario agrega infra_validate.py, dependency_allowlist_v1.json y pilot/config/projects/*; el job examiner-canary pasa a llamarse BACKEND + FRONTEND + DATA y sigue en smoke (continue-on-error). EXAMINADOR_AUTOMATICO.md gana una sección DATA (visibles, solo psql, migraciones previas antes de la del lote, constraints con un insert válido previo, consulta, rollback y reaplicación, nunca semillas fuera de la regla — CHG-0404 —, datos ficticios y hashes construidos en SQL, mutantes típicos). Regla 8: el orden de rehearse, el veredicto, los criterios de aceptación, las plantillas, lo que recibe el constructor, el Worker, los canarios BACKEND y FRONTEND, sus fixtures y su alcance quedan sin cambios; nada se retira. Ensayo en el CI del PR con el job examiner-canary. Sin cambios en vendor, upstream, productores fijados, oráculo, holdouts, exámenes publicados, sandbox_train.py ni Supabase.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/fixtures/exam_canary/data/exam.py",
+      "pilot/orchestrator/fixtures/exam_canary/data/mut/no-email-check/apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+      "pilot/orchestrator/fixtures/exam_canary/data/mut/rollback-partial/apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+      "pilot/orchestrator/fixtures/exam_canary/data/trace.json",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0793.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {}
+}
