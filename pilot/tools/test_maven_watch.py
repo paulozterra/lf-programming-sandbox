@@ -97,6 +97,90 @@ def test_recent_repository_entries_name_the_artifact_in_flight(tmp_path):
         os.path.join("org", "apache", "maven", "plugins", "maven-help-plugin", "3.4.0")]
 
 
+# CHG-0806: the leaf selection must not depend on mtime order, clock ties or
+# walk order. The CI of PR #1103 (run 47455072404, attempt 1) got the parent
+# 'maven-help-plugin' as well as '3.4.0' because both had a recent mtime and
+# the parent sorted first.
+def _tree(root, entries):
+    """entries: {relative path: mtime}; a path ending in '/' is a folder.
+    Folders get their mtime after their children are created."""
+    for rel in sorted(entries, key=len):
+        path = root / rel.rstrip("/")
+        if rel.endswith("/"):
+            path.mkdir(parents=True, exist_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+    for rel in sorted(entries, key=len, reverse=True):
+        os.utime(root / rel.rstrip("/"), (entries[rel], entries[rel]))
+    for folder in sorted({p for p in root.rglob("*") if p.is_dir()}, key=lambda p: -len(p.parts)):
+        rel = folder.relative_to(root).as_posix()
+        if rel + "/" not in entries:
+            os.utime(folder, (1, 1))
+
+
+def _rel(*parts):
+    return os.path.join(*parts)
+
+
+def test_recent_entries_parent_with_same_mtime_as_leaf_is_not_reported(tmp_path):
+    root = tmp_path / "repository"
+    _tree(root, {"org/": 100, "org/x/": 100, "org/x/x/": 100, "org/x/x/1.0/": 100})
+    assert mw.recent_repository_entries(str(root), 50) == [_rel("org", "x", "x", "1.0")]
+
+
+def test_recent_entries_parent_newer_than_leaf_is_not_reported(tmp_path):
+    root = tmp_path / "repository"
+    _tree(root, {"org/": 300, "org/x/": 200, "org/x/x/": 150, "org/x/x/1.0/": 100,
+                 "org/x/x/1.0/x-1.0.pom": 90})
+    assert mw.recent_repository_entries(str(root), 50) == [_rel("org", "x", "x", "1.0", "x-1.0.pom")]
+
+
+def test_recent_entries_several_leaves_newest_first_path_on_ties(tmp_path):
+    root = tmp_path / "repository"
+    _tree(root, {"a/": 500, "a/one/": 400, "a/two/": 300, "b/": 500, "b/three/": 300,
+                 "c/old/": 10})
+    assert mw.recent_repository_entries(str(root), 50) == [
+        _rel("a", "one"), _rel("a", "two"), _rel("b", "three")]
+
+
+def test_recent_entries_limit_counts_leaves_only(tmp_path):
+    root = tmp_path / "repository"
+    _tree(root, {"a/": 900, "a/l1/": 100, "a/l2/": 200, "a/l3/": 300, "a/l4/": 400})
+    assert mw.recent_repository_entries(str(root), 50, limit=2) == [_rel("a", "l4"), _rel("a", "l3")]
+    assert mw.recent_repository_entries(str(root), 50, limit=0) == []
+    assert mw.recent_repository_entries(str(root), 50, limit=9) == [
+        _rel("a", "l4"), _rel("a", "l3"), _rel("a", "l2"), _rel("a", "l1")]
+
+
+def test_recent_entries_same_result_for_any_walk_order_and_mtime_ties(tmp_path, monkeypatch):
+    """500 seeded combinations of walk order and mtimes (with forced ties and
+    parents newer than leaves): the result is always the expected leaves."""
+    import random
+    root = tmp_path / "repository"
+    shape = ["g/", "g/a/", "g/a/1.0/", "g/a/1.0/a-1.0.jar", "g/b/", "g/b/2.0/", "h/", "h/c/"]
+    leaves = {"g/a/1.0/a-1.0.jar", "g/b/2.0/", "h/c/"}
+    real_walk = os.walk
+    rng = random.Random(803)
+    for _ in range(500):
+        mtimes = {rel: rng.choice([100, 100, 200, 300]) for rel in shape}
+        _tree(root, mtimes)
+        order = rng.random()
+
+        def shuffled_walk(top, _order=order):
+            local = random.Random(_order)
+            for folder, dirs, files in real_walk(top):
+                local.shuffle(dirs)
+                local.shuffle(files)
+                yield folder, dirs, files
+
+        monkeypatch.setattr(mw.os, "walk", shuffled_walk)
+        got = mw.recent_repository_entries(str(root), 50, limit=9)
+        monkeypatch.setattr(mw.os, "walk", real_walk)
+        expected = sorted(leaves, key=lambda rel: (-mtimes[rel], os.path.normpath(rel.rstrip("/"))))
+        assert got == [os.path.normpath(rel.rstrip("/")) for rel in expected]
+
+
 def test_parse_proc_net_by_socket_inode():
     text = ("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
             "   0: 0100007F:A1B2 0100007F:4E20 01 00000000:00000000 00:00000000 00000000  1001        0 5555 1\n"

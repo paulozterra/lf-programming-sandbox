@@ -38,6 +38,14 @@ HEX_ID = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![0-9a-f])")
 RETURNCODE_TEXT = re.compile(r"(?<![0-9])" + str(HIDDEN_RETURNCODE) + r"(?![0-9])")
 
 
+def number_in(text: str, number: str) -> bool:
+    """CHG-0806: a number of another request (comment id, run id) appears in
+    the text as a number: digit boundaries, hex identifiers excluded. A plain
+    substring check fails at random when a fresh SHA or sha256 contains it."""
+    return re.search(r"(?<![0-9])" + re.escape(number) + r"(?![0-9])",
+                     HEX_ID.sub("", text)) is not None
+
+
 def _leaves(value):
     if isinstance(value, dict):
         for key, item in value.items():
@@ -370,9 +378,37 @@ class Isolation(Base):
         mixed = self.fx.comments_11() + self.fx.comments_12()
         document, md = self.fx.render(mixed, self.fx.b)
         for text in (rm.canonical(document).decode("utf-8"), md.decode("utf-8")):
-            for leak in ("req12", "req-12", "9200000001", SHA3, "201", "202", "req12-secret-check",
+            for leak in ("req12", "req-12", SHA3, "req12-secret-check",
                          "Regla vigente del pedido req-12"):
                 self.assertNotIn(leak, text)
+            # CHG-0806: request B's comment and run ids are numbers; searched
+            # as numbers so a sha256 of request A that contains "202" is not a leak.
+            for number in ("9200000001", "201", "202"):
+                self.assertFalse(number_in(text, number), number)
+
+    def test_number_check_catches_ids_of_another_request(self):
+        """CHG-0806: the number check still sees request B's ids wherever the
+        memory would carry them, alone or glued to other text."""
+        _, md = self.fx.render(self.fx.comments_11(), self.fx.b)
+        text = md.decode("utf-8")
+        for number in ("201", "202", "9200000001"):
+            self.assertFalse(number_in(text, number), number)
+            for leaked in (text.replace("- Comentarios de origen: 101", f"- Comentarios de origen: {number}, 101", 1),
+                           text + f"- Runs de origen: {number}\n",
+                           text + f"- Comentario #{number}\n",
+                           text + f"- id={number};\n"):
+                self.assertTrue(number_in(leaked, number), (number, leaked[-40:]))
+
+    def test_number_check_ignores_hex_identifiers_that_contain_the_id(self):
+        """CHG-0806: the instability cause (CI of PR #1106, run 47457363594):
+        the request_memory.json sha256 of request A contained "202"."""
+        _, md = self.fx.render(self.fx.comments_11(), self.fx.b)
+        text = (md.decode("utf-8")
+                + "- request_memory.json sha256: 36a2a648995e59966a34055d1905bda98d4202e9c236666e33b36779ac759eab\n"
+                + "- SHA de propuesta: `" + "201" * 13 + "a`\n")
+        for number in ("201", "202"):
+            self.assertIn(number, text)          # the old substring check failed here
+            self.assertFalse(number_in(text, number), number)
 
     def test_only_the_request_issue_is_read(self):
         seen = []

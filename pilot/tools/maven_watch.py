@@ -534,7 +534,13 @@ def recent_repository_entries(repository: str, since: float, limit: int = 3,
                               budget: float = 3.0) -> list[str]:
     """Newest files and folders of the local repository modified after the
     JVM started: the resolver creates the artifact's folder before it asks
-    the remote, so while a request hangs this names the artifact path."""
+    the remote, so while a request hangs this names the artifact path.
+
+    CHG-0806: only leaves are reported. An entry is dropped when any other
+    recent entry lies below it, whatever their mtimes (creating a file
+    touches its folder, so a parent can be as new as or newer than the
+    leaf). Leaves are then ordered by mtime, newest first, and by path on
+    ties, so the result does not depend on clock resolution or walk order."""
     deadline = time.monotonic() + budget
     found: list[tuple[float, str]] = []
     for folder, dirs, files in os.walk(repository):
@@ -548,14 +554,15 @@ def recent_repository_entries(repository: str, since: float, limit: int = 3,
                 continue
             if mtime >= since:
                 found.append((mtime, os.path.relpath(path, repository)))
-    found.sort(reverse=True)
-    leaves = []
+    ancestors = set()
     for _, rel in found:
-        if not any(other.startswith(rel + os.sep) for other in leaves):
-            leaves.append(rel)
-        if len(leaves) >= limit:
-            break
-    return leaves
+        parent = os.path.dirname(rel)
+        while parent and parent not in ancestors:
+            ancestors.add(parent)
+            parent = os.path.dirname(parent)
+    leaves = sorted(((mtime, rel) for mtime, rel in found if rel not in ancestors),
+                    key=lambda entry: (-entry[0], entry[1]))
+    return [rel for _, rel in leaves[:max(limit, 0)]]
 
 
 # ------------------------------------------------------------------ dumps
