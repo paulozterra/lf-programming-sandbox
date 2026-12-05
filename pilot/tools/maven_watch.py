@@ -536,7 +536,7 @@ def recent_repository_entries(repository: str, since: float, limit: int = 3,
     JVM started: the resolver creates the artifact's folder before it asks
     the remote, so while a request hangs this names the artifact path.
 
-    CHG-0803: only leaves are reported. An entry is dropped when any other
+    CHG-0806: only leaves are reported. An entry is dropped when any other
     recent entry lies below it, whatever their mtimes (creating a file
     touches its folder, so a parent can be as new as or newer than the
     leaf). Leaves are then ordered by mtime, newest first, and by path on

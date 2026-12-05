@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_STANDARD_CHANGE_V1",
-  "change_id": "CHG-0803",
+  "change_id": "CHG-0806",
   "title": "Pruebas inestables de raíz: maven_watch informa solo hojas recientes (sin depender del orden por mtime) y F4.3 busca los ids de otro pedido como números, no como subcadenas de hashes",
   "change_class": "EDITORIAL",
   "trigger": {
@@ -17,7 +17,7 @@
       "pilot/tools/maven_watch.py",
       "pilot/tools/test_maven_watch.py",
       "standards/CAMBIOS.md",
-      "standards/changes/CHG-0803.json"
+      "standards/changes/CHG-0806.json"
     ]
   },
   "existing_code_impact": {

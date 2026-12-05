@@ -97,7 +97,7 @@ def test_recent_repository_entries_name_the_artifact_in_flight(tmp_path):
         os.path.join("org", "apache", "maven", "plugins", "maven-help-plugin", "3.4.0")]
 
 
-# CHG-0803: the leaf selection must not depend on mtime order, clock ties or
+# CHG-0806: the leaf selection must not depend on mtime order, clock ties or
 # walk order. The CI of PR #1103 (run 47455072404, attempt 1) got the parent
 # 'maven-help-plugin' as well as '3.4.0' because both had a recent mtime and
 # the parent sorted first.

@@ -39,7 +39,7 @@ RETURNCODE_TEXT = re.compile(r"(?<![0-9])" + str(HIDDEN_RETURNCODE) + r"(?![0-9]
 
 
 def number_in(text: str, number: str) -> bool:
-    """CHG-0803: a number of another request (comment id, run id) appears in
+    """CHG-0806: a number of another request (comment id, run id) appears in
     the text as a number: digit boundaries, hex identifiers excluded. A plain
     substring check fails at random when a fresh SHA or sha256 contains it."""
     return re.search(r"(?<![0-9])" + re.escape(number) + r"(?![0-9])",
@@ -381,13 +381,13 @@ class Isolation(Base):
             for leak in ("req12", "req-12", SHA3, "req12-secret-check",
                          "Regla vigente del pedido req-12"):
                 self.assertNotIn(leak, text)
-            # CHG-0803: request B's comment and run ids are numbers; searched
+            # CHG-0806: request B's comment and run ids are numbers; searched
             # as numbers so a sha256 of request A that contains "202" is not a leak.
             for number in ("9200000001", "201", "202"):
                 self.assertFalse(number_in(text, number), number)
 
     def test_number_check_catches_ids_of_another_request(self):
-        """CHG-0803: the number check still sees request B's ids wherever the
+        """CHG-0806: the number check still sees request B's ids wherever the
         memory would carry them, alone or glued to other text."""
         _, md = self.fx.render(self.fx.comments_11(), self.fx.b)
         text = md.decode("utf-8")
@@ -400,7 +400,7 @@ class Isolation(Base):
                 self.assertTrue(number_in(leaked, number), (number, leaked[-40:]))
 
     def test_number_check_ignores_hex_identifiers_that_contain_the_id(self):
-        """CHG-0803: the instability cause (CI of PR #1106, run 47457363594):
+        """CHG-0806: the instability cause (CI of PR #1106, run 47457363594):
         the request_memory.json sha256 of request A contained "202"."""
         _, md = self.fx.render(self.fx.comments_11(), self.fx.b)
         text = (md.decode("utf-8")
