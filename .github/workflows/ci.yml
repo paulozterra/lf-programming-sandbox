@@ -319,6 +319,9 @@ jobs:
     outputs:
       policy_c_notify: ${{ steps.policy_c_branch.outputs.accepted }}
     steps:
+      - name: TEMPORARY CHG-0810 wake rehearsal (reverted in the next commit)
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == 'lf/chg-h2-bot-ci-signal'
+        run: exit 1
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
