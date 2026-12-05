@@ -150,8 +150,11 @@ def test_ci_wakes_the_watchdog_only_for_failed_dispatched_runs():
     text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     jobs = yaml.safe_load(text)["jobs"]
     wake = jobs["wake-route-watchdog"]
-    # Same verdict jobs as the Policy C hand-off: one red, the other wakes.
-    assert sorted(wake["needs"]) == sorted(jobs["notify-policy-c"]["needs"])
+    # Every other job: it runs last, so the source run is complete (or about
+    # to be) when the watchdog reads it. Rehearsal: with only the verdict jobs,
+    # examiner-canary kept the run open 4 min and main's watchdog read it as
+    # RUTA_SOURCE_NOT_FAILED.
+    assert sorted(wake["needs"]) == sorted(j for j in jobs if j != "wake-route-watchdog")
     assert "github.event_name == 'workflow_dispatch'" in wake["if"]
     assert "always()" in wake["if"] and "failure" in wake["if"]
     assert wake["permissions"] == {"actions": "write"}
