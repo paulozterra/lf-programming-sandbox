@@ -74,6 +74,14 @@ jobs:
               | grep -E '^pilot/runs/[a-z][a-z0-9_-]{0,63}/request[.]md$' \
               > "$RUNNER_TEMP/t7-requests.txt"
           fi
+          # CHG-0808 (H3): push and Train-handoff runs of one merged request are
+          # both kept (rule 8); the later one stops green on admitted work.
+          # T12 reruns regenerate on purpose; schedule already filters (R1).
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ] && [ "${{ inputs.rerun || 'false' }}" != "true" ] \
+              && [ -s "$RUNNER_TEMP/t7-requests.txt" ]; then
+            python3 -m pilot.workflow_entrypoint pilot/orchestrator/t7_pending_reconcile.py \
+              --filter-admitted "$RUNNER_TEMP/t7-requests.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           if [ ! -s "$RUNNER_TEMP/t7-requests.txt" ]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -135,7 +143,16 @@ jobs:
             done < "$RUNNER_TEMP/t7-requests.txt"
           }
           guard_requests
-          git push --set-upstream origin "$branch"
+          if ! git push --set-upstream origin "$branch"; then
+            # CHG-0808 (H3): a rejected push is a duplicate only when the remote
+            # already holds this run's requests (latest main or an open generated PR).
+            if [ "${{ inputs.rerun || 'false' }}" != "true" ] && [ "$GITHUB_EVENT_NAME" != "schedule" ] \
+                && python3 -m pilot.workflow_entrypoint pilot/orchestrator/t7_pending_reconcile.py \
+                  --duplicate-push "$RUNNER_TEMP/t7-requests.txt" | tee -a "$GITHUB_STEP_SUMMARY"; then
+              exit 0
+            fi
+            exit 1
+          fi
           guard_requests
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
             --draft --title "[DRAFT][T7] generated admission for $short_sha" \
