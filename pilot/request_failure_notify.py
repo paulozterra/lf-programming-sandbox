@@ -289,7 +289,11 @@ def generated_ci_issue(api, run: dict) -> int | None:
     integration = re.fullmatch(
         r"lf/native-integration/([a-z][a-z0-9_-]{0,31})-run-[1-9][0-9]*", branch)
     t7 = re.fullmatch(r"lf/generated-t7/[0-9a-f]{12}(?:-req-[1-9][0-9]*)?", branch)
-    if not any((direct, register, integration, t7)):
+    # CHG-0810 (H2): every bot family Policy C accepts maps to its request.
+    exam = (re.fullmatch(r"lf/exam/([a-z][a-z0-9_-]{0,31})", branch)
+            or re.fullmatch(r"lf/exam-retire/([a-z][a-z0-9_-]{0,31})-[0-9a-f]{12}", branch))
+    registry = re.fullmatch(r"lf/implemented-registry/[0-9a-f]{12}", branch)
+    if not any((direct, register, integration, t7, exam, registry)):
         return None
     prs = api.api("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
     if not isinstance(prs, list) or len(prs) >= 100:
@@ -304,17 +308,17 @@ def generated_ci_issue(api, run: dict) -> int | None:
         return None
     if direct:
         return int(direct.group(1))
-    if register or integration:
-        task = registered_task if register else integration.group(1)
+    if register or integration or exam:
+        task = registered_task if register else (integration or exam).group(1)
         slugs = request_for_task(task)
         return int(next(iter(slugs))[4:]) if len(slugs) == 1 else None
     files = api.api("GET", f"/pulls/{matches[0]['number']}/files?per_page=100")
     if not isinstance(files, list) or len(files) >= 100:
         return None
+    owned = (r"pilot/runs/(req-[1-9][0-9]*)/(?:analysis|state|lots|chain_plan)[.]json"
+             if t7 else r"pilot/runs/(req-[1-9][0-9]*)/.+")
     slugs = {m.group(1) for row in files if isinstance(row, dict)
-             and (m := re.fullmatch(r"pilot/runs/(req-[1-9][0-9]*)/"
-                                     r"(?:analysis|state|lots|chain_plan)[.]json",
-                                     str(row.get("filename") or "")))}
+             and (m := re.fullmatch(owned, str(row.get("filename") or "")))}
     return int(next(iter(slugs))[4:]) if len(slugs) == 1 else None
 
 
@@ -740,22 +744,78 @@ def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
             or "lf-request" not in {l.get("name") for l in issue.get("labels", [])}):
         return "T20_RETRY_ISSUE_UNVERIFIED"
     done = f"<!-- LF_T20_CI_RETRY_EXHAUSTED:{pr}:{sha} -->"
-    if any(done in str(row.get("body") or "")
-           for row in api.pages(f"/issues/{number}/comments")
-           if isinstance(row, dict)
-           and (row.get("user") or {}).get("login") == "github-actions[bot]"):
+    stuck_marker = f"<!-- LF_BOT_CI_STUCK:{pr}:{sha} -->"
+    bodies = [str(row.get("body") or "") for row in api.pages(f"/issues/{number}/comments")
+              if isinstance(row, dict)
+              and (row.get("user") or {}).get("login") == "github-actions[bot]"]
+    notified = any(done in body for body in bodies)
+    if notified and any(stuck_marker in body for body in bodies):
         return "T20_RETRY_EXHAUSTION_ALREADY_NOTIFIED"
-    body = (done + "\nCI_RETRY_EXHAUSTED: CI del PR del bot #" + str(pr) +
-            " volvió a fallar tras el único reintento por HEAD " + sha +
-            ". Corrida fallida: https://github.com/" + REPO +
-            "/actions/runs/" + str(run["id"]) +
-            ". No se volverá a despachar para ese HEAD. "
-            "Revisar infraestructura/Playwright; no se agregaron etiquetas.")
+    # CHG-0810 (H2): after T20, either T20_MAIN_UPDATE can still bring main
+    # into the branch (in recovery, no label) or nothing automatic is left
+    # (stuck: visible label). One notice per (PR, HEAD) and state.
+    blocked = main_update_blocked(api, pr, sha, branch, comments)
+    if notified and blocked in (None, "UNKNOWN"):
+        return "T20_RETRY_EXHAUSTION_ALREADY_NOTIFIED"
+    link = "https://github.com/" + REPO + "/actions/runs/" + str(run["id"])
+    if blocked in (None, "UNKNOWN"):
+        state = ("\nEstado: `PEDIDO_CI_BOT_EN_RECUPERACION`: T20_MAIN_UPDATE integrará main "
+                 "en la rama en el próximo barrido CP3.6." if blocked is None else
+                 "\nEstado de la recuperación no determinado; no se agregaron etiquetas.")
+    else:
+        state = ("\n" + stuck_marker + "\nEstado: `PEDIDO_CI_BOT_TRABADO` (" + blocked +
+                 "): no queda recuperación automática para este HEAD. Se agrega "
+                 "`lf-request-blocked`.")
+    if notified:
+        body = ("CI del PR del bot #" + str(pr) + ", HEAD " + sha + ". Corrida fallida: "
+                + link + state)
+    else:
+        body = (done + "\nCI_RETRY_EXHAUSTED: CI del PR del bot #" + str(pr) +
+                " volvió a fallar tras el único reintento por HEAD " + sha +
+                ". Corrida fallida: " + link +
+                ". No se volverá a despachar para ese HEAD. "
+                "Revisar infraestructura/Playwright." + state)
     stop = notification_lifecycle(api, number)
     if stop:
         return stop
+    if blocked not in (None, "UNKNOWN"):
+        api.api("POST", f"/issues/{number}/labels", {"labels": ["lf-request-blocked"]})
     api.api("POST", f"/issues/{number}/comments", {"body": body})
-    return "T20_RETRY_EXHAUSTION_NOTIFIED"
+    return ("T20_RETRY_EXHAUSTION_STUCK_NOTIFIED" if blocked not in (None, "UNKNOWN")
+            else "T20_RETRY_EXHAUSTION_NOTIFIED")
+
+
+def main_update_blocked(api, pr: int, sha: str, branch: str, pr_comments: list) -> str | None:
+    """CHG-0810 (H2): why T20_MAIN_UPDATE (CHG-0809) cannot act on this red
+    HEAD now, None if it can, "UNKNOWN" on any doubt (then no label: the
+    historical behaviour, rule 8)."""
+    try:
+        from pilot.auto_integrate import accepted_branch_kind
+        from pilot.orchestrator.bot_main_update import (BOT_EMAIL, MAX_UPDATES, ledger,
+                                                         updatable)
+        if not updatable(accepted_branch_kind(branch)):
+            return "FAMILIA_SIN_ACTUALIZACION"
+        done = ledger(pr_comments, pr)
+        if len(done) >= MAX_UPDATES:
+            return "ACTUALIZACIONES_AGOTADAS"
+        main = api.api("GET", "/commits/main").get("sha")
+        if not isinstance(main, str) or not re.fullmatch(r"[0-9a-f]{40}", main):
+            return "UNKNOWN"
+        if any(tried == main for _, tried in done):
+            return "MAIN_YA_PROBADO"
+        compare = api.api("GET", f"/compare/{main}...{sha}")
+        if type(compare.get("behind_by")) is not int:
+            return "UNKNOWN"
+        if compare["behind_by"] < 1:
+            return "MAIN_SIN_CAMBIOS"
+        commits = compare.get("commits")
+        if not isinstance(commits, list) or not commits or any(
+                (((c or {}).get("commit") or {}).get(who) or {}).get("email") != BOT_EMAIL
+                for c in commits for who in ("author", "committer")):
+            return "COMMITS_NO_BOT"
+        return None
+    except Exception:  # noqa: BLE001 - doubt keeps the historical notice
+        return "UNKNOWN"
 
 
 def check_run(api: Github, run: dict) -> str:
@@ -776,6 +836,9 @@ def check_run(api: Github, run: dict) -> str:
         or re.fullmatch(r"lf/native-integration/[a-z][a-z0-9_-]{0,31}-run-[1-9][0-9]*", branch)
         or re.fullmatch(r"lf/generated-t7/[0-9a-f]{12}(?:-req-[1-9][0-9]*)?", branch)
         or re.fullmatch(r"lf/request/req-[1-9][0-9]*", branch)
+        or re.fullmatch(r"lf/exam/[a-z][a-z0-9_-]{0,31}", branch)
+        or re.fullmatch(r"lf/exam-retire/[a-z][a-z0-9_-]{0,31}-[0-9a-f]{12}", branch)
+        or re.fullmatch(r"lf/implemented-registry/[0-9a-f]{12}", branch)
     )
     if (generated and route_name(run) == "ci"
             and re.fullmatch(r"[0-9a-f]{40}", sha)):
@@ -957,6 +1020,26 @@ def simulate(api, run_id: int) -> dict:
             "already_notified_in_issue": already, "writes": []}
 
 
+SOURCE_WAIT_SECONDS = 240
+RUNNING = ("queued", "in_progress", "waiting", "requested", "pending")
+
+
+def await_source_completion(api, run_id: int, *, wait=SOURCE_WAIT_SECONDS,
+                            sleep=None, clock=None) -> dict:
+    """CHG-0810 (H2): a run that wakes the watchdog from its own last step or
+    job is still in progress when the watchdog starts. Wait, bounded, for the
+    source to complete instead of reading it as 'not failed'."""
+    import time
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    deadline = clock() + wait
+    run = api.api("GET", f"/actions/runs/{run_id}")
+    while run.get("status") in RUNNING and clock() < deadline:
+        sleep(10)
+        run = api.api("GET", f"/actions/runs/{run_id}")
+    return run
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-id", type=int)
@@ -974,7 +1057,7 @@ def main():
         return
     api = Github(os.environ.get("GH_TOKEN", ""))
     if args.run_id:
-        run = api.api("GET", f"/actions/runs/{args.run_id}")
+        run = await_source_completion(api, args.run_id)
         result = check_run(api, run)
         print(result)
         arrival_record(args.run_id, run, result)
