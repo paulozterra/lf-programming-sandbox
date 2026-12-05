@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1095contrato2.oracle.json.age",
+  "holdout_sha256": "25db6ab73032b79126a87c344b5416bebc6f35e382ccf3b7c2ba15f1ffce8cef",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_colab_list (SBX-COLAB-R-LIST-OWN-COMPANY, SBX-COLAB-R-ISOLATION, SBX-COLAB-R-SESSION-REQUIRED)",
+  "exam_convention": "LF_S2_V2"
+}
