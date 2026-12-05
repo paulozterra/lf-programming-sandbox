@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0810",
   "title": "H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado)",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Diseño PR B aprobado por el owner el 04/12/2026 (H2)."
