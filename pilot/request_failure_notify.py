@@ -399,6 +399,39 @@ def notification_lifecycle(api, number):
         return "REQUEST_STATE_UNRESOLVED"
 
 
+T7_ROUTE = "T7 main request auto-admission (trusted, no model)"
+BOT_LOGINS = ("github-actions[bot]", "app/github-actions", "github-actions")
+
+
+def t7_admitted_on_remote(api, number: int) -> str | None:
+    """CHG-0808 (H3): why req-<number> is already admitted by T7 on the remote
+    (its analysis on main, or an open generated T7 PR touching its folder).
+    Any doubt (API error, odd data) answers None: notify as before (rule 8)."""
+    folder = f"pilot/runs/req-{number}"
+    try:
+        for name in ("analysis.json", "state.json"):
+            try:
+                found = api.api("GET", f"/contents/{folder}/{name}?ref=main")
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    return None
+                continue
+            if isinstance(found, dict) and found.get("type") == "file":
+                return "MAIN_ANALYSIS"
+        for pr in api.pages("/pulls?state=open"):
+            if not (isinstance(pr, dict) and type(pr.get("number")) is int
+                    and str((pr.get("head") or {}).get("ref") or "").startswith("lf/generated-t7/")
+                    and (pr.get("user") or {}).get("login") in BOT_LOGINS):
+                continue
+            files = api.pages(f"/pulls/{pr['number']}/files")
+            if any(isinstance(row, dict) and str(row.get("filename") or "").startswith(folder + "/")
+                   for row in files):
+                return f"GENERATED_PR_OPEN:{pr['number']}"
+    except Exception:  # noqa: BLE001 - doubt keeps the historical notice
+        return None
+    return None
+
+
 def emit(api: Github, run: dict, jobs: list[dict]) -> str:
     # CI for a generated branch can have no issue in its run-name. Resolve
     # its bot PR and committed task/plan before using the standard notifier.
@@ -465,6 +498,14 @@ def emit(api: Github, run: dict, jobs: list[dict]) -> str:
     stop = notification_lifecycle(api, number)
     if stop:
         return stop
+    # CHG-0808 (H3): a failed T7 of a request whose admission already exists
+    # (the other T7 run of the same merge did it) does not block the request.
+    admitted = t7_admitted_on_remote(api, number) if stage == T7_ROUTE else None
+    if admitted is not None:
+        api.api("POST", f"/issues/{number}/comments", {"body": (
+            f"{marker}\nT7 duplicado inofensivo: `T7_DUPLICADO_INOFENSIVO` ({admitted}).\n"
+            f"Corrida: {url}\nLa admisión del pedido ya existe; no se bloquea el pedido.")})
+        return "RUTA_T7_DUPLICADO_INOFENSIVO"
     # T17 only comments on generated PR CI failures; it must not add labels.
     if "lf-request-blocked" not in labels and linked_ci is None:
         try:
