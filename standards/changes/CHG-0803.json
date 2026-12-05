@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0803",
+  "title": "maven_watch: la selección de entradas recientes del repositorio local deja de depender del orden por mtime (nunca informa un ancestro de otra entrada reciente)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 04/12/2026 (pruebas inestables, soluciones globales): test_maven_watch::test_recent_repository_entries_name_the_artifact_in_flight (CHG-0782) falló en el CI del PR #1103 (run 47455072404, intento 1, job estándares, paso T16) con la carpeta padre maven-help-plugin además de la hoja 3.4.0"
+  },
+  "reason": "recent_repository_entries ordenaba las entradas recientes por mtime y descartaba un ancestro solo si un descendiente ya estaba en la lista. Crear una hoja toca la carpeta que la contiene, así que el padre puede quedar con mtime igual o posterior al de la hoja; entonces entraba el padre y después también la hoja. Era un defecto de la función (el volcado del vigilante podía nombrar una carpeta en lugar del artefacto en curso), no solo de la prueba: con la función anterior la prueba original falló 13 de 500 repeticiones en local. Ahora se calcula primero el conjunto de ancestros de todas las entradas recientes, se informan solo las hojas (entradas sin otra entrada reciente debajo), ordenadas por mtime descendente y por ruta en los empates, y luego se aplica el límite. El resultado no depende del orden de os.walk, de la resolución del reloj ni de los empates. Se conserva la prueba original sin cambios y se agregan cinco: mtimes iguales, padre más nuevo que la hoja, varias hojas con empates, el límite (también 0) y 500 combinaciones con semilla fija de orden de recorrido y mtimes. El barrido global de no determinismo de las pruebas que corre el CI no encontró otros hallazgos de riesgo alto; los de riesgo medio y bajo quedan listados como pendientes en la entrega del PR.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/tools/maven_watch.py",
+      "pilot/tools/test_maven_watch.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0803.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
