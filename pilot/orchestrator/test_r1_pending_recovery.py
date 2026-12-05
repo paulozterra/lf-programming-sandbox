@@ -371,6 +371,7 @@ def test_b3_whole_cp36_run_event_vs_sweep_reconciles_same_transition(monkeypatch
     monkeypatch.setattr(route, "sync_implemented_registry",
                         lambda *a: {"status": "REGISTRY_CURRENT"})
     monkeypatch.setattr(route, "retry_failed_bot_prs", lambda *a, **kw: [])
+    monkeypatch.setattr(route, "update_red_bot_prs", lambda *a, **kw: [])
     monkeypatch.setattr(route, "retry_native_infra", lambda *a, **kw: [])
     monkeypatch.setattr(route, "recover_pending_worker", lambda *a, **kw: [])
     monkeypatch.setattr(route, "recover_native_feedback", lambda *a, **kw: [])

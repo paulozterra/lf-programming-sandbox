@@ -126,7 +126,7 @@ def test_t45_cp36_kept_receipt_never_enters_regenerator():
          patch.object(chain_lots, "retire_conflicted_generated",
                       return_value=[kept]), \
          patch.object(chain_lots, "plans", return_value=[]), \
-         patch.object(chain_lots, "retry_failed_bot_prs", return_value=[]), \
+         patch.object(chain_lots, "retry_failed_bot_prs", return_value=[]), patch.object(chain_lots, "update_red_bot_prs", return_value=[]), \
          patch.object(chain_lots, "retry_native_infra", return_value=[]), \
          patch.object(chain_lots, "recover_native_feedback", return_value=[]), \
          patch.object(chain_lots, "recover_route_defects", return_value=[]), \

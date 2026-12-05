@@ -1,0 +1,51 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0809",
+  "title": "H1: T20 reintenta de verdad, un PR del bot en rojo se actualiza desde main con el actualizador del Train, y un Train cortado por una observación inconsistente se vuelve a despachar",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Diseño PR B aprobado por el owner el 04/12/2026 (H1; respuestas 1 a 3: activar T20 de verdad, merges del bot en sus ramas con el actualizador del Train y topes de una vez por SHA de main y 3 en total, lf/exam/ solo tras el ensayo). Ampliación pedida por el owner el 05/12/2026: #1105 (registro CONTRATO de req-1095) quedó trabado tras un Train cortado por REQUEST_STATE_UNRESOLVED; arreglo global, no para #1105."
+  },
+  "reason": "B0: T20 comparaba el autor de gh pr list (app/github-actions) con github-actions[bot] y descartaba todo PR del bot; nunca reintentó en producción. Ahora acepta las tres formas que ya aceptan chain_lots y generated_conflict_recovery, y una prueba global impide comparar el autor de un listado con una sola forma. H1: un PR del bot cuyo CI falló por una causa ya arreglada en main quedaba trabado, porque el reintento T20 corre sobre el mismo HEAD. La recuperación nueva T20_MAIN_UPDATE corre en el barrido CP3.6 justo después de T20 y, solo si el reintento T20 de ese HEAD ya falló, main tiene commits que el HEAD no tiene, todos los commits propios de la rama son del bot, la familia no depende del SHA base (generated-t7 se regenera por la vía existente; lf/exam/ queda apagado hasta que el ensayo lo demuestre) y no se probó ya ese SHA de main, deja un marcador LF_T20_MAIN_UPDATE en el PR, integra main con update_branch_locally del Train (merge local, render de CAMBIOS, C9, push sin forzar) y despacha ci.yml y, si el PR toca lotes o exámenes, exam-rehearsal.yml para el HEAD nuevo. Como máximo 3 actualizaciones por PR. Policy C y el Train juzgan el HEAD nuevo como cualquier otro; T20, recover_stale_generated, regenerate_conflicted y el actualizador del Train no cambian. Las pruebas que simulan T20 en el barrido simulan también la recuperación nueva. Ampliación (05/12/2026): el Train 47457418038 de #1105 actualizó la rama desde main y cortó con REQUEST_STATE_UNRESOLVED en el mismo segundo en que CP3.6 comentó en el issue del pedido. La causa: _revalidate_observations comparaba el issue entero, contador de comentarios y updated_at incluidos, así que cualquier comentario inofensivo durante una decisión se leía como cambio de estado. Ahora compara solo los campos que deciden o cambian con un cambio real: número, estado, motivo y fecha de cierre, bloqueo, título, cuerpo, autor, si es PR, y etiquetas. Un cambio real sigue bloqueando. Además Policy C deja para revisión humana todo Train fallido (TRAIN_FAILED_REQUIRES_REVIEW), y el PR quedaba trabado para siempre; cuando main avanzó, CP3.6 lo dejó KEPT con CONFLICT_ONLY_GENERATED_CHANGES_INDEX. El mismo paso de CP3.6 vuelve ahora a despachar el Train para un PR del bot de las familias actualizables, con ready-to-merge, cuyo último Train falló solo por una causa de observación (REQUEST_STATE_UNRESOLVED, POST_PUSH_HEAD_VISIBILITY_TIMEOUT, CHECK_WAIT_TIMEOUT; un único código en el log): una vez por Train fallido, máximo 3 por PR, con marcador LF_TRAIN_RETRY escrito antes del despacho, y solo si no hay un Train pendiente. Cualquier otro fallo del Train sigue en revisión humana. El Train vuelve a revisar todo y actualiza la rama desde main con su actualizador, que resuelve un conflicto solo de CAMBIOS.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/bot_ci_retry.py",
+      "pilot/orchestrator/bot_main_update.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/orchestrator/test_chain_completion_reconcile.py",
+      "pilot/orchestrator/test_h1_train_retry.py",
+      "pilot/orchestrator/test_r1_pending_recovery.py",
+      "pilot/orchestrator/test_t17_recovery_watchdog.py",
+      "pilot/orchestrator/test_t18_1_sweep_isolation.py",
+      "pilot/orchestrator/test_t18_task_pack_publication.py",
+      "pilot/orchestrator/test_t20_bot_ci_retry.py",
+      "pilot/orchestrator/test_t20_main_update.py",
+      "pilot/orchestrator/test_t24_1_sweep_and_attempts.py",
+      "pilot/orchestrator/test_t25_1_github_lists_isolation.py",
+      "pilot/orchestrator/test_t45_generated_index_conflict.py",
+      "pilot/orchestrator/test_t46_conflict_replay.py",
+      "pilot/test_t15_sweep.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0809.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1110"
+  }
+}
