@@ -1349,3 +1349,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run auto-integrate.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  wake-route-watchdog:
+    # CHG-0810 (H2): a ci run dispatched with the workflow token (T20, the
+    # Train, T20_MAIN_UPDATE, T7, Policy C hand-offs) emits no workflow_run,
+    # so a red bot PR stayed silent. Wake the watchdog for that exact run,
+    # as T7 and CP3.6 already do. It needs every other job so that it runs
+    # last and the source run completes right after it. No secrets; never on
+    # push or pull_request.
+    name: Wake route watchdog after a failed dispatched CI
+    needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, examiner-canary, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning, notify-policy-c]
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' &&
+      contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch the route watchdog for this run on trusted main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run request-failure-watchdog.yml --repo "$GITHUB_REPOSITORY" --ref main -f source_run_id="$GITHUB_RUN_ID"

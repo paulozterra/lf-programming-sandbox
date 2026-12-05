@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0810",
+  "title": "H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Diseño PR B aprobado por el owner el 04/12/2026 (H2)."
+  },
+  "reason": "Un ci despachado con el token del workflow (T20, el Train, T20_MAIN_UPDATE, T7, Policy C) no emite workflow_run, así que el vigilante de la ruta nunca lo veía y un PR del bot en rojo quedaba en silencio. ci.yml ahora despierta al vigilante para esa corrida exacta cuando un job de veredicto falla (solo workflow_dispatch, token del workflow, sin secretos), igual que ya hacen T7, CP3.6 y Policy C; el vigilante espera, acotado, a que una fuente todavía en curso termine. Toda familia de ramas del bot que Policy C acepta (exam, exam-retire, implemented-registry además de las que ya se mapeaban) asocia su CI fallido al pedido. Cuando falla el reintento de T20, el aviso existente CI_RETRY_EXHAUSTED se conserva y además dice si T20_MAIN_UPDATE (CHG-0809) todavía puede actuar (PEDIDO_CI_BOT_EN_RECUPERACION, sin etiqueta) o si no queda recuperación automática (PEDIDO_CI_BOT_TRABADO con el motivo y la etiqueta lf-request-blocked), una vez por PR, HEAD y estado; ante cualquier duda se deja el aviso histórico sin etiqueta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/test_h2_bot_ci_signal.py",
+      "pilot/request_failure_notify.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0810.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1111"
+  }
+}
