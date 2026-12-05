@@ -380,3 +380,4 @@
 | CHG-0803 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1104 |
 | CHG-0806 | EDITORIAL | Pruebas inestables de raíz: maven_watch informa solo hojas recientes (sin depender del orden por mtime) y F4.3 busca los ids de otro pedido como números, no como subcadenas de hashes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1106 |
 | CHG-0808 | EDITORIAL | T7 sin duplicados: comprobación global de pedido ya admitido en push y relevo del Train, push rechazado como duplicado y sin falso PEDIDO_T7_FALLIDO |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1109 |
+| CHG-0811 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
