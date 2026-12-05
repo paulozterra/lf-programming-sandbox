@@ -67,7 +67,7 @@ jobs:
           python-version: "3.12"
       - name: Pinned runtime requirements
         run: python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
-      - name: "Train updater on copies of #1018 (registration) and #855 (integration), then checks"
+      - name: "Train updater on a copy of #1092 (request, closed unmerged), then checks"
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

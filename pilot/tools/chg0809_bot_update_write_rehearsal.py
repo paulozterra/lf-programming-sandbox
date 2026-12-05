@@ -5,7 +5,7 @@ Train updater (default_updater -> update_branch_locally) and the real main.
 It acts ONLY on scratch branches `chg0809-rehearsal/<family>`, outside lf/
 (no workflow, sweep or Policy C reacts to them), each a copy of the pre-update
 HEAD of a real bot PR that the Train itself updated from main and then merged
-(#1018 registration, #855 integration). No PR, issue or lf/ branch is touched.
+(#1018 registration, #855 integration: first run). No PR, issue or lf/ branch is touched.
 
 Verified per branch: the updater returns the pushed HEAD; its parents are
 the old bot HEAD and the current main; every file the bot changed keeps the
@@ -25,11 +25,11 @@ from pilot.orchestrator.bot_main_update import default_updater
 
 REPO = os.environ["GITHUB_REPOSITORY"]
 CASES = [
-    # family, scratch branch, real PR, bot HEAD before the Train update, main it was cut from
-    ("registration", "chg0809-rehearsal/registration", 1018,
-     "51bb63fc926794b7dd1e4bf8a3aa2d82ea5a5403", "f6f97681480dc43ad97d4ea43977aa3519fca263"),
-    ("integration", "chg0809-rehearsal/integration", 855,
-     "c0ce8836c1d384aec200ebef956593f000c1579c", "754719b3886c39447884d8365b3436c21ab91db2"),
+    # family, scratch branch, real PR, its bot HEAD, unused (base is the merge-base)
+    # #1092: request PR the bot opened and that was closed unmerged, so its
+    # content is NOT in main: the update must keep it byte for byte.
+    ("request", "chg0809-rehearsal/request", 1092,
+     "1d6a28d090761ad0e1e5d9fc2bea34185c5d833d", None),
 ]
 
 
@@ -58,10 +58,18 @@ def main() -> int:
             git(work, "fetch", "-q", "--no-tags", "origin", f"+refs/heads/{branch}:refs/remotes/origin/scratch")
             pushed = git(work, "rev-parse", "refs/remotes/origin/scratch")
             parents = git(work, "rev-list", "--parents", "-n", "1", pushed).split()[1:]
-            bot_files = git(work, "diff", "--name-only", old_main, old_head).splitlines()
-            changed = [f for f in bot_files if f != "standards/CAMBIOS.md"
+            git(work, "fetch", "-q", "--no-tags", "origin", old_head)
+            base = git(work, "merge-base", old_head, main_sha)
+            bot_files = git(work, "diff", "--name-only", base, old_head).splitlines()
+            on_main = set(git(work, "diff", "--name-only", base, main_sha).splitlines())
+            changed = [f for f in bot_files if f != "standards/CAMBIOS.md" and f not in on_main
                        and git(work, "rev-parse", f"{old_head}:{f}", check=False)
                        != git(work, "rev-parse", f"{pushed}:{f}", check=False)]
+            # Outside the bot's files, the merged tree must be exactly main's.
+            foreign = [f for f in git(work, "diff", "--name-only", main_sha, pushed).splitlines()
+                       if f not in bot_files and f != "standards/CAMBIOS.md"]
+            row["files_differing_from_main_outside_bot_files"] = foreign
+            row["bot_files_also_changed_on_main"] = sorted(on_main.intersection(bot_files))
             tree = work / ("tree-" + family)
             git(work, "worktree", "add", "-q", "--detach", str(tree), pushed)
             env = dict(os.environ, PYTHONUTF8="1")
@@ -74,7 +82,7 @@ def main() -> int:
                         "bot_files_changed_by_update": changed,
                         "changes_validate": validate.returncode == 0,
                         "changes_render_check": render.returncode == 0})
-            ok = (new_head == pushed and parents == [old_head, main_sha] and not changed
+            ok = (new_head == pushed and parents == [old_head, main_sha] and not changed and not foreign
                   and validate.returncode == 0 and render.returncode == 0)
             row["result"] = "OK" if ok else "MISMATCH"
             if not ok:
