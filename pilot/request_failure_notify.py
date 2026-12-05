@@ -363,7 +363,10 @@ class Github:
         self.read_token = read_token or app_read_token() or token
 
     def api(self, method: str, path: str, body=None):
-        if not path.startswith("/") or ".." in path:
+        # CHG-0810: the only ".." allowed is the three-dot range of a compare
+        # between two exact commit SHAs (H2's main_update_blocked).
+        if not path.startswith("/") or (".." in path and not re.fullmatch(
+                r"/compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}", path)):
             raise ValueError("RUTA_NOTIFIER_INVALID_PATH")
         content = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(

@@ -160,3 +160,26 @@ def test_ci_wakes_the_watchdog_only_for_failed_dispatched_runs():
     assert "request-failure-watchdog.yml" in step["run"] and "--ref main" in step["run"]
     assert 'source_run_id="$GITHUB_RUN_ID"' in step["run"]
     assert "secrets." not in str(wake)
+
+
+def test_the_real_client_reaches_the_compare_and_still_refuses_other_dot_paths(monkeypatch):
+    """Found by the CHG-0810 rehearsal: Github.api refused every '..' path,
+    so main_update_blocked was always UNKNOWN in production."""
+    import io
+    seen = []
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+    monkeypatch.setattr(notify.urllib.request, "urlopen",
+                        lambda req, timeout: seen.append(req.full_url) or Response(b'{"behind_by": 1}'))
+    client = notify.Github("token", read_token="read")
+    assert client.api("GET", f"/compare/{MAIN}...{SHA}") == {"behind_by": 1}
+    assert seen == [f"https://api.github.com/repos/{REPO}/compare/{MAIN}...{SHA}"]
+    for bad in ("/contents/../secrets", f"/compare/{MAIN}...main", "/compare/a...b",
+                f"/compare/{MAIN}...{SHA}/../x", f"/compare/{MAIN}..{SHA}"):
+        with pytest.raises(ValueError, match="RUTA_NOTIFIER_INVALID_PATH"):
+            client.api("GET", bad)
