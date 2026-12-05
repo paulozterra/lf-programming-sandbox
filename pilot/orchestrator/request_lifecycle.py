@@ -562,10 +562,27 @@ def _revalidate_observations(request, api, root, view, issue, control):
         latest = control_state(request, api)
         if latest != control:
             unresolved(STATE_CHANGED)
-    if _issue(request, api) != issue:
+    if issue_observation(_issue(request, api)) != issue_observation(issue):
         unresolved(STATE_CHANGED)
     if current_view(api, root).revision != view.revision:
         unresolved(STATE_CHANGED)
+
+
+def issue_observation(item: dict) -> tuple:
+    """CHG-0809: the issue fields a lifecycle decision reads or that change
+    with a real state change (state, closure, labels, lock, text, author).
+
+    The comment counter, updated_at and reactions change with any harmless
+    comment, for example a route notice posted on the request while the Train
+    was deciding (#1105, Train run 47457418038, 00:54:03Z). Comparing the
+    whole object made such a comment a false REQUEST_STATE_UNRESOLVED.
+    """
+    labels = sorted(str((label or {}).get("name")) for label in item.get("labels") or []
+                    if isinstance(label, dict))
+    return (item.get("number"), item.get("state"), item.get("state_reason"),
+            item.get("closed_at"), item.get("locked"), item.get("title"),
+            item.get("body"), (item.get("user") or {}).get("login"),
+            bool(item.get("pull_request")), tuple(labels))
 
 
 def require_open(request: str, api, *, root: Path = ROOT) -> None:

@@ -42,12 +42,71 @@ class Fake:
         return self_ref.comments
 
 
+
+class T7Fake(Fake):
+    """CHG-0808 (H3): a T7 failure of req-160 with the trusted bot request PR."""
+    def __init__(self, analysis=False, generated=None, error=None):
+        super().__init__()
+        self.analysis, self.generated, self.error = analysis, generated or [], error
+
+    def api(self, method, path, body=None):
+        if method == "GET" and path.startswith("/pulls?state=all"):
+            return [{"user": {"login": "github-actions[bot]"},
+                     "head": {"ref": "lf/request/req-160"}}]
+        if method == "GET" and path.startswith("/contents/pilot/runs/req-160/"):
+            if self.error is not None and "/analysis.json" in path:
+                raise self.error
+            if self.analysis and path.startswith("/contents/pilot/runs/req-160/analysis.json"):
+                return {"type": "file"}
+            import io, urllib.error
+            raise urllib.error.HTTPError(path, 404, "Not Found", {}, io.BytesIO(b""))
+        return super().api(method, path, body)
+
+    def pages(self, path):
+        if path == "/pulls?state=open":
+            return [{"number": 98, "user": {"login": "github-actions[bot]"},
+                     "head": {"ref": "lf/generated-t7/" + "a" * 12}}]
+        if path == "/pulls/98/files":
+            return [{"filename": name} for name in self.generated]
+        return super().pages(path)
+
 class Tests(unittest.TestCase):
     def run_obj(self, title="T9 intake req-160", conclusion="failure"):
         return {"id": 123, "name": "T9 issue request intake",
                 "repository": {"full_name": notify.REPO},
                 "display_title": title, "conclusion": conclusion,
                 "html_url": f"https://github.com/{notify.REPO}/actions/runs/123"}
+
+    # CHG-0808 (H3): the second T7 of one merged request is not a failure.
+    def t7_run(self):
+        return {"id": 456, "name": "T7 req-160", "event": "workflow_dispatch",
+                "path": ".github/workflows/t7-request.yml",
+                "repository": {"full_name": notify.REPO},
+                "display_title": "T7 req-160", "conclusion": "failure",
+                "html_url": f"https://github.com/{notify.REPO}/actions/runs/456"}
+
+    def test_t7_failure_of_an_admitted_request_comments_without_label(self):
+        for api in (T7Fake(analysis=True),
+                    T7Fake(generated=["pilot/runs/req-160/analysis.json"])):
+            self.assertEqual(notify.emit(api, self.t7_run(), []), "RUTA_T7_DUPLICADO_INOFENSIVO")
+            self.assertEqual([p for p, _ in api.writes], ["/issues/160/comments"])
+            self.assertIn("T7_DUPLICADO_INOFENSIVO", api.comments[0]["body"])
+            self.assertNotIn("PEDIDO_T7_FALLIDO", api.comments[0]["body"])
+            self.assertEqual(notify.emit(api, self.t7_run(), []), "RUTA_ALREADY_NOTIFIED")
+
+    def test_t7_failure_without_admission_or_with_doubt_is_notified_as_before(self):
+        import io, urllib.error
+        for api in (T7Fake(), T7Fake(generated=["pilot/runs/req-1600/analysis.json"]),
+                    T7Fake(error=urllib.error.HTTPError("x", 500, "boom", {}, io.BytesIO(b"")))):
+            self.assertEqual(notify.emit(api, self.t7_run(), []), "RUTA_NOTIFIED")
+            self.assertEqual([p for p, _ in api.writes],
+                             ["/issues/160/labels", "/issues/160/comments"])
+            self.assertIn("PEDIDO_T7_FALLIDO", api.comments[0]["body"])
+
+    def test_admission_check_applies_only_to_t7(self):
+        api = T7Fake(analysis=True)
+        self.assertEqual(notify.emit(api, self.run_obj(), []), "RUTA_NOTIFIED")
+        self.assertIn("PEDIDO_INTAKE_FALLIDO", api.comments[0]["body"])
 
     def test_error_and_url_and_label_are_emitted_once(self):
         api = Fake()

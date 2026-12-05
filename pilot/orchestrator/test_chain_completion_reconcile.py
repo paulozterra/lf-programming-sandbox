@@ -261,7 +261,7 @@ class TerminalCandidateTests(unittest.TestCase):
         with ExitStack() as stack:
             stack.enter_context(patch.object(cl, "ROOT", self.root))
             for name, val in {"check_main":"e"*40, "main_ci_decision":"GREEN",
-                    "retire_conflicted_generated":[], "retry_failed_bot_prs":[],
+                    "retire_conflicted_generated":[], "retry_failed_bot_prs":[], "update_red_bot_prs":[],
                     "recover_native_feedback":[], "recover_unstarted_integration":[],
                     "close_failed_old_registration_drafts":[], "pending_draft":False,
                     "complete_registered_exam_requests":[], "failed_lots":{},

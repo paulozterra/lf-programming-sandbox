@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0808",
+  "title": "T7 sin duplicados: comprobación global de pedido ya admitido en push y relevo del Train, push rechazado como duplicado y sin falso PEDIDO_T7_FALLIDO",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Diseño PR B aprobado por el owner el 04/12/2026 (H3; respuesta 4: conservar los dos disparadores de T7 con deduplicación ya admitido). Casos observados: segundo T7 fallido con non-fast-forward y falso PEDIDO_T7_FALLIDO en req-619 (run 45517816034), req-825 (45901069697), req-1005 (46709452162) y req-1095 (47453260936)."
+  },
+  "reason": "Cada merge de un pedido dispara dos T7 a propósito: por push a main y por el relevo del Train tras el CI de main (se conservan ambos, regla 8). El grupo de concurrencia los pone en fila pero no los deduplica, y solo el camino programado (R1) saltaba un pedido ya admitido; el segundo regeneraba, fallaba al hacer push (non-fast-forward a lf/generated-t7/<base>) y el notificador publicaba PEDIDO_T7_FALLIDO con la etiqueta lf-request-blocked. Ahora, para push y despacho (no para schedule ni para la regeneración T12 con rerun), T7 consulta antes de generar una sola función already_admitted (análisis en el main del checkout, en el main más reciente tras un fetch, o un PR generado abierto que toca la carpeta del pedido; la parte del PR se extrae de R1 sin cambiar su conducta) y termina en verde con T7_ALREADY_ADMITTED; si la consulta falla, T7 sigue como antes. Si el push se rechaza, solo se trata como duplicado (verde, T7_DUPLICATE_BRANCH) cuando el remoto ya tiene todos los pedidos de la corrida; si no, falla como antes. Como red de seguridad, el vigilante no etiqueta un fallo de T7 de un pedido ya admitido en el remoto: deja un comentario T7_DUPLICADO_INOFENSIVO con el mismo marcador por corrida; ante cualquier duda notifica como antes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/t7-request.yml",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/orchestrator/test_r1_t7_reconcile.py",
+      "pilot/request_failure_notify.py",
+      "pilot/test_request_failure_notify.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0808.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1109"
+  }
+}

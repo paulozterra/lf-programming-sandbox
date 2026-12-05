@@ -114,6 +114,7 @@ def test_t46_kept_remains_terminal_and_other_recoveries_still_run():
          patch.object(chain_lots, "retire_conflicted_generated",
                       return_value=[kept]), \
          patch.object(chain_lots, "plans", return_value=[]), \
+         patch.object(chain_lots, "update_red_bot_prs", return_value=[]), \
          patch.object(chain_lots, "retry_failed_bot_prs",
                       return_value=[{"status": "OTHER_RECOVERY_RAN"}]), \
          patch.object(chain_lots, "retry_native_infra", return_value=[]), \

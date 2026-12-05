@@ -44,6 +44,7 @@ from pilot.orchestrator.task_pack_publication import verify_published_pair, lega
 from pilot.orchestrator.native_submission_contract import enrich_request, is_current
 from generated_conflict_recovery import retire_conflicted_generated
 from pilot.orchestrator.bot_ci_retry import retry_failed_bot_prs
+from pilot.orchestrator.bot_main_update import update_red_bot_prs
 from pilot.orchestrator.native_infra_retry import retry_native_infra
 from pilot.orchestrator.native_pending_recovery import recover as recover_pending_worker
 from pilot.orchestrator.native_route_recovery import sweep as recover_route_defects
@@ -2234,20 +2235,26 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             if route not in native_history:
                 native_history[route] = api(route)
             return native_history[route]
+        def bot_pr_live(number, branch):
+            return candidate_live({
+                "number": number, "branch": branch,
+                "kind": ("generated-t7" if branch.startswith(
+                    "lf/generated-t7/") else
+                    "registration" if branch.startswith(
+                        "lf/native-registration/") else
+                    "integration" if branch.startswith(
+                        "lf/native-integration/") else
+                    "implemented-registry")})
         recoveries = (
             ("T20_BOT_CI_RETRY",
              lambda: retry_failed_bot_prs(
                  head, run, api, REPO, all_plans, route_request_metadata,
-                 api_list,
-                 allow_pr=lambda number, branch: candidate_live({
-                     "number": number, "branch": branch,
-                     "kind": ("generated-t7" if branch.startswith(
-                         "lf/generated-t7/") else
-                         "registration" if branch.startswith(
-                             "lf/native-registration/") else
-                         "integration" if branch.startswith(
-                             "lf/native-integration/") else
-                         "implemented-registry")}))),
+                 api_list, allow_pr=bot_pr_live)),
+            # CHG-0809 (H1): after T20 is spent for a HEAD and main moved,
+            # merge main into the bot branch with the Train's updater.
+            ("T20_MAIN_UPDATE",
+             lambda: update_red_bot_prs(head, run, api, REPO, api_list,
+                                        allow_pr=bot_pr_live)),
             ("R1_WORKER_PENDING",
              lambda: recover_pending_worker(
                  head, run, api, REPO, ROOT, allowed_task=pending_task_live,

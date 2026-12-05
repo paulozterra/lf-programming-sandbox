@@ -379,3 +379,6 @@
 | CHG-0800 | EDITORIAL | F4.3: la prueba de privacidad de la memoria de pedido deja de ser inestable (returncode 77 como dato, sin hashes) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1093 |
 | CHG-0803 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1104 |
 | CHG-0804 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1105 |
+| CHG-0806 | EDITORIAL | Pruebas inestables de raíz: maven_watch informa solo hojas recientes (sin depender del orden por mtime) y F4.3 busca los ids de otro pedido como números, no como subcadenas de hashes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1106 |
+| CHG-0808 | EDITORIAL | T7 sin duplicados: comprobación global de pedido ya admitido en push y relevo del Train, push rechazado como duplicado y sin falso PEDIDO_T7_FALLIDO |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1109 |
+| CHG-0809 | EDITORIAL | H1: T20 reintenta de verdad, un PR del bot en rojo se actualiza desde main con el actualizador del Train, y un Train cortado por una observación inconsistente se vuelve a despachar |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1110 |
