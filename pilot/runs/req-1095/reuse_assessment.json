@@ -1,0 +1,147 @@
+{
+  "finding_policy": {
+    "closed": [],
+    "cutoff_commit": "4438cfc31b576236b9dca5e4ca08dbbe719e90af",
+    "informed": [],
+    "open_defects": [],
+    "reports": {},
+    "version": "T7_OPEN_FINDING_REUSE_V1"
+  },
+  "obligations": [
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-DATA-COLLABORATORS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-DATA-COMPANIES",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-ISOLATION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-LIST-OWN-COMPANY",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-SESSION-REQUIRED",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-UI-BULK-BUTTON",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-UI-ROUTE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-UI-TABLE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-DATA-COLLABORATORS-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 134,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 16
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-COLAB-R-DATA-COMPANIES-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    }
+  ],
+  "schema_index": {
+    "base_commit": "4438cfc31b576236b9dca5e4ca08dbbe719e90af",
+    "version": "T7_SCHEMA_INDEX_V1"
+  },
+  "schema_version": "T7_REUSE_ASSESSMENT_V1"
+}
