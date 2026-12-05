@@ -17,6 +17,15 @@ Trust rules (owner decision 04/12/2026, design B, answer 2):
 - only when every commit the branch adds is a bot commit;
 - once per (PR, main SHA) and at most MAX_UPDATES per PR (comment ledger,
   written before the push, so an uncertain push still counts).
+
+The same sweep also re-dispatches the Train for a labeled bot PR of these
+families whose latest Train run failed only because it could not observe a
+consistent state (RETRYABLE_TRAIN_BLOCKS), never for a verdict on the PR:
+once per failed Train run, at most TRAIN_RETRY_MAX per PR, and only while no
+Train run is pending (a new dispatch would replace a pending one). The Train
+re-checks everything and, when main moved, merges it with its own updater
+(CAMBIOS render included), so a PR kept by CP3.6 with
+CONFLICT_ONLY_GENERATED_CHANGES_INDEX is integrated by the Train itself.
 """
 from __future__ import annotations
 
@@ -36,6 +45,15 @@ MARK = re.compile(r"<!-- LF_T20_MAIN_UPDATE:([1-9][0-9]*):([0-9a-f]{40}):([0-9a-
 UPDATABLE = frozenset({"request", "registration", "integration",
                        "implemented-registry", "exam-retire"})
 EXAM_UPDATE_ENABLED = False
+TRAIN_RETRY_MAX = 3
+TRAIN_RETRY_MARK = re.compile(r"<!-- LF_TRAIN_RETRY:([1-9][0-9]*):([1-9][0-9]*) -->")
+# Train blocks that say "could not observe a consistent state now" and never
+# judge the PR. Any other block keeps Policy C's TRAIN_FAILED_REQUIRES_REVIEW.
+RETRYABLE_TRAIN_BLOCKS = frozenset({"REQUEST_STATE_UNRESOLVED",
+                                    "POST_PUSH_HEAD_VISIBILITY_TIMEOUT",
+                                    "CHECK_WAIT_TIMEOUT"})
+TRAIN_BLOCKED = re.compile(r"\bTRAIN_BLOCKED ([A-Z][A-Z0-9_]*)")
+TRAIN_PENDING = ("queued", "in_progress", "waiting", "requested", "pending")
 REHEARSAL_PATHS = re.compile(
     r"pilot/(?:worker_v08/native_tasks/[a-z][a-z0-9_-]{0,31}\.json"
     r"|holdouts/[a-z][a-z0-9_-]{0,31}\.(?:oracle|reference)\.json\.age)\Z")
@@ -55,6 +73,111 @@ def ledger(rows, number: int) -> list[tuple[str, str]]:
             if int(match.group(1)) == number:
                 found.append((match.group(2), match.group(3)))
     return found
+
+
+def train_retries(rows, number: int) -> list[int]:
+    """Failed Train run ids already re-dispatched for this PR."""
+    found = []
+    for row in rows:
+        if not isinstance(row, dict) or not is_bot((row.get("user") or {}).get("login")):
+            continue
+        for match in TRAIN_RETRY_MARK.finditer(str(row.get("body") or "")):
+            if int(match.group(1)) == number:
+                found.append(int(match.group(2)))
+    return found
+
+
+def train_block(log) -> str | None:
+    """The one TRAIN_BLOCKED code of a Train log; None when absent or ambiguous."""
+    if not isinstance(log, str) or len(log) > 5_000_000:
+        return None
+    codes = set(TRAIN_BLOCKED.findall(log))
+    return codes.pop() if len(codes) == 1 else None
+
+
+def _train_runs(api):
+    response = api("actions/workflows/sandbox-train.yml/runs?per_page=100")
+    runs = response.get("workflow_runs") if isinstance(response, dict) else None
+    if not isinstance(runs, list):
+        raise ValueError("TRAIN_RETRY_RUNS_UNAVAILABLE")
+    return [r for r in runs if isinstance(r, dict) and type(r.get("id")) is int
+            and (r.get("path") or "").split("@")[0] == ".github/workflows/sandbox-train.yml"]
+
+
+def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None):
+    """Re-dispatch the Train for labeled bot PRs whose latest Train failed only
+    on a RETRYABLE_TRAIN_BLOCKS code. See the module docstring."""
+    outcomes = []
+    candidates = []
+    for row in listed:
+        if not isinstance(row, dict):
+            continue
+        number, branch, sha = row.get("number"), row.get("headRefName"), row.get("headRefOid")
+        kind = accepted_branch_kind(branch) if isinstance(branch, str) else None
+        if (type(number) is int and number >= 1 and updatable(kind)
+                and SHA.fullmatch(str(sha))
+                and is_bot((row.get("author") or {}).get("login"))):
+            candidates.append((number, branch, sha))
+    if not candidates:
+        return outcomes
+    runs = _train_runs(api)
+    if any(r.get("status") in TRAIN_PENDING for r in runs):
+        return outcomes           # a dispatch now would replace the pending run
+    for number, branch, sha in candidates:
+        try:
+            if allow_pr is not None and not allow_pr(number, branch):
+                continue
+            mine = [r for r in runs if r.get("event") == "workflow_dispatch"
+                    and r.get("head_branch") == "main"
+                    and r.get("display_title") == f"sandbox-train PR #{number}"]
+            if not mine:
+                continue
+            latest = max(mine, key=lambda r: r["id"])
+            if latest.get("status") != "completed" or latest.get("conclusion") != "failure":
+                continue
+            detail = api(f"pulls/{number}")
+            labels = {(x or {}).get("name") for x in detail.get("labels") or []
+                      if isinstance(x, dict)}
+            if (detail.get("number") != number or detail.get("state") != "open"
+                    or detail.get("merged") is True or detail.get("draft") is True
+                    or "ready-to-merge" not in labels
+                    or not is_bot((detail.get("user") or {}).get("login"))
+                    or (detail.get("head") or {}).get("sha") != sha
+                    or (detail.get("head") or {}).get("ref") != branch
+                    or (detail.get("head") or {}).get("repo", {}).get("full_name") != repo
+                    or (detail.get("base") or {}).get("ref") != "main"
+                    or (detail.get("base") or {}).get("repo", {}).get("full_name") != repo):
+                continue
+            rows = _comment_rows(run, repo, number, api_list)
+            done = train_retries(rows, number)
+            if latest["id"] in done:
+                continue
+            code = train_block(run("gh", "run", "view", str(latest["id"]),
+                                   "--repo", repo, "--log"))
+            if code not in RETRYABLE_TRAIN_BLOCKS:
+                continue          # a verdict on the PR: Policy C's human review stays
+            if len(done) >= TRAIN_RETRY_MAX:
+                outcomes.append({"pr": number, "head_sha": sha,
+                                 "status": "TRAIN_RETRY_EXHAUSTED", "reason": code})
+                continue
+            if allow_pr is not None and not allow_pr(number, branch):
+                continue
+            marker = f"<!-- LF_TRAIN_RETRY:{number}:{latest['id']} -->"
+            run("gh", "pr", "comment", str(number), "--repo", repo, "--body",
+                marker + "\nT20_TRAIN_RETRY: el Train #" + str(latest["id"]) +
+                " se detuvo con " + code + " (no pudo observar un estado consistente; "
+                "no es un veredicto sobre el PR). Se vuelve a despachar el Train, que "
+                "revisa todo de nuevo y actualiza la rama desde main si hace falta. "
+                "Reintento " + str(len(done) + 1) + " de " + str(TRAIN_RETRY_MAX) + ".")
+            run("gh", "workflow", "run", "sandbox-train.yml", "--repo", repo,
+                "--ref", "main", "-f", f"pr_number={number}")
+            outcomes.append({"pr": number, "head_sha": sha, "status": "TRAIN_REDISPATCHED",
+                             "failed_train": latest["id"], "reason": code})
+            return outcomes       # one dispatch per sweep: the Train queue holds one
+        except (ValueError, KeyError, TypeError):
+            outcomes.append({"pr": number, "status": "BLOCKED",
+                             "reason": "TRAIN_RETRY_LOCAL_ERROR"})
+    return outcomes
 
 
 def _bot_commits_only(compare: dict) -> bool:
@@ -89,7 +212,8 @@ def update_red_bot_prs(head_main, run, api, repo, api_list, *, allow_pr=None,
     outcomes = []
     if not SHA.fullmatch(str(head_main)):
         return [{"status": "BLOCKED", "reason": "MAIN_UPDATE_MAIN_INVALID"}]
-    for row in _listed(run, repo):
+    listed = _listed(run, repo)
+    for row in listed:
         if not isinstance(row, dict):
             continue
         number, branch, sha = row.get("number"), row.get("headRefName"), row.get("headRefOid")
@@ -192,4 +316,9 @@ def update_red_bot_prs(head_main, run, api, repo, api_list, *, allow_pr=None,
         except (ValueError, KeyError, TypeError):
             outcomes.append({"pr": number, "status": "BLOCKED",
                              "reason": "MAIN_UPDATE_LOCAL_ERROR"})
+    try:
+        outcomes.extend(retry_transient_trains(listed, run, api, repo, api_list,
+                                               allow_pr=allow_pr))
+    except (ValueError, KeyError, TypeError):
+        outcomes.append({"status": "BLOCKED", "reason": "TRAIN_RETRY_LOCAL_ERROR"})
     return outcomes

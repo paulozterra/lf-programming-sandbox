@@ -28,8 +28,11 @@ CASES = [
     # family, scratch branch, real PR, its bot HEAD, unused (base is the merge-base)
     # #1092: request PR the bot opened and that was closed unmerged, so its
     # content is NOT in main: the update must keep it byte for byte.
-    ("request", "chg0809-rehearsal/request", 1092,
-     "1d6a28d090761ad0e1e5d9fc2bea34185c5d833d", None),
+    # #1105: native registration (CONTRATO of req-1095) KEPT by CP3.6 with
+    # CONFLICT_ONLY_GENERATED_CHANGES_INDEX: its HEAD conflicts with main only
+    # in standards/CAMBIOS.md. The copy proves the Train's updater resolves it.
+    ("registration", "chg0809-rehearsal/registration", 1105,
+     "9f70034be5812d42fe28ef1b938b6d68544062f6", None),
 ]
 
 
@@ -81,7 +84,9 @@ def main() -> int:
                         "parents": parents, "bot_files": len(bot_files),
                         "bot_files_changed_by_update": changed,
                         "changes_validate": validate.returncode == 0,
-                        "changes_render_check": render.returncode == 0})
+                        "changes_render_check": render.returncode == 0,
+                        "conflicted_before": git(work, "merge-tree", "--write-tree", "--name-only",
+                                                 main_sha, old_head, check=False).splitlines()[1:2]})
             ok = (new_head == pushed and parents == [old_head, main_sha] and not changed and not foreign
                   and validate.returncode == 0 and render.returncode == 0)
             row["result"] = "OK" if ok else "MISMATCH"

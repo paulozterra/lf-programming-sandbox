@@ -38,6 +38,7 @@ class World:
         self.behind, self.commit_email, self.files = behind, commit_email, list(files)
         self.head = HEAD
         self.calls, self.updates = [], []
+        self.trains = []          # sandbox-train.yml runs (Train retry pass)
 
     def listed(self):
         return [{"number": 901, "headRefName": self.branch, "headRefOid": HEAD,
@@ -59,6 +60,8 @@ class World:
                          path=".github/workflows/ci.yml", run_started_at="2026-12-05T00:00:00Z")
                     for r in self.runs]
             return {"workflow_runs": rows, "total_count": len(rows)}
+        if path == "actions/workflows/sandbox-train.yml/runs?per_page=100":
+            return {"workflow_runs": self.trains}
         if path == f"compare/{MAIN}...{HEAD}":
             return {"behind_by": self.behind, "commits": [
                 {"commit": {"author": {"email": self.commit_email},
