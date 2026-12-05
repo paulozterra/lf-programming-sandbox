@@ -62,21 +62,22 @@ def main() -> int:
             at_base = (tree / f"pilot/runs/{request}/analysis.json").exists()
             kept = listing(tmp, request)
             notices = r1.filter_admitted(kept, root=tree)
+            after = kept.read_text()
             # After this run generated its own files: only the remote counts.
             (tree / f"pilot/runs/{request}").mkdir(parents=True, exist_ok=True)
             (tree / f"pilot/runs/{request}/analysis.json").write_text("{}")
             duplicate = r1.duplicate_push(listing(tmp, request), root=tree)
             row = {"request": request, "failed_run": run_id, "base": base[:12],
                    "analysis_in_base_checkout": at_base,
-                   "filter_notices": notices, "listing_after_filter": kept.read_text(),
+                   "filter_notices": notices, "listing_after_filter": after,
                    "duplicate_push": duplicate}
             report.append(row)
             if request == CONTROL:
-                ok = notices == [] and kept.read_text() != "" and duplicate is None
+                ok = notices == [] and after != "" and duplicate is None
             else:
                 ok = (not at_base and len(notices) == 1
                       and notices[0].startswith(f"T7_ALREADY_ADMITTED:{request}:")
-                      and kept.read_text() == ""
+                      and after == ""
                       and duplicate is not None
                       and duplicate[0].startswith(f"T7_DUPLICATE_BRANCH:{request}:"))
             row["ok"] = ok
