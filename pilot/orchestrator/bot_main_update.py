@@ -1,0 +1,195 @@
+"""CHG-0809 (H1): governed update from main of a red bot PR.
+
+A bot PR whose CI failed for a cause already fixed on main stays red: T20
+retries the same HEAD once, and that HEAD never contains the fix. This
+recovery runs in the CP3.6 sweep right after T20 and, only when T20 is spent
+for that HEAD and main has moved, merges current main into the bot branch with
+the Train's own updater (local merge, CAMBIOS render, C9 checks, non-forced
+push), then dispatches CI (and the exam rehearsal when the PR needs it) for the
+new HEAD. Policy C and the Train then judge the new HEAD as any other.
+
+Trust rules (owner decision 04/12/2026, design B, answer 2):
+- only the CP3.6 sweep calls it, with the workflow token;
+- only open bot PRs on base main, in a family whose content does not depend on
+  the base SHA; generated T7 branches are regenerated instead (existing path);
+- only after T20's one retry of this exact HEAD failed;
+- only when main has commits the HEAD lacks;
+- only when every commit the branch adds is a bot commit;
+- once per (PR, main SHA) and at most MAX_UPDATES per PR (comment ledger,
+  written before the push, so an uncertain push still counts).
+"""
+from __future__ import annotations
+
+import os
+import re
+
+from pilot.auto_integrate import accepted_branch_kind
+from pilot.generated_ci_selection import last_executed_ci_run
+from pilot.orchestrator.bot_ci_retry import SHA, MAX, _comment_rows, _listed, _marker, is_bot
+
+MAX_UPDATES = 3
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+MARK = re.compile(r"<!-- LF_T20_MAIN_UPDATE:([1-9][0-9]*):([0-9a-f]{40}):([0-9a-f]{40}):([1-9][0-9]*) -->")
+# Families updated from main. generated-t7 content is pinned to its base
+# (auto_integrate.verify_generated_content) and is regenerated instead.
+# exam: owner answer 3, enabled only after the rehearsal proves it.
+UPDATABLE = frozenset({"request", "registration", "integration",
+                       "implemented-registry", "exam-retire"})
+EXAM_UPDATE_ENABLED = False
+REHEARSAL_PATHS = re.compile(
+    r"pilot/(?:worker_v08/native_tasks/[a-z][a-z0-9_-]{0,31}\.json"
+    r"|holdouts/[a-z][a-z0-9_-]{0,31}\.(?:oracle|reference)\.json\.age)\Z")
+
+
+def updatable(kind: str | None) -> bool:
+    return kind in UPDATABLE or (kind == "exam" and EXAM_UPDATE_ENABLED)
+
+
+def ledger(rows, number: int) -> list[tuple[str, str]]:
+    """(old head, main SHA) of every update already recorded for this PR."""
+    found = []
+    for row in rows:
+        if not isinstance(row, dict) or not is_bot((row.get("user") or {}).get("login")):
+            continue
+        for match in MARK.finditer(str(row.get("body") or "")):
+            if int(match.group(1)) == number:
+                found.append((match.group(2), match.group(3)))
+    return found
+
+
+def _bot_commits_only(compare: dict) -> bool:
+    commits = compare.get("commits")
+    if not isinstance(commits, list) or not commits or len(commits) >= 250:
+        return False
+    for item in commits:
+        commit = (item or {}).get("commit") or {}
+        for who in ("author", "committer"):
+            if ((commit.get(who) or {}).get("email") or "") != BOT_EMAIL:
+                return False
+    return True
+
+
+def _needs_rehearsal(api_list, number: int) -> bool:
+    files = api_list(f"pulls/{number}/files")
+    if not isinstance(files, list):
+        raise ValueError("MAIN_UPDATE_FILES_UNAVAILABLE")
+    return any(isinstance(f, dict) and REHEARSAL_PATHS.fullmatch(str(f.get("filename") or ""))
+               for f in files)
+
+
+def default_updater(branch: str, head: str, main: str, repo: str) -> str:
+    from pilot.sandbox_train_merge import update_branch_locally
+    return update_branch_locally(branch, head, main, os.environ["GH_TOKEN"], repo)
+
+
+def update_red_bot_prs(head_main, run, api, repo, api_list, *, allow_pr=None,
+                       updater=default_updater):
+    """Call once per CP3.6 sweep, after T20. Returns one outcome per acted PR."""
+    from pilot.sandbox_train_merge import BranchConflict
+    outcomes = []
+    if not SHA.fullmatch(str(head_main)):
+        return [{"status": "BLOCKED", "reason": "MAIN_UPDATE_MAIN_INVALID"}]
+    for row in _listed(run, repo):
+        if not isinstance(row, dict):
+            continue
+        number, branch, sha = row.get("number"), row.get("headRefName"), row.get("headRefOid")
+        kind = accepted_branch_kind(branch) if isinstance(branch, str) else None
+        if (type(number) is not int or number < 1 or kind is None
+                or not SHA.fullmatch(str(sha))
+                or not is_bot((row.get("author") or {}).get("login"))):
+            continue
+        if not updatable(kind):
+            continue
+        try:
+            if allow_pr is not None and not allow_pr(number, branch):
+                continue
+            detail = api(f"pulls/{number}")
+            if (detail.get("number") != number or detail.get("state") != "open"
+                    or detail.get("merged") is True
+                    or not is_bot((detail.get("user") or {}).get("login"))
+                    or (detail.get("head") or {}).get("sha") != sha
+                    or (detail.get("head") or {}).get("ref") != branch
+                    or (detail.get("head") or {}).get("repo", {}).get("full_name") != repo
+                    or (detail.get("base") or {}).get("ref") != "main"
+                    or (detail.get("base") or {}).get("repo", {}).get("full_name") != repo):
+                continue
+            response = api(f"actions/workflows/ci.yml/runs?head_sha={sha}&per_page=100")
+            records = response.get("workflow_runs")
+            if not isinstance(records, list) or type(response.get("total_count")) is not int \
+                    or response["total_count"] >= MAX:
+                outcomes.append({"pr": number, "status": "BLOCKED",
+                                 "reason": "MAIN_UPDATE_RUNS_INCOMPLETE"})
+                continue
+            eligible = [r for r in records if isinstance(r, dict)
+                        and r.get("head_sha") == sha and r.get("head_branch") == branch
+                        and r.get("event") in ("pull_request", "workflow_dispatch", "push")
+                        and (r.get("path") or "").split("@")[0] == ".github/workflows/ci.yml"]
+            latest = last_executed_ci_run(eligible)
+            if (latest is None or latest.get("status") != "completed"
+                    or latest.get("conclusion") not in ("failure", "timed_out")
+                    or type(latest.get("id")) is not int):
+                continue
+            rows = _comment_rows(run, repo, number, api_list)
+            # T20 must be spent: its retry of this exact HEAD ran and failed.
+            original = _marker(rows, number, sha)
+            if original is None or latest["id"] <= original:
+                continue
+            done = ledger(rows, number)
+            if len(done) >= MAX_UPDATES:
+                outcomes.append({"pr": number, "head_sha": sha,
+                                 "status": "MAIN_UPDATE_EXHAUSTED"})
+                continue
+            if any(main == head_main for _, main in done):
+                continue          # this main was already tried for this PR
+            compare = api(f"compare/{head_main}...{sha}")
+            if type(compare.get("behind_by")) is not int or compare["behind_by"] < 1:
+                continue          # main brings nothing new: updating cannot help
+            if not _bot_commits_only(compare):
+                outcomes.append({"pr": number, "head_sha": sha,
+                                 "status": "MAIN_UPDATE_SKIPPED_NON_BOT_COMMITS"})
+                continue
+            current = api(f"pulls/{number}")
+            if ((current.get("head") or {}).get("sha") != sha
+                    or current.get("state") != "open"):
+                outcomes.append({"pr": number, "status": "MAIN_UPDATE_HEAD_MOVED"})
+                continue
+            if allow_pr is not None and not allow_pr(number, branch):
+                continue
+            marker = f"<!-- LF_T20_MAIN_UPDATE:{number}:{sha}:{head_main}:{latest['id']} -->"
+            run("gh", "pr", "comment", str(number), "--repo", repo, "--body",
+                marker + "\nT20_MAIN_UPDATE: el reintento T20 del HEAD " + sha +
+                " falló (corrida #" + str(latest["id"]) + ") y main avanzó. Se integra main "
+                + head_main + " en la rama con el actualizador del Train y se vuelve a "
+                "verificar el HEAD nuevo. Actualización " + str(len(done) + 1) +
+                " de " + str(MAX_UPDATES) + ". Sin etiquetas.")
+            try:
+                new_head = updater(branch, sha, head_main, repo)
+            except BranchConflict as exc:
+                reason = str(exc)
+                outcomes.append({"pr": number, "head_sha": sha,
+                                 "status": ("MAIN_UPDATE_REF_MOVED" if reason in (
+                                     "MAIN_MOVED_RETRY", "HEAD_MOVED_RETRY")
+                                     else "MAIN_UPDATE_CONFLICT"),
+                                 "reason": reason[:200]})
+                continue
+            if not SHA.fullmatch(str(new_head)) or new_head == sha:
+                outcomes.append({"pr": number, "head_sha": sha,
+                                 "status": "MAIN_UPDATE_NOTHING_MERGED"})
+                continue
+            if allow_pr is not None and not allow_pr(number, branch):
+                continue
+            # A workflow-token push starts no pull_request run: dispatch checks
+            # for the new HEAD, as the Train does.
+            run("gh", "workflow", "run", "ci.yml", "--repo", repo, "--ref", branch,
+                "-f", f"pr_number={number}", "-f", f"pr_sha={new_head}")
+            rehearsal = _needs_rehearsal(api_list, number)
+            if rehearsal:
+                run("gh", "workflow", "run", "exam-rehearsal.yml", "--repo", repo,
+                    "--ref", branch, "-f", "task=")
+            outcomes.append({"pr": number, "head_sha": sha, "new_head": new_head,
+                             "main": head_main, "status": "MAIN_UPDATE_DISPATCHED",
+                             "rehearsal": rehearsal})
+        except (ValueError, KeyError, TypeError):
+            outcomes.append({"pr": number, "status": "BLOCKED",
+                             "reason": "MAIN_UPDATE_LOCAL_ERROR"})
+    return outcomes

@@ -208,7 +208,7 @@ def test_full_sweep_isolates_t17_4_and_t23_errors_and_processes_healthy_request(
          patch.object(chain_lots, "plans", return_value=plans), \
          patch.object(chain_lots, "retire_conflicted_generated",
                       side_effect=ValueError("GITHUB_LIST_RESPONSE_INVALID")), \
-         patch.object(chain_lots, "retry_failed_bot_prs", return_value=[]), \
+         patch.object(chain_lots, "retry_failed_bot_prs", return_value=[]), patch.object(chain_lots, "update_red_bot_prs", return_value=[]), \
          patch.object(chain_lots, "retry_native_infra", return_value=[]), \
          patch.object(chain_lots, "recover_native_feedback", return_value=[]), \
          patch.object(chain_lots, "recover_route_defects",

@@ -242,7 +242,7 @@ def test_one_sweep_closes_legacy_red_registration_and_regenerates_next_chg(tmp_p
          patch.object(chain_lots, "failed_lots", return_value={}), \
          patch.object(chain_lots, "run", side_effect=fake_run), \
          patch.object(chain_lots, "retire_conflicted_generated", return_value=[]), \
-         patch.object(chain_lots, "retry_failed_bot_prs", return_value=[]), \
+         patch.multiple(chain_lots, retry_failed_bot_prs=lambda *a, **k: [], update_red_bot_prs=lambda *a, **k: []), \
          patch.object(chain_lots, "retry_native_infra", return_value=[]), \
          patch.object(chain_lots, "recover_native_feedback", return_value=[]), \
          patch.object(chain_lots, "recover_route_defects", return_value=[]), \

@@ -178,6 +178,7 @@ def test_full_sweep_dispatches_immutable_pass_and_continues_other_request(tmp_pa
         stack.enter_context(patch.object(chain_lots, 'route_request_metadata', return_value=True))
         stack.enter_context(patch.object(chain_lots, 'retire_conflicted_generated', return_value=[]))
         stack.enter_context(patch.object(chain_lots, 'retry_failed_bot_prs', return_value=[]))
+        stack.enter_context(patch.object(chain_lots, 'update_red_bot_prs', return_value=[]))
         stack.enter_context(patch.multiple(chain_lots, retry_native_infra=lambda *a, **kw: [], recover_pending_worker=lambda *a, **kw: [], recover_unstarted_integration=lambda *a, **kw: [], sync_implemented_registry=lambda *a, **kw: {'status': 'REGISTRY_CURRENT'}))
         stack.enter_context(patch.object(chain_lots, 'recover_native_feedback', return_value=[]))
         stack.enter_context(patch.object(chain_lots, 'recover_route_defects', return_value=[]))
