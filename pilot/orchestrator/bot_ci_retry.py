@@ -15,6 +15,16 @@ from pilot.generated_ci_selection import last_executed_ci_run
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 MARK = re.compile(r"<!-- LF_T20_CI_RETRY:([1-9][0-9]*):([0-9a-f]{40}):([1-9][0-9]*) -->")
 MAX = 100
+# CHG-0809 (B0): `gh pr list --json author` reports the Actions bot as
+# "app/github-actions"; the REST API says "github-actions[bot]". Comparing the
+# listing with BOT alone dropped every bot PR, so T20 never retried in
+# production. Every bot identity check here accepts the three spellings that
+# chain_lots and generated_conflict_recovery already accept.
+BOT_LOGINS = frozenset({BOT, "app/github-actions", "github-actions"})
+
+
+def is_bot(login) -> bool:
+    return isinstance(login, str) and login in BOT_LOGINS
 
 
 def _listed(run, repo):
@@ -37,7 +47,7 @@ def _comment_rows(run, repo, number, api_list=None):
 
 def _marker(rows, number, sha):
     for row in rows:
-        if not isinstance(row, dict) or (row.get("user") or {}).get("login") != BOT:
+        if not isinstance(row, dict) or not is_bot((row.get("user") or {}).get("login")):
             continue
         for match in MARK.finditer(str(row.get("body") or "")):
             if int(match.group(1)) == number and match.group(2) == sha:
@@ -102,7 +112,7 @@ def _notify_exhausted(run, api, repo, number, branch, sha, source, latest,
     rows = _comment_rows(run, repo, issue, api_list)
     if any(marker in str(row.get("body") or "")
            for row in rows if isinstance(row, dict)
-           and (row.get("user") or {}).get("login") == BOT):
+           and is_bot((row.get("user") or {}).get("login"))):
         return "CI_RETRY_ALREADY_NOTIFIED"
     link = f"https://github.com/{repo}/actions/runs/{latest['id']}"
     body = (marker + "\nCI del PR de bot #" + str(number) +
@@ -128,7 +138,7 @@ def retry_failed_bot_prs(head, run, api, repo, all_plans, route_ok,
                 or not isinstance(branch, str)
                 or accepted_branch_kind(branch) is None
                 or not SHA.fullmatch(str(sha))
-                or (row.get("author") or {}).get("login") != BOT):
+                or not is_bot((row.get("author") or {}).get("login"))):
             continue
         if allow_pr is not None and not allow_pr(number, branch):
             outcomes.append({"pr": number, "status": "REQUEST_CLOSED"})
@@ -137,7 +147,7 @@ def retry_failed_bot_prs(head, run, api, repo, all_plans, route_ok,
             detail = api(f"pulls/{number}")
             if (detail.get("number") != number or detail.get("state") != "open"
                     or detail.get("merged") is True
-                    or (detail.get("user") or {}).get("login") != BOT
+                    or not is_bot((detail.get("user") or {}).get("login"))
                     or (detail.get("head") or {}).get("sha") != sha
                     or (detail.get("head") or {}).get("ref") != branch
                     or (detail.get("head") or {}).get("repo", {}).get("full_name") != repo
