@@ -1,0 +1,46 @@
+name: CHG-0809 bot update rehearsal (temporary)
+# TEMPORARY (CHG-0809 rehearsal): removed with pilot/tools/chg0809_bot_update_rehearsal.py
+# before the merge is requested. Pull requests only. Never changes a verdict:
+# continue-on-error, no other workflow depends on it, no repository secrets, no
+# artifacts. The job token is read-only (contents, pull-requests, actions, issues),
+# so no push, PR, label, comment or dispatch is possible. Output: log and summary.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chg0809-bot-update-rehearsal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: CHG-0809 bot update rehearsal (temporary, non-blocking)
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'lf/chg-h1-bot-main-update'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      issues: read
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Pinned runtime requirements
+        run: python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
+      - name: "B0 listing and T20_MAIN_UPDATE against the real open PRs, writes captured; Train update history by family (read-only)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 -m pilot.workflow_entrypoint pilot/tools/chg0809_bot_update_rehearsal.py
