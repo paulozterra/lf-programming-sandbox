@@ -70,6 +70,115 @@ def route_changed_since(root: Path, run: dict) -> bool:
     return any(line and not line.startswith(data) for line in changed.splitlines())
 
 
+def generated_pr_touching(prs: list, rel: str) -> int | None:
+    """Number of an open generated T7 PR whose files touch the request folder
+    `rel` (relative to the repository root), or None."""
+    for pr in prs:
+        if (not isinstance(pr, dict) or type(pr.get("number")) is not int
+                or not str((pr.get("head") or {}).get("ref") or "").startswith(
+                    "lf/generated-t7/")):
+            continue
+        changes = chain_lots.api_list(f"pulls/{pr['number']}/files")
+        if any(str(row.get("filename") or "").startswith(f"{rel}/")
+               for row in changes if isinstance(row, dict)):
+            return pr["number"]
+    return None
+
+
+# CHG-0808 (H3): one "already admitted" check for every T7 entry. A merged
+# request starts two T7 runs on purpose (push to main and the Train handoff
+# after main CI; both kept, rule 8). They are serialized by the workflow's
+# concurrency group, so the second one must find the first one's work and
+# stop green instead of regenerating it and failing on the push.
+ADMITTED_FILES = ("analysis.json", "state.json")
+
+
+def _git(root: Path, *args: str, timeout: int = 120):
+    import subprocess
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("T7_ADMITTED_GIT_FAILED") from exc
+
+
+def fetch_main(root: Path) -> None:
+    """Refresh origin/main: the other T7 run may have merged meanwhile."""
+    if _git(root, "fetch", "--quiet", "--no-tags", "origin", "main").returncode != 0:
+        raise ValueError("T7_ADMITTED_FETCH_FAILED")
+
+
+def on_latest_main(root: Path, rel_file: str) -> bool:
+    """True if rel_file exists on origin/main (call fetch_main first)."""
+    return _git(root, "cat-file", "-e", f"origin/main:{rel_file}", timeout=60).returncode == 0
+
+
+def already_admitted(rel: str, *, root: Path = ROOT, local: bool = True,
+                     prs: list | None = None) -> str | None:
+    """Why the request folder `rel` (e.g. pilot/runs/req-7) is already
+    admitted by T7, or None.
+
+    local=True also trusts the checked-out main (the T7 checkout, before any
+    file is generated). local=False looks only at the remote: the latest main
+    and the open generated PRs (used after this run generated its own files)."""
+    if not REQUEST_FOLDER.fullmatch(rel):
+        raise ValueError("T7_ADMITTED_REQUEST_INVALID")
+    folder = root / rel
+    if local and any((folder / name).exists() for name in ADMITTED_FILES):
+        return "MAIN_ANALYSIS"
+    fetch_main(root)
+    if any(on_latest_main(root, f"{rel}/{name}") for name in ADMITTED_FILES):
+        return "LATEST_MAIN_ANALYSIS"
+    prs = chain_lots.api_list("pulls?state=open") if prs is None else prs
+    if not isinstance(prs, list):
+        raise ValueError("T7_ADMITTED_PRS_INCOMPLETE")
+    number = generated_pr_touching(prs, rel)
+    return None if number is None else f"GENERATED_PR_OPEN:{number}"
+
+
+# The same request paths T7's resolve step accepts (push, dispatch, schedule).
+REQUEST_FOLDER = re.compile(r"pilot/runs/[a-z][a-z0-9_-]{0,63}\Z")
+
+
+def _requests(listing: Path) -> list[tuple[str, str]]:
+    found = []
+    for row in listing.read_text(encoding="utf-8").splitlines():
+        row = row.strip()
+        if not row:
+            continue
+        if not row.endswith("/request.md") or not REQUEST_FOLDER.fullmatch(row[:-len("/request.md")]):
+            raise ValueError("T7_ADMITTED_LISTING_INVALID")
+        found.append((row, row[:-len("/request.md")]))
+    return found
+
+
+def filter_admitted(listing: Path, *, root: Path = ROOT) -> list[str]:
+    """Drop already admitted requests from the T7 listing; return notices."""
+    keep, notices = [], []
+    for row, rel in _requests(listing):
+        reason = already_admitted(rel, root=root)
+        if reason is None:
+            keep.append(row)
+        else:
+            notices.append(f"T7_ALREADY_ADMITTED:{rel.rsplit('/', 1)[1]}:{reason}")
+    listing.write_text("".join(row + "\n" for row in keep), encoding="utf-8")
+    return notices
+
+
+def duplicate_push(listing: Path, *, root: Path = ROOT) -> list[str] | None:
+    """After a rejected push: notices if every request of the run is already
+    admitted on the remote (a duplicate run), else None (a real failure)."""
+    rows = _requests(listing)
+    if not rows:
+        return None
+    notices = []
+    for _, rel in rows:
+        reason = already_admitted(rel, root=root, local=False)
+        if reason is None:
+            return None
+        notices.append(f"T7_DUPLICATE_BRANCH:{rel.rsplit('/', 1)[1]}:{reason}")
+    return notices
+
+
 def select(*, root: Path = ROOT) -> str | None:
     request_root = storage_path("requests_root", root=root)
     if not request_root.is_dir():
@@ -98,20 +207,10 @@ def select(*, root: Path = ROOT) -> str | None:
         if not isinstance(source, str) or not SHA.fullmatch(source):
             raise ValueError("R1_T7_SOURCE_UNTRUSTED")
         # A candidate PR is already durable work; do not regenerate it.
-        pending = False
-        for pr in prs:
-            if (not isinstance(pr, dict) or type(pr.get("number")) is not int
-                    or not str((pr.get("head") or {}).get("ref") or "").startswith(
-                        "lf/generated-t7/")):
-                continue
-            changes = chain_lots.api_list(f"pulls/{pr['number']}/files")
-            if any(str(row.get("filename") or "").startswith(
-                   f"{request_file.parent.relative_to(root).as_posix()}/")
-                   for row in changes if isinstance(row, dict)):
-                pending = True
-                break
-        if pending:
+        pending = generated_pr_touching(prs, request_file.parent.relative_to(root).as_posix())
+        if pending is not None:
             continue
+        pending = False
         matches = [row for row in runs if
                    (row.get("display_title") in ("T7 " + request, "T7 " + source)
                     or (row.get("head_sha") == source and
@@ -147,8 +246,27 @@ def select(*, root: Path = ROOT) -> str | None:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--out", type=Path)
+    mode.add_argument("--filter-admitted", type=Path)
+    mode.add_argument("--duplicate-push", type=Path)
     args = parser.parse_args()
+    if args.filter_admitted is not None or args.duplicate_push is not None:
+        try:
+            notices = (filter_admitted(args.filter_admitted) if args.filter_admitted is not None
+                       else duplicate_push(args.duplicate_push))
+        except Exception as exc:  # noqa: BLE001 - see the two outcomes below
+            if args.filter_admitted is not None:
+                # The check never blocks an admission: on doubt T7 behaves as
+                # before this change (the listing is left untouched).
+                print("T7_ADMITTED_CHECK_SKIPPED:" + str(exc))
+                return
+            raise SystemExit("T7_ADMITTED_CHECK_BLOCKED:" + str(exc)) from exc
+        if notices is None:
+            raise SystemExit("T7_PUSH_REJECTED_NOT_DUPLICATE")
+        for line in notices:
+            print(line)
+        return
     try:
         selected = select()
     except (ValueError, KeyError, OSError, chain_lots.ChainBlocked) as exc:
