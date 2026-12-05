@@ -1359,7 +1359,7 @@ jobs:
     needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning]
     if: >-
       always() && github.event_name == 'workflow_dispatch' &&
-      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+      contains(needs.*.result, 'failure')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:

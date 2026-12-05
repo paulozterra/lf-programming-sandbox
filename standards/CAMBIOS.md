@@ -380,3 +380,4 @@
 | CHG-0803 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1104 |
 | CHG-0806 | EDITORIAL | Pruebas inestables de raíz: maven_watch informa solo hojas recientes (sin depender del orden por mtime) y F4.3 busca los ids de otro pedido como números, no como subcadenas de hashes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1106 |
 | CHG-0809 | EDITORIAL | H1: T20 reintenta de verdad (identidad del bot) y un PR del bot en rojo se actualiza desde main con el actualizador del Train cuando T20 se agotó y main avanzó |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1110 |
+| CHG-0810 | EDITORIAL | H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1111 |
