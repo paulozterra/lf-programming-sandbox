@@ -355,7 +355,7 @@ def _registry_entries(api, ref: str) -> list | None:
 
 
 def registry_request(api, sha: str) -> int | None:
-    """CHG-0819: the request of the entries an implemented-registry PR adds or
+    """CHG-0820: the request of the entries an implemented-registry PR adds or
     changes against main. Each entry names its request and lot; the lot must be
     bound in that request's committed chain plan, and all must agree."""
     if not re.fullmatch(r"[0-9a-f]{40}", str(sha)):
@@ -377,7 +377,7 @@ def registry_request(api, sha: str) -> int | None:
 
 def bot_branch_request(api, branch: str, number: int, sha: str,
                        files: list | None = None) -> int | None:
-    """CHG-0819: the request of a verified bot PR, from the governed source of
+    """CHG-0820: the request of a verified bot PR, from the governed source of
     its branch family, never from its title or body:
 
     - lf/request/req-N: the branch itself;
@@ -858,7 +858,7 @@ def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
         return "T20_RETRY_SUPERSEDED"
     # Match the issue from the bot PR's changed filenames, never from its
     # title, body, or a caller-controlled issue number.
-    # CHG-0819: integration and registration PRs change only product files;
+    # CHG-0820: integration and registration PRs change only product files;
     # their request comes from the branch family's governed source. Both
     # sources must agree when both answer; the filename one is kept (rule 8).
     files = _pr_files(api, pr)

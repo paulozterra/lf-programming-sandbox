@@ -1,8 +1,8 @@
 {
   "schema_version": "LF_STANDARD_CHANGE_V1",
-  "change_id": "CHG-0819",
+  "change_id": "CHG-0820",
   "title": "H2 en PRs de integración y de todas las familias del bot: el pedido se resuelve por la fuente gobernada de cada familia",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Pedido del owner del 06/12/2026 (pendientes globales, pieza 2): T20_RETRY_ISSUE_UNMAPPED en el vigilante 47601756800 para #1118 (lf/native-integration/)."
@@ -17,7 +17,7 @@
       "pilot/orchestrator/test_h2_request_every_family.py",
       "pilot/request_failure_notify.py",
       "standards/CAMBIOS.md",
-      "standards/changes/CHG-0819.json"
+      "standards/changes/CHG-0820.json"
     ]
   },
   "existing_code_impact": {

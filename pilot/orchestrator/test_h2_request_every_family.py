@@ -1,4 +1,4 @@
-"""CHG-0819: H2 resolves the request of a bot PR for every bot branch family
+"""CHG-0820: H2 resolves the request of a bot PR for every bot branch family
 from its governed source, offline.
 
 Found on 06/12/2026: the T20 exhaustion of #1118 (lf/native-integration/,

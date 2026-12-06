@@ -385,4 +385,4 @@
 | CHG-0810 | ADDITIVE | H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1111 |
 | CHG-0812 | EDITORIAL | CP3.5: integración verificada nativa req1095data1 (run 47599761774) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1118 |
 | CHG-0814 | EDITORIAL | Pruebas de la ruta herméticas frente a cambios legítimos del producto: T7 schema index lee un árbol fijado de main, no el checkout vivo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1120 |
-| CHG-0819 | EDITORIAL | H2 en PRs de integración y de todas las familias del bot: el pedido se resuelve por la fuente gobernada de cada familia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1128 |
+| CHG-0820 | ADDITIVE | H2 en PRs de integración y de todas las familias del bot: el pedido se resuelve por la fuente gobernada de cada familia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1128 |
