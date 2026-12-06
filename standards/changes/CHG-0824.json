@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0824",
   "title": "Policy C por evento con pull_request [labeled] (no pull_request_target) y T42 sin doble Train",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner del 06/12/2026 (opción C): no abrir pull_request_target en el repo público; usar pull_request [labeled] como sandbox-train.yml. Ensayo de CHG-0818: startup_failure en las corridas 47616053351, 47616208264, 47616934287 y 47617693586."
