@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0819",
+  "title": "H2 en PRs de integración y de todas las familias del bot: el pedido se resuelve por la fuente gobernada de cada familia",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 06/12/2026 (pendientes globales, pieza 2): T20_RETRY_ISSUE_UNMAPPED en el vigilante 47601756800 para #1118 (lf/native-integration/)."
+  },
+  "reason": "notify_t20_retry_exhaustion buscaba el pedido solo por archivos pilot/runs/req-N/ del PR; los PR lf/native-integration/ y lf/implemented-registry/ no los tienen, así que la señal de estado de H2 (PEDIDO_CI_BOT_EN_RECUPERACION / PEDIDO_CI_BOT_TRABADO) nunca llegaba para ellos. Un único resolvedor, bot_branch_request, da el pedido de un PR del bot ya verificado por la fuente gobernada de su familia: la rama lf/request/req-N; la tarea de la rama (registro nativo y sus auxiliares, integración nativa, examen y retiro de examen) ligada a un único pedido en los chain_plan comprometidos (task_name -> pedido); los archivos de pedido del T7 generado; y, para el registro de implementados, las entradas que el PR agrega frente a main, cuyo lote debe estar ligado en el chain_plan de ese pedido. Lo usan el primer aviso de CI (generated_ci_issue, mismo comportamiento) y el de T20. El mapeo por nombres de archivo de CHG-0810 se conserva; si ambas fuentes responden deben coincidir. Las pruebas de H2 (CHG-0810 y estas) quedan conectadas al CI, donde antes no corrían.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/test_h2_request_every_family.py",
+      "pilot/request_failure_notify.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0819.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

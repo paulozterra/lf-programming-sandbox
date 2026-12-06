@@ -282,9 +282,8 @@ def generated_ci_issue(api, run: dict) -> int | None:
     if not isinstance(branch, str) or not isinstance(sha, str) or not re.fullmatch(
             r"[0-9a-f]{40}", sha):
         return None
-    task = None
     direct = re.fullmatch(r"lf/request/req-([1-9][0-9]*)", branch)
-    family, registered_task = registration_family(branch)
+    family, _task = registration_family(branch)
     register = family in ("registration", "auxiliary")
     integration = re.fullmatch(
         r"lf/native-integration/([a-z][a-z0-9_-]{0,31})-run-[1-9][0-9]*", branch)
@@ -306,20 +305,117 @@ def generated_ci_issue(api, run: dict) -> int | None:
                and type(pr.get("number")) is int]
     if len(matches) != 1:
         return None
+    return bot_branch_request(api, branch, matches[0]["number"], sha)
+
+
+REGISTRY_PATH = "pilot/registry/implemented.json"
+_TASK = r"[a-z][a-z0-9_-]{0,31}"
+_T7 = r"lf/generated-t7/[0-9a-f]{12}(?:-req-[1-9][0-9]*)?"
+_T7_OWNED = r"pilot/runs/(req-[1-9][0-9]*)/(?:analysis|state|lots|chain_plan)[.]json"
+_RUN_FILE = r"pilot/runs/(req-[1-9][0-9]*)/.+"
+
+
+def _pr_files(api, number: int) -> list | None:
+    files = api.api("GET", f"/pulls/{number}/files?per_page=100")
+    return files if isinstance(files, list) and len(files) < 100 else None
+
+
+def _unique_slug(files: list | None, pattern: str) -> int | None:
+    if files is None:
+        return None
+    slugs = {m.group(1) for row in files if isinstance(row, dict)
+             and (m := re.fullmatch(pattern, str(row.get("filename") or "")))}
+    return int(next(iter(slugs))[4:]) if len(slugs) == 1 else None
+
+
+def _plan_lots(slug: str) -> set[str]:
+    """Lot ids bound in a request's committed chain plan (trusted checkout)."""
+    plan = storage_path("requests_root", root=Path(__file__).resolve().parents[1]) / slug / "chain_plan.json"
+    if plan.is_symlink() or plan.parent.is_symlink():
+        return set()
+    try:
+        records = json.loads(plan.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return set()
+    if not isinstance(records, dict) or records.get("request_id") not in (None, slug):
+        return set()
+    return {row["lot_id"] for row in records.get("bindings", [])
+            if isinstance(row, dict) and isinstance(row.get("lot_id"), str)}
+
+
+def _registry_entries(api, ref: str) -> list | None:
+    import base64
+    try:
+        item = api.api("GET", f"/contents/{REGISTRY_PATH}?ref={ref}")
+        data = json.loads(base64.b64decode(item["content"], validate=False))
+    except (KeyError, TypeError, ValueError, urllib.error.HTTPError):
+        return None
+    entries = data.get("entries") if isinstance(data, dict) else None
+    return entries if isinstance(entries, list) else None
+
+
+def registry_request(api, sha: str) -> int | None:
+    """CHG-0819: the request of the entries an implemented-registry PR adds or
+    changes against main. Each entry names its request and lot; the lot must be
+    bound in that request's committed chain plan, and all must agree."""
+    if not re.fullmatch(r"[0-9a-f]{40}", str(sha)):
+        return None
+    head, main = _registry_entries(api, sha), _registry_entries(api, "main")
+    if head is None or main is None:
+        return None
+    known = {json.dumps(row, sort_keys=True) for row in main}
+    added = [row for row in head if json.dumps(row, sort_keys=True) not in known]
+    slugs = set()
+    for row in added:
+        slug = row.get("request") if isinstance(row, dict) else None
+        if (not isinstance(slug, str) or not re.fullmatch(r"req-[1-9][0-9]*", slug)
+                or row.get("lot") not in _plan_lots(slug)):
+            return None
+        slugs.add(slug)
+    return int(next(iter(slugs))[4:]) if len(slugs) == 1 else None
+
+
+def bot_branch_request(api, branch: str, number: int, sha: str,
+                       files: list | None = None) -> int | None:
+    """CHG-0819: the request of a verified bot PR, from the governed source of
+    its branch family, never from its title or body:
+
+    - lf/request/req-N: the branch itself;
+    - native registration (and its auxiliaries), native integration, exam and
+      exam retirement: the task in the branch, bound to exactly one request
+      in the committed chain plans (lot registry: task_name -> request);
+    - generated T7: the request files it writes (analysis/state/lots/plan);
+    - implemented registry: its own request files if any (CHG-0810), else the
+      request of the registry entries it adds, checked against the lot plan.
+    The caller has already matched the PR (bot author, branch, HEAD, repo)."""
+    branch = str(branch or "")
+    direct = re.fullmatch(r"lf/request/req-([1-9][0-9]*)", branch)
     if direct:
         return int(direct.group(1))
-    if register or integration or exam:
-        task = registered_task if register else (integration or exam).group(1)
+    family, registered_task = registration_family(branch)
+    task = registered_task if family in ("registration", "auxiliary") else None
+    for pattern in (r"lf/native-integration/(" + _TASK + r")-run-[1-9][0-9]*",
+                    r"lf/exam/(" + _TASK + r")",
+                    r"lf/exam-retire/(" + _TASK + r")-[0-9a-f]{12}"):
+        if task is None and (m := re.fullmatch(pattern, branch)):
+            task = m.group(1)
+    if task is not None:
         slugs = request_for_task(task)
         return int(next(iter(slugs))[4:]) if len(slugs) == 1 else None
-    files = api.api("GET", f"/pulls/{matches[0]['number']}/files?per_page=100")
-    if not isinstance(files, list) or len(files) >= 100:
+    t7 = re.fullmatch(_T7, branch)
+    registry = re.fullmatch(r"lf/implemented-registry/[0-9a-f]{12}", branch)
+    if not (t7 or registry):
         return None
-    owned = (r"pilot/runs/(req-[1-9][0-9]*)/(?:analysis|state|lots|chain_plan)[.]json"
-             if t7 else r"pilot/runs/(req-[1-9][0-9]*)/.+")
-    slugs = {m.group(1) for row in files if isinstance(row, dict)
-             and (m := re.fullmatch(owned, str(row.get("filename") or "")))}
-    return int(next(iter(slugs))[4:]) if len(slugs) == 1 else None
+    files = _pr_files(api, number) if files is None else files
+    if t7:
+        return _unique_slug(files, _T7_OWNED)
+    legacy = _unique_slug(files, _RUN_FILE)
+    if legacy is not None:
+        return legacy
+    if files is not None and [row.get("filename") for row in files
+                              if isinstance(row, dict)] == [REGISTRY_PATH]:
+        return registry_request(api, sha)
+    return None
 
 
 def error_code(run: dict, jobs: list[dict]) -> str:
@@ -762,17 +858,18 @@ def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
         return "T20_RETRY_SUPERSEDED"
     # Match the issue from the bot PR's changed filenames, never from its
     # title, body, or a caller-controlled issue number.
-    files = api.api("GET", f"/pulls/{pr}/files?per_page=100")
-    if not isinstance(files, list) or len(files) >= 100:
+    # CHG-0819: integration and registration PRs change only product files;
+    # their request comes from the branch family's governed source. Both
+    # sources must agree when both answer; the filename one is kept (rule 8).
+    files = _pr_files(api, pr)
+    legacy = _unique_slug(files, r"pilot/runs/(req-[1-9][0-9]*)/.*")
+    governed = bot_branch_request(api, branch, pr, sha, files=files)
+    if governed is not None and legacy is not None and governed != legacy:
         return "T20_RETRY_ISSUE_UNMAPPED"
-    slugs = {m.group(1) for item in files if isinstance(item, dict)
-             and (m := re.fullmatch(
-                 r"pilot/runs/(req-[1-9][0-9]*)/.*",
-                 str(item.get("filename") or "")))}
-    if len(slugs) != 1:
+    number = governed if governed is not None else legacy
+    if number is None:
         return "T20_RETRY_ISSUE_UNMAPPED"
-    slug = next(iter(slugs))
-    number = int(slug[4:])
+    slug = f"req-{number}"
     import base64
     try:
         metadata = api.api("GET", f"/contents/pilot/runs/{slug}/request_meta.json?ref=main")
