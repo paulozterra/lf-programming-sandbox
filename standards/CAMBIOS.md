@@ -383,4 +383,4 @@
 | CHG-0808 | EDITORIAL | T7 sin duplicados: comprobación global de pedido ya admitido en push y relevo del Train, push rechazado como duplicado y sin falso PEDIDO_T7_FALLIDO |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1109 |
 | CHG-0809 | EDITORIAL | H1: T20 reintenta de verdad, un PR del bot en rojo se actualiza desde main con el actualizador del Train, y un Train cortado por una observación inconsistente se vuelve a despachar |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1110 |
 | CHG-0810 | ADDITIVE | H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1111 |
-| CHG-0813 | EDITORIAL | CP3.5: integración verificada nativa req1095contrato2 (run 47601222845) |  | paulozterra |  |
+| CHG-0813 | EDITORIAL | CP3.5: integración verificada nativa req1095contrato2 (run 47601222845) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1119 |
