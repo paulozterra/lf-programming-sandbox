@@ -460,6 +460,7 @@ jobs:
         run: |
           python3 -m unittest discover -s pilot/orchestrator -p 'test_issue_intake.py' -v
           python3 -m unittest discover -s pilot/orchestrator -p 'test_request_finalize.py' -v
+          python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_exam_requests.py' -v
       - name: Sandbox Train policy and local Git conflict tests (offline, no token)
         run: |
           python3 -m unittest discover -s pilot -p 'test_sandbox_train_policy.py' -v
