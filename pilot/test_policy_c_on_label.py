@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-0818: a human ready-to-merge label wakes Policy C by event, offline.
+"""CHG-0818/CHG-0824: a human ready-to-merge label wakes Policy C by event, offline.
 
 The job condition is read from the workflow file and evaluated with a small
 evaluator of the GitHub Actions expression subset it uses, so the tests check
@@ -166,8 +166,15 @@ class PolicyCOnLabel(unittest.TestCase):
     def test_missing_payload_fields_fail_closed(self):
         self.assertFalse(self.wakes({"github": {"repository": REPO, "event": {}}}))
 
-    def test_only_the_labeled_event_of_pull_request_target(self):
-        self.assertEqual(triggers(self.doc), {"pull_request_target": {"types": ["labeled"]}})
+    def test_only_the_labeled_event_of_pull_request_never_pull_request_target(self):
+        # CHG-0824: pull_request_target is blocked by default on public
+        # repositories (startup_failure on every label, 06/12/2026) and the
+        # owner keeps that protection closed; same trigger as the Train.
+        self.assertEqual(triggers(self.doc), {"pull_request": {"types": ["labeled"]}})
+        self.assertIsNone(re.search(r"(?m)^\s*pull_request_target\s*:",
+                                    WORKFLOW.read_text(encoding="utf-8")))
+        train = triggers(load(ROOT / ".github/workflows/sandbox-train.yml"))
+        self.assertEqual(train["pull_request"], {"types": ["labeled"]})
         self.assertEqual(list(self.doc["jobs"]), ["wake-policy-c"])
 
     def test_minimal_permissions_no_checkout_no_secrets_no_pr_input(self):

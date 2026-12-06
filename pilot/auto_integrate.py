@@ -630,7 +630,7 @@ def recover_stale_generated(api, pr, paths):
     return "STALE_CLOSED_T7_REDISPATCHED"
 
 
-def owner_labeled_after_last_train(api, number):
+def owner_labeled_after_last_train(api, number, branch=None):
     """True if the latest ready-to-merge label on this PR was applied by a
     repository admin (a human owner, never the bot) and no Train run was
     dispatched for the PR since then. The Train itself re-checks policy."""
@@ -651,6 +651,23 @@ def owner_labeled_after_last_train(api, number):
     for run in runs.get("workflow_runs", []):
         if (run.get("created_at", "") >= since
                 and run.get("display_title") == f"sandbox-train PR #{number}"):
+            return False
+    # CHG-0824: the same human label also starts the Train by pull_request
+    # (not while the PR has conflicts). A Train it started for this PR that is
+    # still running or merged counts too; otherwise a second Train would find
+    # the PR merged and fail (PR_CLOSED_OR_DRAFT). A failed or cancelled one
+    # keeps the single T42 dispatch (#1055: pull_request Train 46971542229
+    # failed; dispatched Train 46976690804 merged it), and skipped runs
+    # (other labels) never count.
+    labeled = api.request("GET", "/actions/workflows/sandbox-train.yml/runs?event=pull_request&per_page=100")
+    for run in labeled.get("workflow_runs", []):
+        if (isinstance(run, dict) and run.get("created_at", "") >= since
+                and (run.get("status") != "completed" or run.get("conclusion") == "success")
+                # The runs list leaves pull_requests empty: match the same-repo
+                # head branch of this PR instead.
+                and isinstance(branch, str) and branch
+                and run.get("head_branch") == branch
+                and (run.get("head_repository") or {}).get("full_name") == REPOSITORY):
             return False
     return True
 
@@ -727,8 +744,10 @@ def evaluate_one(api, number):
             return recovery
     if READY_LABEL in {x.get("name") for x in pr.get("labels", [])}:
         # T42: an owner's label on a bot PR (e.g. the attempt-3 human gate)
-        # triggers no pull_request workflow, so dispatch the Train once.
-        if kind == "integration" and owner_labeled_after_last_train(api, number):
+        # gets no pull_request Train while the PR has conflicts, so dispatch
+        # the Train once unless one already ran for this label (CHG-0824).
+        if kind == "integration" and owner_labeled_after_last_train(
+                api, number, pr["head"].get("ref")):
             api.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
                         {"ref": "main", "inputs": {"pr_number": str(number)}})
             return "OWNER_LABEL_TRAIN_DISPATCHED"

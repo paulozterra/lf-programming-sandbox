@@ -1,5 +1,7 @@
 """T42: an owner's ready-to-merge label on a bot integration PR dispatches the
-Train once (GitHub runs no pull_request workflow for bot-created PRs)."""
+Train once. CHG-0824: the label does start the Train by pull_request unless the
+PR has conflicts (#1119, 06/12/2026); a running or merged pull_request Train
+for the same label is not doubled, a failed one keeps the dispatch."""
 import sys
 from pathlib import Path
 
@@ -10,8 +12,9 @@ LABEL_AT = "2026-11-17T22:03:29Z"
 
 
 class Api:
-    def __init__(self, actor="paulozterra", permission="admin", runs=()):
+    def __init__(self, actor="paulozterra", permission="admin", runs=(), pr_runs=()):
         self.actor, self.permission, self.runs, self.posted = actor, permission, list(runs), []
+        self.pr_runs = list(pr_runs)
 
     def pages(self, path, field):
         assert path == "/issues/319/events"
@@ -21,6 +24,8 @@ class Api:
     def request(self, method, path, data=None, **_):
         if path.startswith("/collaborators/"):
             return {"permission": self.permission}
+        if path.startswith("/actions/workflows/sandbox-train.yml/runs?event=pull_request"):
+            return {"workflow_runs": self.pr_runs}
         if path.startswith("/actions/workflows/sandbox-train.yml/runs"):
             return {"workflow_runs": self.runs}
         if method == "POST":
@@ -50,3 +55,37 @@ def test_only_once_per_label():
 def test_train_run_name_carries_pr_number():
     wf = (Path(__file__).resolve().parents[1] / ".github/workflows/sandbox-train.yml").read_text()
     assert "format('sandbox-train PR #{0}', inputs.pr_number)" in wf
+
+
+BRANCH = "lf/native-integration/req319contract-run-77"
+REPO = "paulozterra/lf-programming-sandbox"
+
+
+def labeled_train(created="2026-11-17T22:03:31Z", status="completed", conclusion="success",
+                  branch=BRANCH, repo=REPO):
+    return {"event": "pull_request", "created_at": created, "status": status,
+            "conclusion": conclusion, "head_branch": branch,
+            "head_repository": {"full_name": repo}, "pull_requests": []}
+
+
+def test_chg0824_a_train_started_by_the_same_label_is_not_doubled():
+    """The owner's label also runs sandbox-train by pull_request; while it runs
+    or after it merged, Policy C must not dispatch a second Train."""
+    for run in (labeled_train(status="in_progress", conclusion=None),
+                labeled_train(status="queued", conclusion=None),
+                labeled_train()):
+        assert ai.owner_labeled_after_last_train(Api(pr_runs=[run]), 319, BRANCH) is False
+
+
+def test_chg0824_a_failed_labeled_train_keeps_the_single_dispatch():
+    """Rule 8: #1055 (pull_request Train failed, dispatched Train merged it)."""
+    for conclusion in ("failure", "cancelled", "timed_out", "skipped", "startup_failure"):
+        run = labeled_train(conclusion=conclusion)
+        assert ai.owner_labeled_after_last_train(Api(pr_runs=[run]), 319, BRANCH) is True
+
+
+def test_chg0824_only_this_prs_branch_after_this_label_counts():
+    for run in (labeled_train(branch=BRANCH + "0"), labeled_train(repo="someone/fork"),
+                labeled_train(created="2026-11-17T22:00:00Z")):
+        assert ai.owner_labeled_after_last_train(Api(pr_runs=[run]), 319, BRANCH) is True
+    assert ai.owner_labeled_after_last_train(Api(pr_runs=[labeled_train()]), 319) is True

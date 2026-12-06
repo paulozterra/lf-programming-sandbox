@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0824",
+  "title": "Policy C por evento con pull_request [labeled] (no pull_request_target) y T42 sin doble Train",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026 (opción C): no abrir pull_request_target en el repo público; usar pull_request [labeled] como sandbox-train.yml. Ensayo de CHG-0818: startup_failure en las corridas 47616053351, 47616208264, 47616934287 y 47617693586."
+  },
+  "reason": "CHG-0818 usaba pull_request_target, que GitHub bloquea por defecto en repositorios públicos: cada etiqueta en un PR dejaba una corrida startup_failure y Policy C no despertaba. policy-c-on-label.yml pasa a pull_request [labeled], el mismo disparador que el Train, con las mismas condiciones (ready-to-merge, puesta por un humano, PR del mismo repositorio contra main), sin checkout ni secretos y solo actions: write para despachar auto-integrate.yml sobre main; el cron sigue de respaldo. Como el historial muestra que la etiqueta del owner sí arranca el Train por pull_request en PRs del bot sin conflictos (#864, #865, #1055), despertar a Policy C con la misma etiqueta haría que T42 despachara un segundo Train que encontraría el PR ya integrado (PR_CLOSED_OR_DRAFT). owner_labeled_after_last_train cuenta ahora también el Train pull_request de la misma rama posterior a la etiqueta si está en curso o terminó bien; uno fallido o cancelado conserva el único despacho de T42, como en #1055.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/policy-c-on-label.yml",
+      "pilot/auto_integrate.py",
+      "pilot/test_policy_c_on_label.py",
+      "pilot/test_t42_owner_label_dispatch.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0824.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
