@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0821",
+  "title": "CRLF y espacios finales: el CI corre el mismo git diff --check que el Train y .gitattributes fija LF en el repositorio y en cada checkout",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 06/12/2026 (pendientes globales, pieza 3): #1120 pasó el CI con finales CRLF y el Train lo rechazó (corrida 47602933293)."
+  },
+  "reason": "El Train hace git diff --cached --check contra main al preparar el merge y rechaza cualquier error de espacios que introduce el PR, incluido CRLF; el CI no lo comprobaba, así que el rechazo llegaba recién en el Train. pilot/diff_check.py corre en el job de estándares el mismo git diff --check sobre los cambios de la rama frente a main (base de merge con origin/main, para PR, ramas del bot y push) y nombra cada archivo con líneas CRLF agregadas; lo que ya estaba en main no se atribuye a la rama, como en el Train. Además .gitattributes (* text=auto eol=lf, con los binarios marcados, incluidos los .age cifrados cuya cabecera es texto) normaliza a LF al agregar y deja LF en el checkout aunque la máquina tenga core.autocrlf=true; la renormalización del árbol actual no cambia ningún archivo. El chequeo del Train no cambia.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".gitattributes",
+      ".github/workflows/ci.yml",
+      "pilot/diff_check.py",
+      "pilot/test_diff_check.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0821.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

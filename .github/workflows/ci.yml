@@ -330,6 +330,10 @@ jobs:
         env:
           POLICY_C_BRANCH: ${{ github.ref_name }}
         run: python3 -m pilot.workflow_entrypoint pilot/policy_c_handoff.py --output "$GITHUB_OUTPUT"
+      - name: "CHG-0821: espacios y finales de línea como el Train (git diff --check contra main)"
+        run: |
+          python3 -m unittest discover -s pilot -p 'test_diff_check.py' -v
+          python3 -m pilot.workflow_entrypoint pilot/diff_check.py --base origin/main
       - run: python3 standards/tools/stack_checks.py validate --ci .github/workflows/ci.yml
       - run: python3 standards/tools/skills.py validate
       - name: "C6: ensamblado sintético Spring offline"

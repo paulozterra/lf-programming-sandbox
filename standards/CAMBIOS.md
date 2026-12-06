@@ -385,3 +385,4 @@
 | CHG-0810 | ADDITIVE | H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1111 |
 | CHG-0812 | EDITORIAL | CP3.5: integración verificada nativa req1095data1 (run 47599761774) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1118 |
 | CHG-0814 | EDITORIAL | Pruebas de la ruta herméticas frente a cambios legítimos del producto: T7 schema index lee un árbol fijado de main, no el checkout vivo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1120 |
+| CHG-0821 | ADDITIVE | CRLF y espacios finales: el CI corre el mismo git diff --check que el Train y .gitattributes fija LF en el repositorio y en cada checkout |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
