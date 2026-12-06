@@ -385,4 +385,4 @@
 | CHG-0810 | ADDITIVE | H2: el CI rojo de un PR del bot despierta al vigilante y deja una señal visible por PR y HEAD (en recuperación o trabado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1111 |
 | CHG-0812 | EDITORIAL | CP3.5: integración verificada nativa req1095data1 (run 47599761774) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1118 |
 | CHG-0814 | EDITORIAL | Pruebas de la ruta herméticas frente a cambios legítimos del producto: T7 schema index lee un árbol fijado de main, no el checkout vivo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1120 |
-| CHG-0816 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0816 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1124 |
