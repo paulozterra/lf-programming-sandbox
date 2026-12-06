@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0832",
   "title": "Retira policy-c-on-label.yml (CHG-0818): nunca corrió porque GitHub bloquea pull_request_target en repos públicos; la etiqueta ya dispara el Train",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner del 06/12/2026 (C1): cerrar #1135 sin merge y retirar policy-c-on-label.yml; se mantiene cerrada la protección de pull_request_target."
