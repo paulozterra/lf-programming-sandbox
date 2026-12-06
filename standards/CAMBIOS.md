@@ -391,3 +391,4 @@
 | CHG-0821 | ADDITIVE | CRLF y espacios finales: el CI corre el mismo git diff --check que el Train y .gitattributes fija LF en el repositorio y en cada checkout |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1129 |
 | CHG-0822 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1133 |
 | CHG-0823 | ADDITIVE | Las pruebas de H1 (CHG-0809) corren en el CI: test_h1_train_retry.py y test_t20_main_update.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1134 |
+| CHG-0825 | EDITORIAL | CP3.5: integración verificada nativa req1095backend3 (run 47620195537) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1136 |
