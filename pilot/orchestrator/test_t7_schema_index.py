@@ -4,6 +4,13 @@ and the chained DATA visible commands. Offline: no database, no network.
 Legacy receipts (no `schema_index`) keep their decisions and their chains
 byte for byte; only new receipts get the schema-module EXTEND and the
 chained visible commands.
+
+CHG-0813: hermetic. Every test that reads the product (migrations, rollbacks,
+code index, implemented registry, request packages) reads the tree of a fixed
+main commit (fixture `pinned_product`, pilot/conftest.py), never the live
+checkout: a legitimate request that adds V2 (req-1095, PR #1118) or any other
+product file must not change these results. ROOT is only for importing code
+and for the route's own catalogues.
 """
 from __future__ import annotations
 
@@ -31,12 +38,24 @@ V2 = MIGRATIONS + "/V2__sbx_b2b_login.sql"
 U2 = str(Path(MIGRATIONS).parent.as_posix()) + "/rollback/U2__sbx_b2b_login.sql"
 
 
-def package(run):
-    return json.loads((ROOT / "pilot/runs" / run / "analysis.json").read_text("utf-8"))
+def package(run, root):
+    return json.loads((root / "pilot/runs" / run / "analysis.json").read_text("utf-8"))
 
 
-def registry():
-    return json.loads((ROOT / "pilot/registry/implemented.json").read_text("utf-8"))
+def registry(root):
+    return json.loads((root / "pilot/registry/implemented.json").read_text("utf-8"))
+
+
+@pytest.fixture
+def P(pinned_product):
+    """The product tree at the pin (pilot/conftest.py PRODUCT_PIN): only V1."""
+    return pinned_product[0]
+
+
+def test_the_pin_holds_only_the_first_migration(P):
+    """Precondition of every assertion below that names V1, U1, V2 or U2."""
+    assert [m[2] for m in schema_index.migration_files(P, MIGRATIONS)] == [V1]
+    assert (P / U1).is_file() and not (P / V2).exists() and not (P / U2).exists()
 
 
 def data_rows(rows):
@@ -46,8 +65,8 @@ def data_rows(rows):
 
 # ------------------------------------------------------------------ the index
 
-def test_index_reads_the_objects_of_the_integrated_migration():
-    found = schema_index.objects((ROOT / V1).read_text("utf-8"))
+def test_index_reads_the_objects_of_the_integrated_migration(P):
+    found = schema_index.objects((P / V1).read_text("utf-8"))
     for item in ("table:sbx_b2b_accounts", "table:sbx_b2b_login_attempts", "table:sbx_b2b_sessions",
                  "index:sbx_b2b_login_attempts_email_normalized_created_at_idx",
                  "column:sbx_b2b_accounts.email", "function:sbx_b2b_touch_updated_at"):
@@ -63,8 +82,8 @@ def test_index_ignores_comments_literals_and_function_bodies():
                                          "function:f", "table:real_t"]
 
 
-def test_recreated_objects_are_tables_and_undropped_indexes_only():
-    prior = [(ROOT / V1).read_text("utf-8")]
+def test_recreated_objects_are_tables_and_undropped_indexes_only(P):
+    prior = [(P / V1).read_text("utf-8")]
     assert schema_index.recreated(prior, "CREATE TABLE IF NOT EXISTS sbx_b2b_accounts (id int);") == [
         "table:sbx_b2b_accounts"]
     assert schema_index.recreated(prior, "CREATE INDEX IF NOT EXISTS sbx_b2b_accounts_lower_idx "
@@ -77,10 +96,10 @@ def test_recreated_objects_are_tables_and_undropped_indexes_only():
     assert schema_index.recreated(prior, extend) == []
 
 
-def test_module_files_are_the_migration_and_its_rollback_with_sha():
-    files = schema_index.module_files(ROOT, MIGRATIONS, "sbx-b2b-login")
+def test_module_files_are_the_migration_and_its_rollback_with_sha(P):
+    files = schema_index.module_files(P, MIGRATIONS, "sbx-b2b-login")
     assert [f["path"] for f in files] == [V1, U1]
-    assert schema_index.module_files(ROOT, MIGRATIONS, "otro-modulo") == []
+    assert schema_index.module_files(P, MIGRATIONS, "otro-modulo") == []
 
 
 # ------------------------------------------------------------------ T7 reuse
@@ -89,25 +108,25 @@ BASE = "b" * 40
 SCHEMA = {"version": ra.SCHEMA_INDEX_VERSION, "base_commit": BASE}
 
 
-def test_without_the_version_reuse_is_byte_identical_and_has_no_schema_key():
-    reqs = data_rows(package("req-619")["requirements"])
-    legacy = ra.assess(ra.index(ROOT), reqs, registry=registry(), root=ROOT)
+def test_without_the_version_reuse_is_byte_identical_and_has_no_schema_key(P):
+    reqs = data_rows(package("req-619", P)["requirements"])
+    legacy = ra.assess(ra.index(P), reqs, registry=registry(P), root=P)
     assert "schema_index" not in legacy
-    schema = ra.assess(ra.index(ROOT), reqs, registry=registry(), root=ROOT, schema_index=SCHEMA)
+    schema = ra.assess(ra.index(P), reqs, registry=registry(P), root=P, schema_index=SCHEMA)
     assert schema.pop("schema_index") == SCHEMA
     # Registered DATA rules stay REUSE_AS_IS: the index only replaces BUILD_NEW.
     assert schema == legacy
 
 
-def test_new_data_rule_of_an_existing_module_is_extend_not_build_new():
-    reqs = data_rows(package("req-619")["requirements"])
+def test_new_data_rule_of_an_existing_module_is_extend_not_build_new(P):
+    reqs = data_rows(package("req-619", P)["requirements"])
     new = dict(reqs[0], requirement_id="REQ-SBX-B2B-R-DATA-LOCKOUT",
                source_requirement_id="SBX-B2B-R-DATA-LOCKOUT")
     other = dict(new, requirement_id="REQ-SBX-B2B-X-DATA-AUDIT",
                  source_requirement_id="SBX-B2B-X-DATA-AUDIT", scope_id="SBX-AUDIT-TRAIL-DATA")
-    legacy = ra.assess(ra.index(ROOT), [new, other], registry=registry(), root=ROOT)
+    legacy = ra.assess(ra.index(P), [new, other], registry=registry(P), root=P)
     assert [r["decision"] for r in legacy["obligations"]] == ["BUILD_NEW", "BUILD_NEW"]
-    rows = ra.assess(ra.index(ROOT), [new, other], registry=registry(), root=ROOT,
+    rows = ra.assess(ra.index(P), [new, other], registry=registry(P), root=P,
                      schema_index=SCHEMA)["obligations"]
     assert rows[0]["decision"] == "EXTEND" and rows[0]["write_paths"] == []
     assert rows[0]["evidence"]["kind"] == "schema_module"
@@ -124,30 +143,30 @@ def test_new_data_rule_of_an_existing_module_is_extend_not_build_new():
     {"version": ra.SCHEMA_INDEX_VERSION, "base_commit": "main"},
     "T7_SCHEMA_INDEX_V1",
 ])
-def test_unknown_or_incomplete_schema_index_blocks(value):
+def test_unknown_or_incomplete_schema_index_blocks(value, P):
     with pytest.raises(ra.ReuseBlocked, match="ESQUEMA_VERSION"):
-        ra.assess(ra.index(ROOT), [], registry=registry(), root=ROOT, schema_index=value)
+        ra.assess(ra.index(P), [], registry=registry(P), root=P, schema_index=value)
 
 
-def test_legacy_receipts_have_no_schema_index():
+def test_legacy_receipts_have_no_schema_index(P):
     for run in ("req-391", "req-619"):
-        assert ra.stored_schema_index(ROOT, run) == (True, None)
-    assert ra.stored_schema_index(ROOT, "req-no-existe-0795") == (False, None)
+        assert ra.stored_schema_index(P, run) == (True, None)
+    assert ra.stored_schema_index(P, "req-no-existe-0795") == (False, None)
 
 
-def test_pending_registry_notice_is_informative():
-    reg = registry()
-    assert ra.pending_data_registry(ROOT, reg) == []
+def test_pending_registry_notice_is_informative(P):
+    reg = registry(P)
+    assert ra.pending_data_registry(P, reg) == []
     early = {**reg, "entries": [e for e in reg["entries"]
                                 if not any(f.get("path") == V1 for f in e.get("files", []))]}
-    assert ra.pending_data_registry(ROOT, early) == [V1]
+    assert ra.pending_data_registry(P, early) == [V1]
 
 
-def test_chg0788_open_finding_still_annotates_a_data_row_of_an_existing_module():
+def test_chg0788_open_finding_still_annotates_a_data_row_of_an_existing_module(P):
     """Combined case: the schema step runs before the open-finding policy. A
     BACKEND defect of the same rule leaves the DATA row as the schema EXTEND
     (a new migration; the integrated one read-only) annotated as before."""
-    reqs = data_rows(package("req-619")["requirements"])
+    reqs = data_rows(package("req-619", P)["requirements"])
     new = dict(reqs[0], requirement_id="REQ-SBX-B2B-R-DATA-LOCKOUT",
                source_requirement_id="SBX-B2B-R-DATA-LOCKOUT")
     backend = "apps/time-service/src/main/java/lf/sandbox/time/x/XController.java"
@@ -157,7 +176,7 @@ def test_chg0788_open_finding_still_annotates_a_data_row_of_an_existing_module()
                                 "file": backend, "area": "BACKEND"},
                                {"finding": "req-1:F-USER", "rule_code": reqs[0]["source_requirement_id"],
                                 "file": backend, "area": "BACKEND"}]}
-    out = ra.assess(ra.index(ROOT), [new, reqs[0]], registry=registry(), root=ROOT,
+    out = ra.assess(ra.index(P), [new, reqs[0]], registry=registry(P), root=P,
                     finding_policy=policy, schema_index=SCHEMA)
     extend, reused = out["obligations"]
     assert extend["decision"] == "EXTEND" and extend["evidence"]["kind"] == "schema_module"
@@ -170,18 +189,24 @@ def test_chg0788_open_finding_still_annotates_a_data_row_of_an_existing_module()
 
 # ------------------------------------------------------------------ atomize and planning
 
-def test_schema_module_extend_routes_a_new_migration_like_build_new():
-    pkg = package("req-619")
-    receipt = json.loads((ROOT / "pilot/runs/req-619/reuse_assessment.json").read_text("utf-8"))
+def test_schema_module_extend_routes_a_new_migration_like_build_new(P, tmp_path, monkeypatch):
+    pkg = package("req-619", P)
+    receipt = json.loads((P / "pilot/runs/req-619/reuse_assessment.json").read_text("utf-8"))
+    # atomize._next_version also counts the migrations of the code checkout
+    # (atomize.HERE.parents[1]), not only of `root`: point that checkout at
+    # an empty tree so only the pinned migrations (V1) count. sys.path is
+    # restored because _migrations_root() prepends HERE.parents[1].
+    monkeypatch.setattr(atomize, "HERE", tmp_path / "no-checkout/pilot/orchestrator")
+    monkeypatch.setattr(sys, "path", list(sys.path))
     by_id = {r["requirement_id"]: r for r in pkg["requirements"]}
     schema = copy.deepcopy(receipt)
-    schema["obligations"] = [ra._apply_schema_index(copy.deepcopy(o), by_id[o["requirement_id"]], ROOT)
+    schema["obligations"] = [ra._apply_schema_index(copy.deepcopy(o), by_id[o["requirement_id"]], P)
                              for o in schema["obligations"]]
     schema["schema_index"] = SCHEMA
     assert [o["evidence"]["kind"] for o in data_rows(schema["obligations"])] == ["schema_module"] * 3
 
     def data_atom(reuse):
-        atoms = atomize.atomize(copy.deepcopy(pkg), ROOT, "0" * 40, run="req-619", reuse_assessment=reuse)
+        atoms = atomize.atomize(copy.deepcopy(pkg), P, "0" * 40, run="req-619", reuse_assessment=reuse)
         return next(a for a in atoms["atoms"] if a["area"] == "DATA")
     assert data_atom(schema)["paths"] == data_atom(receipt)["paths"] == [V2, U2]
 
@@ -190,18 +215,18 @@ V3 = MIGRATIONS + "/V3__sbx_b2b_audit.sql"
 U3 = str(Path(MIGRATIONS).parent.as_posix()) + "/rollback/U3__sbx_b2b_audit.sql"
 
 
-def test_planning_fixes_the_prior_migrations_only_for_indexed_receipts(tmp_path):
+def test_planning_fixes_the_prior_migrations_only_for_indexed_receipts(tmp_path, P):
     from pilot.orchestrator import plan_lots
     lots = [{"id": "S-B", "area": "BACKEND", "write_paths": ["x.java"]},
             {"id": "S-D2", "area": "DATA", "write_paths": [V2, U2]},
             {"id": "S-D3", "area": "DATA", "write_paths": [V3, U3]}]
-    assert plan_lots._data_visible_lots(tmp_path, lots, ROOT) is lots          # no receipt
+    assert plan_lots._data_visible_lots(tmp_path, lots, P) is lots          # no receipt
     (tmp_path / "reuse_assessment.json").write_text(json.dumps(
         {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": []}), "utf-8")
-    assert plan_lots._data_visible_lots(tmp_path, lots, ROOT) is lots          # legacy receipt
+    assert plan_lots._data_visible_lots(tmp_path, lots, P) is lots          # legacy receipt
     (tmp_path / "reuse_assessment.json").write_text(json.dumps(
         {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": [], "schema_index": SCHEMA}), "utf-8")
-    out = plan_lots._data_visible_lots(tmp_path, lots, ROOT)
+    out = plan_lots._data_visible_lots(tmp_path, lots, P)
     assert out[0] == lots[0]
     assert out[1] == {**lots[1], "data_visible": "V2", "data_prior_migrations": [V1]}
     assert out[2] == {**lots[2], "data_visible": "V2", "data_prior_migrations": [V1, V2]}
@@ -219,12 +244,12 @@ def test_legacy_data_acceptance_is_unchanged():
          "timeout_seconds": 180, "max_output_bytes": 32000}]
 
 
-def test_published_data_templates_are_the_legacy_commands():
+def test_published_data_templates_are_the_legacy_commands(P):
     for run, task, paths in (("req-391", "req391data2", [V1, U1]), ("req-619", "req619data1", [V2, U2])):
-        template = json.loads((ROOT / "pilot/runs" / run / "templates" / (task + ".task.json"))
+        template = json.loads((P / "pilot/runs" / run / "templates" / (task + ".task.json"))
                               .read_text("utf-8"))
         assert template["task_spec"]["acceptance_commands"] == generate_chain.acceptance("DATA", paths)
-        lots = json.loads((ROOT / "pilot/runs" / run / "lots.json").read_text("utf-8"))["lots"]
+        lots = json.loads((P / "pilot/runs" / run / "lots.json").read_text("utf-8"))["lots"]
         assert not any("data_visible" in lot for lot in lots)
 
 
@@ -301,32 +326,32 @@ def test_v2_visible_never_targets_another_database(monkeypatch):
     assert (pg["PGHOST"], pg["PGPORT"], pg["PGDATABASE"]) == ("127.0.0.1", "5432", "pilot")
 
 
-def lot_root(tmp_path, v2_sql):
+def lot_root(tmp_path, v2_sql, pinned):
     for rel in (V1, U1):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / rel, tmp_path / rel)
+        shutil.copyfile(pinned / rel, tmp_path / rel)
     (tmp_path / V2).write_text(v2_sql, "utf-8")
     (tmp_path / U2).write_text("ALTER TABLE sbx_b2b_accounts DROP COLUMN IF EXISTS locked_until;\n", "utf-8")
     return tmp_path
 
 
-def test_gate_in_check_data_denies_recreating_an_integrated_table(tmp_path):
-    root = lot_root(tmp_path, "CREATE TABLE IF NOT EXISTS sbx_b2b_accounts (id bigint);\n")
+def test_gate_in_check_data_denies_recreating_an_integrated_table(tmp_path, P):
+    root = lot_root(tmp_path, "CREATE TABLE IF NOT EXISTS sbx_b2b_accounts (id bigint);\n", P)
     with pytest.raises(DependencyBlocked, match="T3_DATA_OBJECT_RECREATED:table:sbx_b2b_accounts"):
         infra_validate.check_data(root, [V2, U2], objects=True)
     # Without --objects (every lot planned before CHG-0795) check_data is as before.
     assert infra_validate.check_data(root, [V2, U2]) is True
 
 
-def test_gate_accepts_an_extension_of_the_schema(tmp_path):
-    root = lot_root(tmp_path, "ALTER TABLE sbx_b2b_accounts ADD COLUMN locked_until timestamptz;\n")
+def test_gate_accepts_an_extension_of_the_schema(tmp_path, P):
+    root = lot_root(tmp_path, "ALTER TABLE sbx_b2b_accounts ADD COLUMN locked_until timestamptz;\n", P)
     assert infra_validate.check_data(root, [V2, U2], objects=True) is True
     # The first migration of a module has nothing earlier to recreate.
     assert infra_validate.check_data(root, [V1, U1], objects=True) is True
 
 
-def test_gate_cli_flag(tmp_path, monkeypatch, capsys):
-    root = lot_root(tmp_path, "CREATE TABLE sbx_b2b_sessions (id bigint);\n")
+def test_gate_cli_flag(tmp_path, monkeypatch, capsys, P):
+    root = lot_root(tmp_path, "CREATE TABLE sbx_b2b_sessions (id bigint);\n", P)
     monkeypatch.setattr(sys, "argv", ["infra_validate.py", "--root", str(root), "--objects",
                                       "--check-data", V2, U2])
     assert infra_validate.main() == 2
@@ -360,15 +385,26 @@ def test_catalogue_entries_are_route_only():
         assert r.route_code(code) not in r.select_codes(catalog, r.lot_profile("DATA", []))
 
 
-def test_pg06_source_view_materializes_the_data_migrations(tmp_path, monkeypatch):
+# CHG-0813: main at Merge PR #560 (24/11/2026): V1 and U1 already on main,
+# the implemented registry does not list them yet (CP3.6 registered them in
+# PR #644). The real lagging-registry case, frozen.
+LAGGING_REGISTRY_PIN = "1c6d8cca14b3cf0e20be32f2c56672d8884eeefc"
+
+
+@pytest.mark.parametrize("pin", ["product", "lagging-registry"])
+def test_pg06_source_view_materializes_the_data_migrations(tmp_path, monkeypatch, pinned_product, pin):
     """CHG-0795: PG-06 replays a sealed receipt with schema_index over its
     historical source view, which must hold the migrations and rollbacks even
-    when the CP3.6 registry does not list them yet (the lagging-registry case)."""
+    when the CP3.6 registry does not list them yet (the lagging-registry case).
+    CHG-0813: over two fixed commits, never HEAD (whose migrations change with
+    every legitimate DATA request)."""
     import subprocess
     from pilot.orchestrator import pg06_baseline
     root = Path(__file__).resolve().parents[2]
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
-                         check=True).stdout.strip()
+    sha = pinned_product[1] if pin == "product" else LAGGING_REGISTRY_PIN
+    ledger = subprocess.run(["git", "show", f"{sha}:pilot/registry/implemented.json"], cwd=root,
+                            capture_output=True, text=True, check=True).stdout
+    assert ("V1__sbx_b2b_login.sql" in ledger) is (pin == "product")      # the case is real
     real_run = pg06_baseline.subprocess.run
 
     def run(argv, *args, **kwargs):
