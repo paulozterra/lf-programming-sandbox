@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0814",
+  "title": "Pruebas de la ruta herméticas frente a cambios legítimos del producto: T7 schema index lee un árbol fijado de main, no el checkout vivo",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 05/12/2026: bloqueo de ruta en #1095 (PR #1118, CI 47600051175), solución global."
+  },
+  "reason": "Cuatro pruebas de pilot/orchestrator/test_t7_schema_index.py leían el árbol vivo del repo y daban por hecho que solo existía V1__sbx_b2b_login.sql; el lote DATA legítimo de req-1095 (V2__sbx_colab_list.sql) las rompió y bloqueó su integración. Toda lectura de producto de ese archivo (migraciones, rollbacks, índice de código, registro implementado, paquetes y recibos de pedido) pasa ahora por la fixture pinned_product de pilot/conftest.py: el árbol completo de un commit fijo de main escrito desde sus blobs de git, sin checkout ni conversión de fin de línea; falla cerrado si el commit no está disponible. Se conservan todas las garantías; la de PG-06 se refuerza con el caso real de registro atrasado (commit 1c6d8cca, Merge PR #560). Solo cambian pruebas; ningún código de la ruta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/conftest.py",
+      "pilot/orchestrator/test_t7_schema_index.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0814.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1120"
+  }
+}
