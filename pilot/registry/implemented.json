@@ -593,8 +593,35 @@
       "unchanged_paths": [
         "frontend/src/app/sbx-rem-list/page.tsx"
       ]
+    },
+    {
+      "area": "DATA",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+          "sha256": "05201b5aa1588827c19dfb12ac7ba8f2aab739e991ecc7a9af93cfc463e304c2"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+          "sha256": "f9ed8b0dd778c8c033b8f09a732d0c062f0e1b1820e623cb2b528957ce3ebb84"
+        }
+      ],
+      "lot": "SOL-003",
+      "merge_sha": "9060c067727fe0f32d9af7dd1dd718fcc5f73198",
+      "reasons": [],
+      "request": "req-1095",
+      "requirement_ids": [
+        "REQ-SBX-COLAB-R-DATA-COLLABORATORS",
+        "REQ-SBX-COLAB-R-DATA-COMPANIES"
+      ],
+      "rule_codes": [
+        "SBX-COLAB-R-DATA-COLLABORATORS",
+        "SBX-COLAB-R-DATA-COMPANIES"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "e785885d379c1db983c62d654398e7ab2e21a8bd"
+  "source_main_sha": "9060c067727fe0f32d9af7dd1dd718fcc5f73198"
 }
