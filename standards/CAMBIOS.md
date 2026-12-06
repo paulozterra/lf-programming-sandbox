@@ -393,4 +393,4 @@
 | CHG-0823 | ADDITIVE | Las pruebas de H1 (CHG-0809) corren en el CI: test_h1_train_retry.py y test_t20_main_update.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1134 |
 | CHG-0825 | EDITORIAL | CP3.5: integración verificada nativa req1095backend3 (run 47620195537) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1136 |
 | CHG-0828 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1142 |
-| CHG-0832 | EDITORIAL | Retira policy-c-on-label.yml (CHG-0818): nunca corrió porque GitHub bloquea pull_request_target en repos públicos; la etiqueta ya dispara el Train |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-0832 | EDITORIAL | Retira policy-c-on-label.yml (CHG-0818): nunca corrió porque GitHub bloquea pull_request_target en repos públicos; la etiqueta ya dispara el Train |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1147 |
