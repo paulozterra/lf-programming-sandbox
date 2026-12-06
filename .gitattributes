@@ -1,0 +1,20 @@
+# CHG-0821: text files are LF in the repository and in every checkout,
+# whatever core.autocrlf says on the machine (Git for Windows sets it to true
+# system-wide). Binaries are never converted; .age holdouts start with a text
+# header, so they are marked binary explicitly instead of trusting detection.
+* text=auto eol=lf
+*.age binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.jar binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

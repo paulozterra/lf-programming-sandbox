@@ -330,6 +330,10 @@ jobs:
         env:
           POLICY_C_BRANCH: ${{ github.ref_name }}
         run: python3 -m pilot.workflow_entrypoint pilot/policy_c_handoff.py --output "$GITHUB_OUTPUT"
+      - name: "CHG-0821: espacios y finales de línea como el Train (git diff --check contra main)"
+        run: |
+          python3 -m unittest discover -s pilot -p 'test_diff_check.py' -v
+          python3 -m pilot.workflow_entrypoint pilot/diff_check.py --base origin/main
       - run: python3 standards/tools/stack_checks.py validate --ci .github/workflows/ci.yml
       - run: python3 standards/tools/skills.py validate
       - name: "C6: ensamblado sintético Spring offline"
@@ -418,7 +422,7 @@ jobs:
       - name: T21 native pre-admission recovery and historical proposal guard (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t21_native_infra_retry.py pilot/worker_v08/test_t21_native_history.py -p no:cacheprovider
       - name: T20 bot PR CI one retry per HEAD and watchdog (offline)
-        run: python3 -m pytest -q pilot/orchestrator/test_t20_bot_ci_retry.py -p no:cacheprovider
+        run: python3 -m pytest -q pilot/orchestrator/test_t20_bot_ci_retry.py pilot/orchestrator/test_h2_bot_ci_signal.py pilot/orchestrator/test_h2_request_every_family.py -p no:cacheprovider
       - name: T19 native envelope publication, push guard and worker client (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t19_native_submission.py -p no:cacheprovider
       - name: T26.1 contract lot attestation accepts trusted generator outputs (offline)
