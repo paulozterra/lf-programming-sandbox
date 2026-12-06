@@ -649,8 +649,40 @@
       ],
       "rule_codes": [],
       "status": "ATTESTED"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/v1/collaborators",
+        "GET /api/v1/collaborators/{id}"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxcolablist/SbxColabListController.java",
+          "sha256": "c3e6f9f01e7784f70fe80fae947cf57250ff3e3b0f9fd0e9f721bb7ef1d92fdd"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxcolablist/SbxColabListService.java",
+          "sha256": "9303bc15f264d876e5a355dbb11e89b5acf2bf3614a3e93cf0dcadb22c2513eb"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "749dfbefd51e02620d470a83b7c34d858f7a9e02",
+      "reasons": [
+        "RULE_BINDING_MISSING"
+      ],
+      "request": "req-1095",
+      "requirement_ids": [
+        "REQ-SBX-COLAB-R-DATA-COLLABORATORS-BACKEND",
+        "REQ-SBX-COLAB-R-DATA-COMPANIES-BACKEND",
+        "REQ-SBX-COLAB-R-ISOLATION",
+        "REQ-SBX-COLAB-R-LIST-OWN-COMPANY",
+        "REQ-SBX-COLAB-R-SESSION-REQUIRED"
+      ],
+      "rule_codes": [],
+      "status": "NO_DERIVABLE"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "12edb405b2adc03dd94d1610bcaf86b49809f188"
+  "source_main_sha": "749dfbefd51e02620d470a83b7c34d858f7a9e02"
 }
