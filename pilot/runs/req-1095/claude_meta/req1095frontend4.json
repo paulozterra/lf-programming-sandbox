@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1095frontend4.oracle.json.age",
+  "holdout_sha256": "61457ca0136f6aca7c0e590dbf804f568e7754a40f60beb76b2b378fce61bc59",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_colab_list (SBX-COLAB-R-UI-ROUTE, SBX-COLAB-R-UI-TABLE, SBX-COLAB-R-UI-BULK-BUTTON)",
+  "exam_convention": "LF_S2_V2"
+}
