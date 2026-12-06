@@ -2691,9 +2691,11 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     if manual_sha is not None and not any(
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes
-    if sweep and completed:
+    if sweep and completed and len(completed) < len(lots["lots"]):
         # CHG-0827: on the sweep, retire exam requests orphaned by a completed
         # lot. Isolated: a failure is reported, never holds back the chain.
+        # A complete chain keeps its guarantee of no exam-request reads
+        # (test_process_skips_attempt_ledger_and_exam_requests_after_last_pass).
         try:
             orphans = close_orphan_variant_exam_requests(request, completed, bindings, recoveries)
         except (ChainBlocked, RequestStateError, ValueError, OSError) as exc:

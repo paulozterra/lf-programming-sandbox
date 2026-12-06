@@ -191,7 +191,7 @@ def test_orphan_close_is_isolated_from_chain_progress():
     block = block[:block.index("if len(completed) == len(lots[\"lots\"]):")]
     assert "ORPHAN_EXAM_REQUEST_CLOSE_BLOCKED" in block
     assert re.search(r"except \(ChainBlocked, RequestStateError, ValueError, OSError\)",
-                     source[source.index("if sweep and completed:"):])
+                     source[source.index("if sweep and completed and len(completed) < len(lots[\"lots\"]):"):])
 
 
 def test_one_listing_per_sweep_process(world):
