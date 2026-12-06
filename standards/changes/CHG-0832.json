@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0832",
+  "title": "Retira policy-c-on-label.yml (CHG-0818): nunca corrió porque GitHub bloquea pull_request_target en repos públicos; la etiqueta ya dispara el Train",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026 (C1): cerrar #1135 sin merge y retirar policy-c-on-label.yml; se mantiene cerrada la protección de pull_request_target."
+  },
+  "reason": "Regla 8, qué hacía y de qué dependía: CHG-0818 (#1126) agregó policy-c-on-label.yml para que una etiqueta ready-to-merge puesta por un humano despachara auto-integrate.yml (Policy C) sobre main. Dependía del evento pull_request_target, que GitHub bloquea por defecto en repositorios públicos sin una política de Actions (GET /repos/{repo}/actions/policies: total_count 0). Sus 6 corridas (47616053351, 47616208264, 47616934287, 47617693586, 47619528794, 47622623429) terminaron en startup_failure y su job nunca se ejecutó: no despachó Policy C ni una vez. El owner decidió no abrir pull_request_target y cerrar #1135, que lo pasaba a pull_request [labeled]. Capacidades: ninguna capacidad en uso se retira. La etiqueta ready-to-merge ya dispara el Train por pull_request [labeled] (sandbox-train.yml, sin cambios) en PRs del mismo repositorio sin conflictos, humanos o del bot (#864, #865, #1055). Policy C conserva cron, workflow_run y despacho manual sin cambios. El caso que CHG-0818 pretendía cubrir con conflictos (pull_request no corre con el PR en DIRTY) tampoco lo cubría este workflow; queda para un CHG aparte. Se quitan el workflow, su prueba offline (pilot/test_policy_c_on_label.py) y la línea de ci.yml que la corría; ningún otro archivo los referencia.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/policy-c-on-label.yml",
+      "pilot/test_policy_c_on_label.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0832.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
