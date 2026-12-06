@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0818",
+  "title": "Policy C por evento: una etiqueta ready-to-merge puesta por un humano despierta Policy C en main; el cron queda de respaldo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 06/12/2026 (pendientes globales, pieza 1): GitHub no corrió el cron de Policy C entre 02:40Z y 04:45Z y #1119 esperó con ready-to-merge puesto por el owner."
+  },
+  "reason": "Policy C (auto-integrate.yml) solo se despertaba por workflow_run de CI/CP3.5, por despacho o por cron; la etiqueta del owner en un PR del bot (compuerta humana del intento 3, T42) no dispara el Train por pull_request:labeled (no corre con conflictos ni para PRs del bot) y quedaba a merced del cron, que GitHub retrasa o descarta en horas de carga. El nuevo workflow policy-c-on-label.yml escucha pull_request_target [labeled] y, solo si la etiqueta es ready-to-merge, la puso un usuario humano (sender.type User, login sin [bot]) y el PR es del mismo repositorio contra main, despacha auto-integrate.yml sobre main. No hace checkout del PR, no usa secretos ni datos del evento en el shell y solo tiene actions: write. Policy C conserva todos sus controles (re-lee el PR, exige que la etiqueta la haya puesto un admin y que no haya Train posterior) y su cron, workflow_run y despacho manual quedan como estaban. El Train y Policy C siguen sin pull_request_target.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/policy-c-on-label.yml",
+      "pilot/test_policy_c_on_label.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0818.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1126"
+  }
+}

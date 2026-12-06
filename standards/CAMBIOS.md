@@ -386,4 +386,5 @@
 | CHG-0812 | EDITORIAL | CP3.5: integración verificada nativa req1095data1 (run 47599761774) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1118 |
 | CHG-0813 | EDITORIAL | CP3.5: integración verificada nativa req1095contrato2 (run 47601222845) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1119 |
 | CHG-0814 | EDITORIAL | Pruebas de la ruta herméticas frente a cambios legítimos del producto: T7 schema index lee un árbol fijado de main, no el checkout vivo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1120 |
+| CHG-0818 | ADDITIVE | Policy C por evento: una etiqueta ready-to-merge puesta por un humano despierta Policy C en main; el cron queda de respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1126 |
 | CHG-0822 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1133 |
