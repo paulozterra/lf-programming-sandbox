@@ -1,0 +1,563 @@
+{
+ "authority_policy": {
+  "OBLIGATORIA": "ficha, contrato, STD activa o prevention_rules promovida por el owner",
+  "RECOMENDACION": "todo lo demás (toda entrada del EKB no promovida)",
+  "source": "pilot/ekb/route_ekb_authority.json"
+ },
+ "catalog": {
+  "schema_version": "LF_ROUTE_ERROR_CATALOG_V1",
+  "version": "sha256:c8f0c02e96b043ccfb183d671e1d056aa6ebf85f34cf494cec5e097dd2eb0775"
+ },
+ "codes_requested": [
+  "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+  "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+  "LF-ROUTE-GENERATED-FILE-HYGIENE",
+  "LF-ROUTE-PEDIDO-CI-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+ ],
+ "ekb_md_sha256": "6f90d1525be9220b276edce1a1e62871e52878c82723e781f89e6c5bf3c3880b",
+ "lookup_function": "programacion.fn_engineering_ekb_lookup_v1",
+ "lot": {
+  "area": "BACKEND",
+  "phase": [
+   "CONSTRUCCION",
+   "CI"
+  ],
+  "role": "Builder",
+  "skills": [
+   "KAFKA_EXP",
+   "SPRINGBOOT_EXP"
+  ],
+  "stack": [
+   "KAFKA",
+   "SPRINGBOOT"
+  ],
+  "tool": [
+   "ci",
+   "git",
+   "maven"
+  ]
+ },
+ "omission_reason": null,
+ "queries": [
+  {
+   "id": "C",
+   "p_codes": [
+    "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-GENERATED-FILE-HYGIENE",
+    "LF-ROUTE-PEDIDO-CI-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "p_limit": 100,
+   "p_search": null,
+   "section": "codes",
+   "skipped": false,
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "R",
+   "p_codes": null,
+   "p_limit": 100,
+   "p_search": [
+    "BACKEND",
+    "KAFKA_EXP",
+    "SPRINGBOOT_EXP",
+    "sandbox",
+    "sbxcolablist",
+    "sbxcolablistcontroller",
+    "sbxcolablistservice",
+    "service",
+    "time"
+   ],
+   "section": "route_text",
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "T",
+   "p_codes": null,
+   "p_limit": 12,
+   "p_search": [
+    "BACKEND",
+    "KAFKA_EXP",
+    "SPRINGBOOT_EXP",
+    "sandbox",
+    "sbxcolablist",
+    "sbxcolablistcontroller",
+    "sbxcolablistservice",
+    "service",
+    "time"
+   ],
+   "section": "text_unfiltered",
+   "source_context": null
+  }
+ ],
+ "schema_version": "LF_ROUTE_EKB_MANIFEST_V1",
+ "sections": {
+  "codes": {
+   "not_found": [
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "omitted": [],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GENERATED-FILE-HYGIENE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "route_text": {
+   "omitted": [
+    {
+     "codigo": "LF-ROUTE-DELEGATE-WITHOUT-SIMULATION",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-NOT-IN-LOT",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-UNKNOWN",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-GITHUB-ACTIONS-API-QUOTA",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-MODIFY-RETAINED-BEHAVIOR-UNPROTECTED",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-CADENA-FALLIDA",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-EXCEDE-FICHA",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-FORMULARIO-INVALIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-RELEVO-FALLIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REGISTRY-RULES-ON-NON-IMPLEMENTING",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REPLAN-BY-DELETION",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REUTILIZACION-AREA-NO-DERIVABLE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-STALE-POLICY-ARTIFACT",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-TEST-BOUND-TO-REPO-STATE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-TRAIN-PROTECTED-TOOLING-UPDATE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-WATCHDOG-DROPS-REQUEST-FAILURE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+     "reason": "DUPLICADA",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-GENERATED-FILE-HYGIENE",
+     "reason": "DUPLICADA",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "reason": "DUPLICADA",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "reason": "DUPLICADA",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 222,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGRESION-CAPACIDAD-EN-USO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GITHUB-READ-NO-RETRY",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-MULTIAREA-RULE-SINGLE-LOT",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-EXAM-FORMAT-LATE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKFLOW-SIN-AVANCE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-T7-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-ANALISIS-SENALES-NO-DERIVABLES",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-BRANCH-CONFLICT",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-CI-TEST-NOT-LISTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DATA-VISIBLE-NO-DB-CONN",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-EXAM-REFERENCE-OUT-OF-SCOPE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "text_unfiltered": {
+   "omitted": [
+    {
+     "codigo": "ENGINEERING-CP-TRAIN-SQL-SINTAXIS-42601-031",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-DIRECT-SQL-WORKER-EDGE-REDUCTION-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M105-CP2-DISPATCH-PRODUCER-ABSENT-006",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M105-CP2-OIDC-BRIDGE-MISSING-010",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M107-B-MANIFEST-ONEPASS-030",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M107-F-TRUSTED-BACKEND-LOADER-028",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M107-RUN-PROJECTION-PROVIDER-026",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-ENGINE-PRODUCT-CONSTANTS-20261121-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-SECURITY-S1C02-S1C06-CANDIDATAS-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-TANDA6-7-JUICIOS-Y-REINTENTO-V4-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-PE10-C5-SAFE-CLASSIFIER-CONNECTOR-EXECUTE-DENIED-20261021-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-UNKNOWN",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-GITHUB-ACTIONS-API-QUOTA",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-MULTIAREA-RULE-SINGLE-LOT",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-CADENA-FALLIDA",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-RELEVO-FALLIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-WORKFLOW-SIN-AVANCE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REUTILIZACION-AREA-NO-DERIVABLE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-TRAIN-PROTECTED-TOOLING-UPDATE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-TRAIN-POSTAPPLY-STOP-FAILFORWARD-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PE10-E2-S2-REACHABILITY-GRADED-CLOSURE-20261020-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-CLAIM-EXPIRED-PRODUCING-STRAND-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-EKB-DETECTABILITY-CONSTRAINT-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-EXACT-VISUAL-QA-DETERMINISTIC-COMPOSITE-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-IDENTITY-VERSION-SCHEMA-READBACK-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-JS-REPLACE-DOLLAR-REPLACEMENT-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-ORDER-SWITCH-PROMPT-CONTAMINATION-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-RUN-ATTEMPT-LIMIT-FAILFORWARD-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-V43-CI-PATH-COVERAGE-20261202-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "TRAIN-MIGRATION-TEST-PATH-BRITTLE-015",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGRESION-CAPACIDAD-EN-USO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GITHUB-READ-NO-RETRY",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "SALY-CREATIVE-CLOSURE-WITHOUT-MATERIAL-ARTIFACT-20261130-001",
+     "source_context": "Saly Fabrica Digital runtime"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-T7-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "SALY-CREATIVE-RESERVED-RUN-LEASE-EXPIRED-RETRY-20261129-001",
+     "source_context": "Saly Fabrica Digital runtime"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "IG-M101-SUPABASE-PUBLIC-DEFAULT-RPC-GRANTS-001",
+     "source_context": "M10.1 CP4 role-restricted public facade, sandbox source migration"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "IG-VALIDATOR-HANDOFF-PRODUCER-NOT-WIRED-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-NUCLEO-M1-C03-BACKEND-GUARD-20261123-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-PE-STEP70-WRITER-DIAGNOSIS-BEFORE-INSERT-20261031-003",
+     "source_context": "EXEC-PROFILE-GATE2-458E10677E34F812D924F11F"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-PROFILE-HANDOFF-DIRECT-42501-OLD-RUN-SUBSTITUTION-001",
+     "source_context": "Repeated LF Login B2B profile handoff 2026-11-01"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-PROMO-42501-VERDICT-READ-20261114-001",
+     "source_context": "412 VIGENTE/166 CANDIDATO; reconstructed verdict, not official receipt; owner unverified"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-PROMO-SCREEN-CRITERION-MISPLACED-20261114-001",
+     "source_context": "Owner instruction 2026-11-14. Preserve all historic rule states and policy bindings"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 4
+   }
+  }
+ },
+ "status": "ADDED",
+ "terms": [
+  "BACKEND",
+  "KAFKA_EXP",
+  "SPRINGBOOT_EXP",
+  "sandbox",
+  "sbxcolablist",
+  "sbxcolablistcontroller",
+  "sbxcolablistservice",
+  "service",
+  "time"
+ ]
+}
