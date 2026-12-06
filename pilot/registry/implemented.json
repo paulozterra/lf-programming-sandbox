@@ -681,8 +681,40 @@
       ],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/v1/collaborators",
+        "GET /api/v1/collaborators/{id}"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/sbx-colab-list/page.tsx",
+          "sha256": "afc5e113d66e5f86800e51b8e10869bc0af02dc27d2fcb920b37543e99869ce9"
+        },
+        {
+          "path": "frontend/src/lib/sbx-colab-list.ts",
+          "sha256": "29a4f98def762dc6d1fb9366662b6409de526c0d02f4724755ab9edf61f81a81"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7",
+      "reasons": [],
+      "request": "req-1095",
+      "requirement_ids": [
+        "REQ-SBX-COLAB-R-UI-BULK-BUTTON",
+        "REQ-SBX-COLAB-R-UI-ROUTE",
+        "REQ-SBX-COLAB-R-UI-TABLE"
+      ],
+      "rule_codes": [
+        "SBX-COLAB-R-UI-BULK-BUTTON",
+        "SBX-COLAB-R-UI-ROUTE",
+        "SBX-COLAB-R-UI-TABLE"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "749dfbefd51e02620d470a83b7c34d858f7a9e02"
+  "source_main_sha": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7"
 }
