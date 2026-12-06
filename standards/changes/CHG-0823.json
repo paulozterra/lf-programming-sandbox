@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0823",
   "title": "Las pruebas de H1 (CHG-0809) corren en el CI: test_h1_train_retry.py y test_t20_main_update.py",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Aprobado por el owner el 06/12/2026: CHG aparte para que las pruebas de H1 corran en el CI (hallazgo de CHG-0820)."
