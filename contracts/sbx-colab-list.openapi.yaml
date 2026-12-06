@@ -1,0 +1,260 @@
+openapi: 3.0.3
+info:
+  title: SBX-COLAB-LIST
+  version: 1.0.0
+  description: Read-only company collaborators API for the existing B2B session.
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/collaborators:
+    get:
+      operationId: listCollaborators
+      security:
+        - bearerAuth: []
+      summary: List collaborators of the session company
+      description: >-
+        Resolves the company through the authenticated B2B account's company_code
+        and sbx_companies.code. Reads only sbx_collaborators with that company_id.
+        No company selector is accepted: all caller-supplied company identifiers,
+        including company_code and company_id query parameters, are ignored. Items are ordered
+        by full_name ASC, id ASC. An empty company returns items as an empty array.
+        The protected /sbx-colab-list page uses this result for its table and empty
+        state; a 401 redirects to /sbx-b2b-login?next=/sbx-colab-list.
+        Carga masiva has no functional destination or API operation.
+      x-requirement-ids:
+        - REQ-SBX-COLAB-R-DATA-COLLABORATORS-BACKEND
+        - REQ-SBX-COLAB-R-DATA-COMPANIES-BACKEND
+        - REQ-SBX-COLAB-R-ISOLATION
+        - REQ-SBX-COLAB-R-LIST-OWN-COMPANY
+        - REQ-SBX-COLAB-R-SESSION-REQUIRED
+        - REQ-SBX-COLAB-R-UI-BULK-BUTTON
+        - REQ-SBX-COLAB-R-UI-ROUTE
+        - REQ-SBX-COLAB-R-UI-TABLE
+      responses:
+        '200':
+          description: Collaborators of the authenticated company, possibly empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, document_number, full_name, status, monthly_salary]
+                      properties:
+                        id:
+                          type: integer
+                          format: int64
+                        document_number:
+                          type: string
+                          maxLength: 20
+                        full_name:
+                          type: string
+                          maxLength: 160
+                        status:
+                          type: string
+                          enum: [ACTIVO, INACTIVO]
+                        monthly_salary:
+                          type: object
+                          additionalProperties: false
+                          required: [amount, currency]
+                          properties:
+                            amount:
+                              type: string
+                              description: Positive exact decimal amount with two fractional digits.
+                              pattern: '^[0-9]+\.[0-9]{2}$'
+                            currency:
+                              type: string
+                              enum: [PEN]
+        '401':
+          description: >-
+            The same generic 401 response for missing Authorization, unknown token,
+            expired or inactive session, revoked token (including after logout),
+            or non-ACTIVE account. No collaborator data or items are returned.
+          x-error-codes: [SBX-COLAB-E-UNAUTHENTICATED]
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [type, title, status, code]
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                    enum: [401]
+                  code:
+                    type: string
+                    enum: [SBX-COLAB-E-UNAUTHENTICATED]
+                  trace_code:
+                    type: string
+  /api/v1/collaborators/{id}:
+    get:
+      operationId: getCollaborator
+      security:
+        - bearerAuth: []
+      summary: Read one collaborator of the session company
+      description: >-
+        Resolves the company solely from the authenticated account, then reads
+        sbx_collaborators by both id and that company_id. A matching row returns
+        the same item shape as the list; no other company can be selected.
+        Foreign and nonexistent ids both return exactly the same generic 404
+        problem body and never disclose whether a collaborator exists elsewhere.
+      x-requirement-ids:
+        - REQ-SBX-COLAB-R-DATA-COLLABORATORS-BACKEND
+        - REQ-SBX-COLAB-R-DATA-COMPANIES-BACKEND
+        - REQ-SBX-COLAB-R-ISOLATION
+        - REQ-SBX-COLAB-R-SESSION-REQUIRED
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Collaborator of the authenticated company.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, document_number, full_name, status, monthly_salary]
+                properties:
+                  id:
+                    type: integer
+                    format: int64
+                  document_number:
+                    type: string
+                    maxLength: 20
+                  full_name:
+                    type: string
+                    maxLength: 160
+                  status:
+                    type: string
+                    enum: [ACTIVO, INACTIVO]
+                  monthly_salary:
+                    type: object
+                    additionalProperties: false
+                    required: [amount, currency]
+                    properties:
+                      amount:
+                        type: string
+                        description: Positive exact decimal amount with two fractional digits.
+                        pattern: '^[0-9]+\.[0-9]{2}$'
+                      currency:
+                        type: string
+                        enum: [PEN]
+        '401':
+          description: >-
+            The same generic 401 response for missing Authorization, unknown token,
+            expired or inactive session, revoked token (including after logout),
+            or non-ACTIVE account. No collaborator data or items are returned.
+          x-error-codes: [SBX-COLAB-E-UNAUTHENTICATED]
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [type, title, status, code]
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                    enum: [401]
+                  code:
+                    type: string
+                    enum: [SBX-COLAB-E-UNAUTHENTICATED]
+                  trace_code:
+                    type: string
+        '404':
+          description: >-
+            Identical generic not-found response for an id outside the session
+            company and for a nonexistent id. No collaborator data is returned.
+          x-error-codes: [SBX-COLAB-E-NOT-FOUND]
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [type, title, status, code]
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                    enum: [404]
+                  code:
+                    type: string
+                    enum: [SBX-COLAB-E-NOT-FOUND]
+                  trace_code:
+                    type: string
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >-
+        Authorization: Bearer token issued by the existing POST /api/auth/login
+        (email login) and validated by GET /api/auth/session. The token is never
+        stored; lookup uses its lowercase hexadecimal SHA-256 in sbx_b2b_sessions.token_hash.
+        Valid only when revoked_at IS NULL, expires_at is after the current time,
+        last_seen_at is later than the current time minus app.auth.session-minutes
+        (default 30), and the account referenced by account_id is ACTIVE.
+        The company is resolved from that account's sbx_b2b_accounts.company_code.
+        POST /api/auth/logout revokes the session; the same token must then return 401.
+  schemas:
+    CollaboratorList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Collaborator'
+    Collaborator:
+      type: object
+      additionalProperties: false
+      required: [id, document_number, full_name, status, monthly_salary]
+      properties:
+        id:
+          type: integer
+          format: int64
+        document_number:
+          type: string
+          maxLength: 20
+        full_name:
+          type: string
+          maxLength: 160
+        status:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+        monthly_salary:
+          $ref: '#/components/schemas/MonthlySalary'
+    MonthlySalary:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          description: Positive exact decimal amount with two fractional digits.
+          pattern: '^[0-9]+\.[0-9]{2}$'
+        currency:
+          type: string
+          enum: [PEN]
