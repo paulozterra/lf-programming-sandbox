@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0837",
+  "title": "STD-GEN-01: el texto JSX visible en sus propias líneas (formato Prettier) no se revisa como identificador",
+  "change_class": "RELAXING",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026 (punto 1): no registrar huellas en la baseline; arreglar de forma global la exclusión T44 de glossary.py para JSX multilínea."
+  },
+  "reason": "STD-GEN-01 revisa identificadores. T44 ya excluye el texto JSX visible, pero su expresión solo reconoce texto en la misma línea que las etiquetas (>texto<). Con el texto en su propia línea, como lo escribe Prettier, la exclusión fallaba: desde #1148 (CHG-0833) main tiene 3 hallazgos falsos en frontend/src/app/sbx-colab-list/page.tsx (líneas 76, 93 y 96: Carga masiva, Documento, Estado) y changes.py baseline-check falla en todo PR. Ahora strip_code también deja en blanco, conservando los números de línea, las líneas de texto que están entre una línea que termina una etiqueta (>, nunca => ni ->) y una línea que empieza con <. Las líneas con llaves, =, ; o < > siguen siendo código y se revisan. Comparación de todo el repositorio, escáner anterior contra nuevo: 0 hallazgos nuevos y 3 retirados, exactamente esos 3. La baseline no cambia.",
+  "risk": "Un identificador en español escrito solo, sin llaves, =, ; ni < >, en una línea entre una línea que termina en > y una que empieza con < dejaría de marcarse. En TSX válido ese texto es texto JSX visible, no código.",
+  "compensating_control": "Pruebas en standards/tests/test_t44_jsx_text.py: identificadores en español en {expr} dentro de JSX multilínea, código tras una línea con tipo genérico, tras => y tras una comparación siguen marcándose; los números de línea se conservan. El escáner sigue revisando todo lo demás igual (0 hallazgos nuevos ni retirados fuera de los 3 de page.tsx).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0837.json",
+      "standards/tests/test_t44_jsx_text.py",
+      "standards/tools/glossary.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
