@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0823",
+  "title": "Las pruebas de H1 (CHG-0809) corren en el CI: test_h1_train_retry.py y test_t20_main_update.py",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Aprobado por el owner el 06/12/2026: CHG aparte para que las pruebas de H1 corran en el CI (hallazgo de CHG-0820)."
+  },
+  "reason": "CHG-0809 (H1: T20 activo, actualización desde main de PRs del bot en rojo y reintento acotado del Train) agregó pilot/orchestrator/test_h1_train_retry.py y pilot/orchestrator/test_t20_main_update.py, pero ningún workflow las corría; una regresión de H1 no rompía el CI. Se agregan como paso propio en el mismo job que las pruebas de T20, sin cambiar el código de la ruta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0823.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1134"
+  }
+}
