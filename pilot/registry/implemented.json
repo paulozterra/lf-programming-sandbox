@@ -620,8 +620,37 @@
         "SBX-COLAB-R-DATA-COMPANIES"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "CONTRATO",
+      "endpoints": [
+        "GET /api/v1/collaborators",
+        "GET /api/v1/collaborators/{id}"
+      ],
+      "files": [
+        {
+          "path": "contracts/sbx-colab-list.openapi.yaml",
+          "sha256": "9bf798cb7225386c000e6f4827353089ef1c916994444ba1a5d370c1353fa7b8"
+        }
+      ],
+      "lot": "SOL-C33204acff3fb",
+      "merge_sha": "12edb405b2adc03dd94d1610bcaf86b49809f188",
+      "reasons": [],
+      "request": "req-1095",
+      "requirement_ids": [
+        "REQ-SBX-COLAB-R-DATA-COLLABORATORS-BACKEND",
+        "REQ-SBX-COLAB-R-DATA-COMPANIES-BACKEND",
+        "REQ-SBX-COLAB-R-ISOLATION",
+        "REQ-SBX-COLAB-R-LIST-OWN-COMPANY",
+        "REQ-SBX-COLAB-R-SESSION-REQUIRED",
+        "REQ-SBX-COLAB-R-UI-BULK-BUTTON",
+        "REQ-SBX-COLAB-R-UI-ROUTE",
+        "REQ-SBX-COLAB-R-UI-TABLE"
+      ],
+      "rule_codes": [],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "9060c067727fe0f32d9af7dd1dd718fcc5f73198"
+  "source_main_sha": "12edb405b2adc03dd94d1610bcaf86b49809f188"
 }

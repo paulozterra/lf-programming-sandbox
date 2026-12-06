@@ -422,7 +422,7 @@ jobs:
       - name: T21 native pre-admission recovery and historical proposal guard (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t21_native_infra_retry.py pilot/worker_v08/test_t21_native_history.py -p no:cacheprovider
       - name: T20 bot PR CI one retry per HEAD and watchdog (offline)
-        run: python3 -m pytest -q pilot/orchestrator/test_t20_bot_ci_retry.py -p no:cacheprovider
+        run: python3 -m pytest -q pilot/orchestrator/test_t20_bot_ci_retry.py pilot/orchestrator/test_h2_bot_ci_signal.py pilot/orchestrator/test_h2_request_every_family.py -p no:cacheprovider
       - name: T19 native envelope publication, push guard and worker client (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t19_native_submission.py -p no:cacheprovider
       - name: T26.1 contract lot attestation accepts trusted generator outputs (offline)
@@ -453,6 +453,7 @@ jobs:
           python3 -m py_compile pilot/auto_integrate.py
           python3 -m unittest discover -s pilot -p 'test_auto_integrate.py' -v
           python3 -m unittest discover -s pilot -p 'test_r4_policy_c_train_redispatch.py' -v
+          python3 -m unittest discover -s pilot -p 'test_policy_c_on_label.py' -v
       - name: T9 issue request intake and provenance tests (offline)
         run: |
           python3 -m unittest discover -s pilot/orchestrator -p 'test_issue_intake.py' -v
