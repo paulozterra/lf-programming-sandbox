@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0834",
+  "title": "Policy C despacha el Train una vez para un PR humano con conflictos y ready-to-merge de un admin; T42 no duplica el Train",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026: sí al diseño del PR humano con conflictos como CHG aparte (entrega opción C, sección 3), con aprobación del pin de pilot/auto_integrate.py en pilot/worker_v08/test_s2_r1.py."
+  },
+  "reason": "GitHub no corre workflows pull_request mientras el PR tiene conflictos, así que la etiqueta ready-to-merge del owner en un PR humano DIRTY no arranca el Train (#1128, 06/12/2026). Ahora Policy C, en cada pasada, lista también los PRs humanos abiertos a main con la etiqueta. Si GitHub informa conflictos (mergeable false), la última etiqueta la puso un admin humano, el PR es del mismo repositorio y require_pr_open lo admite, despacha sandbox-train.yml sobre main una sola vez por etiqueta. El Train ya fusiona main, regenera CAMBIOS.md y vuelve a verificar HEAD, checks, C9 y git diff --check; si el conflicto es real falla con BRANCH_CONFLICT. Cualquier Train posterior a la etiqueta (despachado o por pull_request de la misma rama) cuenta como el único: en curso espera; fallido o cancelado deja un aviso tipado PR_CONFLICTO_REQUIERE_HUMANO (una vez por Train, con la línea BRANCH_CONFLICT del log del Train si está disponible) y no vuelve a despachar; exitoso con el PR abierto bloquea. PR limpio o con mergeable desconocido: no aplica, el Train pull_request ya corre. Etiqueta de un bot o de alguien sin admin, fork u otra base: nada. T42 (PRs del bot) cuenta además el Train pull_request de la misma rama posterior a la etiqueta si está en curso o terminó bien, para que el cron no despache un segundo Train; uno fallido o cancelado conserva el único despacho de T42 (regla 8, #1055). Regla 8: el camino de los PRs del bot (evaluate_one, R4, T42 salvo el caso de Train duplicado) no cambia; los PRs humanos no tenían ningún camino en Policy C.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/auto_integrate.py",
+      "pilot/test_policy_c_human_conflict.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0834.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

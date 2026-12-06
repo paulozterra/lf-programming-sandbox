@@ -523,7 +523,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-0798 (owner-approved 2026-12-04): the closed-PR listing uses the shared
     # CLOSED_PULLS_MAX_PAGES bound and blocks with its real code; a full last page
     # still blocks (test_auto_integrate: test_closed_pulls_full_bound_still_blocks).
-    "pilot/auto_integrate.py": "7e0c90d11cd54e18a891ab71c5fd04d03940284a16af1eac0842b0fa10cd1992",
+    # CHG-0834 (owner-approved 2026-12-06): a conflicted human PR labeled by an
+    # admin gets one Train dispatch per label, a real conflict one typed notice,
+    # and T42 counts the label's own pull_request Train (no duplicate Train).
+    "pilot/auto_integrate.py": "a36fa9e3a3902dd983ae05bd8afd5344fc5e85f007266c31cc8a0c37befd16b0",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":
