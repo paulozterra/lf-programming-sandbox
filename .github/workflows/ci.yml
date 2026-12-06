@@ -425,6 +425,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_t26_1_attest_derivatives.py -p no:cacheprovider
       - name: T26 affected project tests in lot scope and pending plan refresh (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t26_affected_tests.py -p no:cacheprovider
+      - name: "H1 (CHG-0809): T20 activo, actualización desde main y reintento acotado del Train (offline)"
+        run: python3 -m pytest -q pilot/orchestrator/test_h1_train_retry.py pilot/orchestrator/test_t20_main_update.py -p no:cacheprovider
       - name: T18.1 isolated CP3.6 sweep and global failure alert (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t18_1_sweep_isolation.py -p no:cacheprovider
       - name: T18 native task package published and deterministic legacy repair (offline)
