@@ -1174,7 +1174,7 @@ def complete_registered_exam_requests(request: str, bindings: dict) -> list[int]
 
 _ORPHAN_LISTING: dict[str, list] = {}
 
-# CHG-0826: a lot's own task family: its bound task, its immutable variants
+# CHG-0827: a lot's own task family: its bound task, its immutable variants
 # (task2, task3, ... as registration_variant names them) and its authorized
 # recovery successor with its variants. Same suffix rule as completed_lots.
 VARIANT_SUFFIX = r"(?:(?:[2-9]|[1-9][0-9]+))?"
@@ -1269,7 +1269,7 @@ def close_orphan_variant_exam_requests(request: str, completed: dict, bindings: 
                     f"El lote `{lot_id}` ya está integrado por `{winner}` "
                     f"(merge `{proof.get('merge_sha')}`). La variante `{task}` "
                     "nunca se registró; este pedido de examen ya no se necesita "
-                    "(CHG-0826).")
+                    "(CHG-0827).")
                 closed.append({"lot_id": lot_id, "task": task, "exam_issue": number})
     return closed
 
@@ -2692,7 +2692,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes
     if sweep and completed:
-        # CHG-0826: on the sweep, retire exam requests orphaned by a completed
+        # CHG-0827: on the sweep, retire exam requests orphaned by a completed
         # lot. Isolated: a failure is reported, never holds back the chain.
         try:
             orphans = close_orphan_variant_exam_requests(request, completed, bindings, recoveries)
@@ -2791,7 +2791,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             if successor.is_file():
                 continue  # no second successor, including on later base drift
         elif registered.exists() or registered.is_symlink():
-            # CHG-0826: a verified PASS of this lot already waiting for
+            # CHG-0827: a verified PASS of this lot already waiting for
             # integration (CI, Train or attempt-3 human review) is never
             # superseded by a variant and its exam request. Only here: the
             # recovery branch never makes a second successor, and an

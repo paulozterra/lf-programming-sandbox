@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_STANDARD_CHANGE_V1",
-  "change_id": "CHG-0826",
+  "change_id": "CHG-0827",
   "title": "Un PASS pendiente de integración no genera variante; el lote completo cierra pedidos de examen huérfanos",
   "change_class": "ADDITIVE",
   "trigger": {
@@ -17,7 +17,7 @@
       "pilot/orchestrator/chain_lots.py",
       "pilot/orchestrator/test_lot_pass_pending_integration.py",
       "standards/CAMBIOS.md",
-      "standards/changes/CHG-0826.json"
+      "standards/changes/CHG-0827.json"
     ]
   },
   "existing_code_impact": {
@@ -32,6 +32,6 @@
   "requested_by": "owner",
   "approved_by": "paulozterra",
   "evidence": {
-    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1141"
   }
 }

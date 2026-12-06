@@ -1,4 +1,4 @@
-"""CHG-0826: a verified PASS waiting for integration is never superseded, and a
+"""CHG-0827: a verified PASS waiting for integration is never superseded, and a
 completed lot retires the exam requests of its unregistered variants.
 
 Real case (req-1095, 06/12/2026): the contract lot's attempt-3 PASS waited for
