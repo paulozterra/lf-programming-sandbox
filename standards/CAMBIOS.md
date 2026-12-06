@@ -394,3 +394,4 @@
 | CHG-0825 | EDITORIAL | CP3.5: integración verificada nativa req1095backend3 (run 47620195537) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1136 |
 | CHG-0828 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1142 |
 | CHG-0832 | ADDITIVE | Retira policy-c-on-label.yml (CHG-0818): nunca corrió porque GitHub bloquea pull_request_target en repos públicos; la etiqueta ya dispara el Train |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1147 |
+| CHG-0833 | EDITORIAL | CP3.5: integración verificada nativa req1095frontend4 (run 47700198233) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1148 |
