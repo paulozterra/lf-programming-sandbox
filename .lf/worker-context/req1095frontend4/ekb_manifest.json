@@ -1,0 +1,309 @@
+{
+ "authority_policy": {
+  "OBLIGATORIA": "ficha, contrato, STD activa o prevention_rules promovida por el owner",
+  "RECOMENDACION": "todo lo demás (toda entrada del EKB no promovida)",
+  "source": "pilot/ekb/route_ekb_authority.json"
+ },
+ "catalog": {
+  "schema_version": "LF_ROUTE_ERROR_CATALOG_V1",
+  "version": "sha256:c8f0c02e96b043ccfb183d671e1d056aa6ebf85f34cf494cec5e097dd2eb0775"
+ },
+ "codes_requested": [
+  "LF-ROUTE-CONTRACT-MANUAL-FETCH-FORBIDDEN",
+  "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+  "LF-ROUTE-GENERATED-FILE-HYGIENE",
+  "LF-ROUTE-PEDIDO-CI-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+ ],
+ "ekb_md_sha256": "49791810e0df029c985aa9ceb98bc2754f08603113e14ace731f3237dfe8c570",
+ "lookup_function": "programacion.fn_engineering_ekb_lookup_v1",
+ "lot": {
+  "area": "FRONTEND",
+  "phase": [
+   "CONSTRUCCION",
+   "CI"
+  ],
+  "role": "Builder",
+  "skills": [
+   "NEXTJS"
+  ],
+  "stack": [
+   "NEXTJS"
+  ],
+  "tool": [
+   "ci",
+   "git",
+   "npm"
+  ]
+ },
+ "omission_reason": null,
+ "queries": [
+  {
+   "id": "C",
+   "p_codes": [
+    "LF-ROUTE-CONTRACT-MANUAL-FETCH-FORBIDDEN",
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-GENERATED-FILE-HYGIENE",
+    "LF-ROUTE-PEDIDO-CI-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "p_limit": 100,
+   "p_search": null,
+   "section": "codes",
+   "skipped": false,
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "R",
+   "p_codes": null,
+   "p_limit": 100,
+   "p_search": [
+    "FRONTEND",
+    "NEXTJS",
+    "colab",
+    "list",
+    "page"
+   ],
+   "section": "route_text",
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "T",
+   "p_codes": null,
+   "p_limit": 12,
+   "p_search": [
+    "FRONTEND",
+    "NEXTJS",
+    "colab",
+    "list",
+    "page"
+   ],
+   "section": "text_unfiltered",
+   "source_context": null
+  }
+ ],
+ "schema_version": "LF_ROUTE_EKB_MANIFEST_V1",
+ "sections": {
+  "codes": {
+   "not_found": [
+    "LF-ROUTE-CONTRACT-MANUAL-FETCH-FORBIDDEN",
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "omitted": [],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GENERATED-FILE-HYGIENE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "route_text": {
+   "omitted": [],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 111,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGRESION-CAPACIDAD-EN-USO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-CI-TEST-NOT-LISTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-MODIFY-RETAINED-BEHAVIOR-UNPROTECTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "text_unfiltered": {
+   "omitted": [
+    {
+     "codigo": "IG-M105-CP2-OIDC-BRIDGE-MISSING-010",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-TREE-COPIED-SCREEN-CODE-20261120-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-TRAIN-POLL-LATEST-RUN-MISSES-OWN-20261121-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PE10_C6_UNAUTHORIZED_GITHUB_WORKFLOW_ENTRYPOINT_V1",
+     "reason": "CORTE_LIMITE",
+     "source_context": "PE10_C6_PASE_CI_WORKFLOW_GOVERNANCE_PR3084_20261022"
+    },
+    {
+     "codigo": "PROGRAMMING-ANALYSIS-SCOPE-FRONT-CONSISTENCY-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-B2B-ADMIN-LF-ALL-PERMISSIONS-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-B2B-S07-GOVERNED-RUNTIME-BINDING-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-B2B-SUPPORT-CHANNEL-AUTHORITY-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-WORK-TYPE-ENUM-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "S26-CANONICAL-DIRECT-ROUTER-SEMANTIC-FLOOR-VARIANCE-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-CLAIM-EXPIRED-PRODUCING-STRAND-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-WIRE-READBACK-SCHEMA-DRIFT-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-F1-TRAIN-PRECHECK-20261128-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-F1-WIRE-ACL-PARITY-20261128-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-L2A-L2C-RECOVERED-PRODUCIENDO-NOT-HANDOFF-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-B2B-SHELL-PARTIAL-READY-001",
+     "reason": "MAYORMENTE_SENSIBLE",
+     "source_context": null
+    },
+    {
+     "codigo": "GOV-032",
+     "reason": "MAYORMENTE_SENSIBLE",
+     "source_context": "P0_FRONTEND_SHELL_REDIRECT_POSTMERGE_CANARY_PR284_20260828"
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGRESION-CAPACIDAD-EN-USO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "GOV-023",
+     "source_context": "PRODUCT_GAMIFICATION_PROFILE_QUALITY_PR248_MERGED_20260827"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "MINI-JUDGE-STEP-SCOPE-OVERCONSTRAINT-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "PROGRAMMING-ANALYSIS-CONTEXT-SNAPSHOT-HANDOFF-001",
+     "source_context": "PROGRAMMING_AGENT_ANALYSIS_REMEDIATION_V1 + PROGRAMMING_AGENT_PROGRAMMING_REMEDIATION_V1"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "SALY-F1-CI-SHADOW-CHECK-20261128-001",
+     "source_context": "SALY Fabrica Digital F1"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "GOV-038",
+     "source_context": "P0_FRONTEND_SHELL_REDIRECT_POSTMERGE_CANARY_PR284_20260828"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "GOV-PILOT-ADAPTER-RUNTIME-001",
+     "source_context": "LF_SUPABASE_SANDBOX mhwmirqcgxxukpctffuv"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-CI-TEST-NOT-LISTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-MODIFY-RETAINED-BEHAVIOR-UNPROTECTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 2,
+    "redactions": 6
+   }
+  }
+ },
+ "status": "ADDED",
+ "terms": [
+  "FRONTEND",
+  "NEXTJS",
+  "colab",
+  "list",
+  "page"
+ ]
+}

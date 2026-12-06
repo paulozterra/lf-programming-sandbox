@@ -1,0 +1,130 @@
+{
+  "area": "FRONTEND",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "La pantalla muestra un botón visible con el texto Carga masiva. En este ejercicio el botón no tiene destino funcional: activarlo no navega, no abre nada y no llama al servicio. La carga masiva real está fuera de alcance. Criterios: el botón Carga masiva es visible con sesión; al activarlo la URL y la tabla no cambian y no hay pedidos de red."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/408"
+      ],
+      "outcome": "La pantalla muestra un botón visible con el texto Carga masiva. En este ejercicio el botón no tiene destino funcional: activarlo no navega, no abre nada y no llama al servicio. La carga masiva real está fuera de alcance. Criterios: el botón Carga masiva es visible con sesión; al activarlo la URL y la tabla no cambian y no hay pedidos de red.",
+      "requirement_id": "REQ-SBX-COLAB-R-UI-BULK-BUTTON",
+      "rule_code": "SBX-COLAB-R-UI-BULK-BUTTON",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-COLAB-R-UI-BULK-BUTTON",
+          "source_ref": "supabase://lf_ops.reglas/408",
+          "source_status": "VIGENTE",
+          "titulo": "Botón Carga masiva sin destino funcional",
+          "valor_config": {
+            "criterios_aceptacion": [
+              {
+                "area": "FRONTEND",
+                "criterio": "Botón con texto Carga masiva visible con sesión."
+              },
+              {
+                "area": "FRONTEND",
+                "criterio": "Activarlo no cambia la URL ni la tabla y no hace pedidos de red."
+              }
+            ],
+            "functional_target": null,
+            "label": "Carga masiva",
+            "origin": "SANDBOX_EXERCISE",
+            "out_of_scope": "carga masiva real",
+            "visible": true
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "La pantalla vive en la ruta /sbx-colab-list. Sin sesión redirige al login B2B existente con /sbx-b2b-login?next=/sbx-colab-list, igual que /sbx-rem-list, y no muestra datos. La sesión es la que el login B2B guarda en sessionStorage con la clave sbx-session-token. Criterios: abrir /sbx-colab-list sin sesión termina en /sbx-b2b-login?next=/sbx-colab-list; si el servicio responde 401 también redirige."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/406"
+      ],
+      "outcome": "La pantalla vive en la ruta /sbx-colab-list. Sin sesión redirige al login B2B existente con /sbx-b2b-login?next=/sbx-colab-list, igual que /sbx-rem-list, y no muestra datos. La sesión es la que el login B2B guarda en sessionStorage con la clave sbx-session-token. Criterios: abrir /sbx-colab-list sin sesión termina en /sbx-b2b-login?next=/sbx-colab-list; si el servicio responde 401 también redirige.",
+      "requirement_id": "REQ-SBX-COLAB-R-UI-ROUTE",
+      "rule_code": "SBX-COLAB-R-UI-ROUTE",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-COLAB-R-UI-ROUTE",
+          "source_ref": "supabase://lf_ops.reglas/406",
+          "source_status": "VIGENTE",
+          "titulo": "Ruta protegida de la pantalla",
+          "valor_config": {
+            "criterios_aceptacion": [
+              {
+                "area": "FRONTEND",
+                "criterio": "Sin sesión: la URL final es /sbx-b2b-login?next=/sbx-colab-list."
+              },
+              {
+                "area": "FRONTEND",
+                "criterio": "Con un 401 del servicio: misma redirección y no se muestra la tabla."
+              }
+            ],
+            "origin": "SANDBOX_EXERCISE",
+            "redirect_template": "/sbx-b2b-login?next=/sbx-colab-list",
+            "route": "/sbx-colab-list",
+            "session_store": {
+              "key": "sbx-session-token",
+              "storage": "sessionStorage"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Con sesión, la pantalla titulada Colaboradores de la empresa muestra una tabla con las columnas Nombres, Documento, Estado y Sueldo mensual, en el orden que devuelve el servicio. El sueldo se muestra con dos decimales y la moneda (por ejemplo S/ 2,500.00). Sin colaboradores muestra el texto No hay colaboradores registrados para tu empresa. y no muestra la tabla. Criterios: con datos se ven las cuatro columnas y una fila por colaborador; con lista vacía se ve el texto del estado vacío."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/407"
+      ],
+      "outcome": "Con sesión, la pantalla titulada Colaboradores de la empresa muestra una tabla con las columnas Nombres, Documento, Estado y Sueldo mensual, en el orden que devuelve el servicio. El sueldo se muestra con dos decimales y la moneda (por ejemplo S/ 2,500.00). Sin colaboradores muestra el texto No hay colaboradores registrados para tu empresa. y no muestra la tabla. Criterios: con datos se ven las cuatro columnas y una fila por colaborador; con lista vacía se ve el texto del estado vacío.",
+      "requirement_id": "REQ-SBX-COLAB-R-UI-TABLE",
+      "rule_code": "SBX-COLAB-R-UI-TABLE",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-COLAB-R-UI-TABLE",
+          "source_ref": "supabase://lf_ops.reglas/407",
+          "source_status": "VIGENTE",
+          "titulo": "Tabla de colaboradores y estado vacío",
+          "valor_config": {
+            "columns": [
+              "Nombres",
+              "Documento",
+              "Estado",
+              "Sueldo mensual"
+            ],
+            "criterios_aceptacion": [
+              {
+                "area": "FRONTEND",
+                "criterio": "Con 3 items: encabezados Nombres, Documento, Estado, Sueldo mensual y 3 filas en el orden recibido."
+              },
+              {
+                "area": "FRONTEND",
+                "criterio": "Sueldo 2500.00 PEN se ve como S/ 2,500.00."
+              },
+              {
+                "area": "FRONTEND",
+                "criterio": "Con items vacío: se ve el texto del estado vacío y no hay tabla."
+              }
+            ],
+            "empty_text": "No hay colaboradores registrados para tu empresa.",
+            "money_format": "S/ #,##0.00",
+            "origin": "SANDBOX_EXERCISE",
+            "title": "Colaboradores de la empresa"
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1095",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
