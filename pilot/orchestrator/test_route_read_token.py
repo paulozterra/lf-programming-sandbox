@@ -33,6 +33,8 @@ JOBS = {   # (workflow, job) -> the only steps that receive LF_GH_READ_TOKEN
     ("r1-reconcile.yml", "wake"): {"Inspect CP3.6 queue and dispatch current-main sweep only when stale"},
     ("train-handoff.yml", "route"): {"Validate Train merger, dispatch ci.yml on exact main, gate next stage"},
     ("train-handoff.yml", "watch"): {"Wait for exactly the expected next workflow or report stalled stage"},
+    # CHG-0881: only the base side of a sweep-dry rehearsal (main code).
+    ("route-rehearsal.yml", "base"): {"Base side"},
 }
 WORKFLOWS = {name for name, _ in JOBS}
 READ_ENV = "${{ steps.read_token.outputs.token }}"

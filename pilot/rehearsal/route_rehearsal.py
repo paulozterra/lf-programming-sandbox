@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""CHG-0881: route rehearsals on GitHub's runners (route-rehearsal.yml).
+
+The rule 8 rehearsals (T7 dry runs, DATA with real Flyway restarts, suite
+comparisons, registry rebuilds, dry CP3.6 sweeps) ran on the owner's laptop
+and were cut there by low memory. This tool runs them in GitHub Actions, one
+case at a time, and leaves a structured artifact plus a readable job summary.
+The local rehearsal stays available as a fallback (nothing is replaced).
+
+Subcommands (all inputs come from the environment, never from the shell):
+
+  plan     validate the dispatch inputs (or load the self-test cases on a PR
+           that changes this tool) and print the case matrices;
+  prepare  add the case's worktree for one side (base or ref);
+  side     run one side of one case and write its JSON result;
+  compare  join both sides, diff them, check expectations, write the
+           artifact rehearsal-<kind>-<ref>-<run>.json and the job summary.
+
+Security: the ref side runs without secrets; reads use the job's read-only
+GITHUB_TOKEN. Only the base side of sweep-dry, dispatched from main, may use
+the read-only App token, and the base commit must be on main (trusted code).
+Nothing here writes to the repository, issues or pull requests, and nothing
+reads exams (pilot/holdouts) or oracles.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = "LF_ROUTE_REHEARSAL_V1"
+KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry")
+API_KINDS = ("registry-diff", "sweep-dry")
+SELECTOR_KINDS = ("t7-dry", "suites-diff")
+SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
+SHA40 = re.compile(r"[0-9a-f]{40}")
+BRANCH = re.compile(r"(?!.*\.\.)(?!.*//)(?!.*@\{)(?!.*\.lock(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+REQUEST = re.compile(r"[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ ._,:()/-]{0,199}")
+TEST = re.compile(r"(?:pilot|analysis|standards)/(?:[A-Za-z0-9_-]+/)*test_[A-Za-z0-9_]+\.py")
+UNDO = re.compile(r"apps/[a-z0-9-]+/src/main/resources/db/rollback/U([1-9][0-9]*)__[a-z][a-z0-9_]*\.sql")
+CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
+MAX_TESTS = 60
+MAX_CALLS = 3000
+DEFAULT_MAX_CALLS = 1300
+QUOTA_MARGIN = 200
+REGISTRY_MIN_QUOTA = 100
+TIMEOUT = 600
+FLYWAY_TIMEOUT = 900
+SLUG = "req-990001"
+SELF_TEST = Path(__file__).with_name("self_test_cases.json")
+# Same guard as generate_chain.DATA_VISIBLE_GUARD and data_flyway_restart.GUARD
+# (test_route_rehearsal pins all three as identical).
+GUARD = (
+    "DO $lf_guard$ BEGIN "
+    "IF current_database() NOT IN ('pilot','lf_ci') OR current_user <> 'pilot' "
+    "OR inet_server_addr() IS NULL THEN "
+    "RAISE EXCEPTION 'LF_DATA_VISIBLE_DATABASE_UNTRUSTED'; "
+    "END IF; END $lf_guard$")
+TOKEN_ENV = ("GH_TOKEN", "GITHUB_TOKEN", "LF_GH_READ_TOKEN",
+             "ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+
+
+class Rejected(Exception):
+    """A typed refusal, raised before anything runs."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+# --------------------------------------------------------------------- plan
+
+def git(repo: Path, *args: str, check: bool = True) -> str:
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL)
+    if check and done.returncode != 0:
+        raise Rejected("REHEARSAL_GIT_FAILED")
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def resolve_ref(repo: Path, value: str, field: str) -> str:
+    """A branch of this repository or a commit on one of its branches; never a fork."""
+    value = (value or "").strip()
+    if not value:
+        raise Rejected(f"REHEARSAL_{field}_MISSING")
+    if ":" in value or value.startswith(("refs/pull/", "pull/")) or "/pull/" in value:
+        raise Rejected(f"REHEARSAL_{field}_FORK")
+    if SHA_INPUT.fullmatch(value):
+        commit = git(repo, "rev-parse", "--verify", "--quiet", f"{value}^{{commit}}", check=False)
+        if not SHA40.fullmatch(commit):
+            raise Rejected(f"REHEARSAL_{field}_NOT_IN_REPO")
+        if not git(repo, "branch", "-r", "--contains", commit, check=False):
+            raise Rejected(f"REHEARSAL_{field}_NOT_IN_REPO")
+        return commit
+    if value.startswith("refs/heads/"):
+        value = value[len("refs/heads/"):]
+    if value.startswith("-") or not BRANCH.fullmatch(value) or value.endswith((".", "/")):
+        raise Rejected(f"REHEARSAL_{field}_INVALID")
+    commit = git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{value}^{{commit}}",
+                 check=False)
+    if not SHA40.fullmatch(commit):
+        raise Rejected(f"REHEARSAL_{field}_NOT_IN_REPO")
+    return commit
+
+
+def resolve_base(repo: Path, value: str) -> str:
+    """The base is a main commit (trusted code): empty means main now."""
+    value = (value or "").strip()
+    main = git(repo, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
+    if not value:
+        return main
+    if not SHA_INPUT.fullmatch(value):
+        raise Rejected("REHEARSAL_BASE_INVALID")
+    commit = git(repo, "rev-parse", "--verify", "--quiet", f"{value}^{{commit}}", check=False)
+    if not SHA40.fullmatch(commit):
+        raise Rejected("REHEARSAL_BASE_INVALID")
+    done = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", commit, main],
+                          capture_output=True, stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        raise Rejected("REHEARSAL_BASE_NOT_ON_MAIN")
+    return commit
+
+
+def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
+    """Validate one case; every field has a strict pattern, checked before anything runs."""
+    if not CASE_ID.fullmatch(case_id):
+        raise Rejected("REHEARSAL_CASE_ID_INVALID")
+    kind = (raw.get("kind") or "").strip()
+    if kind not in KINDS:
+        raise Rejected("REHEARSAL_KIND_UNKNOWN")
+    notes = raw.get("notes") or ""
+    if not NOTES.fullmatch(notes):
+        raise Rejected("REHEARSAL_NOTES_INVALID")
+    try:
+        max_calls = int(str(raw.get("max_calls") or DEFAULT_MAX_CALLS).strip())
+    except ValueError:
+        raise Rejected("REHEARSAL_MAX_CALLS_INVALID") from None
+    if not 1 <= max_calls <= MAX_CALLS:
+        raise Rejected("REHEARSAL_MAX_CALLS_INVALID")
+    case = {"id": case_id, "kind": kind, "ref_input": (raw.get("ref") or "").strip(),
+            "ref_sha": resolve_ref(repo, raw.get("ref") or "", "REF"),
+            "base_sha": resolve_base(repo, raw.get("base") or ""), "notes": notes,
+            "max_calls": max_calls, "request": "", "tests": [], "undo": "", "undo_from_sha": "",
+            "expect": raw.get("expect") or []}
+    if kind == "t7-dry":
+        request = (raw.get("request") or "").strip()
+        if not request:
+            raise Rejected("REHEARSAL_REQUEST_MISSING")
+        if not REQUEST.fullmatch(request):
+            raise Rejected("REHEARSAL_REQUEST_INVALID")
+        case["request"] = request
+    if kind == "suites-diff":
+        tests = (raw.get("tests") or "").split()
+        if not tests:
+            raise Rejected("REHEARSAL_TESTS_MISSING")
+        if len(tests) > MAX_TESTS or any(not TEST.fullmatch(t) for t in tests):
+            raise Rejected("REHEARSAL_TESTS_INVALID")
+        case["tests"] = sorted(set(tests))
+    if kind == "data-flyway":
+        undo = (raw.get("undo") or "").strip()
+        if not undo:
+            raise Rejected("REHEARSAL_UNDO_MISSING")
+        if not UNDO.fullmatch(undo):
+            raise Rejected("REHEARSAL_UNDO_INVALID")
+        case["undo"] = undo
+        if (raw.get("undo_ref") or "").strip():
+            case["undo_from_sha"] = resolve_ref(repo, raw["undo_ref"], "UNDO_REF")
+    if not isinstance(case["expect"], list):
+        raise Rejected("REHEARSAL_EXPECT_INVALID")
+    return case
+
+
+def plan(repo: Path, environ: dict) -> list[dict]:
+    event = environ.get("GITHUB_EVENT_NAME", "")
+    if event == "pull_request":
+        rows = json.loads(SELF_TEST.read_text("utf-8"))
+        if rows.get("schema_version") != "LF_ROUTE_REHEARSAL_SELF_TEST_V1":
+            raise Rejected("REHEARSAL_SELF_TEST_INVALID")
+        return [build_case(repo, row, row.get("id", "")) for row in rows["cases"]]
+    if event != "workflow_dispatch":
+        raise Rejected("REHEARSAL_EVENT_INVALID")
+    # The workflow definition and this tool must be main's, not a branch's.
+    if environ.get("GITHUB_REF") != "refs/heads/main":
+        raise Rejected("REHEARSAL_WORKFLOW_NOT_FROM_MAIN")
+    raw = {k: environ.get("INPUT_" + k.upper(), "") for k in
+           ("ref", "base", "kind", "request", "tests", "undo", "undo_ref", "max_calls", "notes")}
+    return [build_case(repo, raw)]
+
+
+def write_outputs(values: dict) -> None:
+    target = os.environ.get("GITHUB_OUTPUT")
+    lines = "".join(f"{k}={v}\n" for k, v in values.items())
+    if target:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(lines)
+    else:
+        sys.stdout.write(lines)
+
+
+def cmd_plan(_args) -> int:
+    try:
+        cases = plan(ROOT, dict(os.environ))
+    except Rejected as exc:
+        print(f"::error title=Ensayo rechazado::{exc.code}")
+        print(json.dumps({"status": "REHEARSAL_REJECTED", "code": exc.code}))
+        return 2
+    sides = [c for c in cases if c["kind"] != "data-flyway"]
+    flyway = [c for c in cases if c["kind"] == "data-flyway"]
+    write_outputs({"side_cases": json.dumps(sides, separators=(",", ":")),
+                   "flyway_cases": json.dumps(flyway, separators=(",", ":")),
+                   "all_cases": json.dumps(cases, separators=(",", ":"))})
+    for case in cases:
+        print(json.dumps({"status": "REHEARSAL_PLANNED", "id": case["id"], "kind": case["kind"],
+                          "base": case["base_sha"], "ref": case["ref_sha"]}))
+    return 0
+
+
+# ------------------------------------------------------------------ prepare
+
+def side_sha(case: dict, label: str) -> str:
+    return case["base_sha"] if label == "base" else case["ref_sha"]
+
+
+def runs_side(case: dict, label: str) -> bool:
+    return not (case["kind"] == "data-flyway" and label == "base")
+
+
+def cmd_prepare(args) -> int:
+    case = json.loads(os.environ["REHEARSAL_CASE"])
+    tree = Path(args.tree)
+    if not runs_side(case, args.label):
+        write_outputs({"run": "false", "selector": "false"})
+        return 0
+    if tree.exists():
+        raise SystemExit("REHEARSAL_TREE_EXISTS")
+    git(ROOT, "worktree", "add", "--detach", str(tree), side_sha(case, args.label))
+    if case["kind"] == "data-flyway" and case["undo_from_sha"]:
+        body = subprocess.run(["git", "-C", str(ROOT), "show", f"{case['undo_from_sha']}:{case['undo']}"],
+                              capture_output=True, stdin=subprocess.DEVNULL)
+        if body.returncode != 0:
+            raise SystemExit("REHEARSAL_UNDO_NOT_IN_UNDO_REF")
+        (tree / case["undo"]).write_bytes(body.stdout)
+    write_outputs({"run": "true", "selector": str(case["kind"] in SELECTOR_KINDS).lower()})
+    return 0
+
+
+# --------------------------------------------------------------------- side
+
+def clean_env(token: str = "") -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in TOKEN_ENV}
+    env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
+    if token:
+        env["GH_TOKEN"] = token
+        env["LF_GH_READ_TOKEN"] = token
+    return env
+
+
+def execute(argv: list[str], cwd: Path, env: dict, timeout: int = TIMEOUT) -> dict:
+    started = time.monotonic()
+    try:
+        done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True,
+                              timeout=timeout, stdin=subprocess.DEVNULL)
+        rc, out, err = done.returncode, done.stdout, done.stderr
+    except subprocess.TimeoutExpired as exc:
+        rc, out, err = "TIMEOUT", (exc.stdout or b"").decode("utf-8", "replace") if isinstance(
+            exc.stdout, bytes) else (exc.stdout or ""), "REHEARSAL_TIMEOUT"
+    return {"rc": rc, "stdout_tail": out[-4000:], "stderr_tail": (err or "")[-4000:],
+            "seconds": round(time.monotonic() - started, 1)}
+
+
+def last_json(text: str):
+    for line in reversed(text.strip().splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+    return None
+
+
+def quota(token: str) -> int | None:
+    """Remaining core calls of the token (GET /rate_limit does not count)."""
+    if not token:
+        return None
+    done = subprocess.run(["gh", "api", "rate_limit"], capture_output=True, text=True,
+                          env=clean_env(token), stdin=subprocess.DEVNULL, timeout=60)
+    try:
+        return int(json.loads(done.stdout)["resources"]["core"]["remaining"])
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def t7_side(tree: Path, case: dict, sha: str) -> dict:
+    folder = tree / "pilot/runs" / SLUG
+    if folder.exists():
+        return {"status": "REHEARSAL_SLUG_TAKEN"}
+    folder.mkdir(parents=True)
+    (folder / "request.md").write_text(case["request"] + "\n", "utf-8")
+    (folder / "request_meta.json").write_text(json.dumps(
+        {"author": "rehearsal", "date": "2026-12-07T00:00:00Z", "issue": 1}, indent=2) + "\n", "utf-8")
+    run = execute([sys.executable, "-m", "pilot.workflow_entrypoint", "pilot/orchestrator/t7_entry.py",
+                   "--root", ".", "--request-id", SLUG, "--base-head-sha", sha], tree, clean_env())
+    result = {"command": run, "status": "T7_BLOCKED" if run["rc"] != 0 else "T7_DONE"}
+    blocked = re.findall(r"T7_BLOCKED:([A-Z0-9_]+)", run["stderr_tail"])
+    if blocked:
+        result["blocked"] = blocked[-1]
+    value = last_json(run["stdout_tail"]) if run["rc"] == 0 else None
+    if isinstance(value, dict):
+        result["status"] = value.get("status", result["status"])
+    lots_path, reuse_path = folder / "lots.json", folder / "reuse_assessment.json"
+    lots = json.loads(lots_path.read_text("utf-8")).get("lots", []) if lots_path.is_file() else []
+    result["lots"] = sorted(({"area": lot.get("area"), "write_paths": sorted(lot.get("write_paths") or []),
+                              "requirement_ids": sorted(lot.get("requirement_ids") or []),
+                              "data_lot_migration": lot.get("data_lot_migration"),
+                              "data_visible": lot.get("data_visible")} for lot in lots),
+                            key=lambda x: (str(x["area"]), x["write_paths"]))
+    reuse = json.loads(reuse_path.read_text("utf-8")) if reuse_path.is_file() else {}
+    result["reuse"] = {row.get("requirement_id"): row.get("decision")
+                       for row in reuse.get("obligations") or [] if isinstance(row, dict)}
+    result["facts"] = {"status": result["status"], "lots_count": len(result["lots"]),
+                       "areas": sorted({str(x["area"]) for x in result["lots"]}),
+                       "write_paths": sorted({p for x in result["lots"] for p in x["write_paths"]}),
+                       "blocked": result.get("blocked", "")}
+    return result
+
+
+def suites_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    present = [t for t in case["tests"] if (tree / t).is_file()]
+    missing = [t for t in case["tests"] if t not in present]
+    report = out_dir / "junit.xml"
+    result = {"missing": missing, "failed": [], "passed_count": 0}
+    if not present:
+        result["status"] = "REHEARSAL_TESTS_ABSENT"
+    else:
+        run = execute([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                       f"--junitxml={report}", *present], tree, clean_env())
+        result["command"] = run
+        if not report.is_file():
+            result["status"] = "REHEARSAL_PYTEST_NO_REPORT"
+        else:
+            failed, passed = [], 0
+            for case_el in ET.parse(report).getroot().iter("testcase"):
+                name = f"{case_el.get('classname')}::{case_el.get('name')}"
+                if case_el.find("failure") is not None or case_el.find("error") is not None:
+                    failed.append(name)
+                elif case_el.find("skipped") is None:
+                    passed += 1
+            result.update(status="REHEARSAL_SUITES_DONE", failed=sorted(failed), passed_count=passed)
+    result["facts"] = {"status": result["status"], "failed_count": len(result["failed"]),
+                       "missing_count": len(missing)}
+    return result
+
+
+def registry_side(tree: Path, case: dict, token: str) -> dict:
+    remaining = quota(token)
+    if remaining is None or remaining < REGISTRY_MIN_QUOTA:
+        return {"status": "REHEARSAL_QUOTA_INSUFFICIENT", "quota_before": remaining,
+                "facts": {"status": "REHEARSAL_QUOTA_INSUFFICIENT"}}
+    run = execute([sys.executable, "-m", "pilot.workflow_entrypoint",
+                   "pilot/orchestrator/implemented_registry.py", "--main-sha", case["base_sha"], "--write"],
+                  tree, clean_env(token))
+    target = tree / "pilot/registry/implemented.json"
+    entries = json.loads(target.read_text("utf-8")).get("entries", []) if (
+        run["rc"] == 0 and target.is_file()) else []
+    status = "REHEARSAL_REGISTRY_DONE" if run["rc"] == 0 else "REHEARSAL_REGISTRY_BLOCKED"
+    after = quota(token)
+    return {"status": status, "command": run, "at": case["base_sha"], "entries": entries,
+            "quota_before": remaining, "quota_after": after,
+            "facts": {"status": status, "entries": len(entries),
+                      "attested": sum(e.get("status") == "ATTESTED" for e in entries),
+                      "calls_used": (remaining - after) if after is not None else None}}
+
+
+def sweep_side(tree: Path, case: dict, token: str, label: str, out_dir: Path) -> dict:
+    if not token:
+        status = "SKIPPED_NO_READER_APP" if label == "base" else "REHEARSAL_TOKEN_MISSING"
+        return {"status": status, "facts": {"status": status}}
+    remaining = quota(token)
+    if remaining is None or remaining < case["max_calls"] + QUOTA_MARGIN:
+        return {"status": "REHEARSAL_QUOTA_INSUFFICIENT", "quota_before": remaining,
+                "facts": {"status": "REHEARSAL_QUOTA_INSUFFICIENT"}}
+    sha = side_sha(case, label)
+    report = out_dir / "sweep.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("dry_sweep.py")), str(tree), sha,
+                   str(report), str(case["max_calls"])], tree, clean_env(token), timeout=25 * 60)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_SWEEP_NO_REPORT"}
+    after = quota(token)
+    totals = re.findall(r"API_CALLS:TOTAL[^0-9]*([0-9]+)", run["stdout_tail"] + run["stderr_tail"])
+    value.update(command=run, quota_before=remaining, quota_after=after)
+    value["facts"] = {"status": value.get("status"), "api_calls_total": value.get("api_calls_total"),
+                      "api_calls_total_line": int(totals[-1]) if totals else None,
+                      "gh_calls": value.get("gh_calls"),
+                      "writes_intercepted": len(value.get("writes_intercepted") or []),
+                      "writes_executed": value.get("writes_executed", 0),
+                      "calls_used": (remaining - after) if after is not None else None}
+    return value
+
+
+def flyway_side(tree: Path, case: dict) -> dict:
+    undo = case["undo"]
+    number = int(UNDO.fullmatch(undo).group(1))
+    if not (tree / undo).is_file():
+        return {"status": "REHEARSAL_UNDO_ABSENT", "facts": {"status": "REHEARSAL_UNDO_ABSENT",
+                                                             "verdict": "FAIL"}}
+    migrations = Path(undo).parent.parent / "migration"
+    found = {}
+    for path in (tree / migrations).glob("V*__*.sql"):
+        match = re.fullmatch(r"V([1-9][0-9]*)__[a-z][a-z0-9_]*\.sql", path.name)
+        if match and int(match.group(1)) <= number:
+            found[int(match.group(1))] = (migrations / path.name).as_posix()
+    if number not in found:
+        return {"status": "REHEARSAL_MIGRATION_ABSENT",
+                "facts": {"status": "REHEARSAL_MIGRATION_ABSENT", "verdict": "FAIL"}}
+    chain = [found[k] for k in sorted(found)]
+    base = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-1", "-c", GUARD,
+            "-c", "DROP SCHEMA IF EXISTS public CASCADE", "-c", "CREATE SCHEMA public"]
+    files = lambda paths: [x for p in paths for x in ("-f", p)]  # noqa: E731
+    env = clean_env()
+    steps = {
+        "data-migration-visible": execute(base + files(chain), tree, env, 180),
+        "data-rollback-visible": execute(base + files(chain + [undo, found[number]]), tree, env, 180),
+        "data-flyway-restart-visible": execute(
+            [sys.executable, "-m", "pilot.workflow_entrypoint", "pilot/orchestrator/data_flyway_restart.py",
+             "--undo", undo], tree, env, FLYWAY_TIMEOUT),
+    }
+    restart = last_json(steps["data-flyway-restart-visible"]["stdout_tail"]) or {}
+    verdict = "PASS" if all(s["rc"] == 0 for s in steps.values()) else "FAIL"
+    return {"status": "REHEARSAL_FLYWAY_DONE", "migrations": chain, "steps": steps, "restart": restart,
+            "facts": {"status": "REHEARSAL_FLYWAY_DONE", "verdict": verdict,
+                      "visibles_pass": all(steps[k]["rc"] == 0 for k in
+                                           ("data-migration-visible", "data-rollback-visible")),
+                      "restart_status": restart.get("status"), "code": restart.get("code"),
+                      "undo_from_sha": case["undo_from_sha"]}}
+
+
+def cmd_side(args) -> int:
+    case = json.loads(os.environ["REHEARSAL_CASE"])
+    tree, out = Path(args.tree), Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    label, kind = args.label, case["kind"]
+    sha = side_sha(case, label)
+    # GH_TOKEN is the job's read-only GITHUB_TOKEN. LF_GH_READ_TOKEN is the
+    # read-only App token, minted only in the base job for sweep-dry from
+    # main; the ref side never uses it, whatever the environment says.
+    token = os.environ.get("LF_GH_READ_TOKEN", "") if label == "base" else ""
+    read_token = os.environ.get("GH_TOKEN", "")
+    if kind == "t7-dry":
+        value = t7_side(tree, case, sha)
+    elif kind == "suites-diff":
+        value = suites_side(tree, case, out.parent)
+    elif kind == "registry-diff":
+        value = registry_side(tree, case, read_token)
+    elif kind == "sweep-dry":
+        value = sweep_side(tree, case, token if label == "base" else read_token, label, out.parent)
+    elif kind == "data-flyway":
+        value = flyway_side(tree, case)
+    else:
+        raise SystemExit("REHEARSAL_KIND_UNKNOWN")
+    value.update(label=label, sha=sha, kind=kind, case=case["id"])
+    out.write_text(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=1, default=str) + "\n",
+                   "utf-8")
+    print(json.dumps({"label": label, "kind": kind, **value.get("facts", {})}, sort_keys=True, default=str))
+    return 0
+
+
+# ------------------------------------------------------------------ compare
+
+def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
+    base, ref = base or {}, ref or {}
+    if kind == "t7-dry":
+        key = lambda lot: json.dumps(lot, sort_keys=True)  # noqa: E731
+        b, r = {key(x) for x in base.get("lots", [])}, {key(x) for x in ref.get("lots", [])}
+        reuse_b, reuse_r = base.get("reuse", {}), ref.get("reuse", {})
+        return {"lots_only_base": [json.loads(x) for x in sorted(b - r)],
+                "lots_only_ref": [json.loads(x) for x in sorted(r - b)],
+                "reuse_changed": {k: [reuse_b.get(k), reuse_r.get(k)]
+                                  for k in sorted(set(reuse_b) | set(reuse_r), key=str)
+                                  if reuse_b.get(k) != reuse_r.get(k)}}
+    if kind == "suites-diff":
+        b, r = set(base.get("failed", [])), set(ref.get("failed", []))
+        return {"new_failures": sorted(r - b), "fixed": sorted(b - r), "common_failures": len(b & r),
+                "missing_base": base.get("missing", []), "missing_ref": ref.get("missing", [])}
+    if kind == "registry-diff":
+        index = lambda rows: {(e.get("request"), e.get("lot"), e.get("area")): e for e in rows}  # noqa: E731
+        b, r = index(base.get("entries", [])), index(ref.get("entries", []))
+        changed = []
+        for k in sorted(set(b) | set(r), key=str):
+            if b.get(k) != r.get(k):
+                old, new = b.get(k) or {}, r.get(k) or {}
+                changed.append({"request": k[0], "lot": k[1], "area": k[2],
+                                "status": [old.get("status"), new.get("status")],
+                                "reasons": [old.get("reasons"), new.get("reasons")],
+                                "rules_added": sorted(set(new.get("rule_codes") or [])
+                                                      - set(old.get("rule_codes") or []))})
+        same = all(json.dumps(b[k], sort_keys=True) == json.dumps(r.get(k), sort_keys=True)
+                   for k in b if b[k].get("status") == "ATTESTED" and r.get(k, {}).get("status") == "ATTESTED")
+        return {"changed": changed, "unchanged_attested_identical": same}
+    if kind == "sweep-dry":
+        cb, cr = base.get("api_calls") or {}, ref.get("api_calls") or {}
+        canon = lambda rows: {json.dumps(x, sort_keys=True, default=str) for x in rows or []}  # noqa: E731
+        ob, orf = canon(base.get("outcomes")), canon(ref.get("outcomes"))
+        return {"api_calls": {p: [cb.get(p), cr.get(p)] for p in sorted(set(cb) | set(cr))},
+                "total": [base.get("api_calls_total"), ref.get("api_calls_total")],
+                "outcomes_only_base": sorted(ob - orf)[:50], "outcomes_only_ref": sorted(orf - ob)[:50]}
+    return {}
+
+
+def check_expectations(expect: list, sides: dict) -> list[dict]:
+    rows = []
+    for item in expect:
+        side, fact = item.get("side"), item.get("fact")
+        actual = ((sides.get(side) or {}).get("facts") or {}).get(fact)
+        if "equals" in item:
+            ok = actual == item["equals"]
+        elif "max" in item:
+            ok = isinstance(actual, (int, float)) and actual <= item["max"]
+        elif "contains" in item:
+            ok = isinstance(actual, list) and all(x in actual for x in item["contains"])
+        else:
+            ok = False
+        rows.append({**item, "actual": actual, "ok": ok})
+    return rows
+
+
+def check_changed(expect: list, diff: dict) -> list[dict]:
+    """Registry expectations: an entry (request, area) moved to a status."""
+    rows = []
+    for item in expect:
+        if "changed_to" not in item:
+            continue
+        request, area, status = item["changed_to"]
+        actual = [c["status"] for c in diff.get("changed", [])
+                  if c["request"] == request and c["area"] == area]
+        rows.append({**item, "actual": actual, "ok": any(s[1] == status for s in actual)})
+    return rows
+
+
+def safe_name(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-")[:60] or "ref"
+
+
+def summary_markdown(artifact: dict) -> str:
+    case = artifact["case"]
+    lines = [f"## Ensayo `{case['kind']}` · caso `{case['id']}`", "",
+             f"- ref: `{case['ref_input']}` = `{case['ref_sha'][:12]}`",
+             f"- base: `{case['base_sha'][:12]}`"]
+    if case.get("request"):
+        lines.append(f"- pedido: `{case['request']}`")
+    if case.get("undo"):
+        lines.append(f"- U: `{case['undo']}`" + (f" (de `{case['undo_from_sha'][:12]}`)"
+                                                 if case.get("undo_from_sha") else ""))
+    if case.get("notes"):
+        lines.append(f"- notas: {case['notes']}")
+    lines += ["", "| lado | hechos |", "|---|---|"]
+    for label in ("base", "ref"):
+        facts = (artifact["sides"].get(label) or {}).get("facts")
+        lines.append(f"| {label} | `{json.dumps(facts, ensure_ascii=False, default=str)}` |")
+    lines += ["", "<details><summary>diff</summary>", "", "```json",
+              json.dumps(artifact["diff"], ensure_ascii=False, indent=1, default=str)[:20000], "```",
+              "", "</details>"]
+    if artifact["expectations"]:
+        lines += ["", "| expectativa | real | ok |", "|---|---|---|"]
+        for row in artifact["expectations"]:
+            want = {k: v for k, v in row.items() if k not in ("actual", "ok")}
+            lines.append(f"| `{json.dumps(want, ensure_ascii=False)}` | `{json.dumps(row['actual'], ensure_ascii=False, default=str)}` | {'sí' if row['ok'] else '**NO**'} |")
+    lines.append(f"\nVeredicto: **{artifact['verdict']}**\n")
+    return "\n".join(lines)
+
+
+def cmd_compare(args) -> int:
+    case = json.loads(os.environ["REHEARSAL_CASE"])
+    folder = Path(args.dir)
+    sides = {}
+    for label in ("base", "ref"):
+        hits = sorted(folder.glob(f"**/side-{label}.json"))
+        sides[label] = json.loads(hits[0].read_text("utf-8")) if hits else None
+    diff = diff_sides(case["kind"], sides["base"], sides["ref"])
+    expectations = check_expectations([e for e in case["expect"] if "fact" in e], sides)
+    expectations += check_changed(case["expect"], diff)
+    missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
+    verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
+               "EXPECTATIONS_MET" if expectations and all(r["ok"] for r in expectations) else
+               "EXPECTATIONS_NOT_MET" if expectations else "RECORDED")
+    run_id = os.environ.get("GITHUB_RUN_ID", "local")
+    name = f"rehearsal-{case['kind']}-{safe_name(case['ref_input'])}-{run_id}"
+    if case["id"] != "dispatch":
+        name += f"-{case['id']}"
+    artifact = {"schema_version": SCHEMA, "case": case, "sides": sides, "diff": diff,
+                "expectations": expectations, "verdict": verdict, "run_id": run_id,
+                "repository": os.environ.get("GITHUB_REPOSITORY", "")}
+    out = Path(args.out_dir) / f"{name}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(artifact, ensure_ascii=False, sort_keys=True, indent=1, default=str) + "\n",
+                   "utf-8")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    text = summary_markdown(artifact)
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+    else:
+        print(text)
+    write_outputs({"artifact_name": name, "artifact_path": str(out)})
+    print(json.dumps({"verdict": verdict, "artifact": name}))
+    # A rehearsal records outcomes, it never fails on them (an expected FAIL
+    # of the rehearsed code is a result). Only the self-test enforces its
+    # expectations, and a missing side always fails.
+    if missing or (args.enforce and verdict != "EXPECTATIONS_MET"):
+        print(f"::error title=Ensayo::{verdict}")
+        return 1
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("plan")
+    prepare = sub.add_parser("prepare")
+    prepare.add_argument("--label", choices=("base", "ref"), required=True)
+    prepare.add_argument("--tree", required=True)
+    side = sub.add_parser("side")
+    side.add_argument("--label", choices=("base", "ref"), required=True)
+    side.add_argument("--tree", required=True)
+    side.add_argument("--out", required=True)
+    compare = sub.add_parser("compare")
+    compare.add_argument("--dir", required=True)
+    compare.add_argument("--out-dir", required=True)
+    compare.add_argument("--enforce", action="store_true")
+    args = parser.parse_args(argv)
+    return {"plan": cmd_plan, "prepare": cmd_prepare, "side": cmd_side,
+            "compare": cmd_compare}[args.command](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

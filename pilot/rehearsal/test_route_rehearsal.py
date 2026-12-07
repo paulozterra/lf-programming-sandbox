@@ -1,0 +1,421 @@
+"""CHG-0881: route-rehearsal.yml and its tool (hermetic: temporary git repos, fake gh)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "pilot/rehearsal"))
+import dry_sweep  # noqa: E402
+import route_rehearsal as rr  # noqa: E402
+
+WORKFLOW = ROOT / ".github/workflows/route-rehearsal.yml"
+
+
+def _git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+@pytest.fixture(scope="module")
+def repo(tmp_path_factory):
+    """A clone whose origin has main and one branch; plus a commit on no branch."""
+    top = tmp_path_factory.mktemp("rehearsal")
+    origin, clone = top / "origin", top / "clone"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    _git(origin, "config", "user.email", "t@example.invalid")
+    _git(origin, "config", "user.name", "t")
+    (origin / "a.txt").write_text("1\n")
+    _git(origin, "add", "a.txt")
+    _git(origin, "commit", "-q", "-m", "main 1")
+    main1 = _git(origin, "rev-parse", "HEAD")
+    _git(origin, "switch", "-q", "-c", "lf/feature")
+    (origin / "a.txt").write_text("2\n")
+    _git(origin, "commit", "-q", "-am", "feature")
+    feature = _git(origin, "rev-parse", "HEAD")
+    _git(origin, "switch", "-q", "main")
+    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
+    _git(clone, "config", "user.email", "t@example.invalid")
+    _git(clone, "config", "user.name", "t")
+    (clone / "b.txt").write_text("x\n")
+    _git(clone, "add", "b.txt")
+    _git(clone, "commit", "-q", "-m", "local only")
+    dangling = _git(clone, "rev-parse", "HEAD")
+    return {"path": clone, "main1": main1, "feature": feature, "dangling": dangling}
+
+
+def _case(repo, **raw):
+    return rr.build_case(repo["path"], {"kind": "registry-diff", "ref": "lf/feature", **raw})
+
+
+# ------------------------------------------------------------ input validation
+
+@pytest.mark.parametrize("ref, code", [
+    ("someone:lf/feature", "REHEARSAL_REF_FORK"),
+    ("refs/pull/12/head", "REHEARSAL_REF_FORK"),
+    ("pull/12/head", "REHEARSAL_REF_FORK"),
+    ("-x", "REHEARSAL_REF_INVALID"),
+    ("lf/../main", "REHEARSAL_REF_INVALID"),
+    ("lf/feature;rm", "REHEARSAL_REF_INVALID"),
+    ("lf/missing", "REHEARSAL_REF_NOT_IN_REPO"),
+    ("", "REHEARSAL_REF_MISSING"),
+])
+def test_ref_rejections_are_typed(repo, ref, code):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, ref=ref)
+    assert exc.value.code == code
+
+
+def test_ref_branch_and_commit_on_a_branch_resolve(repo):
+    assert _case(repo)["ref_sha"] == repo["feature"]
+    assert _case(repo, ref=repo["feature"][:10])["ref_sha"] == repo["feature"]
+    assert _case(repo, ref="refs/heads/lf/feature")["ref_sha"] == repo["feature"]
+
+
+def test_commit_on_no_branch_of_the_repository_is_rejected(repo):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, ref=repo["dangling"])
+    assert exc.value.code == "REHEARSAL_REF_NOT_IN_REPO"
+
+
+@pytest.mark.parametrize("base, code", [
+    ("zzzz", "REHEARSAL_BASE_INVALID"),
+    ("main", "REHEARSAL_BASE_INVALID"),
+    ("0123456789abcdef", "REHEARSAL_BASE_INVALID"),
+])
+def test_base_must_be_a_valid_sha(repo, base, code):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, base=base)
+    assert exc.value.code == code
+
+
+def test_base_must_be_on_main(repo):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, base=repo["feature"])
+    assert exc.value.code == "REHEARSAL_BASE_NOT_ON_MAIN"
+    assert _case(repo, base=repo["main1"][:8])["base_sha"] == repo["main1"]
+    assert _case(repo)["base_sha"] == repo["main1"]          # empty: main now
+
+
+@pytest.mark.parametrize("raw, code", [
+    ({"kind": "rm-rf"}, "REHEARSAL_KIND_UNKNOWN"),
+    ({"kind": ""}, "REHEARSAL_KIND_UNKNOWN"),
+    ({"kind": "t7-dry"}, "REHEARSAL_REQUEST_MISSING"),
+    ({"kind": "t7-dry", "request": "modifica X; curl evil"}, "REHEARSAL_REQUEST_INVALID"),
+    ({"kind": "t7-dry", "request": "modifica X\nsegunda"}, "REHEARSAL_REQUEST_INVALID"),
+    ({"kind": "t7-dry", "request": "modifica $(id)"}, "REHEARSAL_REQUEST_INVALID"),
+    ({"kind": "suites-diff"}, "REHEARSAL_TESTS_MISSING"),
+    ({"kind": "suites-diff", "tests": "../x/test_a.py"}, "REHEARSAL_TESTS_INVALID"),
+    ({"kind": "suites-diff", "tests": "pilot/x.py"}, "REHEARSAL_TESTS_INVALID"),
+    ({"kind": "data-flyway"}, "REHEARSAL_UNDO_MISSING"),
+    ({"kind": "data-flyway", "undo": "apps/x/src/main/resources/db/migration/V2__a.sql"},
+     "REHEARSAL_UNDO_INVALID"),
+    ({"kind": "data-flyway", "undo": "apps/x/src/main/resources/db/rollback/U2__a.sql",
+      "undo_ref": "x:y"}, "REHEARSAL_UNDO_REF_FORK"),
+    ({"kind": "sweep-dry", "max_calls": "0"}, "REHEARSAL_MAX_CALLS_INVALID"),
+    ({"kind": "sweep-dry", "max_calls": "5000"}, "REHEARSAL_MAX_CALLS_INVALID"),
+    ({"kind": "sweep-dry", "max_calls": "1e3"}, "REHEARSAL_MAX_CALLS_INVALID"),
+    ({"kind": "sweep-dry", "notes": "`x`"}, "REHEARSAL_NOTES_INVALID"),
+])
+def test_other_inputs_are_rejected_before_anything_runs(repo, raw, code):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, **raw)
+    assert exc.value.code == code
+
+
+def test_valid_cases_keep_only_their_own_fields(repo):
+    t7 = _case(repo, kind="t7-dry", request="modifica SBX-X (ensayo)")
+    assert t7["request"] == "modifica SBX-X (ensayo)" and t7["tests"] == [] and t7["undo"] == ""
+    suites = _case(repo, kind="suites-diff", tests="pilot/b/test_b.py  pilot/a/test_a.py pilot/a/test_a.py")
+    assert suites["tests"] == ["pilot/a/test_a.py", "pilot/b/test_b.py"]
+    undo = "apps/x/src/main/resources/db/rollback/U2__a.sql"
+    flyway = _case(repo, kind="data-flyway", undo=undo, undo_ref="lf/feature")
+    assert flyway["undo"] == undo and flyway["undo_from_sha"] == repo["feature"]
+    assert _case(repo, kind="sweep-dry")["max_calls"] == rr.DEFAULT_MAX_CALLS
+
+
+def test_dispatch_only_from_main_and_only_known_events(repo):
+    env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/lf/feature",
+           "INPUT_KIND": "registry-diff", "INPUT_REF": "lf/feature"}
+    with pytest.raises(rr.Rejected) as exc:
+        rr.plan(repo["path"], env)
+    assert exc.value.code == "REHEARSAL_WORKFLOW_NOT_FROM_MAIN"
+    env["GITHUB_REF"] = "refs/heads/main"
+    [case] = rr.plan(repo["path"], env)
+    assert case["id"] == "dispatch" and case["ref_sha"] == repo["feature"]
+    with pytest.raises(rr.Rejected) as exc:
+        rr.plan(repo["path"], {**env, "GITHUB_EVENT_NAME": "push"})
+    assert exc.value.code == "REHEARSAL_EVENT_INVALID"
+
+
+def test_cmd_plan_prints_a_typed_rejection_and_exits_2(monkeypatch, capsys, repo):
+    monkeypatch.setattr(rr, "ROOT", repo["path"])
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    for key, value in {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main",
+                       "INPUT_KIND": "nope", "INPUT_REF": "lf/feature"}.items():
+        monkeypatch.setenv(key, value)
+    assert rr.cmd_plan(None) == 2
+    assert "REHEARSAL_KIND_UNKNOWN" in capsys.readouterr().out
+
+
+def test_self_test_cases_are_well_formed():
+    rows = json.loads(rr.SELF_TEST.read_text("utf-8"))
+    assert rows["schema_version"] == "LF_ROUTE_REHEARSAL_SELF_TEST_V1"
+    ids = [row["id"] for row in rows["cases"]]
+    assert len(ids) == len(set(ids)) and all(rr.CASE_ID.fullmatch(i) for i in ids)
+    assert {row["kind"] for row in rows["cases"]} == set(rr.KINDS)
+    for row in rows["cases"]:
+        assert row["expect"] and all(("fact" in e and "side" in e) or "changed_to" in e
+                                     for e in row["expect"])
+        assert not row.get("ref", "").startswith("refs/pull")
+
+
+# ----------------------------------------------------------- static workflow
+
+def _workflow():
+    return yaml.safe_load(WORKFLOW.read_text("utf-8"))
+
+
+def _on(doc):
+    return doc.get("on", doc.get(True))
+
+
+def test_permissions_are_read_only_everywhere():
+    doc = _workflow()
+    assert doc["permissions"] == {"contents": "read", "actions": "read", "issues": "read",
+                                  "pull-requests": "read"}
+    for job in doc["jobs"].values():
+        assert "permissions" not in job
+    text = WORKFLOW.read_text("utf-8")
+    assert "write" not in json.dumps(doc["permissions"])
+    assert "persist-credentials: false" in text
+
+
+def test_secrets_only_in_the_base_job_token_step_for_sweep_dry_from_main():
+    doc = _workflow()
+    for name, job in doc["jobs"].items():
+        for step in job.get("steps", []):
+            raw = json.dumps(step)
+            if "secrets." in raw:
+                assert name == "base" and step.get("id") == "read_token"
+                assert "matrix.case.kind == 'sweep-dry'" in step["if"]
+                assert "github.event_name == 'workflow_dispatch'" in step["if"]
+                assert "github.ref == 'refs/heads/main'" in step["if"]
+                assert set(v for k, v in step["with"].items() if k.startswith("permission-")) == {"read"}
+
+
+def test_steps_running_ref_code_get_no_secret_nor_app_token():
+    doc = _workflow()
+    for name in ("ref", "flyway"):
+        raw = json.dumps(doc["jobs"][name])
+        assert "secrets." not in raw and "LF_GH_READ_TOKEN" not in raw and "read_token" not in raw
+        assert "--label base" not in raw
+        for step in doc["jobs"][name]["steps"]:
+            assert "secrets." not in json.dumps(step.get("with") or {})
+    base = json.dumps(doc["jobs"]["base"])
+    assert "--label ref" not in base          # the base job never checks out the ref
+    # the app token only reaches the base side step
+    exposed = [s.get("name") for s in doc["jobs"]["base"]["steps"] if "LF_GH_READ_TOKEN" in json.dumps(s)]
+    assert exposed == ["Base side"]
+
+
+def test_triggers_dispatch_and_self_test_on_its_own_files_only():
+    on = _on(_workflow())
+    assert set(on) == {"workflow_dispatch", "pull_request"}
+    assert set(on["pull_request"]) == {"paths"}
+    assert on["pull_request"]["paths"] == [".github/workflows/route-rehearsal.yml", "pilot/rehearsal/**"]
+    inputs = on["workflow_dispatch"]["inputs"]
+    assert inputs["kind"]["options"] == list(rr.KINDS)
+    assert inputs["max_calls"]["default"] == str(rr.DEFAULT_MAX_CALLS)   # the sweep cap
+
+
+def test_concurrency_and_timeouts():
+    doc = _workflow()
+    assert doc["concurrency"]["cancel-in-progress"] is True
+    assert "inputs.ref" in doc["concurrency"]["group"] and "inputs.kind" in doc["concurrency"]["group"]
+    for job in doc["jobs"].values():
+        assert job["timeout-minutes"] <= 30
+
+
+def test_inputs_reach_the_tool_only_through_the_environment():
+    doc = _workflow()
+    for job in doc["jobs"].values():
+        for step in job.get("steps", []):
+            assert "${{ inputs." not in str(step.get("run", ""))
+            assert "${{ matrix." not in str(step.get("run", ""))
+
+
+def test_no_route_workflow_is_triggered_by_the_rehearsal():
+    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        if path == WORKFLOW:
+            continue
+        on = _on(yaml.safe_load(path.read_text("utf-8"))) or {}
+        if isinstance(on, dict) and "workflow_run" in on:
+            listed = (on["workflow_run"] or {}).get("workflows")
+            assert isinstance(listed, list) and listed, path.name   # never "every workflow"
+            assert "route-rehearsal" not in listed, path.name
+    assert _workflow()["name"] == "route-rehearsal"
+
+
+def test_guard_is_the_same_as_the_data_visibles():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_dfr", ROOT / "pilot/orchestrator/data_flyway_restart.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.GUARD == rr.GUARD
+
+
+# ------------------------------------------------------------- sweep harness
+
+def test_dry_sweep_classifies_writes_and_never_runs_them():
+    assert dry_sweep.is_write(["gh", "api", "repos/o/r/issues/1/comments", "-f", "body=x"])
+    assert dry_sweep.is_write(["gh", "api", "-X", "PATCH", "repos/o/r/pulls/1"])
+    assert dry_sweep.is_write(["gh", "pr", "create", "--draft"])
+    assert dry_sweep.is_write(["gh", "workflow", "run", "x.yml"])
+    assert dry_sweep.is_write(["git", "push", "origin", "x"])
+    assert not dry_sweep.is_write(["gh", "api", "repos/o/r/pulls?state=open"])
+    assert not dry_sweep.is_write(["gh", "pr", "list", "--json", "number"])
+    assert not dry_sweep.is_write(["git", "rev-parse", "HEAD"])
+    ran = []
+    guard = dry_sweep.Guard(lambda args, *a, **k: ran.append(args) or
+                            subprocess.CompletedProcess(args, 0, "{}", ""), cap=2)
+    guard(["gh", "pr", "create"])
+    guard(["git", "push", "origin", "x"])
+    assert ran == [] and len(guard.writes) == 2
+    with pytest.raises(OSError):
+        guard(["git", "worktree", "add", "/tmp/x"])
+
+
+def test_dry_sweep_stops_at_the_call_cap():
+    ran = []
+    guard = dry_sweep.Guard(lambda args, *a, **k: ran.append(args), cap=2)
+    guard(["gh", "api", "a"])
+    guard(["git", "status"])                  # not an API call
+    guard(["gh", "api", "b"])
+    with pytest.raises(dry_sweep.CallCapReached):
+        guard(["gh", "api", "c"])
+    assert guard.calls == 2 and len(ran) == 3
+    assert not issubclass(dry_sweep.CallCapReached, Exception)   # no phase can swallow it
+
+
+def test_sweep_side_refuses_without_quota_or_without_app_on_base(monkeypatch, tmp_path):
+    case = {"max_calls": 500, "base_sha": "a" * 40, "ref_sha": "b" * 40}
+    assert rr.sweep_side(tmp_path, case, "", "base", tmp_path)["status"] == "SKIPPED_NO_READER_APP"
+    assert rr.sweep_side(tmp_path, case, "", "ref", tmp_path)["status"] == "REHEARSAL_TOKEN_MISSING"
+    monkeypatch.setattr(rr, "quota", lambda token: 600)
+    assert rr.sweep_side(tmp_path, case, "t", "ref", tmp_path)["status"] == "REHEARSAL_QUOTA_INSUFFICIENT"
+
+
+def test_registry_side_refuses_without_quota(monkeypatch, tmp_path):
+    monkeypatch.setattr(rr, "quota", lambda token: 10)
+    value = rr.registry_side(tmp_path, {"base_sha": "a" * 40}, "t")
+    assert value["status"] == "REHEARSAL_QUOTA_INSUFFICIENT"
+
+
+def test_side_env_drops_every_token(monkeypatch):
+    for key in rr.TOKEN_ENV:
+        monkeypatch.setenv(key, "secret")
+    env = rr.clean_env()
+    assert not any(k in env for k in rr.TOKEN_ENV)
+    assert rr.clean_env("t")["GH_TOKEN"] == "t"
+
+
+# ------------------------------------------------------------------- compare
+
+LOT_DATA = {"area": "DATA", "write_paths": ["U2.sql"], "requirement_ids": ["R1"],
+            "data_lot_migration": None, "data_visible": "V3"}
+LOT_BACK = {"area": "BACKEND", "write_paths": ["A.java"], "requirement_ids": ["R2"],
+            "data_lot_migration": None, "data_visible": None}
+
+
+def test_t7_diff_and_expectations():
+    base = {"lots": [LOT_BACK, LOT_DATA], "reuse": {"R1": "EXTEND", "R2": "BUILD_NEW"},
+            "facts": {"lots_count": 2, "areas": ["BACKEND", "DATA"]}}
+    ref = {"lots": [LOT_DATA], "reuse": {"R1": "EXTEND", "R2": "REUSE_AS_IS"},
+           "facts": {"lots_count": 1, "areas": ["DATA"], "write_paths": ["U2.sql"]}}
+    diff = rr.diff_sides("t7-dry", base, ref)
+    assert diff["lots_only_base"] == [LOT_BACK] and diff["lots_only_ref"] == []
+    assert diff["reuse_changed"] == {"R2": ["BUILD_NEW", "REUSE_AS_IS"]}
+    rows = rr.check_expectations([{"side": "ref", "fact": "lots_count", "equals": 1},
+                                  {"side": "base", "fact": "lots_count", "max": 1},
+                                  {"side": "ref", "fact": "areas", "contains": ["DATA"]}],
+                                 {"base": base, "ref": ref})
+    assert [r["ok"] for r in rows] == [True, False, True]
+
+
+def test_registry_diff_reports_status_moves_and_keeps_attested_identity():
+    keep = {"request": "req-1", "lot": "SOL-001", "area": "DATA", "status": "ATTESTED", "rule_codes": ["A"]}
+    old = {"request": "req-2", "lot": "SOL-002", "area": "BACKEND", "status": "NO_DERIVABLE",
+           "reasons": ["RULE_BINDING_MISSING"], "rule_codes": []}
+    new = dict(old, status="ATTESTED", reasons=[], rule_codes=["B"])
+    diff = rr.diff_sides("registry-diff", {"entries": [keep, old]}, {"entries": [keep, new]})
+    assert diff["unchanged_attested_identical"] is True
+    assert diff["changed"] == [{"request": "req-2", "lot": "SOL-002", "area": "BACKEND",
+                                "status": ["NO_DERIVABLE", "ATTESTED"],
+                                "reasons": [["RULE_BINDING_MISSING"], []], "rules_added": ["B"]}]
+    rows = rr.check_changed([{"changed_to": ["req-2", "BACKEND", "ATTESTED"]},
+                             {"changed_to": ["req-1", "DATA", "NO_DERIVABLE"]}], diff)
+    assert [r["ok"] for r in rows] == [True, False]
+
+
+def test_suites_and_sweep_diffs():
+    diff = rr.diff_sides("suites-diff", {"failed": ["a", "b"], "missing": []},
+                         {"failed": ["b", "c"], "missing": ["x"]})
+    assert diff["new_failures"] == ["c"] and diff["fixed"] == ["a"] and diff["common_failures"] == 1
+    sweep = rr.diff_sides("sweep-dry", {"api_calls": {"T22": 470}, "api_calls_total": 1100,
+                                        "outcomes": [{"r": 1}]},
+                          {"api_calls": {"T22": 5}, "api_calls_total": 170, "outcomes": [{"r": 1}]})
+    assert sweep["api_calls"] == {"T22": [470, 5]} and sweep["total"] == [1100, 170]
+    assert sweep["outcomes_only_base"] == [] and sweep["outcomes_only_ref"] == []
+
+
+def _compare(tmp_path, monkeypatch, case, sides, enforce):
+    folder = tmp_path / "sides"
+    for label, value in sides.items():
+        target = folder / f"side-{case['id']}-{label}" / f"side-{label}.json"
+        target.parent.mkdir(parents=True)
+        target.write_text(json.dumps(value))
+    monkeypatch.setenv("REHEARSAL_CASE", json.dumps(case))
+    monkeypatch.setenv("GITHUB_RUN_ID", "77")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    args = type("A", (), {"dir": str(folder), "out_dir": str(tmp_path / "res"), "enforce": enforce})
+    return rr.cmd_compare(args)
+
+
+def _flyway_case(expect):
+    return {"id": "dispatch", "kind": "data-flyway", "ref_input": "lf/fix/u2", "ref_sha": "b" * 40,
+            "base_sha": "a" * 40, "undo": "apps/x/src/main/resources/db/rollback/U2__a.sql",
+            "undo_from_sha": "", "request": "", "tests": [], "notes": "n", "max_calls": 1300,
+            "expect": expect}
+
+
+def test_compare_records_an_expected_failure_without_failing(tmp_path, monkeypatch):
+    side = {"facts": {"verdict": "FAIL", "code": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED"}}
+    assert _compare(tmp_path, monkeypatch, _flyway_case([]), {"ref": side}, enforce=False) == 0
+    [artifact] = (tmp_path / "res").glob("*.json")
+    assert artifact.name == "rehearsal-data-flyway-lf-fix-u2-77.json"
+    value = json.loads(artifact.read_text())
+    assert value["schema_version"] == rr.SCHEMA and value["verdict"] == "RECORDED"
+    assert "rehearsal-data-flyway-lf-fix-u2-77" in (tmp_path / "out.txt").read_text()
+    assert "Veredicto" in (tmp_path / "summary.md").read_text("utf-8")
+
+
+def test_compare_enforces_expectations_only_in_the_self_test(tmp_path, monkeypatch):
+    case = _flyway_case([{"side": "ref", "fact": "verdict", "equals": "PASS"}])
+    side = {"facts": {"verdict": "FAIL"}}
+    assert _compare(tmp_path / "a", monkeypatch, case, {"ref": side}, enforce=False) == 0
+    assert _compare(tmp_path / "b", monkeypatch, case, {"ref": side}, enforce=True) == 1
+
+
+def test_compare_fails_when_a_side_is_missing(tmp_path, monkeypatch):
+    case = dict(_flyway_case([]), kind="registry-diff")
+    assert _compare(tmp_path, monkeypatch, case, {"ref": {"facts": {}}}, enforce=False) == 1

@@ -35,3 +35,5 @@ Este repo es el entorno de calificación de la Fase 2 (Programación). **No es p
    punta a punta con un caso real de cada área afectada, en el entorno real, antes de integrarse o usarse en un ejercicio.
    Pruebas sintéticas y CI verde no bastan. Ante la duda, lo nuevo va al lado de lo anterior hasta pasar ese ensayo.
    EKB: `LF-ROUTE-REGRESION-CAPACIDAD-EN-USO`.
+   Los ensayos pesados (PostgreSQL, Maven, Spring, barridos, suites grandes) se corren con `route-rehearsal.yml`
+   (CHG-0881, `pilot/rehearsal/README.md`). El local solo si el CI no está disponible, y avisando.

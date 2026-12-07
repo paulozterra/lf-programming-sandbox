@@ -1,0 +1,42 @@
+# Ensayos de la ruta en el CI (CHG-0881)
+
+Los ensayos pesados de la regla 8 (PostgreSQL, Maven, Spring, barridos, suites grandes) se corren con
+`.github/workflows/route-rehearsal.yml`, en los runners de GitHub. El ensayo local solo se usa si el CI no está
+disponible, y avisando.
+
+## Cómo lanzarlo
+Desde **main** (Actions → route-rehearsal → Run workflow, o
+`gh workflow run route-rehearsal.yml --ref main -f ref=<rama> -f kind=<kind> ...`). El workflow toma su propia
+definición de main; la rama a ensayar va en `ref`, nunca como `--ref` del dispatch.
+
+| `kind` | Qué hace | Entradas propias |
+|---|---|---|
+| `t7-dry` | T7 en seco (reutilización, atomización, `plan_lots`, `generate_chain`, sin escribir en el repo) con el código y el árbol de `base` y de `ref`; diff de lotes y decisiones | `request` |
+| `data-flyway` | visibles DATA con psql y `data_flyway_restart.py --undo` con arranques reales de Flyway, sobre `ref` | `undo`, `undo_ref` opcional (toma ese U de otra rama) |
+| `suites-diff` | corre la lista de pruebas en `base` y en `ref` y compara fallos | `tests` |
+| `registry-diff` | reconstruye el registro de implementados en el commit `base`, con el código de `base` y con el de `ref` | — |
+| `sweep-dry` | barrido CP3.6 con lecturas reales y cero escrituras, con `base` y con `ref`; compara `API_CALLS` por fase y decisiones | `max_calls` (tope por lado) |
+
+`base` es un SHA de main (vacío: main actual). `notes` va al resumen.
+
+## Resultado
+Cada caso deja el artefacto `rehearsal-<kind>-<ref>-<run>.json` (esquema `LF_ROUTE_REHEARSAL_V1`: casos, ambos lados,
+diff, expectativas y veredicto) y un resumen en el job. Un resultado esperado de falla (por ejemplo, un U con el bug)
+se registra y el job queda verde: el ensayo registra, no juzga. Solo falla por entradas rechazadas
+(`REHEARSAL_*`, antes de correr nada) o si falta un lado. El constructor enlaza la corrida en el comentario del PR.
+
+## Seguridad
+- Todo el workflow tiene permisos de solo lectura; no escribe en el repo, issues ni PR.
+- El código de `ref` corre sin secretos; sus lecturas usan el `GITHUB_TOKEN` de solo lectura.
+- Solo el lado `base` de `sweep-dry`, lanzado desde main, usa la App de solo lectura (su commit está en main).
+- Las entradas llegan a la herramienta por variables de entorno y se validan con patrones estrictos; ramas de forks y
+  commits fuera de las ramas del repo se rechazan.
+- Sin exámenes ni oráculos (`pilot/holdouts/`), sin nube (regla 5).
+- `sweep-dry` cuenta cada llamada y se corta en `max_calls`; antes comprueba que quede cuota (`max_calls` + 200).
+  El `GITHUB_TOKEN` comparte 1 000 llamadas por hora con todo el repo: un lado `ref` grande puede dejar sin cuota
+  a otros workflows.
+
+## Autoprueba
+Un PR que cambia `route-rehearsal.yml` o `pilot/rehearsal/**` corre los casos conocidos de
+`self_test_cases.json` con el mismo workflow y exige sus expectativas. En un PR no hay App, así que el lado `base`
+de `sweep-dry` queda `SKIPPED_NO_READER_APP`.
