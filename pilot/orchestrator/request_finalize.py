@@ -506,6 +506,66 @@ def _close_exam_requests(api, row, reader, enabled, listing):
         print(f"T9_EXAM_REQUESTS_CLOSED:{row['slug']}:" + ",".join(map(str, closed)))
 
 
+def close_request_bot_drafts(api, row, reader, enabled, listing):
+    """CHG-0868: a closed request's bot drafts (CHAIN_COMPLETE, CHAIN_BLOCKED,
+    CHAIN_TERMINAL, H_REPORT) can never be integrated, and CP3.6 only retires
+    them while the request is open. Close each with one comment and delete its
+    branch.
+
+    Selection lives in closed_request_drafts (bot author, draft, this
+    repository, generated branch of this request); anything else, human PRs
+    included, is left alone. The open list is read once per run (listing
+    caches it). Each PR is re-read, and each effect re-checks the
+    administrative close guard with the request issue already closed.
+    Returns the closed PR numbers."""
+    from pilot.orchestrator.request_lifecycle import _paged
+    from pilot.orchestrator import closed_request_drafts as drafts
+    slug = row["slug"]
+    repository = os.environ["GITHUB_REPOSITORY"]
+    if "pulls" not in listing:
+        listing["pulls"] = _paged(reader, drafts.LISTING)
+    closed = []
+    for pull in listing["pulls"]:
+        found = drafts.from_rest(pull, repository)
+        if found is None or found[0] != slug:
+            continue
+        number, branch = pull["number"], found[1]
+        if drafts.from_rest(reader(f"pulls/{number}"), repository) != found:
+            continue
+        if not enabled(closed=True):
+            return closed
+        marker = drafts.marker(slug, number)
+        comments = _paged(reader, f"issues/{number}/comments")
+        if not any((c.get("user") or {}).get("login") == BOT
+                   and str(c.get("body", "")).startswith(marker) for c in comments):
+            _close_call(api, "POST", f"/issues/{number}/comments",
+                        {"body": drafts.comment(slug, number, row["stage"])})
+        if not enabled(closed=True):
+            return closed
+        _close_call(api, "PATCH", f"/pulls/{number}", {"state": "closed"})
+        closed.append(number)
+        try:
+            _close_call(api, "DELETE", f"/git/refs/heads/{branch}")
+        except (LocalCloseError, GlobalCloseError):
+            # The PR is already closed; a leftover branch is harmless.
+            print(f"T9_BOT_DRAFT_BRANCH_KEPT:{slug}:{number}")
+    return closed
+
+
+def _close_bot_drafts(api, row, reader, enabled, listing):
+    """Isolated like the exam requests: a failure is reported and retried on
+    the next run; it never undoes or blocks the request's own close."""
+    from pilot.orchestrator.request_lifecycle import RequestStateError
+    try:
+        closed = close_request_bot_drafts(api, row, reader, enabled, listing)
+    except (LocalCloseError, GlobalCloseError, RequestStateError, FinalizationError,
+            KeyError, TypeError, ValueError) as exc:
+        print(f"T9_BOT_DRAFT_CLOSE_FAILURE:{row['slug']}:{type(exc).__name__}")
+        return
+    if closed:
+        print(f"T9_BOT_DRAFTS_CLOSED:{row['slug']}:" + ",".join(map(str, closed)))
+
+
 def _close_one(api, row, url, listing=None, closed_now=None):
     from pilot.orchestrator.request_lifecycle import (
         require_administrative_close, RequestStateError, _paged)
@@ -529,6 +589,7 @@ def _close_one(api, row, url, listing=None, closed_now=None):
         if row["stage"] == "CHAIN_COMPLETE_VERIFIED" and "lf-request-blocked" in {x.get("name") for x in issue.get("labels", [])} and enabled(closed=True):
             _close_call(api, "DELETE", path + "/labels/lf-request-blocked")
         _close_exam_requests(api, row, reader, enabled, listing)
+        _close_bot_drafts(api, row, reader, enabled, listing)
         return
     if not enabled():
         return
@@ -553,6 +614,7 @@ def _close_one(api, row, url, listing=None, closed_now=None):
         if "lf-request-blocked" in {x.get("name") for x in issue.get("labels", [])} and enabled(closed=True):
             _close_call(api, "DELETE", path + "/labels/lf-request-blocked")
     _close_exam_requests(api, row, reader, enabled, listing)
+    _close_bot_drafts(api, row, reader, enabled, listing)
 
 
 def close(out: Path):
