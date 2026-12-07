@@ -404,4 +404,4 @@
 | CHG-0848 | ADDITIVE | PG-06: la repetición de átomos cuenta las migraciones solo en la vista histórica (sin deriva V2→V3 en req-1095) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1164 |
 | CHG-0851 | ADDITIVE | CP3.7 regenera un H_REPORT atrasado por contenido y por evento (despertar desde el barrido CP3.6, cron como respaldo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1167 |
 | CHG-0855 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1171 |
-| CHG-0860 | ADDITIVE | T9 finalize despacha la auditoría T48 tras cerrar un pedido; el barrido CP3.6 la despierta como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-0860 | ADDITIVE | T9 finalize despacha la auditoría T48 tras cerrar un pedido; el barrido CP3.6 la despierta como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1176 |
