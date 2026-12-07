@@ -70,7 +70,7 @@ def _migrations_prefix():
     return found + "/"
 
 
-def check_data(root, paths, *, objects=False):
+def check_data(root, paths, *, objects=False, flyway_history=False):
     root = Path(root)
     target = policy()["database"]["migration_directory"]
     # The planner places rollback beside migration, outside Flyway's location.
@@ -107,7 +107,34 @@ def check_data(root, paths, *, objects=False):
         deny("T3_DATA_MIGRATIONS_MISSING")
     if objects:
         _check_not_recreated(root, target, [n for n in paths if n.startswith(target)])
+    if flyway_history:
+        _check_flyway_history(root, [n for n in paths if n.startswith(rollback)])
     return True
+
+
+# CHG-0871 (STD-DB-08, only lots planned with data_visible "V3" pass
+# --flyway-history; only the lot's own rollbacks are read, never the rest of
+# the repository): U<n> must end by removing its own version from Flyway's
+# history, guarded for databases without it, so Flyway applies V<n> again on
+# the next start. Without it the service starts on a schema without V<n>.
+FLYWAY_DELETE = re.compile(
+    r"delete\s+from\s+(?:public\s*\.\s*)?flyway_schema_history\s+where\s+version\s*=\s*'([0-9]+)'",
+    re.IGNORECASE)
+FLYWAY_GUARD = re.compile(r"to_regclass\s*\(\s*'(?:public\.)?flyway_schema_history'\s*\)", re.IGNORECASE)
+FLYWAY_OTHER = re.compile(
+    r"(?:update|truncate|drop\s+table|alter\s+table|insert\s+into)\s+(?:if\s+exists\s+)?"
+    r"(?:only\s+)?(?:public\s*\.\s*)?flyway_schema_history\b", re.IGNORECASE)
+
+
+def _check_flyway_history(root, rollbacks):
+    for name in rollbacks:
+        own = re.fullmatch(r"U([0-9]+)__[a-z][a-z0-9_]*[.]sql", Path(name).name).group(1)
+        text = re.sub(r"--[^\n]*", "", (root / name).read_text("utf-8"))
+        versions = [str(int(v)) for v in FLYWAY_DELETE.findall(text)]
+        if not versions or not FLYWAY_GUARD.search(text):
+            deny("T3_DATA_ROLLBACK_FLYWAY_HISTORY_MISSING:" + Path(name).name)
+        if versions != [str(int(own))] or FLYWAY_OTHER.search(text):
+            deny("T3_DATA_ROLLBACK_FLYWAY_HISTORY_INVALID:" + Path(name).name)
 
 
 def _check_not_recreated(root, target, lot):
@@ -138,13 +165,16 @@ def main():
     p.add_argument("--check-data",nargs="*")
     # CHG-0795: the recreation gate of check_data (DATA "V2" lots only).
     p.add_argument("--objects",action="store_true")
+    # CHG-0871: the Flyway history step of the lot's rollbacks ("V3" lots only).
+    p.add_argument("--flyway-history",action="store_true")
     args=p.parse_args()
     try:
         if args.check_infra:
             check_infra(args.root, args.dependency_id or None,
                         database=args.database)
         if args.check_data is not None:
-            check_data(args.root,args.check_data,objects=args.objects)
+            check_data(args.root,args.check_data,objects=args.objects,
+                       flyway_history=args.flyway_history)
     except (DependencyBlocked, OSError,ValueError) as exc:
         print("BLOCKED:"+str(exc))
         return 2

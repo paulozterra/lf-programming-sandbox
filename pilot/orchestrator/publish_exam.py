@@ -538,9 +538,10 @@ def standards_commands(folder: Path, task: str, commands: list) -> list:
 # (worker-native.yml: T13 lf-python, EX6 java/mvn, Node/npm/psql) and what
 # pilot/orchestrator/examiner_env.sh reproduces in the examiner's session.
 WORKER_RUNTIME_MODULES = ("yaml", "jsonschema", "openapi_spec_validator", "playwright.sync_api")
-# CHG-0793: DATA lots run psql (data-migration-visible); Flyway itself is
-# exercised by the CI backend job at integration, not by the DATA exam.
-AREA_TOOLS = {"BACKEND": ("java", "mvn"), "FRONTEND": ("node", "npm"), "DATA": ("psql",)}
+# CHG-0793: DATA lots run psql (data-migration-visible). CHG-0871: "V3" DATA
+# lots also start the real service with Flyway (data-flyway-restart-visible:
+# mvn package, java -jar), so the doctor checks java and mvn for DATA too.
+AREA_TOOLS = {"BACKEND": ("java", "mvn"), "FRONTEND": ("node", "npm"), "DATA": ("psql", "java", "mvn")}
 
 
 def environment_doctor(root: Path, request: str, task: str, python: str) -> None:

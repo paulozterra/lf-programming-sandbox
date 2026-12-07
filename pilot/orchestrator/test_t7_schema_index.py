@@ -228,8 +228,9 @@ def test_planning_fixes_the_prior_migrations_only_for_indexed_receipts(tmp_path,
         {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": [], "schema_index": SCHEMA}), "utf-8")
     out = plan_lots._data_visible_lots(tmp_path, lots, P)
     assert out[0] == lots[0]
-    assert out[1] == {**lots[1], "data_visible": "V2", "data_prior_migrations": [V1]}
-    assert out[2] == {**lots[2], "data_visible": "V2", "data_prior_migrations": [V1, V2]}
+    # CHG-0871: new plans are "V3" (the Flyway restart visible on top of "V2").
+    assert out[1] == {**lots[1], "data_visible": "V3", "data_prior_migrations": [V1]}
+    assert out[2] == {**lots[2], "data_visible": "V3", "data_prior_migrations": [V1, V2]}
     assert "data_visible" not in lots[1]                                    # input untouched
 
 
@@ -290,7 +291,8 @@ def test_v2_chain_is_validated(paths, chain):
 
 def test_lot_data_chain_is_strict():
     assert generate_chain.lot_data_chain({"data_visible": "V2", "data_prior_migrations": [V1]}) == [V1]
-    for lot in ({"data_visible": "V3", "data_prior_migrations": [V1]}, {"data_visible": "V2"}):
+    assert generate_chain.lot_data_chain({"data_visible": "V3", "data_prior_migrations": [V1]}) == [V1]
+    for lot in ({"data_visible": "V4", "data_prior_migrations": [V1]}, {"data_visible": "V2"}):
         with pytest.raises(ValueError, match="T3_DATA_CHAIN_INVALID"):
             generate_chain.lot_data_chain(lot)
 

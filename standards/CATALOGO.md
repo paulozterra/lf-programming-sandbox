@@ -1,4 +1,4 @@
-# Catálogo de estándares LF · v0.6.1
+# Catálogo de estándares LF · v0.6.2
 
 > Archivo generado desde `standards/catalog.json` con `standards/tools/render_llm.py`. No editar a mano.
 
@@ -144,7 +144,7 @@ Reglas LF de origen: `PR-SEC-011`
 
 ### STD-DB-08 · BLOCK · exigido en CI
 
-Migración: apply, reapply, rollback y reapply conservando datos; expand/contract para cambios incompatibles
+Migración: apply, reapply, rollback y reapply conservando datos; el rollback U<n> también quita del historial de Flyway (flyway_schema_history, con guard si no existe) solo la fila de su propia versión, para que Flyway la vuelva a aplicar al arrancar; expand/contract para cambios incompatibles
 Waiver: prohibido — Las migraciones deben preservar datos y reversibilidad
 
 Reglas LF de origen: `PRV-SQL-001`, `PRV-SQL-006`

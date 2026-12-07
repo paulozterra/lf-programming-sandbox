@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_STANDARDS_CATALOG_V1",
-  "catalog_version": "0.6.1",
+  "catalog_version": "0.6.2",
   "status": "BORRADOR_EN_REPO_DE_CALIFICACION",
   "source": "Plan Fase 2 (proyecto LF): claude/programacion-fase2-desglose-checkpoints-estandares-2026-10-21.md",
   "canonical_store_target": "transversal (vía Router -> Train, pendiente)",
@@ -531,7 +531,7 @@
     {
       "id": "STD-DB-08",
       "domain": "STD-DB",
-      "rule": "Migración: apply, reapply, rollback y reapply conservando datos; expand/contract para cambios incompatibles",
+      "rule": "Migración: apply, reapply, rollback y reapply conservando datos; el rollback U<n> también quita del historial de Flyway (flyway_schema_history, con guard si no existe) solo la fila de su propia versión, para que Flyway la vuelva a aplicar al arrancar; expand/contract para cambios incompatibles",
       "severity": "BLOCK",
       "status": "APROBADO",
       "lf_rule_refs": [
