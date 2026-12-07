@@ -400,3 +400,4 @@
 | CHG-0838 | TIGHTENING | Compuerta C9 baseline para PRs del bot: el CI despachado corre baseline-check contra main, Policy C exige ese paso en verde y H1 actualiza desde main las ramas anteriores a la compuerta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1154 |
 | CHG-0841 | ADDITIVE | Al cerrar o cancelar un pedido (T9 finalize), la ruta cierra sus pedidos de examen abiertos como no planificados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1157 |
 | CHG-0842 | EDITORIAL | test_b3_event_and_sweep_compete_on_same_lot_single_draft sin red: los comandos gh se rechazan dentro de la prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1158 |
+| CHG-0848 | ADDITIVE | PG-06: la repetición de átomos cuenta las migraciones solo en la vista histórica (sin deriva V2→V3 en req-1095) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1164 |
