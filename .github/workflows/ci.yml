@@ -213,6 +213,21 @@ jobs:
         if: always()
         working-directory: .
         run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label t2-stop -- mvn -B -q -f apps/time-service/pom.xml spring-boot:stop || true
+      # CHG-0871 (STD-DB-08): every rollback U<n> of the DATA component, newest
+      # first, on this job's disposable database: start the real service with
+      # Flyway up to V<n>, apply U<n>, start again; Flyway must apply V<n>
+      # again. U1 and U2 predate the Flyway history step: listed with their
+      # bytes and failure code in data_rollback_debt.json, they only warn.
+      # Anything else fails the job.
+      - name: "CHG-0871: STD-DB-08 rollback cycle with real Flyway restarts"
+        working-directory: .
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGDATABASE: lf_ci
+          PGUSER: pilot
+          PGPASSWORD: pilot
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/data_flyway_restart.py --all --debt pilot/orchestrator/data_rollback_debt.json
       - name: "CHG-0787: no Maven prefixes files in ~/.m2 (local scan, diagnostic)"
         if: always()
         working-directory: .
@@ -1057,7 +1072,7 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
           python3 -m py_compile pilot/orchestrator/baseline_artifact.py analysis/host/request_catalog.py pilot/orchestrator/declared_dependencies.py pilot/orchestrator/reuse_assessment.py pilot/orchestrator/t7_entry.py pilot/worker_v08/reuse_guard.py pilot/orchestrator/rule_coverage.py pilot/orchestrator/schema_index.py
-          python3 -m pytest -q pilot/orchestrator/test_t7_reuse.py pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t72_dependencies.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_registry_area_attribution.py pilot/orchestrator/test_contract_live_pending.py pilot/orchestrator/test_modify_route_general.py pilot/orchestrator/test_characterization_lot.py pilot/orchestrator/test_m1_m2_replan_baseline.py pilot/orchestrator/test_e2_stale_exam.py pilot/orchestrator/test_t7_open_findings.py pilot/orchestrator/test_t7_schema_index.py pilot/orchestrator/test_rule_coverage.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_t7_reuse.py pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t72_dependencies.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_registry_area_attribution.py pilot/orchestrator/test_contract_live_pending.py pilot/orchestrator/test_modify_route_general.py pilot/orchestrator/test_characterization_lot.py pilot/orchestrator/test_m1_m2_replan_baseline.py pilot/orchestrator/test_e2_stale_exam.py pilot/orchestrator/test_t7_open_findings.py pilot/orchestrator/test_t7_schema_index.py pilot/orchestrator/test_data_flyway_restart.py pilot/orchestrator/test_rule_coverage.py -p no:cacheprovider
       - name: T8 LF complete rules, deterministic gates and adverse patches (NO MODEL)
         run: |
           python3 -m py_compile pilot/worker_v08/lf_rule_context.py pilot/worker_v08/lf_rule_gate.py

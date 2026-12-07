@@ -178,9 +178,13 @@ def write_request(data_root: Path, canary: dict) -> None:
         "request_id": canary["request"],
         "bindings": [{"lot_id": canary["lot"], "task_name": canary["task"],
                       "template_path": template.relative_to(data_root).as_posix()}]}), "utf-8")
+    # CHG-0871: the DATA canary gets the commands of a lot planned today
+    # (data_visible "V3": no prior migration for V1, the Flyway history lint
+    # and data-flyway-restart-visible).
+    extra = {"data_chain": [], "data_flyway": True} if canary["area"] == "DATA" else {}
     template.write_text(json.dumps({"task_spec": {
         "write_path_patterns": paths,
-        "acceptance_commands": acceptance(canary["area"], paths, has_contract=True)}}), "utf-8")
+        "acceptance_commands": acceptance(canary["area"], paths, has_contract=True, **extra)}}), "utf-8")
 
 
 def run(name: str, worktree: Path, python: str) -> dict:
@@ -192,6 +196,14 @@ def run(name: str, worktree: Path, python: str) -> dict:
         write_request(data_root, canary)
         reference = Path(tmp) / "ref"          # main unchanged
         reference.mkdir()
+        # CHG-0871: an area may overlay its reference (fixtures/<area>/ref).
+        # DATA's main U1 predates the Flyway history step of STD-DB-08 (known
+        # debt, data_rollback_debt.json) and is not corrected here; the
+        # reference is U1 with that step, and main's U1 is a mutant.
+        fixed = FIXTURES / name.lower() / "ref"
+        if fixed.is_dir():
+            import shutil
+            shutil.copytree(fixed, reference, dirs_exist_ok=True)
         args = SimpleNamespace(
             task=canary["task"], request=canary["request"],
             script=FIXTURES / name.lower() / "exam.py", trace=FIXTURES / name.lower() / "trace.json",
@@ -236,6 +248,8 @@ SCOPE = (
     "pilot/orchestrator/generate_chain.py", "pilot/orchestrator/contract_validate.py",
     # CHG-0793: DATA's visible commands and the paths they resolve.
     "pilot/orchestrator/infra_validate.py", "pilot/orchestrator/dependency_allowlist_v1.json",
+    # CHG-0871: DATA's real Flyway restart visible.
+    "pilot/orchestrator/data_flyway_restart.py",
     "pilot/config/projects/*",
     "pilot/worker_v08/*", "vendor/*",
     ".github/workflows/worker-native.yml", ".github/workflows/ci.yml",

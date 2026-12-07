@@ -108,15 +108,23 @@ def data_chain_paths(paths, chain):
 
 
 def lot_data_chain(lot):
-    """CHG-0795: the prior migrations of a lot planned with data_visible "V2"."""
+    """CHG-0795: the prior migrations of a lot planned with data_visible "V2"
+    (or "V3", CHG-0871, which adds the real Flyway restart)."""
     chain=lot.get("data_prior_migrations")
-    if lot.get("data_visible")!="V2" or not isinstance(chain,list):
+    if lot.get("data_visible") not in ("V2","V3") or not isinstance(chain,list):
         raise ValueError("T3_DATA_CHAIN_INVALID")
     return chain
 
 
+def lot_data_flyway(lot):
+    """CHG-0871: lots planned with data_visible "V3" also get the Flyway
+    history lint and data-flyway-restart-visible; "V2" lots regenerate their
+    three commands byte for byte."""
+    return lot.get("data_visible")=="V3"
+
+
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
-               data_chain=None):
+               data_chain=None, data_flyway=False):
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -214,10 +222,21 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         rollback=[*prefix,*files,"-f",undo,"-f",migration]
         if len(rollback)>64:
             raise ValueError("T3_DATA_CHAIN_TOO_LONG")
+        if not data_flyway:
+            return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
+                                                      "--objects","--check-data",*paths]),
+                    item("data-migration-visible",[*prefix,*files],180),
+                    item("data-rollback-visible",rollback,180)]
+        # CHG-0871 ("V3" lots, STD-DB-08): the lint also requires the lot's
+        # U<n> to remove its own version from Flyway's history, and a fourth
+        # visible starts the real service with Flyway, applies U<n> and starts
+        # it again: Flyway must apply V<n> again.
         return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
-                                                  "--objects","--check-data",*paths]),
+                                                  "--objects","--flyway-history","--check-data",*paths]),
                 item("data-migration-visible",[*prefix,*files],180),
-                item("data-rollback-visible",rollback,180)]
+                item("data-rollback-visible",rollback,180),
+                item("data-flyway-restart-visible",["python3","pilot/orchestrator/data_flyway_restart.py",
+                                                     "--undo",undo],900)]
     if area=="DATA":
         return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
                                                   "--check-data",*paths]),
@@ -697,7 +716,8 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                              # CHG-0795: only lots planned with the
                                              # schema index; older lots regenerate
                                              # their two original commands byte for byte.
-                                             **({"data_chain":lot_data_chain(lot)}
+                                             **({"data_chain":lot_data_chain(lot),
+                                                 "data_flyway":lot_data_flyway(lot)}
                                                 if lot["area"]=="DATA" and "data_visible" in lot
                                                 else {}))),
         }}

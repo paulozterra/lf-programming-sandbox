@@ -97,14 +97,17 @@ El lote escribe una migración Flyway `V<n>__<módulo>.sql` en `migrations_root`
   - Cada visible es autosuficiente: no depende del orden ni del estado que deja el anterior.
   - El examen aplica las mismas migraciones previas antes de la del lote y prueba que `U<n>` revierte solo lo del lote y que `V<n>` se reaplica.
   - Si el lote es un `EXTEND` de un módulo con esquema (`evidence.kind: schema_module` en `reuse_assessment.json`), las migraciones integradas del módulo son de solo lectura: el examen comprueba que el lote las extiende y no las recrea.
-- `exam.py` usa solo `psql`, sin mvn: Flyway real lo cubre el job `backend` del CI al integrar. Cada caso empieza con la base vacía. Si el lote depende de migraciones ya integradas, el examen las aplica primero, en orden de versión, y después la del lote.
+- Lotes planificados desde CHG-0871 (`data_visible: "V3"`): los tres visibles de "V2" más dos controles de Flyway real (STD-DB-08).
+  - `data-classpath-migrations` agrega `--flyway-history`: el `U<n>` del lote (solo el del lote) debe terminar quitando del historial de Flyway la fila de su propia versión, con guard `to_regclass('flyway_schema_history')` (`T3_DATA_ROLLBACK_FLYWAY_HISTORY_MISSING`/`_INVALID`).
+  - `data-flyway-restart-visible` (`data_flyway_restart.py --undo U<n>`) arranca el servicio real con Flyway hasta `V<n>`, aplica `U<n>` con psql y vuelve a arrancar: Flyway tiene que reaplicar `V<n>` y dejar el mismo esquema. El doctor exige `java` y `mvn` también en DATA.
+- `exam.py` usa solo `psql`, sin mvn: el arranque real con Flyway lo cubre `data-flyway-restart-visible` (lotes "V3") y, para todos los `U` integrados, el paso CHG-0871 del job `backend` del CI (`U1` y `U2` figuran como deuda conocida en `data_rollback_debt.json`). Para comprobar el paso de historial con psql, el examen crea una tabla `flyway_schema_history` mínima (`version`, `success`) con la fila de la versión del lote y otra ajena, aplica `U<n>` y comprueba que solo quedó la ajena. Cada caso empieza con la base vacía. Si el lote depende de migraciones ya integradas, el examen las aplica primero, en orden de versión, y después la del lote.
 - Qué se prueba, siempre trazado a una regla del lote o al contrato del archivo:
   - la migración aplica y crea las tablas, columnas, índices y constraints que pide la regla (`information_schema`, `pg_indexes`);
   - cada constraint rechaza lo que la regla prohíbe. Un insert válido debe pasar antes, para que el rechazo sea por la constraint y no por otra causa;
   - una consulta que la regla necesita responde;
   - el rollback `U` del lote quita sus objetos y la `V` se puede volver a aplicar.
 - **Nunca** exigir datos semilla que ninguna regla del lote pide o que no se pueden producir desde una migración (examen DATA v1 de req-391; `EXAM_TRACE_RULE_NOT_IN_LOT`, CHG-0404). Datos de prueba ficticios (`@example.test`); los hashes se construyen en SQL (`'$2b$10$' || repeat('a', 53)`), nunca un hash ni una credencial literal.
-- Mutantes típicos: quitar una constraint, quitar el índice, un rollback parcial (sin un `DROP`), una columna con otro tipo o nulabilidad.
+- Mutantes típicos: quitar una constraint, quitar el índice, un rollback parcial (sin un `DROP`), un rollback sin el paso de historial de Flyway, una columna con otro tipo o nulabilidad.
 - Referencia viva: el canario DATA (`fixtures/exam_canary/data/`, `req-990003`).
 - Credenciales ficticias del sandbox (p. ej. el usuario demo): leerlas de las variables `SBX_FIXTURE_*` (`os.environ`), declaradas en `pilot/config/fixture_credentials.json`. **Nunca** escribirlas literales en el examen ni en el argv: el Worker rechaza secretos probables. El Worker y `publish_exam.py` exponen esas variables. Si hace falta una credencial ficticia que no está declarada, bloquear con `EXAM_FIXTURE_CREDENTIAL_UNDECLARED` (decide el owner).
 
