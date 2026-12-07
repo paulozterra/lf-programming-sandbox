@@ -411,4 +411,4 @@
 | CHG-0869 | ADDITIVE | Policy C omite el ci del push a main en vez de fallar con TRIGGER_NOT_TRUSTED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1187 |
 | CHG-0871 | ADDITIVE | STD-DB-08: el rollback U<n> quita su versión del historial de Flyway; lint, visible con arranque real, ciclo en CI y canario | catalog 0.6.1 → 0.6.2, skill 0.2.0 → 0.2.1 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1189 |
 | CHG-0873 | ADDITIVE | Un hallazgo DATA sobre un rollback integrado reabre su regla como lote DATA EXTEND de ese U |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1193 |
-| CHG-0874 | ADDITIVE | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0874 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
