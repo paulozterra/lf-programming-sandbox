@@ -94,6 +94,11 @@ class PreviouslyGreenBotAPI:
             return content({})
         if method == "GET" and path == "/pulls/205":
             return deepcopy(self.item)
+        if method == "GET" and path.startswith("/actions/jobs/"):
+            job_id = int(path.rsplit("/", 1)[1])
+            return {"id": job_id, "head_sha": SHA, "steps": [
+                {"name": "Circuito C9: baseline D11 (PR y CI despachado de una rama de PR)",
+                 "status": "completed", "conclusion": "success"}]}
         if method == "GET" and path.startswith("/actions/workflows/sandbox-train.yml/runs"):
             return {"workflow_runs": [{"id": 1001, "created_at": "2026-11-20T20:01:00Z",
                                       "display_title": "sandbox-train PR #205",

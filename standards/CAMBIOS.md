@@ -396,4 +396,5 @@
 | CHG-0828 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1142 |
 | CHG-0833 | EDITORIAL | CP3.5: integración verificada nativa req1095frontend4 (run 47700198233) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1148 |
 | CHG-0837 | RELAXING | STD-GEN-01: el texto JSX visible en sus propias líneas (formato Prettier) no se revisa como identificador |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1153 |
+| CHG-0838 | TIGHTENING | Compuerta C9 baseline para PRs del bot: el CI despachado corre baseline-check contra main, Policy C exige ese paso en verde y H1 actualiza desde main las ramas anteriores a la compuerta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1154 |
 | CHG-0842 | EDITORIAL | test_b3_event_and_sweep_compete_on_same_lot_single_draft sin red: los comandos gh se rechazan dentro de la prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1158 |
