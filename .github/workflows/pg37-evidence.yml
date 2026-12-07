@@ -1,5 +1,5 @@
 name: CP3.7 pinned PG06-PG14 evidence and H_REPORT
-run-name: CP3.7 ${{ inputs.request_slug || github.event.workflow_run.head_branch || github.run_id }}
+run-name: CP3.7 ${{ inputs.sweep && format('sweep {0}', github.sha) || inputs.request_slug || github.event.workflow_run.head_branch || github.run_id }}
 on:
   workflow_run:
     workflows: [sandbox-train]
@@ -9,13 +9,18 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: "Existing trusted sandbox-train run"
-        required: true
+        description: "Existing trusted sandbox-train run (not with sweep)"
+        required: false
         type: string
       request_slug:
         description: Request scope proven by the source Train merge
         required: false
         type: string
+      sweep:
+        description: "CHG-0851: content refresh of stale H_REPORT drafts (woken by the CP3.6 sweep)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -131,8 +136,11 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Original PG producers and per-request draft H_REPORT
+        env:
+          CP37_SWEEP: ${{ github.event_name == 'workflow_dispatch' && inputs.sweep && 'true' || 'false' }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$CP37_SWEEP" = "true" ]; then
+            test "$GITHUB_EVENT_NAME" = schedule || test -z "$SOURCE_RUN_ID"
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg37_publish.py --sweep
           else
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg37_publish.py --source-run-id "$SOURCE_RUN_ID"

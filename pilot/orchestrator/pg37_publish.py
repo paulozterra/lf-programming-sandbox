@@ -9,6 +9,96 @@ from pg37_evidence import generate,render,canonical,digest,validate_record
 from pilot.config.project_config import storage_path
 
 ROOT=Path(__file__).resolve().parents[2]
+BOT_LOGINS=("app/github-actions","github-actions[bot]","github-actions")
+READY_LABEL="ready-to-merge"
+CONTENT_CURRENT="CP37_CONTENT_CURRENT"
+
+
+def evidence_drafts(request,head):
+ """CHG-0851: open H_REPORT drafts of this request. Returns (stale, kept):
+ stale are bot drafts anchored to an older main, which are refreshed by
+ content; kept are every other draft (same main or not bot-authored), which
+ are never touched, as before."""
+ prefix=f"lf/evidence/{request}-"
+ rows=json.loads(chain_lots.run("gh","pr","list","--repo",chain_lots.REPO,"--state","open",
+                                "--limit","100","--json","number,headRefName,author,labels"))
+ if not isinstance(rows,list):raise ValueError("CP37_PENDING_DRAFT_LIST_INVALID")
+ stale,kept=[],[]
+ for item in rows:
+  if not isinstance(item,dict):raise ValueError("CP37_PENDING_DRAFT_LIST_INVALID")
+  ref=str(item.get("headRefName",""))
+  if not ref.startswith(prefix):continue
+  login=str((item.get("author") or {}).get("login",""))
+  if (type(item.get("number")) is int and ref!=prefix+head[:12]
+      and login in BOT_LOGINS):
+   names={str(x.get("name","")) for x in item.get("labels") or [] if isinstance(x,dict)}
+   stale.append({"number":item["number"],"branch":ref,"labeled":READY_LABEL in names})
+  else:
+   kept.append(ref)
+ return stale,kept
+
+
+def report_files(root,request,new,summary):
+ """The bytes a new H_REPORT draft would add: new evidence and H_REPORT.md."""
+ rel=(storage_path("requests_root",root=root)/request).relative_to(root).as_posix()
+ files={f"{rel}/evidence/{row['lot_id']}-{row['merge_sha'][:12]}.json":canonical(row)+b"\n"
+        for row in new}
+ files[f"{rel}/H_REPORT.md"]=summary.encode("utf-8")
+ return files
+
+
+def draft_files(root,branch,request):
+ """The request files an existing draft adds or changes against its own
+ base (its CHG and CAMBIOS.md are not report content)."""
+ rel=(storage_path("requests_root",root=root)/request).relative_to(root).as_posix()
+ remote=f"refs/remotes/origin/{branch}"
+ chain_lots.run("git","fetch","--no-tags","origin",f"+refs/heads/{branch}:{remote}",cwd=root)
+ base=chain_lots.run("git","merge-base","HEAD",remote,cwd=root)
+ names=chain_lots.run("git","diff","--name-only","--no-renames",base,remote,"--",rel,cwd=root).splitlines()
+ files={}
+ for name in names:
+  shown=subprocess.run(["git","show",f"{remote}:{name}"],cwd=root,stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL,timeout=120)
+  if shown.returncode!=0:raise ValueError("CP37_DRAFT_CONTENT_UNREADABLE")
+  files[name]=shown.stdout
+ return files
+
+
+def keep_current(number,head):
+ """Same content on the current main: keep the draft (the Train updates it
+ from main when it merges) and say so once per main."""
+ marker=f"<!-- {CONTENT_CURRENT} main={head} -->"
+ bodies=chain_lots.run("gh","api",f"repos/{chain_lots.REPO}/issues/{number}/comments?per_page=100",
+                       "--jq",".[].body")
+ if marker in bodies:return
+ chain_lots.run("gh","pr","comment",str(number),"--repo",chain_lots.REPO,"--body",
+  f"{marker}\n{CONTENT_CURRENT}: regenerado sobre main `{head[:12]}`, el H_REPORT y las evidencias "
+  "son idénticos byte a byte a los de este borrador; se conserva. El Train lo actualiza con main al integrarlo.")
+
+
+def replace_drafts(request,old,info,head):
+ """Different content on the current main: the new draft supersedes the old
+ ones. A ready-to-merge label is not carried over: the new draft must be
+ reviewed again."""
+ url=str(info.get("draft_pr",""))
+ labeled=[d["number"] for d in old if d["labeled"]]
+ for draft in old:
+  require_open(request,chain_lots.lifecycle_api,root=ROOT)
+  text=(f"Superado por {url}: sobre main `{head[:12]}` el H_REPORT o las evidencias cambiaron "
+        "(regeneración por contenido, CHG-0851).")
+  if draft["labeled"]:
+   text+=(" Este borrador tenía `ready-to-merge`: el nuevo nace sin etiqueta y hay que "
+          "revisarlo y etiquetarlo de nuevo.")
+  chain_lots.run("gh","pr","close",str(draft["number"]),"--repo",chain_lots.REPO,
+                 "--delete-branch","--comment",text)
+ if url:
+  note=("Reemplaza a "+", ".join(f"#{d['number']}" for d in old)+
+        f" (contenido distinto sobre main `{head[:12]}`).")
+  if labeled:
+   note+=(" "+", ".join(f"#{n}" for n in labeled)+" tenía `ready-to-merge`: este borrador nace "
+          "sin etiqueta; requiere revisión del owner antes de etiquetarlo.")
+  chain_lots.run("gh","pr","comment",url,"--repo",chain_lots.REPO,"--body",note)
+ return [d["number"] for d in old]
 def report_progress(root,request,lots,completed):
  """Reuse exact existing per-lot evidence. A foreign/malformed report is not
  permission to overwrite historical bytes, even on an open issue.
@@ -36,7 +126,7 @@ def report_progress(root,request,lots,completed):
  return folder,known,missing,existing is not None and not missing
 
 
-def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=None):
+def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=None,stale=None):
  head=chain_lots.check_main()
  if chain_lots.event_kind(source_run_id,head)!="TRAIN":
   return [{"status":"NOT_SUCCESSFUL_TRAIN"}]
@@ -103,9 +193,19 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
      new.append(evidence)
     if not records:continue
     branch=f"lf/evidence/{request}-{head[:12]}"
-    if chain_lots.pending_draft(f"lf/evidence/{request}-") or chain_lots.run("git","ls-remote","--heads","origin",branch):
+    old=(stale or {}).get(request)
+    if ((not old and chain_lots.pending_draft(f"lf/evidence/{request}-"))
+        or chain_lots.run("git","ls-remote","--heads","origin",branch)):
      results.append({"request":request,"status":"REPORT_DRAFT_ALREADY_PRESENT"});continue
     summary=render(request,records)
+    if old:
+     # CHG-0851: regenerate by content, not by base.
+     wanted=report_files(root,request,new,summary)
+     same=[d for d in old if draft_files(root,d["branch"],request)==wanted]
+     if same:
+      keep_current(same[0]["number"],head)
+      results.append({"request":request,"status":"REPORT_DRAFT_CONTENT_CURRENT",
+                      "draft_pr":same[0]["number"]});continue
     def prepare(work):
      require_open(request,chain_lots.lifecycle_api,root=root)
      paths=[]
@@ -134,7 +234,10 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
       results.append({"request":request,"status":inactive_reason(current)});continue
     except RequestStateError:
      results.append({"request":request,"status":"REQUEST_STATE_UNRESOLVED"});continue
-    results.append(chain_lots.worktree(head,branch,prepare))
+    outcome=chain_lots.worktree(head,branch,prepare)
+    if old and outcome.get("status")=="EVIDENCE_DRAFT_CREATED":
+     outcome["superseded"]=replace_drafts(request,old,outcome,head)
+    results.append(outcome)
   except (chain_lots.ChainBlocked,ValueError,OSError,KeyError,RuntimeError) as exc:
    raw=str(exc)
    code=raw if raw.startswith(("CP36_","CP37_")) and len(raw)<240 else "CP37_LOCAL_FAILURE"
@@ -147,20 +250,29 @@ def sweep(*,root=ROOT):
  head=chain_lots.check_main()
  ready=[]
  blocked=[]
+ stale={}
  for request,lots,state,bindings in chain_lots.plans():
   try:
    if request_state(request,chain_lots.lifecycle_api,root=root)!=OPEN:continue
    prefix=f"lf/evidence/{request}-"
+   old=[]
    if chain_lots.pending_draft(prefix):
-    # Only supersede bot-authored drafts anchored to an older main; retain
+    # CHG-0851: a bot draft anchored to an older main is regenerated on the
+    # current main and replaced only if its bytes change (reconcile). Retain
     # same-base or human-authored review branches without modification.
-    chain_lots.close_stale_drafts(prefix,head[:12],request)
-    if chain_lots.pending_draft(prefix):continue
+    old,kept=evidence_drafts(request,head)
+    if kept or not old:continue
    history=chain_lots.first_parent_merges(request,root=root)
    completed=chain_lots.completed_lots(lots,bindings,history)
+   current=bool(completed) and report_progress(root,request,lots,completed)[3]
+   if old and (not completed or current):
+    # Nothing to regenerate: retire the stale drafts by base, as before.
+    chain_lots.close_stale_drafts(prefix,head[:12],request)
+    continue
    if not completed:continue
-   _,_,_,current=report_progress(root,request,lots,completed)
-   if not current:ready.append(request)
+   if not current:
+    ready.append(request)
+    if old:stale[request]=old
   except (RequestStateError,chain_lots.ChainBlocked,OSError,ValueError,KeyError) as exc:
    blocked.append({"request":request,"status":"BLOCKED",
                    "code":"R1_CP37_STATE_UNRESOLVED"})
@@ -186,15 +298,62 @@ def sweep(*,root=ROOT):
       or (row.get("repository") or {}).get("full_name")!=chain_lots.REPO):continue
   try:
    if chain_lots.event_kind(row["id"],head)=="TRAIN":
-    return blocked+reconcile(row["id"],root=root)
+    return blocked+reconcile(row["id"],root=root,**({"stale":stale} if stale else {}))
   except (chain_lots.ChainBlocked,ValueError,KeyError):
    continue
  raise ValueError("R1_CP37_SOURCE_UNAVAILABLE")
 
 
+def wake(*,root=ROOT):
+ """CHG-0851: the CP3.6 sweep wakes the CP3.7 sweep (content refresh) when an
+ open request has a bot H_REPORT draft on an older main. One dispatch per
+ main: the dispatched run is named after the main commit, so a later CP3.6
+ sweep on the same main sees it and does not dispatch again. The schedule
+ stays as a fallback."""
+ head=chain_lots.check_main()
+ rows=json.loads(chain_lots.run("gh","pr","list","--repo",chain_lots.REPO,"--state","open",
+                                "--limit","100","--json","number,headRefName,author"))
+ if not isinstance(rows,list):raise ValueError("CP37_PENDING_DRAFT_LIST_INVALID")
+ requests=set()
+ for item in rows:
+  if not isinstance(item,dict):continue
+  ref=str(item.get("headRefName",""))
+  login=str((item.get("author") or {}).get("login",""))
+  parts=ref[len("lf/evidence/"):].rsplit("-",1) if ref.startswith("lf/evidence/") else []
+  if len(parts)==2 and parts[1]!=head[:12] and login in BOT_LOGINS:
+   requests.add(parts[0])
+ stale=[]
+ for request in sorted(requests):
+  try:
+   if request_state(request,chain_lots.lifecycle_api,root=root)==OPEN:stale.append(request)
+  except RequestStateError:
+   continue
+ if not stale:return {"status":"CP37_WAKE_NOTHING_STALE"}
+ title=f"CP3.7 sweep {head}"
+ runs=json.loads(chain_lots.run("gh","api",
+  f"repos/{chain_lots.REPO}/actions/workflows/pg37-evidence.yml/runs?event=workflow_dispatch&per_page=50"))
+ if not isinstance(runs,dict) or not isinstance(runs.get("workflow_runs"),list):
+  raise ValueError("CP37_WAKE_RUNS_INVALID")
+ if any(isinstance(r,dict) and r.get("display_title")==title for r in runs["workflow_runs"]):
+  return {"status":"CP37_WAKE_ALREADY_DISPATCHED","requests":stale}
+ chain_lots.run("gh","workflow","run","pg37-evidence.yml","--repo",chain_lots.REPO,"--ref","main",
+                "-f","sweep=true")
+ return {"status":"CP37_WAKE_DISPATCHED","requests":stale}
+
+
 def main():
  p=argparse.ArgumentParser();p.add_argument("--source-run-id",type=int);p.add_argument("--sweep",action="store_true")
+ p.add_argument("--wake",action="store_true")
  args=p.parse_args()
+ if args.wake:
+  if (args.sweep or args.source_run_id is not None
+      or os.environ.get("GITHUB_REPOSITORY")!=chain_lots.REPO or not os.environ.get("GH_TOKEN")):
+   raise SystemExit("CP37_TRUSTED_CONTEXT_REQUIRED")
+  try:
+   print(json.dumps(wake(),sort_keys=True))
+  except (chain_lots.ChainBlocked,ValueError,KeyError,OSError) as exc:
+   raise SystemExit("CP37_WAKE_BLOCKED:"+str(exc)) from exc
+  return
  if (args.sweep==(args.source_run_id is not None)
      or (args.source_run_id is not None and args.source_run_id<=0)
      or os.environ.get("GITHUB_REPOSITORY")!=chain_lots.REPO

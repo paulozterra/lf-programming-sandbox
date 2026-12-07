@@ -243,6 +243,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run auto-integrate.yml --repo "$GITHUB_REPOSITORY" --ref main
+      # CHG-0851: an H_REPORT draft anchored to an older main is refreshed by
+      # content without waiting for the sparse CP3.7 schedule (kept as fallback).
+      # One CP3.7 sweep dispatch per main; never fails the CP3.6 sweep.
+      - name: Wake CP3.7 content refresh for stale H_REPORT drafts
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.sweep == true && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg37_publish.py --wake || echo "CP37_WAKE_SKIPPED"
       - name: Wake stalled-request watchdog even on failure
         if: failure() || cancelled()  # CHG-0252: success needs no watchdog
         env:
