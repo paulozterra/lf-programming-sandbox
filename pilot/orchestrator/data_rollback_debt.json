@@ -14,7 +14,7 @@
       "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e",
       "code": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
       "source": "same gap as U2 (audit #1182 notes it)",
-      "plan": "pendiente de decision del owner; no se corrige en CHG-0871"
+      "plan": "se corrige en V3 por la ruta (modifica SBX-B2B-LOGIN), cuando lo autorice el owner"
     }
   ]
 }
