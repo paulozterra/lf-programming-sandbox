@@ -322,7 +322,21 @@ def test_b3_event_and_sweep_compete_on_same_lot_single_draft(tmp_path):
         created["count"] += 1
         return {"status": "DRAFT_PREPARED"}
 
-    with patch.object(chain_lots, "ROOT", tmp_path), \
+    # CHG-0842: no network in tests. After the first draft, the second arrival
+    # reaches the T40 rehearsal check, which reads GitHub through
+    # github_api_raw. With an authenticated gh that was a real read (2-6 s,
+    # past the 5 s join below); now every gh command is refused offline.
+    blocked = []
+    real_run = chain_lots.run
+
+    def offline_run(*args, **kwargs):
+        if args and args[0] == "gh":
+            blocked.append(args[:3])
+            raise ValueError("NETWORK_DISABLED_IN_TEST")
+        return real_run(*args, **kwargs)
+
+    with patch.object(chain_lots, "run", offline_run), \
+         patch.object(chain_lots, "ROOT", tmp_path), \
          patch.object(chain_lots, "request_state", return_value="OPEN"), \
          patch.object(chain_lots, "complete_registered_exam_requests", return_value=[]), \
          patch.object(chain_lots, "request_all_lot_exams", return_value=[]), \
@@ -351,6 +365,8 @@ def test_b3_event_and_sweep_compete_on_same_lot_single_draft(tmp_path):
             assert not job.is_alive()
     assert created["count"] == 1
     assert sorted(outcomes) == ["ALREADY_PREPARED", "DRAFT_PREPARED"]
+    # Only read-only gh api calls were attempted, and none left the machine.
+    assert all(call[:2] == ("gh", "api") for call in blocked)
 
 
 def test_b3_whole_cp36_run_event_vs_sweep_reconciles_same_transition(monkeypatch):

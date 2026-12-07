@@ -12,7 +12,11 @@ Trust rules (owner decision 04/12/2026, design B, answer 2):
 - only the CP3.6 sweep calls it, with the workflow token;
 - only open bot PRs on base main, in a family whose content does not depend on
   the base SHA; generated T7 branches are regenerated instead (existing path);
-- only after T20's one retry of this exact HEAD failed;
+- only after T20's one retry of this exact HEAD failed, or (CHG-0838) when the
+  HEAD's CI passed but its standards job never executed the C9 baseline step
+  because the branch carries a ci.yml from before that gate: Policy C blocks
+  it with C9_BASELINE_NOT_RUN and, its CI being green, nothing else would
+  ever move it;
 - only when main has commits the HEAD lacks;
 - only when every commit the branch adds is a bot commit;
 - once per (PR, main SHA) and at most MAX_UPDATES per PR (comment ledger,
@@ -32,7 +36,7 @@ from __future__ import annotations
 import os
 import re
 
-from pilot.auto_integrate import accepted_branch_kind
+from pilot.auto_integrate import C9_BASELINE_STEP, STANDARDS_CHECK, accepted_branch_kind
 from pilot.generated_ci_selection import last_executed_ci_run
 from pilot.orchestrator.bot_ci_retry import SHA, MAX, _comment_rows, _listed, _marker, is_bot
 
@@ -180,6 +184,27 @@ def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None):
     return outcomes
 
 
+def c9_baseline_not_run(api, run_id: int, sha: str) -> bool:
+    """CHG-0838: True only when this CI run's standards job passed on this HEAD
+    without executing the C9 baseline step (skipped or absent: a branch whose
+    ci.yml predates the gate). Any doubt returns False and nothing happens."""
+    response = api(f"actions/runs/{run_id}/jobs?per_page=100")
+    jobs = response.get("jobs") if isinstance(response, dict) else None
+    if (not isinstance(jobs, list) or type(response.get("total_count")) is not int
+            or response["total_count"] != len(jobs)):
+        return False
+    found = [job for job in jobs if isinstance(job, dict) and job.get("name") == STANDARDS_CHECK]
+    if len(found) != 1:
+        return False
+    job = found[0]
+    if (job.get("head_sha") != sha or job.get("status") != "completed"
+            or job.get("conclusion") != "success"):
+        return False
+    steps = [step for step in job.get("steps") or [] if isinstance(step, dict)
+             and str(step.get("name", "")).startswith(C9_BASELINE_STEP)]
+    return not steps or (len(steps) == 1 and steps[0].get("conclusion") == "skipped")
+
+
 def _bot_commits_only(compare: dict) -> bool:
     commits = compare.get("commits")
     if not isinstance(commits, list) or not commits or len(commits) >= 250:
@@ -250,13 +275,18 @@ def update_red_bot_prs(head_main, run, api, repo, api_list, *, allow_pr=None,
                         and (r.get("path") or "").split("@")[0] == ".github/workflows/ci.yml"]
             latest = last_executed_ci_run(eligible)
             if (latest is None or latest.get("status") != "completed"
-                    or latest.get("conclusion") not in ("failure", "timed_out")
                     or type(latest.get("id")) is not int):
                 continue
+            red = latest.get("conclusion") in ("failure", "timed_out")
+            gate = (not red and latest.get("conclusion") == "success"
+                    and c9_baseline_not_run(api, latest["id"], sha))
+            if not red and not gate:
+                continue
             rows = _comment_rows(run, repo, number, api_list)
-            # T20 must be spent: its retry of this exact HEAD ran and failed.
+            # Red: T20 must be spent (its retry of this exact HEAD ran and failed).
+            # Green without the C9 baseline step: T20 never acts on green CI.
             original = _marker(rows, number, sha)
-            if original is None or latest["id"] <= original:
+            if red and (original is None or latest["id"] <= original):
                 continue
             done = ledger(rows, number)
             if len(done) >= MAX_UPDATES:
@@ -280,12 +310,16 @@ def update_red_bot_prs(head_main, run, api, repo, api_list, *, allow_pr=None,
             if allow_pr is not None and not allow_pr(number, branch):
                 continue
             marker = f"<!-- LF_T20_MAIN_UPDATE:{number}:{sha}:{head_main}:{latest['id']} -->"
+            cause = (" falló (corrida #" + str(latest["id"]) + ") y main avanzó." if red else
+                     " pasó el CI (corrida #" + str(latest["id"]) + ") sin ejecutar el paso "
+                     "C9 baseline (C9_BASELINE_NOT_RUN: la rama trae un ci.yml anterior a "
+                     "esa compuerta).")
             run("gh", "pr", "comment", str(number), "--repo", repo, "--body",
-                marker + "\nT20_MAIN_UPDATE: el reintento T20 del HEAD " + sha +
-                " falló (corrida #" + str(latest["id"]) + ") y main avanzó. Se integra main "
-                + head_main + " en la rama con el actualizador del Train y se vuelve a "
-                "verificar el HEAD nuevo. Actualización " + str(len(done) + 1) +
-                " de " + str(MAX_UPDATES) + ". Sin etiquetas.")
+                marker + "\nT20_MAIN_UPDATE: " + ("el reintento T20 del HEAD " if red
+                                                  else "el HEAD ") + sha + cause +
+                " Se integra main " + head_main + " en la rama con el actualizador del "
+                "Train y se vuelve a verificar el HEAD nuevo. Actualización " +
+                str(len(done) + 1) + " de " + str(MAX_UPDATES) + ". Sin etiquetas.")
             try:
                 new_head = updater(branch, sha, head_main, repo)
             except BranchConflict as exc:
@@ -310,9 +344,12 @@ def update_red_bot_prs(head_main, run, api, repo, api_list, *, allow_pr=None,
             if rehearsal:
                 run("gh", "workflow", "run", "exam-rehearsal.yml", "--repo", repo,
                     "--ref", branch, "-f", "task=")
-            outcomes.append({"pr": number, "head_sha": sha, "new_head": new_head,
-                             "main": head_main, "status": "MAIN_UPDATE_DISPATCHED",
-                             "rehearsal": rehearsal})
+            outcome = {"pr": number, "head_sha": sha, "new_head": new_head,
+                       "main": head_main, "status": "MAIN_UPDATE_DISPATCHED",
+                       "rehearsal": rehearsal}
+            if gate:
+                outcome["reason"] = "C9_BASELINE_NOT_RUN"
+            outcomes.append(outcome)
         except (ValueError, KeyError, TypeError):
             outcomes.append({"pr": number, "status": "BLOCKED",
                              "reason": "MAIN_UPDATE_LOCAL_ERROR"})

@@ -523,7 +523,9 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-0798 (owner-approved 2026-12-04): the closed-PR listing uses the shared
     # CLOSED_PULLS_MAX_PAGES bound and blocks with its real code; a full last page
     # still blocks (test_auto_integrate: test_closed_pulls_full_bound_still_blocks).
-    "pilot/auto_integrate.py": "7e0c90d11cd54e18a891ab71c5fd04d03940284a16af1eac0842b0fa10cd1992",
+    # CHG-0838 (owner-requested 2026-12-06): the accepted standards job must have
+    # run and passed the C9 baseline step (test_auto_integrate: C9BaselineGate).
+    "pilot/auto_integrate.py": "2b44f7334a60c43a82a82ee1895cc3ee0b6a5e5d87389a341d1c1a70d532f595",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":
