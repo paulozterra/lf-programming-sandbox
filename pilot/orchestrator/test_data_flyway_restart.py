@@ -229,6 +229,25 @@ def test_repository_debt_lists_existing_rollbacks_only():
         assert (ROOT / path).is_file()
 
 
+def test_undo_mode_exits_zero_on_a_passing_cycle(monkeypatch, capsys):
+    """Canary run: the cycle's "status": "PASS" overrode the verdict and a
+    passing visible exited 1 (EXAM_REFERENCE_FAILS_VISIBLE)."""
+    monkeypatch.setattr(dfr, "package", lambda pom: Path("app.jar"))
+    monkeypatch.setattr(dfr, "component", lambda: {"build_file": "pom.xml", "migrations_root": MIGRATIONS})
+    monkeypatch.setattr(dfr, "cycle", lambda jar, undo: {"undo": undo.name, "version": 1, "status": "PASS"})
+    assert dfr.main(["--undo", U1]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"status": "DATA_FLYWAY_RESTART_PASS", "undo": "U1__sbx_b2b_login.sql", "version": 1}
+
+    def fails(jar, undo):
+        raise dfr.Failed("DATA_FLYWAY_U_HISTORY_NOT_REVERTED", "x")
+    monkeypatch.setattr(dfr, "cycle", fails)
+    assert dfr.main(["--undo", U1]) == 1
+    assert json.loads(capsys.readouterr().out)["code"] == "DATA_FLYWAY_U_HISTORY_NOT_REVERTED"
+    assert dfr.main(["--undo", V1]) == 1                      # never a migration or another folder
+    assert json.loads(capsys.readouterr().out)["code"] == "DATA_FLYWAY_UNDO_INVALID"
+
+
 def test_arguments(capsys):
     assert dfr.main(["--all"]) == 1
     assert json.loads(capsys.readouterr().out)["code"] == "DATA_FLYWAY_ARGUMENTS_INVALID"

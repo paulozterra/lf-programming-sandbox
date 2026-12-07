@@ -289,7 +289,8 @@ def main(argv=None) -> int:
             undo = (ROOT / args.undo)
             if not undo.resolve().is_relative_to(rollback_dir().resolve()):
                 raise Failed("DATA_FLYWAY_UNDO_INVALID", args.undo)
-            result = {"status": "DATA_FLYWAY_RESTART_PASS", **cycle(jar, undo)}
+            # The cycle's own "status" must not override the verdict.
+            result = {**cycle(jar, undo), "status": "DATA_FLYWAY_RESTART_PASS"}
     except Failed as exc:
         print(json.dumps({"status": "DATA_FLYWAY_RESTART_FAIL", "code": exc.code}, sort_keys=True))
         if exc.detail:
