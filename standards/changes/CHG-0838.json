@@ -1,13 +1,13 @@
 {
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0838",
-  "title": "Compuerta C9 baseline para PRs del bot: el CI despachado corre baseline-check contra main y Policy C exige ese paso en verde",
+  "title": "Compuerta C9 baseline para PRs del bot: el CI despachado corre baseline-check contra main, Policy C exige ese paso en verde y H1 actualiza desde main las ramas anteriores a la compuerta",
   "change_class": "TIGHTENING",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner del 06/12/2026 (punto 1): un CHG aparte que cierre el hueco por el que #1148 integró 3 hallazgos STD-GEN-01 sin pasar la baseline de C9."
   },
-  "reason": "El paso 'Circuito C9: baseline D11' de ci.yml solo corría con pull_request. Los PRs del bot se verifican con un CI despachado (workflow_dispatch sobre su rama), donde ese paso se omitía; Policy C aceptó el job de estándares de ese CI y #1148 entró con 3 hallazgos nuevos (su CI pull_request, que sí falló, terminó después). Ahora el paso corre también en el CI despachado sobre una rama de PR, con base origin/main (github.base_ref || 'main'); nunca en el CI de main exacto, que no tiene base de PR. Policy C, después de validar los checks, lee el job de estándares que aceptó (/actions/jobs/{id}: mismo id y mismo HEAD) y exige que el paso de baseline exista, se haya ejecutado y terminado en success: si no corrió (omitido o ausente) bloquea con C9_BASELINE_NOT_RUN; si falló, con C9_BASELINE_NOT_GREEN; en ambos casos sin etiqueta ni Train. Transición: un PR del bot abierto antes de este cambio, cuya rama tenga el ci.yml anterior, queda bloqueado con C9_BASELINE_NOT_RUN hasta que su rama se actualice con main. Regla 8: no se retira nada; el resto de la admisión de Policy C no cambia. El pin de pilot/auto_integrate.py en pilot/worker_v08/test_s2_r1.py se actualiza.",
+  "reason": "El paso 'Circuito C9: baseline D11' de ci.yml solo corría con pull_request. Los PRs del bot se verifican con un CI despachado (workflow_dispatch sobre su rama), donde ese paso se omitía; Policy C aceptó el job de estándares de ese CI y #1148 entró con 3 hallazgos nuevos (su CI pull_request, que sí falló, terminó después). Ahora el paso corre también en el CI despachado sobre una rama de PR, con base origin/main (github.base_ref || 'main'); nunca en el CI de main exacto, que no tiene base de PR. Policy C, después de validar los checks, lee el job de estándares que aceptó (/actions/jobs/{id}: mismo id y mismo HEAD) y exige que el paso de baseline exista, se haya ejecutado y terminado en success: si no corrió (omitido o ausente) bloquea con C9_BASELINE_NOT_RUN; si falló, con C9_BASELINE_NOT_GREEN; en ambos casos sin etiqueta ni Train. Transición (ningún PR del bot queda trabado): las familias que la ruta regenera al avanzar main (generated-t7 por recover_stale_generated; native-registration plan-* por close_stale_drafts; las ramas de H_REPORT y chain-complete, fuera de Policy C) se recrean con el ci.yml nuevo. Las que no se regeneran (native-integration, request, implemented-registry, que se conserva si su contenido no cambia, y exam-retire) tenían CI verde y H1 solo actuaba con CI rojo: ahora H1 (bot_main_update.update_red_bot_prs, en el barrido CP3.6) también actualiza desde main la rama de un PR del bot cuyo último CI pasó sin ejecutar el paso C9 baseline (omitido o ausente en el job de estándares de ese HEAD), sin exigir T20, con las mismas reglas: solo commits del bot, main con commits nuevos, una vez por (PR, main) y como máximo 3; luego despacha el CI del HEAD nuevo, que ya corre el paso. La familia exam sigue apagada (EXAM_UPDATE_ENABLED=False) y no hay PRs del bot de esa familia. Regla 8: no se retira nada; el resto de la admisión de Policy C no cambia. El pin de pilot/auto_integrate.py en pilot/worker_v08/test_s2_r1.py se actualiza.",
   "artifacts": [],
   "affected": {
     "rule_ids": [],
@@ -15,6 +15,8 @@
     "paths": [
       ".github/workflows/ci.yml",
       "pilot/auto_integrate.py",
+      "pilot/orchestrator/bot_main_update.py",
+      "pilot/orchestrator/test_t20_main_update.py",
       "pilot/test_auto_integrate.py",
       "pilot/test_t17_3_sweep_wake.py",
       "pilot/worker_v08/test_s2_r1.py",
