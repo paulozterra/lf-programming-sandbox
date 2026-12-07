@@ -77,3 +77,64 @@ def pinned_product(tmp_path_factory):
     repo = Path(__file__).resolve().parents[1]
     root = materialize_commit(repo, PRODUCT_PIN, tmp_path_factory.mktemp("pinned-product"))
     return root, PRODUCT_PIN
+
+
+# CHG-0845: no test reaches GitHub through the gh CLI.
+#
+# Before, a test that shelled out to gh by mistake passed in CI only because
+# its step has no GH_TOKEN (gh fails at once), and made real reads on any
+# machine with an authenticated gh (B3, CHG-0842). Every pilot test now runs
+# with a fake gh first on PATH that records its arguments and fails (exit 97),
+# with no GitHub token in the environment, an empty gh config directory and an
+# unroutable GH_HOST (where the POSIX fake cannot run, the real gh still has
+# no credentials and no reachable host). A test that calls it fails, unless
+# it is marked gh_unavailable: it exercises the route with GitHub unavailable
+# and only needs gh to fail, offline. A test with its own fake gh earlier on
+# PATH (test_m3_github_reader, test_route_read_token, ...) is unaffected.
+GH_TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN",
+                      "GITHUB_ENTERPRISE_TOKEN", "LF_GH_READ_TOKEN")
+FAKE_GH_EXIT = 97
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "gh_unavailable: the test runs the route with GitHub unavailable; "
+        "its gh calls reach the offline fake gh and fail (pilot/conftest.py)")
+
+
+@pytest.fixture(scope="session")
+def _fake_gh_bin(tmp_path_factory):
+    base = tmp_path_factory.mktemp("fake-gh")
+    log = base / "calls.log"
+    log.write_text("")
+    (base / "config").mkdir()
+    gh = base / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_bytes((
+        "#!/bin/sh\n"
+        f"printf '%s\n' \"$*\" >> '{log}'\n"
+        "echo 'LF_TEST_GH_DISABLED: gh is disabled in pilot tests (pilot/conftest.py)' >&2\n"
+        f"exit {FAKE_GH_EXIT}\n").encode())
+    gh.chmod(0o755)
+    return gh.parent, base / "config", log
+
+
+@pytest.fixture(autouse=True)
+def no_real_gh_in_tests(request, _fake_gh_bin, monkeypatch):
+    import os
+    bin_dir, config_dir, log = _fake_gh_bin
+    for name in GH_TOKEN_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GH_CONFIG_DIR", str(config_dir))
+    monkeypatch.setenv("GH_HOST", "lf-tests.invalid")
+    monkeypatch.setenv("GH_PROMPT_DISABLED", "1")
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
+    before = log.stat().st_size
+    yield
+    with log.open("rb") as handle:
+        handle.seek(before)
+        calls = handle.read().decode("utf-8", "replace").splitlines()
+    if calls and request.node.get_closest_marker("gh_unavailable") is None:
+        pytest.fail("a test shelled out to gh (no network in tests; stub the call or "
+                    "mark the test gh_unavailable): " + "; ".join(c[:160] for c in calls[:3]),
+                    pytrace=False)
