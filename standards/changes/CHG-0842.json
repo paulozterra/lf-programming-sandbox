@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0842",
+  "title": "test_b3_event_and_sweep_compete_on_same_lot_single_draft sin red: los comandos gh se rechazan dentro de la prueba",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026 (punto 4): aplicar el arreglo de B3, sin red en pruebas."
+  },
+  "reason": "La prueba llamaba a process_one_plan con github_api_raw sin parchear. Tras el primer borrador, la segunda llegada entra en la verificación de ensayo T40 y hace un gh api real (pulls?state=all, 100 PRs). En CI el paso no tiene GH_TOKEN y gh falla al instante, por eso nunca falló allí (0 fallos del paso R1 en 300 corridas fallidas de ci.yml, 30/11-06/12); en una máquina con gh autenticado eran lecturas reales a GitHub de 2 a 6 s que superaban el join(timeout=5) (3 fallos de 6 en Windows). Ahora la prueba sustituye chain_lots.run por una versión que rechaza todo comando gh (ValueError, que la ruta ya trata como GitHub no disponible) y comprueba que solo se intentaron lecturas gh api. Con gh autenticado: 10 de 10 en 0,7 s. Solo cambia la prueba; el código de la ruta no cambia.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_r1_pending_recovery.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0842.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1158"
+  }
+}
