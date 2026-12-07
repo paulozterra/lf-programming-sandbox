@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0860",
+  "title": "T9 finalize despacha la auditoría T48 tras cerrar un pedido; el barrido CP3.6 la despierta como respaldo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026: la auditoría de req-1095 no se abrió (T48 47750429241 corrió por el push del H_REPORT con #1095 abierto; finalize lo cerró después). Solución global en un CHG aparte, regla 8, sin quitar el disparo por push: T9 finalize despacha audit-request.yml tras cerrar un pedido terminal y el barrido CP3.6 lo despierta como respaldo (un despacho por main, sin duplicar). Ensayo real: tras el merge se abre sola la auditoría de req-1095."
+  },
+  "reason": "Antes: T48 (audit-request.yml) solo corría por push a main que tocara pilot/runs/req-*/** o pilot/audit/projects/** (y por despacho manual). El push del H_REPORT siempre precede al cierre del pedido: T9 finalize cierra el issue después, en su propio run, y un cierre hecho por el bot no dispara workflows. Por eso el T48 de ese push encuentra el pedido todavía abierto (AUDIT_REQUEST_NOT_FINALIZED), no abre nada, y no vuelve a correr hasta otro push a pilot/runs/. Pasó con req-1095: T48 47750429241 corrió a las 04:36Z con #1095 abierto y devolvió opened: []; finalize lo cerró a las 04:40Z. Con req-1005 hizo falta un despacho manual (47140430510). Ahora: (1) T9 finalize. request_finalize.close devuelve los pedidos que esta corrida cerró y los escribe en la salida del paso (closed=<pedidos>), aunque una fila posterior falle. request-finalize.yml agrega, justo después del cierre, un paso que despacha un barrido de T48 (gh workflow run audit-request.yml -f project=lf) si la corrida cerró algún pedido. Un despacho fallido deja un aviso y nunca hace fallar el cierre. Un pedido que ya estaba cerrado no vuelve a despachar. (2) Respaldo desde el barrido CP3.6. chain-lots.yml agrega, después del despertar de CP3.7, un paso que corre request_trigger.py --wake. Si un pedido cerrado que T48 auditaría todavía no tiene issue audit-request (abierto o cerrado) ni carpeta audit/, despacha un barrido de T48. Hay un solo despacho por main: los barridos despachados se llaman 'T48 audit request sweep <sha de main>' (run-name nuevo para workflow_dispatch sin request). Así el respaldo no duplica el despacho de T9 en el mismo main, y el paso nunca hace fallar al barrido CP3.6. Los filtros baratos (issue existente, carpeta audit/) van antes de la lectura del ciclo de vida, para no gastar API en pedidos ya atendidos. T48 ya era idempotente (no abre un segundo issue para el mismo pedido y su concurrencia es serial), así que dos despachos no abren dos issues. Regla 8 (lo que funciona no se quita): el disparo por push de audit-request.yml, sus rutas, el despacho manual con request o dry_run y su lógica no cambian; solo cambia el nombre visible de un despacho sin request. El cierre de T9, sus comentarios y el cierre de pedidos de examen no cambian. Pruebas sin red: test_t48_audit_wake (12 casos: despacha uno para un pedido cerrado sin issue; no repite si ya hay un barrido para este main; pedido con issue o con carpeta audit/ no cuesta lectura del ciclo de vida; pedido abierto no despierta nada; auditoría deshabilitada no lee nada; listado de runs inválido bloquea sin despachar; --wake rechaza --request y --dry-run; el nombre del despacho coincide con el run-name y el disparo por push sigue; cableado en chain-lots.yml) y test_finalize_audit_wake (5 casos: un cierre en esta corrida queda en la salida del paso; un pedido ya cerrado no despierta otra vez; un cierre que ocurrió se anuncia aunque la corrida falle después; sin GITHUB_OUTPUT solo imprime; cableado en request-finalize.yml). Mutación: sin la deduplicación por main falla 1; sin el filtro de issue existente fallan 2. Ensayo real: tras el merge, el barrido CP3.6 abre sola la auditoría de req-1095, sin despacho manual de T48.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/audit-request.yml",
+      ".github/workflows/chain-lots.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/request-finalize.yml",
+      "pilot/audit/request_trigger.py",
+      "pilot/audit/test_t48_audit_wake.py",
+      "pilot/orchestrator/request_finalize.py",
+      "pilot/orchestrator/test_finalize_audit_wake.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0860.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1176"
+  }
+}

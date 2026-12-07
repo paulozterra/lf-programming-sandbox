@@ -50,6 +50,7 @@ def test_route_requires_valid_issue_metadata_and_original_bot_commit(tmp_path):
         assert not chain_lots.route_request_metadata("req-901")
 
 
+@pytest.mark.gh_unavailable   # CHG-0845: its gh calls fail offline, as in CI before
 def test_historical_names_skip_and_real_missing_pack_repaired_in_same_sweep():
     plans = [
         ("f5-login", {"lots": []}, {"stage": "BLOCKED"},
@@ -85,6 +86,7 @@ def test_historical_names_skip_and_real_missing_pack_repaired_in_same_sweep():
     assert sum(row["status"] == "TASK_PACK_REPAIR_DRAFT" for row in rows) == 1
 
 
+@pytest.mark.gh_unavailable   # CHG-0845: its gh calls fail offline, as in CI before
 @pytest.mark.parametrize("suspended", [False, True])
 def test_one_local_pack_error_does_not_stop_healthy_request(suspended):
     plans = [(f"req-{n}", {"lots": []}, {"stage": "BLOCKED"},
@@ -119,6 +121,7 @@ def test_one_local_pack_error_does_not_stop_healthy_request(suspended):
                for row in rows)
 
 
+@pytest.mark.gh_unavailable   # CHG-0845: its gh calls fail offline, as in CI before
 def test_one_chain_error_does_not_skip_next_healthy_chain():
     plans = [(f"req-{n}", {}, {"stage": "LOTS_PLANNED"}, {})
              for n in (901, 902)]

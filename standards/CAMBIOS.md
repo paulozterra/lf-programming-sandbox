@@ -401,3 +401,8 @@
 | CHG-0838 | TIGHTENING | Compuerta C9 baseline para PRs del bot: el CI despachado corre baseline-check contra main, Policy C exige ese paso en verde y H1 actualiza desde main las ramas anteriores a la compuerta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1154 |
 | CHG-0841 | ADDITIVE | Al cerrar o cancelar un pedido (T9 finalize), la ruta cierra sus pedidos de examen abiertos como no planificados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1157 |
 | CHG-0842 | EDITORIAL | test_b3_event_and_sweep_compete_on_same_lot_single_draft sin red: los comandos gh se rechazan dentro de la prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1158 |
+| CHG-0845 | EDITORIAL | Pruebas de pilot sin red: gh falso global en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1161 |
+| CHG-0848 | ADDITIVE | PG-06: la repetición de átomos cuenta las migraciones solo en la vista histórica (sin deriva V2→V3 en req-1095) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1164 |
+| CHG-0851 | ADDITIVE | CP3.7 regenera un H_REPORT atrasado por contenido y por evento (despertar desde el barrido CP3.6, cron como respaldo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1167 |
+| CHG-0855 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1171 |
+| CHG-0860 | ADDITIVE | T9 finalize despacha la auditoría T48 tras cerrar un pedido; el barrido CP3.6 la despierta como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1176 |

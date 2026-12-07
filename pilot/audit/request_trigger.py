@@ -286,13 +286,66 @@ def issue_body(request: str, data: dict, config: dict) -> str:
     ])
 
 
+WAKE_TITLE = "T48 audit request sweep {head}"
+
+
+def pending(config: dict, plans, repository: str, root: Path = ROOT, *, api=None) -> list[str]:
+    """Closed requests T48 would audit that still have no audit-request issue.
+
+    Cheap filters first (an existing issue, open or closed, or an audit
+    directory), so only the remaining requests cost a lifecycle read."""
+    seen = existing_requests(repository)
+    todo = [plan for plan in plans if plan[0] not in seen
+            and not (storage_path("requests_root", plan[0], root=root) / "audit").exists()]
+    return sweep(config, todo, root, repository=repository, api=api)[0]
+
+
+def wake(project: str, repository: str, root: Path = ROOT) -> dict:
+    """CHG-0860 fallback: the CP3.6 sweep wakes T48 when a closed request has no
+    audit-request issue yet (the push-triggered T48 ran before T9 closed it, and
+    a close made by the bot triggers no workflow). One dispatch per main: the
+    run is named after the main commit, which is also the name of the dispatch
+    T9 makes right after closing a request, so neither duplicates the other."""
+    config = load(project)
+    audit = config["audit"]
+    if not audit["enabled"] or audit["trigger"] != "REQUEST_CLOSED":
+        return {"status": "T48_WAKE_DISABLED"}
+    import chain_lots as cl
+    head = cl.check_main()
+    found = pending(config, cl.plans(), repository, root)
+    if not found:
+        return {"status": "T48_WAKE_NOTHING_PENDING"}
+    title = WAKE_TITLE.format(head=head)
+    runs = json.loads(gh(f"repos/{repository}/actions/workflows/audit-request.yml/runs"
+                         "?event=workflow_dispatch&per_page=50"))
+    if not isinstance(runs, dict) or not isinstance(runs.get("workflow_runs"), list):
+        raise RuntimeError("T48_WAKE_RUNS_INVALID")
+    if any(isinstance(r, dict) and r.get("display_title") == title for r in runs["workflow_runs"]):
+        return {"status": "T48_WAKE_ALREADY_DISPATCHED", "requests": found}
+    gh(f"repos/{repository}/actions/workflows/audit-request.yml/dispatches",
+       data={"ref": "main", "inputs": {"project": project}})
+    return {"status": "T48_WAKE_DISPATCHED", "requests": found}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
     ap.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", ""))
     ap.add_argument("--request", help="force one request (ignores since_commit)")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--wake", action="store_true",
+                    help="CP3.6 fallback: one T48 sweep per main if a closed request lacks its issue")
     a = ap.parse_args()
+    if a.wake:
+        if a.request or a.dry_run or not isinstance(a.repository, str) or "/" not in a.repository:
+            print(json.dumps({"status": "T48_WAKE_BLOCKED", "reason": "T48_WAKE_ARGUMENTS_INVALID"}))
+            return 1
+        try:
+            print(json.dumps(wake(a.project, a.repository), sort_keys=True))
+            return 0
+        except (Exception, SystemExit) as exc:  # the CP3.6 sweep never fails on its fallback
+            print(json.dumps({"status": "T48_WAKE_BLOCKED", "reason": safe_code(str(exc))}))
+            return 1
     try:
         config = load(a.project)
         audit = config["audit"]
