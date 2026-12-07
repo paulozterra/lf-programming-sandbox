@@ -199,9 +199,10 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
     # CHG-0788: an open audit DEFECT located in another area's file binds its
     # requirement to that area too; area_projection then derives the
     # REQ-<rule>-<AREA> obligation. The current primary owner is kept.
+    # CHG-0873: DATA too (a finding on an integrated rollback U<n>).
     for item in finding_areas or ():
         if (not isinstance(item, dict) or set(item) != {"rule_code", "area"}
-                or item["area"] not in ("BACKEND", "FRONTEND")):
+                or item["area"] not in ("DATA", "BACKEND", "FRONTEND")):
             raise FrontBindingGap("A9_FINDING_AREA_INVALID")
         req = by_code.get(item["rule_code"])
         if req is None:

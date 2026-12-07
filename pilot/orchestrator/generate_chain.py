@@ -83,15 +83,25 @@ DATA_VISIBLE_PREFIX = ("-c", DATA_VISIBLE_GUARD,
 DATA_VERSION = re.compile(r"V([1-9][0-9]*)__[a-z][a-z0-9_]*[.]sql\Z")
 
 
-def data_chain_paths(paths, chain):
+def data_chain_paths(paths, chain, migration=None):
     """CHG-0795: (migration, rollback, prior migrations) of a DATA "V2" lot.
     The prior migrations are the lot's data_prior_migrations: paths in the
     configured migrations root, strictly ascending versions, all older than
-    the lot's own migration."""
+    the lot's own migration. CHG-0873: a lot that only rewrites an integrated
+    rollback U<n> passes its integrated migration V<n> (data_lot_migration,
+    read-only); the lot then writes that U and no migration."""
     from pilot.orchestrator import atomize
     root=atomize._migrations_root().rstrip("/")+"/"
-    migration=[p for p in paths if p.startswith(root) and DATA_VERSION.fullmatch(p[len(root):])]
+    written=[p for p in paths if p.startswith(root) and DATA_VERSION.fullmatch(p[len(root):])]
     undo=[p for p in paths if "/rollback/U" in p]
+    if migration is not None:
+        if (written or len(undo)!=1 or not isinstance(migration,str)
+                or not migration.startswith(root)
+                or not DATA_VERSION.fullmatch(migration[len(root):])
+                or Path(migration).name[1:]!=Path(undo[0]).name[1:]):
+            raise ValueError("T3_DATA_MIGRATIONS_MISSING")
+        written=[migration]
+    migration=written
     if len(migration)!=1 or len(undo)!=1 or not isinstance(chain,list):
         raise ValueError("T3_DATA_MIGRATIONS_MISSING")
     versions=[]
@@ -123,8 +133,14 @@ def lot_data_flyway(lot):
     return lot.get("data_visible")=="V3"
 
 
+def lot_data_migration(lot):
+    """CHG-0873: the integrated migration of a lot that only rewrites its
+    rollback (planned by plan_lots as data_lot_migration); None otherwise."""
+    return lot.get("data_lot_migration")
+
+
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
-               data_chain=None, data_flyway=False):
+               data_chain=None, data_flyway=False, data_migration=None):
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -216,7 +232,7 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         # migrations fixed at planning in version order, then the lot's. The
         # rollback visible also reverts and reapplies the lot's migration
         # (STD-DB-08). The recreation gate runs inside check_data (--objects).
-        migration,undo,chain=data_chain_paths(paths,data_chain)
+        migration,undo,chain=data_chain_paths(paths,data_chain,data_migration)
         prefix=["psql","-X","-v","ON_ERROR_STOP=1","-1",*DATA_VISIBLE_PREFIX]
         files=[x for p in [*chain,migration] for x in ("-f",p)]
         rollback=[*prefix,*files,"-f",undo,"-f",migration]
@@ -629,7 +645,13 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                         # Non-Java retained behavior is protected by the
                         # characterization suite this lot depends on (or, CHG-0709,
                         # the one already integrated in the base).
+                        # CHG-0873: in a DATA lot (an integrated rollback a
+                        # finding reopens) the retained schema behavior is
+                        # protected by the lot's own DATA visibles (STD-DB-08:
+                        # migration, rollback and reapply, Flyway restart),
+                        # not by application tests.
                         tests = (list(char["write_paths"]) if char is not None
+                                 else [] if lot["area"] == "DATA"
                                  else _existing_behavior_tests(root, src, endpoints))
                         protected.extend(tests)
                         retained_behavior.append({
@@ -674,7 +696,8 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         protected=sorted(set(protected))
         behavior_note = ("; conservar el comportamiento existente: "
                          + "; ".join(
-                             ", ".join(row["endpoints"]) + " en " + row["path"]
+                             (", ".join(row["endpoints"]) + " en " if row["endpoints"] else "")
+                             + row["path"]
                              + ("; debe seguir funcionando: " + row["existing_outcome"]
                                 if isinstance(row["existing_outcome"],str) and row["existing_outcome"]
                                 else "")
@@ -717,7 +740,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                              # schema index; older lots regenerate
                                              # their two original commands byte for byte.
                                              **({"data_chain":lot_data_chain(lot),
-                                                 "data_flyway":lot_data_flyway(lot)}
+                                                 "data_flyway":lot_data_flyway(lot),
+                                                 **({"data_migration":lot_data_migration(lot)}
+                                                    if "data_lot_migration" in lot else {})}
                                                 if lot["area"]=="DATA" and "data_visible" in lot
                                                 else {}))),
         }}

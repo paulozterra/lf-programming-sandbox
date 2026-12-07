@@ -1,0 +1,132 @@
+{
+ "schema_version": "T7_FINDINGS_PARITY_V1",
+ "source": "pilot/runs/{req-186,req-286,req-1005}/audit/report.json at main 9d8fbbe1 (codes, kinds and locations only)",
+ "findings": [
+  {
+   "request": "req-186",
+   "id": "F-SESSION-ONLY-ON-LIST",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-R-SESSION-REQUIRED",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java"
+  },
+  {
+   "request": "req-186",
+   "id": "F-LIST-NOT-SCOPED-TO-USER",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-R-SESSION-REQUIRED",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java"
+  },
+  {
+   "request": "req-186",
+   "id": "F-ERR-NOT-GENERIC",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-R-ERR",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java"
+  },
+  {
+   "request": "req-186",
+   "id": "F-FILTER-400-BODY",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-R-PRIORITY-FILTER",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java"
+  },
+  {
+   "request": "req-186",
+   "id": "F-ANALYSIS-REQUIREMENTS-WITHOUT-LOT",
+   "kind": "GOVERNANCE_GAP",
+   "code": "RULE:SBX-R-LOG",
+   "file": "pilot/runs/req-186/lots.json"
+  },
+  {
+   "request": "req-286",
+   "id": "F-ERROR-CTA-NOT-ACTIONABLE",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-ERROR-SAFE-MESSAGE",
+   "file": "frontend/src/app/sbx-b2b-login/page.tsx"
+  },
+  {
+   "request": "req-286",
+   "id": "F-ANALYSIS-SCREEN-RULES-TO-BACKEND",
+   "kind": "GOVERNANCE_GAP",
+   "code": "RULE:SBX-B2B-R-ERROR-SAFE-MESSAGE",
+   "file": "analysis/a9/area_rules_v1.json"
+  },
+  {
+   "request": "req-286",
+   "id": "F-ERROR-TRACE-MISSING",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-ERROR-TRACE",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+  },
+  {
+   "request": "req-286",
+   "id": "F-AUTH-TIMING-LOCKED",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-AUTH-GENERIC",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java"
+  },
+  {
+   "request": "req-286",
+   "id": "F-RATE-LIMITED-UNREACHABLE",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-AUTH-OUTCOMES",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+  },
+  {
+   "request": "req-286",
+   "id": "F-HEX-IN-LIB-TOKENS",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-DESIGN-NO-HARDCODE",
+   "file": "frontend/src/lib/sbx-b2b-login.ts"
+  },
+  {
+   "request": "req-286",
+   "id": "F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-UX-SINGLE-FLIGHT",
+   "file": "frontend/src/app/sbx-b2b-login/page.tsx"
+  },
+  {
+   "request": "req-1005",
+   "id": "F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-DATA-ATTEMPTS",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java"
+  },
+  {
+   "request": "req-1005",
+   "id": "F-ERROR-TRACE-MISSING",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-ERROR-TRACE",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+  },
+  {
+   "request": "req-1005",
+   "id": "F-ERROR-CTA-NOT-ACTIONABLE",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-ERROR-SAFE-MESSAGE",
+   "file": "frontend/src/app/sbx-b2b-login/page.tsx"
+  },
+  {
+   "request": "req-1005",
+   "id": "F-ANALYSIS-RULES-WITHOUT-LOT",
+   "kind": "GOVERNANCE_GAP",
+   "code": "RULE:SBX-B2B-R-ERROR-TRACE",
+   "file": "pilot/runs/req-1005/lots.json"
+  },
+  {
+   "request": "req-1005",
+   "id": "F-HEX-IN-LIB-TOKENS",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-DESIGN-NO-HARDCODE",
+   "file": "frontend/src/lib/sbx-b2b-login.ts"
+  },
+  {
+   "request": "req-1005",
+   "id": "F-PENDING-NO-PROCESSING-LABEL",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-UX-SINGLE-FLIGHT",
+   "file": "frontend/src/app/sbx-b2b-login/page.tsx"
+  }
+ ]
+}

@@ -344,7 +344,7 @@ CLOSURE_KEYS = {"finding", "rule_code", "correction_ref", "verification",
 FINDING_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}:F-[A-Z0-9][A-Z0-9_-]{0,127}\Z")
 FINDING_RULE = re.compile(r"RULE:([A-Z0-9][A-Z0-9_-]{0,127})\Z")
 RULE_MENTION = re.compile(r"RULE:([A-Z0-9][A-Z0-9_-]{0,127})")
-FINDING_AREAS = ("BACKEND", "FRONTEND")
+FINDING_AREAS = ("BACKEND", "FRONTEND", "DATA")
 
 
 def _git_text(root: Path, *argv: str) -> str | None:
@@ -394,6 +394,44 @@ def _closures_at(root: Path, commit: str) -> dict:
     return closed
 
 
+def _data_finding_files(path: str) -> tuple[str, str] | None:
+    """CHG-0873: (rollback, its integrated migration) when a DATA finding's
+    file is a rollback U<n> of the configured rollback folder; None otherwise.
+    Both folders come from the project's configuration (the DATA component's
+    migrations_root and the DATA_ROLLBACK route), never from one request."""
+    from pilot.orchestrator import atomize, schema_index
+    try:
+        migrations = atomize._migrations_root().rstrip("/")
+        rollbacks = atomize._rollback_root().rstrip("/")
+    except (ValueError, KeyError, TypeError):
+        return None
+    folder, _, name = path.rpartition("/")
+    match = schema_index.ROLLBACK.fullmatch(name)
+    if folder != rollbacks or match is None:
+        return None
+    return path, migrations + "/V" + name[1:]
+
+
+def _data_finding_problem(path: str, tree: set) -> str | None:
+    """CHG-0873: a DATA finding reopens its rule only on a rollback whose
+    migration is integrated: the lot rewrites that U<n> and nothing else.
+    An integrated migration V<n> is immutable (Flyway validates its
+    checksum): a finding on it stops with its own code until the owner
+    decides how to correct forward. Any other DATA file stops as before."""
+    from pilot.orchestrator import atomize, schema_index
+    pair = _data_finding_files(path)
+    if pair is not None:
+        return None if pair[1] in tree else "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE"
+    try:
+        migrations = atomize._migrations_root().rstrip("/")
+    except (ValueError, KeyError, TypeError):
+        return "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE"
+    folder, _, name = path.rpartition("/")
+    if folder == migrations and schema_index.MIGRATION.fullmatch(name):
+        return "REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE"
+    return "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE"
+
+
 def _finding_area(path, patterns: dict, tree: set) -> tuple[str | None, str | None]:
     """(area, problem) of a finding's location.file at the cutoff commit."""
     if (not isinstance(path, str) or not path or path.startswith("/")
@@ -406,7 +444,7 @@ def _finding_area(path, patterns: dict, tree: set) -> tuple[str | None, str | No
     except ReuseBlocked:
         return None, "REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE"
     if area == "DATA":
-        return area, "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE"
+        return area, _data_finding_problem(path, tree)
     if area not in FINDING_AREAS:
         return area, "REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE"
     return area, None
@@ -525,7 +563,10 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
 
 def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path | None) -> dict:
     """B: an open DEFECT in this row's own area reopens it as EXTEND of the
-    finding's file. A DATA row is only annotated: no DATA lot by findings."""
+    finding's file. CHG-0873: DATA too, when the finding's file is an
+    integrated rollback U<n> (_data_finding_problem); its migration V<n> stays
+    read-only context. A DATA row with findings only in other areas is
+    annotated and stays read-only."""
     area = _scope_area(obligation)
     rule = obligation.get("source_requirement_id")
     mine = [d for d in policy["open_defects"] if d["rule_code"] == rule]
@@ -553,6 +594,16 @@ def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path |
     # EXTEND row (generate_chain). Other-area dependencies stay read-only.
     foreign = [x for x in context if isinstance(x, dict) and x.get("role") == "DEPENDENCIA"]
     local = [x for x in context if x not in foreign]
+    if area == "DATA":
+        # CHG-0873: the integrated migration of each reopened rollback is
+        # read-only context (Flyway validates its checksum; never rewritten).
+        for rel in files:
+            pair = _data_finding_files(rel)
+            migration = root / pair[1] if pair else None
+            if migration is None or migration.is_symlink() or not migration.is_file():
+                raise ReuseBlocked("REUTILIZACION_HALLAZGO_DATA_SIN_LOTE:" + rel)
+            foreign = foreign + [{"path": pair[1],
+                                  "sha256": hashlib.sha256(migration.read_bytes()).hexdigest()}]
     evidence = {"kind": "open_audit_finding", "decision_before": row["decision"],
                 "findings": sorted({d["finding"] for d in local_findings}),
                 "reused_evidence": row["evidence"]}

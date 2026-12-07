@@ -1577,11 +1577,45 @@
       "root_cause_family": "R2_NO_VE",
       "detectability": "PROCESS_DEPENDENT",
       "titulo": "Hallazgo de auditoría abierto sobre un archivo DATA",
-      "descripcion": "Un DEFECT confirmado de auditoría de una regla del pedido apunta a una migración o rollback; la política de hallazgos no abre lotes DATA, así que T7 se detiene. Una regla DATA hermana con un hallazgo en otra área solo se anota (HALLAZGO_ABIERTO_DATA_SOLO_LECTURA).",
+      "descripcion": "Un DEFECT confirmado de auditoría de una regla del pedido apunta a un archivo DATA que no es un rollback integrado con su migración integrada (rollback huérfano u otro archivo); T7 se detiene. Desde CHG-0873 un hallazgo sobre un rollback U<n> con su V<n> integrada reabre la regla como lote DATA EXTEND de ese U, y uno sobre una migración integrada se detiene con REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE. Una regla DATA hermana con un hallazgo en otra área solo se anota (HALLAZGO_ABIERTO_DATA_SOLO_LECTURA).",
       "patron": "T7 bloquea con REUTILIZACION_HALLAZGO_DATA_SIN_LOTE:<informe>:<hallazgo>",
       "causa_raiz": "Corregir una migración integrada exige una migración nueva y una decisión de la persona; la ruta no la abre sola",
       "prevencion": "Planificar una migración correctiva explícita en un pedido propio",
-      "validacion": "pilot/orchestrator/test_t7_open_findings.py",
+      "validacion": "pilot/orchestrator/test_t7_open_findings.py, pilot/orchestrator/test_t7_data_findings.py",
+      "aplicabilidad": {
+        "area": [
+          "DATA"
+        ],
+        "stack": [
+          "POSTGRES",
+          "FLYWAY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
+    },
+    "REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE": {
+      "categoria": "PLANNING",
+      "severidad": "Medium",
+      "lifecycle_phase": "construction",
+      "consumer_role": [
+        "Architect"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "PROCESS_DEPENDENT",
+      "titulo": "Hallazgo de auditoría abierto sobre una migración integrada",
+      "descripcion": "Un DEFECT confirmado de auditoría de una regla del pedido apunta a una migración V<n> ya integrada. Flyway valida su checksum, así que la ruta no la edita ni abre un lote sobre ella; T7 se detiene. La corrección hacia adelante con una migración nueva queda pendiente de decisión del owner (CHG-0873).",
+      "patron": "T7 bloquea con REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE:<informe>:<hallazgo>",
+      "causa_raiz": "Una migración integrada es inmutable (checksum de Flyway); corregirla exige una migración nueva y una decisión de la persona",
+      "prevencion": "El owner decide la corrección hacia adelante (migración nueva) en un pedido propio",
+      "validacion": "pilot/orchestrator/test_t7_data_findings.py",
       "aplicabilidad": {
         "area": [
           "DATA"

@@ -101,9 +101,14 @@ def check_data(root, paths, *, objects=False, flyway_history=False):
                 or p.is_symlink() or not p.is_file()):
             deny("T3_DATA_MIGRATION_FILE_MISSING")
         identities.add(match.group(1))
-    if not rollbacks <= migrations:
+    # CHG-0873: a rollback pairs with the lot's migration or, for a lot that
+    # only rewrites a rollback, with its integrated migration (read-only).
+    integrated = {identity for identity in rollbacks - migrations
+                  if (root / (target + "V" + identity)).is_file()
+                  and not (root / (target + "V" + identity)).is_symlink()}
+    if not rollbacks <= migrations | integrated:
         deny("T3_DATA_ROLLBACK_UNPAIRED")
-    if not migrations:
+    if not migrations and not integrated:
         deny("T3_DATA_MIGRATIONS_MISSING")
     if objects:
         _check_not_recreated(root, target, [n for n in paths if n.startswith(target)])
