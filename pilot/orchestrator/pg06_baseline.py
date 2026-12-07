@@ -882,6 +882,54 @@ def _historical_source_view(root,sha,dest):
     return ledger
 
 
+def _view_migration_version(atomize):
+    """CHG-0848: atomize._next_version counts the migrations of `root` and also
+    of the code checkout running it (atomize.HERE.parents[1]). When T7 sealed
+    a plan that checkout was main at source_sha; in a later replay it is the
+    current main, which may already hold the migration the plan itself
+    created (req-1095: V2 sealed, V3 replayed). During a replay only the
+    historical view counts: it already holds every migration of source_sha's
+    tree (replay_atomize), so the count is the one T7 saw. The producer
+    (atomize.py) is not changed: it must stay byte-identical to source_sha."""
+    def next_version(root):
+        numbers = []
+        for file in (Path(root) / atomize._migrations_root()).glob("V*__*.sql"):
+            match = re.fullmatch(r"V([0-9]+)__[a-z0-9_]+\.sql", file.name)
+            if match:
+                numbers.append(int(match.group(1)))
+        return max(numbers, default=0) + 1
+    return next_version
+
+
+def replay_atomize(root,source_sha,historical,package,request,ledger):
+    """Atomize the sealed A9 package again inside the historical view of
+    source_sha: the view gets source_sha's migrations and the existing write
+    paths of the reuse ledger, and only the view counts for migration
+    versions (CHG-0848)."""
+    from pilot.orchestrator import atomize
+    migrations=atomize._migrations_root()
+    candidates=set(git(root,"ls-tree","-r","--name-only",source_sha,"--",migrations).splitlines())
+    for row in (ledger or {}).get("obligations",[]):
+        for name in row.get("write_paths",[]):
+            if (not public_path(name)):
+                fail("ATOM_SOURCE_PATH_UNRESOLVED")
+            if git(root,"ls-tree","-r","--name-only",source_sha,"--",name)==name:
+                candidates.add(name)
+    for name in candidates:
+        if Path(name).is_absolute() or ".." in Path(name).parts:
+            fail("ATOM_SOURCE_PATH_UNRESOLVED")
+        path=Path(historical)/name
+        if not path.exists():
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.touch()
+    original=atomize._next_version
+    atomize._next_version=_view_migration_version(atomize)
+    try:
+        return atomize.atomize(package,Path(historical),source_sha,run=request,reuse_assessment=ledger)
+    finally:
+        atomize._next_version=original
+
+
 def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=None):
     """Replay pure pinned source projections only, never execute historical
     code or run a request/Worker. A9 sandbox data remains source-only.
@@ -951,22 +999,7 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
             if replay!=ledger:
                 fail("REUSE_SOURCE_REPLAY_DRIFT")
             (folder/"reuse_assessment.json").write_bytes(reuse)
-        migrations=atomize._migrations_root()
-        candidates=set(git(root,"ls-tree","-r","--name-only",source_sha,"--",migrations).splitlines())
-        for row in (ledger or {}).get("obligations",[]):
-            for name in row.get("write_paths",[]):
-                if (not public_path(name)):
-                    fail("ATOM_SOURCE_PATH_UNRESOLVED")
-                if git(root,"ls-tree","-r","--name-only",source_sha,"--",name)==name:
-                    candidates.add(name)
-        for name in candidates:
-            if Path(name).is_absolute() or ".." in Path(name).parts:
-                fail("ATOM_SOURCE_PATH_UNRESOLVED")
-            path=historical/name
-            if not path.exists():
-                path.parent.mkdir(parents=True,exist_ok=True)
-                path.touch()
-        if atomize.atomize(package,historical,source_sha,run=request,reuse_assessment=ledger)!=fixture:
+        if replay_atomize(root,source_sha,historical,package,request,ledger)!=fixture:
             fail("ATOM_SOURCE_REPLAY_DRIFT")
         active=plan_lots._active_after_reuse(package,fixture,folder)
         virtual={a["atom_id"] for a in fixture["atoms"] if a.get("area") in ("CONTRATO","INFRA")}

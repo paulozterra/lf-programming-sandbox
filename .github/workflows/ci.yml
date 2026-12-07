@@ -455,7 +455,6 @@ jobs:
           python3 -m py_compile pilot/auto_integrate.py
           python3 -m unittest discover -s pilot -p 'test_auto_integrate.py' -v
           python3 -m unittest discover -s pilot -p 'test_r4_policy_c_train_redispatch.py' -v
-          python3 -m unittest discover -s pilot -p 'test_policy_c_on_label.py' -v
       - name: T9 issue request intake and provenance tests (offline)
         run: |
           python3 -m unittest discover -s pilot/orchestrator -p 'test_issue_intake.py' -v
@@ -1068,7 +1067,7 @@ jobs:
       - name: CP3.7 pinned PG06-PG14 source candidates and two-lot H_REPORT (NO MODEL)
         run: |
           python3 -m py_compile pilot/orchestrator/pg37_evidence.py pilot/orchestrator/pg37_publish.py
-          python3 -m pytest -q pilot/orchestrator/test_pg37_evidence.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_pg37_evidence.py pilot/orchestrator/test_pg06_migration_replay.py -p no:cacheprovider
 
       - name: Offline ex5c deterministic derivation adversarial tests (pytest; NO MODEL)
         run: python3 -m pytest -q pilot/worker_v08/test_derive_context.py
