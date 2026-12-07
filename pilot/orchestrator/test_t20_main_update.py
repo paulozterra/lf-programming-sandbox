@@ -60,6 +60,13 @@ class World:
                          path=".github/workflows/ci.yml", run_started_at="2026-12-05T00:00:00Z")
                     for r in self.runs]
             return {"workflow_runs": rows, "total_count": len(rows)}
+        if path.startswith("actions/runs/") and path.endswith("/jobs?per_page=100"):
+            # A green run of the current ci.yml: the C9 baseline step ran and passed.
+            job = {"name": "estándares (catálogo y checks)", "head_sha": HEAD,
+                   "status": "completed", "conclusion": "success",
+                   "steps": [{"name": "Circuito C9: baseline D11 (PR y CI despachado de "
+                                      "una rama de PR)", "conclusion": "success"}]}
+            return {"jobs": [job], "total_count": 1}
         if path == "actions/workflows/sandbox-train.yml/runs?per_page=100":
             return {"workflow_runs": self.trains}
         if path == f"compare/{MAIN}...{HEAD}":
@@ -255,3 +262,80 @@ def test_t20_listing_with_the_gh_cli_bot_spelling_now_dispatches():
         out = retry.retry_failed_bot_prs(MAIN, run, api, REPO, [], lambda _: True)
     assert out[0]["status"] == "CI_RETRY_DISPATCHED"
     assert [c[:3] for c in calls] == [("gh", "pr", "comment"), ("gh", "workflow", "run")]
+
+
+# CHG-0838: a green bot PR whose CI never ran the C9 baseline step ------------------
+OLD_STEP = "Circuito C9: baseline D11 (solo PR)"     # ci.yml before CHG-0838
+
+
+class GreenWorld(World):
+    """CI passed on HEAD, T20 never acted (green), standards job as given."""
+
+    def __init__(self, *, step=("skipped", OLD_STEP), job_head=HEAD, job="success",
+                 jobs_total=None, standards=True, **kw):
+        kw.setdefault("t20", False)
+        super().__init__(**kw)
+        self.runs = [{"id": 300, "status": "completed", "conclusion": "success"}]
+        steps = [{"name": "Run python3 standards/tools/changes.py check", "conclusion": "success"}]
+        if step is not None:
+            steps.append({"name": step[1], "status": "completed", "conclusion": step[0]})
+        rows = [{"name": "pilot (pruebas)", "head_sha": HEAD, "status": "completed",
+                 "conclusion": "success", "steps": []}]
+        if standards:
+            rows.append({"name": "estándares (catálogo y checks)", "head_sha": job_head,
+                         "status": "completed", "conclusion": job, "steps": steps})
+        self.jobs = {"jobs": rows, "total_count": len(rows) if jobs_total is None else jobs_total}
+
+    def api(self, path):
+        if path == "actions/runs/300/jobs?per_page=100":
+            return self.jobs
+        return super().api(path)
+
+
+@pytest.mark.parametrize("step", [("skipped", OLD_STEP), None])
+def test_green_ci_without_the_c9_step_is_updated_from_main_once(step):
+    w = GreenWorld(step=step)
+    out = w.sweep()
+    assert out == [{"pr": 901, "head_sha": HEAD, "new_head": NEW, "main": MAIN,
+                    "status": "MAIN_UPDATE_DISPATCHED", "rehearsal": False,
+                    "reason": "C9_BASELINE_NOT_RUN"}]
+    assert w.updates == [(BRANCH, HEAD, MAIN, REPO)]
+    assert w.writes() == [("gh", "pr", "comment"), ("gh", "workflow", "run")]
+    body = w.comments[-1]["body"]
+    assert f"<!-- LF_T20_MAIN_UPDATE:901:{HEAD}:{MAIN}:300 -->" in body
+    assert "C9_BASELINE_NOT_RUN" in body and "reintento T20" not in body
+    # Same main on the next sweep: the ledger stops a second update.
+    assert w.sweep() == [] and len(w.updates) == 1
+
+
+@pytest.mark.parametrize("world", [
+    dict(step=("success", "Circuito C9: baseline D11 (PR y CI despachado de una rama de PR)")),
+    dict(step=("failure", OLD_STEP), job="failure"),  # red job: the T20/H1 red path owns it
+    dict(job_head="f" * 40),          # job of another HEAD
+    dict(jobs_total=7),               # incomplete jobs page
+    dict(standards=False),            # no standards job at all
+    dict(behind=0),                   # main brings nothing new
+    dict(ledger=[(HEAD, MAIN)]),      # this main was already tried
+    dict(login="a-human"),            # not a bot PR
+    dict(branch="lf/generated-t7/" + "a" * 12),   # regenerated instead
+])
+def test_green_ci_is_left_alone_outside_the_c9_case(world):
+    w = GreenWorld(**world)
+    assert w.sweep() == []
+    assert w.calls == [] and w.updates == []
+
+
+@pytest.mark.parametrize("branch", [
+    "lf/native-integration/req901backend1-run-123",
+    "lf/request/req-901",
+    "lf/implemented-registry/" + "a" * 12,
+    "lf/exam-retire/req901backend1-" + "a" * 12,
+])
+def test_every_non_regenerated_family_is_covered(branch):
+    assert GreenWorld(branch=branch).sweep()[0]["reason"] == "C9_BASELINE_NOT_RUN"
+
+
+def test_green_c9_update_respects_the_cap():
+    w = GreenWorld(ledger=[("1" * 40, "2" * 40), ("3" * 40, "4" * 40), ("5" * 40, "6" * 40)])
+    assert w.sweep() == [{"pr": 901, "head_sha": HEAD, "status": "MAIN_UPDATE_EXHAUSTED"}]
+    assert w.calls == []

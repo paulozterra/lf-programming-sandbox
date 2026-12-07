@@ -169,6 +169,10 @@ def split_tokens(identifier: str) -> list[str]:
     return tokens
 
 
+JSX_TEXT_BLOCK = re.compile(
+    r"((?<![=\-])>[ \t]*\n)((?:[ \t]*[^\s<>{}=;][^<>{}=;\n]*\n)+)(?=[ \t]*<)")
+
+
 def strip_code(text: str, suffix: str) -> str:
     """Quita comentarios y literales para no revisar texto en español legítimo."""
     if suffix == ".sql":
@@ -188,6 +192,11 @@ def strip_code(text: str, suffix: str) -> str:
         # T44: visible JSX text between tags is UI copy (often mandated in
         # Spanish by the screen contract), not an identifier.
         text = re.sub(r">([^<>{}\n]*[^\W\d_][^<>{}\n]*)<", "><", text)
+        # CHG-0837: Prettier puts long JSX text on its own lines, between a
+        # line that ends a tag (">", never "=>" or "->") and a line that starts
+        # with "<". Blank only those text lines, keeping line numbers. Lines
+        # with braces, "=", ";" or angle brackets are code and stay scanned.
+        text = JSX_TEXT_BLOCK.sub(lambda m: m.group(1) + "\n" * m.group(2).count("\n"), text)
     return text
 
 

@@ -32,6 +32,12 @@ def checks():
              "conclusion": "success", "app": {"slug": "github-actions"}}
             for i, name in enumerate(ai.REQUIRED)]
 
+def baseline_job(job_id, head=None, conclusion="success"):
+    """CHG-0838: the standards job of checks() ran the C9 baseline step."""
+    return {"id": job_id, "head_sha": head or HEAD,
+            "steps": [{"name": "Circuito C9: baseline D11 (PR y CI despachado de una rama de PR)",
+                       "status": "completed", "conclusion": conclusion}]}
+
 def proof(attempt):
     return {"task_id": "p4be", "attempt": attempt, "run_id": RUN,
             "task_pack_sha256": "1" * 64}
@@ -77,6 +83,8 @@ class FakeAPI:
                     "content": base64.b64encode(b).decode("ascii")}
         if method == "GET" and path.startswith("/actions/runs/"):
             return native_run()
+        if method == "GET" and path.startswith("/actions/jobs/"):
+            return baseline_job(int(path.rsplit("/", 1)[1]))
         if method == "POST":
             self.writes.append((path, data))
             return {}
@@ -507,6 +515,64 @@ class T7GeneratedPolicyTests(unittest.TestCase):
                      "pilot/runs/p4-prioridad/chain_plan.json",
                      "pilot/registry/implemented.json"):
             self.assertEqual(classify(path, "BOT", "p4-prioridad")[0], "AUTOMATIC")
+
+
+class C9BaselineGate(unittest.TestCase):
+    """CHG-0838: Policy C requires the C9 baseline step in the standards job."""
+
+    def api_with_job(self, job):
+        class Api(FakeAPI):
+            def request(self, method, path, data=None):
+                if method == "GET" and path.startswith("/actions/jobs/"):
+                    return copy.deepcopy(job)
+                return super().request(method, path, data)
+        return Api(pr("registration"), paths(), checks())
+
+    def standards_job_id(self):
+        return checks()[ai.REQUIRED.index(ai.STANDARDS_CHECK)]["id"]
+
+    def test_green_baseline_step_allows_the_label(self):
+        api = self.api_with_job(baseline_job(self.standards_job_id()))
+        self.assertEqual(ai.evaluate_one(api, 129), "LABEL_AND_TRAIN_DISPATCHED")
+
+    def test_skipped_or_missing_step_blocks_without_label(self):
+        # Real #1148 shape: its dispatched CI skipped the pull_request-only step.
+        job_id = self.standards_job_id()
+        skipped = baseline_job(job_id, conclusion="skipped")
+        missing = dict(baseline_job(job_id), steps=[{"name": "C6", "status": "completed",
+                                                     "conclusion": "success"}])
+        for job in (skipped, missing):
+            api = self.api_with_job(job)
+            with self.assertRaisesRegex(ai.PolicyBlocked, "C9_BASELINE_NOT_RUN"):
+                ai.evaluate_one(api, 129)
+            self.assertEqual(api.writes, [])
+
+    def test_failed_step_blocks_without_label(self):
+        api = self.api_with_job(baseline_job(self.standards_job_id(), conclusion="failure"))
+        with self.assertRaisesRegex(ai.PolicyBlocked, "C9_BASELINE_NOT_GREEN"):
+            ai.evaluate_one(api, 129)
+        self.assertEqual(api.writes, [])
+
+    def test_job_of_another_head_or_id_does_not_count(self):
+        job_id = self.standards_job_id()
+        for job in (baseline_job(job_id, head="b" * 40), baseline_job(job_id + 1), {}):
+            api = self.api_with_job(job)
+            with self.assertRaisesRegex(ai.PolicyBlocked, "C9_BASELINE_NOT_RUN"):
+                ai.evaluate_one(api, 129)
+            self.assertEqual(api.writes, [])
+
+    def test_ci_runs_the_step_on_dispatched_pr_branches_with_main_as_base(self):
+        import yaml
+        ci = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml")
+                            .read_text(encoding="utf-8"))
+        job = ci["jobs"]["standards-catalog"]
+        self.assertEqual(job["name"], ai.STANDARDS_CHECK)
+        steps = [s for s in job["steps"] if str(s.get("name", "")).startswith(ai.C9_BASELINE_STEP)]
+        self.assertEqual(len(steps), 1)
+        self.assertEqual(steps[0]["if"], "github.event_name == 'pull_request' || "
+                         "(github.event_name == 'workflow_dispatch' && github.ref_name != 'main')")
+        self.assertEqual(steps[0]["run"], "python3 standards/tools/changes.py baseline-check "
+                         "--base \"origin/${{ github.base_ref || 'main' }}\"")
 
 
 if __name__ == "__main__":

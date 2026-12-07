@@ -1172,6 +1172,108 @@ def complete_registered_exam_requests(request: str, bindings: dict) -> list[int]
     return closed
 
 
+_ORPHAN_LISTING: dict[str, list] = {}
+
+# CHG-0827: a lot's own task family: its bound task, its immutable variants
+# (task2, task3, ... as registration_variant names them) and its authorized
+# recovery successor with its variants. Same suffix rule as completed_lots.
+VARIANT_SUFFIX = r"(?:(?:[2-9]|[1-9][0-9]+))?"
+
+
+def lot_family_pattern(lot_id: str, bindings: dict, recoveries: dict) -> str:
+    names = [bindings[lot_id]["task_name"]]
+    if lot_id in recoveries:
+        names.append(recoveries[lot_id]["successor_task"])
+    return "(?:" + "|".join(re.escape(name) + VARIANT_SUFFIX for name in names) + ")"
+
+
+def open_integration_branches() -> list[str]:
+    """Open CP3.5 integration heads, with the same listing as pending_draft."""
+    rows = json.loads(run("gh", "pr", "list", "--repo", REPO,
+                          "--state", "open", "--limit", "100",
+                          "--json", "headRefName"))
+    if not isinstance(rows, list):
+        deny("PENDING_DRAFT_LIST_INVALID")
+    return [str(item["headRefName"]) for item in rows
+            if isinstance(item, dict) and isinstance(item.get("headRefName"), str)
+            and item["headRefName"].startswith("lf/native-integration/")]
+
+
+def pending_lot_integrations(lot_id: str, bindings: dict, recoveries: dict,
+                             open_branches: list[str]) -> list[str]:
+    """Open bot CP3.5 integration PRs of this lot.
+
+    CP3.5 opens lf/native-integration/<task>-run-<id> only from a verified
+    native PASS. While one is open (CI, Train, or attempt 3 waiting for human
+    review) the lot needs no new variant, successor or exam request; if it is
+    closed without merge the lot is evaluated exactly as before.
+    """
+    family = lot_family_pattern(lot_id, bindings, recoveries)
+    others = {row["task_name"] for key, row in bindings.items() if key != lot_id}
+    found = []
+    for branch in open_branches:
+        match = re.fullmatch(r"lf/native-integration/(" + family + r")-run-[1-9][0-9]*", branch)
+        if match and match.group(1) not in others:
+            found.append(branch)
+    return sorted(found)
+
+
+def close_orphan_variant_exam_requests(request: str, completed: dict, bindings: dict,
+                                       recoveries: dict) -> list[dict]:
+    """Close open exam requests of a completed lot's unregistered variants.
+
+    A variant (or successor) whose exam was requested but never registered is
+    left open forever once another task of the same lot was integrated:
+    complete_registered_exam_requests only closes registered tasks and the
+    examiner queue marks it stale. Ciphertext is never read; identity is the
+    same as exam_request_matches (title, Task ID, Pedido), the request must be
+    open, and the integrating task itself is never touched.
+    """
+    if not completed:
+        return []
+    others_all = {row["task_name"] for row in bindings.values()}
+    titles = None  # listed once per sweep process, only if a lot is completed
+    closed = []
+    for lot_id, proof in sorted(completed.items()):
+        if lot_id not in bindings:
+            continue
+        winner = proof.get("task_name")
+        family = lot_family_pattern(lot_id, bindings, recoveries)
+        others = others_all - {bindings[lot_id]["task_name"]}
+        if titles is None:
+            titles = _ORPHAN_LISTING.get("rows")
+            if titles is None:
+                titles = _ORPHAN_LISTING["rows"] = listed_exam_requests()
+        tasks = set()
+        for row in titles:
+            if not isinstance(row, dict) or exam_issue_state(row)[0] != "open":
+                continue
+            match = re.fullmatch(r"EXAM_REQUEST: (" + family + r")", str(row.get("title", "")))
+            if match and match.group(1) != winner and match.group(1) not in others:
+                tasks.add(match.group(1))
+        for task in sorted(tasks):
+            record = storage_path("registrations_root", root=ROOT) / (task + ".json")
+            if record.is_symlink():
+                deny("EXAM_REGISTRATION_SYMLINK")
+            if record.exists():
+                continue  # registered tasks belong to complete_registered_exam_requests
+            for row in exam_request_matches(titles, task, request):
+                if exam_issue_state(row)[0] != "open":
+                    continue
+                number = row.get("number")
+                if type(number) is not int or number <= 0:
+                    deny("EXAM_REQUEST_LIST_UNTRUSTED")
+                require_open(request, lifecycle_api, root=ROOT)
+                run("gh", "issue", "close", str(number), "--repo", REPO,
+                    "--reason", "not planned", "--comment",
+                    f"El lote `{lot_id}` ya está integrado por `{winner}` "
+                    f"(merge `{proof.get('merge_sha')}`). La variante `{task}` "
+                    "nunca se registró; este pedido de examen ya no se necesita "
+                    "(CHG-0827).")
+                closed.append({"lot_id": lot_id, "task": task, "exam_issue": number})
+    return closed
+
+
 def request_missing_exam(request: str, binding: dict, lot: dict) -> dict:
     """Single publication per (request, task, canonical template) per process."""
     task = binding["task_name"]
@@ -2589,6 +2691,20 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     if manual_sha is not None and not any(
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes
+    if sweep and completed and len(completed) < len(lots["lots"]):
+        # CHG-0827: on the sweep, retire exam requests orphaned by a completed
+        # lot. Isolated: a failure is reported, never holds back the chain.
+        # A complete chain keeps its guarantee of no exam-request reads
+        # (test_process_skips_attempt_ledger_and_exam_requests_after_last_pass).
+        try:
+            orphans = close_orphan_variant_exam_requests(request, completed, bindings, recoveries)
+        except (ChainBlocked, RequestStateError, ValueError, OSError) as exc:
+            outcomes.append({"request": request, "status": "ORPHAN_EXAM_REQUEST_CLOSE_BLOCKED",
+                             "reason_code": str(exc)[:200]})
+        else:
+            if orphans:
+                outcomes.append({"request": request, "status": "ORPHAN_EXAM_REQUEST_CLOSED",
+                                 "closed": orphans})
     if len(completed) == len(lots["lots"]):
         outcomes.append({"request": request, **reconcile_complete_chain(
             request, state, lots, completed, head, sweep=sweep and kind == "TRAIN")})
@@ -2660,6 +2776,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         return outcomes
     if kind != "TRAIN":
         return outcomes
+    open_integrations = None
     for lot_id in result["ready_lot_ids"]:
         lot = next(x for x in lots["lots"] if x["id"] == lot_id)
         if not set(lot["depends_on"]).issubset(completed):
@@ -2676,6 +2793,19 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             if successor.is_file():
                 continue  # no second successor, including on later base drift
         elif registered.exists() or registered.is_symlink():
+            # CHG-0827: a verified PASS of this lot already waiting for
+            # integration (CI, Train or attempt-3 human review) is never
+            # superseded by a variant and its exam request. Only here: the
+            # recovery branch never makes a second successor, and an
+            # unregistered task cannot have an integration PR.
+            if open_integrations is None:
+                open_integrations = open_integration_branches()
+            pending = pending_lot_integrations(lot_id, bindings, recoveries, open_integrations)
+            if pending:
+                outcomes.append({"request": request, "lot_id": lot_id,
+                                 "status": "LOT_PASS_PENDING_INTEGRATION",
+                                 "branches": pending})
+                continue
             def relevant_base_diff(base_sha: str) -> set[str]:
                 run("git", "merge-base", "--is-ancestor", base_sha, head)
                 return set(run("git", "diff", "--name-only", base_sha, head).splitlines())
