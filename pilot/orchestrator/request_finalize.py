@@ -443,7 +443,70 @@ def _close_call(api, method, path, payload=None):
         raise GlobalCloseError("T9_GLOBAL_API_FAILURE") from exc
 
 
-def _close_one(api, row, url):
+EXAM_TITLE = re.compile(r"EXAM_REQUEST: ([a-z][a-z0-9_-]{0,31})\Z")
+EXAM_LISTING = "issues?state=open&labels=exam-request"
+
+
+def close_request_exam_requests(api, row, reader, enabled, listing):
+    """CHG-0839: a closed or cancelled request needs no more exams. Close its
+    open exam-request issues as not planned, with one comment each.
+
+    Identity is the one CP3.6 writes (title EXAM_REQUEST: <task>, body lines
+    "- Task ID: `<task>`" and "- Pedido: `<slug>`"); any other issue is left
+    alone. The open list is read once per run (listing caches it). Each
+    effect re-checks the administrative close guard with the request issue
+    already closed. Returns the closed issue numbers."""
+    from pilot.orchestrator.request_lifecycle import _paged
+    slug = row["slug"]
+    if "rows" not in listing:
+        listing["rows"] = _paged(reader, EXAM_LISTING)
+    closed = []
+    for issue in listing["rows"]:
+        match = EXAM_TITLE.fullmatch(str(issue.get("title", "")))
+        body = issue.get("body")
+        number = issue.get("number")
+        if ("pull_request" in issue or match is None or not isinstance(body, str)
+                or f"- Pedido: `{slug}`" not in body
+                or f"- Task ID: `{match.group(1)}`" not in body
+                or issue.get("state") != "open"
+                or type(number) is not int or number <= 0 or number == row["issue"]):
+            continue
+        path = f"/issues/{number}"
+        current = reader(path[1:])
+        if not isinstance(current, dict) or current.get("state") != "open":
+            continue
+        if not enabled(closed=True):
+            return closed
+        marker = f"<!-- LF_EXAM_REQUEST_FINALIZED:{slug}:{number} -->"
+        comments = _paged(reader, path[1:] + "/comments")
+        if not any((c.get("user") or {}).get("login") == BOT
+                   and str(c.get("body", "")).startswith(marker) for c in comments):
+            _close_call(api, "POST", path + "/comments", {"body": (
+                f"{marker}\nEl pedido `{slug}` terminó ({row['stage']}). Este pedido de "
+                f"examen (`{match.group(1)}`) ya no se necesita y se cierra como no "
+                "planificado (CHG-0839).")})
+        if not enabled(closed=True):
+            return closed
+        _close_call(api, "PATCH", path, {"state": "closed", "state_reason": "not_planned"})
+        closed.append(number)
+    return closed
+
+
+def _close_exam_requests(api, row, reader, enabled, listing):
+    """Isolated: a failure is reported and retried on the next run (the close
+    is idempotent); it never undoes or blocks the request's own close."""
+    from pilot.orchestrator.request_lifecycle import RequestStateError
+    try:
+        closed = close_request_exam_requests(api, row, reader, enabled, listing)
+    except (LocalCloseError, GlobalCloseError, RequestStateError, FinalizationError,
+            KeyError, TypeError, ValueError) as exc:
+        print(f"T9_EXAM_REQUEST_CLOSE_FAILURE:{row['slug']}:{type(exc).__name__}")
+        return
+    if closed:
+        print(f"T9_EXAM_REQUESTS_CLOSED:{row['slug']}:" + ",".join(map(str, closed)))
+
+
+def _close_one(api, row, url, listing=None):
     from pilot.orchestrator.request_lifecycle import (
         require_administrative_close, RequestStateError, _paged)
     reader = lambda route: _close_call(api, "GET", "/" + route)
@@ -461,9 +524,11 @@ def _close_one(api, row, url):
     issue = reader(path[1:])
     if not isinstance(issue, dict) or issue.get("state") not in ("open", "closed"):
         raise LocalCloseError("T9_LOCAL_ISSUE_INVALID")
+    listing = {} if listing is None else listing
     if issue["state"] == "closed":
         if row["stage"] == "CHAIN_COMPLETE_VERIFIED" and "lf-request-blocked" in {x.get("name") for x in issue.get("labels", [])} and enabled(closed=True):
             _close_call(api, "DELETE", path + "/labels/lf-request-blocked")
+        _close_exam_requests(api, row, reader, enabled, listing)
         return
     if not enabled():
         return
@@ -485,6 +550,7 @@ def _close_one(api, row, url):
         issue = reader(path[1:])
         if "lf-request-blocked" in {x.get("name") for x in issue.get("labels", [])} and enabled(closed=True):
             _close_call(api, "DELETE", path + "/labels/lf-request-blocked")
+    _close_exam_requests(api, row, reader, enabled, listing)
 
 
 def close(out: Path):
@@ -496,13 +562,14 @@ def close(out: Path):
         deny()
     url = (f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
            f"/actions/runs/{run_id}")
+    listing = {}  # open exam requests, read once per run (CHG-0839)
     for row in manifest:
         try:
             if (not isinstance(row, dict) or not isinstance(row.get("slug"), str)
                     or not re.fullmatch(r"req-[1-9][0-9]*", row["slug"])
                     or type(row.get("issue")) is not int or row["issue"] != int(row["slug"][4:])):
                 raise LocalCloseError("T9_LOCAL_MANIFEST_ROW_INVALID")
-            _close_one(api, row, url)
+            _close_one(api, row, url, listing)
         except (LocalCloseError, RequestStateError, FinalizationError, KeyError, TypeError) as exc:
             print(f"T9_LOCAL_CLOSE_FAILURE:{row.get('slug', 'unknown') if isinstance(row, dict) else 'unknown'}:{type(exc).__name__}")
 
