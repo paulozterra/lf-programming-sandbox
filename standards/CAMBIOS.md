@@ -405,3 +405,4 @@
 | CHG-0851 | ADDITIVE | CP3.7 regenera un H_REPORT atrasado por contenido y por evento (despertar desde el barrido CP3.6, cron como respaldo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1167 |
 | CHG-0855 | EDITORIAL | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1171 |
 | CHG-0860 | ADDITIVE | T9 finalize despacha la auditoría T48 tras cerrar un pedido; el barrido CP3.6 la despierta como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1176 |
+| CHG-0863 | ADDITIVE | PG-13 normaliza los SHA del repositorio git desechable antes del hash: la evidencia deja de cambiar en cada corrida |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
