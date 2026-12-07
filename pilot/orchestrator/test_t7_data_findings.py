@@ -283,3 +283,50 @@ def parity_outputs(root: Path) -> dict:
 def test_backend_and_frontend_findings_keep_their_decisions(tmp_path):
     golden = json.loads((PARITY / "golden.json").read_text("utf-8"))
     assert parity_outputs(tmp_path) == golden
+
+
+# ------------------------------------------------------------------ "modifica" with only the reopened DATA rule
+
+def _modify_package():
+    scopes = {"S-DATA": "DATA", "S-BACKEND": "BACKEND", "S-FRONTEND": "FRONTEND"}
+    reqs = [("REQ-SBX-Y-R-DATA", "S-DATA"), ("REQ-SBX-Y-R-OTHER", "S-DATA"),
+            ("REQ-SBX-Y-R-API", "S-BACKEND"), ("REQ-SBX-Y-R-UI", "S-FRONTEND")]
+    return {
+        "classification": {"implementation_state": "EXISTING"},
+        "request_context": {"target_ref": "SBX-Y"},
+        "non_atomized_fronts": [{"obligation_mode": "MODIFY_SCOPE", "candidate_ref": "repo://y@1"}],
+        "requirements": [{"requirement_id": r, "scope_id": s} for r, s in reqs],
+        "scope_proposals": [{"scope_id": s, "material_front_refs": ["F-" + a]}
+                            for s, a in scopes.items()],
+        "material_fronts": [{"front_id": "F-" + a, "scope_ids": [s],
+                             "requirement_ids": [r for r, rs in reqs if rs == s]}
+                            for s, a in scopes.items()],
+        "applicable_rules": [{"requirement_id": r} for r, _ in reqs],
+    }
+
+
+def test_modify_with_only_the_reopened_data_rule_keeps_only_the_data_scope(tmp_path):
+    """Point 4: the other rules REUSE_AS_IS, so only the DATA scope stays
+    active; the open finding lands in that lot and no modify evidence gap."""
+    from intake import canonical
+    package = _modify_package()
+    decisions = {"REQ-SBX-Y-R-DATA": "EXTEND", "REQ-SBX-Y-R-OTHER": "REUSE_AS_IS",
+                 "REQ-SBX-Y-R-API": "REUSE_AS_IS", "REQ-SBX-Y-R-UI": "REUSE_AS_IS"}
+    ledger = {"schema_version": "T7_REUSE_ASSESSMENT_V1",
+              "obligations": [{"requirement_id": r, "decision": d} for r, d in decisions.items()],
+              "finding_policy": _policy(("req-1:F-U", "SBX-Y-R-DATA", U2, "DATA"))}
+    (tmp_path / "reuse_assessment.json").write_text(json.dumps(ledger), "utf-8")
+    fixture = {"reuse_assessment_sha256": hashlib.sha256(canonical(ledger)).hexdigest(),
+               "reused_scopes": [
+                   {"scope_id": "S-BACKEND", "requirement_ids": ["REQ-SBX-Y-R-API"]},
+                   {"scope_id": "S-FRONTEND", "requirement_ids": ["REQ-SBX-Y-R-UI"]}]}
+    active = plan_lots._active_after_reuse(package, fixture, tmp_path)
+    assert [s["scope_id"] for s in active["scope_proposals"]] == ["S-DATA"]
+    assert [r["requirement_id"] for r in active["requirements"]] == ["REQ-SBX-Y-R-DATA"]
+    assert [f["front_id"] for f in active["material_fronts"]] == ["F-DATA"]
+    assert plan_lots._state_evidence(package, fixture, {"atom_id": "ATOM-1"})["as_is_ref"] == "impl://SBX-Y"
+    plan_lots._check_open_findings(tmp_path, [
+        {"id": "SOL-1", "area": "DATA", "requirement_ids": ["REQ-SBX-Y-R-DATA"], "write_paths": [U2]}])
+    with pytest.raises(plan_lots.PlanningBlocked):
+        plan_lots._check_open_findings(tmp_path, [
+            {"id": "SOL-1", "area": "DATA", "requirement_ids": ["REQ-SBX-Y-R-DATA"], "write_paths": [U1]}])
