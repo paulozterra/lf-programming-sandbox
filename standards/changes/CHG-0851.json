@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0851",
+  "title": "CP3.7 regenera un H_REPORT atrasado por contenido y por evento (despertar desde el barrido CP3.6, cron como respaldo)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026 (punto 2): sí a implementar la regeneración del H_REPORT por evento (por contenido + despacho desde el barrido CP3.6; cron como respaldo; un informe etiquetado cuyo contenido cambió se reemplaza y el nuevo nace sin etiqueta con aviso). Ensayo real: regenerar el H_REPORT de req-1095 sin la deriva."
+  },
+  "reason": "Antes: tras cada merge del Train, CP3.7 conservaba el borrador de H_REPORT existente (REPORT_DRAFT_ALREADY_PRESENT) y solo la corrida programada (--sweep, cron 9/29/49) cerraba un borrador del bot anclado a un main anterior (close_stale_drafts) y lo regeneraba. GitHub entrega ese cron con horas de separación (5 a 9 h los últimos días, hasta 26 h antes), así que un H_REPORT desactualizado (p. ej. #1152 de req-1095, con la deriva de PG-06 ya corregida por CHG-0848) esperaba ese tiempo. Ahora: (1) Por contenido. En el barrido de CP3.7, un borrador del bot anclado a otro main ya no se cierra por base: reconcile genera la evidencia y el H_REPORT sobre el main actual y compara sus bytes con los archivos del pedido que el borrador agrega (draft_files, contra su propia base; su CHG y CAMBIOS.md no cuentan). Si son idénticos, el borrador se conserva con un comentario CP37_CONTENT_CURRENT (uno por main) y conserva su etiqueta: el Train lo actualiza con main al integrarlo, como hizo con #1055. Si difieren, se abre el borrador nuevo sobre el main actual y recién después se cierran los anteriores con un comentario que nombra el nuevo; si alguno tenía ready-to-merge, el comentario lo dice y el borrador nuevo nace sin etiqueta con un aviso de que requiere revisión del owner. (2) Por evento. pg37-evidence.yml acepta workflow_dispatch con sweep=true (source_run_id deja de ser obligatorio; el despacho con source_run_id sigue igual) y el run-name lleva 'sweep <sha de main>'. El barrido CP3.6 (chain-lots.yml, ya despachado por eventos vía R1) agrega, después de despertar a Policy C, un paso que corre pg37_publish.py --wake: si un pedido abierto tiene un borrador de H_REPORT del bot anclado a otro main y todavía no hay un sweep de CP3.7 para este main, lo despacha; uno por main, y el paso nunca hace fallar al barrido CP3.6. El cron queda como respaldo. Regla 8 (lo que funciona no se quita): el despacho con source_run_id, el cron, la conservación de borradores humanos o del mismo main y el cierre por base se mantienen; el cierre por base sigue aplicándose cuando no hay nada que regenerar (sin lotes completos o con el informe ya en main). Las dos pruebas que fijaban el cierre por base (test_chain_completion_reconcile) se ajustan a esa regla sin cambiar lo que verifican. Pruebas nuevas sin red (test_pg37_content_refresh, 20 casos): mismo contenido conserva el borrador etiquetado y comenta una vez por main; contenido distinto abre uno nuevo, cierra el viejo nombrando el nuevo y no copia la etiqueta; archivo de más en el borrador cuenta como cambio; pedido cerrado no toca nada; sin borradores atrasados se conserva como antes; clasificación de borradores; el barrido pasa los atrasados solo si no hay otro conservado; cierre por base sin nada que regenerar; draft_files con git real lee solo los archivos del pedido; el despertar despacha una vez por main y nada sin borrador atrasado de un pedido abierto; cableado de los workflows. Mutación: sin la comparación por contenido fallan 2. Ensayo real: regenerar el H_REPORT de req-1095 (#1152) sin la deriva.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/chain-lots.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/pg37-evidence.yml",
+      "pilot/orchestrator/pg37_publish.py",
+      "pilot/orchestrator/test_chain_completion_reconcile.py",
+      "pilot/orchestrator/test_pg37_content_refresh.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0851.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1167"
+  }
+}

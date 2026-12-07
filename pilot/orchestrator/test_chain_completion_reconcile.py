@@ -104,6 +104,11 @@ class CompletionTests(unittest.TestCase):
                   patch.object(pg37, "request_state", return_value=cl.OPEN),
                   patch.object(pg37.chain_lots, "pending_draft",
                                side_effect=[True, False]),
+                  # CHG-0851: with nothing to regenerate, a stale bot draft
+                  # is still retired by base.
+                  patch.object(pg37, "evidence_drafts", return_value=(
+                      [{"number": 237, "branch": "lf/evidence/req-186-eeeeeeeeeeee",
+                        "labeled": False}], [])),
                   patch.object(pg37.chain_lots, "close_stale_drafts",
                                return_value=[237]) as close,
                   patch.object(pg37.chain_lots, "first_parent_merges",
@@ -129,13 +134,16 @@ class CompletionTests(unittest.TestCase):
                   patch.object(pg37, "request_state", return_value=cl.OPEN),
                   patch.object(pg37.chain_lots, "pending_draft",
                                side_effect=[True, True]),
+                  # CHG-0851: a draft on the current main is kept untouched.
+                  patch.object(pg37, "evidence_drafts", return_value=(
+                      [], ["lf/evidence/req-286-ffffffffffff"])),
                   patch.object(pg37.chain_lots, "close_stale_drafts",
                                return_value=[]) as close,
                   patch.object(pg37.chain_lots, "first_parent_merges",
                                side_effect=AssertionError("must not scan"))):
                 self.assertEqual(pg37.sweep(root=root),
                                  [{"status": "R1_CP37_NO_MISSING_EVIDENCE"}])
-            close.assert_called_once()
+            close.assert_not_called()
 
     def test_non_sweep_does_not_retire_any_pr(self):
         with patch.object(cl, "close_stale_drafts",
