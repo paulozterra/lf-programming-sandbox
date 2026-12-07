@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0869",
+  "title": "Policy C omite el ci del push a main en vez de fallar con TRIGGER_NOT_TRUSTED",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026: sí al filtro workflow_run.event != 'push' en el if: de Policy C, confirmando antes con evidencia que ninguna etapa depende de que Policy C despierte por el CI de push a main (regla 8)."
+  },
+  "reason": "Antes: el job evaluate de auto-integrate.yml corría con cualquier workflow_run exitoso de ci en main, incluido el ci de cada push a main (uno por merge). auto_integrate.main llama a verify_trigger antes de cualquier lectura o escritura y rechaza el evento push con TRIGGER_NOT_TRUSTED (así desde CHG-0086, 12/11/2026), así que esas corridas fallaban sin evaluar ningún PR y despertaban al watchdog (dos corridas por falla, con resultado RUTA_NO_ISSUE_ASSOCIATION, sin efecto). Evidencia (07/12/2026): de las últimas 100 corridas workflow_run de Policy C, 32 fallaron en main; 27 con log dicen TRIGGER_NOT_TRUSTED, 3 ya sin log y 2 TRIGGER_WORKFLOW_NOT_ALLOWED de corridas CP3.5 (evento workflow_run, no cambian aquí); p. ej. 47840276114 (14:18Z, tras el merge de #1180), 47764175106, 47750977648, 47740418373. Regla 8, qué dependía de ese despertar: nada. (a) La corrida rechazada no lee ni escribe nada. (b) WAITING_MAIN_CI es un estado de CP3.6 (chain_lots.main_ci_decision); a CP3.6 lo despierta su propio workflow_run de ci (chain-lots.yml), no Policy C. (c) A Policy C lo siguen despertando: el ci de PR (pull_request), el ci despachado a mano (workflow_dispatch), CP3.5 (workflow_run), el despertar del barrido CP3.6 en main, el aviso notify-policy-c del ci de ramas del bot y su cron cada 15 min. (d) El watchdog no hacía nada con esas fallas (RUTA_NO_ISSUE_ASSOCIATION). Ahora: el if: del job evaluate agrega github.event.workflow_run.event != 'push'; esas corridas quedan skipped. La guardia de Python no cambia (sigue rechazando push, intentos repetidos y otros repositorios). Ningún evento aceptado hoy queda fuera. Pruebas sin red: test_policy_c_skip_push (5 casos): evalúa el if: real del workflow para cada evento (push a main se omite; pull_request, workflow_dispatch de ci en main, CP3.5 workflow_run, schedule y workflow_dispatch siguen; fallido, fork o fuera de main siguen omitidos), la guardia de Python sigue rechazando push, y el evaluador respeta la semántica de GitHub. Mutación: sin el filtro falla 1. Ensayo real: tras el merge, la corrida de Policy C por el ci del push del merge queda skipped, sin TRIGGER_NOT_TRUSTED ni watchdog; el siguiente ci de PR sigue evaluándose.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/auto-integrate.yml",
+      ".github/workflows/ci.yml",
+      "pilot/test_policy_c_skip_push.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0869.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1187"
+  }
+}
