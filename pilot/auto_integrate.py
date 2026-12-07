@@ -174,6 +174,27 @@ def validate_checks(checks, head, required=REQUIRED):
     return {name: found[name]["id"] for name in required}
 
 
+STANDARDS_CHECK = "estándares (catálogo y checks)"
+C9_BASELINE_STEP = "Circuito C9: baseline D11"
+
+
+def require_c9_baseline(api, job_id, head):
+    """CHG-0838: the accepted standards job must have run the C9 baseline
+    step (D11) and passed it. Before, the CI dispatched for a bot PR skipped
+    it (pull_request only) and #1148 merged three new STD-GEN-01 findings."""
+    if type(job_id) is not int or job_id <= 0:
+        block("C9_BASELINE_NOT_RUN")
+    job = api.request("GET", f"/actions/jobs/{job_id}")
+    if not isinstance(job, dict) or job.get("id") != job_id or job.get("head_sha") != head:
+        block("C9_BASELINE_NOT_RUN")
+    steps = [step for step in job.get("steps") or [] if isinstance(step, dict)
+             and str(step.get("name", "")).startswith(C9_BASELINE_STEP)]
+    if len(steps) != 1 or steps[0].get("conclusion") in (None, "skipped"):
+        block("C9_BASELINE_NOT_RUN")
+    if steps[0].get("status") != "completed" or steps[0].get("conclusion") != "success":
+        block("C9_BASELINE_NOT_GREEN")
+
+
 def native_run_reference(pr_body, chg):
     """CHG and body must independently attest the same successful native run."""
     if not isinstance(pr_body, str) or not isinstance(chg, dict):
@@ -757,7 +778,8 @@ def evaluate_one(api, number):
                 if kind in ("generated-t7", "implemented-registry") else
                 REQUIRED + ("T9 request content byte equality",) if kind == "request"
                 else REQUIRED)
-    validate_checks(checks, head, required)
+    accepted = validate_checks(checks, head, required)
+    require_c9_baseline(api, accepted[STANDARDS_CHECK], head)
     latest = api.request("GET", f"/pulls/{number}")
     if (latest.get("head", {}).get("sha") != head
             or latest.get("state") != "open"
