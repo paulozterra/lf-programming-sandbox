@@ -300,7 +300,9 @@ def quota(token: str) -> int | None:
 
 
 def t7_side(tree: Path, case: dict, sha: str) -> dict:
-    folder = tree / "pilot/runs" / SLUG
+    sys.path.insert(0, str(ROOT))
+    from pilot.config.project_config import storage_path   # the tree's own storage layout
+    folder = storage_path("requests_root", root=tree) / SLUG
     if folder.exists():
         return {"status": "REHEARSAL_SLUG_TAKEN"}
     folder.mkdir(parents=True)
