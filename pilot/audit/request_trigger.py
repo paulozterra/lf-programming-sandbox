@@ -137,11 +137,14 @@ def _finalized_request(request: str, repo: str, root: Path, api=None) -> bool:
 
 
 def _non_issue_request(request: str) -> bool:
-    """An enrolled synthetic request has no issue, so nothing to audit.
+    """An enrolled or retired (CHG-0877) synthetic request has no issue, so
+    nothing to audit.
 
     Same allowlist and check that request_state() used before CHG-0625. An
     invalid allowlist raises REQUEST_STATE_UNRESOLVED (fail-closed)."""
-    return not rl.REQUEST.fullmatch(request) and rl._synthetic_allowed(request, rl.ALLOWLIST)
+    return not rl.REQUEST.fullmatch(request) and (
+        rl._synthetic_allowed(request, rl.ALLOWLIST)
+        or rl._synthetic_retired(request, rl.ALLOWLIST))
 
 
 def safe_code(value: str) -> str:

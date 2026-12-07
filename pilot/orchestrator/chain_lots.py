@@ -51,6 +51,7 @@ from pilot.orchestrator.native_route_recovery import sweep as recover_route_defe
 from pilot.orchestrator.native_integration_replay import recover as replay_native_integration
 from pilot.orchestrator.native_integration_replay import recover_unstarted as recover_unstarted_integration
 from pilot.worker_v08.native_feedback_delivery import recover_sweep as recover_native_feedback
+from pilot.orchestrator.feedback_scope import scoped_history as scoped_feedback_history
 from pilot.worker_v08.native_s2_signal import (recover_sweep as recover_s2_verdicts,
                                                publish_lot_verdicts as _s2_publish_lot)
 from pilot.generated_ci_selection import last_executed_ci_run
@@ -89,6 +90,10 @@ def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
     # Only idempotent gh api GETs are retried; POSTs must not be replayed.
     api_get = len(args) >= 3 and args[:2] == ("gh", "api") and args[2] != "-X"
     attempts = 3 if api_get else 1
+    # CHG-0877: inside a sweep a plain REST read also returns its headers, so
+    # X-RateLimit-Remaining is known without an extra call.
+    include = budget.wants_headers(args)
+    command = list(args) + (["--include"] if include else [])
     # CHG-0739: REST reads use the route's read-only App token when the
     # workflow exposes one; writes always keep GH_TOKEN (github-actions[bot]).
     env = gh_read_env(args)
@@ -96,7 +101,7 @@ def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
         if active is not None and args and args[0] == "gh":
             active.record()
         try:
-            p = subprocess.run(list(args), cwd=cwd, stdout=subprocess.PIPE,
+            p = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, timeout=120, env=env)
         except (OSError, subprocess.TimeoutExpired):
             if api_get and attempt + 1 < attempts:
@@ -105,6 +110,9 @@ def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
             if api_get:
                 raise ValueError("GITHUB_TRANSITORIO:API") from None
             deny("COMMAND_UNAVAILABLE")
+        if include:
+            body = budget.split_headers((p.stdout or "").lstrip())
+            p = subprocess.CompletedProcess(p.args, p.returncode, body, p.stderr)
         if not check or p.returncode == 0:
             return p.stdout.strip()
         if api_get:
@@ -2251,6 +2259,19 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             if _state.get("stage") in ({"CHAIN_COMPLETE_CANDIDATE"} | TERMINAL):
                 complete_tasks.add(task)
 
+    # CHG-0877: a request found not OPEN stays out of this whole sweep. Its
+    # lifecycle is resolved once instead of once per task, run and phase; an
+    # OPEN result is never memoized (effects re-check it), nor is a failure.
+    inactive = {}
+
+    def lifecycle(request: str) -> str:
+        if request in inactive:
+            return inactive[request]
+        current = request_state(request, lifecycle_api, root=ROOT)
+        if current != OPEN:
+            inactive[request] = current
+        return current
+
     def pending_task_live(task: str) -> bool:
         # Do not inspect old proposal refs without a plan or after a verified
         # completion. Other recovery phases retain the normal task_live gate.
@@ -2273,7 +2294,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
         request = next(iter(candidates))
         if request in terminal_plans:
             return False
-        return request_state(request, lifecycle_api, root=ROOT) == OPEN
+        return lifecycle(request) == OPEN
 
     def candidate_live(row: dict) -> bool:
         if row["kind"] == "implemented-registry":
@@ -2283,7 +2304,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             raise RequestStateError("REQUEST_STATE_UNRESOLVED")
         if request in terminal_plans:
             return False
-        return request_state(request, lifecycle_api, root=ROOT) == OPEN
+        return lifecycle(request) == OPEN
 
     # Global conflict retirement runs before ALREADY_PREPARED / ALREADY_LABELED
     # can hide a Train failure, including when no owner plans are active.
@@ -2330,13 +2351,25 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
         native_history = _S2_RUNS   # cleared at the start of process()
         NATIVE_RUNS = NATIVE_RUNS_ROUTE
 
+        feedback_skipped = {}
+
         def native_history_api(route):
-            """One read of the Worker run history shared by T22 and S2."""
+            """One read of the Worker run history shared by T22 and S2.
+
+            CHG-0877: S2 keeps the full listing (native_history); T22 gets the
+            same response scoped to the runs it still has to read."""
             if route != NATIVE_RUNS:
                 return api(route)
             if route not in native_history:
                 native_history[route] = api(route)
-            return native_history[route]
+            scoped, skipped = scoped_feedback_history(
+                native_history[route], REPO, ROOT, run, task_live)
+            feedback_skipped.update(skipped)
+            return scoped
+
+        def feedback_skipped_summary():
+            return ([{"status": "FEEDBACK_RUNS_SKIPPED", **feedback_skipped}]
+                    if feedback_skipped else [])
         def bot_pr_live(number, branch):
             return candidate_live({
                 "number": number, "branch": branch,
@@ -2366,8 +2399,11 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
              lambda: retry_native_infra(
                  head, run, api, REPO, ROOT, allowed_task=task_live,
                  format_decision=format_recovery.decision)),
+            # CHG-0877: native_history_api gives T22 only the runs of live
+            # requests whose feedback marker is not yet on the issue.
             ("T22_FEEDBACK",
-             lambda: recover_native_feedback(run, native_history_api, REPO, ROOT)),
+             lambda: recover_native_feedback(run, native_history_api, REPO, ROOT)
+             + feedback_skipped_summary()),
             # S2 (CHG-0729): verdict from the native-s2-signal artifact when
             # T22 could not publish it (also uncharged runs). It reuses T22's
             # single read of the Worker run history: no extra API call.
@@ -2385,6 +2421,15 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                  format_decision=format_recovery.decision)),
         )
         for phase, action in recoveries:
+            # CHG-0877: with the hourly quota under the floor, the idempotent
+            # recoveries wait for a later sweep; registry, T24.1 integration,
+            # pack repair and per-plan progress (exam, registration) still run.
+            if budget.low_quota():
+                budget.defer(phase)
+                repair_outcomes.append({"status": "SWEEP_PHASE_DEFERRED",
+                                        "phase": phase,
+                                        "reason": "SWEEP_QUOTA_LOW"})
+                continue
             try:
                 with budget.phase(phase):
                     repair_outcomes.extend(action())
@@ -2411,7 +2456,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             try:
                 if not route_request_metadata(request):
                     continue
-                current = request_state(request, lifecycle_api, root=ROOT)
+                current = lifecycle(request)
                 if current != OPEN:
                     repair_outcomes.append({"request": request,
                                             "status": inactive_reason(current)})
@@ -2440,7 +2485,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                                         "status": "SKIPPED_NOT_ROUTE_REQUEST"})
                 continue
             try:
-                current = request_state(request, lifecycle_api, root=ROOT)
+                current = lifecycle(request)
                 if current != OPEN:
                     repair_outcomes.append({"request": request,
                                             "status": inactive_reason(current)})
@@ -2505,6 +2550,11 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
     for request, lots, state, bindings in all_plans:
         if terminal_intent(state):
             outcomes.append({"request": request, "status": "REQUEST_CLOSED"})
+            continue
+        if request in inactive:
+            # CHG-0877: same outcome process_one_plan gives a request that is
+            # not OPEN, without first reading its merge history.
+            outcomes.append({"request": request, "status": inactive_reason(inactive[request])})
             continue
         try:
             with budget.phase("CHAIN"):

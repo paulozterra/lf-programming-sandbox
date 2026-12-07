@@ -113,20 +113,38 @@ def unresolved(cause: str | None = None):
     raise RequestStateError(CODE, cause=cause)
 
 
-def _synthetic_allowed(request: str, allowlist: Path) -> bool:
+def _synthetic_lists(allowlist: Path) -> tuple[list, list]:
+    """(enrolled, retired) non-issue requests; both validated, disjoint.
+
+    CHG-0877: a plan without an issue is live only while it is enrolled in
+    ``allowed_non_issue_requests``. The owner retires it by moving it, with a
+    CHG, to ``retired_non_issue_requests``: from then on it resolves as
+    CLOSED_CANCELLED and every stage treats it as a closed request."""
     try:
         if allowlist.is_symlink() or not allowlist.is_file():
             unresolved()
         data = json.loads(allowlist.read_text(encoding="utf-8"))
-        values = data["allowed_non_issue_requests"]
-        if (not isinstance(values, list) or len(values) != len(set(values))
-                or not all(isinstance(v, str) and re.fullmatch(
-                    r"[a-z][a-z0-9_-]{0,63}", v) and not REQUEST.fullmatch(v)
-                    for v in values)):
+        lists = (data["allowed_non_issue_requests"],
+                 data.get("retired_non_issue_requests", []))
+        for values in lists:
+            if (not isinstance(values, list) or len(values) != len(set(values))
+                    or not all(isinstance(v, str) and re.fullmatch(
+                        r"[a-z][a-z0-9_-]{0,63}", v) and not REQUEST.fullmatch(v)
+                        for v in values)):
+                unresolved()
+        if set(lists[0]) & set(lists[1]):
             unresolved()
-        return request in values
+        return lists
     except (OSError, ValueError, TypeError, KeyError):
         unresolved()
+
+
+def _synthetic_allowed(request: str, allowlist: Path) -> bool:
+    return request in _synthetic_lists(allowlist)[0]
+
+
+def _synthetic_retired(request: str, allowlist: Path) -> bool:
+    return request in _synthetic_lists(allowlist)[1]
 
 
 def _finalized(request: str, root: Path) -> bool:
@@ -536,6 +554,8 @@ def request_state(request: str, api, *, root: Path = ROOT,
     if match is None:
         if _synthetic_allowed(request, allowlist or ALLOWLIST):
             return OPEN
+        if _synthetic_retired(request, allowlist or ALLOWLIST):
+            return CLOSED_CANCELLED
         unresolved()
     try:
         view = current_view(api, root)

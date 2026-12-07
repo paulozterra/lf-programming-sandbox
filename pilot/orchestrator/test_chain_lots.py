@@ -23,6 +23,15 @@ import chain_lots
 from pilot.orchestrator import request_lifecycle
 
 
+@pytest.fixture(autouse=True)
+def enrolled_p4_prioridad():
+    # CHG-0877: p4-prioridad is retired on main. These fixtures still use it as
+    # an enrolled plan without an issue, exactly as before the retirement.
+    from pilot.orchestrator.lifecycle_test_support import enrolled_synthetic
+    with enrolled_synthetic("p4-prioridad"):
+        yield
+
+
 def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args], text=True,
                           check=True, capture_output=True).stdout.strip()

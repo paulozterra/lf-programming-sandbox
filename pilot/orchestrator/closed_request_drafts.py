@@ -18,6 +18,9 @@ Two callers share the selection here:
 Only open drafts authored by the bot, in this repository, on a branch of the
 four generated families for a numbered request qualify. Human PRs, PRs from
 forks, ready PRs and drafts of any other branch are never touched.
+CHG-0877: a plan without an issue that the owner retired
+(``retired_non_issue_requests`` in the lifecycle allowlist) is a closed
+request too, so its drafts qualify; an enrolled or unknown one never does.
 """
 from __future__ import annotations
 
@@ -27,7 +30,9 @@ import re
 import sys
 
 BRANCH = re.compile(
-    r"lf/(?:chain-complete|chain-blocked|chain-terminal|evidence)/(req-[1-9][0-9]*)-[0-9a-f]{12}")
+    r"lf/(?:chain-complete|chain-blocked|chain-terminal|evidence)/"
+    r"(req-[1-9][0-9]*|[a-z][a-z0-9_-]{0,63})-[0-9a-f]{12}")
+NUMBERED = re.compile(r"req-[1-9][0-9]*")
 BOT_LOGINS = frozenset({"github-actions[bot]", "app/github-actions", "github-actions"})
 LISTING = "pulls?state=open"
 LIST_LIMIT = 200
@@ -40,7 +45,16 @@ def request_of(*, number, ref, login, draft, same_repository) -> str | None:
             or login not in BOT_LOGINS or draft is not True or same_repository is not True):
         return None
     match = BRANCH.fullmatch(ref)
-    return match.group(1) if match else None
+    if not match:
+        return None
+    slug = match.group(1)
+    if NUMBERED.fullmatch(slug):
+        return slug
+    from pilot.orchestrator import request_lifecycle as rl
+    try:
+        return slug if rl._synthetic_retired(slug, rl.ALLOWLIST) else None
+    except rl.RequestStateError:
+        return None
 
 
 def from_rest(pull, repository: str) -> tuple[str, str] | None:

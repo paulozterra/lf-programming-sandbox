@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0877",
+  "title": "El barrido CP3.6 deja de gastar la cuota de la API en pedidos cerrados: T22 por pedido vivo y por marcador, ciclo de vida una vez por barrido, presupuesto con aviso, cuota baja difiere recuperaciones y retiro gobernado de planes sin issue (p4-prioridad)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 07/12/2026: a las 20:49Z la App de la ruta agotó su cuota por hora (API rate limit exceeded); CP3.6, R1 y el handoff del Train fallaron con 403 y req-1201 quedó detenido antes de registrar su lote. Cada barrido CP3.6 hacía unas 1 100 llamadas aunque no hubiera nada nuevo (T22_FEEDBACK unas 470, CHAIN 210, T20_NATIVE_INFRA 190, PREFLIGHT 120, R1 90; barridos de 19:57, 20:09 y 20:26Z). Pendiente del 01/12 (fase 2 de CHG-0739: reducir el consumo) y retiro de p4-prioridad."
+  },
+  "reason": "Antes: (1) T22 (native_feedback_delivery.recover_sweep) leía jobs y artefactos de cada una de las últimas 100 corridas de worker-native en cada barrido, también de pedidos cerrados y de corridas con feedback publicado hace días; publish() ya rechaza un pedido cerrado y un marcador existente, así que esas lecturas no producían nada (92 corridas terminaban en REQUEST_CLOSED en el barrido 47911367565). (2) Los planes de pedidos cerrados siguen en LOTS_PLANNED en main, así que task_live, T24.1, la reparación de packs y CHAIN volvían a resolver request_state (varias lecturas cada vez) por cada tarea, corrida y fase, y CHAIN leía first_parent_merges antes de saber que el pedido estaba cerrado. (3) p4-prioridad, plan sin issue inscrito en request_lifecycle_allowlist.json, resolvía OPEN para siempre y abría y cerraba sus borradores CHAIN_COMPLETE y H_REPORT (#1184, #1190–#1192, #1194, #1200, #1203). (4) No había presupuesto ni lectura de la cuota restante. Ahora: (1) pilot/orchestrator/feedback_scope.py: native_history_api entrega a T22 el mismo listado de corridas, sin las de pedidos no vivos (mismo task_live que T20 y R1) ni las cuyo marcador LF_NATIVE_VISIBLE_FEEDBACK:{task}:{sha} (o LF_NATIVE_ROUTE_REPLAY_FEEDBACK con su run id) ya publicó el bot en el issue del pedido; una lectura de comentarios por issue y barrido. Una sha cobrada corre una sola vez por tarea (native_run_history rechaza NATIVE_DUPLICATE_PROPOSAL_SHA), así que tarea y sha nombran su único intento. Lo no verificable (ciclo de vida irresoluble, lectura fallida o página llena) conserva la corrida y T22 decide como antes. native_feedback_delivery.py no cambia (sus pines de test_s2_r1 siguen); S2_VERDICT sigue recibiendo el listado completo de la misma única lectura. El resultado agrega FEEDBACK_RUNS_SKIPPED con los conteos. (2) chain_lots.process: un pedido que resulta no OPEN se memoriza para todo el barrido (lifecycle()); task_live, candidate_live, T24.1 y la reparación de packs lo consultan una sola vez y CHAIN da el mismo resultado que process_one_plan (inactive_reason) sin leer su historial. OPEN nunca se memoriza (los efectos vuelven a comprobarlo) ni un fallo (un error transitorio se reintenta). (3) Regla general, documentada en request_lifecycle._synthetic_lists: un plan sin issue sigue vivo solo mientras está inscrito en allowed_non_issue_requests; el owner lo retira moviéndolo con un CHG a retired_non_issue_requests y desde entonces request_state lo resuelve CLOSED_CANCELLED sin lecturas, así que todas las etapas lo tratan como un pedido cerrado; closed_request_drafts cierra sus borradores del bot (solo de un plan retirado; uno inscrito o desconocido nunca); T48 lo sigue saltando como no auditable. Este CHG retira p4-prioridad. No se agrega una detección automática de inactividad: costaría lecturas en cada barrido. (4) sweep_api_budget: LF_SWEEP_API_BUDGET (400 por defecto) emite ::warning::SWEEP_API_BUDGET_EXCEEDED sin fallar; las lecturas gh api simples del barrido piden --include y se lee X-RateLimit-Remaining (sin llamadas extra, se imprime API_RATE_REMAINING); bajo LF_SWEEP_QUOTA_FLOOR (500) se difieren las recuperaciones idempotentes (T20, R1, T22, S2, FORMAT, T23) con SWEEP_PHASE_DEFERRED y siguen T17.4, REGISTRY, T24.1, reparación de packs y CHAIN (registro, examen, integración del pedido vivo). chain-lots.yml toma ambos umbrales de variables del repositorio. Regla 8 (lo que funciona no se quita): T22 nunca publicaba en un pedido cerrado (publish() devuelve inactive_reason), así que filtrar por pedido vivo no pierde feedback tardío; las 23 tareas registradas con issue tienen un único dueño, su propio pedido, así que task_live no deja fuera ninguna; S2 de lotes agotados sigue leyendo el listado completo; T20, R1 y T23 ya filtraban por task_live y no cambian; process_one_plan, close_stale_drafts, T9 y CHG-0868 no cambian. Se retira, con aprobación pedida al owner en la entrega, la vida de p4-prioridad en los barridos: sus borradores CHAIN_COMPLETE y H_REPORT dejan de regenerarse y se cierran; sus archivos y su ficha siguen en el repo (el CI los sigue regenerando y comparando). Las pruebas que usan p4-prioridad como plan sintético vivo lo inscriben ellas mismas (lifecycle_test_support.enrolled_synthetic), como antes. Pruebas sin red: test_cp36_sweep_quota (21 casos).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/chain-lots.yml",
+      ".github/workflows/ci.yml",
+      "pilot/audit/request_trigger.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/closed_request_drafts.py",
+      "pilot/orchestrator/feedback_scope.py",
+      "pilot/orchestrator/lifecycle_test_support.py",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/orchestrator/request_lifecycle_allowlist.json",
+      "pilot/orchestrator/sweep_api_budget.py",
+      "pilot/orchestrator/test_chain_lots.py",
+      "pilot/orchestrator/test_cp36_sweep_quota.py",
+      "pilot/orchestrator/test_finalize_bot_drafts.py",
+      "pilot/test_auto_integrate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0877.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "PENDING"
+  }
+}
