@@ -413,3 +413,4 @@
 | CHG-0873 | ADDITIVE | Un hallazgo DATA sobre un rollback integrado reabre su regla como lote DATA EXTEND de ese U |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1193 |
 | CHG-0875 | ADDITIVE | El registro de implementados resuelve las obligaciones proyectadas por área a su regla de origen; la reutilización empareja por área |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1195 |
 | CHG-0877 | ADDITIVE | El barrido CP3.6 deja de gastar la cuota de la API en pedidos cerrados: T22 por pedido vivo y por marcador, ciclo de vida una vez por barrido, presupuesto con aviso, cuota baja difiere recuperaciones y retiro gobernado de planes sin issue (p4-prioridad) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1205 |
+| CHG-0879 | EDITORIAL | CP3.6: encadenamiento gobernado req-1201 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1209 |

@@ -1,0 +1,128 @@
+{
+  "area": "DATA",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "Cada colaborador pertenece a una empresa y guarda su documento, sus nombres, su sueldo mensual y su estado. El documento es único dentro de la empresa (puede repetirse en otra empresa). El sueldo es mayor que cero, con dos decimales y tipo exacto, nunca flotante. El estado es ACTIVO o INACTIVO. Los datos iniciales son ficticios: tres colaboradores en la primera empresa (uno INACTIVO) y dos en la segunda, con un documento repetido entre empresas. Criterios: un documento repetido en la misma empresa se rechaza y en otra empresa se acepta; un sueldo cero o negativo se rechaza; un estado distinto de ACTIVO o INACTIVO se rechaza; un colaborador sin empresa existente se rechaza; el rollback quita la tabla y la migración se puede volver a aplicar."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/402"
+      ],
+      "outcome": "Cada colaborador pertenece a una empresa y guarda su documento, sus nombres, su sueldo mensual y su estado. El documento es único dentro de la empresa (puede repetirse en otra empresa). El sueldo es mayor que cero, con dos decimales y tipo exacto, nunca flotante. El estado es ACTIVO o INACTIVO. Los datos iniciales son ficticios: tres colaboradores en la primera empresa (uno INACTIVO) y dos en la segunda, con un documento repetido entre empresas. Criterios: un documento repetido en la misma empresa se rechaza y en otra empresa se acepta; un sueldo cero o negativo se rechaza; un estado distinto de ACTIVO o INACTIVO se rechaza; un colaborador sin empresa existente se rechaza; el rollback quita la tabla y la migración se puede volver a aplicar.",
+      "requirement_id": "REQ-SBX-COLAB-R-DATA-COLLABORATORS",
+      "rule_code": "SBX-COLAB-R-DATA-COLLABORATORS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-COLAB-R-DATA-COLLABORATORS",
+          "source_ref": "supabase://lf_ops.reglas/402",
+          "source_status": "VIGENTE",
+          "titulo": "Colaboradores por empresa",
+          "valor_config": {
+            "allowed_status": [
+              "ACTIVO",
+              "INACTIVO"
+            ],
+            "criterios_aceptacion": [
+              {
+                "area": "DATA",
+                "criterio": "Tras V1..Vn existe sbx_collaborators con los cinco colaboradores ficticios."
+              },
+              {
+                "area": "DATA",
+                "criterio": "Mismo document_number en la misma empresa falla; en otra empresa pasa."
+              },
+              {
+                "area": "DATA",
+                "criterio": "monthly_salary 0 o negativo falla; la columna es numeric(18,2)."
+              },
+              {
+                "area": "DATA",
+                "criterio": "status distinto de ACTIVO/INACTIVO falla."
+              },
+              {
+                "area": "DATA",
+                "criterio": "company_id inexistente falla por la FOREIGN KEY."
+              },
+              {
+                "area": "DATA",
+                "criterio": "U quita sbx_collaborators; V se reaplica."
+              },
+              {
+                "area": "BACKEND",
+                "criterio": "El servicio lee sbx_collaborators filtrando por el company_id de la empresa de la sesión."
+              }
+            ],
+            "engine": "postgres",
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_EXERCISE",
+            "rollback_dir": "apps/time-service/src/main/resources/db/rollback (fuera de la ubicación de Flyway)",
+            "schema": {
+              "columns": {
+                "company_id": "bigint NOT NULL, FK a sbx_companies(id)",
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "document_number": "varchar(20) NOT NULL",
+                "full_name": "varchar(160) NOT NULL",
+                "id": "bigint identidad, PK (STD-DB-02)",
+                "monthly_salary": "numeric(18,2) NOT NULL, CHECK monthly_salary > 0 (STD-API-08, nunca float)",
+                "status": "varchar(8) NOT NULL, CHECK ACTIVO | INACTIVO (STD-DB-05)",
+                "updated_at": "timestamptz NOT NULL DEFAULT now(), mantenido por trigger (STD-DB-04)"
+              },
+              "table": "sbx_collaborators",
+              "unique": "(company_id, document_number)"
+            },
+            "seed": "FICTITIOUS_ONLY",
+            "seed_location": "en la misma migración V que crea la tabla",
+            "seed_rows": [
+              {
+                "company_code": "SBX-EMP-001",
+                "document_number": "90000001",
+                "full_name": "Ana Prueba Uno",
+                "monthly_salary": "2500.00",
+                "status": "ACTIVO"
+              },
+              {
+                "company_code": "SBX-EMP-001",
+                "document_number": "90000002",
+                "full_name": "Bruno Prueba Dos",
+                "monthly_salary": "3100.50",
+                "status": "ACTIVO"
+              },
+              {
+                "company_code": "SBX-EMP-001",
+                "document_number": "90000003",
+                "full_name": "Carla Prueba Tres",
+                "monthly_salary": "1800.00",
+                "status": "INACTIVO"
+              },
+              {
+                "company_code": "SBX-EMP-002",
+                "document_number": "90000001",
+                "full_name": "Diego Prueba Cuatro",
+                "monthly_salary": "4200.00",
+                "status": "ACTIVO"
+              },
+              {
+                "company_code": "SBX-EMP-002",
+                "document_number": "90000005",
+                "full_name": "Elena Prueba Cinco",
+                "monthly_salary": "2750.25",
+                "status": "ACTIVO"
+              }
+            ],
+            "standards": [
+              "STD-DB-01..09 aplican: tablas en plural snake_case, PK bigint identidad, nombres de constraints e índices por defecto de Postgres, created_at/updated_at timestamptz con trigger (STD-DB-04), RLS activo sin privilegios a PUBLIC (STD-DB-06), migración V<n>__<descripcion>.sql con su rollback U<n>__<descripcion>.sql en el directorio de rollback: aplicar, revertir y reaplicar conservando los datos existentes (STD-DB-08)"
+            ],
+            "store": "SANDBOX_RELATIONAL_DB"
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1201",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
