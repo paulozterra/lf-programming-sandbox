@@ -398,4 +398,4 @@
 | CHG-0837 | RELAXING | STD-GEN-01: el texto JSX visible en sus propias líneas (formato Prettier) no se revisa como identificador |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1153 |
 | CHG-0838 | TIGHTENING | Compuerta C9 baseline para PRs del bot: el CI despachado corre baseline-check contra main, Policy C exige ese paso en verde y H1 actualiza desde main las ramas anteriores a la compuerta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1154 |
 | CHG-0841 | ADDITIVE | Al cerrar o cancelar un pedido (T9 finalize), la ruta cierra sus pedidos de examen abiertos como no planificados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1157 |
-| CHG-0845 | EDITORIAL | Pruebas de pilot sin red: gh falso global en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-0845 | EDITORIAL | Pruebas de pilot sin red: gh falso global en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1161 |
