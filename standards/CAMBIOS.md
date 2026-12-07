@@ -410,4 +410,4 @@
 | CHG-0868 | ADDITIVE | T9 finalize cierra los borradores del bot de un pedido cerrado; el barrido CP3.6 lo hace como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1186 |
 | CHG-0869 | ADDITIVE | Policy C omite el ci del push a main en vez de fallar con TRIGGER_NOT_TRUSTED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1187 |
 | CHG-0871 | ADDITIVE | STD-DB-08: el rollback U<n> quita su versión del historial de Flyway; lint, visible con arranque real, ciclo en CI y canario | catalog 0.6.1 → 0.6.2, skill 0.2.0 → 0.2.1 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1189 |
-| CHG-0872 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra |  |
+| CHG-0872 | EDITORIAL | CP3.6: encadenamiento gobernado p4-prioridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1191 |
