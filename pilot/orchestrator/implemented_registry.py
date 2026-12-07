@@ -83,6 +83,28 @@ def _plans(root: Path, commit: str) -> list[tuple[str, dict, dict]]:
     return results
 
 
+def _projected_origin(package: dict, rid, ruled: set) -> str | None:
+    """CHG-0875: the origin requirement of an A9 area projection
+    (REQ-<rule>-<AREA>), from the link the package keeps on the requirement
+    row (derived_from_requirement_id, plus its source_requirement_id and
+    execution_area), never from the id's text. None when the row is missing,
+    repeated or incomplete, or when its origin has no rule evidence."""
+    if not isinstance(rid, str) or not isinstance(package.get("requirements"), list):
+        return None
+    rows = [r for r in package["requirements"]
+            if isinstance(r, dict) and r.get("requirement_id") == rid]
+    if len(rows) != 1:
+        return None
+    row = rows[0]
+    origin = row.get("derived_from_requirement_id")
+    if (not isinstance(origin, str) or not origin or origin == rid or origin not in ruled
+            or not isinstance(row.get("execution_area"), str) or not row["execution_area"]
+            or not isinstance(row.get("source_requirement_id"), str)
+            or not row["source_requirement_id"]):
+        return None
+    return origin
+
+
 def _rules(package: dict, ids: list[str]) -> list[str] | None:
     selected = [r for r in package.get("applicable_rules", [])
                 if isinstance(r, dict) and r.get("requirement_id") in ids]
@@ -91,8 +113,24 @@ def _rules(package: dict, ids: list[str]) -> list[str] | None:
             or any(not isinstance(v, str) or not v for v in codes)):
         return None
     # Don't silently mark an obligation with absent rule evidence as complete.
-    if not set(ids).issubset({r.get("requirement_id") for r in selected}):
-        return None
+    missing = set(ids) - {r.get("requirement_id") for r in selected}
+    if not missing:
+        return sorted(codes)
+    # CHG-0875: an A9 area projection without its own rule row resolves to
+    # its origin's rule through the package's link; the projection must name
+    # that same rule (source_requirement_id). Anything else stays unbound.
+    rules = [r for r in package["applicable_rules"] if isinstance(r, dict)]
+    ruled = {r.get("requirement_id") for r in rules}
+    for rid in missing:
+        origin = _projected_origin(package, rid, ruled)
+        if origin is None:
+            return None
+        row = next(r for r in package["requirements"]
+                   if isinstance(r, dict) and r.get("requirement_id") == rid)
+        own = {r.get("rule_code") for r in rules if r.get("requirement_id") == origin}
+        if own != {row["source_requirement_id"]}:
+            return None
+        codes |= own
     return sorted(codes)
 
 
