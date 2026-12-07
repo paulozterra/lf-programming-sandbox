@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1201data1.oracle.json.age",
+  "holdout_sha256": "02bb879742a8de57c469b0a95a4ef665da2b4dec9cf47bd7c9114d4026e3a935",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_colab_list (SBX-COLAB-R-DATA-COLLABORATORS)",
+  "exam_convention": "LF_S2_V2"
+}
