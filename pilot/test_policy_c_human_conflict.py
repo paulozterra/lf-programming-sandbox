@@ -8,9 +8,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 import unittest
+from unittest.mock import patch
 
 from pilot import auto_integrate as policy
 from pilot.orchestrator.lifecycle_test_support import content, CONTROL
+from pilot.orchestrator import request_lifecycle
 
 NUMBER = 1128
 BRANCH = "lf/chg-human-fixture"
@@ -190,9 +192,9 @@ class Negative(unittest.TestCase):
         self.assert_no_effect(Api(human_pr(mergeable=True)), "HUMAN_CLEAN_TRAIN_BY_EVENT")
         self.assert_no_effect(Api(human_pr(mergeable=None)), "HUMAN_MERGEABILITY_PENDING")
 
-    def test_unlabeled_bot_or_other_base_prs_are_not_listed(self):
+    def test_unlabeled_or_other_base_prs_are_not_listed(self):
         rows = [human_pr(labels=[]), human_pr(labels=[{"name": "other"}]),
-                human_pr(user={"login": policy.BOT}, head={"ref": BRANCH}),
+                human_pr(user={"login": policy.BOT}, labels=[]),
                 human_pr(base={"ref": "release"})]
         api = Api(listing=rows)
         self.assertEqual(policy.run(api, None, scheduled=True), [])
@@ -202,6 +204,98 @@ class Negative(unittest.TestCase):
         api = Api()
         api.pages = lambda path, field: (_ for _ in ()).throw(AssertionError(path))
         self.assertEqual(policy.run(api, None, numbers=[], scheduled=True), [])
+
+
+EVIDENCE = "lf/evidence/req-1095-4ae8bb265738"
+
+
+def bot_pr(branch=EVIDENCE, **changes):
+    return human_pr(user={"login": policy.BOT},
+                    head={"ref": branch, "sha": "b" * 40,
+                          "repo": {"full_name": policy.REPOSITORY}}, **changes)
+
+
+class RequestOpen(unittest.TestCase):
+    """Request-bound bot branches pass the real lifecycle guard; here the
+    request is open (the guard itself is covered by its own suites)."""
+
+    def setUp(self):
+        self.guard = []
+        guard = patch.object(request_lifecycle, "require_pr_open",
+                             side_effect=lambda branch, paths, reader: self.guard.append(branch))
+        guard.start()
+        self.addCleanup(guard.stop)
+
+
+class OwnerLabeledBotPr(RequestOpen):
+    """Owner decision 07/12/2026: the same path for any PR, bot-authored too
+    (#1152, an H_REPORT draft labeled while conflicted, got no Train)."""
+
+    def test_closed_request_blocks_before_any_train(self):
+        def closed(*_a):
+            raise request_lifecycle.RequestStateError("REQUEST_CLOSED")
+        with patch.object(request_lifecycle, "require_pr_open", side_effect=closed):
+            api = Api(bot_pr())
+            self.assertEqual(policy.run(api, None, scheduled=True),
+                             [{"pr": NUMBER, "decision": "BLOCKED:REQUEST_CLOSED"}])
+            self.assertEqual(api.writes, [])
+
+    def test_conflicted_h_report_draft_gets_one_train_per_label(self):
+        api = Api(bot_pr(draft=True))
+        self.assertEqual(policy.run(api, None, scheduled=True),
+                         [{"pr": NUMBER, "decision": "HUMAN_CONFLICT_TRAIN_DISPATCHED"}])
+        self.assertEqual(policy.run(api, None, scheduled=True),
+                         [{"pr": NUMBER, "decision": "HUMAN_TRAIN_IN_PROGRESS"}])
+        self.assertEqual(len(api.dispatches()), 1)
+
+    def test_failed_train_on_a_bot_pr_gets_the_typed_notice_once(self):
+        log = b"TRAIN_BLOCKED BRANCH_CONFLICT pilot/runs/req-1095/H_REPORT.md" + bytes([10])
+        api = Api(bot_pr(), runs=[train_run(920)], log=log)
+        for _ in range(2):
+            self.assertEqual(policy.run(api, None, scheduled=True),
+                             [{"pr": NUMBER, "decision": "PR_CONFLICTO_REQUIERE_HUMANO"}])
+        self.assertEqual(api.dispatches(), [])
+        self.assertEqual(len([w for w in api.writes if w[0].endswith("/comments")]), 1)
+
+    def test_clean_bot_pr_is_left_to_the_label_event(self):
+        api = Api(bot_pr(mergeable=True))
+        self.assertEqual(policy.run(api, None, scheduled=True),
+                         [{"pr": NUMBER, "decision": "HUMAN_CLEAN_TRAIN_BY_EVENT"}])
+        self.assertEqual(api.writes, [])
+
+    def test_bot_or_non_admin_label_on_a_bot_pr_dispatches_nothing(self):
+        for api in (Api(bot_pr(), actor=policy.BOT), Api(bot_pr(), permission="write")):
+            self.assertEqual(policy.run(api, None, scheduled=True),
+                             [{"pr": NUMBER, "decision": "BLOCKED:HUMAN_LABEL_NOT_ADMIN"}])
+            self.assertEqual(api.writes, [])
+
+
+class LabeledPolicyCFamilyPr(RequestOpen):
+    """A Policy C family bot PR already labeled (evaluate_one's label branch)."""
+
+    def test_owner_label_takes_the_conflicted_path(self):
+        api = Api(bot_pr("lf/request/req-9"))
+        self.assertEqual(policy.labeled_bot_pr(api, NUMBER, "request", "lf/request/req-9"),
+                         "HUMAN_CONFLICT_TRAIN_DISPATCHED")
+        self.assertEqual(policy.labeled_bot_pr(api, NUMBER, "request", "lf/request/req-9"),
+                         "HUMAN_TRAIN_IN_PROGRESS")
+        self.assertEqual(len(api.dispatches()), 1)
+
+    def test_t42_dispatches_first_and_is_the_one_train(self):
+        branch = "lf/native-integration/req9task-run-1"
+        api = Api(bot_pr(branch))
+        self.assertEqual(policy.labeled_bot_pr(api, NUMBER, "integration", branch),
+                         "OWNER_LABEL_TRAIN_DISPATCHED")
+        self.assertEqual(policy.labeled_bot_pr(api, NUMBER, "integration", branch),
+                         "HUMAN_TRAIN_IN_PROGRESS")
+        self.assertEqual(len(api.dispatches()), 1)
+
+    def test_bot_label_keeps_r4(self):
+        api = Api(bot_pr("lf/request/req-9"), actor=policy.BOT,
+                  runs=[train_run(921, status="in_progress", conclusion=None)])
+        self.assertEqual(policy.labeled_bot_pr(api, NUMBER, "request", "lf/request/req-9"),
+                         "ALREADY_LABELED")
+        self.assertEqual(api.writes, [])
 
 
 class NoDuplicateTrainForBotPrs(unittest.TestCase):

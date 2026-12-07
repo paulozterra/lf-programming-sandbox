@@ -748,11 +748,12 @@ def human_conflict_notice(api, number, run_id):
 
 
 def human_labeled_candidate(row):
-    """Open same-repo human PR to main with ready-to-merge: the only rows the
-    conflicted-PR path reads. Forks reach evaluate_human_labeled to be
-    rejected with a typed reason."""
+    """Open PR to main with ready-to-merge, whoever authored it: the rows the
+    owner-label path reads (CHG-0834, widened by owner decision 07/12/2026 to
+    bot PRs outside Policy C's families, e.g. lf/evidence H_REPORT drafts).
+    Who applied the label is checked in evaluate_human_labeled (admin human
+    only); forks reach it to be rejected with a typed reason."""
     return (isinstance(row, dict) and type(row.get("number")) is int
-            and row.get("user", {}).get("login") != BOT
             and row.get("base", {}).get("ref") == "main"
             and READY_LABEL in {x.get("name") for x in row.get("labels") or []
                                 if isinstance(x, dict)})
@@ -760,12 +761,15 @@ def human_labeled_candidate(row):
 
 def evaluate_human_labeled(api, number):
     """CHG-0834: GitHub runs no pull_request workflow while a PR has merge
-    conflicts, so an owner's ready-to-merge label on a conflicted human PR
-    starts no Train. Dispatch the Train once per label; the Train merges main,
-    regenerates CAMBIOS.md and re-checks everything, or fails closed with
-    BRANCH_CONFLICT, which gets one typed notice and no new dispatch."""
+    conflicts, so an admin's ready-to-merge label on a conflicted PR starts no
+    Train. Any same-repo PR to main qualifies, human or bot-authored (owner
+    decision 07/12/2026: #1152, an H_REPORT draft, waited with no Train).
+    Dispatch the Train once per label; the Train merges main, regenerates
+    CAMBIOS.md and re-checks everything, or fails closed with BRANCH_CONFLICT,
+    which gets one typed notice and no new dispatch. A label applied by the
+    bot itself never reaches this path (R4 owns it)."""
     pr = api.request("GET", f"/pulls/{number}")
-    if pr.get("state") != "open" or pr.get("user", {}).get("login") == BOT:
+    if pr.get("state") != "open":
         return "HUMAN_NOT_APPLICABLE"
     if pr.get("head", {}).get("repo", {}).get("full_name") != REPOSITORY:
         block("HUMAN_PR_FORK_NOT_ALLOWED")
@@ -862,6 +866,23 @@ def labeled_train_recovery(api, number):
     return "TRAIN_REDISPATCHED_CANCELLED" if runs else "TRAIN_REDISPATCHED_MISSING"
 
 
+def labeled_bot_pr(api, number, kind, branch):
+    """A Policy C family bot PR that already carries ready-to-merge.
+    T42: an owner's label on an integration PR dispatches the Train once.
+    Any other owner label (or T42's, once spent) takes the conflicted-PR path:
+    nothing while the PR is clean (the label event runs the Train), one Train
+    per label while it has conflicts, a typed notice if that Train fails.
+    The bot's own label keeps R4 (labeled_train_recovery)."""
+    if kind == "integration" and owner_labeled_after_last_train(api, number, branch):
+        api.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
+                    {"ref": "main", "inputs": {"pr_number": str(number)}})
+        return "OWNER_LABEL_TRAIN_DISPATCHED"
+    last = _last_ready_label(api, number)
+    if last is not None and (last.get("actor") or {}).get("login", "") != BOT:
+        return evaluate_human_labeled(api, number)
+    return labeled_train_recovery(api, number)
+
+
 def evaluate_one(api, number):
     pr = api.request("GET", f"/pulls/{number}")
     paths = pr_files(api, number)
@@ -884,12 +905,7 @@ def evaluate_one(api, number):
         # T42: an owner's label on a bot PR (e.g. the attempt-3 human gate)
         # gets no pull_request Train while the PR has conflicts, so dispatch
         # the Train once unless one already runs or merged for this label.
-        if kind == "integration" and owner_labeled_after_last_train(
-                api, number, pr["head"].get("ref")):
-            api.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
-                        {"ref": "main", "inputs": {"pr_number": str(number)}})
-            return "OWNER_LABEL_TRAIN_DISPATCHED"
-        return labeled_train_recovery(api, number)
+        return labeled_bot_pr(api, number, kind, pr["head"].get("ref"))
     if kind in ("generated-t7", "implemented-registry"):
         verify_generated_content(api, pr, paths, kind)
     if kind == "exam-retire":
