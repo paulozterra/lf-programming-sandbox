@@ -461,6 +461,7 @@ jobs:
           python3 -m unittest discover -s pilot/orchestrator -p 'test_request_finalize.py' -v
           python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_exam_requests.py' -v
           python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_audit_wake.py' -v
+          python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_bot_drafts.py' -v
       - name: Sandbox Train policy and local Git conflict tests (offline, no token)
         run: |
           python3 -m unittest discover -s pilot -p 'test_sandbox_train_policy.py' -v

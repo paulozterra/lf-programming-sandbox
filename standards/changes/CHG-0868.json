@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0868",
+  "title": "T9 finalize cierra los borradores del bot de un pedido cerrado; el barrido CP3.6 lo hace como respaldo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026: sí al CHG que cierra los borradores del bot de pedidos cerrados (T9 finalize al cerrar y también si ya estaba cerrado; barrido CP3.6 como respaldo), sin tocar PRs humanos ni de pedidos abiertos. Ensayo real: que cierre #1173."
+  },
+  "reason": "Antes: CP3.6 retira sus borradores viejos (close_stale_drafts) solo dentro de reconcile_complete_chain y con el pedido abierto (require_open). Cuando el pedido se cierra, chain_lots.process_one_plan sale antes con inactive_reason, así que sus borradores CHAIN_COMPLETE, CHAIN_BLOCKED, CHAIN_TERMINAL y H_REPORT (ramas lf/chain-complete|chain-blocked|chain-terminal|evidence/<req>-<sha12>) quedaban abiertos para siempre. Caso real: #1173 (CHAIN_COMPLETE_CANDIDATE de req-1095, cerrado el 07/12/2026). Ahora: (1) T9 finalize. request_finalize.close_request_bot_drafts, aislado igual que el cierre de pedidos de examen (CHG-0839), corre al cerrar un pedido terminal y en cada corrida para un pedido que ya estaba cerrado. Lista una vez por corrida los PR abiertos, toma solo los borradores del bot (github-actions), de este repositorio, en una rama generada de ese pedido; relee cada PR; con la guardia administrativa de T9 (issue cerrado, control D22 OPEN, main sin cambios) deja un comentario con marcador (idempotente), cierra el PR y borra su rama. Un fallo se informa (T9_BOT_DRAFT_CLOSE_FAILURE) y nunca deshace ni bloquea el cierre del pedido; un fallo al borrar la rama deja el PR cerrado (T9_BOT_DRAFT_BRANCH_KEPT). El job finalize de request-finalize.yml pasa a contents: write y pull-requests: write para cerrar el PR y borrar la rama; prepare sigue en solo lectura. (2) Respaldo desde el barrido CP3.6: chain-lots.yml agrega, después del despertar de T48, un paso que corre closed_request_drafts.py --sweep. Con la misma selección, lee el ciclo de vida una vez por pedido y cierra (gh pr close --delete-branch con comentario) solo si el pedido está CLOSED_FINALIZED, CLOSED_CANCELLED o CLOSED_FAILED; un pedido abierto o suspendido conserva sus borradores. El paso nunca hace fallar al barrido. Nunca se tocan: PRs humanos, PRs de forks, PRs listos (no borrador), ramas de otras familias ni borradores de pedidos no numerados (p. ej. p4-prioridad). Regla 8 (lo que funciona no se quita): close_stale_drafts, el cierre de T9, sus comentarios, el cierre de pedidos de examen y el despertar de T48 no cambian; solo se agrega. Pruebas sin red: test_finalize_bot_drafts (16 casos: el cierre de un pedido cierra solo sus borradores del bot, con un comentario, y borra la rama; pedido ya cerrado (forma de #1173) se atiende una sola vez; comentario existente no se repite; listado una vez por corrida; pedido suspendido conserva sus borradores; issue abierto sin cierre habilitado no lista nada; un listado fallido no bloquea el cierre; un borrado de rama fallido conserva el cierre; permisos del job; selección para filas de gh CLI; barrido: solo pedidos cerrados, una lectura por pedido, sin trabajo no lee el ciclo de vida, estado sin resolver bloquea sin cerrar, listado lleno bloquea, main nunca lanza, cableado en chain-lots.yml). Mutación: sin la llamada para un pedido ya cerrado fallan 4; sin exigir borrador fallan 2; el barrido sin leer el estado falla 1; T9 sin la guardia administrativa falla 1. Ensayo real: tras el merge, T9 (cada 2 h o por push) o el barrido CP3.6 cierra #1173 sin acción manual, y no toca #1183 ni el borrador H_REPORT de p4-prioridad.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/chain-lots.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/request-finalize.yml",
+      "pilot/orchestrator/closed_request_drafts.py",
+      "pilot/orchestrator/lifecycle_test_support.py",
+      "pilot/orchestrator/request_finalize.py",
+      "pilot/orchestrator/test_finalize_bot_drafts.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0868.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1186"
+  }
+}
