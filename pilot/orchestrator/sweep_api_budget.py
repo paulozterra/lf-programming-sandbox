@@ -4,6 +4,12 @@ Only actions workflow-run inventories and per-run artifact inventories are
 memoized. No admission writes, concurrency controls, or failure responses are
 cached. GitHub CLI PR listings are shared in one fully typed 100-row snapshot;
 writes invalidate it before a subsequent read.
+
+CHG-0877: budget and quota signals. A sweep over ``LF_SWEEP_API_BUDGET``
+calls emits SWEEP_API_BUDGET_EXCEEDED as a warning, never a failure. The
+remaining hourly quota is read from the X-RateLimit-Remaining header of the
+REST reads the sweep already makes (no extra call); under
+``LF_SWEEP_QUOTA_FLOOR`` the non-urgent recovery phases are deferred.
 """
 from __future__ import annotations
 
@@ -12,6 +18,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 import json
+import os
 import re
 
 _ACTIVE = ContextVar("cp36_api_budget", default=None)
@@ -19,6 +26,16 @@ _PHASE = ContextVar("cp36_api_phase", default="PREFLIGHT")
 _RUNS = re.compile(r"actions/workflows/[a-z0-9_-]+[.]yml/runs[?]")
 _ARTIFACTS = re.compile(r"actions/runs/[1-9][0-9]*/artifacts[?]")
 _FIELDS = "number,headRefName,headRefOid,author,isDraft,title"
+DEFAULT_BUDGET = 400
+DEFAULT_QUOTA_FLOOR = 500
+_REMAINING = re.compile(r"(?im)^x-ratelimit-remaining:[ \t]*([0-9]{1,9})[ \t]*\r?$")
+_HEAD_END = re.compile(r"\r?\n\r?\n")
+
+
+def _setting(name, default):
+    """A positive integer from the environment; anything else is the default."""
+    value = os.environ.get(name, "")
+    return int(value) if re.fullmatch(r"[1-9][0-9]{0,6}", value) else default
 
 
 class Session:
@@ -27,6 +44,10 @@ class Session:
         self.hits = Counter()
         self.cache = {}
         self.open_prs = None
+        self.remaining = None
+        self.budget = _setting("LF_SWEEP_API_BUDGET", DEFAULT_BUDGET)
+        self.floor = _setting("LF_SWEEP_QUOTA_FLOOR", DEFAULT_QUOTA_FLOOR)
+        self.deferred = []
 
     def record(self):
         self.calls[_PHASE.get()] += 1
@@ -37,6 +58,14 @@ class Session:
         print(f"API_CALLS:TOTAL:{sum(self.calls.values())}", flush=True)
         for phase, n in sorted(self.hits.items()):
             print(f"API_CACHE_HITS:{phase}:{n}", flush=True)
+        total = sum(self.calls.values())
+        if self.remaining is not None:
+            print(f"API_RATE_REMAINING:{self.remaining}", flush=True)
+        if total > self.budget:
+            print(f"::warning::SWEEP_API_BUDGET_EXCEEDED:{total}:{self.budget}", flush=True)
+        for phase in self.deferred:
+            print(f"::warning::SWEEP_PHASE_DEFERRED_LOW_QUOTA:{phase}:{self.remaining}",
+                  flush=True)
 
 
 @contextmanager
@@ -61,6 +90,39 @@ def phase(name):
 
 def current():
     return _ACTIVE.get()
+
+
+def wants_headers(args):
+    """Only a plain `gh api <route>` read inside a sweep asks for headers."""
+    return (current() is not None and len(args) == 3
+            and tuple(args[:2]) == ("gh", "api") and not str(args[2]).startswith("-"))
+
+
+def split_headers(raw):
+    """Body of a `gh api --include` response; records X-RateLimit-Remaining.
+
+    Output without a status line (an injected test transport) is the body."""
+    if not raw.startswith("HTTP/"):
+        return raw
+    end = _HEAD_END.search(raw)
+    head, body = (raw[:end.start()], raw[end.end():]) if end else (raw, "")
+    match = _REMAINING.search(head)
+    active = current()
+    if match and active is not None:
+        active.remaining = int(match.group(1))
+    return body
+
+
+def low_quota():
+    active = current()
+    return (active is not None and active.remaining is not None
+            and active.remaining < active.floor)
+
+
+def defer(phase):
+    active = current()
+    if active is not None:
+        active.deferred.append(phase)
 
 
 def read(path, fetch):

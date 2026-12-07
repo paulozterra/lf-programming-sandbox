@@ -1,7 +1,10 @@
 """Shared lifecycle API doubles; stdlib only, safe for unittest and pytest."""
 import base64
 import json
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 
 from pilot.orchestrator import request_lifecycle as life
@@ -21,6 +24,17 @@ def content(entries):
 
 
 TEST_MAIN = "e" * 40
+
+
+@contextmanager
+def enrolled_synthetic(*names):
+    """CHG-0877: a test that uses a plan without an issue (p4-prioridad) as a
+    live fixture enrolls it itself; the repository allowlist may retire it."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "request_lifecycle_allowlist.json"
+        path.write_text(json.dumps({"allowed_non_issue_requests": list(names)}), "utf-8")
+        with patch.object(life, "ALLOWLIST", path):
+            yield path
 
 
 def main_response(path, root=None, revision=TEST_MAIN):

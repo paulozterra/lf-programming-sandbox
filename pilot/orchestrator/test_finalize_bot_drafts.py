@@ -18,6 +18,22 @@ from pilot.orchestrator import closed_request_drafts as drafts
 from pilot.orchestrator.lifecycle_test_support import fake_api, TEST_MAIN
 from pilot.orchestrator.test_request_finalize import fixture, SLUG
 
+
+# CHG-0877: p4-prioridad is retired on main. These fixtures still use it as an
+# enrolled plan without an issue, exactly as before the retirement.
+_ENROLLED = None
+
+
+def setUpModule():
+    global _ENROLLED
+    from pilot.orchestrator.lifecycle_test_support import enrolled_synthetic
+    _ENROLLED = enrolled_synthetic("p4-prioridad")
+    _ENROLLED.__enter__()
+
+
+def tearDownModule():
+    _ENROLLED.__exit__(None, None, None)
+
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "example/sandbox"
 ENV = {"GH_TOKEN": "offline", "GITHUB_RUN_ID": "123", "GITHUB_REPOSITORY": REPO}

@@ -9,6 +9,23 @@ from unittest.mock import patch
 
 import auto_integrate as ai
 
+
+# CHG-0877: p4-prioridad is retired on main. These fixtures still use it as an
+# enrolled plan without an issue, exactly as before the retirement.
+_ENROLLED = None
+
+
+def setUpModule():
+    global _ENROLLED
+    from pilot.orchestrator.lifecycle_test_support import enrolled_synthetic
+    _ENROLLED = enrolled_synthetic("p4-prioridad")
+    _ENROLLED.__enter__()
+
+
+def tearDownModule():
+    _ENROLLED.__exit__(None, None, None)
+
+
 HEAD = "a" * 40
 RUN = 43317808597
 
