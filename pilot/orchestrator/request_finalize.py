@@ -506,7 +506,7 @@ def _close_exam_requests(api, row, reader, enabled, listing):
         print(f"T9_EXAM_REQUESTS_CLOSED:{row['slug']}:" + ",".join(map(str, closed)))
 
 
-def _close_one(api, row, url, listing=None):
+def _close_one(api, row, url, listing=None, closed_now=None):
     from pilot.orchestrator.request_lifecycle import (
         require_administrative_close, RequestStateError, _paged)
     reader = lambda route: _close_call(api, "GET", "/" + route)
@@ -546,6 +546,8 @@ def _close_one(api, row, url, listing=None):
         return
     reason = "completed" if row["stage"] == "CHAIN_COMPLETE_VERIFIED" else "not_planned"
     _close_call(api, "PATCH", path, {"state": "closed", "state_reason": reason})
+    if closed_now is not None:
+        closed_now.append(row["slug"])
     if row["stage"] == "CHAIN_COMPLETE_VERIFIED":
         issue = reader(path[1:])
         if "lf-request-blocked" in {x.get("name") for x in issue.get("labels", [])} and enabled(closed=True):
@@ -554,7 +556,6 @@ def _close_one(api, row, url, listing=None):
 
 
 def close(out: Path):
-    from pilot.orchestrator.request_lifecycle import RequestStateError
     api = API(os.environ["GH_TOKEN"])
     run_id = os.environ["GITHUB_RUN_ID"]
     manifest = decode((out / "manifest.json").read_bytes())
@@ -563,13 +564,37 @@ def close(out: Path):
     url = (f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
            f"/actions/runs/{run_id}")
     listing = {}  # open exam requests, read once per run (CHG-0839)
+    closed_now = []  # requests this run closed (CHG-0860)
+    try:
+        _close_rows(api, manifest, url, listing, closed_now)
+    finally:
+        announce_closed(closed_now)
+    return closed_now
+
+
+def announce_closed(slugs):
+    """CHG-0860: T48 (audit-request.yml) runs on the push of the H_REPORT,
+    before this job closes the request, and a close by the bot triggers no
+    workflow. Expose what this run closed so the workflow dispatches T48 right
+    after; written even when a later row fails, because those closes happened."""
+    if not slugs:
+        return
+    print("T9_REQUESTS_CLOSED:" + ",".join(slugs))
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as handle:
+            handle.write("closed=" + ",".join(slugs) + "\n")
+
+
+def _close_rows(api, manifest, url, listing, closed_now):
+    from pilot.orchestrator.request_lifecycle import RequestStateError
     for row in manifest:
         try:
             if (not isinstance(row, dict) or not isinstance(row.get("slug"), str)
                     or not re.fullmatch(r"req-[1-9][0-9]*", row["slug"])
                     or type(row.get("issue")) is not int or row["issue"] != int(row["slug"][4:])):
                 raise LocalCloseError("T9_LOCAL_MANIFEST_ROW_INVALID")
-            _close_one(api, row, url, listing)
+            _close_one(api, row, url, listing, closed_now)
         except (LocalCloseError, RequestStateError, FinalizationError, KeyError, TypeError) as exc:
             print(f"T9_LOCAL_CLOSE_FAILURE:{row.get('slug', 'unknown') if isinstance(row, dict) else 'unknown'}:{type(exc).__name__}")
 

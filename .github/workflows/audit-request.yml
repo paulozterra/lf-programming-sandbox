@@ -1,5 +1,7 @@
 name: T48 audit request on request close
-run-name: T48 audit request ${{ inputs.request || github.sha }}
+# CHG-0860: a dispatched sweep (from T9 after a close, or the CP3.6 fallback)
+# is named 'sweep <main sha>' so the fallback dispatches at most once per main.
+run-name: T48 audit request ${{ inputs.request || (github.event_name == 'workflow_dispatch' && format('sweep {0}', github.sha)) || github.sha }}
 on:
   push:
     branches: [main]
