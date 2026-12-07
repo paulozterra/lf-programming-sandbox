@@ -752,6 +752,20 @@ def assess(index_obj: dict, obligations: list[dict], *,
             continue
         if registry is not None:
             exact, related = _registry_matches(registry, rule, endpoint)
+            if len(exact) > 1:
+                # CHG-0875: a rule with obligations in several areas has one
+                # implementing lot per area (A9 area projections). Only the
+                # entry of this obligation's typed area can attest it.
+                # A legacy obligation without a typed area is never attested
+                # by a projected rule (registry projected_rule_codes). No
+                # match, or several: still ambiguous.
+                area = _scope_area(obligation)
+                own = [row for row in exact
+                       if (row.get("area") == area if area is not None
+                           else rule not in (row.get("projected_rule_codes") or []))]
+                if len(own) != 1:
+                    raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+                exact = own
             if len(exact) > 1 or len(related) > 1 or exact and related:
                 raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
             if exact or related:

@@ -93,3 +93,69 @@ def test_pinned_lots_change_only_where_a_projection_was_unbound():
             assert before is None and now == resolved[key], key
         else:
             assert now == before, key
+
+
+# ------------------------------------------------------------------ registry marker and reuse by area
+
+def test_binding_marks_only_rules_bound_through_a_projection():
+    from pilot.orchestrator.implemented_registry import _rule_binding
+    assert _rule_binding(_package(), ["REQ-SBX-Y-R-DATA-BACKEND", "REQ-SBX-Y-R-API"]) == (
+        ["SBX-Y-R-API", "SBX-Y-R-DATA"], ["SBX-Y-R-DATA"])
+    assert _rule_binding(_package(), ["REQ-SBX-Y-R-DATA", "REQ-SBX-Y-R-API"]) == (
+        ["SBX-Y-R-API", "SBX-Y-R-DATA"], [])
+    assert _rule_binding(_package(projection=False), ["REQ-SBX-Y-R-DATA-BACKEND"]) == (None, [])
+
+
+def _source(root, rel):
+    import hashlib
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("// " + rel + "\n", encoding="utf-8")
+    return {"path": rel, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def _entry(ref, area, codes, projected=None):
+    row = {"request": "req-1", "lot": "SOL-" + area, "area": area, "requirement_ids": ["REQ-X"],
+           "rule_codes": codes, "endpoints": [], "files": [ref], "merge_sha": "b" * 40,
+           "status": "ATTESTED", "reasons": []}
+    if projected:
+        row["projected_rule_codes"] = projected
+    return row
+
+
+def _two_area_registry(tmp_path):
+    data = _source(tmp_path, "apps/time-service/src/main/resources/db/migration/V2__sbx_y.sql")
+    back = _source(tmp_path, "apps/time-service/src/main/java/lf/sandbox/time/y/YService.java")
+    return data, back, {"schema_version": "T7_IMPLEMENTED_REGISTRY_V1", "source_main_sha": "a" * 40,
+                        "entries": [_entry(data, "DATA", ["SBX-Y-R-DATA"]),
+                                    _entry(back, "BACKEND", ["SBX-Y-R-API", "SBX-Y-R-DATA"],
+                                           ["SBX-Y-R-DATA"])]}
+
+
+def test_reuse_picks_the_entry_of_the_obligation_area(tmp_path):
+    from pilot.orchestrator.reuse_assessment import assess, index
+    data, back, registry = _two_area_registry(tmp_path)
+    rows = [{"requirement_id": "REQ-SBX-Y-R-DATA", "source_requirement_id": "SBX-Y-R-DATA",
+             "scope_id": "SBX-Y-DATA"},
+            {"requirement_id": "REQ-SBX-Y-R-DATA-BACKEND", "source_requirement_id": "SBX-Y-R-DATA",
+             "execution_area": "BACKEND", "scope_id": "SBX-Y-BACKEND"}]
+    out = assess(index(tmp_path), rows, registry=registry, root=tmp_path)["obligations"]
+    assert [(r["decision"], r["path"]) for r in out] == [("REUSE_AS_IS", data["path"]),
+                                                         ("REUSE_AS_IS", back["path"])]
+
+
+def test_untyped_obligation_ignores_projected_rules_and_ambiguity_still_blocks(tmp_path):
+    from pilot.orchestrator.reuse_assessment import ReuseBlocked, assess, index
+    data, back, registry = _two_area_registry(tmp_path)
+    legacy = [{"requirement_id": "REQ-SBX-Y-R-DATA", "source_requirement_id": "SBX-Y-R-DATA"}]
+    out = assess(index(tmp_path), legacy, registry=registry, root=tmp_path)["obligations"]
+    assert out[0]["path"] == data["path"]
+    # Two entries of the same area, or a typed area without its entry: ambiguous.
+    registry["entries"].append(_entry(back, "DATA", ["SBX-Y-R-DATA"]))
+    with pytest.raises(ReuseBlocked, match="^REUTILIZACION_INDETERMINADA$"):
+        assess(index(tmp_path), [{**legacy[0], "scope_id": "SBX-Y-DATA"}],
+               registry=registry, root=tmp_path)
+    registry["entries"].pop()
+    with pytest.raises(ReuseBlocked, match="^REUTILIZACION_INDETERMINADA$"):
+        assess(index(tmp_path), [{**legacy[0], "execution_area": "FRONTEND"}],
+               registry=registry, root=tmp_path)

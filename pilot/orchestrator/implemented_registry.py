@@ -106,32 +106,39 @@ def _projected_origin(package: dict, rid, ruled: set) -> str | None:
 
 
 def _rules(package: dict, ids: list[str]) -> list[str] | None:
+    return _rule_binding(package, ids)[0]
+
+
+def _rule_binding(package: dict, ids: list[str]) -> tuple[list[str] | None, list[str]]:
+    """(rule codes of the lot or None, the codes bound only through an A9
+    area projection). The second list is empty for a lot of direct rules."""
     selected = [r for r in package.get("applicable_rules", [])
                 if isinstance(r, dict) and r.get("requirement_id") in ids]
     codes = {r.get("rule_code") for r in selected}
     if (not isinstance(package.get("applicable_rules"), list)
             or any(not isinstance(v, str) or not v for v in codes)):
-        return None
+        return None, []
     # Don't silently mark an obligation with absent rule evidence as complete.
     missing = set(ids) - {r.get("requirement_id") for r in selected}
     if not missing:
-        return sorted(codes)
+        return sorted(codes), []
     # CHG-0875: an A9 area projection without its own rule row resolves to
     # its origin's rule through the package's link; the projection must name
     # that same rule (source_requirement_id). Anything else stays unbound.
     rules = [r for r in package["applicable_rules"] if isinstance(r, dict)]
     ruled = {r.get("requirement_id") for r in rules}
+    direct = set(codes)
     for rid in missing:
         origin = _projected_origin(package, rid, ruled)
         if origin is None:
-            return None
+            return None, []
         row = next(r for r in package["requirements"]
                    if isinstance(r, dict) and r.get("requirement_id") == rid)
         own = {r.get("rule_code") for r in rules if r.get("requirement_id") == origin}
         if own != {row["source_requirement_id"]}:
-            return None
+            return None, []
         codes |= own
-    return sorted(codes)
+    return sorted(codes), sorted(codes - direct)
 
 
 def _contract_endpoints(root: Path, commit: str, lot: dict) -> list[str] | None:
@@ -224,6 +231,8 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
         # INFRA and CONTRATO lots enable or declare other lots' obligations;
         # they never implement a business rule, so they claim no rule codes.
         rule_codes = [] if area in NON_IMPLEMENTING_AREAS else _rules(package, ids)
+        projected = ([] if area in NON_IMPLEMENTING_AREAS or not rule_codes
+                     else _rule_binding(package, ids)[1])
         # INFRA and DATA expose no API by nature: endpoints are not applicable,
         # not "not derivable".
         endpoints = [] if area in NO_API_AREAS else _contract_endpoints(root, merge_sha, lot)
@@ -248,6 +257,9 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
             "request": slug, "lot": lot.get("id"), "area": lot.get("area"),
             **({"lot_kind": lot["lot_kind"]} if lot.get("lot_kind") else {}),
             "requirement_ids": ids, "rule_codes": rule_codes or [],
+            # CHG-0875: rules this lot implements only as an area projection
+            # of another area's rule (absent for lots of direct rules).
+            **({"projected_rule_codes": projected} if rule_codes and projected else {}),
             "endpoints": endpoints or [], "files": files,
             "merge_sha": merge_sha,
             "status": "NO_DERIVABLE" if reasons else "ATTESTED",

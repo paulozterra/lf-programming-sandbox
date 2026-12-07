@@ -593,13 +593,20 @@ jobs:
           from pilot.orchestrator.reuse_assessment import assess,index
           root=pathlib.Path(".")
           registry=json.loads((root/"pilot/registry/implemented.json").read_text())
-          available={rule for row in registry["entries"] for rule in row["rule_codes"]}
+          from pilot.orchestrator.declared_dependencies import _req_area
+          # CHG-0875: a requirement is covered in its own typed area (A9 area
+          # projections have one implementing lot per area); a legacy untyped
+          # requirement by an entry that holds the rule directly.
+          def covered(r):
+              rule,area=r.get("source_requirement_id"),_req_area(r)
+              return any(rule in row["rule_codes"] and (row.get("area")==area if area
+                         else rule not in row.get("projected_rule_codes",[]))
+                         for row in registry["entries"])
           candidates=[]
           for file in sorted((root/"pilot/runs").glob("*/analysis.json")):
               package=json.loads(file.read_text())
-              refs={r.get("source_requirement_id") for r in package.get("requirements",[])
-                    if isinstance(r,dict)}
-              if refs and refs.issubset(available):
+              reqs=[r for r in package.get("requirements",[]) if isinstance(r,dict)]
+              if reqs and all(covered(r) for r in reqs):
                   candidates.append(package)
           assert candidates, "T7_HISTORICAL_RULE_BINDING_NOT_FOUND"
           for package in candidates:
