@@ -196,6 +196,7 @@ def test_bad_pr_collection_does_not_prevent_other_pr_retirement():
                "CI_DERIVED_GEN_API_STALE" for r in result)
 
 
+@pytest.mark.gh_unavailable   # CHG-0845: its gh calls fail offline, as in CI before
 def test_full_sweep_isolates_t17_4_and_t23_errors_and_processes_healthy_request():
     plans = [("req-901", {"lots": []}, {"stage": "BLOCKED"},
               {"L1": {"task_name": "goodtask"}})]

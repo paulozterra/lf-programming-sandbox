@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0845",
+  "title": "Pruebas de pilot sin red: gh falso global en pilot/conftest.py",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026 (punto 4): sí al CHG del gh falso en todas las pruebas, dejando la de test_m3 que lo hace a propósito."
+  },
+  "reason": "Un detector local que bloquea todo gh real durante las pruebas encontró, además de B3 (CHG-0842), 9 pruebas de pilot que invocan gh: 4 de test_route_read_token (en Linux ya usan su propio gh falso; en Windows ese script no se ejecuta y llamaban al gh real), 4 de test_t18_1_sweep_isolation y 1 de test_t25_1_github_lists_isolation (gh pr list y gh api git/ref/heads/main desde el barrido). En CI no llegaban a la red solo porque esos pasos no tienen GH_TOKEN y gh falla al instante; en una máquina con gh autenticado eran lecturas reales a GitHub. Ahora un fixture autouse de pilot/conftest.py pone un gh falso primero en el PATH de cada prueba (registra sus argumentos y sale con 97), quita los tokens de GitHub del entorno (GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN, LF_GH_READ_TOKEN; ningún paso pytest del CI los tiene), usa un directorio de configuración de gh vacío y un GH_HOST no resoluble (donde el falso POSIX no puede ejecutarse, el gh real no tiene credenciales ni host alcanzable). Una prueba que invoque gh falla, salvo que esté marcada gh_unavailable: las 5 del barrido se marcan así, porque ejercitan la ruta con GitHub no disponible y solo necesitan que gh falle, sin red, igual que hoy en CI. Las pruebas con su propio gh falso antes en el PATH (test_m3_github_reader, que lo comprueba a propósito, test_route_read_token, test_s2_exam_convention, test_t49_1_cp35) no cambian. Solo cambian pruebas; el código de la ruta no cambia. Alcance: pruebas pytest bajo pilot/; las suites unittest no usan conftest.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/conftest.py",
+      "pilot/orchestrator/test_t18_1_sweep_isolation.py",
+      "pilot/orchestrator/test_t25_1_github_lists_isolation.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0845.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
