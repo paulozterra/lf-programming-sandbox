@@ -1,0 +1,1014 @@
+{
+  "schema_version": "LF_DEEP_AUDIT_REPORT_V2",
+  "phases": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "checklist": [
+    {
+      "ekb_code": "LF-PE-STEP70-RUN-CLOSED-EKB-ENFORCEMENT-OPEN-20261031-005",
+      "applies": true,
+      "reason": "Cada una de las 8 reglas tiene su tarea con evidencia medida; el criterio de reaplicación del rollback solo se cumple por SQL manual, no por Flyway (F-DATA-ROLLBACK-FLYWAY-HISTORY).",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-DATA-RUN",
+        "EV-RB-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "IG-M1013-REPOSITORY-REPAIR-POLICY-054",
+      "applies": true,
+      "reason": "Reparto revisado: reglas DATA al lote DATA (con variantes -BACKEND al lote BACKEND), ISOLATION/LIST/SESSION al BACKEND, UI-* al FRONTEND y todas al CONTRATO; coherente con el trabajo de cada lote. La corrección propuesta va en un pedido nuevo.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-ANA"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PE10A-ASSERTION-CONTRACT-PASSWHEN-NULL-READY-20261027-001",
+      "applies": true,
+      "reason": "Campos obligatorios del contrato (items, monthly_salary.amount/currency, code de 401/404) todos con productor; trace_code es opcional y no se emite.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-OAS",
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PROMO-INDEPENDENT-JUDGE-OWNER-20261114-001",
+      "applies": true,
+      "reason": "Esta auditoría no concede promoción: promotion_authorized=false; autoridad del owner separada.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    }
+  ],
+  "audit_context": {
+    "audit_id": "AUDIT-req-1095-2026-12-07",
+    "source_revision": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7",
+    "started_at": "2026-12-07T08:21:16Z",
+    "source_execution_id": null,
+    "source_run_started_at": null,
+    "new_e2e_executed": false,
+    "ig_execution_required": false,
+    "ig_invocation_verified": false,
+    "promotion_authorized": false,
+    "authority_ref": null
+  },
+  "audit_tasks": [
+    {
+      "id": "RULE:SBX-COLAB-R-DATA-COLLABORATORS",
+      "description": "Cada colaborador pertenece a una empresa y guarda su documento, sus nombres, su sueldo mensual y su estado. El documento es único dentro de la empresa (puede repetirse en otra empresa). El sueldo es mayor que cero, con dos decimales y tipo exacto, nunca flotante. El estado es ACTIVO o INACTIVO. Los datos iniciales son ficticios: tres colaboradores en la primera empresa (uno INACTIVO) y dos en la segunda, con un documento repetido entre empresas. Criterios: un documento repetido en la misma empresa se rechaza y en otra empresa se acepta; un sueldo cero o negativo se rechaza; un estado distinto de ACTIVO o INACTIVO se rechaza; un colaborador sin empresa existente se rechaza; el rollback quita la tabla y la migración se puede volver a aplicar.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V2",
+        "EV-U2",
+        "EV-DATA-RUN",
+        "EV-RB-RUN"
+      ],
+      "reason": "CUMPLE parcial: tabla, unicidad por empresa, sueldo numeric(18,2) > 0 (también NaN), estado ACTIVO/INACTIVO, FK y semillas (3+2, una INACTIVO, documento repetido entre empresas) medidos en Postgres local; U2 quita la tabla y V2 se reaplica por SQL. INCUMPLE la reaplicación por Flyway, que es como arranca el servicio: ver F-DATA-ROLLBACK-FLYWAY-HISTORY."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-DATA-COMPANIES",
+      "description": "Las empresas viven en el almacén persistente del sandbox con identificador, razón social y un código único. Las cuentas B2B existentes pasan a pertenecer a una empresa: el código de empresa de cada cuenta debe existir en la tabla de empresas, sin cambiar ni perder las cuentas ya guardadas. Los datos iniciales son dos empresas ficticias. Criterios: la migración crea la tabla de empresas con código único; un código repetido se rechaza; una cuenta con un código de empresa inexistente se rechaza; las cuentas existentes siguen igual tras aplicar la migración; el rollback quita lo agregado y la migración se puede volver a aplicar.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V2",
+        "EV-U2",
+        "EV-V1",
+        "EV-DATA-RUN",
+        "EV-RB-RUN"
+      ],
+      "reason": "CUMPLE parcial: código único (23505), cuenta con empresa inexistente rechazada (23503), cuentas existentes idénticas antes/después de V2, dos empresas ficticias; U2 quita lo agregado sin tocar cuentas. Misma brecha de reaplicación con Flyway: ver F-DATA-ROLLBACK-FLYWAY-HISTORY."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-ISOLATION",
+      "description": "Ningún pedido devuelve colaboradores de otra empresa. El listado ignora cualquier parámetro que intente elegir la empresa (por ejemplo company_code o company_id) y usa siempre la empresa de la sesión. GET /api/v1/collaborators/{id} devuelve el colaborador solo si es de la empresa de la sesión; uno de otra empresa responde 404 con el mismo cuerpo que un identificador inexistente. Criterios: pedir el listado con company_code=SBX-EMP-002 sigue devolviendo solo SBX-EMP-001; pedir por identificador un colaborador de SBX-EMP-002 responde 404 igual que uno inexistente.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: company_code/company_id en la consulta se ignoran (cuerpo idéntico); detalle de un colaborador de SBX-EMP-002 y de un id inexistente devuelven 404 problem+json con el mismo cuerpo (mediana 7,1 ms frente a 6,7 ms); la empresa vacía no lee ids de otra empresa."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-LIST-OWN-COMPANY",
+      "description": "GET /api/v1/collaborators devuelve 200 con los colaboradores de la empresa de la cuenta en sesión, y solo de ella, ordenados por nombres y luego por identificador. Cada elemento trae id, document_number, full_name, status y monthly_salary como monto decimal en texto con dos decimales y moneda PEN. Una empresa sin colaboradores devuelve una lista vacía con 200. Criterios: la cuenta demo de SBX-EMP-001 recibe sus tres colaboradores en ese orden y ninguno de SBX-EMP-002; el sueldo llega como texto con dos decimales.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: 200 con los tres colaboradores de SBX-EMP-001 ordenados por nombres e id, sin filas de SBX-EMP-002; campos exactos; amount como texto con dos decimales y currency PEN; empresa sin colaboradores devuelve {items: []}."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-SESSION-REQUIRED",
+      "description": "Solo una sesión B2B válida (la que emite el login B2B existente y que acepta GET /api/auth/session) puede ver colaboradores. Sin token, con un token desconocido, vencido o revocado, el listado y el detalle responden 401 con el formato de error de STD-API (application/problem+json con status 401 y código SBX-COLAB-E-UNAUTHENTICATED) y sin datos. Criterios: sin cabecera Authorization responde 401 problem+json; con un token inventado responde 401; tras cerrar sesión el mismo token responde 401.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-LOGIN-SVC",
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: sin Authorization, token inventado, token revocado por logout y sesión vencida responden 401 application/problem+json con SBX-COLAB-E-UNAUTHENTICATED y sin items, en listado y detalle; con token inválido un id ajeno da 401, no 404."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-UI-BULK-BUTTON",
+      "description": "La pantalla muestra un botón visible con el texto Carga masiva. En este ejercicio el botón no tiene destino funcional: activarlo no navega, no abre nada y no llama al servicio. La carga masiva real está fuera de alcance. Criterios: el botón Carga masiva es visible con sesión; al activarlo la URL y la tabla no cambian y no hay pedidos de red.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: botón type=button 'Carga masiva' visible con sesión; al activarlo (clic y Enter) no hay pedidos de red, ni navegación, ni cambios en la tabla."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-UI-ROUTE",
+      "description": "La pantalla vive en la ruta /sbx-colab-list. Sin sesión redirige al login B2B existente con /sbx-b2b-login?next=/sbx-colab-list, igual que /sbx-rem-list, y no muestra datos. La sesión es la que el login B2B guarda en sessionStorage con la clave sbx-session-token. Criterios: abrir /sbx-colab-list sin sesión termina en /sbx-b2b-login?next=/sbx-colab-list; si el servicio responde 401 también redirige.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-REM",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: sin sbx-session-token redirige a /sbx-b2b-login?next=/sbx-colab-list sin llamar al servicio ni pintar datos; un 401 del servicio redirige y borra el token; mismo patrón que /sbx-rem-list."
+    },
+    {
+      "id": "RULE:SBX-COLAB-R-UI-TABLE",
+      "description": "Con sesión, la pantalla titulada Colaboradores de la empresa muestra una tabla con las columnas Nombres, Documento, Estado y Sueldo mensual, en el orden que devuelve el servicio. El sueldo se muestra con dos decimales y la moneda (por ejemplo S/ 2,500.00). Sin colaboradores muestra el texto No hay colaboradores registrados para tu empresa. y no muestra la tabla. Criterios: con datos se ven las cuatro columnas y una fila por colaborador; con lista vacía se ve el texto del estado vacío.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: título 'Colaboradores de la empresa', columnas Nombres/Documento/Estado/Sueldo mensual, una fila por colaborador en el orden del servicio, sueldo 'S/ 2,500.00' (miles 'S/ 1,234,567.89'); lista vacía muestra el texto del estado vacío sin tabla."
+    },
+    {
+      "id": "SEC:AUTH-LOCKOUT",
+      "description": "Autenticación y bloqueo por intentos (umbral, ventana, desbloqueo, por cuenta y por origen).",
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-LOGIN-SVC"
+      ],
+      "reason": "NOT_APPLICABLE: el pedido no autentica ni cambia el bloqueo; reutiliza la sesión del login B2B existente."
+    },
+    {
+      "id": "SEC:USER-ENUM",
+      "description": "Enumeración: mismo estado, texto y tiempo para recurso inexistente y ajeno; cuentas inexistentes y clave errada.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: no hay búsqueda de cuentas; para colaboradores, id ajeno e inexistente dan el mismo estado, cuerpo y tipo (404 SBX-COLAB-E-NOT-FOUND), tiempos medianos 7,1/6,7 ms en 30 muestras; sin sesión siempre 401 antes de mirar el id."
+    },
+    {
+      "id": "SEC:PASSWORD-HASH",
+      "description": "Hash de contraseñas (algoritmo, sal, costo; nunca en claro ni en logs).",
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-SVC"
+      ],
+      "reason": "NOT_APPLICABLE: el pedido no maneja contraseñas."
+    },
+    {
+      "id": "SEC:SESSION-TOKENS",
+      "description": "Sesiones y tokens: almacenamiento, expiración e invalidación (logout, bloqueo).",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LOGIN-SVC",
+        "EV-LIB",
+        "EV-BE-RUN",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: el servicio valida el token por su SHA-256 con revocación, vencimiento e inactividad (logout y vencida dan 401); la pantalla lee sessionStorage (impuesto por la regla UI-ROUTE, heredado del login) y borra el token al recibir 401."
+    },
+    {
+      "id": "SEC:REDIRECTS",
+      "description": "Redirecciones (next, returnTo): solo rutas internas, sin open redirect.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: la única redirección usa la constante interna /sbx-b2b-login?next=/sbx-colab-list; no se lee next ni returnTo de la URL."
+    },
+    {
+      "id": "SEC:SQLI-INPUT",
+      "description": "Inyección SQL (parámetros enlazados) y validación de entrada.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: consultas con parámetros enlazados de JdbcTemplate; el id se convierte con Long.parseLong (un '1 OR 1=1' da el 404 genérico) y los parámetros de consulta no se leen (inyección en company_code ignorada)."
+    },
+    {
+      "id": "SEC:XSS-HTML",
+      "description": "XSS y manejo de HTML en el frontend.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: sin dangerouslySetInnerHTML ni innerHTML; un nombre con <img onerror> se pinta como texto (0 elementos img, sin ejecución)."
+    },
+    {
+      "id": "SEC:CORS-HEADERS",
+      "description": "CORS (orígenes, credenciales) y cabeceras de seguridad que el pedido define o cambia.",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE parcial: el pedido no define CORS ni cabeceras y un origen ajeno no recibe Access-Control-Allow-Origin (preflight y GET). Observación sin regla que la exija: las respuestas con sueldos no llevan Cache-Control: no-store (solo Content-Type); se propone añadirla en un pedido nuevo."
+    },
+    {
+      "id": "SEC:ERROR-LEAK",
+      "description": "Errores que filtren información (stack, SQL, existencia, detalles internos).",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-RB-RUN"
+      ],
+      "reason": "CUMPLE: 401 y 404 son problem+json mínimos (type, title, status, code); el 500 observado tras el rollback (ver F-DATA-ROLLBACK-FLYWAY-HISTORY) es el JSON por defecto de Spring sin traza ni SQL."
+    },
+    {
+      "id": "SEC:SECRETS-REAL-DATA",
+      "description": "Secretos o datos reales en el diff del pedido (regla 3 de CLAUDE.md).",
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V2",
+        "EV-PAGE",
+        "EV-OAS"
+      ],
+      "reason": "CUMPLE: sin secretos en el diff; semillas ficticias (empresas 'Empresa Demo', nombres 'Prueba', documentos 9000000x)."
+    }
+  ],
+  "evidence_catalog": [
+    {
+      "id": "EV-CTRL",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxcolablist/SbxColabListController.java",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Controlador del listado y detalle leído línea a línea en el commit de cierre.",
+      "capture_sha256": "c3e6f9f01e7784f70fe80fae947cf57250ff3e3b0f9fd0e9f721bb7ef1d92fdd"
+    },
+    {
+      "id": "EV-SVC",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxcolablist/SbxColabListService.java",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Servicio: resolución de empresa por sesión, consultas enlazadas y formato del sueldo leídos.",
+      "capture_sha256": "9303bc15f264d876e5a355dbb11e89b5acf2bf3614a3e93cf0dcadb22c2513eb"
+    },
+    {
+      "id": "EV-LOGIN-SVC",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Servicio reutilizado: checkB2bSession (hash del token, revocación, vencimiento, inactividad) y semilla de cuentas.",
+      "capture_sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da"
+    },
+    {
+      "id": "EV-V1",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Migración previa de cuentas B2B (company_code sin FK).",
+      "capture_sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+    },
+    {
+      "id": "EV-V2",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Migración V2 leída: empresas, FK de cuentas, colaboradores, restricciones, semillas y RLS.",
+      "capture_sha256": "05201b5aa1588827c19dfb12ac7ba8f2aab739e991ecc7a9af93cfc463e304c2"
+    },
+    {
+      "id": "EV-U2",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Rollback U2 leído: borra tablas y la FK; no toca el historial de Flyway.",
+      "capture_sha256": "f9ed8b0dd778c8c033b8f09a732d0c062f0e1b1820e623cb2b528957ce3ebb84"
+    },
+    {
+      "id": "EV-PROPS",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "apps/time-service/src/main/resources/application.properties",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Flyway habilitado al arrancar con classpath:db/migration.",
+      "capture_sha256": "99c4b9464a79142b5a18b63d6c0d3e59ebaa2d21f477411e97e9e26d711a4f5b"
+    },
+    {
+      "id": "EV-OAS",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "contracts/sbx-colab-list.openapi.yaml",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Contrato OpenAPI del listado y detalle leído.",
+      "capture_sha256": "9bf798cb7225386c000e6f4827353089ef1c916994444ba1a5d370c1353fa7b8"
+    },
+    {
+      "id": "EV-PAGE",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "frontend/src/app/sbx-colab-list/page.tsx",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Pantalla /sbx-colab-list leída línea a línea.",
+      "capture_sha256": "afc5e113d66e5f86800e51b8e10869bc0af02dc27d2fcb920b37543e99869ce9"
+    },
+    {
+      "id": "EV-LIB",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "frontend/src/lib/sbx-colab-list.ts",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Cliente del listado y formato del sueldo leídos.",
+      "capture_sha256": "29a4f98def762dc6d1fb9366662b6409de526c0d02f4724755ab9edf61f81a81"
+    },
+    {
+      "id": "EV-REM",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "frontend/src/app/sbx-rem-list/page.tsx",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Pantalla protegida existente usada como referencia de redirección.",
+      "capture_sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+    },
+    {
+      "id": "EV-ANA",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "pilot/runs/req-1095/analysis.json",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Análisis del pedido.",
+      "capture_sha256": "e66d2bd48db3131afa1103b80f36fd401283ed527515272a98e4445315249c53"
+    },
+    {
+      "id": "EV-LOTS",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "pilot/runs/req-1095/lots.json",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Lotes del pedido con requirement_ids por área (DATA, CONTRATO, BACKEND, FRONTEND).",
+      "capture_sha256": "ba57d88e84820adbe756448ba5f38a3b2fe11337b27da82c893eb8908cb5642a"
+    },
+    {
+      "id": "EV-DATA-RUN",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/data_repro.json",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Salida del reproductor DATA (V1+V2+U2+reaplicación en Postgres 16 local).",
+      "capture_sha256": "d24ef8f3500fa7321d039e339ba85d1539f483c543978029db6e85c1a54a8d0e"
+    },
+    {
+      "id": "EV-BE-RUN",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/backend_repro.json",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Salida del reproductor HTTP contra el time-service del commit de cierre levantado en local.",
+      "capture_sha256": "ecb0147dd76d9b432fe1b6583c42cbda5b49b27511298ce75e13507faf05ebd9"
+    },
+    {
+      "id": "EV-FE-RUN",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/frontend_repro.json",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Salida del reproductor de la pantalla (React + jsdom).",
+      "capture_sha256": "c81b53938d48551db09d0377a453e192d0571e6db408734822a8249bceb27a0d"
+    },
+    {
+      "id": "EV-RB-RUN",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/rollback_repro.json",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Salida del reproductor del rollback con Flyway (U2 + reinicio del servicio).",
+      "capture_sha256": "9797a49ea5df5dbed5a0d73f04594cfed0d2506836e641e43014044d0cf372aa"
+    },
+    {
+      "id": "EV-DATA-SRC",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/data_repro.py",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Código del reproductor DATA.",
+      "capture_sha256": "7fd1539501552e3ee971f173cdab819bf4e8aa96a390f3b5c2c036948c0d62c6"
+    },
+    {
+      "id": "EV-BE-SRC",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/backend_repro.py",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Código del reproductor backend.",
+      "capture_sha256": "2151d1dac23a9acfdb94fbc07161dcfb64edcd0fe6635cb4774dd0ec7ef13aa4"
+    },
+    {
+      "id": "EV-FE-SRC",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/frontend_reproducer.mjs",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Código del reproductor de pantalla.",
+      "capture_sha256": "c5f2cf9ee0457e2e6d836165c52610d336a4a3ff4da21da2b8def2d983b80a04"
+    },
+    {
+      "id": "EV-RB-SRC",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "capture_ref": "pilot/runs/req-1095/audit/evidence/rollback_repro.py",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Código del reproductor del rollback.",
+      "capture_sha256": "eeb97553aed7cddf6bfe9f632fa913f52d6af0b4ace965ecacfecc4572e807e5"
+    },
+    {
+      "id": "EV-COHORT",
+      "kind": "NOT_MEASURED",
+      "origin": "NONE",
+      "capture_ref": "pilot/runs/req-1095/audit/cohort_sample.json#/rows",
+      "source_execution_id": null,
+      "observed_at": null,
+      "collected_at": "2026-12-07T08:21:16Z",
+      "claim": "Sin corridas del pipeline LF para este pedido: cohorte vacía.",
+      "capture_sha256": "0fc3c38b2208033a70a1fff03b2ff41c6d866e25beaaf0f310a8ab3e30ef17c6"
+    }
+  ],
+  "steps": [
+    {
+      "order": 0,
+      "name": "Paso LF 0",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 10,
+      "name": "Paso LF 10",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 20,
+      "name": "Paso LF 20",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 30,
+      "name": "Paso LF 30",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 40,
+      "name": "Paso LF 40",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 45,
+      "name": "Paso LF 45",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 47,
+      "name": "Paso LF 47",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 50,
+      "name": "Paso LF 50",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 60,
+      "name": "Paso LF 60",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 70,
+      "name": "Paso LF 70",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    },
+    {
+      "order": 80,
+      "name": "Paso LF 80",
+      "execution_id": null,
+      "reported_status": "NOT_APPLICABLE_ROUTE_REQUEST",
+      "what_worked": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "behavior_status": "NOT_EXECUTED",
+      "runtime_origin": "NONE",
+      "evidence_kind": "NOT_MEASURED",
+      "evidence_refs": [],
+      "resolved_receipts": [],
+      "unresolved": [
+        "Sin corrida LF para este pedido."
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "La ruta no ejecuta los pasos LF.",
+      "receipt_ref": null
+    }
+  ],
+  "hops": [
+    {
+      "id": "HOP-0-10",
+      "from_step": 0,
+      "to_step": 10,
+      "sender": "paso 0",
+      "receiver": "paso 10",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-10-20",
+      "from_step": 10,
+      "to_step": 20,
+      "sender": "paso 10",
+      "receiver": "paso 20",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-20-30",
+      "from_step": 20,
+      "to_step": 30,
+      "sender": "paso 20",
+      "receiver": "paso 30",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-30-40",
+      "from_step": 30,
+      "to_step": 40,
+      "sender": "paso 30",
+      "receiver": "paso 40",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-40-45",
+      "from_step": 40,
+      "to_step": 45,
+      "sender": "paso 40",
+      "receiver": "paso 45",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-45-47",
+      "from_step": 45,
+      "to_step": 47,
+      "sender": "paso 45",
+      "receiver": "paso 47",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-47-50",
+      "from_step": 47,
+      "to_step": 50,
+      "sender": "paso 47",
+      "receiver": "paso 50",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-50-60",
+      "from_step": 50,
+      "to_step": 60,
+      "sender": "paso 50",
+      "receiver": "paso 60",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-60-70",
+      "from_step": 60,
+      "to_step": 70,
+      "sender": "paso 60",
+      "receiver": "paso 70",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    },
+    {
+      "id": "HOP-70-80",
+      "from_step": 70,
+      "to_step": 80,
+      "sender": "paso 70",
+      "receiver": "paso 80",
+      "fields_sent": [],
+      "fields_lost": [],
+      "run_binding": "NOT_APPLICABLE",
+      "hash_binding": "NOT_APPLICABLE",
+      "hash_semantics": "No aplica.",
+      "applicability_reason": "El pedido de la ruta no se ejecuta por el pipeline LF de 11 pasos; se audita el código integrado.",
+      "evidence_refs": [],
+      "unverified": []
+    }
+  ],
+  "sql_queries": [],
+  "pass_emitters": [],
+  "pass_scan_scope": {
+    "files": [],
+    "literal_scan_complete": false,
+    "dynamic_emissions_complete": false,
+    "limitations": [
+      "Inventario de emisores PASS no aplica al código de producto."
+    ]
+  },
+  "run_sample": {
+    "query": "corridas LF del pedido",
+    "requested_n": 1,
+    "sampled_runs": 0,
+    "metrics": {
+      "sampled_runs": 0,
+      "run_status_counts": {},
+      "persisted_pass_steps": 0,
+      "pass_missing_evidence_ref": 0,
+      "pass_missing_evidence_ref_percent": null,
+      "pass_empty_payload": 0,
+      "ig_reported_runs": 0,
+      "ig_reported_without_invocation": 0,
+      "ig_reported_without_invocation_percent": null,
+      "confirmed_false_pass_rate": null,
+      "interpretation": "Pointer presence and naming anomalies are indicators, not semantic false-PASS classification. IG may be optional."
+    },
+    "evidence_refs": [
+      "EV-COHORT"
+    ],
+    "limitations": [
+      "El pedido no tiene corridas del pipeline LF."
+    ]
+  },
+  "contracts": [],
+  "findings": [
+    {
+      "id": "F-DATA-ROLLBACK-FLYWAY-HISTORY",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-COLAB-R-DATA-COLLABORATORS",
+      "location": {
+        "file": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+        "function": "rollback U2",
+        "start_line": 1,
+        "end_line": 4,
+        "commit": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7",
+        "sha256": "f9ed8b0dd778c8c033b8f09a732d0c062f0e1b1820e623cb2b528957ce3ebb84"
+      },
+      "found_code": "-- Remove only V2 objects and the added FK; preserve all V1 accounts and data.\nDROP TABLE sbx_collaborators;\nALTER TABLE sbx_b2b_accounts DROP CONSTRAINT sbx_b2b_accounts_company_code_fkey;\nDROP TABLE sbx_companies;",
+      "expected": {
+        "behavior": "Tras el rollback, la migración V2 se puede volver a aplicar en el entorno donde corre el servicio (Flyway al arrancar).",
+        "contract_refs": [
+          "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+          "apps/time-service/src/main/resources/application.properties"
+        ]
+      },
+      "defect": "U2 borra las tablas y la FK pero deja la fila version=2 en flyway_schema_history: al reiniciar, Flyway informa 'Schema is up to date', no reaplica V2 y GET /api/v1/collaborators responde 500.",
+      "root_cause": "El rollback se escribió como SQL suelto (igual que U1) sin el paso de historial de Flyway; los criterios de reaplicación se comprobaron solo ejecutando el SQL a mano.",
+      "impact": [
+        "Tras un rollback, el servicio arranca sin las tablas de empresas y colaboradores y el listado falla con 500 hasta que alguien borre la fila del historial a mano.",
+        "Al reaplicar, V2 falla si quedó alguna cuenta con un company_code fuera de las dos empresas semilla (la FK se añade después de sembrar solo dos empresas); observado durante la preparación del reproductor."
+      ],
+      "correction": {
+        "code": "Terminar U2 con: DELETE FROM flyway_schema_history WHERE version = '2'; (o documentar y ejecutar 'flyway undo'/repair como parte del rollback), y añadir a la prueba de datos el ciclo V2 → U2 → arranque con Flyway → listado 200.",
+        "targets": [
+          "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql"
+        ],
+        "proposed_only": true
+      },
+      "positive_test": {
+        "description": "V2 aplicada por Flyway, U2 ejecutado y servicio reiniciado: Flyway no migra, tablas ausentes y listado 500.",
+        "evidence_ref": "pilot/runs/req-1095/audit/evidence/rollback_repro.json#/results/0",
+        "executed": true
+      },
+      "negative_test": {
+        "description": "Control: U2 más borrar la fila version=2 del historial y reiniciar: Flyway reaplica V2 y el listado da 200 con 3 colaboradores.",
+        "evidence_ref": "pilot/runs/req-1095/audit/evidence/rollback_repro.json#/results/1",
+        "executed": true
+      },
+      "observed_result": {
+        "executed": true,
+        "command": "AUDIT_LOCAL_PASSWORD=… python3 -I evidence/rollback_repro.py evidence/rollback_repro_args.json evidence/rollback_repro.json (jar compilado en fe050bb0, Postgres 16 local)",
+        "exit_code": 0,
+        "summary": "Positivo: 500 y 'Schema is up to date' tras U2; negativo: 200 tras retirar la fila del historial.",
+        "evidence_refs": [
+          "pilot/runs/req-1095/audit/evidence/rollback_repro.json"
+        ],
+        "scope": "LOCAL_REAL_LF_HELPER"
+      },
+      "readback": {
+        "verified": true,
+        "consumer": "time-service al arrancar (Flyway) y GET /api/v1/collaborators",
+        "effect": "ninguno (solo Postgres y servicio locales)",
+        "evidence_refs": [
+          "pilot/runs/req-1095/audit/evidence/rollback_repro.json"
+        ]
+      },
+      "status": "CONFIRMED",
+      "before_ref": null,
+      "after_ref": null,
+      "fix_scope": "NONE",
+      "evidence_kind": "MEASURED_THIS_AUDIT",
+      "confidence": "HIGH",
+      "confidence_reason": "Reproducido con el jar y las migraciones del commit de cierre; el control aísla el historial de Flyway como causa.",
+      "current_audit_evidence_refs": [
+        "EV-U2",
+        "EV-V2",
+        "EV-PROPS",
+        "EV-RB-RUN",
+        "EV-DATA-RUN"
+      ]
+    }
+  ],
+  "limitations": [
+    "Reproductores locales sobre el commit de cierre fe050bb0 (jar de Spring Boot y Postgres 16 locales; pantalla en jsdom, no en navegador real).",
+    "Tiempos medidos en el equipo del auditor; sirven para comparar rutas, no como latencia de producción.",
+    "Códigos EKB del checklist validados en vivo por el CI (audit-stage.yml), no por el auditor.",
+    "El pedido no trae pruebas propias en el repo (exámenes ciegos fuera del repo); no se buscaron.",
+    "Modo SHADOW: el informe no bloquea el pedido ni autoriza efectos."
+  ],
+  "completion": {
+    "lot_coverage_percent": 100.0,
+    "flow_verdict": "FLOW_NOT_ACCREDITED",
+    "flow_reasons": [
+      "NO_NEW_E2E_EXECUTION",
+      "STEP_NOT_ACCREDITED:0",
+      "STEP_NOT_ACCREDITED:10",
+      "STEP_NOT_ACCREDITED:20",
+      "STEP_NOT_ACCREDITED:30",
+      "STEP_NOT_ACCREDITED:40",
+      "STEP_NOT_ACCREDITED:45",
+      "STEP_NOT_ACCREDITED:47",
+      "STEP_NOT_ACCREDITED:50",
+      "STEP_NOT_ACCREDITED:60",
+      "STEP_NOT_ACCREDITED:70",
+      "STEP_NOT_ACCREDITED:80",
+      "HOP_RUN_NOT_ACCREDITED:HOP-0-10",
+      "HOP_RUN_NOT_ACCREDITED:HOP-10-20",
+      "HOP_RUN_NOT_ACCREDITED:HOP-20-30",
+      "HOP_RUN_NOT_ACCREDITED:HOP-30-40",
+      "HOP_RUN_NOT_ACCREDITED:HOP-40-45",
+      "HOP_RUN_NOT_ACCREDITED:HOP-45-47",
+      "HOP_RUN_NOT_ACCREDITED:HOP-47-50",
+      "HOP_RUN_NOT_ACCREDITED:HOP-50-60",
+      "HOP_RUN_NOT_ACCREDITED:HOP-60-70",
+      "HOP_RUN_NOT_ACCREDITED:HOP-70-80"
+    ],
+    "unknown_scope": [
+      "Ejecución en navegador real",
+      "Exámenes ciegos del pedido (fuera del repo)"
+    ]
+  }
+}

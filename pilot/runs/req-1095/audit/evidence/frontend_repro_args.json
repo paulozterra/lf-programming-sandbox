@@ -1,0 +1,18 @@
+{
+  "session_key": "sbx-session-token",
+  "fake_token": "tok-auditoria-local",
+  "login_path": "/sbx-b2b-login?next=/sbx-colab-list",
+  "title": "Colaboradores de la empresa",
+  "columns": ["Nombres", "Documento", "Estado", "Sueldo mensual"],
+  "bulk_label": "Carga masiva",
+  "empty_text": "No hay colaboradores registrados para tu empresa.",
+  "items": [
+    {"id": 1, "document_number": "90000001", "full_name": "Ana Prueba Uno", "status": "ACTIVO", "monthly_salary": {"amount": "2500.00", "currency": "PEN"}},
+    {"id": 2, "document_number": "90000002", "full_name": "Bruno Prueba Dos", "status": "ACTIVO", "monthly_salary": {"amount": "3100.50", "currency": "PEN"}},
+    {"id": 3, "document_number": "90000003", "full_name": "Carla Prueba Tres", "status": "INACTIVO", "monthly_salary": {"amount": "1800.00", "currency": "PEN"}}
+  ],
+  "expected_salaries": ["S/ 2,500.00", "S/ 3,100.50", "S/ 1,800.00"],
+  "big_salary": {"amount": "1234567.89", "currency": "PEN"},
+  "big_expected": "S/ 1,234,567.89",
+  "xss_name": "<img src=x onerror=\"window.__xss=1\">"
+}
