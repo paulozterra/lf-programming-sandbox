@@ -49,7 +49,7 @@ START_SECONDS = 240
 STARTED = re.compile(r"\bStarted \S+ in [0-9.]+ seconds")
 DEBT_SCHEMA = "LF_DATA_ROLLBACK_DEBT_V1"
 HISTORY_ROWS = (
-    "SELECT coalesce(string_agg(version || ':' || CASE WHEN success THEN 't' ELSE 'f' END, ',' "
+    "SELECT coalesce(string_agg(version::text || ':' || CASE WHEN success THEN 't' ELSE 'f' END, ',' "
     "ORDER BY installed_rank), '') FROM flyway_schema_history WHERE version IS NOT NULL")
 # Same guard as generate_chain.DATA_VISIBLE_GUARD (CHG-0795), restated here so
 # this script stays importable without the generator's flat sibling imports;
@@ -60,15 +60,17 @@ GUARD = (
     "OR inet_server_addr() IS NULL THEN "
     "RAISE EXCEPTION 'LF_DATA_VISIBLE_DATABASE_UNTRUSTED'; "
     "END IF; END $lf_guard$")
+# Explicit ::text casts: relkind is "char" and text || "char" has no single
+# best operator in PostgreSQL (second CI run, DATA_FLYWAY_PSQL_FAILED).
 OBJECTS = (
     "SELECT coalesce(string_agg(x, ',' ORDER BY x), '') FROM ("
-    "SELECT 'rel:' || c.relname || ':' || c.relkind AS x FROM pg_class c "
+    "SELECT 'rel:' || c.relname::text || ':' || c.relkind::text AS x FROM pg_class c "
     "JOIN pg_namespace n ON n.oid = c.relnamespace "
     "WHERE n.nspname = 'public' AND c.relname NOT LIKE 'flyway_schema_history%' "
-    "UNION ALL SELECT 'con:' || co.conname FROM pg_constraint co "
+    "UNION ALL SELECT 'con:' || co.conname::text FROM pg_constraint co "
     "JOIN pg_namespace n ON n.oid = co.connamespace "
     "WHERE n.nspname = 'public' AND co.conname NOT LIKE 'flyway_schema_history%' "
-    "UNION ALL SELECT 'fn:' || p.proname FROM pg_proc p "
+    "UNION ALL SELECT 'fn:' || p.proname::text FROM pg_proc p "
     "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public') t")
 
 

@@ -103,6 +103,13 @@ def test_history_reads_success_as_t_or_f(monkeypatch):
     assert dfr.history() == [("1", "t"), ("2", "f")]
 
 
+def test_queries_cast_catalog_columns_to_text():
+    """Second CI run: text || relkind ("char") is ambiguous in PostgreSQL."""
+    for column in ("c.relname", "c.relkind", "co.conname", "p.proname"):
+        assert f"{column}::text" in dfr.OBJECTS
+    assert "version::text" in dfr.HISTORY_ROWS
+
+
 def test_a_rollback_with_the_history_step_passes(monkeypatch, tmp_path):
     db = FakeDatabase(proper)
     db.install(monkeypatch)
