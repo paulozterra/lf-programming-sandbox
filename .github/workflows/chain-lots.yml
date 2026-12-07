@@ -251,6 +251,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/pg37_publish.py --wake || echo "CP37_WAKE_SKIPPED"
+      # CHG-0860: fallback for T9's dispatch of T48 after a close. A closed request
+      # without an audit-request issue gets one T48 sweep per main; never fails
+      # the CP3.6 sweep.
+      - name: Wake T48 audit request for closed requests without one
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.sweep == true && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m pilot.workflow_entrypoint pilot/audit/request_trigger.py --project lf --wake || echo "T48_WAKE_SKIPPED"
       - name: Wake stalled-request watchdog even on failure
         if: failure() || cancelled()  # CHG-0252: success needs no watchdog
         env:

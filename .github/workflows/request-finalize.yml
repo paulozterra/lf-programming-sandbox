@@ -79,6 +79,7 @@ jobs:
           name: t9-intervention-reports
           path: ${{ runner.temp }}/t9-reports
       - name: Notify submitter with terminal state and report link, then close
+        id: close
         if: needs.prepare.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,6 +87,19 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_finalize.py --out "$RUNNER_TEMP/t9-reports" --close
+      # CHG-0860: T48 runs on the push of the H_REPORT, before this job closes the
+      # request, and a close made by the bot triggers no workflow. Dispatch one
+      # T48 sweep right after closing (the push trigger stays; the CP3.6 sweep
+      # wakes T48 as a fallback). A failed dispatch never fails the close.
+      - name: Wake T48 audit request after closing a request
+        if: ${{ always() && steps.close.outputs.closed != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOSED: ${{ steps.close.outputs.closed }}
+        run: |
+          echo "T9_AUDIT_WAKE:$CLOSED"
+          gh workflow run audit-request.yml --repo "$GITHUB_REPOSITORY" --ref main -f project=lf \
+            || echo "::warning title=T9 audit wake::T48 dispatch failed; the CP3.6 sweep wakes it as a fallback"
       - name: Wake watchdog without relying on bot-triggered workflow_run
         if: failure() || cancelled() || needs.prepare.result != 'success'  # CHG-0252: success needs no watchdog
         env:
