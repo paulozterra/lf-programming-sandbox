@@ -57,8 +57,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
-      contents: read
-      pull-requests: read
+      # CHG-0868: write closes a closed request's bot drafts and deletes their branches.
+      contents: write
+      pull-requests: write
       issues: write
       actions: write
     steps:

@@ -627,18 +627,20 @@ def test_doctor_passes_when_the_worker_environment_is_complete(tmp_path, monkeyp
 
 
 def test_doctor_declares_the_data_toolchain(tmp_path, monkeypatch):
-    """CHG-0793: a DATA lot needs psql even if its visible commands change."""
-    assert pe.AREA_TOOLS["DATA"] == ("psql",)
+    """CHG-0793: a DATA lot needs psql even if its visible commands change.
+    CHG-0871: and java and mvn, for data-flyway-restart-visible."""
+    assert pe.AREA_TOOLS["DATA"] == ("psql", "java", "mvn")
     assert pe.AREA_TOOLS["BACKEND"] == ("java", "mvn") and pe.AREA_TOOLS["FRONTEND"] == ("node", "npm")
     _doctor_case(tmp_path, monkeypatch, "lf-python", present=("lf-python", "git"))
     monkeypatch.setattr(pe, "lot_area", lambda folder, task: "DATA")
     runtime = tmp_path / "runtime-python"
     runtime.write_text("#!/bin/sh\nexit 0\n")
     runtime.chmod(0o755)
-    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:psql$"):
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:psql,java,mvn$"):
         pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
-    (tmp_path / "vendor-path" / "psql").write_text("#!/bin/sh\nexit 0\n")
-    (tmp_path / "vendor-path" / "psql").chmod(0o755)
+    for tool in ("psql", "java", "mvn"):
+        (tmp_path / "vendor-path" / tool).write_text("#!/bin/sh\nexit 0\n")
+        (tmp_path / "vendor-path" / tool).chmod(0o755)
     pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
 
 
@@ -697,19 +699,30 @@ def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
                           family=name, version="canary", timeout=600, max_output=8000)
     pe.worker_load(raw, ROOT)
     mutants = sorted(d for d in (CANARY / name / "mut").iterdir() if d.is_dir())
-    empty = tmp_path / "ref"
-    empty.mkdir()
-    real_pe.lint_overlay_scope(tmp_path, canary["request"], canary["task"], empty, mutants)
+    # CHG-0871: an area may overlay its reference (fixtures/<area>/ref); the
+    # reference is main with that overlay, otherwise main unchanged.
+    reference = CANARY / name / "ref"
+    if not reference.is_dir():
+        reference = tmp_path / "ref"
+        reference.mkdir()
+    real_pe.lint_overlay_scope(tmp_path, canary["request"], canary["task"], reference, mutants)
+
+    def reference_text(rel):
+        fixed = reference / rel
+        return (fixed if fixed.is_file() else ROOT / rel).read_text()
     for mutant in mutants:                            # each mutant changes its lot file
         for item in (p for p in mutant.rglob("*") if p.is_file()):
             rel = item.relative_to(mutant).as_posix()
-            assert rel in lot_paths and item.read_text() != (ROOT / rel).read_text()
+            assert rel in lot_paths and item.read_text() != reference_text(rel)
     spec = json.loads(next((tmp_path / "pilot/runs" / canary["request"] / "templates").glob("*.json"))
                       .read_text())["task_spec"]
     names = [c["name"] for c in spec["acceptance_commands"]]
     if name == "data":                                # CHG-0793: psql needs the PG* bridge
-        assert names == ["data-classpath-migrations", "data-migration-visible"]
+        # CHG-0871: the commands of a lot planned today ("V3").
+        assert names == ["data-classpath-migrations", "data-migration-visible",
+                         "data-rollback-visible", "data-flyway-restart-visible"]
         assert spec["acceptance_commands"][1]["argv"][-1] == lot_paths[0]
+        assert spec["acceptance_commands"][3]["argv"][-1] == lot_paths[1]
         return
     assert names[0] == ("backend-package" if name == "backend" else "frontend-install")
     if name == "frontend":
@@ -759,7 +772,10 @@ def test_data_canary_lot_is_the_existing_migration_and_its_rollback():
     sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
     import infra_validate
     assert infra_validate.check_data(ROOT, paths) is True
-    killed = {"no-email-check": "CANARY_DATA_CONSTRAINT", "rollback-partial": "CANARY_DATA_ROLLBACK"}
+    # CHG-0871: rollback-no-history is main's U1 (known debt) against the
+    # reference U1 with the Flyway history step.
+    killed = {"no-email-check": "CANARY_DATA_CONSTRAINT", "rollback-partial": "CANARY_DATA_ROLLBACK",
+              "rollback-no-history": "CANARY_DATA_ROLLBACK_HISTORY"}
     assert sorted(d.name for d in (CANARY / "data/mut").iterdir()) == sorted(killed)
     trace = json.loads((CANARY / "data/trace.json").read_text())
     assert all(trace[code].startswith("contract:") for code in killed.values())

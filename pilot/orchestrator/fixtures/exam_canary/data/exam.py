@@ -94,13 +94,20 @@ if query("SELECT count(*) FROM sbx_b2b_sessions s JOIN sbx_b2b_accounts a ON a.i
          "WHERE a.email = 'ana@example.test' AND s.revoked_at IS NULL") != "1":
     fail("CANARY_DATA_QUERY the open session of the account is not found")
 
-# 5. The rollback applies and removes this migration's objects.
+# 5. The rollback applies and removes this migration's objects and, with
+# Flyway's history present (here a minimal stand-in, CHG-0871, STD-DB-08),
+# only its own version's row, so Flyway applies the migration again.
+query("CREATE TABLE flyway_schema_history (version varchar(50), success boolean); "
+      "INSERT INTO flyway_schema_history VALUES ('0', true), ('1', true)")
 if run(["-f", str(ROLLBACK)]).returncode != 0:
     fail("CANARY_DATA_ROLLBACK the rollback does not apply")
 if present():
     fail("CANARY_DATA_ROLLBACK the rollback leaves tables of the migration")
 if query("SELECT to_regprocedure('sbx_b2b_touch_updated_at()') IS NULL") != "t":
     fail("CANARY_DATA_ROLLBACK the rollback leaves the migration's function")
+if query("SELECT string_agg(version, ',' ORDER BY version) FROM flyway_schema_history") != "0":
+    fail("CANARY_DATA_ROLLBACK_HISTORY the rollback does not remove only its own version from Flyway's history")
+query("DROP TABLE flyway_schema_history")
 
 # 6. After the rollback, the migration applies again.
 if run(["-f", str(MIGRATION)]).returncode != 0 or present() != list(TABLES):

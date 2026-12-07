@@ -87,6 +87,8 @@ def fake_api(entries, *, historical=None, issue_state="open", root=None, reopene
             return []
         if path.startswith("issues?state=open&labels=exam-request&"):
             return []  # CHG-0839: no open exam requests unless a test adds them
+        if path.startswith("pulls?state=open&"):
+            return []  # CHG-0868: no open bot drafts unless a test adds them
         if path == "issues/77/events?per_page=100&page=1":
             return [{"id": 100, "event": "labeled", "actor": {"login": "example"}, "label": {"name": "ready-to-merge"}, "created_at": "2026-11-27T05:58:00Z"}]
         if path.startswith("issues/") and "/events?per_page=100&page=" in path:

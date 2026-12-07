@@ -1,9 +1,9 @@
 {
   "fixture": "synthetic-spring-read-endpoint",
-  "catalog_version": "0.6.1",
+  "catalog_version": "0.6.2",
   "bytes": 10002,
   "approx_tokens": 2456,
-  "catalog_sha256": "26ca9cf9936ef01b50f9af504e4a9b796ee7d7d538d5724ff388c9fb90e8ddb3",
+  "catalog_sha256": "253bc79d8719df53db3798bbcd1dbd190d71d654246083175a82014f3e018f24",
   "glossary_sha256": "17fe5299587487dac51e2866ba9484970be4461758cb78eaf6529105343d5b59",
   "skills": [
     {

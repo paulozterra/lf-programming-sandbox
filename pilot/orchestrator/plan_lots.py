@@ -971,7 +971,9 @@ def _data_visible_lots(folder: Path, lots: list, root: Path) -> list:
                 if v in prior and prior[v] != rel:
                     blocked("T3_DATA_CHAIN_INVALID")
                 prior[v] = rel
-        out.append({**lot, "data_visible": "V2",
+        # CHG-0871: new plans get "V3" (adds the Flyway restart visible);
+        # lots already planned keep "V2" in their lots.json.
+        out.append({**lot, "data_visible": "V3",
                     "data_prior_migrations": [prior[v] for v in sorted(prior)]})
     return out
 

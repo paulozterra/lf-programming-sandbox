@@ -30,6 +30,20 @@ def pinned_module(directory,module):
  loaded=importlib.import_module(module)
  if Path(loaded.__file__).resolve()!=path/(module+".py"):raise ValueError("CP37_PINNED_MODULE_REDIRECT")
  return loaded
+# CHG-0863: the pinned PG-13 producer prints the commit and tag object SHAs of
+# a disposable git repository it creates on every run; they depend on the clock,
+# so they made the evidence differ on every run. Only those two values are
+# replaced before hashing; each must appear exactly once as 40 hex, otherwise
+# the stage fails closed. The producer and its other lines are unchanged.
+PG13_DISPOSABLE_LINES=("PG13_C3_FROZEN_COMMIT_SHA","PG13_C3_FROZEN_TAG_OBJECT_SHA")
+def pg13_stable_stdout(raw):
+ lines=raw.split("\n")
+ for name in PG13_DISPOSABLE_LINES:
+  hits=[i for i,line in enumerate(lines) if line.startswith(name+"=")]
+  if len(hits)!=1 or not SHA.fullmatch(lines[hits[0]][len(name)+1:]):
+   raise ValueError("CP37_PG13_DISPOSABLE_SHA_INVALID")
+  lines[hits[0]]=name+"=DISPOSABLE"
+ return "\n".join(lines)
 def run_stage(stage,packet):
  """Invokes original pinned producer with its exact named parameters."""
  module=pinned(stage)
@@ -40,7 +54,8 @@ def run_stage(stage,packet):
   raw=stream.getvalue()
   if raw.count("_BLOCK=PASS")!=5 or "PG13_C3_PRODUCTION_FREEZE_VERIFIED=FALSE" not in raw:
    raise ValueError("CP37_LOCAL_FREEZE_ATTACK_INCOMPLETE")
-  return {"local_git_attacks":5,"stdout_sha256":hashlib.sha256(raw.encode()).hexdigest(),"production_freeze_verified":False}
+  return {"local_git_attacks":5,"stdout_sha256":hashlib.sha256(pg13_stable_stdout(raw).encode()).hexdigest(),
+          "stdout_normalized":list(PG13_DISPOSABLE_LINES),"production_freeze_verified":False}
  names=STAGES[stage][3]
  data=packet.get("producer_inputs",{}).get(stage)
  if not isinstance(data,dict) or any(key not in data for key in names):

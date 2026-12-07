@@ -213,6 +213,21 @@ jobs:
         if: always()
         working-directory: .
         run: python3 -m pilot.workflow_entrypoint pilot/tools/maven_watch.py run --label t2-stop -- mvn -B -q -f apps/time-service/pom.xml spring-boot:stop || true
+      # CHG-0871 (STD-DB-08): every rollback U<n> of the DATA component, newest
+      # first, on this job's disposable database: start the real service with
+      # Flyway up to V<n>, apply U<n>, start again; Flyway must apply V<n>
+      # again. U1 and U2 predate the Flyway history step: listed with their
+      # bytes and failure code in data_rollback_debt.json, they only warn.
+      # Anything else fails the job.
+      - name: "CHG-0871: STD-DB-08 rollback cycle with real Flyway restarts"
+        working-directory: .
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGDATABASE: lf_ci
+          PGUSER: pilot
+          PGPASSWORD: pilot
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/data_flyway_restart.py --all --debt pilot/orchestrator/data_rollback_debt.json
       - name: "CHG-0787: no Maven prefixes files in ~/.m2 (local scan, diagnostic)"
         if: always()
         working-directory: .
@@ -384,7 +399,7 @@ jobs:
       - name: T16 generated Worker schema across five areas and stderr sanitization
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt pytest==8.4.2
-          python3 -m pytest -q pilot/orchestrator/test_t16_worker_schema.py pilot/orchestrator/test_t16_worker_errors.py pilot/orchestrator/test_t16_worker_e2e.py pilot/worker_v08/test_worker_context_safety.py pilot/worker_v08/test_t33_business_context.py pilot/orchestrator/test_t33_2_t7_rerun.py pilot/orchestrator/test_t33_3_contract_page.py pilot/orchestrator/test_t36_contract_ref.py pilot/worker_v08/test_t37_route_tool_defect.py pilot/orchestrator/test_t37_route_tool_proof.py pilot/worker_v08/test_t38_patch_intake.py pilot/worker_v08/test_t38_1_push_notice.py pilot/orchestrator/test_t39_exam_worker_order.py pilot/worker_v08/test_t39_1_history_forgiveness_scope.py pilot/worker_v08/test_t40_exam_controls.py pilot/worker_v08/test_s1_control_receipt.py pilot/worker_v08/test_s2_signal.py pilot/worker_v08/test_s2_r1.py pilot/orchestrator/test_s2_exam_convention.py pilot/test_t40_train_rehearsal.py pilot/orchestrator/test_t41_registry_lineage.py pilot/test_t42_owner_label_dispatch.py pilot/orchestrator/test_t43_lot_completion_actual.py pilot/orchestrator/test_t45_generated_index_conflict.py pilot/orchestrator/test_t46_conflict_replay.py pilot/orchestrator/test_t46_1_bounded_replay.py pilot/orchestrator/test_t46_2_history_pagination.py pilot/orchestrator/test_t47_template_fingerprint.py pilot/orchestrator/test_t48_exam_request_idempotence.py pilot/orchestrator/test_t49_lifecycle.py pilot/orchestrator/test_request_lifecycle_suspension.py pilot/orchestrator/test_m3_github_reader.py pilot/orchestrator/test_route_read_token.py pilot/worker_v08/test_t49_1_worker.py pilot/worker_v08/test_t49_1_worker_token_isolation.py pilot/orchestrator/test_t49_1_cp35.py pilot/orchestrator/test_t49_1_pg37.py pilot/orchestrator/test_pg37_content_refresh.py pilot/audit/test_t49_1_audit.py pilot/audit/test_t48_audit_wake.py pilot/audit/test_t46_audit_stage.py pilot/audit/test_a4_report_scaffold.py pilot/audit/test_a5_auditor_job.py pilot/orchestrator/test_t50_history.py pilot/orchestrator/test_t50_pg37.py pilot/test_t51_watchdog.py pilot/test_t52_main_ci.py pilot/test_t52_watchdog_measure.py pilot/test_t57_maven_mirror.py pilot/tools/test_maven_watch.py pilot/ekb/test_t56_route_ekb.py pilot/ekb/test_t56_phase2.py pilot/ekb/test_f46_ekb_codes.py pilot/orchestrator/test_f43_request_memory.py pilot/test_f43_watchdog_split.py pilot/orchestrator/test_api_budget.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_t16_worker_schema.py pilot/orchestrator/test_t16_worker_errors.py pilot/orchestrator/test_t16_worker_e2e.py pilot/worker_v08/test_worker_context_safety.py pilot/worker_v08/test_t33_business_context.py pilot/orchestrator/test_t33_2_t7_rerun.py pilot/orchestrator/test_t33_3_contract_page.py pilot/orchestrator/test_t36_contract_ref.py pilot/worker_v08/test_t37_route_tool_defect.py pilot/orchestrator/test_t37_route_tool_proof.py pilot/worker_v08/test_t38_patch_intake.py pilot/worker_v08/test_t38_1_push_notice.py pilot/orchestrator/test_t39_exam_worker_order.py pilot/worker_v08/test_t39_1_history_forgiveness_scope.py pilot/worker_v08/test_t40_exam_controls.py pilot/worker_v08/test_s1_control_receipt.py pilot/worker_v08/test_s2_signal.py pilot/worker_v08/test_s2_r1.py pilot/orchestrator/test_s2_exam_convention.py pilot/test_t40_train_rehearsal.py pilot/orchestrator/test_t41_registry_lineage.py pilot/test_t42_owner_label_dispatch.py pilot/orchestrator/test_t43_lot_completion_actual.py pilot/orchestrator/test_t45_generated_index_conflict.py pilot/orchestrator/test_t46_conflict_replay.py pilot/orchestrator/test_t46_1_bounded_replay.py pilot/orchestrator/test_t46_2_history_pagination.py pilot/orchestrator/test_t47_template_fingerprint.py pilot/orchestrator/test_t48_exam_request_idempotence.py pilot/orchestrator/test_t49_lifecycle.py pilot/orchestrator/test_request_lifecycle_suspension.py pilot/orchestrator/test_m3_github_reader.py pilot/orchestrator/test_route_read_token.py pilot/worker_v08/test_t49_1_worker.py pilot/worker_v08/test_t49_1_worker_token_isolation.py pilot/orchestrator/test_t49_1_cp35.py pilot/orchestrator/test_t49_1_pg37.py pilot/orchestrator/test_pg37_content_refresh.py pilot/orchestrator/test_pg13_stable_stdout.py pilot/audit/test_t49_1_audit.py pilot/audit/test_t48_audit_wake.py pilot/audit/test_t46_audit_stage.py pilot/audit/test_a4_report_scaffold.py pilot/audit/test_a5_auditor_job.py pilot/orchestrator/test_t50_history.py pilot/orchestrator/test_t50_pg37.py pilot/test_t51_watchdog.py pilot/test_t52_main_ci.py pilot/test_t52_watchdog_measure.py pilot/test_t57_maven_mirror.py pilot/tools/test_maven_watch.py pilot/ekb/test_t56_route_ekb.py pilot/ekb/test_t56_phase2.py pilot/ekb/test_f46_ekb_codes.py pilot/orchestrator/test_f43_request_memory.py pilot/test_f43_watchdog_split.py pilot/orchestrator/test_api_budget.py -p no:cacheprovider
       - name: T17 standards contract for five generated branch types and CI recovery (offline)
         run: |
           python3 -m pytest -q pilot/orchestrator/test_t17_generated_standards.py pilot/orchestrator/test_t17_recovery_watchdog.py pilot/orchestrator/test_t17_4_conflict_recovery.py pilot/test_t17_1_ci_selection.py pilot/worker_v08/test_t32_examiner_defect.py pilot/orchestrator/test_t31_publish_exam.py pilot/orchestrator/test_t58_auto_examiner.py pilot/metrics/test_request_timeline.py -p no:cacheprovider
@@ -454,6 +469,7 @@ jobs:
         run: |
           python3 -m py_compile pilot/auto_integrate.py
           python3 -m unittest discover -s pilot -p 'test_auto_integrate.py' -v
+          python3 -m unittest discover -s pilot -p 'test_policy_c_skip_push.py' -v
           python3 -m unittest discover -s pilot -p 'test_r4_policy_c_train_redispatch.py' -v
       - name: T9 issue request intake and provenance tests (offline)
         run: |
@@ -461,6 +477,7 @@ jobs:
           python3 -m unittest discover -s pilot/orchestrator -p 'test_request_finalize.py' -v
           python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_exam_requests.py' -v
           python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_audit_wake.py' -v
+          python3 -m unittest discover -s pilot/orchestrator -p 'test_finalize_bot_drafts.py' -v
       - name: Sandbox Train policy and local Git conflict tests (offline, no token)
         run: |
           python3 -m unittest discover -s pilot -p 'test_sandbox_train_policy.py' -v
@@ -1055,7 +1072,7 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
           python3 -m py_compile pilot/orchestrator/baseline_artifact.py analysis/host/request_catalog.py pilot/orchestrator/declared_dependencies.py pilot/orchestrator/reuse_assessment.py pilot/orchestrator/t7_entry.py pilot/worker_v08/reuse_guard.py pilot/orchestrator/rule_coverage.py pilot/orchestrator/schema_index.py
-          python3 -m pytest -q pilot/orchestrator/test_t7_reuse.py pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t72_dependencies.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_registry_area_attribution.py pilot/orchestrator/test_contract_live_pending.py pilot/orchestrator/test_modify_route_general.py pilot/orchestrator/test_characterization_lot.py pilot/orchestrator/test_m1_m2_replan_baseline.py pilot/orchestrator/test_e2_stale_exam.py pilot/orchestrator/test_t7_open_findings.py pilot/orchestrator/test_t7_schema_index.py pilot/orchestrator/test_rule_coverage.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_t7_reuse.py pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t72_dependencies.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_registry_area_attribution.py pilot/orchestrator/test_contract_live_pending.py pilot/orchestrator/test_modify_route_general.py pilot/orchestrator/test_characterization_lot.py pilot/orchestrator/test_m1_m2_replan_baseline.py pilot/orchestrator/test_e2_stale_exam.py pilot/orchestrator/test_t7_open_findings.py pilot/orchestrator/test_t7_schema_index.py pilot/orchestrator/test_data_flyway_restart.py pilot/orchestrator/test_rule_coverage.py -p no:cacheprovider
       - name: T8 LF complete rules, deterministic gates and adverse patches (NO MODEL)
         run: |
           python3 -m py_compile pilot/worker_v08/lf_rule_context.py pilot/worker_v08/lf_rule_gate.py

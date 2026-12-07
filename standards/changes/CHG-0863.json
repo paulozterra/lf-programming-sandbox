@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0863",
+  "title": "PG-13 normaliza los SHA del repositorio git desechable antes del hash: la evidencia deja de cambiar en cada corrida",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026 (punto 3): sí al CHG que normaliza PG-13, sin tocar el productor fijado ni las evidencias en main; pedir el sí antes del ready-to-merge."
+  },
+  "reason": "Antes: pg37_evidence.run_stage('PG-13') guardaba stdout_sha256 = sha256 de la salida completa del productor fijado pg13_disposable_git_mutation_test_v1. Esa salida imprime PG13_C3_FROZEN_COMMIT_SHA y PG13_C3_FROZEN_TAG_OBJECT_SHA de un repositorio git desechable que el productor crea en cada corrida; esos SHA dependen de la hora. Por eso la evidencia PG-13, las huellas del H_REPORT y la comparación por contenido de CHG-0851 cambiaban en cada corrida: cada movimiento de main reemplazaba el borrador de H_REPORT abierto y una etiqueta del owner se perdía (#1169 a #1171, #1174 a #1179). Ahora: antes de calcular el hash se reemplazan solo esos dos valores por DISPOSABLE. Cada línea debe aparecer exactamente una vez y con 40 hex en minúsculas; si no, la etapa falla cerrada (CP37_PG13_DISPOSABLE_SHA_INVALID). El registro agrega stdout_normalized con los nombres de las dos líneas, para que la evidencia diga qué se excluyó. No se toca el productor fijado, ni las demás líneas de su salida, ni las comprobaciones de 5 ataques y PRODUCTION_FREEZE_VERIFIED=FALSE. Las evidencias que ya están en main no cambian: CP3.7 conserva los bytes históricos. Regla 8: el productor, sus ataques y la guardia de la etapa siguen iguales; lo único que cambia es qué bytes entran al hash. Pruebas (test_pg13_stable_stdout, 8 casos): dos corridas reales del productor fijado dan el mismo registro; solo se reemplazan los dos valores; cualquier otra línea sigue cambiando el hash; línea ausente, duplicada, no hex o en mayúsculas falla cerrada; el productor sigue imprimiendo ambas líneas sin cambios. Mutación: sin la normalización falla la prueba de dos corridas reales. Ensayo real: el primer barrido de CP3.7 tras el merge reemplaza una vez los borradores abiertos (cambia qué bytes entran al hash); desde el siguiente movimiento de main el borrador se conserva con REPORT_DRAFT_CONTENT_CURRENT, el camino 'contenido igual' de CHG-0851.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/pg37_evidence.py",
+      "pilot/orchestrator/test_pg13_stable_stdout.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0863.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1180"
+  }
+}

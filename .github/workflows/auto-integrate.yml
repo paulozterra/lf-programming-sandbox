@@ -27,10 +27,15 @@ concurrency:
 
 jobs:
   evaluate:
+    # CHG-0869: a ci run from a push to main has no PR to evaluate and the
+    # trigger guard (verify_trigger) always rejects it with TRIGGER_NOT_TRUSTED,
+    # so it is skipped here instead of failing and waking the watchdog. The
+    # Python guard is unchanged.
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'push' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
