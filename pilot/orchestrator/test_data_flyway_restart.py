@@ -93,6 +93,16 @@ def test_guard_is_the_generator_guard():
     assert dfr.GUARD == generate_chain.DATA_VISIBLE_GUARD
 
 
+def test_history_reads_success_as_t_or_f(monkeypatch):
+    """First CI run: boolean || text gives 'true', never 't', and every cycle
+    failed with DATA_FLYWAY_VERSION_NOT_APPLIED. The query maps it explicitly."""
+    assert "CASE WHEN success THEN 't' ELSE 'f' END" in dfr.HISTORY_ROWS
+    assert "|| success" not in dfr.HISTORY_ROWS.replace(" ", "")
+    answers = iter(["f", "1:t,2:f"])
+    monkeypatch.setattr(dfr, "query", lambda sql: next(answers))
+    assert dfr.history() == [("1", "t"), ("2", "f")]
+
+
 def test_a_rollback_with_the_history_step_passes(monkeypatch, tmp_path):
     db = FakeDatabase(proper)
     db.install(monkeypatch)

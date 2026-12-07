@@ -48,6 +48,9 @@ HISTORY = "flyway_schema_history"
 START_SECONDS = 240
 STARTED = re.compile(r"\bStarted \S+ in [0-9.]+ seconds")
 DEBT_SCHEMA = "LF_DATA_ROLLBACK_DEBT_V1"
+HISTORY_ROWS = (
+    "SELECT coalesce(string_agg(version || ':' || CASE WHEN success THEN 't' ELSE 'f' END, ',' "
+    "ORDER BY installed_rank), '') FROM flyway_schema_history WHERE version IS NOT NULL")
 # Same guard as generate_chain.DATA_VISIBLE_GUARD (CHG-0795), restated here so
 # this script stays importable without the generator's flat sibling imports;
 # test_data_flyway_restart pins that both are identical.
@@ -110,8 +113,9 @@ def history() -> list[tuple[str, str]]:
     """(version, success) of every versioned row, in installed order."""
     if query(f"SELECT to_regclass('{HISTORY}') IS NULL") == "t":
         return []
-    raw = query(f"SELECT coalesce(string_agg(version || ':' || success, ',' ORDER BY installed_rank), '') "
-                f"FROM {HISTORY} WHERE version IS NOT NULL")
+    # success is boolean: text concatenation would give 'true'/'false', so
+    # map it explicitly to the 't'/'f' the cycle compares.
+    raw = query(HISTORY_ROWS)
     return [tuple(item.split(":", 1)) for item in raw.split(",") if item]
 
 
