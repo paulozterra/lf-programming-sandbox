@@ -454,6 +454,7 @@ jobs:
         run: |
           python3 -m py_compile pilot/auto_integrate.py
           python3 -m unittest discover -s pilot -p 'test_auto_integrate.py' -v
+          python3 -m unittest discover -s pilot -p 'test_policy_c_skip_push.py' -v
           python3 -m unittest discover -s pilot -p 'test_r4_policy_c_train_redispatch.py' -v
       - name: T9 issue request intake and provenance tests (offline)
         run: |

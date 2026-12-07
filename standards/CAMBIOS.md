@@ -408,3 +408,4 @@
 | CHG-0860 | ADDITIVE | T9 finalize despacha la auditoría T48 tras cerrar un pedido; el barrido CP3.6 la despierta como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1176 |
 | CHG-0863 | ADDITIVE | PG-13 normaliza los SHA del repositorio git desechable antes del hash: la evidencia deja de cambiar en cada corrida |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1180 |
 | CHG-0868 | ADDITIVE | T9 finalize cierra los borradores del bot de un pedido cerrado; el barrido CP3.6 lo hace como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1186 |
+| CHG-0869 | ADDITIVE | Policy C omite el ci del push a main en vez de fallar con TRIGGER_NOT_TRUSTED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1187 |
