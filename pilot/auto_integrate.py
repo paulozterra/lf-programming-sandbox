@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Policy C: bot-only Train admission from trusted main; no PR code execution."""
+"""Policy C: bot-only Train admission from trusted main; no PR code execution.
+
+CHG-0834: it also dispatches the Train once for a conflicted human PR that a
+repository admin labeled ready-to-merge (no pull_request workflow runs then)."""
 from __future__ import annotations
 # Direct-script entrypoint: resolve the trusted repository root from this file,
 # not from the caller's working directory or PYTHONPATH.
@@ -651,21 +654,44 @@ def recover_stale_generated(api, pr, paths):
     return "STALE_CLOSED_T7_REDISPATCHED"
 
 
-def owner_labeled_after_last_train(api, number):
-    """True if the latest ready-to-merge label on this PR was applied by a
-    repository admin (a human owner, never the bot) and no Train run was
-    dispatched for the PR since then. The Train itself re-checks policy."""
+def _admin_ready_label(api, number):
+    """The latest ready-to-merge label event on this PR when a repository
+    admin (a human owner, never the bot) applied it; None otherwise."""
     events = api.pages(f"/issues/{number}/events", None)
     labels = [e for e in events if isinstance(e, dict) and e.get("event") == "labeled"
               and (e.get("label") or {}).get("name") == READY_LABEL]
     if not labels:
-        return False
+        return None
     last = labels[-1]
     actor = (last.get("actor") or {}).get("login", "")
     if actor == BOT or not re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor):
-        return False
+        return None
     permission = api.request("GET", f"/collaborators/{actor}/permission")
     if permission.get("permission") != "admin":
+        return None
+    return last
+
+
+def _label_train_runs(api, branch, since):
+    """sandbox-train runs started by pull_request [labeled] for this same-repo
+    branch since the label. The runs list leaves pull_requests empty, so the
+    head branch identifies the PR; skipped runs (other labels) never count."""
+    if not isinstance(branch, str) or not branch:
+        return []
+    runs = api.request("GET", "/actions/workflows/sandbox-train.yml/runs?event=pull_request&per_page=100")
+    return [run for run in runs.get("workflow_runs", [])
+            if isinstance(run, dict) and run.get("created_at", "") >= since
+            and run.get("head_branch") == branch
+            and (run.get("head_repository") or {}).get("full_name") == REPOSITORY
+            and run.get("conclusion") != "skipped"]
+
+
+def owner_labeled_after_last_train(api, number, branch=None):
+    """True if the latest ready-to-merge label on this PR was applied by a
+    repository admin (a human owner, never the bot) and no Train run was
+    dispatched for the PR since then. The Train itself re-checks policy."""
+    last = _admin_ready_label(api, number)
+    if last is None:
         return False
     since = last.get("created_at", "")
     runs = api.request("GET", "/actions/workflows/sandbox-train.yml/runs?event=workflow_dispatch&per_page=100")
@@ -673,7 +699,119 @@ def owner_labeled_after_last_train(api, number):
         if (run.get("created_at", "") >= since
                 and run.get("display_title") == f"sandbox-train PR #{number}"):
             return False
+    # CHG-0834: the same label also starts the Train by pull_request when the
+    # PR has no conflicts. A Train it started that is still running or merged
+    # counts too; otherwise the cron would dispatch a second Train that finds
+    # the PR merged (PR_CLOSED_OR_DRAFT). A failed or cancelled one keeps the
+    # single T42 dispatch (#1055: pull_request Train 46971542229 failed;
+    # dispatched Train 46976690804 merged it).
+    for run in _label_train_runs(api, branch, since):
+        if run.get("status") != "completed" or run.get("conclusion") == "success":
+            return False
     return True
+
+
+HUMAN_CONFLICT_NOTICE = "PR_CONFLICTO_REQUIERE_HUMANO"
+TRAIN_BLOCK_LINE = re.compile(r"TRAIN_BLOCKED (BRANCH_CONFLICT[^\r\n]{0,400})")
+
+
+def _train_block_reason(api, run_id):
+    """The Train's own BRANCH_CONFLICT line (e.g. the unresolved files), read
+    from its trusted-main job log; None when it is not available."""
+    try:
+        jobs = api.request("GET", f"/actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])
+        for job in jobs:
+            if not isinstance(job, dict) or type(job.get("id")) is not int:
+                continue
+            log = api.request("GET", f"/actions/jobs/{job['id']}/logs", raw=True)
+            match = TRAIN_BLOCK_LINE.search(log.decode("utf-8", "replace"))
+            if match:
+                return re.sub(r"[^A-Za-z0-9_./,:@ -]", "?", match.group(1)).strip()
+    except (PolicyBlocked, AttributeError, TypeError):
+        return None
+    return None
+
+
+def human_conflict_notice(api, number, run_id):
+    """One typed notice per failed Train: the conflict needs a human. Never
+    dispatches again for the same label."""
+    marker = f"{HUMAN_CONFLICT_NOTICE} train={run_id}"
+    comments = api.pages(f"/issues/{number}/comments", None)
+    if any(isinstance(row, dict) and row.get("user", {}).get("login") == BOT
+           and str(row.get("body", "")).startswith(marker) for row in comments):
+        return
+    reason = _train_block_reason(api, run_id) or "detalle no disponible en el log del Train"
+    api.request("POST", f"/issues/{number}/comments", {"body": (
+        f"{marker}\n\nEl Train despachado por la etiqueta `{READY_LABEL}` no pudo "
+        f"integrar este PR: `{reason}`. Policy C no vuelve a despachar con esta "
+        "etiqueta. Resolver el conflicto con `main` y volver a poner la etiqueta.")})
+
+
+def human_labeled_candidate(row):
+    """Open PR to main with ready-to-merge, whoever authored it: the rows the
+    owner-label path reads (CHG-0834, widened by owner decision 07/12/2026 to
+    bot PRs outside Policy C's families, e.g. lf/evidence H_REPORT drafts).
+    Who applied the label is checked in evaluate_human_labeled (admin human
+    only); forks reach it to be rejected with a typed reason."""
+    return (isinstance(row, dict) and type(row.get("number")) is int
+            and row.get("base", {}).get("ref") == "main"
+            and READY_LABEL in {x.get("name") for x in row.get("labels") or []
+                                if isinstance(x, dict)})
+
+
+def evaluate_human_labeled(api, number):
+    """CHG-0834: GitHub runs no pull_request workflow while a PR has merge
+    conflicts, so an admin's ready-to-merge label on a conflicted PR starts no
+    Train. Any same-repo PR to main qualifies, human or bot-authored (owner
+    decision 07/12/2026: #1152, an H_REPORT draft, waited with no Train).
+    Dispatch the Train once per label; the Train merges main, regenerates
+    CAMBIOS.md and re-checks everything, or fails closed with BRANCH_CONFLICT,
+    which gets one typed notice and no new dispatch. A label applied by the
+    bot itself never reaches this path (R4 owns it)."""
+    pr = api.request("GET", f"/pulls/{number}")
+    if pr.get("state") != "open":
+        return "HUMAN_NOT_APPLICABLE"
+    if pr.get("head", {}).get("repo", {}).get("full_name") != REPOSITORY:
+        block("HUMAN_PR_FORK_NOT_ALLOWED")
+    if pr.get("base", {}).get("ref") != "main":
+        block("HUMAN_PR_BASE_INVALID")
+    if READY_LABEL not in {x.get("name") for x in pr.get("labels", []) if isinstance(x, dict)}:
+        return "HUMAN_NOT_LABELED"
+    mergeable = pr.get("mergeable")
+    if mergeable is None:
+        return "HUMAN_MERGEABILITY_PENDING"
+    if mergeable is not False:
+        return "HUMAN_CLEAN_TRAIN_BY_EVENT"  # pull_request [labeled] runs it
+    last = _admin_ready_label(api, number)
+    if last is None:
+        block("HUMAN_LABEL_NOT_ADMIN")
+    # Human PRs may rename files (pr_files rejects that for bot PRs): the
+    # lifecycle guard sees both sides of every rename.
+    rows = api.pages(f"/pulls/{number}/files", None)
+    if any(not isinstance(r, dict) or not isinstance(r.get("filename"), str) for r in rows):
+        block("PR_FILES_INVALID")
+    paths = sorted({r["filename"] for r in rows} | {
+        r["previous_filename"] for r in rows if isinstance(r.get("previous_filename"), str)})
+    from pilot.orchestrator.request_lifecycle import require_pr_open, RequestStateError
+    try:
+        require_pr_open(pr["head"]["ref"], paths, lambda route: api.request("GET", "/" + route))
+    except RequestStateError as exc:
+        block(str(exc))
+    since = last.get("created_at", "")
+    runs = _train_runs_since(api, number, since) + _label_train_runs(
+        api, pr["head"].get("ref"), since)
+    runs = [run for run in runs if type(run.get("id")) is int]
+    if runs:
+        latest = max(runs, key=lambda run: run["id"])
+        if latest.get("status") != "completed":
+            return "HUMAN_TRAIN_IN_PROGRESS"
+        if latest.get("conclusion") == "success":
+            block("TRAIN_SUCCEEDED_PR_STILL_OPEN")
+        human_conflict_notice(api, number, latest["id"])
+        return HUMAN_CONFLICT_NOTICE
+    api.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
+                {"ref": "main", "inputs": {"pr_number": str(number)}})
+    return "HUMAN_CONFLICT_TRAIN_DISPATCHED"
 
 
 
@@ -728,6 +866,23 @@ def labeled_train_recovery(api, number):
     return "TRAIN_REDISPATCHED_CANCELLED" if runs else "TRAIN_REDISPATCHED_MISSING"
 
 
+def labeled_bot_pr(api, number, kind, branch):
+    """A Policy C family bot PR that already carries ready-to-merge.
+    T42: an owner's label on an integration PR dispatches the Train once.
+    Any other owner label (or T42's, once spent) takes the conflicted-PR path:
+    nothing while the PR is clean (the label event runs the Train), one Train
+    per label while it has conflicts, a typed notice if that Train fails.
+    The bot's own label keeps R4 (labeled_train_recovery)."""
+    if kind == "integration" and owner_labeled_after_last_train(api, number, branch):
+        api.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
+                    {"ref": "main", "inputs": {"pr_number": str(number)}})
+        return "OWNER_LABEL_TRAIN_DISPATCHED"
+    last = _last_ready_label(api, number)
+    if last is not None and (last.get("actor") or {}).get("login", "") != BOT:
+        return evaluate_human_labeled(api, number)
+    return labeled_train_recovery(api, number)
+
+
 def evaluate_one(api, number):
     pr = api.request("GET", f"/pulls/{number}")
     paths = pr_files(api, number)
@@ -748,12 +903,9 @@ def evaluate_one(api, number):
             return recovery
     if READY_LABEL in {x.get("name") for x in pr.get("labels", [])}:
         # T42: an owner's label on a bot PR (e.g. the attempt-3 human gate)
-        # triggers no pull_request workflow, so dispatch the Train once.
-        if kind == "integration" and owner_labeled_after_last_train(api, number):
-            api.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
-                        {"ref": "main", "inputs": {"pr_number": str(number)}})
-            return "OWNER_LABEL_TRAIN_DISPATCHED"
-        return labeled_train_recovery(api, number)
+        # gets no pull_request Train while the PR has conflicts, so dispatch
+        # the Train once unless one already runs or merged for this label.
+        return labeled_bot_pr(api, number, kind, pr["head"].get("ref"))
     if kind in ("generated-t7", "implemented-registry"):
         verify_generated_content(api, pr, paths, kind)
     if kind == "exam-retire":
@@ -822,6 +974,7 @@ def run(api, trigger, *, numbers=None, scheduled=False):
     if not scheduled:
         verify_trigger(trigger)
     candidates = numbers
+    human = []
     if candidates is None:
         pulls = api.pages("/pulls?state=open", None)
         candidates = [row["number"] for row in pulls
@@ -831,10 +984,19 @@ def run(api, trigger, *, numbers=None, scheduled=False):
                            or row.get("head", {}).get("ref", "").startswith("lf/exam/"))
                       and accepted_branch_kind(
                           row.get("head", {}).get("ref", "")) is not None]
+        # CHG-0834: human PRs with ready-to-merge (only the sweep lists them).
+        human = [row["number"] for row in pulls if human_labeled_candidate(row)
+                 and row["number"] not in candidates]
     output = []
     for number in candidates:
         try:
             result = evaluate_one(api, number)
+        except PolicyBlocked as exc:
+            result = "BLOCKED:" + str(exc)
+        output.append({"pr": number, "decision": result})
+    for number in human:
+        try:
+            result = evaluate_human_labeled(api, number)
         except PolicyBlocked as exc:
             result = "BLOCKED:" + str(exc)
         output.append({"pr": number, "decision": result})

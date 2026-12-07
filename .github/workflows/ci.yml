@@ -464,6 +464,7 @@ jobs:
       - name: Sandbox Train policy and local Git conflict tests (offline, no token)
         run: |
           python3 -m unittest discover -s pilot -p 'test_sandbox_train_policy.py' -v
+          python3 -m unittest discover -s pilot -p 'test_policy_c_human_conflict.py' -v
           python3 -m unittest discover -s pilot -p 'test_sandbox_train_merge.py' -v
           python3 -m unittest discover -s pilot -p 'test_sandbox_train_retry.py' -v
           python3 -m unittest discover -s pilot/orchestrator -p 'test_intervention_report.py' -v

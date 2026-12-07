@@ -525,7 +525,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # still blocks (test_auto_integrate: test_closed_pulls_full_bound_still_blocks).
     # CHG-0838 (owner-requested 2026-12-06): the accepted standards job must have
     # run and passed the C9 baseline step (test_auto_integrate: C9BaselineGate).
-    "pilot/auto_integrate.py": "2b44f7334a60c43a82a82ee1895cc3ee0b6a5e5d87389a341d1c1a70d532f595",
+    # CHG-0834 (owner-approved 2026-12-06): a conflicted human PR labeled by an
+    # admin gets one Train dispatch per label, a real conflict one typed notice,
+    # and T42 counts the label's own pull_request Train (no duplicate Train).
+    # Widened (owner-approved 2026-12-07) to any PR, bot-authored too.
+    "pilot/auto_integrate.py": "460ad0c4c51e3d46ca13573465d9a32accde87a07ac44e9bf324afdf78e7aaa0",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":
