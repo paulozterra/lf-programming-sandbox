@@ -1,0 +1,12 @@
+{
+  "dsn": "host=127.0.0.1 dbname=pilot user=pilot password=pilot",
+  "base_commit": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7",
+  "u2": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+  "jar": "/tmp/base/apps/time-service/target/time-service-0.0.1-SNAPSHOT.jar",
+  "port": "8089",
+  "base_url": "http://127.0.0.1:8089",
+  "demo_email": "demo@sandbox.test",
+  "flyway_version": "2",
+  "cleanup_email": "vacio@sandbox.test",
+  "password_env": "AUDIT_LOCAL_PASSWORD"
+}

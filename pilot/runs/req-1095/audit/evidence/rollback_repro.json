@@ -1,0 +1,52 @@
+{
+ "reproducer": "rollback_repro.py",
+ "results": [
+  {
+   "case": "POSITIVE U2 only then restart",
+   "after_u2": {
+    "tables": [
+     null,
+     null
+    ],
+    "history_v": 1
+   },
+   "flyway": [
+    "    main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": 2",
+    "e.internal.command.DbMigrate      : Schema \"public\" is up to date. No migration necessary."
+   ],
+   "after_restart": {
+    "tables": [
+     null,
+     null
+    ],
+    "history_v": 1
+   },
+   "list_status": 500,
+   "list_body": {
+    "timestamp": "2026-12-07T08:20:03.850Z",
+    "status": 500,
+    "error": "Internal Server Error",
+    "path": "/api/v1/collaborators"
+   },
+   "defect_reproduced": true
+  },
+  {
+   "case": "NEGATIVE U2 plus history row removed then restart",
+   "flyway": [
+    "    main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": 1",
+    "nternal.command.DbMigrate      : Migrating schema \"public\" to version \"2 - sbx colab list\"",
+    "ully applied 1 migration to schema \"public\", now at version v2 (execution time 00:00.031s)"
+   ],
+   "after_restart": {
+    "tables": [
+     "sbx_companies",
+     "sbx_collaborators"
+    ],
+    "history_v": 1
+   },
+   "list_status": 200,
+   "list_items": 3,
+   "reapplied": true
+  }
+ ]
+}

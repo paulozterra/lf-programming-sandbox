@@ -1,0 +1,14 @@
+{
+  "dsn": "host=127.0.0.1 dbname=dataaudit user=pilot password=pilot",
+  "base_commit": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7",
+  "v1": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+  "v2": "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+  "u2": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+  "bcrypt": "$2a$10$abcdefghijklmnopqrstuuJ3xfGq3KhqfzKpb9HmM7QyO6gD3Pv0a",
+  "accounts": [["demo@sandbox.test","SBX-EMP-001","SBX_B2B_OPERADOR","ACTIVE"],["inactivo@sandbox.test","SBX-EMP-001","SBX_B2B_LECTOR_AUDITOR","INACTIVE"]],
+  "company1": "SBX-EMP-001",
+  "company2": "SBX-EMP-002",
+  "missing_company": "SBX-EMP-999",
+  "dup_doc": "90000001",
+  "new_doc": "90000099"
+}

@@ -1,0 +1,368 @@
+{
+ "reproducer": "backend_repro.py",
+ "results": [
+  {
+   "case": "LIST demo company1 order and fields",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "items": [
+     {
+      "id": 1,
+      "document_number": "90000001",
+      "full_name": "Ana Prueba Uno",
+      "status": "ACTIVO",
+      "monthly_salary": {
+       "amount": "2500.00",
+       "currency": "PEN"
+      }
+     },
+     {
+      "id": 2,
+      "document_number": "90000002",
+      "full_name": "Bruno Prueba Dos",
+      "status": "ACTIVO",
+      "monthly_salary": {
+       "amount": "3100.50",
+       "currency": "PEN"
+      }
+     },
+     {
+      "id": 3,
+      "document_number": "90000003",
+      "full_name": "Carla Prueba Tres",
+      "status": "INACTIVO",
+      "monthly_salary": {
+       "amount": "1800.00",
+       "currency": "PEN"
+      }
+     }
+    ]
+   },
+   "ms": 38.46,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "ISOLATION selector params ignored",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "items": [
+     {
+      "id": 1,
+      "document_number": "90000001",
+      "full_name": "Ana Prueba Uno",
+      "status": "ACTIVO",
+      "monthly_salary": {
+       "amount": "2500.00",
+       "currency": "PEN"
+      }
+     },
+     {
+      "id": 2,
+      "document_number": "90000002",
+      "full_name": "Bruno Prueba Dos",
+      "status": "ACTIVO",
+      "monthly_salary": {
+       "amount": "3100.50",
+       "currency": "PEN"
+      }
+     },
+     {
+      "id": 3,
+      "document_number": "90000003",
+      "full_name": "Carla Prueba Tres",
+      "status": "INACTIVO",
+      "monthly_salary": {
+       "amount": "1800.00",
+       "currency": "PEN"
+      }
+     }
+    ]
+   },
+   "ms": 14.6,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "SQLI query param ignored",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "items": [
+     {
+      "id": 1,
+      "document_number": "90000001",
+      "full_name": "Ana Prueba Uno",
+      "status": "ACTIVO",
+      "monthly_salary": {
+       "amount": "2500.00",
+       "currency": "PEN"
+      }
+     },
+     {
+      "id": 2,
+      "document_number": "90000002",
+      "full_name": "Bruno Prueba Dos",
+      "status": "ACTIVO",
+      "monthly_salary": {
+       "amount": "3100.50",
+       "currency": "PEN"
+      }
+     },
+     {
+      "id": 3,
+      "document_number": "90000003",
+      "full_name": "Carla Prueba Tres",
+      "status": "INACTIVO",
+      "monthly_salary": {
+       "amount": "1800.00",
+       "currency": "PEN"
+      }
+     }
+    ]
+   },
+   "ms": 11.99,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "DETAIL own id 200",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": 1,
+    "document_number": "90000001",
+    "full_name": "Ana Prueba Uno",
+    "status": "ACTIVO",
+    "monthly_salary": {
+     "amount": "2500.00",
+     "currency": "PEN"
+    }
+   },
+   "ms": 14.37,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "DETAIL foreign id 404",
+   "status": 404,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Not Found",
+    "status": 404,
+    "code": "SBX-COLAB-E-NOT-FOUND"
+   },
+   "ms": 23.09,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "DETAIL nonexistent id 404 same body/type",
+   "status": 404,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Not Found",
+    "status": 404,
+    "code": "SBX-COLAB-E-NOT-FOUND"
+   },
+   "ms": 9.08,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "SQLI path id -> 404 without leak",
+   "status": 404,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Not Found",
+    "status": 404,
+    "code": "SBX-COLAB-E-NOT-FOUND"
+   },
+   "ms": 10.24,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "TIMING foreign vs nonexistent (median ms)",
+   "foreign_median": 5.96,
+   "nonexistent_median": 6.57,
+   "pass": true
+  },
+  {
+   "case": "NO AUTH list",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 3.47,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "INVENTED token list",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 5.25,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "NO AUTH detail",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 3.82,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "INVENTED token detail (foreign id) -> 401 not 404",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 4.33,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "SESSION accepted before logout",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "username": "demo@sandbox.test"
+   },
+   "ms": 12.63,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "LOGOUT",
+   "status": 204,
+   "content_type": null,
+   "body": null,
+   "ms": 5.18,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "REVOKED token list",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 5.21,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "REVOKED token detail",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 6.82,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "EXPIRED token list",
+   "status": 401,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Unauthorized",
+    "status": 401,
+    "code": "SBX-COLAB-E-UNAUTHENTICATED"
+   },
+   "ms": 4.64,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "EMPTY company -> 200 [] even with selector",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "items": []
+   },
+   "ms": 9.61,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "EMPTY company cannot read company1 id",
+   "status": 404,
+   "content_type": "application/problem+json",
+   "body": {
+    "type": "about:blank",
+    "title": "Not Found",
+    "status": 404,
+    "code": "SBX-COLAB-E-NOT-FOUND"
+   },
+   "ms": 10.81,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "CORS preflight from foreign origin",
+   "status": 200,
+   "content_type": null,
+   "body": null,
+   "ms": 3.72,
+   "pass": true,
+   "note": "sin Access-Control-Allow-Origin"
+  },
+  {
+   "case": "CORS simple GET foreign origin",
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "items": []
+   },
+   "ms": 5.34,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "response headers (list)",
+   "headers": {
+    "Content-Type": "application/json"
+   },
+   "pass": true
+  }
+ ],
+ "all_pass": true
+}
