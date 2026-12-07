@@ -1,0 +1,1 @@
+{"bindings":[{"holdout_metadata_path":"pilot/runs/req-1201/claude_meta/req1201data1.json","lot_id":"SOL-001","task_name":"req1201data1","template_path":"pilot/runs/req-1201/templates/req1201data1.task.json"}],"lots_sha256":"9504ca0c0dd28fa4e6f7bbcabc3dbc5309c0f0c02d9722c096635c692246427f","production_authority":false,"request_id":"req-1201","schema_version":"CP36_CHAIN_PLAN_V1"}
