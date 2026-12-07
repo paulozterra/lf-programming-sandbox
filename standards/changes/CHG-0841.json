@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0841",
+  "title": "Al cerrar o cancelar un pedido (T9 finalize), la ruta cierra sus pedidos de examen abiertos como no planificados",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 06/12/2026 (punto 2): no cerrar #1123 a mano; CHG global para que finalize cierre los exam-request abiertos del pedido."
+  },
+  "reason": "Caso real: #1123 (EXAM_REQUEST: req1095contrato22) quedó abierto porque la cadena de req-1095 se completó antes de que corriera el cierre de huérfanos de CHG-0827, que solo actúa con la cadena en curso. Ahora request_finalize, al cerrar el issue de un pedido terminal (CHAIN_COMPLETE_VERIFIED, FAILED_FINAL o CANCELLED_FINAL), y también en cada pasada en la que el pedido ya está cerrado, cierra como not_planned, con un comentario marcado (LF_EXAM_REQUEST_FINALIZED), los issues abiertos con la etiqueta exam-request de ese pedido. Identidad: título EXAM_REQUEST: <tarea> y cuerpo con '- Task ID: `<tarea>`' y '- Pedido: `<slug>`' exactos; cualquier otro issue, PR o pedido no se toca. La lista se lee una vez por corrida; cada efecto vuelve a leer el issue y a pasar require_administrative_close con el pedido cerrado. Aislado: un fallo se informa (T9_EXAM_REQUEST_CLOSE_FAILURE) y se reintenta en la siguiente corrida; nunca bloquea ni deshace el cierre del pedido. Regla 8: el cierre del pedido no cambia (mismas operaciones y mismo orden); CHG-0827 se mantiene.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/lifecycle_test_support.py",
+      "pilot/orchestrator/request_finalize.py",
+      "pilot/orchestrator/test_finalize_exam_requests.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0841.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1157"
+  }
+}
