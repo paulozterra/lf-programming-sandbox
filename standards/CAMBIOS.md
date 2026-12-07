@@ -402,3 +402,4 @@
 | CHG-0842 | EDITORIAL | test_b3_event_and_sweep_compete_on_same_lot_single_draft sin red: los comandos gh se rechazan dentro de la prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1158 |
 | CHG-0845 | EDITORIAL | Pruebas de pilot sin red: gh falso global en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1161 |
 | CHG-0848 | ADDITIVE | PG-06: la repetición de átomos cuenta las migraciones solo en la vista histórica (sin deriva V2→V3 en req-1095) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1164 |
+| CHG-0850 | ADDITIVE | CP3.6: encadenamiento gobernado req-1095 |  | paulozterra |  |
