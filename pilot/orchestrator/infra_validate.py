@@ -70,7 +70,7 @@ def _migrations_prefix():
     return found + "/"
 
 
-def check_data(root, paths, *, objects=False, flyway_history=False):
+def check_data(root, paths, *, objects=False, flyway_history=False, lot_migration=None):
     root = Path(root)
     target = policy()["database"]["migration_directory"]
     # The planner places rollback beside migration, outside Flyway's location.
@@ -101,9 +101,22 @@ def check_data(root, paths, *, objects=False, flyway_history=False):
                 or p.is_symlink() or not p.is_file()):
             deny("T3_DATA_MIGRATION_FILE_MISSING")
         identities.add(match.group(1))
-    if not rollbacks <= migrations:
+    # CHG-0873: a lot that only rewrites an integrated rollback U<n> names
+    # its integrated migration V<n> (--lot-migration, read-only); the rollback
+    # pairs with it. Without it a rollback pairs only with the lot's migration.
+    integrated = set()
+    if lot_migration is not None:
+        match = (re.fullmatch(r"V([0-9]+__[a-z][a-z0-9_]*[.]sql)", lot_migration.removeprefix(target))
+                 if isinstance(lot_migration, str) and lot_migration.startswith(target) else None)
+        p = root / lot_migration if match else None
+        if (not match or migrations or rollbacks != {match.group(1)}
+                or any((root / parent).is_symlink() for parent in Path(lot_migration).parents)
+                or p.is_symlink() or not p.is_file()):
+            deny("T3_DATA_ROLLBACK_UNPAIRED")
+        integrated = {match.group(1)}
+    if not rollbacks <= migrations | integrated:
         deny("T3_DATA_ROLLBACK_UNPAIRED")
-    if not migrations:
+    if not migrations and not integrated:
         deny("T3_DATA_MIGRATIONS_MISSING")
     if objects:
         _check_not_recreated(root, target, [n for n in paths if n.startswith(target)])
@@ -167,6 +180,8 @@ def main():
     p.add_argument("--objects",action="store_true")
     # CHG-0871: the Flyway history step of the lot's rollbacks ("V3" lots only).
     p.add_argument("--flyway-history",action="store_true")
+    # CHG-0873: the integrated migration of a lot that only rewrites its rollback.
+    p.add_argument("--lot-migration",default=None)
     args=p.parse_args()
     try:
         if args.check_infra:
@@ -174,7 +189,8 @@ def main():
                         database=args.database)
         if args.check_data is not None:
             check_data(args.root,args.check_data,objects=args.objects,
-                       flyway_history=args.flyway_history)
+                       flyway_history=args.flyway_history,
+                       lot_migration=args.lot_migration)
     except (DependencyBlocked, OSError,ValueError) as exc:
         print("BLOCKED:"+str(exc))
         return 2

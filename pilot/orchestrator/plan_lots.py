@@ -950,21 +950,33 @@ def _data_visible_lots(folder: Path, lots: list, root: Path) -> list:
         return lots
     from pilot.orchestrator import atomize, schema_index
     migrations_root = atomize._migrations_root().rstrip("/")
+    base = schema_index.migration_files(root, migrations_root)
+    integrated = {rel for _, _, rel in base}
     def own(lot):
-        found = [p for p in lot.get("write_paths", [])
+        """(version, migration, new): the lot's own new migration, or
+        (CHG-0873) for a lot that only rewrites an integrated rollback U<n>
+        (an open finding on it), that U's integrated migration V<n>."""
+        paths = lot.get("write_paths", [])
+        found = [p for p in paths
                  if p.startswith(migrations_root + "/")
                  and schema_index.MIGRATION.fullmatch(p[len(migrations_root) + 1:])]
-        if len(found) != 1:
+        if len(found) == 1:
+            return int(schema_index.MIGRATION.fullmatch(found[0][len(migrations_root) + 1:]).group(1)), found[0], True
+        rollbacks = atomize._rollback_root().rstrip("/")
+        undo = [p for p in paths if p.startswith(rollbacks + "/")
+                and schema_index.ROLLBACK.fullmatch(p[len(rollbacks) + 1:])]
+        migration = (migrations_root + "/V" + undo[0][len(rollbacks) + 2:]) if len(undo) == 1 else None
+        if found or len(undo) != 1 or len(paths) != 1 or migration not in integrated:
             blocked("T3_DATA_CHAIN_INVALID")
-        return int(schema_index.MIGRATION.fullmatch(found[0][len(migrations_root) + 1:]).group(1)), found[0]
-    planned = sorted(own(lot) for lot in lots if lot.get("area") == "DATA")
-    base = schema_index.migration_files(root, migrations_root)
+        return int(schema_index.ROLLBACK.fullmatch(undo[0][len(rollbacks) + 1:]).group(1)), migration, False
+    planned = sorted((version, rel) for version, rel, new in
+                     (own(lot) for lot in lots if lot.get("area") == "DATA") if new)
     out = []
     for lot in lots:
         if lot.get("area") != "DATA":
             out.append(lot)
             continue
-        version, _ = own(lot)
+        version, migration, new = own(lot)
         prior = {v: rel for v, _, rel in base if v < version}
         for v, rel in planned:
             if v < version:
@@ -974,7 +986,10 @@ def _data_visible_lots(folder: Path, lots: list, root: Path) -> list:
         # CHG-0871: new plans get "V3" (adds the Flyway restart visible);
         # lots already planned keep "V2" in their lots.json.
         out.append({**lot, "data_visible": "V3",
-                    "data_prior_migrations": [prior[v] for v in sorted(prior)]})
+                    "data_prior_migrations": [prior[v] for v in sorted(prior)],
+                    # CHG-0873: the integrated, read-only migration of a lot
+                    # that only rewrites its rollback.
+                    **({} if new else {"data_lot_migration": migration})})
     return out
 
 

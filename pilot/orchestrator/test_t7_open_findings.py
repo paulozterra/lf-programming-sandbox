@@ -89,7 +89,10 @@ def test_old_report_missing_file_of_rule_outside_request_does_not_stop(repo):
 
 @pytest.mark.parametrize("file,code", [
     ("apps/time-service/src/main/java/Gone.java", "HALLAZGO_ARCHIVO_INEXISTENTE"),
-    (DATA, "REUTILIZACION_HALLAZGO_DATA_SIN_LOTE"),
+    # CHG-0873: an integrated migration is immutable (its own code); other
+    # DATA files keep the code of before (a rollback reopens its rule:
+    # test_t7_data_findings).
+    (DATA, "REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE"),
     ("pilot/registry/finding_closures.json", "REUTILIZACION_HALLAZGO_SIN_LOTE_POSIBLE"),
 ])
 def test_stops_apply_to_rules_of_the_request(repo, file, code):

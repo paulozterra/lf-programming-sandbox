@@ -93,6 +93,16 @@ def _migrations_root():
     return found
 
 
+def _rollback_root():
+    """CHG-0873: folder of the DATA rollbacks, from the same versioned route
+    that names a new lot's rollback (routes.DATA_ROLLBACK)."""
+    rules = _rules()
+    route = rules.get("routes", {}).get("DATA_ROLLBACK")
+    if not isinstance(route, str) or "/" not in route:
+        raise ValueError("ATOM_ROLLBACK_ROUTE_NOT_CONFIGURED")
+    return route.format(service=rules["service"], next=0, module="x").rsplit("/", 1)[0]
+
+
 def _next_version(root):
     # The staging root often contains only request artifacts. Include the
     # checked-out repository migrations so the next version is not reset to V1.
