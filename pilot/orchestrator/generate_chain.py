@@ -238,9 +238,12 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         rollback=[*prefix,*files,"-f",undo,"-f",migration]
         if len(rollback)>64:
             raise ValueError("T3_DATA_CHAIN_TOO_LONG")
+        # CHG-0873: a lot that only rewrites an integrated rollback names its
+        # integrated migration to the lint (nothing changes for other lots).
+        lot_migration=["--lot-migration",data_migration] if data_migration is not None else []
         if not data_flyway:
             return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
-                                                      "--objects","--check-data",*paths]),
+                                                      "--objects",*lot_migration,"--check-data",*paths]),
                     item("data-migration-visible",[*prefix,*files],180),
                     item("data-rollback-visible",rollback,180)]
         # CHG-0871 ("V3" lots, STD-DB-08): the lint also requires the lot's
@@ -248,7 +251,8 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         # visible starts the real service with Flyway, applies U<n> and starts
         # it again: Flyway must apply V<n> again.
         return [item("data-classpath-migrations",["python3","pilot/orchestrator/infra_validate.py",
-                                                  "--objects","--flyway-history","--check-data",*paths]),
+                                                  "--objects","--flyway-history",*lot_migration,
+                                                  "--check-data",*paths]),
                 item("data-migration-visible",[*prefix,*files],180),
                 item("data-rollback-visible",rollback,180),
                 item("data-flyway-restart-visible",["python3","pilot/orchestrator/data_flyway_restart.py",

@@ -208,7 +208,8 @@ def test_visible_commands_of_a_rollback_only_lot():
                                      data_migration=V2)
     assert [c["name"] for c in cmds] == ["data-classpath-migrations", "data-migration-visible",
                                          "data-rollback-visible", "data-flyway-restart-visible"]
-    assert cmds[0]["argv"][-1] == U2 and "--flyway-history" in cmds[0]["argv"]
+    assert cmds[0]["argv"][-3:] == [V2, "--check-data", U2] and "--flyway-history" in cmds[0]["argv"]
+    assert cmds[0]["argv"][-4] == "--lot-migration"
     files = lambda argv: [argv[i + 1] for i, a in enumerate(argv) if a == "-f"]
     assert files(cmds[1]["argv"]) == [V1, V2]
     assert files(cmds[2]["argv"]) == [V1, V2, U2, V2]
@@ -218,6 +219,7 @@ def test_visible_commands_of_a_rollback_only_lot():
                                                f"{ROLLBACKS}/U3__sbx_z.sql"],
                                       data_chain=[V1, V2], data_flyway=True)
     assert files(plain[1]["argv"]) == [V1, V2, f"{MIGRATIONS}/V3__sbx_z.sql"]
+    assert "--lot-migration" not in plain[0]["argv"]
 
 
 @pytest.mark.parametrize("paths,migration", [
@@ -239,12 +241,20 @@ def test_generated_template_passes_data_migration_only_when_planned():
 def test_lint_accepts_a_rollback_paired_with_its_integrated_migration(tmp_path, monkeypatch):
     monkeypatch.setattr(infra_validate, "policy",
                         lambda: {"database": {"migration_directory": MIGRATIONS + "/"}})
-    for rel in (V2, U2):
+    for rel in (V1, V2, U2):
         _write(tmp_path, rel, "x")
-    assert infra_validate.check_data(tmp_path, [U2]) is True
-    (tmp_path / V2).unlink()
+    assert infra_validate.check_data(tmp_path, [U2], lot_migration=V2) is True
+    # Without the named integrated migration a lone rollback stays unpaired (as before).
     with pytest.raises(Exception, match="T3_DATA_ROLLBACK_UNPAIRED"):
         infra_validate.check_data(tmp_path, [U2])
+    for paths, migration in (([U2], V1),                      # another version
+                             ([V2, U2], V2),                  # the lot also writes a migration
+                             ([U2], "db/V2__sbx_y.sql")):      # outside the migrations root
+        with pytest.raises(Exception, match="T3_DATA_ROLLBACK_UNPAIRED"):
+            infra_validate.check_data(tmp_path, paths, lot_migration=migration)
+    (tmp_path / V2).unlink()
+    with pytest.raises(Exception, match="T3_DATA_ROLLBACK_UNPAIRED"):
+        infra_validate.check_data(tmp_path, [U2], lot_migration=V2)
 
 
 # ------------------------------------------------------------------ parity (golden on main)
