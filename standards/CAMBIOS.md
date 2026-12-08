@@ -416,3 +416,4 @@
 | CHG-0879 | EDITORIAL | CP3.6: encadenamiento gobernado req-1201 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1209 |
 | CHG-0881 | ADDITIVE | Los ensayos pesados de la regla 8 corren en el CI de GitHub con route-rehearsal.yml (t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry), solo lectura y sin secretos para el código de la rama; el ensayo local queda como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1211 |
 | CHG-0882 | EDITORIAL | CP3.5: integración verificada nativa req1201data1 (run 47956745849) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1212 |
+| CHG-0884 | ADDITIVE | CP3.6: encadenamiento gobernado req-1201 |  | paulozterra |  |
