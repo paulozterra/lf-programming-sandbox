@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0881",
+  "title": "Los ensayos pesados de la regla 8 corren en el CI de GitHub con route-rehearsal.yml (t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry), solo lectura y sin secretos para el código de la rama; el ensayo local queda como respaldo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026: los ensayos de la regla 8 se corrían en la laptop del owner (12 GB) y ese día el sistema cortó PostgreSQL y las suites por memoria, un ensayo quedó colgado casi una hora y el seguimiento del CI se detuvo por memoria. Los runners de GitHub tienen 16 GB y el CI ya levanta PostgreSQL, Maven y Spring."
+  },
+  "reason": "Antes: los ensayos de la regla 8 (T7 en seco, ciclo DATA con Flyway real, comparación de suites, reconstrucción del registro, barrido CP3.6 en seco) eran scripts locales del constructor en la laptop del owner. Ahora: .github/workflows/route-rehearsal.yml, solo con workflow_dispatch desde main (la definición del workflow y la herramienta son las de main; la rama a ensayar va en la entrada ref), corre un caso por kind y deja el artefacto rehearsal-<kind>-<ref>-<run>.json (LF_ROUTE_REHEARSAL_V1) y un resumen en el job. pilot/rehearsal/route_rehearsal.py valida las entradas con patrones estrictos antes de correr nada (rechazos tipados REHEARSAL_*: rama de fork o fuera del repo, kind desconocido, pedido con caracteres fuera del patrón, SHA inválido o base fuera de main, pruebas, U, tope y notas inválidos) y las recibe por variables de entorno, nunca interpoladas en el shell. Cada lado corre en su propio job y worktree: base (commit de main, código confiable) y ref (sin ningún secreto, lecturas con el GITHUB_TOKEN de solo lectura); data-flyway corre en un job con PostgreSQL de servicio, Java 21 y el espejo de Maven (T57). Solo el lado base de sweep-dry lanzado desde main recibe el token de la App de solo lectura (paso opcional read_token, como CHG-0739); en un PR queda SKIPPED_NO_READER_APP. Permisos del workflow: contents, actions, issues y pull-requests en lectura; no escribe en el repo, issues ni PR; no lee exámenes ni oráculos; nada fuera de GitHub Actions. sweep-dry (pilot/rehearsal/dry_sweep.py) intercepta toda escritura (gh pr/issue/workflow, gh api con método o cuerpo, git push, git worktree add), cuenta cada llamada gh y se corta en max_calls (1300 por defecto, máximo 3000) con REHEARSAL_CALL_CAP_REACHED, y antes exige cuota suficiente (max_calls + 200). Concurrencia por ref y kind, cancelando la anterior; 30 minutos por job. Un resultado esperado de falla del código ensayado se registra con el job verde (el Train bloquea cualquier check fallido de un sha, EXTRA_CHECK_FAILED); solo una entrada rechazada o un lado faltante fallan. Ningún workflow de la ruta lo nombra en workflow_run, así que no despierta CP3.6, Política C, el Train ni el watchdog. Autoprueba: un PR que cambia route-rehearsal.yml o pilot/rehearsal/** corre con el mismo workflow los casos conocidos de self_test_cases.json (T7 de SBX-COLAB-LIST antes y después de CHG-0875 y del registro de #1196, U2 de main con DATA_FLYWAY_U_HISTORY_NOT_REVERTED, registro y suites de CHG-0875, lado ref del barrido) y exige sus expectativas; así el workflow se ensaya antes de estar en main, que es donde workflow_dispatch puede lanzarlo. Regla 8: se agrega, no se reemplaza; el ensayo local sigue disponible como respaldo (CLAUDE.md regla 8 y pilot/rehearsal/README.md). Pruebas sin red: test_route_rehearsal (53 casos); test_route_read_token y test_t57_maven_mirror incluyen el workflow nuevo.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "CLAUDE.md",
+      "pilot/orchestrator/test_route_read_token.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/dry_sweep.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/test_t57_maven_mirror.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0881.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1211"
+  }
+}

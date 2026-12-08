@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-LIVE = ("ci.yml", "worker-native.yml", "exam-rehearsal.yml", "pg37-evidence.yml")
+LIVE = ("ci.yml", "worker-native.yml", "exam-rehearsal.yml", "pg37-evidence.yml", "route-rehearsal.yml")
 STEP = "Maven Central mirror with Central fallback (T57)"
 MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
 
