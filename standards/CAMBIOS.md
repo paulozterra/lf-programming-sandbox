@@ -415,4 +415,4 @@
 | CHG-0877 | ADDITIVE | El barrido CP3.6 deja de gastar la cuota de la API en pedidos cerrados: T22 por pedido vivo y por marcador, ciclo de vida una vez por barrido, presupuesto con aviso, cuota baja difiere recuperaciones y retiro gobernado de planes sin issue (p4-prioridad) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1205 |
 | CHG-0879 | EDITORIAL | CP3.6: encadenamiento gobernado req-1201 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1209 |
 | CHG-0881 | ADDITIVE | Los ensayos pesados de la regla 8 corren en el CI de GitHub con route-rehearsal.yml (t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry), solo lectura y sin secretos para el código de la rama; el ensayo local queda como respaldo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1211 |
-| CHG-0882 | EDITORIAL | CP3.5: integración verificada nativa req1201data1 (run 47956745849) |  | paulozterra |  |
+| CHG-0882 | EDITORIAL | CP3.5: integración verificada nativa req1201data1 (run 47956745849) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1212 |
