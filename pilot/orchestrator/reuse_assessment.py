@@ -109,6 +109,58 @@ def _registry_matches(ledger: dict, key: str, endpoint: str | None) -> tuple[lis
     return exact, related
 
 
+def _own_area_entries(exact: list[dict], obligation: dict, rule: str) -> list[dict]:
+    """CHG-0875: a rule with obligations in several areas has one implementing
+    lot per area (A9 area projections). Only the entry of this obligation's
+    typed area can attest it. A legacy obligation without a typed area is
+    never attested by a projected rule (registry projected_rule_codes)."""
+    area = _scope_area(obligation)
+    return [row for row in exact
+            if (row.get("area") == area if area is not None
+                else rule not in (row.get("projected_rule_codes") or []))]
+
+
+def _current_entries(rows: list[dict], rule: str) -> tuple[list[dict], list[dict]]:
+    """CHG-0883: (current, replaced). An entry is replaced for `rule` when the
+    registry records that a later EXTEND of that same rule in the same area
+    superseded it (implemented_registry.mark_superseded: the later lot's own
+    reuse assessment cites this entry, and its merge descends from this one).
+    A replaced entry whose successor is not among `rows` is never dropped
+    silently: still ambiguous."""
+    present = {row.get("merge_sha") for row in rows}
+    current, replaced = [], []
+    for row in rows:
+        marks = row.get("superseded_by", [])
+        if not isinstance(marks, list) or any(
+                not isinstance(x, dict) or not isinstance(x.get("rule_code"), str)
+                or not isinstance(x.get("merge_sha"), str) for x in marks):
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+        successors = [x["merge_sha"] for x in marks if x["rule_code"] == rule]
+        if not successors:
+            current.append(row)
+        elif all(sha in present and sha != row.get("merge_sha") for sha in successors):
+            replaced.append(row)
+        else:
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    return current, replaced
+
+
+def registry_entry(registry: dict, obligation: dict) -> dict | None:
+    """CHG-0883: the one registry entry that implements this obligation's
+    rule in its own area, chosen with the same criteria as assess (CHG-0875
+    area projections, then CHG-0883 superseded entries); None when there is
+    none or still several. Used by the CI candidate check."""
+    rule = obligation.get("source_requirement_id")
+    if not isinstance(rule, str):
+        return None
+    exact, _ = _registry_matches(registry, rule, None)
+    try:
+        own, _ = _current_entries(_own_area_entries(exact, obligation, rule), rule)
+    except ReuseBlocked:
+        return None
+    return own[0] if len(own) == 1 else None
+
+
 TRAIN_MERGE = re.compile(r"Merge PR #[1-9][0-9]* via sandbox-train\Z")
 INTEGRATION_BRANCH = re.compile(r"lf/native-integration/[a-z][a-z0-9_-]{0,31}-run-[1-9][0-9]*\Z")
 
@@ -752,17 +804,13 @@ def assess(index_obj: dict, obligations: list[dict], *,
             continue
         if registry is not None:
             exact, related = _registry_matches(registry, rule, endpoint)
+            replaced = []
             if len(exact) > 1:
-                # CHG-0875: a rule with obligations in several areas has one
-                # implementing lot per area (A9 area projections). Only the
-                # entry of this obligation's typed area can attest it.
-                # A legacy obligation without a typed area is never attested
-                # by a projected rule (registry projected_rule_codes). No
-                # match, or several: still ambiguous.
-                area = _scope_area(obligation)
-                own = [row for row in exact
-                       if (row.get("area") == area if area is not None
-                           else rule not in (row.get("projected_rule_codes") or []))]
+                # CHG-0875: the entry of this obligation's own area; CHG-0883:
+                # of the same area, the latest EXTEND of the rule supersedes
+                # the entries it corrected. No match, or several: ambiguous.
+                own, replaced = _current_entries(
+                    _own_area_entries(exact, obligation, rule), rule)
                 if len(own) != 1:
                     raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
                 exact = own
@@ -771,6 +819,13 @@ def assess(index_obj: dict, obligations: list[dict], *,
             if exact or related:
                 source = (exact or related)[0]
                 context = _verified_context(root, source)
+                # CHG-0883: a correcting EXTEND writes only the files it fixed;
+                # the rest of the rule's implementation stays in the entries it
+                # superseded (read at their current, verified version).
+                for older in replaced:
+                    seen = {x["path"] for x in context}
+                    context += [x for x in _verified_context(root, older)
+                                if x["path"] not in seen]
                 if source.get("status") not in ("ATTESTED", "NO_DERIVABLE"):
                     raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
                 # Partial historical metadata can prove an *exact rule* only;

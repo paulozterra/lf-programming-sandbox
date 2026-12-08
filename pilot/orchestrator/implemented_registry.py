@@ -277,6 +277,61 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
     return entries[0]
 
 
+def _cites(root: Path, newer: dict, older: dict, rule: str) -> bool:
+    """CHG-0883: the later lot's own reuse assessment, read at its Train merge,
+    names `older` as the registered implementation of `rule` that one of its
+    obligations EXTENDs (a reopening by an audit finding records it in
+    reused_evidence), and `older`'s merge is an ancestor of the later one."""
+    runs = storage()["requests_root"].rstrip("/")
+    report = json_at(root, newer["merge_sha"],
+                     f"{runs}/{newer['request']}/reuse_assessment.json")
+    rows = (report or {}).get("obligations")
+    if not isinstance(rows, list):
+        return False
+    ids = set(newer.get("requirement_ids") or [])
+    cited = False
+    for row in rows:
+        if (not isinstance(row, dict) or row.get("decision") != "EXTEND"
+                or row.get("requirement_id") not in ids
+                or not isinstance(row.get("evidence"), dict)):
+            continue
+        evidence = row["evidence"]
+        source = evidence.get("reused_evidence", evidence)
+        if (isinstance(source, dict) and source.get("kind") == "registered_rule"
+                and source.get("key") == rule
+                and source.get("merge_sha") == older["merge_sha"]):
+            cited = True
+    if not cited or older["merge_sha"] == newer["merge_sha"]:
+        return False
+    done = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor",
+                           older["merge_sha"], newer["merge_sha"]], capture_output=True)
+    return done.returncode == 0
+
+
+def mark_superseded(root: Path, entries: list[dict]) -> list[dict]:
+    """CHG-0883: a correction lot (EXTEND or reopening by an audit finding)
+    implements again a rule some earlier lot of the same area already
+    implemented. The earlier ATTESTED entry gets superseded_by for that rule,
+    only with evidence (_cites); without it both stay and T7 still stops as
+    ambiguous. Entries in chronological (first-parent) order; entries not
+    involved are left untouched."""
+    for index, newer in enumerate(entries):
+        if newer.get("status") != "ATTESTED" or not newer.get("request"):
+            continue
+        for rule in newer.get("rule_codes") or []:
+            for older in entries[:index]:
+                if (older.get("status") == "ATTESTED"
+                        and older.get("area") == newer.get("area")
+                        and rule in (older.get("rule_codes") or [])
+                        and _cites(root, newer, older, rule)):
+                    marks = older.setdefault("superseded_by", [])
+                    mark = {"merge_sha": newer["merge_sha"], "rule_code": rule}
+                    if mark not in marks:
+                        marks.append(mark)
+                        marks.sort(key=lambda x: (x["rule_code"], x["merge_sha"]))
+    return entries
+
+
 CLOSED_PULLS = "pulls?state=closed&base=main"
 # CHG-0798: the one page bound of the closed-PR listing, shared by the CP3.6
 # registry sync (chain_lots), policy C (auto_integrate) and the CI reader below.
@@ -370,7 +425,7 @@ def reconstruct(root: Path, current_sha: str, pr_reader) -> dict:
             continue
         entries.append(record_merge(root, commit, pr, current_sha=current_sha))
     return {"schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-            "source_main_sha": current_sha, "entries": entries}
+            "source_main_sha": current_sha, "entries": mark_superseded(root, entries)}
 
 
 def save(root: Path, value: dict) -> bool:

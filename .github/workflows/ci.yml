@@ -592,18 +592,20 @@ jobs:
         run: |
           python3 - <<'PY'
           import json,pathlib
-          from pilot.orchestrator.reuse_assessment import assess,index
+          from pilot.orchestrator.reuse_assessment import assess,index,registry_entry
           root=pathlib.Path(".")
           registry=json.loads((root/"pilot/registry/implemented.json").read_text())
           from pilot.orchestrator.declared_dependencies import _req_area
           # CHG-0875: a requirement is covered in its own typed area (A9 area
           # projections have one implementing lot per area); a legacy untyped
           # requirement by an entry that holds the rule directly.
+          # CHG-0883: the entry is chosen with assess's own criterion
+          # (registry_entry: area projections, then superseded corrections).
           def covered(r):
               rule,area=r.get("source_requirement_id"),_req_area(r)
-              return any(rule in row["rule_codes"] and (row.get("area")==area if area
+              row=registry_entry(registry,r)
+              return row is not None and (row.get("area")==area if area
                          else rule not in row.get("projected_rule_codes",[]))
-                         for row in registry["entries"])
           candidates=[]
           for file in sorted((root/"pilot/runs").glob("*/analysis.json")):
               package=json.loads(file.read_text())
@@ -1082,7 +1084,7 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
           python3 -m py_compile pilot/orchestrator/baseline_artifact.py analysis/host/request_catalog.py pilot/orchestrator/declared_dependencies.py pilot/orchestrator/reuse_assessment.py pilot/orchestrator/t7_entry.py pilot/worker_v08/reuse_guard.py pilot/orchestrator/rule_coverage.py pilot/orchestrator/schema_index.py
-          python3 -m pytest -q pilot/orchestrator/test_t7_reuse.py pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t72_dependencies.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_registry_area_attribution.py pilot/orchestrator/test_t7_registry_projections.py pilot/orchestrator/test_contract_live_pending.py pilot/orchestrator/test_modify_route_general.py pilot/orchestrator/test_characterization_lot.py pilot/orchestrator/test_m1_m2_replan_baseline.py pilot/orchestrator/test_e2_stale_exam.py pilot/orchestrator/test_t7_open_findings.py pilot/orchestrator/test_t7_data_findings.py pilot/orchestrator/test_t7_schema_index.py pilot/orchestrator/test_data_flyway_restart.py pilot/orchestrator/test_rule_coverage.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_t7_reuse.py pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t72_dependencies.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_registry_area_attribution.py pilot/orchestrator/test_t7_registry_projections.py pilot/orchestrator/test_t7_registry_supersede.py pilot/orchestrator/test_contract_live_pending.py pilot/orchestrator/test_modify_route_general.py pilot/orchestrator/test_characterization_lot.py pilot/orchestrator/test_m1_m2_replan_baseline.py pilot/orchestrator/test_e2_stale_exam.py pilot/orchestrator/test_t7_open_findings.py pilot/orchestrator/test_t7_data_findings.py pilot/orchestrator/test_t7_schema_index.py pilot/orchestrator/test_data_flyway_restart.py pilot/orchestrator/test_rule_coverage.py -p no:cacheprovider
       - name: T8 LF complete rules, deterministic gates and adverse patches (NO MODEL)
         run: |
           python3 -m py_compile pilot/worker_v08/lf_rule_context.py pilot/worker_v08/lf_rule_gate.py

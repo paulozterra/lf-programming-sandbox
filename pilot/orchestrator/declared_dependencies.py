@@ -181,13 +181,26 @@ def resolve(index_obj, registry, root, dep):
         if rule_entries:
             extra.append(_context(root, rule_entries[0]["path"], rule_entries[0]["sha256"]))
         else:
-            from pilot.orchestrator.reuse_assessment import _verified_context
+            from pilot.orchestrator.reuse_assessment import (
+                ReuseBlocked, _current_entries, _verified_context)
             matched = [x for x in registry.get("entries", [])
                        if isinstance(x, dict) and x.get("status") == "ATTESTED"
                        and rule is not None and rule in x.get("rule_codes", [])]
+            replaced = []
+            if len(matched) > 1:
+                # CHG-0883: same criterion as assess: a later EXTEND of the
+                # rule supersedes the entries it corrected, whose other files
+                # stay part of the rule's implementation.
+                try:
+                    matched, replaced = _current_entries(matched, rule)
+                except ReuseBlocked:
+                    _fail()
             if len(matched) != 1:
                 _fail()
             extra = _verified_context(root, matched[0])
+            for older in replaced:
+                seen = {x["path"] for x in extra}
+                extra += [x for x in _verified_context(root, older) if x["path"] not in seen]
         if primary["path"] in {x["path"] for x in extra}:
             # A file cannot be both a protected reuse source and writable.
             _fail()
