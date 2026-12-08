@@ -1,0 +1,13 @@
+{
+  "task_pack_sha256": "be9029ca407e98bf3fd777ba8629d7af60a6260232eb15fbf61c1027e6805f93",
+  "proposal_sha256": "8e286f2aa1cb2a39469fe9d5331fa0a313e594cc69b10b4685801beb983561e2",
+  "proposal": {
+    "schema_version": 1,
+    "summary": "Restore Flyway version 2 reapplication after rollback while preserving V1 data.",
+    "patch": "diff --git a/apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql b/apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql\nindex c4eee89..023c5e5 100644\n--- a/apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql\n+++ b/apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql\n@@ -2,3 +2,10 @@\n DROP TABLE sbx_collaborators;\n ALTER TABLE sbx_b2b_accounts DROP CONSTRAINT sbx_b2b_accounts_company_code_fkey;\n DROP TABLE sbx_companies;\n+\n+-- Forget only V2 so Flyway can reapply it on the next startup.\n+DO $lf_flyway$ BEGIN\n+    IF to_regclass('flyway_schema_history') IS NOT NULL THEN\n+        DELETE FROM flyway_schema_history WHERE version = '2';\n+    END IF;\n+END $lf_flyway$;\n",
+    "changed_paths": [
+      "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql"
+    ]
+  },
+  "author": "GPT_NATIVE"
+}
