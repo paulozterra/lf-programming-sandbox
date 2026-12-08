@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0888",
+  "title": "Cierre de hallazgos como riesgo aceptado por el owner (ACCEPTED_RISK, T7_FINDING_CLOSURES_V2) y fila de req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 08/12/2026: aceptar req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT (severidad baja, escenario no alcanzable en el sandbox) como riesgo conocido, con justificación, condición de reapertura y fecha de revisión 2027-03-31, mediante un tipo de cierre gobernado y global."
+  },
+  "reason": "Antes: pilot/registry/finding_closures.json (T7_FINDING_CLOSURES_V1, reuse_assessment._closures_at) solo admitía cierres con corrección (correction_ref PR o CHG) y verificación AUDIT o EXAM; el owner no tenía forma gobernada de aceptar un riesgo. El hallazgo CONFIRMED de severidad baja req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT (SBX-COLAB-R-DATA-COMPANIES, V2__sbx_colab_list.sql L10-14, auditoría #1221) está sobre una V integrada, así que desde CHG-0873 todo pedido con esa regla se detenía con REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE (modifica SBX-COLAB-LIST y los próximos ejercicios B2B de empresa y trabajadores). Ahora: (1) esquema T7_FINDING_CLOSURES_V2, compatible: una fila V1 sigue válida tal cual, en un registro V1 o V2; un registro V1 no admite filas nuevas. Una fila ACCEPTED_RISK lleva exactamente finding, rule_code, resolution, justification, reopen_if (texto corto de una línea, sin enlaces ni correos, máx. 400), review_by (fecha posterior a approved_on), approved_by owner y approved_on, sin correction_ref ni verification; claves de más o de menos, otro aprobador, fechas inválidas o una fila duplicada dan CIERRES_HALLAZGOS_INVALIDO. (2) collect_findings: un ACCEPTED_RISK con la misma regla del hallazgo y review_by mayor o igual que la fecha UTC del commit de corte (no la del reloj; un replay coincide) cierra el hallazgo: no reabre la regla ni aplica el bloqueo de migración inmutable. Vencido, el hallazgo vuelve a contar como abierto con el comportamiento de siempre y T7 escribe T7_FINDING_POLICY:HALLAZGO_RIESGO_ACEPTADO_VENCIDO antes de la política (así se ve aunque el hallazgo reabierto detenga T7); uno vigente escribe HALLAZGO_RIESGO_ACEPTADO_VIGENTE. (3) finding_policy deja constancia en reuse_assessment.json (finding_policy.accepted_risks: hallazgo, regla, status VIGENTE/VENCIDO, review_by, reopen_if, justification, approved_on) solo si una regla del pedido tiene un riesgo aceptado; sin eso la política es la de antes byte a byte, así que los recibos, el replay de PG-06 y verify_generated_content de auto_integrate no cambian. rule_coverage (sombra) lo anota y no lo cuenta como cierre verificado. (4) AUDITOR.md 3.2: la auditoría de un pedido que toca una regla con riesgo aceptado comprueba reopen_if y, si se cumple, abre un hallazgo nuevo con su propio id (la skill no cambia). EXAMINADOR_AUTOMATICO.md lo anota junto al bloqueo de V integrada. (5) Fila del owner (08/12/2026): req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT, review_by 2027-03-31. Paridad: con la política calculada sobre los 17 paquetes de pilot/runs, el código de la rama sobre main da lo mismo byte a byte, y sobre la rama solo cambia req-1095 (SBX-COLAB-LIST: de bloqueo a riesgo aceptado vigente); el golden de test_t7_data_findings no cambia con un riesgo aceptado ajeno. Pruebas sin red: test_t7_accepted_risk. Ensayo de la regla 8 con route-rehearsal.yml t7-dry (modifica SBX-COLAB-LIST, base main con #1221, ref la rama), enlazado en el PR. Sin cambios en la skill de auditoría, el catálogo del EKB, exámenes, oráculo, Supabase ni workflows.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/audit/AUDITOR.md",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/rule_coverage.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_rule_coverage.py",
+      "pilot/orchestrator/test_t7_accepted_risk.py",
+      "pilot/registry/finding_closures.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0888.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

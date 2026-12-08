@@ -24,6 +24,7 @@ from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import atomize, plan_lots, generate_chain, intake
 from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_finding_policy, collect_findings, finding_areas, finding_policy,
+    accepted_risk_notes,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
@@ -81,8 +82,12 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         raise EntryBlocked("DEPENDENCIA_DECLARADA_AUSENTE")
     policy = None
     if collected is not None:
-        policy, notes = finding_policy(
-            collected, {r["rule_code"] for r in package.get("applicable_rules", [])})
+        rules = {r["rule_code"] for r in package.get("applicable_rules", [])}
+        # CHG-0888: before the policy, so an expired accepted risk is
+        # reported even when its reopened finding stops T7.
+        for note in accepted_risk_notes(collected, rules):
+            print("T7_FINDING_POLICY:" + note, file=sys.stderr)
+        policy, notes = finding_policy(collected, rules)
         if stored_policy is not None and policy != stored_policy:
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_DRIFT")
         for note in notes:

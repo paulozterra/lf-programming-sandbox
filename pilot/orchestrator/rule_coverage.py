@@ -112,6 +112,12 @@ def check(root: Path, request: str) -> dict:
     for d in collected["closed"]:
         if d["rule_code"] in rules:
             closed_by_rule.setdefault(d["rule_code"], []).append(d["finding"])
+    # CHG-0888: an accepted risk is not a verified closure; it is only noted.
+    accepted_by_rule = {}
+    for d in collected.get("accepted_risks", []):
+        if d["rule_code"] in rules:
+            accepted_by_rule.setdefault(d["rule_code"], []).append(
+                "RIESGO_ACEPTADO_" + d["status"] + ":" + d["finding"] + ":" + d["review_by"])
 
     rows = []
     for rule in sorted(rules):
@@ -123,7 +129,7 @@ def check(root: Path, request: str) -> dict:
                "open_findings": sorted(open_by_rule.get(rule, [])),
                "informed_findings_do_not_reopen": sorted(informed_by_rule.get(rule, [])),
                "closed_findings": sorted(closed_by_rule.get(rule, [])),
-               "notes": []}
+               "notes": sorted(accepted_by_rule.get(rule, []))}
         by_finding = sorted({f for r in rids for f in
                              rows_by_rid[r].get("evidence", {}).get("findings", [])
                              if rows_by_rid[r].get("evidence", {}).get("kind") == "open_audit_finding"})

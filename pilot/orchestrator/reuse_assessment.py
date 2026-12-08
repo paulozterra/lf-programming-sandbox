@@ -391,8 +391,17 @@ def _restrict_area(row: dict, requirement: dict, patterns: dict) -> dict:
 FINDING_POLICY_VERSION = "T7_OPEN_FINDING_REUSE_V1"
 FINDING_CLOSURES = "pilot/registry/finding_closures.json"
 CLOSURES_VERSION = "T7_FINDING_CLOSURES_V1"
+# CHG-0888: V2 adds the owner's ACCEPTED_RISK rows. Every V1 row (closure by
+# correction) stays valid as is, in a V1 or a V2 registry.
+CLOSURES_VERSIONS = (CLOSURES_VERSION, "T7_FINDING_CLOSURES_V2")
 CLOSURE_KEYS = {"finding", "rule_code", "correction_ref", "verification",
                 "approved_by", "approved_on"}
+ACCEPTED_RISK = "ACCEPTED_RISK"
+ACCEPTED_RISK_KEYS = {"finding", "rule_code", "resolution", "justification", "reopen_if",
+                      "review_by", "approved_by", "approved_on"}
+ACCEPTED_RISK_TEXT_MAX = 400
+# Short plain text: no line breaks, links or mail addresses (never real data).
+_UNSAFE_TEXT = re.compile(r"[\x00-\x1f\x7f]|://|www[.]|[^\s@]+@[^\s@]+")
 FINDING_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}:F-[A-Z0-9][A-Z0-9_-]{0,127}\Z")
 FINDING_RULE = re.compile(r"RULE:([A-Z0-9][A-Z0-9_-]{0,127})\Z")
 RULE_MENTION = re.compile(r"RULE:([A-Z0-9][A-Z0-9_-]{0,127})")
@@ -411,7 +420,42 @@ def _git_text(root: Path, *argv: str) -> str | None:
         return ""
 
 
+def _iso_date(value) -> bool:
+    import datetime
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _closure_text(value) -> bool:
+    return (isinstance(value, str) and value == value.strip() and 0 < len(value)
+            <= ACCEPTED_RISK_TEXT_MAX and not _UNSAFE_TEXT.search(value))
+
+
+def _corrected_row(row: dict) -> bool:
+    verification = row.get("verification")
+    return (set(row) == CLOSURE_KEYS
+            and isinstance(row["correction_ref"], str)
+            and re.fullmatch(r"PR #[1-9][0-9]*|CHG-[0-9]{4}", row["correction_ref"]) is not None
+            and isinstance(verification, dict) and set(verification) == {"kind", "ref"}
+            and verification["kind"] in ("AUDIT", "EXAM")
+            and isinstance(verification["ref"], str) and bool(verification["ref"]))
+
+
+def _accepted_risk_row(row: dict) -> bool:
+    return (set(row) == ACCEPTED_RISK_KEYS and row["resolution"] == ACCEPTED_RISK
+            and _closure_text(row["justification"]) and _closure_text(row["reopen_if"])
+            and _iso_date(row["review_by"]) and _iso_date(row["approved_on"])
+            and row["approved_on"] < row["review_by"])
+
+
 def _closures_at(root: Path, commit: str) -> dict:
+    """{finding: row} of the owner's closures at `commit`: a V1 row closes by
+    correction; a V2 ACCEPTED_RISK row (CHG-0888) closes until its review_by."""
     shown = _git_text(root, "show", commit + ":" + FINDING_CLOSURES)
     if shown is None:
         listed = _git(root, "ls-tree", "--name-only", commit, "--", FINDING_CLOSURES)
@@ -424,26 +468,30 @@ def _closures_at(root: Path, commit: str) -> dict:
         raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO") from exc
     rows = data.get("closures") if isinstance(data, dict) else None
     if (not isinstance(data, dict) or set(data) != {"schema_version", "closures"}
-            or data["schema_version"] != CLOSURES_VERSION or not isinstance(rows, list)):
+            or data["schema_version"] not in CLOSURES_VERSIONS or not isinstance(rows, list)):
         raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
+    accepts_risk = data["schema_version"] != CLOSURES_VERSION
     closed = {}
     for row in rows:
-        verification = row.get("verification") if isinstance(row, dict) else None
-        if (not isinstance(row, dict) or set(row) != CLOSURE_KEYS
-                or not isinstance(row["finding"], str) or not FINDING_ID.fullmatch(row["finding"])
-                or not isinstance(row["rule_code"], str) or not row["rule_code"]
-                or not isinstance(row["correction_ref"], str)
-                or not re.fullmatch(r"PR #[1-9][0-9]*|CHG-[0-9]{4}", row["correction_ref"])
-                or not isinstance(verification, dict) or set(verification) != {"kind", "ref"}
-                or verification["kind"] not in ("AUDIT", "EXAM")
-                or not isinstance(verification["ref"], str) or not verification["ref"]
-                or row["approved_by"] != "owner"
-                or not isinstance(row["approved_on"], str)
-                or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", row["approved_on"])
+        if (not isinstance(row, dict) or not isinstance(row.get("finding"), str)
+                or not FINDING_ID.fullmatch(row["finding"])
+                or not isinstance(row.get("rule_code"), str) or not row["rule_code"]
+                or row.get("approved_by") != "owner" or not _iso_date(row.get("approved_on"))
+                or not (_corrected_row(row) or (accepts_risk and _accepted_risk_row(row)))
                 or row["finding"] in closed):
             raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
-        closed[row["finding"]] = row["rule_code"]
+        closed[row["finding"]] = row
     return closed
+
+
+def _cutoff_date(root: Path, sha: str) -> str:
+    """UTC date (YYYY-MM-DD) of the cutoff commit: an accepted risk expires by
+    the request's cutoff, never by the wall clock, so a replay agrees."""
+    import datetime
+    stamp = (_git_text(root, "show", "-s", "--format=%ct", sha) or "").strip()
+    if not stamp.isdigit():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_CORTE_NO_DISPONIBLE")
+    return datetime.datetime.fromtimestamp(int(stamp), datetime.timezone.utc).date().isoformat()
 
 
 def _data_finding_files(path: str) -> tuple[str, str] | None:
@@ -520,7 +568,9 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     report_path = re.compile(re.escape(runs) + r"/([a-z][a-z0-9_-]{0,63})/audit/report[.]json\Z")
     patterns = _project_patterns()
     closed = _closures_at(root, sha)
-    defects, informed, invalid, closures_applied = [], [], [], []
+    cutoff_date = (_cutoff_date(root, sha) if any(
+        c.get("resolution") == ACCEPTED_RISK for c in closed.values()) else None)
+    defects, informed, invalid, closures_applied, accepted = [], [], [], [], []
     for path in sorted(tree):
         match = report_path.fullmatch(path)
         if not match or match.group(1) == slug:
@@ -551,9 +601,19 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
                 invalid.append({"report": path, "blob": blob, "rule_codes": [rule.group(1)]})
                 continue
             row = {"finding": finding, "rule_code": rule.group(1), "report": path, "blob": blob}
-            if closed.get(finding) == rule.group(1):
-                closures_applied.append(row)
-                continue
+            closure = closed.get(finding)
+            if closure is not None and closure["rule_code"] == rule.group(1):
+                if closure.get("resolution") != ACCEPTED_RISK:
+                    closures_applied.append(row)
+                    continue
+                # CHG-0888: an accepted risk closes the finding until its
+                # review_by (inclusive) at the cutoff date; then it is open again.
+                current = cutoff_date <= closure["review_by"]
+                accepted.append({**row, **{k: closure[k] for k in (
+                    "justification", "reopen_if", "review_by", "approved_on")},
+                    "status": "VIGENTE" if current else "VENCIDO"})
+                if current:
+                    continue
             if f["kind"] != "DEFECT":
                 informed.append({**row, "kind": f["kind"]})
                 continue
@@ -561,7 +621,8 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             defects.append({**row, "file": f.get("location", {}).get("file"),
                             "area": area, "problem": problem})
     return {"cutoff_commit": sha, "defects": defects, "informed": informed,
-            "invalid_reports": invalid, "closed": closures_applied}
+            "invalid_reports": invalid, "closed": closures_applied,
+            "accepted_risks": accepted}
 
 
 def finding_areas(source) -> list[dict] | None:
@@ -607,10 +668,34 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
             notes.append("HALLAZGO_FUERA_DEL_PEDIDO:" + d["finding"] + ":" + d["rule_code"])
     closed = sorted({d["finding"] for d in collected["closed"] if d["rule_code"] in rules})
     key = lambda x: (x["finding"], x["rule_code"], x.get("file", ""))
-    return ({"version": FINDING_POLICY_VERSION, "cutoff_commit": collected["cutoff_commit"],
-             "reports": dict(sorted(reports.items())), "closed": closed,
-             "open_defects": sorted(open_defects, key=key),
-             "informed": sorted(informed, key=key)}, notes)
+    policy = {"version": FINDING_POLICY_VERSION, "cutoff_commit": collected["cutoff_commit"],
+              "reports": dict(sorted(reports.items())), "closed": closed,
+              "open_defects": sorted(open_defects, key=key),
+              "informed": sorted(informed, key=key)}
+    # CHG-0888: constancia for the auditor, only when a request rule has an
+    # accepted risk; a policy without one is byte for byte the one of before.
+    accepted = sorted(({k: d[k] for k in ACCEPTED_RISK_POLICY_KEYS}
+                       for d in collected.get("accepted_risks", []) if d["rule_code"] in rules),
+                      key=key)
+    if accepted:
+        policy["accepted_risks"] = accepted
+    return policy, notes
+
+
+ACCEPTED_RISK_POLICY_KEYS = ("finding", "rule_code", "status", "review_by", "reopen_if",
+                             "justification", "approved_on")
+
+
+def accepted_risk_notes(collected: dict | None, rule_codes) -> list[str]:
+    """Typed lines for the log about the request rules' accepted risks. Printed
+    before finding_policy, so an expired one is reported even when its
+    reopened finding then stops T7."""
+    rules = set(rule_codes)
+    return [("HALLAZGO_RIESGO_ACEPTADO_VIGENTE:" if d["status"] == "VIGENTE"
+             else "HALLAZGO_RIESGO_ACEPTADO_VENCIDO:") + d["finding"] + ":" + d["review_by"]
+            for d in sorted((collected or {}).get("accepted_risks", []),
+                            key=lambda x: x["finding"])
+            if d["rule_code"] in rules]
 
 
 def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path | None) -> dict:
