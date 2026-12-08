@@ -62,9 +62,21 @@ def test_exceptions_registry_holds_exactly_the_three_owner_exceptions():
     assert "SBX-B2B-R-AUTH-GENERIC" not in rows
 
 
-def test_closures_registry_starts_empty():
+def test_closures_registry_holds_only_owner_approved_closures():
+    # CHG-0885: the registry started empty; each row is an owner decision
+    # with the exact keys T7 accepts (reuse_assessment._closures_at).
+    from pilot.orchestrator.reuse_assessment import CLOSURE_KEYS, FINDING_ID
     data = json.loads((ROOT / "pilot/registry/finding_closures.json").read_text("utf-8"))
-    assert data == {"schema_version": "T7_FINDING_CLOSURES_V1", "closures": []}
+    assert set(data) == {"schema_version", "closures"}
+    assert data["schema_version"] == "T7_FINDING_CLOSURES_V1"
+    findings = [row["finding"] for row in data["closures"]]
+    assert len(findings) == len(set(findings))
+    for row in data["closures"]:
+        assert set(row) == CLOSURE_KEYS and row["approved_by"] == "owner"
+        assert FINDING_ID.fullmatch(row["finding"])
+        assert set(row["verification"]) == {"kind", "ref"}
+        assert row["verification"]["kind"] in ("AUDIT", "EXAM")
+    assert findings == ["req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY"]
 
 
 def test_data_sibling_note_and_finding_lot_note(monkeypatch, tmp_path):

@@ -1,4 +1,16 @@
 {
-  "closures": [],
+  "closures": [
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-07",
+      "correction_ref": "PR #1212",
+      "finding": "req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY",
+      "rule_code": "SBX-COLAB-R-DATA-COLLABORATORS",
+      "verification": {
+        "kind": "EXAM",
+        "ref": "PR #1208 examen oculto req1201data1 PASS; worker-native 47956745849 data-flyway-restart-visible PASS"
+      }
+    }
+  ],
   "schema_version": "T7_FINDING_CLOSURES_V1"
 }

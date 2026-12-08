@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0885",
+  "title": "El owner cierra el hallazgo req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY (U2 corregido por la ruta en req-1201, #1212) y U2 sale de la deuda conocida de rollbacks",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 07/12/2026: cerrar req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY tras la corrección de U2 por la ruta (req-1201, #1212), verificada por el examen oculto de req1201data1 (#1208, PASS) y el visible data-flyway-restart-visible del worker-native 47956745849 (PASS)."
+  },
+  "reason": "Antes: pilot/registry/finding_closures.json estaba vacío, así que el hallazgo req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY seguía abierto aunque U2 ya estaba corregido en main; cada 'modifica SBX-COLAB-LIST' reabría SBX-COLAB-R-DATA-COLLABORATORS y planificaba otro lote DATA que reescribía U2 (ensayo t7-dry de CHG-0883, run 47971897982). U2 seguía además en data_rollback_debt.json como deuda conocida (CHG-0871). Ahora: finding_closures.json tiene la fila del owner (correction_ref PR #1212, verificación EXAM), que T7 aplica como cierre (reuse_assessment._closures_at: la regla deja de reabrirse); U2 sale de data_rollback_debt.json porque su rollback ya quita su versión del historial de Flyway y el ciclo CHG-0871 del job backend lo comprueba como cualquier U sin deuda. U1 sigue como deuda conocida, con su plan (se corrige en V3 por la ruta, modifica SBX-B2B-LOGIN, cuando lo autorice el owner). EXAMINADOR_AUTOMATICO.md actualiza la nota de deuda. Sin cambios de código; test_rule_coverage ya no exige el registro de cierres vacío, sino filas válidas aprobadas por el owner.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/data_rollback_debt.json",
+      "pilot/orchestrator/test_rule_coverage.py",
+      "pilot/registry/finding_closures.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0885.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1215"
+  }
+}
