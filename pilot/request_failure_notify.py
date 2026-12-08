@@ -363,8 +363,15 @@ def registry_request(api, sha: str) -> int | None:
     head, main = _registry_entries(api, sha), _registry_entries(api, "main")
     if head is None or main is None:
         return None
-    known = {json.dumps(row, sort_keys=True) for row in main}
-    added = [row for row in head if json.dumps(row, sort_keys=True) not in known]
+    # CHG-0883: an earlier entry that only gains superseded_by is a
+    # consequence of the correcting entry the PR adds; that entry names the
+    # request, so the mark alone attributes nothing.
+    def canon(row):
+        if isinstance(row, dict):
+            row = {k: v for k, v in row.items() if k != "superseded_by"}
+        return json.dumps(row, sort_keys=True)
+    known = {canon(row) for row in main}
+    added = [row for row in head if canon(row) not in known]
     slugs = set()
     for row in added:
         slug = row.get("request") if isinstance(row, dict) else None

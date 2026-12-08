@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0883",
+  "title": "Un lote de corrección (EXTEND o reapertura por hallazgo) sustituye en el registro de implementados a la entrada anterior de la misma regla y área; assess, las dependencias declaradas y el paso del CI eligen con el mismo criterio",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Main en rojo tras #1212 (req-1201, corrección de U2 por la ruta, merge 01b82339): el CI de push 47958189384 falló en 'T7 registry reconstructed from exact historical Train merges' con REUTILIZACION_INDETERMINADA (reuse_assessment.py:767), y el barrido CP3.6 se detuvo con CP36_BASE_NO_VERDE."
+  },
+  "reason": "Antes: el registro reconstruido tenía dos entradas ATTESTED de SBX-COLAB-R-DATA-COLLABORATORS en el área DATA (req-1095 SOL-003, que la implementó, y req-1201 SOL-001, que la corrigió por el hallazgo req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY). CHG-0875 desempataba entre áreas distintas, no dentro de la misma, así que assess lanzaba REUTILIZACION_INDETERMINADA. Era el primer lote de corrección integrado. Ahora: implemented_registry.mark_superseded, al final de reconstruct, marca la entrada anterior con superseded_by [{merge_sha, rule_code}] solo si (1) ambas están ATTESTED en la misma área con la regla, (2) el reuse_assessment.json del pedido posterior, leído en su merge del Train, tiene una obligación de su lote con decisión EXTEND que cita la regla y el merge_sha de la entrada anterior como implementación registrada (directamente o en reused_evidence de una reapertura por hallazgo), y (3) el merge anterior es ancestro del posterior. Sin esa evidencia no se marca nada y sigue REUTILIZACION_INDETERMINADA. reuse_assessment._current_entries descarta para una regla las entradas sustituidas cuyo sucesor está presente (una marca sin sucesor presente o malformada bloquea), después del filtro por área de CHG-0875; el contexto de la regla conserva los archivos de las entradas sustituidas en su versión actual verificada (la corrección solo escribe lo que corrigió; V2 sigue siendo parte de la implementación). declared_dependencies.resolve usa el mismo criterio. El paso del CI elige candidatos con reuse_assessment.registry_entry, el mismo criterio de assess, en lugar de uno propio. request_failure_notify.registry_request ignora superseded_by al atribuir un PR del registro a su pedido (la marca es consecuencia de la entrada nueva). Paridad: con el registro de 783e3b82 (antes de #1212) mark_superseded no cambia nada y assess da el mismo resultado byte a byte en los 17 paquetes de pilot/runs. Fuera de alcance: el hallazgo req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY sigue abierto hasta que el owner lo cierre en pilot/registry/finding_closures.json; mientras tanto un pedido sobre SBX-COLAB-LIST vuelve a reabrir esa regla. Pruebas sin red: test_t7_registry_supersede (16 casos).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/declared_dependencies.py",
+      "pilot/orchestrator/implemented_registry.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_t7_registry_supersede.py",
+      "pilot/request_failure_notify.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0883.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1213"
+  }
+}
