@@ -634,7 +634,13 @@
         "SBX-COLAB-R-DATA-COLLABORATORS",
         "SBX-COLAB-R-DATA-COMPANIES"
       ],
-      "status": "ATTESTED"
+      "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "01b82339c76249dbf92e9c651b4ba0fddbd7ebcc",
+          "rule_code": "SBX-COLAB-R-DATA-COLLABORATORS"
+        }
+      ]
     },
     {
       "area": "CONTRATO",
@@ -736,8 +742,29 @@
         "SBX-COLAB-R-UI-TABLE"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "DATA",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+          "sha256": "ec925f666ffc194729d4f5f8eb73dfda84d605a5f65c2db18627a35474b7e52c"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "01b82339c76249dbf92e9c651b4ba0fddbd7ebcc",
+      "reasons": [],
+      "request": "req-1201",
+      "requirement_ids": [
+        "REQ-SBX-COLAB-R-DATA-COLLABORATORS"
+      ],
+      "rule_codes": [
+        "SBX-COLAB-R-DATA-COLLABORATORS"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "c20fca3e5ac0f511045e5c436daf766210f671b5"
+  "source_main_sha": "267d500ff371a34b0e5b73d2ad40299eea10def6"
 }
