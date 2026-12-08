@@ -1,0 +1,90 @@
+{
+ "reproducer": "frontend_reproducer.mjs",
+ "results": [
+  {
+   "case": "ROUTE no session redirects",
+   "assigned": [
+    "/sbx-b2b-login?next=/sbx-colab-list"
+   ],
+   "fetches": 0,
+   "table": false,
+   "pass": true
+  },
+  {
+   "case": "ROUTE 401 redirects and clears token",
+   "assigned": [
+    "/sbx-b2b-login?next=/sbx-colab-list"
+   ],
+   "token_left": null,
+   "table": false,
+   "pass": true
+  },
+  {
+   "case": "TABLE with data",
+   "h1": "Colaboradores de la empresa",
+   "columns": [
+    "Nombres",
+    "Documento",
+    "Estado",
+    "Sueldo mensual"
+   ],
+   "rows": [
+    [
+     "Ana Prueba Uno",
+     "90000001",
+     "ACTIVO",
+     "S/ 2,500.00"
+    ],
+    [
+     "Bruno Prueba Dos",
+     "90000002",
+     "ACTIVO",
+     "S/ 3,100.50"
+    ],
+    [
+     "Carla Prueba Tres",
+     "90000003",
+     "INACTIVO",
+     "S/ 1,800.00"
+    ]
+   ],
+   "request": {
+    "url": "http://localhost/api/v1/collaborators",
+    "auth": "Bearer tok-auditoria-local"
+   },
+   "pass": true
+  },
+  {
+   "case": "BULK button inert",
+   "visible": true,
+   "type": "button",
+   "fetches_after": 0,
+   "assigned": [],
+   "table_unchanged": true,
+   "href_unchanged": true,
+   "pass": true
+  },
+  {
+   "case": "EMPTY state",
+   "has_text": true,
+   "table": false,
+   "pass": true
+  },
+  {
+   "case": "XSS name rendered as text; thousands",
+   "img_elements": 0,
+   "cell_text": "<img src=x onerror=\"window.__xss=1\">",
+   "salary": "S/ 1,234,567.89",
+   "xss_flag": null,
+   "pass": true
+  },
+  {
+   "case": "ERROR 500 generic",
+   "text": "SBX-E-GENERIC",
+   "assigned": [],
+   "table": false,
+   "pass": true
+  }
+ ],
+ "all_pass": true
+}

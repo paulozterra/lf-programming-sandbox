@@ -1,0 +1,23 @@
+{
+  "base_url": "http://127.0.0.1:8089",
+  "dsn": "host=127.0.0.1 dbname=pilot user=pilot password=pilot",
+  "demo_email": "demo@sandbox.test",
+  "company1": "SBX-EMP-001",
+  "company2": "SBX-EMP-002",
+  "empty_company": "SBX-EMP-AUD",
+  "empty_email": "vacio@sandbox.test",
+  "expected_order": [
+    "Ana Prueba Uno",
+    "Bruno Prueba Dos",
+    "Carla Prueba Tres"
+  ],
+  "selector_query": "?company_code=SBX-EMP-002&company_id=2",
+  "sqli_query": "?company_code=%27%20OR%201%3D1--",
+  "sqli_id": "1%20OR%201%3D1",
+  "nonexistent_id": "999999",
+  "invented_token": "Bearer aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "evil_origin": "https://evil.example",
+  "timing_samples": 30,
+  "unauth_code": "SBX-COLAB-E-UNAUTHENTICATED",
+  "password_env": "AUDIT_LOCAL_PASSWORD"
+}
