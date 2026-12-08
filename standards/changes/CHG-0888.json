@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0888",
   "title": "Cierre de hallazgos como riesgo aceptado por el owner (ACCEPTED_RISK, T7_FINDING_CLOSURES_V2) y fila de req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner del 08/12/2026: aceptar req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT (severidad baja, escenario no alcanzable en el sandbox) como riesgo conocido, con justificación, condición de reapertura y fecha de revisión 2027-03-31, mediante un tipo de cierre gobernado y global."
