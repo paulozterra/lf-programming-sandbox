@@ -10,7 +10,17 @@
         "kind": "EXAM",
         "ref": "PR #1208 examen oculto req1201data1 PASS; worker-native 47956745849 data-flyway-restart-visible PASS"
       }
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-08",
+      "finding": "req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT",
+      "justification": "Escenario no alcanzable en el sandbox: ningún camino crea cuentas con empresas fuera de la semilla; el ciclo normal V2→U2→V2 funciona (verificado en req-1201). V2 integrada es inmutable.",
+      "reopen_if": "Aparece un camino (API, carga masiva, seed o migración) que guarda cuentas con company_code fuera de sbx_companies, o un pedido que admite empresas nuevas.",
+      "resolution": "ACCEPTED_RISK",
+      "review_by": "2027-03-31",
+      "rule_code": "SBX-COLAB-R-DATA-COMPANIES"
     }
   ],
-  "schema_version": "T7_FINDING_CLOSURES_V1"
+  "schema_version": "T7_FINDING_CLOSURES_V2"
 }

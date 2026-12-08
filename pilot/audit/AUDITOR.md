@@ -89,6 +89,21 @@ skill rechaza el informe):
   con el prefijo `F-SEC-`, el `code` y la etiqueta `[SEGURIDAD]`; la skill no se modifica. Las
   tareas `SEC:` cuentan en la cobertura del informe igual que las `RULE:`.
 
+## 3.2 Riesgos aceptados por el owner (CHG-0888)
+El owner puede aceptar un hallazgo como riesgo conocido: una fila `"resolution": "ACCEPTED_RISK"` en
+`pilot/registry/finding_closures.json` (esquema `T7_FINDING_CLOSURES_V2`), con `justification`, `reopen_if`
+(la condición observable que lo reabre) y `review_by` (fecha de vencimiento). Mientras está vigente en la fecha del
+commit de corte del pedido, T7 lo trata como cerrado y lo deja en `reuse_assessment.json`
+(`finding_policy.accepted_risks`, con `status` `VIGENTE` o `VENCIDO`). Vencido, el hallazgo vuelve a contar como
+abierto (`HALLAZGO_RIESGO_ACEPTADO_VENCIDO`).
+- Si el pedido toca una regla con riesgo aceptado (en `finding_closures.json` en `base_commit`, o en
+  `finding_policy.accepted_risks` del pedido), la tarea `RULE:<regla>` comprueba si se cumple `reopen_if`
+  en el código del pedido y en lo que este invoca. La evidencia (cumple o no cumple) va en la tarea.
+- Si `reopen_if` se cumple, abrir un **hallazgo nuevo con su propio id** (`code` `RULE:<regla>`, con su reproductor,
+  como cualquier `CONFIRMED`), que cite el hallazgo aceptado. No se reutiliza el id aceptado ni se edita el registro
+  de cierres: el hallazgo nuevo reabre la regla por sí solo en T7.
+- Si no se cumple, la tarea lo dice (`CUMPLE` o `CUMPLE parcial`, con el riesgo aceptado citado); no se abre hallazgo.
+
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
 (`LF_ROUTE_AUDIT_DRAFT_V1`; ver `report_scaffold.py` y el ejemplo de `req-286`), más
