@@ -1,0 +1,196 @@
+{
+ "reproducer": "rollback_repro.py",
+ "total_s": 146.2,
+ "results": [
+  {
+   "case": "POSITIVE U2 de cierre (01b82339) y reinicio",
+   "u2_commit": "01b82339c76249dbf92e9c651b4ba0fddbd7ebcc",
+   "first_start": {
+    "up": true,
+    "start_s": 5.1,
+    "flyway": [
+     "       main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": << Empty Schema >>",
+     "     main] o.f.core.internal.command.DbMigrate      : Migrating schema \"public\" to version \"1 - sbx b2b login\"",
+     "    main] o.f.core.internal.command.DbMigrate      : Migrating schema \"public\" to version \"2 - sbx colab list\"",
+     "ate      : Successfully applied 2 migrations to schema \"public\", now at version v2 (execution time 00:00.112s)"
+    ]
+   },
+   "state_before_u2": [
+    "sbx_companies",
+    "sbx_collaborators",
+    1,
+    1,
+    "1:true,2:true"
+   ],
+   "list_before_u2": [
+    200,
+    [
+     "Ana Prueba Uno",
+     "Bruno Prueba Dos",
+     "Carla Prueba Tres"
+    ]
+   ],
+   "u2_exec": {
+    "ok": true,
+    "rows": null
+   },
+   "state_after_u2": [
+    null,
+    null,
+    0,
+    0,
+    "1:true"
+   ],
+   "accounts_unchanged_by_u2": true,
+   "restart": {
+    "up": true,
+    "start_s": 6.2,
+    "flyway": [
+     "NFO 880 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": 1",
+     "    main] o.f.core.internal.command.DbMigrate      : Migrating schema \"public\" to version \"2 - sbx colab list\"",
+     "rate      : Successfully applied 1 migration to schema \"public\", now at version v2 (execution time 00:00.045s)"
+    ]
+   },
+   "state_after_restart": [
+    "sbx_companies",
+    "sbx_collaborators",
+    1,
+    1,
+    "1:true,2:true"
+   ],
+   "list_after_restart": [
+    200,
+    [
+     "Ana Prueba Uno",
+     "Bruno Prueba Dos",
+     "Carla Prueba Tres"
+    ]
+   ],
+   "reapplied": true,
+   "fix_verified": true
+  },
+  {
+   "case": "CONTROL U2 anterior (fe050bb0) y reinicio",
+   "u2_commit": "fe050bb0b079fbc53338a80f28fc9de1689eb6b7",
+   "first_start": {
+    "up": true,
+    "start_s": 6.2,
+    "flyway": [
+     "       main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": << Empty Schema >>",
+     "     main] o.f.core.internal.command.DbMigrate      : Migrating schema \"public\" to version \"1 - sbx b2b login\"",
+     "    main] o.f.core.internal.command.DbMigrate      : Migrating schema \"public\" to version \"2 - sbx colab list\"",
+     "ate      : Successfully applied 2 migrations to schema \"public\", now at version v2 (execution time 00:00.097s)"
+    ]
+   },
+   "state_before_u2": [
+    "sbx_companies",
+    "sbx_collaborators",
+    1,
+    1,
+    "1:true,2:true"
+   ],
+   "list_before_u2": [
+    200,
+    [
+     "Ana Prueba Uno",
+     "Bruno Prueba Dos",
+     "Carla Prueba Tres"
+    ]
+   ],
+   "u2_exec": {
+    "ok": true,
+    "rows": null
+   },
+   "state_after_u2": [
+    null,
+    null,
+    0,
+    1,
+    "1:true,2:true"
+   ],
+   "accounts_unchanged_by_u2": true,
+   "restart": {
+    "up": true,
+    "start_s": 5.1,
+    "flyway": [
+     "FO 1001 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": 2",
+     "       main] o.f.core.internal.command.DbMigrate      : Schema \"public\" is up to date. No migration necessary."
+    ]
+   },
+   "state_after_restart": [
+    null,
+    null,
+    0,
+    1,
+    "1:true,2:true"
+   ],
+   "list_after_restart": [
+    500,
+    {
+     "timestamp": "2026-12-08T08:12:29.583Z",
+     "status": 500,
+     "error": "Internal Server Error",
+     "path": "/api/v1/collaborators"
+    }
+   ],
+   "reapplied": false,
+   "defect_present_in_previous": true
+  },
+  {
+   "case": "OBS U2 ejecutado dos veces",
+   "second_exec": {
+    "ok": false,
+    "error": [
+     "42P01",
+     "table \"sbx_collaborators\" does not exist"
+    ]
+   }
+  },
+  {
+   "case": "OBS U2 sin tabla flyway_schema_history",
+   "u2_exec": {
+    "ok": true,
+    "rows": null
+   },
+   "tables": [
+    null,
+    null
+   ]
+  },
+  {
+   "case": "OBS cuenta con empresa fuera de la semilla creada tras U2, luego reinicio",
+   "insert": {
+    "ok": true,
+    "rows": null
+   },
+   "restart": {
+    "up": false,
+    "start_s": 90.1,
+    "flyway": [
+     "FO 1190 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema \"public\": 1",
+     "    main] o.f.core.internal.command.DbMigrate      : Migrating schema \"public\" to version \"2 - sbx colab list\"",
+     "      : Migration of schema \"public\" to version \"2 - sbx colab list\" failed! Changes successfully rolled back.",
+     "org.flywaydb.core.internal.command.DbMigrate.doMigrateGroup(DbMigrate.java:399) ~[flyway-core-12.4.0.jar!/:na]",
+     "db.core.internal.command.DbMigrate.lambda$applyMigrations$1(DbMigrate.java:283) ~[flyway-core-12.4.0.jar!/:na]",
+     "rg.flywaydb.core.internal.command.DbMigrate.applyMigrations(DbMigrate.java:282) ~[flyway-core-12.4.0.jar!/:na]",
+     "t org.flywaydb.core.internal.command.DbMigrate.migrateGroup(DbMigrate.java:255) ~[flyway-core-12.4.0.jar!/:na]",
+     "lywaydb.core.internal.command.DbMigrate.lambda$migrateAll$0(DbMigrate.java:153) ~[flyway-core-12.4.0.jar!/:na]",
+     "at org.flywaydb.core.internal.command.DbMigrate.migrateAll(DbMigrate.java:153) ~[flyway-core-12.4.0.jar!/:na]",
+     "at org.flywaydb.core.internal.command.DbMigrate.migrate(DbMigrate.java:104) ~[flyway-core-12.4.0.jar!/:na]",
+     "org.flywaydb.core.internal.command.DbMigrate.doMigrateGroup(DbMigrate.java:391) ~[flyway-core-12.4.0.jar!/:na]"
+    ]
+   },
+   "state": [
+    null,
+    null,
+    0,
+    0,
+    "1:true"
+   ],
+   "list": [
+    null,
+    "<urlopen error [Errno 111] Connection refused>"
+   ]
+  }
+ ]
+}

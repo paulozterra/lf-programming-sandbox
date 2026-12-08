@@ -1,0 +1,447 @@
+{
+ "schema_version": "LF_ROUTE_AUDIT_DRAFT_V1",
+ "evidence": [
+  {
+   "id": "EV-CTRL",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxcolablist/SbxColabListController.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Controlador del listado y detalle leído línea a línea en el commit de cierre."
+  },
+  {
+   "id": "EV-SVC",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxcolablist/SbxColabListService.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Servicio: resolución de empresa por sesión, consultas enlazadas y formato del sueldo leídos."
+  },
+  {
+   "id": "EV-LOGIN-SVC",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Servicio reutilizado: checkB2bSession (hash del token, revocación, vencimiento, inactividad) y semilla de cuentas."
+  },
+  {
+   "id": "EV-V1",
+   "ref": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Migración previa de cuentas B2B (company_code sin FK)."
+  },
+  {
+   "id": "EV-V2",
+   "ref": "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Migración V2 leída: empresas, FK de cuentas, colaboradores, restricciones, semillas y RLS."
+  },
+  {
+   "id": "EV-U2",
+   "ref": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Rollback U2 leído línea a línea en 01b82339 (objeto del pedido): borra colaboradores, la FK de cuentas y empresas, y borra la fila version='2' de flyway_schema_history si la tabla existe (bloque DO con to_regclass)."
+  },
+  {
+   "id": "EV-U2-PREV",
+   "ref": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Versión anterior de U2 (fe050bb0, auditada en req-1095) usada como control: sin el paso de historial de Flyway."
+  },
+  {
+   "id": "EV-PROPS",
+   "ref": "apps/time-service/src/main/resources/application.properties",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Flyway habilitado al arrancar con classpath:db/migration."
+  },
+  {
+   "id": "EV-OAS",
+   "ref": "contracts/sbx-colab-list.openapi.yaml",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Contrato OpenAPI del listado y detalle leído."
+  },
+  {
+   "id": "EV-PAGE",
+   "ref": "frontend/src/app/sbx-colab-list/page.tsx",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Pantalla /sbx-colab-list leída línea a línea."
+  },
+  {
+   "id": "EV-LIB",
+   "ref": "frontend/src/lib/sbx-colab-list.ts",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Cliente del listado y formato del sueldo leídos."
+  },
+  {
+   "id": "EV-REM",
+   "ref": "frontend/src/app/sbx-rem-list/page.tsx",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Pantalla protegida existente usada como referencia de redirección."
+  },
+  {
+   "id": "EV-ANA",
+   "ref": "pilot/runs/req-1201/analysis.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Análisis del pedido 'modifica SBX-COLAB-LIST': ocho reglas aplicables, criterios DATA de rollback y reaplicación."
+  },
+  {
+   "id": "EV-LOTS",
+   "ref": "pilot/runs/req-1201/lots.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Lotes del pedido: un único lote DATA (SOL-001) con REQ-SBX-COLAB-R-DATA-COLLABORATORS y write_paths = U2."
+  },
+  {
+   "id": "EV-DATA-RUN",
+   "ref": "pilot/runs/req-1201/audit/evidence/data_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Salida del reproductor DATA (V1+V2+U2+reaplicación por SQL en Postgres 16 local, sin tabla de historial)."
+  },
+  {
+   "id": "EV-BE-RUN",
+   "ref": "pilot/runs/req-1201/audit/evidence/backend_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Salida del reproductor HTTP contra el time-service del commit de cierre levantado en local."
+  },
+  {
+   "id": "EV-FE-RUN",
+   "ref": "pilot/runs/req-1201/audit/evidence/frontend_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Salida del reproductor de la pantalla (React + jsdom)."
+  },
+  {
+   "id": "EV-RB-RUN",
+   "ref": "pilot/runs/req-1201/audit/evidence/rollback_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Salida del reproductor del rollback con Flyway: U2 de cierre y U2 anterior (control) en el ciclo arranque → U2 → reinicio, más observaciones."
+  },
+  {
+   "id": "EV-DATA-SRC",
+   "ref": "pilot/runs/req-1201/audit/evidence/data_repro.py",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor DATA."
+  },
+  {
+   "id": "EV-BE-SRC",
+   "ref": "pilot/runs/req-1201/audit/evidence/backend_repro.py",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor backend."
+  },
+  {
+   "id": "EV-FE-SRC",
+   "ref": "pilot/runs/req-1201/audit/evidence/frontend_reproducer.mjs",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor de pantalla."
+  },
+  {
+   "id": "EV-RB-SRC",
+   "ref": "pilot/runs/req-1201/audit/evidence/rollback_repro.py",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor del rollback."
+  },
+  {
+   "id": "EV-PRIOR-AUDIT",
+   "ref": "pilot/runs/req-1095/audit/report.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Informe de req-1095 con F-DATA-ROLLBACK-FLYWAY-HISTORY, que este pedido corrige."
+  }
+ ],
+ "cohort_ref": "pilot/runs/req-1201/audit/cohort_sample.json#/rows",
+ "tasks": {
+  "RULE:SBX-COLAB-R-DATA-COLLABORATORS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-V2",
+    "EV-U2",
+    "EV-U2-PREV",
+    "EV-DATA-RUN",
+    "EV-RB-RUN",
+    "EV-LOTS"
+   ],
+   "reason": "CUMPLE: tabla, unicidad por empresa (23505), sueldo numeric(18,2) > 0 (también NaN, 23514), estado ACTIVO/INACTIVO, FK de empresa (23503) y semillas 3+2 (una INACTIVO, documento repetido entre empresas) medidos en Postgres 16 local. El U2 corregido quita la tabla, borra la fila version=2 del historial y, al reiniciar, Flyway reaplica V2 (6,2 s) y el listado vuelve a 200 con los tres colaboradores; el U2 anterior en el mismo ciclo deja 'Schema is up to date' y 500. F-DATA-ROLLBACK-FLYWAY-HISTORY de req-1095 queda corregido."
+  },
+  "RULE:SBX-COLAB-R-DATA-COMPANIES": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-V2",
+    "EV-U2",
+    "EV-V1",
+    "EV-DATA-RUN",
+    "EV-RB-RUN",
+    "EV-LOTS"
+   ],
+   "reason": "CUMPLE parcial: código único (23505), cuenta con empresa inexistente rechazada (23503), cuentas idénticas antes/después de V2 y de U2, dos empresas ficticias; U2 quita FK y sbx_companies y Flyway reaplica V2. Parcial: si tras U2 se guarda una cuenta con un código fuera de las dos empresas semilla (la FK ya no existe), V2 no se puede reaplicar y el servicio no arranca: ver F-DATA-REAPPLY-ORPHAN-ACCOUNT. Esta regla la cambia U2 pero no está en el lote SOL-001 (solo COLLABORATORS)."
+  },
+  "RULE:SBX-COLAB-R-ISOLATION": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-SVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: company_code/company_id en la consulta se ignoran (cuerpo idéntico); detalle de un colaborador de SBX-EMP-002 y de un id inexistente devuelven 404 problem+json con el mismo cuerpo (mediana 8,99 ms frente a 8,41 ms en 30 muestras); la empresa vacía no lee ids de otra empresa. Código sin cambios respecto de fe050bb0 (el diff del pedido solo toca U2); reproductor reejecutado en 01b82339."
+  },
+  "RULE:SBX-COLAB-R-LIST-OWN-COMPANY": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-SVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: 200 con los tres colaboradores de SBX-EMP-001 ordenados por nombres e id, sin filas de SBX-EMP-002; campos exactos; amount como texto con dos decimales y currency PEN; empresa sin colaboradores devuelve {items: []}. Código sin cambios respecto de fe050bb0 (el diff del pedido solo toca U2); reproductor reejecutado en 01b82339."
+  },
+  "RULE:SBX-COLAB-R-SESSION-REQUIRED": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-SVC",
+    "EV-LOGIN-SVC",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: sin Authorization, token inventado, token revocado por logout y sesión vencida responden 401 application/problem+json con SBX-COLAB-E-UNAUTHENTICATED y sin items, en listado y detalle; con token inválido un id ajeno da 401, no 404. Código sin cambios respecto de fe050bb0 (el diff del pedido solo toca U2); reproductor reejecutado en 01b82339."
+  },
+  "RULE:SBX-COLAB-R-UI-BULK-BUTTON": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: botón type=button 'Carga masiva' visible con sesión; al activarlo (clic y Enter) no hay pedidos de red, ni navegación, ni cambios en la tabla. Código sin cambios respecto de fe050bb0 (el diff del pedido solo toca U2); reproductor reejecutado en 01b82339."
+  },
+  "RULE:SBX-COLAB-R-UI-ROUTE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB",
+    "EV-REM",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: sin sbx-session-token redirige a /sbx-b2b-login?next=/sbx-colab-list sin llamar al servicio ni pintar datos; un 401 del servicio redirige y borra el token; mismo patrón que /sbx-rem-list. Código sin cambios respecto de fe050bb0 (el diff del pedido solo toca U2); reproductor reejecutado en 01b82339."
+  },
+  "RULE:SBX-COLAB-R-UI-TABLE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: título 'Colaboradores de la empresa', columnas Nombres/Documento/Estado/Sueldo mensual, una fila por colaborador en el orden del servicio, sueldo 'S/ 2,500.00' (miles 'S/ 1,234,567.89'); lista vacía muestra el texto del estado vacío sin tabla. Código sin cambios respecto de fe050bb0 (el diff del pedido solo toca U2); reproductor reejecutado en 01b82339."
+  },
+  "SEC:AUTH-LOCKOUT": {
+   "status": "NOT_APPLICABLE",
+   "evidence_refs": [
+    "EV-SVC",
+    "EV-LOGIN-SVC"
+   ],
+   "reason": "NOT_APPLICABLE: el pedido (solo cambia el rollback U2) no autentica ni cambia el bloqueo; reutiliza la sesión del login B2B existente.",
+   "description": "Autenticación y bloqueo por intentos (umbral, ventana, desbloqueo, por cuenta y por origen)."
+  },
+  "SEC:USER-ENUM": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-SVC",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: no hay búsqueda de cuentas; para colaboradores, id ajeno e inexistente dan el mismo estado, cuerpo y tipo (404 SBX-COLAB-E-NOT-FOUND), tiempos medianos 8,99/8,41 ms en 30 muestras; sin sesión siempre 401 antes de mirar el id.",
+   "description": "Enumeración: mismo estado, texto y tiempo para recurso inexistente y ajeno; cuentas inexistentes y clave errada."
+  },
+  "SEC:PASSWORD-HASH": {
+   "status": "NOT_APPLICABLE",
+   "evidence_refs": [
+    "EV-SVC"
+   ],
+   "reason": "NOT_APPLICABLE: el pedido (solo cambia el rollback U2) no maneja contraseñas.",
+   "description": "Hash de contraseñas (algoritmo, sal, costo; nunca en claro ni en logs)."
+  },
+  "SEC:SESSION-TOKENS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-LOGIN-SVC",
+    "EV-LIB",
+    "EV-BE-RUN",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: el servicio valida el token por su SHA-256 con revocación, vencimiento e inactividad (logout y vencida dan 401); la pantalla lee sessionStorage (impuesto por la regla UI-ROUTE, heredado del login) y borra el token al recibir 401.",
+   "description": "Sesiones y tokens: almacenamiento, expiración e invalidación (logout, bloqueo)."
+  },
+  "SEC:REDIRECTS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: la única redirección usa la constante interna /sbx-b2b-login?next=/sbx-colab-list; no se lee next ni returnTo de la URL.",
+   "description": "Redirecciones (next, returnTo): solo rutas internas, sin open redirect."
+  },
+  "SEC:SQLI-INPUT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-SVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: consultas con parámetros enlazados de JdbcTemplate; el id se convierte con Long.parseLong (un '1 OR 1=1' da el 404 genérico) y los parámetros de consulta no se leen (inyección en company_code ignorada). U2 no recibe entrada: SQL estático, version='2' literal.",
+   "description": "Inyección SQL (parámetros enlazados) y validación de entrada."
+  },
+  "SEC:XSS-HTML": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: sin dangerouslySetInnerHTML ni innerHTML; un nombre con <img onerror> se pinta como texto (0 elementos img, sin ejecución).",
+   "description": "XSS y manejo de HTML en el frontend."
+  },
+  "SEC:CORS-HEADERS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE parcial: el pedido no define CORS ni cabeceras y un origen ajeno no recibe Access-Control-Allow-Origin (preflight y GET). Observación sin regla que la exija: las respuestas con sueldos no llevan Cache-Control: no-store (solo Content-Type); se propone añadirla en un pedido nuevo.",
+   "description": "CORS (orígenes, credenciales) y cabeceras de seguridad que el pedido define o cambia."
+  },
+  "SEC:ERROR-LEAK": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-RUN",
+    "EV-RB-RUN"
+   ],
+   "reason": "CUMPLE: 401 y 404 son problem+json mínimos (type, title, status, code); con el U2 anterior el 500 tras el rollback era el JSON por defecto de Spring sin traza ni SQL; con el U2 corregido ese 500 ya no ocurre.",
+   "description": "Errores que filtren información (stack, SQL, existencia, detalles internos)."
+  },
+  "SEC:SECRETS-REAL-DATA": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-U2",
+    "EV-V2",
+    "EV-PAGE",
+    "EV-OAS"
+   ],
+   "reason": "CUMPLE: el diff del pedido (U2, CHG-0882, CAMBIOS.md) no trae secretos ni datos reales; semillas de V2 ficticias. La contraseña local de los reproductores va solo por variable de entorno.",
+   "description": "Secretos o datos reales en el diff del pedido (regla 3 de CLAUDE.md)."
+  }
+ },
+ "findings": [
+  {
+   "id": "F-DATA-REAPPLY-ORPHAN-ACCOUNT",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-COLAB-R-DATA-COMPANIES",
+   "file": "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+   "function": "migración V2 (reaplicación tras U2)",
+   "start_line": 10,
+   "end_line": 14,
+   "behavior": "Tras el rollback, la migración V2 se puede volver a aplicar y las cuentas existentes siguen igual.",
+   "contract_refs": [
+    "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+    "pilot/runs/req-1201/analysis.json"
+   ],
+   "defect": "U2 retira la FK de sbx_b2b_accounts.company_code; una cuenta guardada después con un código fuera de las dos empresas semilla hace fallar la reaplicación de V2 (ALTER TABLE ... ADD FOREIGN KEY) y el servicio no arranca (Flyway: 'Migration ... failed! Changes successfully rolled back'; sin respuesta en 90 s).",
+   "root_cause": "V2 siembra solo dos empresas fijas antes de añadir la FK y no contempla cuentas creadas mientras la FK estaba retirada; U2 no documenta esa precondición. Ya observado como impacto secundario en req-1095 y no incluido en el alcance de la corrección.",
+   "impact": [
+    "Tras un rollback con altas de cuentas de otras empresas, el reinicio deja el time-service caído (no solo el listado), hasta corregir datos a mano.",
+    "Severidad baja en el sandbox: requiere escribir cuentas entre U2 y el reinicio; el ciclo normal (sin esas altas) funciona."
+   ],
+   "correction": "Opción mínima: en V2, antes del ADD FOREIGN KEY, un bloque que falle con un mensaje explícito listando los company_code sin empresa (o que siembre esas empresas como 'pendiente de alta' si el owner lo acepta); y anotar en U2 la precondición de reaplicación. Añadir a la prueba de datos el caso cuenta huérfana tras U2.",
+   "targets": [
+    "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+    "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql"
+   ],
+   "positive": {
+    "description": "U2 de cierre, alta de una cuenta con empresa fuera de la semilla y reinicio: Flyway falla al reaplicar V2 y el servicio no levanta.",
+    "ref": "pilot/runs/req-1201/audit/evidence/rollback_repro.json#/results/4"
+   },
+   "negative": {
+    "description": "Control: mismo ciclo sin la cuenta huérfana: Flyway reaplica V2 y el listado da 200 con 3 colaboradores.",
+    "ref": "pilot/runs/req-1201/audit/evidence/rollback_repro.json#/results/0"
+   },
+   "command": "AUDIT_LOCAL_PASSWORD=… python3 -I evidence/rollback_repro.py evidence/rollback_repro_args.json evidence/rollback_repro.json (jar compilado en 01b82339, Postgres 16 local)",
+   "run_file": "pilot/runs/req-1201/audit/evidence/rollback_repro.json",
+   "consumer": "time-service al arrancar (Flyway) y GET /api/v1/collaborators",
+   "effect": "ninguno (solo Postgres y servicio locales)",
+   "summary": "Positivo: reaplicación fallida y servicio caído con una cuenta huérfana; negativo: reaplicación correcta sin ella.",
+   "evidence_refs": [
+    "EV-V2",
+    "EV-U2",
+    "EV-RB-RUN"
+   ],
+   "confidence": "HIGH",
+   "confidence_reason": "Reproducido con el jar y las migraciones del commit de cierre; el control difiere solo en la cuenta huérfana."
+  }
+ ],
+ "checklist": [
+  {
+   "ekb_code": "LF-PE-STEP70-RUN-CLOSED-EKB-ENFORCEMENT-OPEN-20261031-005",
+   "applies": true,
+   "reason": "Cada una de las 8 reglas tiene su tarea con evidencia medida en 01b82339; el criterio de reaplicación por Flyway ahora se cumple (U2 corregido), con la brecha de cuentas huérfanas tras el rollback (F-DATA-REAPPLY-ORPHAN-ACCOUNT).",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-LOTS",
+    "EV-DATA-RUN",
+    "EV-RB-RUN"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  },
+  {
+   "ekb_code": "IG-M1013-REPOSITORY-REPAIR-POLICY-054",
+   "applies": true,
+   "reason": "Reparto revisado: un único lote DATA (SOL-001) con solo REQ-SBX-COLAB-R-DATA-COLLABORATORS, aunque U2 también ejecuta el criterio de rollback de SBX-COLAB-R-DATA-COMPANIES (FK y sbx_companies); la regla COMPANIES debió entrar al lote. Las demás reglas no se tocan y no requieren lote. La corrección propuesta va en un pedido nuevo.",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-LOTS",
+    "EV-ANA"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  },
+  {
+   "ekb_code": "LF-PE10A-ASSERTION-CONTRACT-PASSWHEN-NULL-READY-20261027-001",
+   "applies": true,
+   "reason": "Sin cambios de contrato en este pedido; campos obligatorios del contrato siguen con productor (reproductor backend reejecutado).",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-OAS",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  },
+  {
+   "ekb_code": "LF-PROMO-INDEPENDENT-JUDGE-OWNER-20261114-001",
+   "applies": true,
+   "reason": "Esta auditoría no concede promoción: promotion_authorized=false; autoridad del owner separada.",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-LOTS"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  }
+ ],
+ "limitations": [
+  "Reproductores locales sobre el commit de cierre 01b82339 (jar de Spring Boot y Postgres 16 locales; pantalla en jsdom, no en navegador real).",
+  "El diff del pedido solo cambia U2; backend y pantalla se reverificaron reejecutando los reproductores de req-1095 sin cambios.",
+  "Tiempos medidos en el equipo del auditor; sirven para comparar rutas, no como latencia de producción.",
+  "Códigos EKB del checklist validados en vivo por el CI (audit-stage.yml), no por el auditor.",
+  "U2 no es idempotente (segunda ejecución: 42P01); observación sin regla que lo exija.",
+  "Modo SHADOW: el informe no bloquea el pedido ni autoriza efectos."
+ ],
+ "unknown_scope": [
+  "Ejecución en navegador real",
+  "Exámenes ciegos del pedido (fuera del repo)"
+ ]
+}

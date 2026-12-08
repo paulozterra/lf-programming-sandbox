@@ -1,0 +1,340 @@
+{
+ "reproducer": "data_repro.py",
+ "postgres": 160015,
+ "results": [
+  {
+   "case": "apply V1",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 17.71
+  },
+  {
+   "case": "seed account demo@sandbox.test",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 1.68
+  },
+  {
+   "case": "seed account inactivo@sandbox.test",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 0.7
+  },
+  {
+   "case": "accounts before V2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "1",
+     "demo@sandbox.test",
+     "SBX-EMP-001",
+     "SBX_B2B_OPERADOR",
+     "ACTIVE",
+     "2026-12-08 08:11:17.875255+00:00"
+    ],
+    [
+     "2",
+     "inactivo@sandbox.test",
+     "SBX-EMP-001",
+     "SBX_B2B_LECTOR_AUDITOR",
+     "INACTIVE",
+     "2026-12-08 08:11:17.877005+00:00"
+    ]
+   ],
+   "ms": 0.72
+  },
+  {
+   "case": "apply V2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 13.33
+  },
+  {
+   "case": "accounts after V2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "1",
+     "demo@sandbox.test",
+     "SBX-EMP-001",
+     "SBX_B2B_OPERADOR",
+     "ACTIVE",
+     "2026-12-08 08:11:17.875255+00:00"
+    ],
+    [
+     "2",
+     "inactivo@sandbox.test",
+     "SBX-EMP-001",
+     "SBX_B2B_LECTOR_AUDITOR",
+     "INACTIVE",
+     "2026-12-08 08:11:17.877005+00:00"
+    ]
+   ],
+   "ms": 0.4
+  },
+  {
+   "case": "accounts unchanged by V2",
+   "pass": true
+  },
+  {
+   "case": "seed: companies",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "SBX-EMP-001"
+    ],
+    [
+     "SBX-EMP-002"
+    ]
+   ],
+   "ms": 0.28
+  },
+  {
+   "case": "seed: collaborators per company",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "SBX-EMP-001",
+     "3",
+     "1"
+    ],
+    [
+     "SBX-EMP-002",
+     "2",
+     "0"
+    ]
+   ],
+   "ms": 0.9
+  },
+  {
+   "case": "seed: salary type",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "numeric",
+     "18",
+     "2"
+    ]
+   ],
+   "ms": 4.18
+  },
+  {
+   "case": "NEG duplicate company code",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23505",
+    "duplicate key value violates unique constraint \"sbx_companies_code_key\""
+   ],
+   "rows": null,
+   "ms": 0.65
+  },
+  {
+   "case": "NEG account with missing company",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23503",
+    "insert or update on table \"sbx_b2b_accounts\" violates foreign key constraint \"sbx_b2b_accounts_company_code_fkey\""
+   ],
+   "rows": null,
+   "ms": 0.88
+  },
+  {
+   "case": "POS account with existing company",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "4"
+    ]
+   ],
+   "ms": 0.81
+  },
+  {
+   "case": "NEG duplicate document same company",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23505",
+    "duplicate key value violates unique constraint \"sbx_collaborators_company_id_document_number_key\""
+   ],
+   "rows": null,
+   "ms": 0.38
+  },
+  {
+   "case": "POS same document other company",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 0.68
+  },
+  {
+   "case": "NEG salary zero",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23514",
+    "new row for relation \"sbx_collaborators\" violates check constraint \"sbx_collaborators_monthly_salary_check\""
+   ],
+   "rows": null,
+   "ms": 0.28
+  },
+  {
+   "case": "NEG salary negative",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23514",
+    "new row for relation \"sbx_collaborators\" violates check constraint \"sbx_collaborators_monthly_salary_check\""
+   ],
+   "rows": null,
+   "ms": 0.22
+  },
+  {
+   "case": "NEG salary NaN",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23514",
+    "new row for relation \"sbx_collaborators\" violates check constraint \"sbx_collaborators_monthly_salary_check\""
+   ],
+   "rows": null,
+   "ms": 0.15
+  },
+  {
+   "case": "NEG status other",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23514",
+    "new row for relation \"sbx_collaborators\" violates check constraint \"sbx_collaborators_status_check\""
+   ],
+   "rows": null,
+   "ms": 0.15
+  },
+  {
+   "case": "NEG company missing",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": [
+    "23503",
+    "insert or update on table \"sbx_collaborators\" violates foreign key constraint \"sbx_collaborators_company_id_fkey\""
+   ],
+   "rows": null,
+   "ms": 0.21
+  },
+  {
+   "case": "OBS salary three decimals rounded",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "100.01"
+    ]
+   ],
+   "ms": 0.55
+  },
+  {
+   "case": "apply U2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 2.86
+  },
+  {
+   "case": "tables after U2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "None",
+     "None",
+     "0"
+    ]
+   ],
+   "ms": 0.49
+  },
+  {
+   "case": "accounts after U2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "3"
+    ]
+   ],
+   "ms": 0.28
+  },
+  {
+   "case": "reapply V2",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": null,
+   "ms": 5.99
+  },
+  {
+   "case": "seed after reapply",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "rows": [
+    [
+     "5"
+    ]
+   ],
+   "ms": 0.36
+  }
+ ],
+ "all_pass": true
+}
