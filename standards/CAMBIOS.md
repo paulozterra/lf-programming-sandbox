@@ -424,4 +424,4 @@
 | CHG-0890 | EDITORIAL | La deuda conocida de rollbacks (data_rollback_debt.json V2, con rule_codes) cuenta en T7 como hallazgo DATA abierto sobre su U |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1224 |
 | CHG-0891 | EDITORIAL | Ficha SBX-B2B-LOGIN: los campos de correo y contraseña ocupan todo el ancho del formulario (align STRETCH) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1225 |
 | CHG-0893 | EDITORIAL | Presupuesto de contexto del Worker: el registro cuenta como el Worker y ajusta el EKB a lo que queda (req-1226) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1239 |
-| CHG-0895 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
+| CHG-0895 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1243 |
