@@ -34,7 +34,7 @@ from t4_admission import examinable_requirements
 from native_lot_binding import NativeLotBlocked, map_profile, real_write_paths, next_ready
 from worker_template_contract import validate_template_worker
 from register_task_context import (
-    ContextBlocked, canonical, native_registration_bytes, register,
+    ContextBlocked, canonical, expanded_context_size, native_registration_bytes, register,
     write_native_registration,
 )
 from export_task_pack import export
@@ -152,16 +152,24 @@ def common(root: Path, folder: Path, lot: dict, mapped: dict,
     return spec, head
 
 
-def _lot_ekb_context(area: str, artifacts: dict[str, bytes], task_name: str,
-                     paths: list[str]) -> tuple[bytes | None, bytes | None, str]:
+def _lot_skills(artifacts: dict[str, bytes], task_name: str) -> list:
     try:
         receipt = json.loads(artifacts[f".lf/worker-context/{task_name}/receipt.json"])
-        skills = [s.get("code") for s in receipt.get("skills", []) if isinstance(s, dict)]
+        return [s.get("code") for s in receipt.get("skills", []) if isinstance(s, dict)]
     except (KeyError, ValueError, AttributeError):
-        skills = []
+        return []
+
+
+def _ekb_client_path() -> None:
     ekb_dir = Path(__file__).resolve().parents[1] / "ekb"
     if str(ekb_dir) not in sys.path:
         sys.path.insert(0, str(ekb_dir))
+
+
+def _lot_ekb_context(area: str, artifacts: dict[str, bytes], task_name: str,
+                     paths: list[str]) -> tuple[bytes | None, bytes | None, str]:
+    skills = _lot_skills(artifacts, task_name)
+    _ekb_client_path()
     try:
         from route_ekb import lot_context
     except ImportError:
@@ -169,6 +177,142 @@ def _lot_ekb_context(area: str, artifacts: dict[str, bytes], task_name: str,
     # F4.6 (CHG-0789): by catalogue codes + route-scoped text, with the T56
     # text search kept as its own section; the manifest always says why.
     return lot_context(area, skills, paths)
+
+
+def _lot_ekb_lookup(area: str, artifacts: dict[str, bytes], task_name: str,
+                    paths: list[str]) -> dict | None:
+    """CHG-0893: the same F4.6 read as _lot_ekb_context, kept to render it
+    again within the context budget. None when the EKB client is missing."""
+    skills = _lot_skills(artifacts, task_name)
+    _ekb_client_path()
+    try:
+        from route_ekb import lot_lookup_context
+    except ImportError:
+        return None
+    return lot_lookup_context(area, skills, paths)
+
+
+def _render_ekb(found: dict | None, max_bytes: int | None = None):
+    if found is None:
+        return None, None, "EKB_CONTEXT_SKIPPED:CLIENT_MISSING"
+    _ekb_client_path()
+    from route_ekb import render_lot_context
+    return render_lot_context(found, max_bytes=max_bytes)
+
+
+def worker_context_bytes(root: Path, spec: dict, artifacts: dict[str, bytes]) -> int:
+    """CHG-0893: the bytes the vendored Worker counts against max_context_bytes.
+
+    Same rule as worker_workspace.build_model_context at export: every
+    tracked file of the registration commit (HEAD plus these artifacts) that
+    matches context_path_patterns, its path plus its content. Registration
+    used to compare a smaller estimate (template patterns only, no derived
+    sources, no path bytes), so a lot over budget failed only at export.
+    """
+    from programming_agent_runner.worker_spec import path_matches_any
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached"],
+                                check=True, capture_output=True, timeout=60).stdout
+        tracked = {item.decode("utf-8") for item in listed.split(b"\0") if item}
+    except (subprocess.CalledProcessError, OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        blocked("CP34_GIT_UNAVAILABLE")
+    patterns = tuple(spec["context_path_patterns"])
+    total = 0
+    for relative in sorted(tracked | set(artifacts)):
+        if not path_matches_any(relative, patterns):
+            continue
+        if relative in artifacts:
+            data = artifacts[relative]
+        else:
+            path = root / relative
+            if not path.exists():
+                continue
+            data = path.read_bytes()
+        total += len(relative.encode("utf-8")) + len(data)
+    return total
+
+
+# CHG-0893: what ekb.md and ekb_manifest.json add beyond their own bytes
+# (their two paths and two digests in receipt.json); only used to size the
+# trim when register()'s own estimate already refuses the EKB.
+EKB_OVERHEAD_BYTES = 1024
+FIT_ROUNDS = 4
+
+
+def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[str],
+                             task_name: str, template: dict, project: str, *,
+                             ekb_lookup=None) -> tuple[dict, dict[str, bytes], dict]:
+    """The lot's registered context, within the Worker's budget (CHG-0893).
+
+    Same files as before for every lot that fits. When it would not fit,
+    the advisory material gives way first, in this order: the request
+    memory (as before, F4.3), then the lowest-ranked EKB entries (listed in
+    ekb_manifest.json). If the rest alone exceeds the budget, the
+    registration stops here, before any commit.
+    """
+    budget = template["task_spec"].get("max_context_bytes", 240000)
+
+    def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
+        return register(
+            template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
+            budget=budget, root=root, persist=False,
+            requirement_ids=examinable_requirements(lot), **memory_extra, ekb_markdown=ekb,
+            ekb_manifest=ekb_manifest)
+
+    def log(**row):
+        print(json.dumps({**row, "task_name": task_name}), file=sys.stderr)
+
+    first, first_artifacts = output, artifacts = build({}, None, None)
+    # T56: consult the EKB for this lot (area, its skills, its paths). Only
+    # a trusted step with the read secret adds ekb.md; it never blocks.
+    found = (ekb_lookup or _lot_ekb_lookup)(lot["area"], artifacts, task_name, paths)
+    ekb, ekb_manifest, ekb_status = _render_ekb(found)
+    log(route_ekb=ekb_status)
+    # F4.3 (CHG-0791): a variant/successor also receives the memory of this
+    # same task in this same request. Gated by LF_REQUEST_MEMORY=1 (trusted
+    # CP3.6 step only); it never blocks the registration.
+    memory, memory_status = _lot_request_memory(root, folder, lot, task_name, output, artifacts)
+    log(request_memory=memory_status)
+    # With the memory first; if the context exceeds the budget, once more
+    # without it (the memory is advisory and never blocks a registration).
+    memory_extra = {"request_memory": memory} if memory is not None else {}
+    fixed = None
+    for _ in range(FIT_ROUNDS):
+        over = None
+        try:
+            if ekb is None and ekb_manifest is None and not memory_extra:
+                output, artifacts = first, first_artifacts
+            else:
+                output, artifacts = build(memory_extra, ekb, ekb_manifest)
+            limit = output["task_spec"]["max_context_bytes"]
+            total = worker_context_bytes(root, output["task_spec"], artifacts)
+            log(worker_context_bytes=total, max_context_bytes=limit)
+            over = total - limit
+        except ContextBlocked as exc:
+            # register()'s own, smaller estimate already refuses this context.
+            if "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
+                raise
+        if over is not None and over <= 0:
+            return output, artifacts, {"route_ekb": ekb_status, "request_memory": memory_status}
+        if memory_extra:
+            memory_extra, memory_status = {}, "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET"
+            log(request_memory=memory_status)
+            continue
+        if ekb is None:
+            break
+        current = len(ekb) + len(ekb_manifest)
+        if over is None:
+            # Size the trim by both counts of the context without the EKB:
+            # the Worker's and register()'s own (template patterns on disk).
+            if fixed is None:
+                fixed = max(worker_context_bytes(root, first["task_spec"], first_artifacts),
+                            expanded_context_size(
+                                root, list(template["task_spec"].get("context_path_patterns", [])),
+                                set(first_artifacts)) + sum(map(len, first_artifacts.values())))
+            over = max(1, fixed + current + EKB_OVERHEAD_BYTES - budget)
+        ekb, ekb_manifest, ekb_status = _render_ekb(found, max_bytes=current - over)
+        log(route_ekb=ekb_status)
+    blocked("CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES")
 
 
 def _lot_request_memory(root: Path, folder: Path, lot: dict, task_name: str,
@@ -190,40 +334,10 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
                  holdout: dict, *, template_path: str | None = None) -> dict:
     spec, base = common(root, folder, lot, mapped, paths, task_name, template)
     sha, ref = verify_holdout(root, task_name, holdout)
-    output, artifacts = register(
-        template, project=holdout.get("project_ref", "lf_java"),
-        area=lot["area"], lot_paths=paths, task_name=task_name,
-        budget=spec.get("max_context_bytes", 240000),
-        root=root, persist=False,
-        requirement_ids=examinable_requirements(lot))
-    # T56: consult the EKB for this lot (area, its skills, its paths). Only
-    # a trusted step with the read secret adds ekb.md; it never blocks.
-    ekb, ekb_manifest, ekb_status = _lot_ekb_context(lot["area"], artifacts, task_name, paths)
-    print(json.dumps({"route_ekb": ekb_status, "task_name": task_name}), file=sys.stderr)
-    # F4.3 (CHG-0791): a variant/successor also receives the memory of this
-    # same task in this same request. Gated by LF_REQUEST_MEMORY=1 (trusted
-    # CP3.6 step only); it never blocks the registration.
-    memory, memory_status = _lot_request_memory(root, folder, lot, task_name, output, artifacts)
-    print(json.dumps({"request_memory": memory_status, "task_name": task_name}), file=sys.stderr)
-    # With the memory first; if it alone exceeds the context budget, once more
-    # without it (the memory is advisory and never blocks a registration).
-    attempts = ([{"request_memory": memory}] if memory is not None else []) + [{}]
-    while ekb is not None or ekb_manifest is not None or memory is not None:
-        memory_extra = attempts.pop(0)
-        try:
-            output, artifacts = register(
-                template, project=holdout.get("project_ref", "lf_java"),
-                area=lot["area"], lot_paths=paths, task_name=task_name,
-                budget=spec.get("max_context_bytes", 240000),
-                root=root, persist=False,
-                requirement_ids=examinable_requirements(lot), **memory_extra, ekb_markdown=ekb,
-                ekb_manifest=ekb_manifest)
-            break
-        except ContextBlocked as exc:
-            if not memory_extra or "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
-                raise
-            print(json.dumps({"request_memory": "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET",
-                              "task_name": task_name}), file=sys.stderr)
+    # CHG-0893: EKB, memory and the Worker's exact context count, in one place
+    # the route rehearsal can also run without a holdout.
+    output, artifacts, _statuses = lot_context_registration(
+        root, folder, lot, paths, task_name, template, holdout.get("project_ref", "lf_java"))
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)
