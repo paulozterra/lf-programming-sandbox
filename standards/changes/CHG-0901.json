@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0901",
+  "title": "Canario DATA autocontenido: el mutante del rollback es una copia fija del U1 anterior, no el U1 vivo (req-1226, #1246)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (09/12/2026): test_canary_reference_follows_the_convention_and_main_u1_is_a_mutant bloquea la integración de req1226data1 (#1246, CI_RETRY_EXHAUSTED)"
+  },
+  "reason": "Hechos: la prueba de CHG-0871 leía el U1 vivo del árbol y exigía que fuera el mutante (la referencia del canario debía empezar con sus bytes). Cuando la ruta corrigió U1 (#1246, req1226data1, V3), el job 'Worker pilot (offline budget, policy, vendor integrity)' falló dos veces en test_data_flyway_restart.py:332 y #1246 quedó en CI_RETRY_EXHAUSTED. El mutante 'rollback-no-history' ya era un archivo propio del fixture (fixtures/exam_canary/data/mut/rollback-no-history), con los mismos bytes que el U1 anterior (sha256 d921ec66…, el registrado como deuda); el canario en ejecución (exam_canary.run) superpone la referencia y el mutante sobre main y no depende del U1 vivo. Arreglo: la prueba fija el mutante por su sha256 y compara la referencia con ese mutante, nunca con el U1 vivo; una prueba nueva superpone el fixture sobre un main con el U1 en deuda y con el U1 corregido y muestra que la referencia pasa el lint y el mutante lo falla en los dos. Mismo criterio en test_t7_rollback_debt: las dos pruebas que suponían que U1 sigue en data_rollback_debt.json toleran que la ruta retire la entrada al corregirlo. Las demás pruebas que leen U1 (test_t31_publish_exam, test_t7_schema_index, test_worker_db_env) no suponen su estado. Regla 8: el canario sigue comprobando lo mismo (la referencia pasa, el mutante falla en el lint y en el ciclo de Flyway del examinador); solo cambia de dónde sale el mutante. No cambia código de la ruta ni el vendor; exam_canary.py cambia solo un comentario.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/test_data_flyway_restart.py",
+      "pilot/orchestrator/test_t7_rollback_debt.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0901.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
