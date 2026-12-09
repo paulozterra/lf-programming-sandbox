@@ -1,6 +1,6 @@
 """CHG-0889: a protected visible test that contradicts the request's new screen contract.
 
-Visible test cases (frontend/visible-tests/*.json) are reused as regression in
+Visible test cases (the visible test suite of the FRONTEND component) are reused as regression in
 every FRONTEND lot. When a request changes the screen contract on purpose
 (e.g. a form width token), a protected case that still asserts the old value
 makes every builder attempt fail. This module compares, before any lot opens,
