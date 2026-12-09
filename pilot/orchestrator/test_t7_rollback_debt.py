@@ -172,15 +172,21 @@ def test_ci_cycle_loader_keeps_v1_and_reads_the_real_v2_registry(tmp_path):
     assert list(dfr.load_debt(path)) == [U1]
     real = dfr.load_debt(ROOT / ROLLBACK_DEBT)
     login = "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
-    assert sorted(real[login]["rule_codes"]) == [
-        "SBX-B2B-R-DATA-ATTEMPTS", "SBX-B2B-R-DATA-SESSIONS", "SBX-B2B-R-DATA-USER-STORE"]
+    # CHG-0901: the route removes the entry once it fixes U1 (req-1226, V3);
+    # while it is listed, its rules are the three of the login tables.
+    if login in real:
+        assert sorted(real[login]["rule_codes"]) == [
+            "SBX-B2B-R-DATA-ATTEMPTS", "SBX-B2B-R-DATA-SESSIONS", "SBX-B2B-R-DATA-USER-STORE"]
 
 
 def test_real_u1_rules_are_the_rules_of_the_tables_it_drops():
     """U1 drops the three tables of V1; each table belongs to one DATA rule of
     the login fixture (accounts, attempts, sessions)."""
     debt = json.loads((ROOT / ROLLBACK_DEBT).read_text("utf-8"))
-    entry = next(e for e in debt["entries"] if e["path"].endswith("/U1__sbx_b2b_login.sql"))
+    entries = [e for e in debt["entries"] if e["path"].endswith("/U1__sbx_b2b_login.sql")]
+    if not entries:                     # CHG-0901: the route fixed U1 and removed its debt
+        pytest.skip("U1 is no longer listed as rollback debt")
+    entry = entries[0]
     undo = (ROOT / entry["path"]).read_text("utf-8")
     rules = json.loads((ROOT / "analysis/fixtures/sbx_b2b_login/direct_rules.json")
                        .read_text("utf-8"))
