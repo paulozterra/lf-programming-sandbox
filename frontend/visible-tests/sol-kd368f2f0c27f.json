@@ -1,0 +1,376 @@
+{
+  "covers": [
+    "REQ-SBX-B2B-R-A11Y-CONTRAST",
+    "REQ-SBX-B2B-R-A11Y-FORCED-COLORS",
+    "REQ-SBX-B2B-R-A11Y-INTERACTION",
+    "REQ-SBX-B2B-R-A11Y-MOTION",
+    "REQ-SBX-B2B-R-DESIGN-TOKENS",
+    "REQ-SBX-B2B-R-INT-HOME",
+    "REQ-SBX-B2B-R-INT-RETURN",
+    "REQ-SBX-B2B-R-INT-SESSION-STORE",
+    "REQ-SBX-B2B-R-LAYOUT-COMPOSITION",
+    "REQ-SBX-B2B-R-RESP-BREAKPOINTS",
+    "REQ-SBX-B2B-R-THEME-LIGHT",
+    "REQ-SBX-B2B-R-UX-ACTIONS",
+    "REQ-SBX-B2B-R-UX-RECOVERY"
+  ],
+  "cases": [
+    {
+      "id": "req1226-characterization-contrast-submit",
+      "path": "/sbx-b2b-login",
+      "selector": "button[type='submit'].sbx-b2b-submit",
+      "text": "Acceder",
+      "css": {
+        "background-color": "rgb(16, 144, 68)",
+        "color": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "id": "req1226-characterization-focus-control-hooks",
+      "path": "/sbx-b2b-login",
+      "selector": "form.sbx-b2b-form:has(input#sbx-email.sbx-b2b-focus[required]):has(input#sbx-password.sbx-b2b-focus[required]):has(button[type='submit'].sbx-b2b-focus)",
+      "count": 1
+    },
+    {
+      "id": "req1226-characterization-password-toggle-touch",
+      "path": "/sbx-b2b-login",
+      "selector": "button[type='button'][aria-label='Mostrar contraseña'][aria-pressed='false'].sbx-b2b-focus",
+      "count": 1,
+      "css": {
+        "min-width": "48px",
+        "min-height": "48px"
+      }
+    },
+    {
+      "id": "req1226-characterization-resting-motion",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-form",
+      "css": {
+        "animation-name": "none"
+      }
+    },
+    {
+      "id": "req1226-characterization-heading-token",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-form h1",
+      "text": "Iniciar sesión",
+      "css": {
+        "font-size": "32px",
+        "font-weight": "700"
+      }
+    },
+    {
+      "id": "req1226-characterization-home-requires-session",
+      "path": "/home",
+      "selector": ".sbx-b2b-form h1",
+      "text": "Iniciar sesión",
+      "count": 1
+    },
+    {
+      "id": "req1226-characterization-return-query-login",
+      "path": "/sbx-b2b-login?next=/sbx-rem-list",
+      "selector": ".sbx-b2b-form h1",
+      "text": "Iniciar sesión",
+      "count": 1
+    },
+    {
+      "id": "req1226-characterization-reminders-require-session",
+      "path": "/sbx-rem-list",
+      "selector": ".sbx-b2b-form h1",
+      "text": "Iniciar sesión",
+      "count": 1
+    },
+    {
+      "id": "req1226-characterization-layout-regions",
+      "path": "/sbx-b2b-login",
+      "selector": "main.sbx-b2b-page > header.sbx-b2b-header + img.sbx-b2b-watermark + section.sbx-b2b-shell + footer.sbx-b2b-footer",
+      "count": 1,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-logo",
+      "path": "/sbx-b2b-login",
+      "selector": "header.sbx-b2b-header img.sbx-b2b-brand[alt='Libertad Financiera'][src='/brand/sbx-brand-logo-2l-light.png']",
+      "count": 1,
+      "css": {
+        "height": "72px"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "req1226-characterization-desktop-field",
+      "path": "/sbx-b2b-login",
+      "selector": "#sbx-email",
+      "css": {
+        "min-height": "64px"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "req1226-characterization-tablet-field",
+      "path": "/sbx-b2b-login",
+      "selector": "#sbx-email",
+      "css": {
+        "min-height": "60px"
+      },
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      }
+    },
+    {
+      "id": "req1226-characterization-mobile-field",
+      "path": "/sbx-b2b-login",
+      "selector": "#sbx-email",
+      "css": {
+        "min-height": "56px"
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "req1226-characterization-mobile-watermark-hidden",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-watermark:visible",
+      "count": 0,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "req1226-characterization-light-surface",
+      "path": "/sbx-b2b-login",
+      "selector": "main.sbx-b2b-page",
+      "css": {
+        "background-color": "rgb(253, 252, 250)",
+        "color": "rgb(15, 23, 42)"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "req1226-characterization-footer-actions",
+      "path": "/sbx-b2b-login",
+      "selector": "footer.sbx-b2b-footer:has(a[href='#']:has-text('Términos y condiciones')):has(a[href='#']:has-text('Política de privacidad')):has(a[href='#']:has-text('Contáctanos'))",
+      "count": 1
+    },
+    {
+      "id": "req1226-characterization-recovery-action",
+      "path": "/sbx-b2b-login",
+      "selector": "form.sbx-b2b-form a[href='#']",
+      "text": "¿Olvidaste tu contraseña?",
+      "count": 1,
+      "css": {
+        "text-decoration-line": "underline"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-desktop-form",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-form",
+      "count": 1,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "css": {
+        "max-width": "560px",
+        "margin-inline-end": "160px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-tablet-form",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-form",
+      "count": 1,
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "css": {
+        "max-width": "560px",
+        "margin-inline-end": "0px"
+      },
+      "box": {
+        "width": 452.4,
+        "tolerance_px": 2
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-mobile-form",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-form",
+      "count": 1,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "css": {
+        "max-width": "100%",
+        "margin-inline-end": "0px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-desktop-shell",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-shell",
+      "count": 1,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "css": {
+        "justify-content": "flex-end",
+        "padding-top": "64px",
+        "margin-left": "40px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-tablet-shell",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-shell",
+      "count": 1,
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "css": {
+        "justify-content": "center",
+        "padding-top": "128px",
+        "margin-left": "40px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-mobile-shell",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-shell",
+      "count": 1,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "css": {
+        "justify-content": "center",
+        "padding-top": "48px",
+        "margin-left": "24px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-tablet-logo",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-brand",
+      "count": 1,
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "css": {
+        "height": "64px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-mobile-logo",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-brand",
+      "count": 1,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "css": {
+        "height": "52px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-desktop-watermark",
+      "path": "/sbx-b2b-login",
+      "selector": "img.sbx-b2b-watermark[src='/brand/sbx-brand-shield-watermark.png'][aria-hidden='true']",
+      "count": 1,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "css": {
+        "left": "0px",
+        "opacity": "0.06"
+      },
+      "box": {
+        "height": 540,
+        "tolerance_px": 2
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-tablet-watermark",
+      "path": "/sbx-b2b-login",
+      "selector": "img.sbx-b2b-watermark[src='/brand/sbx-brand-shield-watermark.png'][aria-hidden='true']",
+      "count": 1,
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "css": {
+        "left": "-48px",
+        "opacity": "0.06"
+      },
+      "box": {
+        "height": 667.2,
+        "tolerance_px": 2
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-desktop-footer",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-footer",
+      "count": 1,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "css": {
+        "min-height": "72px",
+        "justify-content": "flex-start"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-tablet-footer",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-footer",
+      "count": 1,
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "css": {
+        "min-height": "92px"
+      }
+    },
+    {
+      "id": "req1226-characterization-layout-mobile-footer",
+      "path": "/sbx-b2b-login",
+      "selector": ".sbx-b2b-footer",
+      "count": 1,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "css": {
+        "min-height": "68px",
+        "justify-content": "center"
+      }
+    }
+  ]
+}
