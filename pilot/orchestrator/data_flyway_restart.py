@@ -48,6 +48,8 @@ HISTORY = "flyway_schema_history"
 START_SECONDS = 240
 STARTED = re.compile(r"\bStarted \S+ in [0-9.]+ seconds")
 DEBT_SCHEMA = "LF_DATA_ROLLBACK_DEBT_V1"
+# CHG-0890: V2 adds rule_codes (T7 reads them); V1 files stay valid.
+DEBT_SCHEMAS = (DEBT_SCHEMA, "LF_DATA_ROLLBACK_DEBT_V2")
 HISTORY_ROWS = (
     "SELECT coalesce(string_agg(version::text || ':' || CASE WHEN success THEN 't' ELSE 'f' END, ',' "
     "ORDER BY installed_rank), '') FROM flyway_schema_history WHERE version IS NOT NULL")
@@ -219,14 +221,19 @@ def rollback_dir() -> Path:
 
 def load_debt(path: Path) -> dict[str, dict]:
     data = json.loads(path.read_text("utf-8"))
-    if not isinstance(data, dict) or data.get("schema_version") != DEBT_SCHEMA:
+    if not isinstance(data, dict) or data.get("schema_version") not in DEBT_SCHEMAS:
         raise Failed("DATA_FLYWAY_DEBT_INVALID", path.as_posix())
+    v2 = data["schema_version"] != DEBT_SCHEMA
     entries = {}
     for entry in data.get("entries", []):
+        rules = entry.get("rule_codes") if isinstance(entry, dict) else None
         if (not isinstance(entry, dict) or not isinstance(entry.get("path"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", "")))
                 or not str(entry.get("code", "")).startswith("DATA_FLYWAY_")
-                or entry["path"] in entries):
+                or entry["path"] in entries
+                or (v2 and (not isinstance(rules, list) or not rules
+                            or any(not isinstance(r, str) or not r for r in rules)
+                            or len(set(rules)) != len(rules)))):
             raise Failed("DATA_FLYWAY_DEBT_INVALID", path.as_posix())
         entries[entry["path"]] = entry
     return entries

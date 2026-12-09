@@ -550,6 +550,67 @@ def _finding_area(path, patterns: dict, tree: set) -> tuple[str | None, str | No
     return area, None
 
 
+# CHG-0890: a known rollback debt (pilot/orchestrator/data_rollback_debt.json,
+# schema V2 with rule_codes) counts as an open DATA finding on its U<n> while
+# the file still has the recorded bytes. It then follows the CHG-0873 path of
+# a finding on an integrated rollback. A V1 registry gives no finding (as before).
+ROLLBACK_DEBT = "pilot/orchestrator/data_rollback_debt.json"
+ROLLBACK_DEBT_VERSIONS = ("LF_DATA_ROLLBACK_DEBT_V1", "LF_DATA_ROLLBACK_DEBT_V2")
+ROLLBACK_DEBT_KEYS = {"path", "sha256", "code", "source", "plan", "rule_codes"}
+ROLLBACK_DEBT_POLICY_KEYS = ("finding", "path", "code", "source", "plan", "rule_codes")
+RULE_CODE = re.compile(r"[A-Z0-9][A-Z0-9_-]{0,127}\Z")
+
+
+def rollback_debt_finding(path: str, code: str) -> str:
+    """Stable synthetic finding id of a debt entry (fits FINDING_ID)."""
+    stem = Path(path).stem.upper()
+    return "rollback-debt:F-" + re.sub(r"[^A-Z0-9_-]", "_", stem) + "-" + code
+
+
+def _rollback_debts_at(root: Path, sha: str) -> list[dict]:
+    """Current debt entries at `sha`: [{finding, path, code, source, plan,
+    rule_codes, blob}]. Raises DEUDA_ROLLBACK_INVALIDA on a malformed V2 file."""
+    import subprocess
+    shown = _git_text(root, "show", sha + ":" + ROLLBACK_DEBT)
+    if shown is None:
+        listed = _git(root, "ls-tree", "--name-only", sha, "--", ROLLBACK_DEBT)
+        if listed.returncode == 0 and not listed.stdout.strip():
+            return []
+        raise ReuseBlocked("DEUDA_ROLLBACK_INVALIDA")
+    try:
+        data = json.loads(shown)
+    except ValueError as exc:
+        raise ReuseBlocked("DEUDA_ROLLBACK_INVALIDA") from exc
+    version = data.get("schema_version") if isinstance(data, dict) else None
+    if version not in ROLLBACK_DEBT_VERSIONS or not isinstance(data.get("entries"), list):
+        raise ReuseBlocked("DEUDA_ROLLBACK_INVALIDA")
+    if version == ROLLBACK_DEBT_VERSIONS[0]:
+        return []   # legacy registry: known debt only for the CI cycle
+    blob = _git(root, "rev-parse", sha + ":" + ROLLBACK_DEBT).stdout.strip()
+    out, seen = [], set()
+    for entry in data["entries"]:
+        rules = entry.get("rule_codes") if isinstance(entry, dict) else None
+        if (not isinstance(entry, dict) or set(entry) != ROLLBACK_DEBT_KEYS
+                or not isinstance(entry["path"], str) or _data_finding_files(entry["path"]) is None
+                or not isinstance(entry["sha256"], str) or not SHA.fullmatch(entry["sha256"])
+                or not isinstance(entry["code"], str)
+                or not re.fullmatch(r"DATA_FLYWAY_[A-Z0-9_]{1,100}", entry["code"])
+                or not isinstance(entry["source"], str) or not isinstance(entry["plan"], str)
+                or not isinstance(rules, list) or not rules
+                or any(not isinstance(r, str) or not RULE_CODE.fullmatch(r) for r in rules)
+                or len(set(rules)) != len(rules) or entry["path"] in seen):
+            raise ReuseBlocked("DEUDA_ROLLBACK_INVALIDA")
+        seen.add(entry["path"])
+        done = subprocess.run(["git", "-C", str(root), "show", sha + ":" + entry["path"]],
+                              capture_output=True)
+        if done.returncode != 0 or hashlib.sha256(done.stdout).hexdigest() != entry["sha256"]:
+            continue   # corrected or gone: the CI cycle reports it, no finding
+        out.append({"finding": rollback_debt_finding(entry["path"], entry["code"]),
+                    "path": entry["path"], "code": entry["code"], "source": entry["source"],
+                    "plan": entry["plan"], "rule_codes": sorted(rules), "blob": blob})
+    return out
+
+
 def collect_findings(root: Path, commit: str, slug: str) -> dict:
     """Every audit finding visible at `commit`, read from git objects only.
 
@@ -620,9 +681,16 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             area, problem = _finding_area(f.get("location", {}).get("file"), patterns, tree)
             defects.append({**row, "file": f.get("location", {}).get("file"),
                             "area": area, "problem": problem})
+    debts = _rollback_debts_at(root, sha)
+    for debt in debts:
+        area, problem = _finding_area(debt["path"], patterns, tree)
+        for rule in debt["rule_codes"]:
+            defects.append({"finding": debt["finding"], "rule_code": rule,
+                            "report": ROLLBACK_DEBT, "blob": debt["blob"],
+                            "file": debt["path"], "area": area, "problem": problem})
     return {"cutoff_commit": sha, "defects": defects, "informed": informed,
             "invalid_reports": invalid, "closed": closures_applied,
-            "accepted_risks": accepted}
+            "accepted_risks": accepted, "rollback_debts": debts}
 
 
 def finding_areas(source) -> list[dict] | None:
@@ -679,6 +747,12 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
                       key=key)
     if accepted:
         policy["accepted_risks"] = accepted
+    # CHG-0890: the lot's context carries the debt as its finding, only when a
+    # request rule has one (a policy without debt is the one of before).
+    debts = [{k: d[k] for k in ROLLBACK_DEBT_POLICY_KEYS}
+             for d in collected.get("rollback_debts", []) if rules & set(d["rule_codes"])]
+    if debts:
+        policy["rollback_debts"] = sorted(debts, key=lambda x: x["finding"])
     return policy, notes
 
 

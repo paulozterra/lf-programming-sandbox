@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0890",
+  "title": "La deuda conocida de rollbacks (data_rollback_debt.json V2, con rule_codes) cuenta en T7 como hallazgo DATA abierto sobre su U",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 08/12/2026 (parte B, antes del V3 del login): que U1 entre en 'modifica SBX-B2B-LOGIN' por la ruta, tratando la deuda conocida como hallazgo abierto."
+  },
+  "reason": "Antes: U1__sbx_b2b_login.sql (U1) tiene el mismo defecto que se corrigió en U2 (no quita su fila del historial de Flyway) y figuraba solo en pilot/orchestrator/data_rollback_debt.json (LF_DATA_ROLLBACK_DEBT_V1, CHG-0871) como deuda conocida con el plan de corregirse en V3 por la ruta. No tenía hallazgo de auditoría y T7 solo reabre reglas con hallazgos abiertos (CHG-0873), así que 'modifica SBX-B2B-LOGIN' no incluía U1. Ahora: (1) esquema LF_DATA_ROLLBACK_DEBT_V2, compatible: cada entrada lleva además rule_codes, las reglas DATA cuyos objetos deshace el rollback. Para U1 son SBX-B2B-R-DATA-USER-STORE (sbx_b2b_accounts), SBX-B2B-R-DATA-ATTEMPTS (sbx_b2b_login_attempts) y SBX-B2B-R-DATA-SESSIONS (sbx_b2b_sessions): verificado contra las tablas de V1, las tres que U1 borra, y la ficha sbx_b2b_login (test_real_u1_rules_are_the_rules_of_the_tables_it_drops). data_flyway_restart.load_debt acepta V1 y V2 y en V2 exige rule_codes no vacío y sin duplicados (DATA_FLYWAY_DEBT_INVALID); el ciclo del CI (KNOWN_DEBT, DEBT_RESOLVED) no cambia. (2) reuse_assessment.collect_findings lee la deuda en el commit de corte (objetos git, como los informes y los cierres). Cada entrada V2 cuyo U todavía tiene los bytes registrados es un hallazgo DATA abierto sobre ese U, con id sintético estable rollback-debt:F-<U>-<código> (para U1: rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED), uno por regla. Desde ahí sigue el camino existente de CHG-0873 sin casos especiales: la regla del pedido se reabre como renglón DATA EXTEND que escribe solo ese U, con su V integrada como contexto de solo lectura; plan_lots exige el lote DATA y generate_chain le da los visibles V3 (data-flyway-restart-visible --undo y el lint STD-DB-08 --flyway-history). finding_policy agrega rollback_debts (hallazgo, ruta, código, origen, plan, reglas) solo si una regla del pedido tiene deuda, como contexto del lote; sin eso la política es la de antes byte a byte. Un registro V1, un U corregido o ausente no dan hallazgo; una entrada V2 mal formada, duplicada o sin rule_codes detiene T7 con DEUDA_ROLLBACK_INVALIDA. (3) Al corregirse U1 el ciclo del CI lo marca DEBT_RESOLVED y la entrada se quita por el mecanismo previsto, como U2 en CHG-0885; desde que cambian sus bytes T7 deja de verlo como hallazgo. Paridad: con el código de la rama, la política de los 17 paquetes de pilot/runs sobre el árbol de main es idéntica byte a byte; sobre la rama solo cambian los 5 pedidos que incluyen reglas DATA del login (req-1005, req-391, req-619, req-652, req-973), que ganan el hallazgo de U1; las políticas guardadas (req-1095, req-1201) se reproducen idénticas en su corte; el golden de test_t7_data_findings no cambia. Pruebas sin red: test_t7_rollback_debt (23 casos). Ensayos de la regla 8 con route-rehearsal.yml (t7-dry y data-flyway) enlazados en el PR. EXAMINADOR_AUTOMATICO.md anota la deuda como hallazgo.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/data_flyway_restart.py",
+      "pilot/orchestrator/data_rollback_debt.json",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_t7_rollback_debt.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0890.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
