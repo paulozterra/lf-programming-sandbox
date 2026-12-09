@@ -46,13 +46,14 @@ def load_tree(tree: Path) -> dict:
         path = str(tree / sub) if sub else str(tree)
         if path not in sys.path:
             sys.path.insert(0, path)
+    from pilot.config.project_config import storage_path   # the tree's own storage layout
     import native_lot_registration as nlr
     import register_task_context as rtc
     import route_ekb
     from t4_admission import examinable_requirements
     from programming_agent_runner import worker_workspace
     return {"nlr": nlr, "rtc": rtc, "ekb": route_ekb, "requirements": examinable_requirements,
-            "workspace": worker_workspace}
+            "workspace": worker_workspace, "storage_path": storage_path}
 
 
 def standin_result(area: str) -> dict:
@@ -181,7 +182,7 @@ def register_side(mods: dict, tree: Path, folder: Path, lot: dict, task: str,
 
 
 def request_rows(mods: dict, tree: Path, request: str) -> list[dict]:
-    folder = tree / "pilot/runs" / request
+    folder = mods["storage_path"]("requests_root", request, root=tree)
     lots = json.loads((folder / "lots.json").read_text("utf-8"))
     plan = json.loads((folder / "chain_plan.json").read_text("utf-8"))
     # The registration's base must be on main (lot_preflight.base_tree): the
@@ -215,7 +216,7 @@ def request_rows(mods: dict, tree: Path, request: str) -> list[dict]:
 
 def registered_rows(mods: dict, tree: Path) -> list[dict]:
     rows = []
-    for path in sorted((tree / "pilot/worker_v08/native_tasks").glob("*.json")):
+    for path in sorted(mods["storage_path"]("registrations_root", root=tree).glob("*.json")):
         record = json.loads(path.read_text("utf-8"))
         spec = record.get("task_spec", record)
         base = spec.get("base_head_sha")
