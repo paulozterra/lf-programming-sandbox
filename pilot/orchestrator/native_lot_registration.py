@@ -251,13 +251,12 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     registration stops here, before any commit.
     """
     budget = template["task_spec"].get("max_context_bytes", 240000)
-    requirement_ids = examinable_requirements(lot)
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,
-            requirement_ids=requirement_ids, **memory_extra, ekb_markdown=ekb,
+            requirement_ids=examinable_requirements(lot), **memory_extra, ekb_markdown=ekb,
             ekb_manifest=ekb_manifest)
 
     def log(**row):

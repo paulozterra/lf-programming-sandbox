@@ -104,4 +104,7 @@ def test_registration_wires_business_material():
     reg = Path(bc.__file__).parents[1].joinpath(
         "orchestrator/native_lot_registration.py").read_text("utf-8")
     # CHG-0412: own requirements, or the pinned ones of a characterization lot.
-    assert reg.count("requirement_ids=examinable_requirements(lot)") == 2
+    # CHG-0893: every registration of the lot (without and with EKB/memory)
+    # goes through the one build() of lot_context_registration.
+    assert reg.count("requirement_ids=examinable_requirements(lot)") == 1
+    assert reg.count("register(\n") == 1 and "return register(" in reg

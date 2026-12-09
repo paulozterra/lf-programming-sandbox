@@ -23,6 +23,7 @@
       "pilot/rehearsal/route_rehearsal.py",
       "pilot/rehearsal/self_test_cases.json",
       "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/worker_v08/test_t33_business_context.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-0893.json"
     ]
