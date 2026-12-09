@@ -324,20 +324,49 @@ def test_planned_lots_choose_the_commands():
 # ------------------------------------------------------------------ DATA canary
 
 CANARY = ROOT / "pilot/orchestrator/fixtures/exam_canary/data"
+# CHG-0901: the canary is self-contained. Its mutant is a frozen copy of the
+# U1 integrated before STD-DB-08 (the bytes CHG-0871 recorded as known debt),
+# kept in the fixture; the reference is that copy plus the guarded history
+# step. Neither reads the live U1, which the route may fix (req-1226, V3).
+FROZEN_U1_SHA256 = "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e"
 
 
-def test_canary_reference_follows_the_convention_and_main_u1_is_a_mutant(tmp_path):
+def test_canary_reference_follows_the_convention_and_its_mutant_is_the_frozen_u1(tmp_path):
     fixed = CANARY / "ref" / U1
-    infra_validate._check_flyway_history(CANARY / "ref", [U1])
-    assert fixed.read_text("utf-8").startswith((ROOT / U1).read_text("utf-8"))
     mutant = CANARY / "mut/rollback-no-history" / U1
-    assert mutant.read_bytes() == (ROOT / U1).read_bytes() or dfr.load_debt(
-        ROOT / "pilot/orchestrator/data_rollback_debt.json").get(U1) is None
+    infra_validate._check_flyway_history(CANARY / "ref", [U1])
+    assert hashlib.sha256(mutant.read_bytes()).hexdigest() == FROZEN_U1_SHA256
+    assert fixed.read_text("utf-8").startswith(mutant.read_text("utf-8"))
+    assert fixed.read_bytes() != mutant.read_bytes()
     with pytest.raises(Exception, match="T3_DATA_ROLLBACK_FLYWAY_HISTORY_MISSING"):
         infra_validate._check_flyway_history(CANARY / "mut/rollback-no-history", [U1])
     trace = json.loads((CANARY / "trace.json").read_text("utf-8"))
     assert "CANARY_DATA_ROLLBACK_HISTORY" in trace
     assert "CANARY_DATA_ROLLBACK_HISTORY" in (CANARY / "exam.py").read_text("utf-8")
+
+
+@pytest.mark.parametrize("live", ["frozen", "fixed"])
+def test_canary_overlay_does_not_depend_on_the_live_u1(tmp_path, live):
+    """The canary's reference and mutant replace U1 whatever main holds: with
+    main's U1 still in debt or already fixed by the route, the reference is
+    the same file and passes the lint, and the mutant still fails it."""
+    import shutil
+    main = tmp_path / "main"
+    (main / U1).parent.mkdir(parents=True)
+    body = (CANARY / "mut/rollback-no-history" / U1).read_bytes()
+    if live == "fixed":
+        body = (CANARY / "ref" / U1).read_bytes()
+    (main / U1).write_bytes(body)
+    for overlay, ok in (("ref", True), ("mut/rollback-no-history", False)):
+        tree = tmp_path / overlay.replace("/", "_")
+        shutil.copytree(main, tree)
+        shutil.copytree(CANARY / overlay, tree, dirs_exist_ok=True)
+        assert (tree / U1).read_bytes() == (CANARY / overlay / U1).read_bytes()
+        if ok:
+            infra_validate._check_flyway_history(tree, [U1])
+        else:
+            with pytest.raises(Exception, match="T3_DATA_ROLLBACK_FLYWAY_HISTORY_MISSING"):
+                infra_validate._check_flyway_history(tree, [U1])
 
 
 def test_canary_data_lot_gets_the_v3_commands(tmp_path, monkeypatch):

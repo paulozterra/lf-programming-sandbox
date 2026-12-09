@@ -197,9 +197,9 @@ def run(name: str, worktree: Path, python: str) -> dict:
         reference = Path(tmp) / "ref"          # main unchanged
         reference.mkdir()
         # CHG-0871: an area may overlay its reference (fixtures/<area>/ref).
-        # DATA's main U1 predates the Flyway history step of STD-DB-08 (known
-        # debt, data_rollback_debt.json) and is not corrected here; the
-        # reference is U1 with that step, and main's U1 is a mutant.
+        # DATA's reference is a frozen copy of the U1 integrated before the
+        # Flyway history step of STD-DB-08, plus that step; the mutant is the
+        # frozen copy alone (CHG-0901: both replace main's U1, fixed or not).
         fixed = FIXTURES / name.lower() / "ref"
         if fixed.is_dir():
             import shutil
