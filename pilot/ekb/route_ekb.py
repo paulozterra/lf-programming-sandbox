@@ -23,6 +23,7 @@ Boundaries kept by this module:
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
@@ -714,30 +715,73 @@ def _manifest(profile: dict, codes: list[str], terms: list[str], *, cfg: dict | 
     return (json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def lot_context(area: str, skill_codes: list[str], paths: list[str], *,
-                env: dict | None = None, psql: str = "psql") -> tuple[bytes | None, bytes, str]:
-    """(ekb.md or None, ekb_manifest.json, status). Never blocks the route."""
+# CHG-0893: when the lot's context would not fit the Worker's max_context_bytes,
+# the lowest-ranked entries leave ekb.md first (text search without origin
+# filter, then route text, then catalogue codes) and the manifest lists them
+# with this reason. A lot that fits is rendered exactly as before.
+BUDGET_TRIM_ORDER = ("text_unfiltered", "route_text", "codes")
+BUDGET_OMISSION = "CORTE_PRESUPUESTO_CONTEXTO"
+
+
+def lot_lookup_context(area: str, skill_codes: list[str], paths: list[str], *,
+                       env: dict | None = None, psql: str = "psql") -> dict:
+    """One read of the EKB for a lot; render_lot_context turns it into files.
+
+    The registration reads once and may render twice (CHG-0893): the second
+    time with the bytes left in the Worker's context budget.
+    """
     env = dict(os.environ if env is None else env)
-    profile = lot_profile(area, skill_codes)
-    codes, terms, cfg = [], [], None
+    found = {"profile": lot_profile(area, skill_codes), "codes": [], "terms": [], "cfg": None,
+             "result": None, "skipped": None}
+    try:
+        found["cfg"] = load_config()
+        found["codes"] = select_codes(load_catalog(), found["profile"])
+        found["terms"] = _clean_terms(lot_terms(area, skill_codes, paths), area)
+    except EkbError as exc:
+        found["skipped"] = (str(exc), "SKIPPED")
+        return found
+    if not env.get(found["cfg"]["read_secret"], "").strip():
+        found["skipped"] = ("SECRET_MISSING", "SKIPPED")
+        return found
+    try:
+        found["result"] = lookup_lot(area, skill_codes, paths, cfg=found["cfg"], env=env, psql=psql)
+    except EkbError as exc:
+        found["skipped"] = (str(exc), "SKIPPED")
+    return found
+
+
+def _trim_one(result: dict) -> bool:
+    """Move the lowest-ranked entry to its section's omitted list (CHG-0893)."""
+    for key in BUDGET_TRIM_ORDER:
+        section = result["sections"][key]
+        if section["entries"]:
+            entry = section["entries"].pop()
+            section["omitted"] = sorted(
+                section["omitted"] + [{"codigo": entry["codigo"],
+                                       "source_context": entry["source_context"] or None,
+                                       "reason": BUDGET_OMISSION}],
+                key=lambda o: (str(o.get("reason")), str(o.get("codigo"))))
+            return True
+    return False
+
+
+def render_lot_context(found: dict, *, max_bytes: int | None = None
+                       ) -> tuple[bytes | None, bytes, str]:
+    """(ekb.md or None, ekb_manifest.json, status). Never blocks the route.
+
+    max_bytes (CHG-0893): the most ekb.md and ekb_manifest.json may take
+    together; lowest-ranked entries are left out until both fit.
+    """
+    profile, codes, terms, cfg = found["profile"], found["codes"], found["terms"], found["cfg"]
 
     def skipped(reason: str, status: str = "SKIPPED", result: dict | None = None):
         manifest = _manifest(profile, codes, terms, cfg=cfg, result=result, status=status,
                              reason=reason, md=None)
         return None, manifest, ("EKB_CONTEXT_EMPTY" if status == "EMPTY"
                                 else "EKB_CONTEXT_SKIPPED:" + reason)
-    try:
-        cfg = load_config()
-        codes = select_codes(load_catalog(), profile)
-        terms = _clean_terms(lot_terms(area, skill_codes, paths), area)
-    except EkbError as exc:
-        return skipped(str(exc))
-    if not env.get(cfg["read_secret"], "").strip():
-        return skipped("SECRET_MISSING")
-    try:
-        result = lookup_lot(area, skill_codes, paths, cfg=cfg, env=env, psql=psql)
-    except EkbError as exc:
-        return skipped(str(exc))
+    if found["skipped"] is not None:
+        return skipped(*found["skipped"])
+    result = found["result"]
     if not any(s["entries"] for s in result["sections"].values()):
         return skipped("NO_MATCHES", "EMPTY", result)
     text = to_lot_markdown(result)
@@ -749,7 +793,25 @@ def lot_context(area: str, skill_codes: list[str], paths: list[str], *,
     manifest = _manifest(profile, codes, terms, cfg=cfg, result=result, status="ADDED",
                          reason=None, md=raw)
     count = sum(len(s["entries"]) for s in result["sections"].values())
-    return raw, manifest, "EKB_CONTEXT_ADDED:" + str(count)
+    if max_bytes is None or len(raw) + len(manifest) <= max_bytes:
+        return raw, manifest, "EKB_CONTEXT_ADDED:" + str(count)
+    trimmed = copy.deepcopy(result)
+    while _trim_one(trimmed):
+        kept = sum(len(s["entries"]) for s in trimmed["sections"].values())
+        if not kept:
+            break
+        raw = to_lot_markdown(trimmed).encode("utf-8")
+        manifest = _manifest(profile, codes, terms, cfg=cfg, result=trimmed, status="ADDED",
+                             reason=None, md=raw)
+        if len(raw) + len(manifest) <= max_bytes:
+            return raw, manifest, f"EKB_CONTEXT_TRIMMED:{kept}:{count - kept}"
+    return skipped("CONTEXT_BUDGET", result=trimmed)
+
+
+def lot_context(area: str, skill_codes: list[str], paths: list[str], *,
+                env: dict | None = None, psql: str = "psql") -> tuple[bytes | None, bytes, str]:
+    """(ekb.md or None, ekb_manifest.json, status). Never blocks the route."""
+    return render_lot_context(lot_lookup_context(area, skill_codes, paths, env=env, psql=psql))
 
 
 def probe(*, cfg: dict | None = None, env: dict | None = None, psql: str = "psql") -> dict:
