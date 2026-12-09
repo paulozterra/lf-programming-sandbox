@@ -1,0 +1,13 @@
+{
+  "task_pack_sha256": "adf7ef8db66a030c9d49165dff5842f409a9458c0508f4370e41491e67296db8",
+  "proposal_sha256": "96daadf627b3e903de6fa330c1db3a71f5c654d3361716c5a70ada4057b2102a",
+  "proposal": {
+    "changed_paths": [
+      "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+    ],
+    "patch": "diff --git a/apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql b/apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql\nindex cfb1ab7..4735729 100644\n--- a/apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql\n+++ b/apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql\n@@ -4,3 +4,10 @@ DROP TABLE IF EXISTS sbx_b2b_sessions;\n DROP TABLE IF EXISTS sbx_b2b_login_attempts;\n DROP TABLE IF EXISTS sbx_b2b_accounts;\n DROP FUNCTION IF EXISTS sbx_b2b_touch_updated_at();\n+\n+-- Remove only V1 from Flyway history so it can be reapplied.\n+DO $lf_flyway$ BEGIN\n+    IF to_regclass('flyway_schema_history') IS NOT NULL THEN\n+        DELETE FROM flyway_schema_history WHERE version = '1';\n+    END IF;\n+END $lf_flyway$;\n",
+    "schema_version": 1,
+    "summary": "Restore Flyway V1 reapplication after rollback; preserve the existing undo scope."
+  },
+  "author": "GPT_NATIVE"
+}
