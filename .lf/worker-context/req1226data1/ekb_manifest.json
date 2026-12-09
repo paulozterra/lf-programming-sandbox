@@ -1,0 +1,436 @@
+{
+ "authority_policy": {
+  "OBLIGATORIA": "ficha, contrato, STD activa o prevention_rules promovida por el owner",
+  "RECOMENDACION": "todo lo demás (toda entrada del EKB no promovida)",
+  "source": "pilot/ekb/route_ekb_authority.json"
+ },
+ "catalog": {
+  "schema_version": "LF_ROUTE_ERROR_CATALOG_V1",
+  "version": "sha256:63484989b20c85e63ac3e7d70b352f234f0efc98c680364cd41320cb5547bb21"
+ },
+ "codes_requested": [
+  "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+  "LF-ROUTE-GENERATED-FILE-HYGIENE",
+  "LF-ROUTE-PEDIDO-CI-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+ ],
+ "ekb_md_sha256": "ff7704bdb48eb47eacf14d741e9c708b8321d308be3f742448709b69ce104c19",
+ "lookup_function": "programacion.fn_engineering_ekb_lookup_v1",
+ "lot": {
+  "area": "DATA",
+  "phase": [
+   "CONSTRUCCION",
+   "CI"
+  ],
+  "role": "Builder",
+  "skills": [
+   "FLYWAY_EXP"
+  ],
+  "stack": [
+   "FLYWAY",
+   "POSTGRES"
+  ],
+  "tool": [
+   "ci",
+   "git",
+   "psql"
+  ]
+ },
+ "omission_reason": null,
+ "queries": [
+  {
+   "id": "C",
+   "p_codes": [
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-GENERATED-FILE-HYGIENE",
+    "LF-ROUTE-PEDIDO-CI-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "p_limit": 100,
+   "p_search": null,
+   "section": "codes",
+   "skipped": false,
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "R",
+   "p_codes": null,
+   "p_limit": 100,
+   "p_search": [
+    "DATA",
+    "FLYWAY_EXP",
+    "login",
+    "rollback",
+    "service",
+    "time"
+   ],
+   "section": "route_text",
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "T",
+   "p_codes": null,
+   "p_limit": 12,
+   "p_search": [
+    "DATA",
+    "FLYWAY_EXP",
+    "login",
+    "rollback",
+    "service",
+    "time"
+   ],
+   "section": "text_unfiltered",
+   "source_context": null
+  }
+ ],
+ "schema_version": "LF_ROUTE_EKB_MANIFEST_V1",
+ "sections": {
+  "codes": {
+   "not_found": [
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "omitted": [],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GENERATED-FILE-HYGIENE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "route_text": {
+   "omitted": [
+    {
+     "codigo": "LF-QUALITY-CURRENT-CONTEXT-TECHNICAL-PASS-NOT-APPROVAL-20261115-001",
+     "reason": "ESTADO_SUPERSEDED",
+     "source_context": null
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 282,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DATA-VISIBLE-NO-DB-CONN",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-NOT-IN-LOT",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GITHUB-READ-NO-RETRY",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-MULTIAREA-RULE-SINGLE-LOT",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGISTRY-RULES-ON-NON-IMPLEMENTING",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-EXAM-FORMAT-LATE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKFLOW-SIN-AVANCE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "text_unfiltered": {
+   "omitted": [
+    {
+     "codigo": "ENGINEERING-CP-TRAIN-SQL-SINTAXIS-42601-031",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-DIRECT-SQL-WORKER-EDGE-REDUCTION-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M101-SUPABASE-PUBLIC-DEFAULT-RPC-GRANTS-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M105-CP2-DISPATCH-PRODUCER-ABSENT-006",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-VALIDATOR-HANDOFF-PRODUCER-NOT-WIRED-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-IDV-FACEPHI-DISABLED-GUARD-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-REG-CHK-007-V2-REVISION-PENDIENTE-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-REG-CHK-007-V3-OPERATIVA-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-TANDA3-8-INDEPENDIENTES-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-TANDA5-8-INDEPENDIENTES-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-TANDA7-REG-CHK-004-V4-INDEPENDIENTE-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-PE-STEP70-WRITER-DIAGNOSIS-BEFORE-INSERT-20261031-003",
+     "reason": "CORTE_LIMITE",
+     "source_context": "EXEC-PROFILE-GATE2-458E10677E34F812D924F11F"
+    },
+    {
+     "codigo": "LF-PE10-C5-SAFE-CLASSIFIER-CONNECTOR-EXECUTE-DENIED-20261021-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-PROFILE-STEP80-IG-CLEARANCE-OMITTED-20261116-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-PROMO-42501-VERDICT-READ-20261114-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-ROUTE-DATA-VISIBLE-NO-DB-CONN",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-NOT-IN-LOT",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-GITHUB-READ-NO-RETRY",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-MULTIAREA-RULE-SINGLE-LOT",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REGISTRY-RULES-ON-NON-IMPLEMENTING",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTER-ACT0001-LEXICAL-MISROUTE-20261015-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PE10-E2-S2-REACHABILITY-GRADED-CLOSURE-20261020-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-CLAIM-EXPIRED-PRODUCING-STRAND-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-EXACT-VISUAL-QA-DETERMINISTIC-COMPOSITE-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-IDENTITY-VERSION-SCHEMA-READBACK-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-JS-REPLACE-DOLLAR-REPLACEMENT-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-ORDER-SWITCH-PROMPT-CONTAMINATION-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-RESERVED-RUN-LEASE-EXPIRED-RETRY-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-RUN-ATTEMPT-LIMIT-FAILFORWARD-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-VISUAL-ENVELOPE-SCHEMA-DRIFT-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": "creative-patterns-generic-sets-v1"
+    },
+    {
+     "codigo": "SALY-F1-FIXTURE-COVERAGE-20261128-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-F1-SEMANTIC-HASH-DOMAIN-20261128-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-V43-CI-PATH-COVERAGE-20261202-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SRC-010",
+     "reason": "CORTE_LIMITE",
+     "source_context": "CURRENT_CHAT_LF_CLIENT_ONB002_SOURCE_GROUNDING_20260820"
+    },
+    {
+     "codigo": "TRAIN-MIGRATION-TEST-PATH-BRITTLE-015",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-PROFILE-HANDOFF-DIRECT-42501-OLD-RUN-SUBSTITUTION-001",
+     "source_context": "Repeated LF Login B2B profile handoff 2026-11-01"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-TRAIN-POSTAPPLY-STOP-FAILFORWARD-20261129-001",
+     "source_context": "LF Merge Train fail-forward"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "SALY-CREATIVE-EKB-DETECTABILITY-CONSTRAINT-20261129-001",
+     "source_context": "Saly Fabrica Digital runtime"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "DB-001",
+     "source_context": "IG_CURATOR_VALIDATOR_REFACTOR_V2 / N-7 rebind fingerprint hotfix / R17 v3 preflight"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-NUCLEO-586-INVENTARIO-SECURITY-PILOTO-20261123-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-NUCLEO-SECURITY-S1C02-S1C06-CANDIDATAS-20261123-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-NUCLEO-TANDA6-7-JUICIOS-Y-REINTENTO-V4-20261123-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-NUCLEO-TANDA8-2-INDEPENDIENTES-20261123-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "IG-M105-CP2-OIDC-BRIDGE-MISSING-010",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "SALY-CREATIVE-CLOSURE-WITHOUT-MATERIAL-ARTIFACT-20261130-001",
+     "source_context": "Saly Fabrica Digital runtime"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "AUD-001",
+     "source_context": "ACT-0046 / PR653 / semantic A/B evidence boundary"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "SQL-015",
+     "source_context": null
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  }
+ },
+ "status": "ADDED",
+ "terms": [
+  "DATA",
+  "FLYWAY_EXP",
+  "login",
+  "rollback",
+  "service",
+  "time"
+ ]
+}
