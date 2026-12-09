@@ -763,8 +763,39 @@
         "SBX-COLAB-R-DATA-COLLABORATORS"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "CONTRATO",
+      "endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "contracts/sbx-b2b-login.openapi.yaml",
+          "sha256": "a37e874ce8057eec32455005dd5d67c9f9a627102f87520ba4bfe73ec761fe7d"
+        }
+      ],
+      "lot": "SOL-Cf376a709e8a9",
+      "merge_sha": "f58cbbf9b60274a74e4598a3dad26e5a17ad2523",
+      "reasons": [],
+      "request": "req-1226",
+      "requirement_ids": [
+        "REQ-SBX-B2B-R-AUTH-GENERIC",
+        "REQ-SBX-B2B-R-AUTH-OUTCOMES",
+        "REQ-SBX-B2B-R-DATA-ATTEMPTS-BACKEND",
+        "REQ-SBX-B2B-R-DESIGN-NO-HARDCODE",
+        "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND",
+        "REQ-SBX-B2B-R-ERROR-TRACE",
+        "REQ-SBX-B2B-R-INT-EMAIL-LOGIN",
+        "REQ-SBX-B2B-R-INT-ROUTE",
+        "REQ-SBX-B2B-R-UX-SINGLE-FLIGHT"
+      ],
+      "rule_codes": [],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "267d500ff371a34b0e5b73d2ad40299eea10def6"
+  "source_main_sha": "f58cbbf9b60274a74e4598a3dad26e5a17ad2523"
 }
