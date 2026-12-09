@@ -18,6 +18,18 @@ paths:
         no se recorta ni normaliza. El servidor genera correlation_id,
         autentica y crea una sesión solo con resultado AUTHENTICATED.
         Sin reintentos automáticos; sesión y permisos se aplican del lado servidor.
+        Usuario inexistente, contraseña incorrecta y cuenta inactiva o restringida
+        son indistinguibles externamente (INVALID_CREDENTIALS), incluido el
+        comportamiento observable; el servidor mitiga diferencias de tiempo.
+        El bloqueo de cinco fallos durante quince minutos se calcula desde los
+        intentos persistidos, incluso después de reiniciar el servicio.
+        RATE_LIMITED y SERVICE_UNAVAILABLE conservan su tratamiento específico.
+        Se conserva el acceso existente por username en la misma operación.
+        El cliente resuelve los textos, la acción y el CTA desde el catálogo por
+        error_code; consume tokens visuales registrados, sin colores ni medidas
+        locales, e ignora envíos duplicados mientras la autenticación está en
+        curso, con el CTA en procesamiento. La ruta de login es /sbx-b2b-login;
+        /sbx-rem-list sin sesión redirige a /sbx-b2b-login?next=/sbx-rem-list.
       x-requirement-ids:
         - REQ-SBX-B2B-R-A11Y-CONTRAST
         - REQ-SBX-B2B-R-A11Y-FORCED-COLORS
@@ -26,6 +38,7 @@ paths:
         - REQ-SBX-B2B-R-AUTH-DENY-DEFAULT
         - REQ-SBX-B2B-R-AUTH-ENVELOPE
         - REQ-SBX-B2B-R-AUTH-FAIL-CLOSED
+        - REQ-SBX-B2B-R-AUTH-GENERIC
         - REQ-SBX-B2B-R-AUTH-OUTCOMES
         - REQ-SBX-B2B-R-AUTH-REQUEST
         - REQ-SBX-B2B-R-AUTH-RUNTIME-PASSWORD
@@ -35,6 +48,7 @@ paths:
         - REQ-SBX-B2B-R-DESIGN-TOKENS
         - REQ-SBX-B2B-R-ERROR-CODE
         - REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE
+        - REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND
         - REQ-SBX-B2B-R-ERROR-TRACE
         - REQ-SBX-B2B-R-DATA-ATTEMPTS-BACKEND
         - REQ-SBX-B2B-R-DATA-SESSIONS-BACKEND
@@ -68,7 +82,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginSuccess'
         '401':
-          description: No pudimos validar tus datos de acceso. Revisa la información e inténtalo nuevamente.
+          description: >-
+            INVALID_CREDENTIALS (SBX-B2B-E-CREDENTIALS). No pudimos validar tus
+            datos de acceso. Revisa la información e inténtalo nuevamente.
           x-error-codes:
             - SBX-B2B-E-CREDENTIALS
           content:
@@ -76,15 +92,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginFailure'
         '429':
-          description: Se alcanzó temporalmente el límite de operaciones.
+          description: >-
+            RATE_LIMITED (SBX-B2B-E-RATE). Se alcanzó temporalmente el límite de operaciones.
           x-error-codes:
             - SBX-B2B-E-RATE
+          headers:
+            Retry-After:
+              description: Segundos restantes hasta que pueda volver a intentar.
+              schema:
+                type: integer
+                minimum: 0
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginFailure'
         '503':
-          description: Se perdió la conexión durante la operación.
+          description: >-
+            SERVICE_UNAVAILABLE (SBX-B2B-E-NETWORK). Se perdió la conexión durante la operación.
           x-error-codes:
             - SBX-B2B-E-NETWORK
           content:
@@ -208,13 +232,25 @@ components:
           writeOnly: false
           description: Token de sesión opaco generado por servidor; solo se entrega tras autenticación.
     LoginFailure:
+      description: >-
+        Sobre de fallo seguro: outcome normalizado, correlation_id, error_code
+        canónico y trace_code de referencia generados por el servidor. No contiene
+        credenciales, tokens, razones sensibles ni errores técnicos. Cada error
+        se registra del lado servidor con trace_code y correlation_id; el contexto
+        preautenticación es redactado y no identificante. El cliente nunca inserta
+        ocurrencias y presenta trace_code como código de referencia.
       type: object
       additionalProperties: false
       required:
         - outcome
         - correlation_id
         - error_code
+        - trace_code
       properties:
+        trace_code:
+          type: string
+          pattern: '^SBX-[0-9]{8}-[A-Z0-9]{8}$'
+          description: Referencia segura de la ocurrencia de error, emitida por el servidor (SBX-YYYYMMDD-XXXXXXXX).
         outcome:
           type: string
           enum:
