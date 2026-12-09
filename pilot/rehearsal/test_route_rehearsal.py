@@ -123,6 +123,12 @@ def test_base_must_be_on_main(repo):
     ({"kind": "sweep-dry", "max_calls": "5000"}, "REHEARSAL_MAX_CALLS_INVALID"),
     ({"kind": "sweep-dry", "max_calls": "1e3"}, "REHEARSAL_MAX_CALLS_INVALID"),
     ({"kind": "sweep-dry", "notes": "`x`"}, "REHEARSAL_NOTES_INVALID"),
+    ({"kind": "context-budget"}, "REHEARSAL_REQUEST_MISSING"),
+    ({"kind": "context-budget", "request": "../req-1"}, "REHEARSAL_REQUEST_INVALID"),
+    ({"kind": "context-budget", "request": "req-1 $(id)"}, "REHEARSAL_REQUEST_INVALID"),
+    ({"kind": "context-budget", "request": "pilot/runs/req-1"}, "REHEARSAL_REQUEST_INVALID"),
+    ({"kind": "context-budget", "request": " ".join(f"req-{n}" for n in range(1, 12))},
+     "REHEARSAL_REQUEST_INVALID"),
 ])
 def test_other_inputs_are_rejected_before_anything_runs(repo, raw, code):
     with pytest.raises(rr.Rejected) as exc:
@@ -139,6 +145,8 @@ def test_valid_cases_keep_only_their_own_fields(repo):
     flyway = _case(repo, kind="data-flyway", undo=undo, undo_ref="lf/feature")
     assert flyway["undo"] == undo and flyway["undo_from_sha"] == repo["feature"]
     assert _case(repo, kind="sweep-dry")["max_calls"] == rr.DEFAULT_MAX_CALLS
+    budget = _case(repo, kind="context-budget", request="req-1226 registered  req-1226 p4-prioridad")
+    assert budget["request"] == "req-1226 registered p4-prioridad" and budget["tests"] == []
 
 
 def test_dispatch_only_from_main_and_only_known_events(repo):
@@ -375,6 +383,43 @@ def test_suites_and_sweep_diffs():
                           {"api_calls": {"T22": 5}, "api_calls_total": 170, "outcomes": [{"r": 1}]})
     assert sweep["api_calls"] == {"T22": [470, 5]} and sweep["total"] == [1100, 170]
     assert sweep["outcomes_only_base"] == [] and sweep["outcomes_only_ref"] == []
+
+
+def test_context_budget_diff_marks_what_changed_per_lot():
+    same = {"request": "req-1", "task": "req1data1", "max_context_bytes": 200000,
+            "vendor_payload": 120000, "vendor_verdict": "OK", "registration": "OK",
+            "route_ekb": "EKB_CONTEXT_ADDED:3", "generated_without_ekb_sha256": "a",
+            "context_path_patterns": ["x"]}
+    over = dict(same, task="req1contrato2", vendor_payload=207000,
+                vendor_verdict="CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES")
+    fitted = dict(over, vendor_payload=199000, vendor_verdict="OK",
+                  route_ekb="EKB_CONTEXT_TRIMMED:2:1")
+    old = {"task": "req9backend1", "registration": "OK", "vendor_payload": 1, "vendor_verdict": "OK"}
+    diff = rr.diff_sides("context-budget", {"rows": [same, over, old]}, {"rows": [same, fitted, old]})
+    assert diff["changed"] == ["req-1:req1contrato2"]
+    row = next(x for x in diff["lots"] if x["lot"] == "req-1:req1contrato2")
+    assert row["payload"] == [207000, 199000] and row["same_context_without_ekb"] is True
+    assert row["route_ekb"] == ["EKB_CONTEXT_ADDED:3", "EKB_CONTEXT_TRIMMED:2:1"]
+    assert "registered:req9backend1" in [x["lot"] for x in diff["lots"]]
+
+
+def test_context_side_runs_the_tool_without_secrets(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_CONTEXT_DONE", "rows": [],
+                                             "facts": {"status": "REHEARSAL_CONTEXT_DONE"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.context_side(tmp_path, {"request": "req-1226 registered"}, tmp_path)
+    assert value["status"] == "REHEARSAL_CONTEXT_DONE"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("context_budget.py")
+    assert seen["argv"][5:] == ["req-1226", "registered"]
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.CONTEXT_TIMEOUT
 
 
 def _compare(tmp_path, monkeypatch, case, sides, enforce):

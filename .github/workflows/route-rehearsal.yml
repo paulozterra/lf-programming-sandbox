@@ -4,7 +4,8 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # CHG-0881: heavy rule 8 rehearsals (PostgreSQL, Maven, Spring, sweeps, big
 # suites) run here, on GitHub's runners, not on the owner's laptop. Dispatch
 # it from main with the branch to rehearse; read the artifact and the job
-# summary. A PR that changes the rehearsal tool reruns the known cases of
+# summary (CHG-0893 adds context-budget: each lot's Worker context against its
+# max_context_bytes). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
 # it in workflow_run); it writes nothing to the repository, issues or PRs.
@@ -24,9 +25,9 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget]
       request:
-        description: "t7-dry: request text, e.g. modifica <screen code>"
+        description: "t7-dry: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
         required: false
         type: string
         default: ""

@@ -16,6 +16,7 @@ definición de main; la rama a ensayar va en `ref`, nunca como `--ref` del dispa
 | `suites-diff` | corre la lista de pruebas en `base` y en `ref` y compara fallos | `tests` |
 | `registry-diff` | reconstruye el registro de implementados en el commit `base`, con el código de `base` y con el de `ref` | — |
 | `sweep-dry` | barrido CP3.6 con lecturas reales y cero escrituras, con `base` y con `ref`; compara `API_CALLS` por fase y decisiones | `max_calls` (tope por lado) |
+| `context-budget` | (CHG-0893) registra en seco cada lote de los pedidos dados con el código de cada lado (sin examen, sin commit, con un EKB de ensayo del tamaño real de req1226data1) y mide su contexto con `build_model_context` del Worker vendorizado sobre un commit desechable; `registered` mide además cada tarea nativa registrada en su propio commit de registro | `request` (carpetas `req-N` y/o `registered`, separadas por espacios) |
 
 `base` es un SHA de main (vacío: main actual). `notes` va al resumen.
 

@@ -2,7 +2,8 @@
 """CHG-0881: route rehearsals on GitHub's runners (route-rehearsal.yml).
 
 The rule 8 rehearsals (T7 dry runs, DATA with real Flyway restarts, suite
-comparisons, registry rebuilds, dry CP3.6 sweeps) ran on the owner's laptop
+comparisons, registry rebuilds, dry CP3.6 sweeps, and since CHG-0893 the
+Worker context budget of each lot) ran on the owner's laptop
 and were cut there by low memory. This tool runs them in GitHub Actions, one
 case at a time, and leaves a structured artifact plus a readable job summary.
 The local rehearsal stays available as a fallback (nothing is replaced).
@@ -36,7 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
-KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry")
+KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget")
 API_KINDS = ("registry-diff", "sweep-dry")
 SELECTOR_KINDS = ("t7-dry", "suites-diff")
 SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
@@ -45,6 +46,10 @@ BRANCH = re.compile(r"(?!.*\.\.)(?!.*//)(?!.*@\{)(?!.*\.lock(?:/|$))[A-Za-z0-9][
 REQUEST = re.compile(r"[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ ._,:()/-]{0,199}")
 TEST = re.compile(r"(?:pilot|analysis|standards)/(?:[A-Za-z0-9_-]+/)*test_[A-Za-z0-9_]+\.py")
 UNDO = re.compile(r"apps/[a-z0-9-]+/src/main/resources/db/rollback/U([1-9][0-9]*)__[a-z][a-z0-9_]*\.sql")
+# context-budget (CHG-0893): request folders and/or "registered".
+CONTEXT_TOKEN = re.compile(r"registered|req-[1-9][0-9]{0,8}|[a-z][a-z0-9]{0,15}-[a-z0-9-]{1,40}")
+MAX_CONTEXT_TOKENS = 10
+CONTEXT_TIMEOUT = 25 * 60
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
 MAX_TESTS = 60
@@ -157,6 +162,13 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
         if not REQUEST.fullmatch(request):
             raise Rejected("REHEARSAL_REQUEST_INVALID")
         case["request"] = request
+    if kind == "context-budget":
+        tokens = (raw.get("request") or "").split()
+        if not tokens:
+            raise Rejected("REHEARSAL_REQUEST_MISSING")
+        if len(tokens) > MAX_CONTEXT_TOKENS or any(not CONTEXT_TOKEN.fullmatch(t) for t in tokens):
+            raise Rejected("REHEARSAL_REQUEST_INVALID")
+        case["request"] = " ".join(dict.fromkeys(tokens))
     if kind == "suites-diff":
         tests = (raw.get("tests") or "").split()
         if not tests:
@@ -408,6 +420,17 @@ def sweep_side(tree: Path, case: dict, token: str, label: str, out_dir: Path) ->
     return value
 
 
+def context_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    """CHG-0893: each lot's registration and the vendored Worker's own count."""
+    report = out_dir / "context.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("context_budget.py")), str(tree),
+                   str(report), *case["request"].split()], tree, clean_env(), timeout=CONTEXT_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_CONTEXT_NO_REPORT", "facts": {"status": "REHEARSAL_CONTEXT_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def flyway_side(tree: Path, case: dict) -> dict:
     undo = case["undo"]
     number = int(UNDO.fullmatch(undo).group(1))
@@ -466,6 +489,8 @@ def cmd_side(args) -> int:
         value = sweep_side(tree, case, token if label == "base" else read_token, label, out.parent)
     elif kind == "data-flyway":
         value = flyway_side(tree, case)
+    elif kind == "context-budget":
+        value = context_side(tree, case, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -507,6 +532,24 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         same = all(json.dumps(b[k], sort_keys=True) == json.dumps(r.get(k), sort_keys=True)
                    for k in b if b[k].get("status") == "ATTESTED" and r.get(k, {}).get("status") == "ATTESTED")
         return {"changed": changed, "unchanged_attested_identical": same}
+    if kind == "context-budget":
+        key = lambda row: row.get("request", "registered") + ":" + row.get("task", "")  # noqa: E731
+        b = {key(x): x for x in base.get("rows", [])}
+        r = {key(x): x for x in ref.get("rows", [])}
+        rows = []
+        for k in sorted(set(b) | set(r)):
+            old, new = b.get(k) or {}, r.get(k) or {}
+            rows.append({"lot": k, "max_context_bytes": new.get("max_context_bytes", old.get("max_context_bytes")),
+                         "payload": [old.get("vendor_payload"), new.get("vendor_payload")],
+                         "verdict": [old.get("vendor_verdict"), new.get("vendor_verdict")],
+                         "registration": [old.get("registration"), new.get("registration")],
+                         "route_ekb": [old.get("route_ekb"), new.get("route_ekb")],
+                         "same_context_without_ekb": (
+                             old.get("generated_without_ekb_sha256") == new.get("generated_without_ekb_sha256")
+                             and old.get("context_path_patterns") == new.get("context_path_patterns"))})
+        return {"lots": rows,
+                "changed": [x["lot"] for x in rows if x["payload"][0] != x["payload"][1]
+                            or x["verdict"][0] != x["verdict"][1] or not x["same_context_without_ekb"]]}
     if kind == "sweep-dry":
         cb, cr = base.get("api_calls") or {}, ref.get("api_calls") or {}
         canon = lambda rows: {json.dumps(x, sort_keys=True, default=str) for x in rows or []}  # noqa: E731
