@@ -428,3 +428,4 @@
 | CHG-0895 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1243 |
 | CHG-0896 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1244 |
 | CHG-0897 | EDITORIAL | Paridad del ensayo del examen con el Worker (el oráculo arranca sobre la base que dejan los visibles) y freno del bucle E2 (req-1226) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1245 |
+| CHG-0898 | EDITORIAL | CP3.5: integración verificada nativa req1226data1 (run 48410495889) |  | paulozterra |  |
