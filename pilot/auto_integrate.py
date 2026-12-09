@@ -437,6 +437,23 @@ def verify_exam_retire(api, number, pr, paths):
     if (rehearsal_failure(pulls, checks, task) is None
             or retire_count(root, task, deps) >= MAX_REHEARSAL_RETIRES):
         block("EXAM_RETIRE_NOT_STALE")
+    # CHG-0897: a retirement whose recorded cause already retired this task's
+    # exam once is the loop itself (req-1226): CP3.6 stops it, so does C.
+    from pilot.orchestrator.stale_exam import retire_decision
+    reason = retire_pr_reason(api, number)
+    if reason is not None and retire_decision(root, task, deps, reason) != "RETIRE":
+        block("EXAM_REHEARSAL_LOOP_STOPPED")
+
+
+def retire_pr_reason(api, number):
+    """The LF-E2-Reason trailer of the retire PR's commits, or None."""
+    from pilot.orchestrator.stale_exam import REASON, REASON_TRAILER
+    for row in api.pages(f"/pulls/{number}/commits", None):
+        message = ((row or {}).get("commit") or {}).get("message") if isinstance(row, dict) else None
+        for line in str(message or "").splitlines():
+            if line.startswith(REASON_TRAILER) and REASON.fullmatch(line[len(REASON_TRAILER):].strip()):
+                return line[len(REASON_TRAILER):].strip()
+    return None
 
 
 def verify_generated_content(api, pr, paths, kind):

@@ -5,7 +5,8 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # suites) run here, on GitHub's runners, not on the owner's laptop. Dispatch
 # it from main with the branch to rehearse; read the artifact and the job
 # summary (CHG-0893 adds context-budget: each lot's Worker context against its
-# max_context_bytes). A PR that changes the rehearsal tool reruns the known cases of
+# max_context_bytes; CHG-0897 adds exam-parity: the examiner's rehearsal and
+# the Worker's T40 control on the DATA canary lot, base and ref). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
 # it in workflow_run); it writes nothing to the repository, issues or PRs.
@@ -25,7 +26,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity]
       request:
         description: "t7-dry: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
         required: false
@@ -82,6 +83,7 @@ jobs:
     outputs:
       side_cases: ${{ steps.plan.outputs.side_cases }}
       flyway_cases: ${{ steps.plan.outputs.flyway_cases }}
+      examiner_cases: ${{ steps.plan.outputs.examiner_cases }}
       all_cases: ${{ steps.plan.outputs.all_cases }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -337,9 +339,67 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # CHG-0897: kinds that need the examiner's environment, prepared only by
+  # pilot/orchestrator/examiner_env.sh as in the examiner canary of ci.yml
+  # (its own disposable PostgreSQL, lf-python, java and mvn on the vendor
+  # PATH). Both sides, one job each; no secret, no token.
+  examiner:
+    name: examiner ${{ matrix.label }} ${{ matrix.case.id }}
+    needs: plan
+    if: needs.plan.outputs.examiner_cases != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(needs.plan.outputs.examiner_cases) }}
+        label: [base, ref]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Examiner environment (examiner_env.sh only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash pilot/orchestrator/examiner_env.sh
+          bash pilot/orchestrator/examiner_env.sh --check
+      - name: Add the side worktree
+        id: prepare
+        env:
+          REHEARSAL_CASE: ${{ toJSON(matrix.case) }}
+          SIDE_LABEL: ${{ matrix.label }}
+        run: python3 -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py prepare --label "$SIDE_LABEL" --tree "$RUNNER_TEMP/side"
+      - name: Examiner rehearsal and the Worker's T40 control (no secrets)
+        if: steps.prepare.outputs.run == 'true'
+        timeout-minutes: 25
+        shell: bash
+        env:
+          REHEARSAL_CASE: ${{ toJSON(matrix.case) }}
+          SIDE_LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          lf-python -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py side --label "$SIDE_LABEL" --tree "$RUNNER_TEMP/side" --out "$RUNNER_TEMP/out/side-$SIDE_LABEL.json"
+      - name: Keep the side result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: side-${{ matrix.case.id }}-${{ matrix.label }}
+          path: ${{ runner.temp }}/out/side-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   compare:
     name: result ${{ matrix.case.id }}
-    needs: [plan, base, ref, flyway]
+    needs: [plan, base, ref, flyway, examiner]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

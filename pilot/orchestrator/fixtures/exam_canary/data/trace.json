@@ -7,5 +7,6 @@
   "CANARY_DATA_ROLLBACK": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
   "CANARY_DATA_ROLLBACK_HISTORY": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
   "CANARY_ENV_DATABASE": "env:disposable PostgreSQL of the Worker bridge",
-  "CANARY_ENV_DB_NOT_CLEAN": "env:clean database before every case (CHG-0742)"
+  "CANARY_ENV_DB_NOT_CLEAN": "env:own copy of the database before every case (CHG-0742)",
+  "CANARY_ENV_DB_NOT_WORKER_STATE": "env:the Worker's hidden exam starts on the database the visible commands leave (CHG-0897)"
 }

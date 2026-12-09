@@ -382,17 +382,107 @@ def run_oracle_v2(raw: bytes, workdir: Path, python: str, *, timeout=None):
     return result, elapsed
 
 
-def _reset_case_database() -> None:
-    """CHG-0742: parity with the Worker (native_run resets the disposable
-    database before the proposal) and with the S1 control (run_reference
-    resets it before each run): every exam case starts on a clean database,
-    so a mutant never inherits the rows left by the reference or by the
-    preflight. A failed reset is not an exam result: it blocks publication
-    with its own code. Without DB_* (offline tasks) the reset is a no-op."""
+def _clean_case_database() -> None:
+    """CHG-0742: the disposable database recreated empty, as native_run and
+    run_reference do before the proposal. A failed reset is not an exam
+    result: it blocks publication with its own code. Without DB_* (offline
+    tasks) it is a no-op."""
     from pilot.worker_v08 import worker_db_env
     try:
         worker_db_env.reset_disposable_database()
     except Exception:
+        raise ExamBlocked("EXAM_DB_RESET_FAILED") from None
+
+
+# CHG-0897: the database state the hidden exam starts from. In the Worker
+# (vendor verified_worker, unchanged) the hidden oracle runs right after the
+# visible commands, on the database they leave: native_run and the T40
+# control (run_reference) reset it only BEFORE the proposal. The visible
+# preflight runs those commands on the reference; its final database is kept
+# as a template and every exam case (reference, mutants, timeout probe)
+# starts from a copy of it. None: no DB_* (offline) or no preflight yet.
+VISIBLE_STATE = {"database": None}
+VISIBLE_STATE_SUFFIX = "_lf_exam_visible_state"
+
+
+def _admin_environment():
+    """(job database, env of a maintenance connection) or None without DB_*.
+    Same guard as worker_db_env.reset_disposable_database: only the
+    allowlisted job database of role pilot, never a remote or system one."""
+    from pilot.worker_v08 import worker_db_env
+    try:
+        approved = worker_db_env._approved_environment()
+    except ValueError:
+        raise ExamBlocked("EXAM_DB_STATE_FAILED") from None
+    if approved is None:
+        return None
+    _, pg = approved
+    target = pg["PGDATABASE"]
+    if target not in ("pilot", "lf_ci") or pg["PGUSER"] != "pilot":
+        raise ExamBlocked("EXAM_DB_STATE_FAILED")
+    return target, {"PATH": "/usr/bin:/bin", "LANG": "C", **pg,
+                    "PGDATABASE": "postgres", "PGCONNECT_TIMEOUT": "10"}
+
+
+def _admin_sql(env: dict, statements: list[str]) -> None:
+    for sql in statements:
+        subprocess.run(["psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "-c", sql], env=env,
+                       check=True, timeout=60, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _keep_visible_state() -> None:
+    """CHG-0897: after the visible preflight (its processes already gone),
+    keep the database the visible commands left as a template."""
+    VISIBLE_STATE["database"] = None
+    admin = _admin_environment()
+    if admin is None:
+        return
+    target, env = admin
+    state = target + VISIBLE_STATE_SUFFIX
+    try:
+        _admin_sql(env, [
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            f"WHERE datname = '{target}' AND pid <> pg_backend_pid()",
+            f'DROP DATABASE IF EXISTS "{state}" WITH (FORCE)',
+            f'CREATE DATABASE "{state}" TEMPLATE "{target}"'])
+    except (OSError, subprocess.SubprocessError):
+        raise ExamBlocked("EXAM_DB_STATE_FAILED") from None
+    VISIBLE_STATE["database"] = state
+
+
+def _drop_visible_state() -> None:
+    """Best effort: the kept template is removed when the rehearsal ends."""
+    state, VISIBLE_STATE["database"] = VISIBLE_STATE["database"], None
+    if state is None:
+        return
+    try:
+        admin = _admin_environment()
+        if admin is not None:
+            _admin_sql(admin[1], [f'DROP DATABASE IF EXISTS "{state}" WITH (FORCE)'])
+    except (ExamBlocked, OSError, subprocess.SubprocessError):
+        pass
+
+
+def _reset_case_database() -> None:
+    """CHG-0742 + CHG-0897: every exam case starts on its own copy of the
+    database the Worker's hidden oracle would see: the state the visible
+    commands left in the preflight, or an empty database when nothing was
+    kept (offline tasks, or no preflight). A mutant therefore never inherits
+    the rows left by the reference. A failed reset blocks publication with
+    its own code, never as an exam result."""
+    state = VISIBLE_STATE["database"]
+    if state is None:
+        _clean_case_database()
+        return
+    admin = _admin_environment()
+    if admin is None:
+        raise ExamBlocked("EXAM_DB_RESET_FAILED")
+    target, env = admin
+    try:
+        _admin_sql(env, [f'DROP DATABASE IF EXISTS "{target}" WITH (FORCE)',
+                         f'CREATE DATABASE "{target}" TEMPLATE "{state}"'])
+    except (OSError, subprocess.SubprocessError):
         raise ExamBlocked("EXAM_DB_RESET_FAILED") from None
 
 
@@ -618,7 +708,8 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
     if not isinstance(commands, list):
         raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
     commands = commands + standards_commands(folder, bound_task, commands)
-    _reset_case_database()   # CHG-0742: the Worker runs the visible commands on a clean DB
+    VISIBLE_STATE["database"] = None
+    _clean_case_database()   # CHG-0742: the Worker runs the visible commands on a clean DB
     # CHG-0741: as in run_oracle_v2, the publisher is the subreaper of what the
     # visible commands start, so nothing outlives the preflight (a command that
     # fails before backend-stop-openapi must not leave the JVM alive).
@@ -642,6 +733,7 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
         finally:
             if subreaper:
                 _kill_survivors(baseline)
+    _keep_visible_state()   # CHG-0897: what the hidden oracle starts from in the Worker
     return elapsed
 
 
@@ -983,13 +1075,16 @@ def rehearse(root: Path, a, v2: bool):
     # The reference must also pass the lot's VISIBLE commands, exactly as
     # the T40 rehearsal will run them (req-652: a BACKEND reference without
     # contract operations passed its own exam but failed T40).
-    visible_seconds = visible_preflight(root, a.request, a.task, a.worktree, a.reference, a.python)
-    if v2:
-        exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal)
-        results = exercised["results"]
-        time_budget(visible_seconds, exercised["reference_seconds"])
-    else:
-        results = exercise(raw, a.worktree, a.reference, mutants, a.python)
+    try:
+        visible_seconds = visible_preflight(root, a.request, a.task, a.worktree, a.reference, a.python)
+        if v2:
+            exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal)
+            results = exercised["results"]
+            time_budget(visible_seconds, exercised["reference_seconds"])
+        else:
+            results = exercise(raw, a.worktree, a.reference, mutants, a.python)
+    finally:
+        _drop_visible_state()
     return raw, results, signal
 
 

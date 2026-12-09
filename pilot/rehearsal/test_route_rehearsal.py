@@ -464,3 +464,28 @@ def test_compare_enforces_expectations_only_in_the_self_test(tmp_path, monkeypat
 def test_compare_fails_when_a_side_is_missing(tmp_path, monkeypatch):
     case = dict(_flyway_case([]), kind="registry-diff")
     assert _compare(tmp_path, monkeypatch, case, {"ref": {"facts": {}}}, enforce=False) == 1
+
+
+# ---------------------------------------------------- exam-parity (CHG-0897)
+
+def test_exam_parity_runs_in_the_examiner_job_without_secrets():
+    doc = _workflow()
+    job = doc["jobs"]["examiner"]
+    raw = json.dumps(job)
+    assert "secrets." not in raw and "LF_GH_READ_TOKEN" not in raw and "read_token" not in raw
+    assert job["strategy"]["matrix"]["label"] == ["base", "ref"]
+    assert any("examiner_env.sh" in str(s.get("run", "")) for s in job["steps"])
+    assert "examiner" in doc["jobs"]["compare"]["needs"]
+    assert "exam-parity" in rr.EXAMINER_KINDS and rr.runs_side({"kind": "exam-parity"}, "base")
+
+
+def test_exam_parity_diff_pairs_each_exam_and_the_loop_rule():
+    base = {"exams": {"clean-db": {"examiner": "EXAM_READY_TO_PUBLISH",
+                                   "worker": "FAIL:HIDDEN_ORACLE_FAILED", "agree": False}},
+            "loop": {"same_cause_second_failure": "RETIRE"}}
+    ref = {"exams": {"clean-db": {"examiner": "EXAM_REFERENCE_DOES_NOT_PASS:x",
+                                  "worker": "FAIL:HIDDEN_ORACLE_FAILED", "agree": True}},
+           "loop": {"same_cause_second_failure": "EXAM_REHEARSAL_LOOP_STOPPED"}}
+    diff = rr.diff_sides("exam-parity", base, ref)
+    assert diff["exams"]["clean-db"]["agree"] == [False, True]
+    assert diff["loop"][1]["same_cause_second_failure"] == "EXAM_REHEARSAL_LOOP_STOPPED"

@@ -37,7 +37,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
-KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget")
+KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
+         "exam-parity")
+# CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
+# disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
+EXAMINER_KINDS = ("exam-parity",)
 API_KINDS = ("registry-diff", "sweep-dry")
 SELECTOR_KINDS = ("t7-dry", "suites-diff")
 SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
@@ -50,6 +54,10 @@ UNDO = re.compile(r"apps/[a-z0-9-]+/src/main/resources/db/rollback/U([1-9][0-9]*
 CONTEXT_TOKEN = re.compile(r"registered|req-[1-9][0-9]{0,8}|[a-z][a-z0-9]{0,15}-[a-z0-9-]{1,40}")
 MAX_CONTEXT_TOKENS = 10
 CONTEXT_TIMEOUT = 25 * 60
+# exam-parity (CHG-0897): the DATA canary exam as main has it (an exam that
+# assumes an empty database) and as the ref has it.
+CANARY_EXAM = "pilot/orchestrator/fixtures/exam_canary/data"
+PARITY_TIMEOUT = 24 * 60
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
 MAX_TESTS = 60
@@ -224,10 +232,12 @@ def cmd_plan(_args) -> int:
         print(f"::error title=Ensayo rechazado::{exc.code}")
         print(json.dumps({"status": "REHEARSAL_REJECTED", "code": exc.code}))
         return 2
-    sides = [c for c in cases if c["kind"] != "data-flyway"]
+    sides = [c for c in cases if c["kind"] != "data-flyway" and c["kind"] not in EXAMINER_KINDS]
     flyway = [c for c in cases if c["kind"] == "data-flyway"]
+    examiner = [c for c in cases if c["kind"] in EXAMINER_KINDS]
     write_outputs({"side_cases": json.dumps(sides, separators=(",", ":")),
                    "flyway_cases": json.dumps(flyway, separators=(",", ":")),
+                   "examiner_cases": json.dumps(examiner, separators=(",", ":")),
                    "all_cases": json.dumps(cases, separators=(",", ":"))})
     for case in cases:
         print(json.dumps({"status": "REHEARSAL_PLANNED", "id": case["id"], "kind": case["kind"],
@@ -431,6 +441,29 @@ def context_side(tree: Path, case: dict, out_dir: Path) -> dict:
     return value
 
 
+def parity_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    """CHG-0897: the examiner's rehearsal and the Worker's T40 control on the
+    DATA canary lot, for main's canary exam and the ref's (both sides run
+    the same two exams). Synthetic exams only (rule 4)."""
+    exams = out_dir / "exams"
+    for label, sha in (("clean-db", case["base_sha"]), ("worker-state", case["ref_sha"])):
+        (exams / label).mkdir(parents=True, exist_ok=True)
+        for name in ("exam.py", "trace.json"):
+            body = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:{CANARY_EXAM}/{name}"],
+                                  capture_output=True, stdin=subprocess.DEVNULL)
+            if body.returncode != 0:
+                return {"status": "REHEARSAL_PARITY_EXAM_ABSENT",
+                        "facts": {"status": "REHEARSAL_PARITY_EXAM_ABSENT"}}
+            (exams / label / name).write_bytes(body.stdout)
+    report = out_dir / "parity.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("exam_parity.py")), str(tree),
+                   str(report), str(exams)], tree, clean_env(), timeout=PARITY_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_PARITY_NO_REPORT", "facts": {"status": "REHEARSAL_PARITY_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def flyway_side(tree: Path, case: dict) -> dict:
     undo = case["undo"]
     number = int(UNDO.fullmatch(undo).group(1))
@@ -491,6 +524,8 @@ def cmd_side(args) -> int:
         value = flyway_side(tree, case)
     elif kind == "context-budget":
         value = context_side(tree, case, out.parent)
+    elif kind == "exam-parity":
+        value = parity_side(tree, case, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -550,6 +585,13 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         return {"lots": rows,
                 "changed": [x["lot"] for x in rows if x["payload"][0] != x["payload"][1]
                             or x["verdict"][0] != x["verdict"][1] or not x["same_context_without_ekb"]]}
+    if kind == "exam-parity":
+        b, r = base.get("exams") or {}, ref.get("exams") or {}
+        rows = {k: {"examiner": [(b.get(k) or {}).get("examiner"), (r.get(k) or {}).get("examiner")],
+                    "worker": [(b.get(k) or {}).get("worker"), (r.get(k) or {}).get("worker")],
+                    "agree": [(b.get(k) or {}).get("agree"), (r.get(k) or {}).get("agree")]}
+                for k in sorted(set(b) | set(r))}
+        return {"exams": rows, "loop": [base.get("loop"), ref.get("loop")]}
     if kind == "sweep-dry":
         cb, cr = base.get("api_calls") or {}, ref.get("api_calls") or {}
         canon = lambda rows: {json.dumps(x, sort_keys=True, default=str) for x in rows or []}  # noqa: E731

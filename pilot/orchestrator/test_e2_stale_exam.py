@@ -72,6 +72,14 @@ def test_failed_rehearsal_on_latest_registration_is_detected():
                           "conclusion": "failure", "started_at": "x"}]}
     found = se.rehearsal_failure(lambda: pulls, lambda sha: checks.get(sha, []), "t1")
     assert found == {"pr": 2, "head_sha": "c" * 40, "job_id": 9}
+    # CHG-0897: the task's own matrix job carries the verdict line.
+    checks["c" * 40].append({"id": 7, "name": "rehearse_task (t1)", "status": "completed",
+                             "conclusion": "failure", "started_at": "w"})
+    checks["c" * 40].append({"id": 8, "name": "rehearse_task (t2)", "status": "completed",
+                             "conclusion": "failure", "started_at": "w"})
+    found = se.rehearsal_failure(lambda: pulls, lambda sha: checks.get(sha, []), "t1")
+    assert found == {"pr": 2, "head_sha": "c" * 40, "job_id": 9, "task_job_id": 7}
+    checks["c" * 40] = checks["c" * 40][:1]
     checks["c" * 40][0]["conclusion"] = "success"
     assert se.rehearsal_failure(lambda: pulls, lambda sha: checks.get(sha, []), "t1") is None
     assert se.rehearsal_failure(lambda: [], lambda sha: [], "t1") is None
@@ -183,3 +191,115 @@ def test_retry_signal_is_best_effort(monkeypatch):
         raise cl.ChainBlocked("EXAM_REQUEST_LIST_UNTRUSTED")
     monkeypatch.setattr(cl, "listed_exam_requests", boom)
     assert cl.signal_exam_retry("r1backend2") == "EXAM_RETRY_SIGNAL_FAILED"
+
+
+# --- CHG-0897: the loop brake (same cause twice) ------------------------------
+
+def _retire_with(git, tmp_path, task, reason=None):
+    """A Train-shaped retirement whose own commit may record its cause."""
+    git("checkout", "-qb", "retire")
+    git("rm", "-q", f"pilot/holdouts/{task}.oracle.json.age")
+    args = ["commit", "-qm", "[E2] retiro de examen desactualizado " + task]
+    if reason is not None:
+        args += ["-m", se.REASON_TRAILER + reason]
+    git(*args)
+    git("checkout", "-q", "main")
+    git("merge", "--no-ff", "-qm", "Merge PR #9 via sandbox-train", "retire")
+    git("branch", "-D", "retire")
+
+
+HIDDEN = "REHEARSAL_FAIL:HIDDEN_ORACLE_FAILED"
+
+
+def test_same_cause_twice_stops_the_loop(tmp_path):
+    git = _repo(tmp_path)
+    task = "r1data1"
+    _exam(git, tmp_path, task, 1)
+    assert se.retire_decision(tmp_path, task, [], HIDDEN) == "RETIRE"     # first failure
+    _retire_with(git, tmp_path, task, HIDDEN)
+    _exam(git, tmp_path, task, 2)
+    sha = se.rehearsal_retirements(tmp_path, task, [])[0]
+    assert se.retirement_reason(tmp_path, sha) == HIDDEN
+    # Same cause again: stop instead of a second retirement.
+    assert se.retire_decision(tmp_path, task, [], HIDDEN) == se.LOOP_STOPPED
+    # Another cause may still retire once more, within the budget.
+    other = "REHEARSAL_FAIL:VISIBLE_COMMAND_FAILED visible_failed=data-migration-visible"
+    assert se.retire_decision(tmp_path, task, [], other) == "RETIRE"
+    _retire_with(git, tmp_path, task, other)
+    _exam(git, tmp_path, task, 3)
+    assert se.retire_decision(tmp_path, task, [], "REHEARSAL_FAIL:NEW") == se.LOOP_STOPPED  # budget
+
+
+def test_unrecorded_causes_count_only_against_the_budget(tmp_path):
+    """Retirements before CHG-0897 (req-1226: #1236, #1240) have no cause."""
+    git = _repo(tmp_path)
+    task = "r1data1"
+    _exam(git, tmp_path, task, 1)
+    _retire_with(git, tmp_path, task)
+    _exam(git, tmp_path, task, 2)
+    assert se.retirement_reason(tmp_path, se.rehearsal_retirements(tmp_path, task, [])[0]) is None
+    assert se.retire_decision(tmp_path, task, [], HIDDEN) == "RETIRE"
+    _retire_with(git, tmp_path, task)
+    _exam(git, tmp_path, task, 3)
+    assert se.retire_decision(tmp_path, task, [], HIDDEN) == se.LOOP_STOPPED
+    assert se.retire_count(tmp_path, task, []) == 2
+
+
+def test_a_malformed_trailer_is_no_cause(tmp_path):
+    git = _repo(tmp_path)
+    _exam(git, tmp_path, "r1data1", 1)
+    _retire_with(git, tmp_path, "r1data1", "anything `else`")
+    sha = se.rehearsal_retirements(tmp_path, "r1data1", [])[0]
+    assert se.retirement_reason(tmp_path, sha) is None
+
+
+def test_reason_is_read_from_the_tasks_own_job(monkeypatch):
+    """CHG-0897: the aggregate "rehearse" log never has the verdict line."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import chain_lots as cl
+    logs = {"actions/jobs/9/logs": b"REHEARSAL_SELECTION_COMPLETE\n",
+            "actions/jobs/7/logs": b"2026 r1data1: REHEARSAL_LIFECYCLE_OPEN\n"
+                                   b"2026 r1data1: REHEARSAL_FAIL:HIDDEN_ORACLE_FAILED\n"}
+    monkeypatch.setattr(cl, "github_api_raw", lambda path: logs[path])
+    assert cl.rehearsal_reason("r1data1", {"job_id": 9}) == "REHEARSAL_FAIL"
+    assert cl.rehearsal_reason("r1data1", {"job_id": 9, "task_job_id": 7}) == HIDDEN
+    assert cl.stale_exam_reason_trailer(HIDDEN) == se.REASON_TRAILER + HIDDEN
+    assert cl.stale_exam_reason_trailer("x`y") is None
+
+
+def _step(monkeypatch, decision, *, failed=True):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import chain_lots as cl
+    import stale_exam as flat   # chain_lots imports its siblings flat
+    calls = []
+    monkeypatch.setattr(flat, "rehearsal_failure",
+                        lambda pulls, checks, task: {"pr": 5, "head_sha": "c" * 40, "job_id": 9,
+                                                     "task_job_id": 7} if failed else None)
+    monkeypatch.setattr(flat, "retire_decision", lambda root, task, deps, reason: decision)
+    monkeypatch.setattr(cl, "rehearsal_reason", lambda task, failed: HIDDEN)
+    monkeypatch.setattr(cl, "retire_stale_exam", lambda request, task, head, reason=None: (
+        calls.append(("retire", reason)) or {"status": "EXAM_STALE_RETIRE_PROPOSED"}))
+    monkeypatch.setattr(cl, "exam_notice", lambda request, key, reason, number=None: calls.append(
+        ("notice", request, key, reason)))
+    return cl, calls
+
+
+def test_step_retires_with_the_cause(monkeypatch):
+    cl, calls = _step(monkeypatch, "RETIRE")
+    assert cl.rehearsal_retire_step("req-1", "r1data1", "h" * 40, []) == {
+        "status": "EXAM_STALE_RETIRE_PROPOSED"}
+    assert calls == [("retire", HIDDEN)]
+
+
+def test_step_stops_the_loop_with_a_code_and_one_notice(monkeypatch):
+    cl, calls = _step(monkeypatch, se.LOOP_STOPPED)
+    assert cl.rehearsal_retire_step("req-1", "r1data1", "h" * 40, []) == {
+        "status": se.LOOP_STOPPED, "reason": HIDDEN}
+    assert calls == [("notice", "req-1", "r1data1", f"{se.LOOP_STOPPED} ({HIDDEN})")]
+
+
+def test_step_does_nothing_without_a_failure(monkeypatch):
+    cl, calls = _step(monkeypatch, "RETIRE", failed=False)
+    assert cl.rehearsal_retire_step("req-1", "r1data1", "h" * 40, []) is None and not calls
