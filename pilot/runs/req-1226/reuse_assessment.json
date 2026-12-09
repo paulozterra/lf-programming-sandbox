@@ -1,0 +1,1296 @@
+{
+  "finding_policy": {
+    "closed": [],
+    "cutoff_commit": "ca3685139adf35bc650555159f8a499fb459a36f",
+    "informed": [
+      {
+        "finding": "req-1005:F-ANALYSIS-RULES-WITHOUT-LOT",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-B2B-R-ERROR-TRACE"
+      },
+      {
+        "finding": "req-286:F-ANALYSIS-SCREEN-RULES-TO-BACKEND",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      }
+    ],
+    "open_defects": [
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/sbx-b2b-login/page.tsx",
+        "finding": "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+        "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+        "finding": "req-1005:F-ERROR-TRACE-MISSING",
+        "rule_code": "SBX-B2B-R-ERROR-TRACE"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/lib/sbx-b2b-login.ts",
+        "finding": "req-1005:F-HEX-IN-LIB-TOKENS",
+        "rule_code": "SBX-B2B-R-DESIGN-NO-HARDCODE"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+        "finding": "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+        "rule_code": "SBX-B2B-R-DATA-ATTEMPTS"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/sbx-b2b-login/page.tsx",
+        "finding": "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+        "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java",
+        "finding": "req-286:F-AUTH-TIMING-LOCKED",
+        "rule_code": "SBX-B2B-R-AUTH-GENERIC"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/sbx-b2b-login/page.tsx",
+        "finding": "req-286:F-ERROR-CTA-NOT-ACTIONABLE",
+        "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+        "finding": "req-286:F-ERROR-TRACE-MISSING",
+        "rule_code": "SBX-B2B-R-ERROR-TRACE"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/lib/sbx-b2b-login.ts",
+        "finding": "req-286:F-HEX-IN-LIB-TOKENS",
+        "rule_code": "SBX-B2B-R-DESIGN-NO-HARDCODE"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+        "finding": "req-286:F-RATE-LIMITED-UNREACHABLE",
+        "rule_code": "SBX-B2B-R-AUTH-OUTCOMES"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/sbx-b2b-login/page.tsx",
+        "finding": "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+        "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT"
+      },
+      {
+        "area": "DATA",
+        "file": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+        "finding": "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
+        "rule_code": "SBX-B2B-R-DATA-ATTEMPTS"
+      },
+      {
+        "area": "DATA",
+        "file": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+        "finding": "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
+        "rule_code": "SBX-B2B-R-DATA-SESSIONS"
+      },
+      {
+        "area": "DATA",
+        "file": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+        "finding": "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
+        "rule_code": "SBX-B2B-R-DATA-USER-STORE"
+      }
+    ],
+    "reports": {
+      "pilot/orchestrator/data_rollback_debt.json": "4763c437ea42fa1b93e88e6213fa0750690e62e7",
+      "pilot/runs/req-1005/audit/report.json": "d2e794802e5cf074089c6158aee3143e186a6eeb",
+      "pilot/runs/req-286/audit/report.json": "68f46b6d987dba5c7a2ce2d0579b7ea98841006a"
+    },
+    "rollback_debts": [
+      {
+        "code": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
+        "finding": "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
+        "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+        "plan": "se corrige en V3 por la ruta (modifica SBX-B2B-LOGIN), cuando lo autorice el owner",
+        "rule_codes": [
+          "SBX-B2B-R-DATA-ATTEMPTS",
+          "SBX-B2B-R-DATA-SESSIONS",
+          "SBX-B2B-R-DATA-USER-STORE"
+        ],
+        "source": "same gap as U2 (audit #1182 notes it)"
+      }
+    ],
+    "version": "T7_OPEN_FINDING_REUSE_V1"
+  },
+  "obligations": [
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-A11Y-CONTRAST",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-A11Y-CONTRAST",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-A11Y-FORCED-COLORS",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-A11Y-FORCED-COLORS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-A11Y-INTERACTION",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-A11Y-INTERACTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-A11Y-MOTION",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-A11Y-MOTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-DENY-DEFAULT",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-DENY-DEFAULT",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-ENVELOPE",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-ENVELOPE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-FAIL-CLOSED",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-FAIL-CLOSED",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-286:F-AUTH-TIMING-LOCKED"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+            "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+          }
+        ],
+        "reused_evidence": {
+          "key": "POST /api/auth/login",
+          "kind": "declared_screen_dependency",
+          "source": "inventory.json#dependencies"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-GENERIC",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "402d1c7fe84c5315ee1af41ddc39c02086e6ac02a6e9e0ca876c0e8769722100",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-286:F-RATE-LIMITED-UNREACHABLE"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+            "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-AUTH-OUTCOMES",
+          "kind": "registered_rule",
+          "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-OUTCOMES",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-REQUEST",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-REQUEST",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-RUNTIME-PASSWORD",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-RUNTIME-PASSWORD",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-SESSION-AFTER-AUTH",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-SESSION-AFTER-AUTH",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-AUTH-TIMEOUT",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-AUTH-TIMEOUT",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+            "sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+          },
+          {
+            "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+            "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-DATA-ATTEMPTS",
+          "kind": "registered_rule",
+          "merge_sha": "1c6d8cca14b3cf0e20be32f2c56672d8884eeefc"
+        }
+      },
+      "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+      "requirement_id": "REQ-SBX-B2B-R-DATA-ATTEMPTS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+          "sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e",
+      "write_paths": [
+        "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+            "sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+          },
+          {
+            "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+            "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-DATA-SESSIONS",
+          "kind": "registered_rule",
+          "merge_sha": "1c6d8cca14b3cf0e20be32f2c56672d8884eeefc"
+        }
+      },
+      "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+      "requirement_id": "REQ-SBX-B2B-R-DATA-SESSIONS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+          "sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e",
+      "write_paths": [
+        "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "rollback-debt:F-U1__SBX_B2B_LOGIN-DATA_FLYWAY_U_HISTORY_NOT_REVERTED"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+            "sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+          },
+          {
+            "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+            "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-DATA-USER-STORE",
+          "kind": "registered_rule",
+          "merge_sha": "1c6d8cca14b3cf0e20be32f2c56672d8884eeefc"
+        }
+      },
+      "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+      "requirement_id": "REQ-SBX-B2B-R-DATA-USER-STORE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+          "sha256": "e1beac1bdebb9d987d91feb519e8cf54cd82d8631c613d3b3ec876495b1bd3c5"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e",
+      "write_paths": [
+        "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-1005:F-HEX-IN-LIB-TOKENS",
+          "req-286:F-HEX-IN-LIB-TOKENS"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+            "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+          },
+          {
+            "path": "frontend/src/app/sbx-rem-list/page.tsx",
+            "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+          },
+          {
+            "path": "frontend/src/lib/sbx-b2b-login.ts",
+            "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-DESIGN-NO-HARDCODE",
+          "kind": "registered_rule",
+          "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+        }
+      },
+      "path": "frontend/src/lib/sbx-b2b-login.ts",
+      "requirement_id": "REQ-SBX-B2B-R-DESIGN-NO-HARDCODE",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a",
+      "write_paths": [
+        "frontend/src/lib/sbx-b2b-login.ts"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-DESIGN-TOKENS",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-DESIGN-TOKENS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-ERROR-CODE",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-ERROR-CODE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-1005:F-ERROR-TRACE-MISSING",
+          "req-286:F-ERROR-TRACE-MISSING"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+            "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-ERROR-TRACE",
+          "kind": "registered_rule",
+          "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-ERROR-TRACE",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "context_writable_by_finding": [
+          {
+            "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java",
+            "sha256": "402d1c7fe84c5315ee1af41ddc39c02086e6ac02a6e9e0ca876c0e8769722100"
+          }
+        ],
+        "key": "POST /api/auth/login",
+        "kind": "declared_screen_dependency",
+        "source": "inventory.json#dependencies"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-INT-EMAIL-LOGIN",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-INT-HOME",
+        "kind": "registered_rule",
+        "merge_sha": "e785885d379c1db983c62d654398e7ab2e21a8bd"
+      },
+      "path": "frontend/src/app/home/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-INT-HOME",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/home/page.tsx",
+          "sha256": "480e3ed5e6c7c8634984890de54ba144021a5267707d7a96d368154658a58d9c"
+        },
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "sha256": "480e3ed5e6c7c8634984890de54ba144021a5267707d7a96d368154658a58d9c",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-INT-RETURN",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-INT-RETURN",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "key": "PAGE /sbx-rem-list",
+        "kind": "declared_screen_dependency",
+        "source": "inventory.json#dependencies"
+      },
+      "path": "frontend/src/app/sbx-rem-list/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-INT-ROUTE",
+      "reuse_context": [
+        {
+          "path": "frontend/src/lib/sbx-rem-list.ts",
+          "sha256": "7da9814a82e2ad124b938c7fd28db9159f2e93ea84eb4f90dc72d8e747a4ca78"
+        }
+      ],
+      "reused_endpoints": [
+        "PAGE /sbx-rem-list"
+      ],
+      "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a",
+      "write_paths": [
+        "frontend/src/app/sbx-rem-list/page.tsx"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-INT-SESSION-STORE",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-INT-SESSION-STORE",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-LAYOUT-COMPOSITION",
+        "kind": "registered_rule",
+        "merge_sha": "e785885d379c1db983c62d654398e7ab2e21a8bd"
+      },
+      "path": "frontend/src/app/home/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-LAYOUT-COMPOSITION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/home/page.tsx",
+          "sha256": "480e3ed5e6c7c8634984890de54ba144021a5267707d7a96d368154658a58d9c"
+        },
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "sha256": "480e3ed5e6c7c8634984890de54ba144021a5267707d7a96d368154658a58d9c",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-PRIVACY-TELEMETRY",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-PRIVACY-TELEMETRY",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "POST /api/auth/login",
+        "kind": "declared_screen_dependency",
+        "source": "inventory.json#dependencies"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-RATE-LIMIT",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-RESP-BREAKPOINTS",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-RESP-BREAKPOINTS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "GET /api/auth/session",
+        "kind": "declared_screen_dependency",
+        "source": "inventory.json#dependencies"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-SESSION-CONCURRENCY",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/auth/session"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "GET /api/auth/session",
+        "kind": "declared_screen_dependency",
+        "source": "inventory.json#dependencies"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-SESSION-IDLE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/auth/session"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-THEME-LIGHT",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-THEME-LIGHT",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-UX-ACTIONS",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-UX-ACTIONS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-UX-PASSWORD-MANAGERS",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-UX-PASSWORD-MANAGERS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-UX-PASSWORD-VISIBILITY",
+        "kind": "registered_rule",
+        "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-UX-PASSWORD-VISIBILITY",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-UX-RECOVERY",
+        "kind": "registered_rule",
+        "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-UX-RECOVERY",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+          "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+            "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2"
+          },
+          {
+            "path": "frontend/src/app/sbx-rem-list/page.tsx",
+            "sha256": "86ad1e64a4fcc973c98a7643c6d627ad43795c3f1f37353ce674eca388d9a27a"
+          },
+          {
+            "path": "frontend/src/lib/sbx-b2b-login.ts",
+            "sha256": "fe84de95f69d69404abd9bca24bbf058f9ef3f9a922247d24bd52478176cad0a"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+          "kind": "registered_rule",
+          "merge_sha": "ae20aeb29142b215233215dbd25523d4d10fc970"
+        }
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "requirement_id": "REQ-SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": [
+        "frontend/src/app/sbx-b2b-login/page.tsx"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+            "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+          },
+          {
+            "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+            "sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-B2B-R-DATA-ATTEMPTS",
+          "kind": "registered_rule",
+          "merge_sha": "f46d09bdf6341a5c8e54a3e9ba39c1f6004ce312"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+      "requirement_id": "REQ-SBX-B2B-R-DATA-ATTEMPTS-BACKEND",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-DATA-SESSIONS",
+        "kind": "registered_rule",
+        "merge_sha": "f46d09bdf6341a5c8e54a3e9ba39c1f6004ce312"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-DATA-SESSIONS-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+          "sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-B2B-R-DATA-USER-STORE",
+        "kind": "registered_rule",
+        "merge_sha": "f46d09bdf6341a5c8e54a3e9ba39c1f6004ce312"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+      "requirement_id": "REQ-SBX-B2B-R-DATA-USER-STORE-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+          "sha256": "fdeece275923cf5f7a6fac950c37105cebd00593ec0908979166ce8ace5e13da"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "BUILD_NEW",
+        "findings": [
+          "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+          "req-286:F-ERROR-CTA-NOT-ACTIONABLE"
+        ],
+        "kind": "open_audit_finding",
+        "reused_evidence": {
+          "key": "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+          "kind": "registered_rule",
+          "merge_sha": "ef343d9d0868c689188e2175f6ac995541d86ee7",
+          "reason": "REUSE_AREA_DISTINTA:BACKEND"
+        }
+      },
+      "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "23407d645a3b03b8dc87d36aaa09c99f855978e3c60ee35788000814c4a2a1f1"
+        }
+      ],
+      "reused_endpoints": [
+        "POST /api/auth/login"
+      ],
+      "sha256": "d1b81dd57959aaae70994894c9e628cabc31b667b65be756a874d71d1e12e0a2",
+      "write_paths": [
+        "frontend/src/app/sbx-b2b-login/page.tsx"
+      ]
+    }
+  ],
+  "schema_index": {
+    "base_commit": "ca3685139adf35bc650555159f8a499fb459a36f",
+    "version": "T7_SCHEMA_INDEX_V1"
+  },
+  "schema_version": "T7_REUSE_ASSESSMENT_V1"
+}
