@@ -81,14 +81,22 @@ def rehearsal_failure(list_pulls, check_runs, task: str) -> dict | None:
     sha = (latest.get("head") or {}).get("sha")
     if not isinstance(sha, str) or not SHA.fullmatch(sha):
         return None
-    runs = [c for c in check_runs(sha) if isinstance(c, dict) and c.get("name") == "rehearse"
-            and c.get("status") == "completed"]
+    rows = [c for c in check_runs(sha) if isinstance(c, dict) and c.get("status") == "completed"]
+    newest = lambda runs: max(runs, key=lambda c: (str(c.get("started_at") or ""),  # noqa: E731
+                                                   int(c.get("id") or 0)))
+    runs = [c for c in rows if c.get("name") == "rehearse"]
     if not runs:
         return None
-    last = max(runs, key=lambda c: (str(c.get("started_at") or ""), int(c.get("id") or 0)))
+    last = newest(runs)
     if last.get("conclusion") != "failure":
         return None
-    return {"pr": int(latest["number"]), "head_sha": sha, "job_id": int(last["id"])}
+    found = {"pr": int(latest["number"]), "head_sha": sha, "job_id": int(last["id"])}
+    # CHG-0897: "rehearse" only aggregates the matrix; the task's verdict line
+    # (REHEARSAL_FAIL:<code>) is in the log of its own job, "rehearse_task (<task>)".
+    own = [c for c in rows if c.get("name") == f"rehearse_task ({task})"]
+    if own:
+        found["task_job_id"] = int(newest(own)["id"])
+    return found
 
 
 def retire_count(root: Path, task: str, dependency_tasks: list[str]) -> int:
@@ -98,6 +106,46 @@ def retire_count(root: Path, task: str, dependency_tasks: list[str]) -> int:
     failure. Unknown deletions consume budget; incomplete history blocks E2.
     Neither PR descriptions nor a recent-PR window can reset this budget.
     """
+    return len(rehearsal_retirements(root, task, dependency_tasks))
+
+
+# CHG-0897: the cause of a rehearsal retirement travels in its commit (the
+# retire PR's own commit, second parent of the Train merge), never in a PR
+# description. A retirement before CHG-0897 has no recorded cause (None).
+REASON_TRAILER = "LF-E2-Reason: "
+REASON = re.compile(r"REHEARSAL_FAIL(?::[\w ./:=,-]{1,300})?")
+LOOP_STOPPED = "EXAM_REHEARSAL_LOOP_STOPPED"
+
+
+def retirement_reason(root: Path, sha: str) -> str | None:
+    """The recorded cause of one first-parent retirement commit, or None."""
+    merged = _git(root, "rev-parse", "--verify", "-q", sha + "^2")
+    own = merged.stdout.strip() if merged.returncode == 0 and SHA.fullmatch(merged.stdout.strip()) else sha
+    body = _git(root, "log", "-1", "--format=%B", own)
+    if body.returncode:
+        raise ValueError("EXAM_RETIRE_HISTORY_INCOMPLETE")
+    for line in body.stdout.splitlines():
+        if line.startswith(REASON_TRAILER):
+            value = line[len(REASON_TRAILER):].strip()
+            return value if REASON.fullmatch(value) else None
+    return None
+
+
+def retire_decision(root: Path, task: str, dependency_tasks: list[str], reason: str) -> str:
+    """CHG-0897: "RETIRE", or LOOP_STOPPED when the task already spent its
+    budget or a previous rehearsal retirement had this same cause: rewriting
+    the same kind of exam again would only repeat the loop (req-1226)."""
+    retirements = rehearsal_retirements(root, task, dependency_tasks)
+    if len(retirements) >= MAX_REHEARSAL_RETIRES:
+        return LOOP_STOPPED
+    if any(retirement_reason(root, sha) == reason for sha in retirements):
+        return LOOP_STOPPED
+    return "RETIRE"
+
+
+def rehearsal_retirements(root: Path, task: str, dependency_tasks: list[str]) -> list[str]:
+    """First-parent commits that retired the task's exam for a rehearsal
+    failure (not proven stale at their parent), newest first."""
     if not TASK.fullmatch(task) or any(not TASK.fullmatch(dep)
                                       for dep in dependency_tasks):
         raise ValueError("EXAM_RETIRE_HISTORY_INVALID")
@@ -109,7 +157,7 @@ def retire_count(root: Path, task: str, dependency_tasks: list[str]) -> int:
                    "--no-patch", "--diff-filter=D", "--format=%H", "HEAD", "--", path)
     if history.returncode:
         raise ValueError("EXAM_RETIRE_HISTORY_INCOMPLETE")
-    total = 0
+    found = []
     for sha in history.stdout.splitlines():
         if not SHA.fullmatch(sha):
             raise ValueError("EXAM_RETIRE_HISTORY_INVALID")
@@ -127,8 +175,8 @@ def retire_count(root: Path, task: str, dependency_tasks: list[str]) -> int:
                         stale = True
                         break
         if not stale:
-            total += 1
-    return total
+            found.append(sha)
+    return found
 
 
 def exam_retired(root: Path, task: str, rev: str = "HEAD") -> bool:

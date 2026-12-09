@@ -55,9 +55,16 @@ def present():
     return [name for name in TABLES if query(f"SELECT to_regclass('{name}') IS NOT NULL") == "t"]
 
 
-# Each case must start on a clean disposable database (CHG-0742).
+# Each case must start on its own copy of the database (CHG-0742).
 if query(f"SELECT to_regclass('{MARK}') IS NULL") != "t":
     fail("CANARY_ENV_DB_NOT_CLEAN a previous case left its rows: no reset between cases")
+# CHG-0897: as in the Worker, the hidden exam starts on the database the
+# visible commands leave, never on an empty one: after the last visible
+# (data-flyway-restart-visible) Flyway has applied V1 with its history.
+if query("SELECT to_regclass('flyway_schema_history') IS NOT NULL") != "t":
+    fail("CANARY_ENV_DB_NOT_WORKER_STATE the exam does not start where the visible commands end")
+# A DATA exam owns its starting point: it resets the schema it checks first.
+query("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public")
 query(f"CREATE SCHEMA lf_exam_canary; CREATE TABLE {MARK} (id int)")
 
 # 1. The migration applies and creates its tables.

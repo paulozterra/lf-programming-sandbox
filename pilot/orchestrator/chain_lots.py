@@ -1498,9 +1498,12 @@ def close_registration_drafts(task: str, comment: str, request: str | None = Non
 
 
 def rehearsal_reason(task: str, failed: dict) -> str:
-    """Public verdict line of the failed rehearsal job (command names only)."""
+    """Public verdict line of the failed rehearsal job (command names only).
+    CHG-0897: read from the task's own job (rehearse_task (<task>)); the
+    aggregate "rehearse" job never prints it, so every E2 notice said only
+    REHEARSAL_FAIL and the examiner rewrote blind (req-1226)."""
     try:
-        logs = github_api_raw(f"actions/jobs/{failed['job_id']}/logs")
+        logs = github_api_raw(f"actions/jobs/{failed.get('task_job_id') or failed['job_id']}/logs")
     except Exception:
         return "REHEARSAL_FAIL"
     text = logs.decode("utf-8", "replace") if isinstance(logs, bytes) else str(logs)
@@ -1530,6 +1533,42 @@ def signal_exam_retry(task: str, request: str | None = None) -> str:
     return "EXAM_RETRY_NO_OPEN_REQUEST"
 
 
+def rehearsal_retire_step(request: str, task: str, head: str,
+                          dependency_tasks: list[str]) -> dict | None:
+    """E2 for a task whose registration draft failed its T40 rehearsal: retire
+    the exam (governed PR) so the examiner rewrites it, or stop the loop.
+    None when there is nothing to do (no failure, or GitHub unreadable).
+
+    CHG-0897: the second failure with a cause that already retired this
+    task's exam, or any failure once the budget is spent, stops with
+    EXAM_REHEARSAL_LOOP_STOPPED and one deduplicated notice on the request's
+    issue (before, the draft stayed silently ALREADY_PREPARED)."""
+    from stale_exam import rehearsal_failure, retire_decision
+    # The 100 most recent PRs: a live request's registration and retire
+    # PRs are always among them (full history is not needed here).
+    closed_pulls = lambda: json.loads(github_api_raw(  # noqa: E731
+        "pulls?state=all&sort=created&direction=desc&per_page=100"))
+    try:
+        failed = rehearsal_failure(closed_pulls, lambda sha: api(
+            f"commits/{sha}/check-runs?per_page=100").get("check_runs", []), task)
+        if failed is None:
+            return None
+        reason = rehearsal_reason(task, failed)
+        decision = retire_decision(ROOT, task, dependency_tasks, reason)
+    except Exception:
+        # Recovery only: if GitHub cannot be read, retire nothing.
+        return None
+    if decision == "RETIRE":
+        return retire_stale_exam(request, task, head, reason=reason)
+    exam_notice(request, task, f"{decision} ({reason})")
+    return {"status": decision, "reason": reason}
+
+
+def stale_exam_reason_trailer(reason: str) -> str | None:
+    from stale_exam import REASON, REASON_TRAILER
+    return REASON_TRAILER + reason if REASON.fullmatch(reason) else None
+
+
 def retire_stale_exam(request: str, task: str, head: str, reason: str | None = None) -> dict:
     """Open one bot PR deleting exactly the stale exam's files; close the
     registration drafts built on it. Policy C re-verifies staleness on main."""
@@ -1547,7 +1586,11 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
         if not present:
             return {"status": "EXAM_STALE_NOTHING_TO_RETIRE"}
         run("git", "rm", "-q", "--", *present, cwd=root)
-        run("git", "commit", "-m", f"[E2] retiro de examen desactualizado {task}", cwd=root)
+        # CHG-0897: the cause is kept in the commit (stale_exam.REASON_TRAILER),
+        # so a later failure with the same cause stops instead of looping.
+        trailer = (["-m", stale_exam_reason_trailer(reason)]
+                   if reason and stale_exam_reason_trailer(reason) else [])
+        run("git", "commit", "-m", f"[E2] retiro de examen desactualizado {task}", *trailer, cwd=root)
         current_main = run("git", "ls-remote", "origin", "refs/heads/main", cwd=root).split()[0]
         if current_main != head:
             deny("MAIN_MOVED_BEFORE_DRAFT")
@@ -1556,6 +1599,12 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
         require_open(request, lifecycle_api, root=ROOT)
         why = (f"su referencia falla el ensayo T40 ({reason})" if reason
                else "se publicó antes de integrar una dependencia del lote")
+        # CHG-0897: a hidden-oracle failure is not a visible command's.
+        hint = ("La referencia pasó los comandos visibles y el examen oculto falló en el "
+                "Worker, que lo corre sobre la base que dejan esos visibles: revisar el "
+                "punto de partida del examen antes que la referencia."
+                if reason and "HIDDEN_" in reason else
+                "Reescribir el examen y su referencia considerando ese comando visible.")
         url = run("gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                   "--title", f"[E2] retiro de examen {task} ({request})",
                   "--body", "Elimina solo el examen cifrado, su referencia y su metadata: " + why
@@ -1568,8 +1617,7 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
                     require_open(request, lifecycle_api, root=ROOT)
                     run("gh", "issue", "comment", str(int(issue["number"])), "--repo", REPO,
                         "--body", "Examen retirado (E2): la referencia no pasa el ensayo T40 en la "
-                        f"base actual — `{reason}`. Reescribir el examen y su referencia "
-                        "considerando ese comando visible.", cwd=root)
+                        f"base actual — `{reason}`. " + hint, cwd=root)
         require_open(request, lifecycle_api, root=ROOT)
         run("gh", "workflow", "run", "ci.yml", "--repo", REPO, "--ref", branch, cwd=root)
         return {"status": "EXAM_STALE_RETIRE_PROPOSED", "retire_pr": url, "closed_registrations": closed}
@@ -2892,22 +2940,9 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         # too (at most MAX_REHEARSAL_RETIRES per task); the examiner is told
         # which public visible command failed.
         if candidate == task and pending_draft(f"lf/native-registration/{candidate}-"):
-            from stale_exam import rehearsal_failure, retire_count, MAX_REHEARSAL_RETIRES
-            # The 100 most recent PRs: a live request's registration and retire
-            # PRs are always among them (full history is not needed here).
-            closed_pulls = lambda: json.loads(github_api_raw(
-                "pulls?state=all&sort=created&direction=desc&per_page=100"))
-            try:
-                failed = rehearsal_failure(closed_pulls, lambda sha: api(
-                    f"commits/{sha}/check-runs?per_page=100").get("check_runs", []), task)
-                retires = retire_count(ROOT, task, dependency_tasks) if failed is not None else 0
-            except Exception:
-                # Recovery only: if GitHub cannot be read, retire nothing.
-                failed = None
-            if failed is not None and retires < MAX_REHEARSAL_RETIRES:
-                outcomes.append({"request": request, "lot_id": lot_id,
-                                 **retire_stale_exam(request, task, head,
-                                                     reason=rehearsal_reason(task, failed))})
+            step = rehearsal_retire_step(request, task, head, dependency_tasks)
+            if step is not None:
+                outcomes.append({"request": request, "lot_id": lot_id, **step})
                 continue
         if pending_draft(f"lf/native-registration/{candidate}-"):
             from stale_exam import exam_retired
