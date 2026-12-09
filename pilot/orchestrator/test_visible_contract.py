@@ -325,3 +325,30 @@ def test_real_main_login_has_no_contradiction():
     report = vc.check(ROOT, "SBX-B2B-LOGIN", package, SUITE)
     assert report["contradictions"] == []
     assert [d["case"] for d in report["underivable"]] == ["req652-characterization-desktop-field-width"]
+
+
+def test_login_fixture_declares_fields_stretch_and_field_width_is_compared():
+    """CHG-0891 (owner, 08/12/2026): the login fixture declares that email and
+    password fill the form width (align STRETCH, like the submit button). With
+    the fixture's visual section the field-width case is compared, not
+    underivable: 560 px against 560 px, compatible."""
+    fixture = json.loads((ROOT / "analysis/fixtures/sbx_b2b_login/screen_contract.json")
+                         .read_text("utf-8"))["contract"]["visual"]
+    main = [r for r in fixture["composition"]["regions"] if r.get("region") == "MAIN"]
+    align = {e["code"]: e.get("align") for e in main[0]["elements"]}
+    assert {k: align[k] for k in ("SBX-B2B-EL-EMAIL", "SBX-B2B-EL-PASSWORD",
+                                  "SBX-B2B-EL-SUBMIT")} == dict.fromkeys(
+        ("SBX-B2B-EL-EMAIL", "SBX-B2B-EL-PASSWORD", "SBX-B2B-EL-SUBMIT"), "STRETCH")
+    package = json.loads((ROOT / "pilot/runs/req-1005/analysis.json").read_text("utf-8"))
+    node = package
+    for key in vc.CONTRACT_PATH:
+        node = node[key]
+    node["visual"] = fixture
+    report = vc.check(ROOT, "SBX-B2B-LOGIN", package, SUITE)
+    assert report["contradictions"] == [] and report["underivable"] == []
+    assert "req652-characterization-desktop-field-width:box:width" in report["compatible"]
+    source = next(e["source"] for e in vc.load_bindings(ROOT)["SBX-B2B-LOGIN"]["entries"]
+                  if e["case"] == "req652-characterization-desktop-field-width")
+    assert vc.contract_value(fixture, source, 1440) == (
+        560, "pantalla.json MAIN.width.viewport_desktop = sbx_auth_form_max_width = 560 px"
+             " (SBX-B2B-EL-EMAIL STRETCH)")

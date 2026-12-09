@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0891",
+  "title": "Ficha SBX-B2B-LOGIN: los campos de correo y contraseña ocupan todo el ancho del formulario (align STRETCH)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (08/12/2026), opción 1 ante VISIBLE_TEST_CONTRACT_UNDERIVABLE:req652-characterization-desktop-field-width (#1223)"
+  },
+  "reason": "Decisión del owner (08/12/2026, opción 1): en la ficha del login, el campo de correo (SBX-B2B-EL-EMAIL) y el de contraseña (SBX-B2B-EL-PASSWORD) ocupan todo el ancho del formulario, como ya lo declaraba el botón de envío (SBX-B2B-EL-SUBMIT). Cambio: analysis/fixtures/sbx_b2b_login/screen_contract.json, contract.visual.composition, región MAIN (formulario): \"align\": \"STRETCH\" en esos dos elementos. Nada más de la ficha cambia. SOURCE_PIN.json se vuelve a fijar (sha256 de screen_contract.json), igual que en CHG-0253. Es un dato de composición derivado de las maquetas: cabe en la excepción de CHG-0256 (regla 3), sin textos ni activos nuevos. Efecto: el detector de CHG-0889 ya tenía vinculado req652-characterization-desktop-field-width (box:width de #sbx-email) con ELEMENT_FILLS_REGION (SBX-B2B-EL-EMAIL, MAIN.width), que exige align STRETCH. Antes daba VISIBLE_TEST_CONTRACT_UNDERIVABLE porque el contrato no lo declaraba. Ahora se compara: 'pantalla.json MAIN.width.viewport_desktop = sbx_auth_form_max_width = 560 px (SBX-B2B-EL-EMAIL STRETCH)' contra 560 px del caso, compatible. El registro de vínculos no cambia: el vínculo ya existía y su cita sale del contrato. Derivados: los pantalla.json de .lf/worker-context y los analysis.json de pilot/runs son de pedidos cerrados y no se tocan; el próximo pedido toma la ficha nueva al leerla (A1-A8). Regla 8: capacidades que toca: (1) contrato de pantalla del login (lectura de la ficha y su pin), (2) detector de pruebas visibles contra el contrato, (3) pruebas visibles protegidas. Se conservan las tres: la ficha solo agrega dos atributos, el pin se vuelve a fijar por su mecanismo, el detector compara un caso más y no pierde ninguno, y ninguna prueba visible protegida cambia. Prueba nueva en test_visible_contract.py con la ficha real. Ensayo t7-dry con route-rehearsal.yml enlazado en el PR.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "analysis/fixtures/sbx_b2b_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_b2b_login/screen_contract.json",
+      "pilot/orchestrator/test_visible_contract.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0891.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
