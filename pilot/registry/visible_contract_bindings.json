@@ -1,0 +1,177 @@
+{
+  "schema_version": "LF_VISIBLE_CONTRACT_BINDINGS_V1",
+  "screens": {
+    "SBX-B2B-LOGIN": {
+      "routes": [
+        "/sbx-b2b-login"
+      ],
+      "entries": [
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-contrast-cta",
+          "unbound": "colores: fuera del alcance del detector (solo medidas en px y pesos)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-focus-hook-email",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-focus-hook-password",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-toggle-touch",
+          "unbound": "min-width y min-height 48px: el contrato no declara un token para el área táctil del botón mostrar contraseña"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-labels-email",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-labels-password",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-resting-animation",
+          "unbound": "animation-name: comportamiento, fuera del alcance del detector"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-field-tokens",
+          "property": "css:border-radius",
+          "source": {
+            "kind": "REGION_TOKEN",
+            "region": "MAIN",
+            "path": [
+              "controls",
+              "radius"
+            ],
+            "derive": "PX"
+          }
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-field-tokens",
+          "unbound": "padding-left 48px: relación (input_padding_x space_16 más el ícono); el contrato no fija ese total",
+          "property": "css:padding-left"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-field-tokens",
+          "unbound": "colores: fuera del alcance del detector (solo medidas en px y pesos)",
+          "property": "css:background-color"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-heading-token",
+          "property": "css:font-size",
+          "source": {
+            "kind": "ELEMENT_TYPOGRAPHY",
+            "element": "SBX-B2B-EL-HEADING",
+            "field": "size_px"
+          }
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-heading-token",
+          "property": "css:font-weight",
+          "source": {
+            "kind": "ELEMENT_TYPOGRAPHY",
+            "element": "SBX-B2B-EL-HEADING",
+            "field": "weight"
+          }
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-return-query",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-no-session-protected-route",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-desktop",
+          "property": "css:max-width",
+          "source": {
+            "kind": "REGION_TOKEN",
+            "region": "MAIN",
+            "path": [
+              "width"
+            ],
+            "derive": "MAX_PX"
+          }
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-desktop-field-width",
+          "property": "box:width",
+          "source": {
+            "kind": "ELEMENT_FILLS_REGION",
+            "element": "SBX-B2B-EL-EMAIL",
+            "region": "MAIN",
+            "path": [
+              "width"
+            ]
+          }
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-tablet",
+          "property": "css:max-width",
+          "source": {
+            "kind": "REGION_TOKEN",
+            "region": "MAIN",
+            "path": [
+              "width"
+            ],
+            "derive": "MAX_PX"
+          }
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-mobile",
+          "unbound": "max-width 100%: porcentaje; el contrato declara FILL_MINUS_PADDING, que no fija un valor en px"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-light-surface",
+          "unbound": "colores: fuera del alcance del detector (solo medidas en px y pesos)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-recovery-link",
+          "unbound": "texto y text-decoration: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-footer-actions",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-footer-privacy",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-footer-contact",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        },
+        {
+          "file": "sol-k91c33077cc68.json",
+          "case": "req652-characterization-idle-single-flight",
+          "unbound": "texto, existencia o conteo: fuera del alcance del detector (no es una medida)"
+        }
+      ]
+    }
+  }
+}
