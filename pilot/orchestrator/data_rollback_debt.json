@@ -1,13 +1,18 @@
 {
-  "schema_version": "LF_DATA_ROLLBACK_DEBT_V1",
-  "note": "CHG-0871: rollbacks integrated before STD-DB-08 required the Flyway history step. The CI cycle (data_flyway_restart.py --all) reports them as known debt and does not block while their bytes and failure code match. Fixed through the route, never by editing this file alone; remove an entry when its rollback passes.",
+  "schema_version": "LF_DATA_ROLLBACK_DEBT_V2",
+  "note": "CHG-0871: rollbacks integrated before STD-DB-08 required the Flyway history step. The CI cycle (data_flyway_restart.py --all) reports them as known debt and does not block while their bytes and failure code match. Fixed through the route, never by editing this file alone; remove an entry when its rollback passes. CHG-0890 (V2): rule_codes are the DATA rules whose objects the rollback undoes; while the file keeps these bytes, T7 treats the entry as an open DATA finding on it (rollback-debt:F-<U>-<code>) and reopens those rules as a DATA lot that writes only this U.",
   "entries": [
     {
       "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
       "sha256": "d921ec6633302d9a97824dcea0c7ba56562bd1bd6528d8a78f0cfdc89c6f2f2e",
       "code": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED",
       "source": "same gap as U2 (audit #1182 notes it)",
-      "plan": "se corrige en V3 por la ruta (modifica SBX-B2B-LOGIN), cuando lo autorice el owner"
+      "plan": "se corrige en V3 por la ruta (modifica SBX-B2B-LOGIN), cuando lo autorice el owner",
+      "rule_codes": [
+        "SBX-B2B-R-DATA-ATTEMPTS",
+        "SBX-B2B-R-DATA-SESSIONS",
+        "SBX-B2B-R-DATA-USER-STORE"
+      ]
     }
   ]
 }

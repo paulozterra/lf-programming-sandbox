@@ -421,3 +421,4 @@
 | CHG-0886 | EDITORIAL | CP3.6: encadenamiento gobernado req-1201 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1216 |
 | CHG-0888 | EDITORIAL | Cierre de hallazgos como riesgo aceptado por el owner (ACCEPTED_RISK, T7_FINDING_CLOSURES_V2) y fila de req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1222 |
 | CHG-0889 | EDITORIAL | Detector en T7 de pruebas visibles protegidas que contradicen el contrato nuevo de la pantalla, con registro gobernado de vínculos y aviso en el issue |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1223 |
+| CHG-0890 | EDITORIAL | La deuda conocida de rollbacks (data_rollback_debt.json V2, con rule_codes) cuenta en T7 como hallazgo DATA abierto sobre su U |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1224 |
