@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1226contrato2.oracle.json.age",
+  "holdout_sha256": "b61a91b6706ead4b0c9d1cadc4d0e74e0afacc7a22fe6d6aab1f43812e5b4f80",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_b2b_login (SBX-B2B-R-AUTH-GENERIC, SBX-B2B-R-AUTH-OUTCOMES, SBX-B2B-R-DATA-ATTEMPTS-BACKEND, SBX-B2B-R-ERROR-TRACE, SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND, SBX-B2B-R-INT-EMAIL-LOGIN)",
+  "exam_convention": "LF_S2_V2"
+}
