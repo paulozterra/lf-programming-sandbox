@@ -1,0 +1,302 @@
+{
+ "authority_policy": {
+  "OBLIGATORIA": "ficha, contrato, STD activa o prevention_rules promovida por el owner",
+  "RECOMENDACION": "todo lo demás (toda entrada del EKB no promovida)",
+  "source": "pilot/ekb/route_ekb_authority.json"
+ },
+ "catalog": {
+  "schema_version": "LF_ROUTE_ERROR_CATALOG_V1",
+  "version": "sha256:63484989b20c85e63ac3e7d70b352f234f0efc98c680364cd41320cb5547bb21"
+ },
+ "codes_requested": [
+  "LF-ROUTE-CONTRACT-MANUAL-FETCH-FORBIDDEN",
+  "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+  "LF-ROUTE-GENERATED-FILE-HYGIENE",
+  "LF-ROUTE-PEDIDO-CI-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+ ],
+ "ekb_md_sha256": "8deb3b53cde23726bbba0e9948c8669e24a5ccc49e081cae62f23f8a71f66031",
+ "lookup_function": "programacion.fn_engineering_ekb_lookup_v1",
+ "lot": {
+  "area": "FRONTEND",
+  "phase": [
+   "CONSTRUCCION",
+   "CI"
+  ],
+  "role": "Builder",
+  "skills": [
+   "NEXTJS"
+  ],
+  "stack": [
+   "NEXTJS"
+  ],
+  "tool": [
+   "ci",
+   "git",
+   "npm"
+  ]
+ },
+ "omission_reason": null,
+ "queries": [
+  {
+   "id": "C",
+   "p_codes": [
+    "LF-ROUTE-CONTRACT-MANUAL-FETCH-FORBIDDEN",
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-GENERATED-FILE-HYGIENE",
+    "LF-ROUTE-PEDIDO-CI-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "p_limit": 100,
+   "p_search": null,
+   "section": "codes",
+   "skipped": false,
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "R",
+   "p_codes": null,
+   "p_limit": 100,
+   "p_search": [
+    "FRONTEND",
+    "NEXTJS",
+    "kd368f2f0c27f",
+    "visible"
+   ],
+   "section": "route_text",
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "T",
+   "p_codes": null,
+   "p_limit": 12,
+   "p_search": [
+    "FRONTEND",
+    "NEXTJS",
+    "kd368f2f0c27f",
+    "visible"
+   ],
+   "section": "text_unfiltered",
+   "source_context": null
+  }
+ ],
+ "schema_version": "LF_ROUTE_EKB_MANIFEST_V1",
+ "sections": {
+  "codes": {
+   "not_found": [
+    "LF-ROUTE-CONTRACT-MANUAL-FETCH-FORBIDDEN",
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "omitted": [],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GENERATED-FILE-HYGIENE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "route_text": {
+   "omitted": [
+    {
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "reason": "DUPLICADA",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "IG-SOURCE-PACK-FAST-PATH-FANOUT-001",
+     "reason": "ESTADO_SUPERSEDED",
+     "source_context": null
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 63,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGRESION-CAPACIDAD-EN-USO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-MODIFY-RETAINED-BEHAVIOR-UNPROTECTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DATA-VISIBLE-NO-DB-CONN",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DELEGATE-WITHOUT-SIMULATION",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-FORMULARIO-INVALIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "text_unfiltered": {
+   "omitted": [
+    {
+     "codigo": "DB-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-CLOCK-TIMESTAMP-VS-NOW-20261120-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-ROUTE-DELEGATE-WITHOUT-SIMULATION",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-FORMULARIO-INVALIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "PROGRAMMING-B2B-SHELL-PARTIAL-READY-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-B2B-SUPPORT-CHANNEL-AUTHORITY-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "PROGRAMMING-WORK-TYPE-ENUM-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-ORDER-SWITCH-PROMPT-CONTAMINATION-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-F1-PG17-WIRE-ACL-SNAPSHOT-DRIFT-20261128-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "GOV-032",
+     "reason": "MAYORMENTE_SENSIBLE",
+     "source_context": "P0_FRONTEND_SHELL_REDIRECT_POSTMERGE_CANARY_PR284_20260828"
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-REGRESION-CAPACIDAD-EN-USO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-MODIFY-RETAINED-BEHAVIOR-UNPROTECTED",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "GOV-038",
+     "source_context": "P0_FRONTEND_SHELL_REDIRECT_POSTMERGE_CANARY_PR284_20260828"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "GOV-PILOT-ADAPTER-RUNTIME-001",
+     "source_context": "LF_SUPABASE_SANDBOX mhwmirqcgxxukpctffuv"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "IG-M100-LEGACY-JUDGE-VS-PINNED-RECEIPT-001",
+     "source_context": "IG_CURATOR_VALIDATOR_REFACTOR_V2"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-NUCLEO-MIGRATION-CANDIDATE-LEGACY-COEXISTENCE-20261121-001",
+     "source_context": "AM piloto PAYMENTS_CHECKOUT y corte seguro de lector legado"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DATA-VISIBLE-NO-DB-CONN",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "PROGRAMMING-ANALYSIS-SCOPE-FRONT-CONSISTENCY-001",
+     "source_context": "PROGRAMMING_AGENT_ANALYSIS_REMEDIATION_V1 + PROGRAMMING_AGENT_PROGRAMMING_REMEDIATION_V1"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "PROGRAMMING-B2B-ADMIN-LF-ALL-PERMISSIONS-001",
+     "source_context": null
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "PROGRAMMING-B2B-S07-GOVERNED-RUNTIME-BINDING-001",
+     "source_context": null
+    }
+   ],
+   "sanitized": {
+    "dropped": 1,
+    "redactions": 6
+   }
+  }
+ },
+ "status": "ADDED",
+ "terms": [
+  "FRONTEND",
+  "NEXTJS",
+  "kd368f2f0c27f",
+  "visible"
+ ]
+}

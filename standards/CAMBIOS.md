@@ -426,3 +426,4 @@
 | CHG-0893 | EDITORIAL | Presupuesto de contexto del Worker: el registro cuenta como el Worker y ajusta el EKB a lo que queda (req-1226) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1239 |
 | CHG-0894 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1242 |
 | CHG-0895 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1243 |
+| CHG-0896 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1244 |
