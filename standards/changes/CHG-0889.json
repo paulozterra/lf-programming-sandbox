@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0889",
+  "title": "Detector en T7 de pruebas visibles protegidas que contradicen el contrato nuevo de la pantalla, con registro gobernado de vínculos y aviso en el issue",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 08/12/2026 (parte A, antes del V3 del login): detectar antes del lote la contradicción de V2 (req-1005, 512 contra 560 px) cuyo diseño quedó pendiente en la entrega de #1039 (punto 1e). Decisiones del owner en la sesión: registro gobernado de vínculos, casos sin vínculo como aviso en el issue, tope derivable y relación no declarada como no derivable."
+  },
+  "reason": "Antes: ningún paso comparaba el contrato nuevo de la pantalla (pantalla.json del lote FRONTEND, sección visual del paquete A9) con las pruebas visibles protegidas de frontend/visible-tests, que se reutilizan como regresión en cada lote FRONTEND. En V2 (req-1005) el contrato fijó sbx_auth_form_max_width = 560 px y tres casos protegidos de la caracterización de req-652 exigían 512 px: el constructor falló los 3 intentos solo por eso y los casos se corrigieron a mano (CHG-0761, entrega de #1039, punto 1e). Ahora: (1) registro gobernado pilot/registry/visible_contract_bindings.json (LF_VISIBLE_CONTRACT_BINDINGS_V1, aprobado por el owner en el PR; no va en frontend/visible-tests porque el gate de Playwright carga todo *.json de esa carpeta como suite). Por pantalla declara rutas y una fila por caso y propiedad: un vínculo de tres clases cerradas (REGION_TOKEN con derive PX o MAX_PX, ELEMENT_TYPOGRAPHY, ELEMENT_FILLS_REGION, que exige align STRETCH declarado) o unbound con motivo; validación estricta (VISIBLE_CONTRACT_BINDINGS_INVALIDO). Arranca con los 21 casos del login: 6 propiedades vinculadas y el resto sin vínculo con su motivo. (2) pilot/orchestrator/visible_contract.py compara cada propiedad vinculada con el valor que fija el contrato en el mismo viewport y con la tolerancia del caso; nunca calcula una proporción ni inventa un valor. Contradicción: T7 se detiene con VISIBLE_TEST_CONTRADICTS_CONTRACT (detalle <caso>:<propiedad>:<exige>:<contrato>); no derivable: VISIBLE_TEST_CONTRACT_UNDERIVABLE:<caso> con motivo; sin vínculo (filas unbound y casos de las rutas de la pantalla que el registro no lista, NO_REGISTRADO): aviso que no bloquea. Decisiones del owner (08/12/2026): para max-width el tope max_token de una proporción es derivable (tablet = contradicción); el ancho de #sbx-email es una relación que la ficha no declara (no hay align STRETCH para SBX-B2B-EL-EMAIL), así que queda VISIBLE_TEST_CONTRACT_UNDERIVABLE. (3) t7_entry lo corre después de plan_lots solo si el plan es nuevo (sin lots.json previo) y tiene un lote FRONTEND: antes de abrir el lote y sin consumir intentos; también en t7-dry. Un plan guardado se reproduce como antes; sin entrada de la pantalla en el registro no se lee nada más ni se avisa. (4) T7 deja el informe en LF_VISIBLE_CONTRACT_REPORT_DIR y el paso nuevo de t7-request.yml (always, continue-on-error, no cambia el resultado de la admisión) lo comenta una vez en el issue del pedido con la lista completa (marcador LF_VISIBLE_CONTRACT:<pedido>:<base>). (5) Resolución gobernada: visible_contract.py resolve cambia solo los casos en contradicción al valor del contrato, conserva el id, agrega derived_from con la cita de pantalla.json y el valor anterior, no toca los compatibles ni borra nada; el cambio va en un PR de la ruta con su CHG que integra el owner o la recuperación gobernada. README_VISIBLE_CONTRACT.md documenta el registro, la resolución, las pruebas visibles nuevas (deben agregar su vínculo; si no, quedan NO_REGISTRADO en el aviso) y los límites (solo medidas traducibles a tokens; textos, orden, colores, animación, comportamiento y relaciones no declaradas quedan fuera). Pruebas sin red: test_visible_contract (25 casos), incluido el caso real del V2 (pruebas de 2b5db25c frente al contrato de req-1005: desktop y tablet 512 contra 560, campo no derivable) y main actual sin contradicciones. Ensayos de la regla 8 con route-rehearsal.yml t7-dry enlazados en el PR. Sin cambios en el gate de Playwright, exámenes, oráculo, la skill de auditoría ni la ficha.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/t7-request.yml",
+      "pilot/orchestrator/README_VISIBLE_CONTRACT.md",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_visible_contract.py",
+      "pilot/orchestrator/visible_contract.py",
+      "pilot/orchestrator/visible_contract_notice.py",
+      "pilot/registry/visible_contract_bindings.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0889.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

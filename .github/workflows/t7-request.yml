@@ -62,6 +62,9 @@ jobs:
       - name: Resolve exactly the requests submitted in this main commit
         id: resolve
         shell: bash
+        env:
+          # CHG-0889: T7 leaves its visible-test/contract report here.
+          LF_VISIBLE_CONTRACT_REPORT_DIR: ${{ runner.temp }}/visible-contract
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -96,6 +99,12 @@ jobs:
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/t7_entry.py --root . \
               --request-id "$slug" --base-head-sha "$base"
           done < "$RUNNER_TEMP/t7-requests.txt"
+      - name: Publish visible-test/contract report on the request issue
+        # CHG-0889: blocked or not (unbound cases are a published warning).
+        # Never changes the admission's outcome.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/visible_contract_notice.py --root . --reports "$RUNNER_TEMP/visible-contract"
       - name: Stage generated evidence only in a governed Draft PR
         if: steps.resolve.outputs.found == 'true'
         shell: bash
