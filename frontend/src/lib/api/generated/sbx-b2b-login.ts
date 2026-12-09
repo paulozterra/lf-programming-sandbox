@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Iniciar sesión con correo electrónico y contraseña
-         * @description Solicitud por HTTPS en el cuerpo, sin credenciales en URL, query ni telemetría. El correo puede recortarse externamente; la contraseña no se recorta ni normaliza. El servidor genera correlation_id, autentica y crea una sesión solo con resultado AUTHENTICATED. Sin reintentos automáticos; sesión y permisos se aplican del lado servidor.
+         * @description Solicitud por HTTPS en el cuerpo, sin credenciales en URL, query ni telemetría. El correo puede recortarse externamente; la contraseña no se recorta ni normaliza. El servidor genera correlation_id, autentica y crea una sesión solo con resultado AUTHENTICATED. Sin reintentos automáticos; sesión y permisos se aplican del lado servidor. Usuario inexistente, contraseña incorrecta y cuenta inactiva o restringida son indistinguibles externamente (INVALID_CREDENTIALS), incluido el comportamiento observable; el servidor mitiga diferencias de tiempo. El bloqueo de cinco fallos durante quince minutos se calcula desde los intentos persistidos, incluso después de reiniciar el servicio. RATE_LIMITED y SERVICE_UNAVAILABLE conservan su tratamiento específico. Se conserva el acceso existente por username en la misma operación. El cliente resuelve los textos, la acción y el CTA desde el catálogo por error_code; consume tokens visuales registrados, sin colores ni medidas locales, e ignora envíos duplicados mientras la autenticación está en curso, con el CTA en procesamiento. La ruta de login es /sbx-b2b-login; /sbx-rem-list sin sesión redirige a /sbx-b2b-login?next=/sbx-rem-list.
          */
         post: operations["loginB2b"];
         delete?: never;
@@ -87,7 +87,10 @@ export interface components {
             /** @description Token de sesión opaco generado por servidor; solo se entrega tras autenticación. */
             token: string;
         };
+        /** @description Sobre de fallo seguro: outcome normalizado, correlation_id, error_code canónico y trace_code de referencia generados por el servidor. No contiene credenciales, tokens, razones sensibles ni errores técnicos. Cada error se registra del lado servidor con trace_code y correlation_id; el contexto preautenticación es redactado y no identificante. El cliente nunca inserta ocurrencias y presenta trace_code como código de referencia. */
         LoginFailure: {
+            /** @description Referencia segura de la ocurrencia de error, emitida por el servidor (SBX-YYYYMMDD-XXXXXXXX). */
+            trace_code: string;
             /** @enum {string} */
             outcome: "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE";
             correlation_id: string;
@@ -125,7 +128,7 @@ export interface operations {
                     "application/json": components["schemas"]["LoginSuccess"];
                 };
             };
-            /** @description No pudimos validar tus datos de acceso. Revisa la información e inténtalo nuevamente. */
+            /** @description INVALID_CREDENTIALS (SBX-B2B-E-CREDENTIALS). No pudimos validar tus datos de acceso. Revisa la información e inténtalo nuevamente. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -134,9 +137,11 @@ export interface operations {
                     "application/json": components["schemas"]["LoginFailure"];
                 };
             };
-            /** @description Se alcanzó temporalmente el límite de operaciones. */
+            /** @description RATE_LIMITED (SBX-B2B-E-RATE). Se alcanzó temporalmente el límite de operaciones. */
             429: {
                 headers: {
+                    /** @description Segundos restantes hasta que pueda volver a intentar. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -152,7 +157,7 @@ export interface operations {
                     "application/json": components["schemas"]["LoginFailure"];
                 };
             };
-            /** @description Se perdió la conexión durante la operación. */
+            /** @description SERVICE_UNAVAILABLE (SBX-B2B-E-NETWORK). Se perdió la conexión durante la operación. */
             503: {
                 headers: {
                     [name: string]: unknown;
