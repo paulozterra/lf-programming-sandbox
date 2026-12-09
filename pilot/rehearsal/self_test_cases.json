@@ -56,7 +56,7 @@
                 {"side": "ref", "fact": "registered_count", "equals": 33},
                 {"side": "ref", "fact": "registered_over_budget", "equals": 0},
                 {"side": "ref", "fact": "emulation_mismatch", "equals": 0}]},
-    {"id": "parity-data-canary", "kind": "exam-parity", "base": "c27afeed02fab86ce4bec9c653b9a0c1eb6f41bd", "ref": "f1044bbb55ce9590b6cb98009204ba74197ea5d1", "notes": "CHG-0897: examiner rehearsal vs the Worker's T40 control on the DATA canary lot, and the E2 rule on a repeated failure",
+    {"id": "parity-data-canary", "kind": "exam-parity", "base": "c27afeed02fab86ce4bec9c653b9a0c1eb6f41bd", "ref": "5a626bd68ada3821cc19b72590e8a1837a90ce38", "notes": "CHG-0897: examiner rehearsal vs the Worker's T40 control on the DATA canary lot, and the E2 rule on a repeated failure",
      "expect": [{"side": "base", "fact": "examiner_clean-db", "equals": "EXAM_READY_TO_PUBLISH"},
                 {"side": "base", "fact": "disagree", "contains": ["clean-db"]},
                 {"side": "base", "fact": "loop_same_cause", "equals": "RETIRE"},
