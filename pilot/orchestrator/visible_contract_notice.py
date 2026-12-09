@@ -76,7 +76,9 @@ def notify(root: Path, report_file: Path, repo: str, gh=_gh) -> str:
             or report_file.name != slug + ".json":
         return "VISIBLE_CONTRACT_NOTICE_REPORT_INVALID"
     number = int(match.group(1))
-    meta = json.loads((root / "pilot/runs" / slug / "request_meta.json").read_text("utf-8"))
+    from pilot.config.project_config import storage_path
+    meta = json.loads((storage_path("requests_root", root=root) / slug
+                       / "request_meta.json").read_text("utf-8"))
     if meta.get("issue") != number:
         return "VISIBLE_CONTRACT_NOTICE_ISSUE_INVALID"
     issue = gh([f"repos/{repo}/issues/{number}"])
