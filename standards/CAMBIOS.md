@@ -424,3 +424,4 @@
 | CHG-0890 | EDITORIAL | La deuda conocida de rollbacks (data_rollback_debt.json V2, con rule_codes) cuenta en T7 como hallazgo DATA abierto sobre su U |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1224 |
 | CHG-0891 | EDITORIAL | Ficha SBX-B2B-LOGIN: los campos de correo y contraseña ocupan todo el ancho del formulario (align STRETCH) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1225 |
 | CHG-0893 | EDITORIAL | Presupuesto de contexto del Worker: el registro cuenta como el Worker y ajusta el EKB a lo que queda (req-1226) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1239 |
+| CHG-0897 | EDITORIAL | Paridad del ensayo del examen con el Worker (el oráculo arranca sobre la base que dejan los visibles) y freno del bucle E2 (req-1226) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1245 |
