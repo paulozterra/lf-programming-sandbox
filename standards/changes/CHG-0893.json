@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0893",
+  "title": "Presupuesto de contexto del Worker: el registro cuenta como el Worker y ajusta el EKB a lo que queda (req-1226)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (09/12/2026): req-1226 bloqueado por CP34_EXPORT_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES (barridos CP3.6 48366952369 y 48366970143)"
+  },
+  "reason": "Diagnóstico de req-1226 (#1226, 'modifica SBX-B2B-LOGIN'): desde el barrido 48366952369 (09/12 17:52Z) cada barrido CP3.6 deja CP36_COMMAND_FAILED:prepare_native_lot.py:CP35_BLOCKED:CP34_EXPORT_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES. El lote es SOL-Cf376a709e8a9 (req1226contrato2): el registro de req1226data1 (#1235) sí exportó en esa misma corrida y los lotes BACKEND y FRONTEND dependen de él. Su contexto, contado como lo cuenta el Worker vendorizado (worker_workspace.build_model_context: cada archivo rastreado del commit de registro que coincide con context_path_patterns, ruta más bytes), es 207 987 B con un EKB de ensayo del tamaño del real de req1226data1 (34 708 B en #1235), frente a max_context_bytes 200 000. Sin el EKB son 172 938 B. El método se validó contra el registro real de req1226data1: 132 129 B medidos frente a 132 173 B reales. Mayores partidas: reuse_assessment.json del pedido 47 630, reglas_negocio.json 15 132, page.tsx del login 13 048, skeleton del contrato 12 832, lf_rules.md 12 035, skills.md 11 361. Por qué ahora: req652contrato1 (mismo pedido, 05/12) medía 168 885 B; desde entonces el EKB del lote pasó de un ekb.md (12 429 B) a ekb.md + ekb_manifest.json (F4.6, CHG-0789, ~35 KB), reuse_assessment.json creció 11,9 KB y el producto del login unos 18 KB. Por qué el registro no lo vio: register() compara su propia estimación (archivos de la plantilla en disco, sin las fuentes derivadas como contracts/sbx-b2b-login.openapi.yaml ni los bytes de las rutas), unos 9 KB menos que el conteo del Worker; el fallo aparecía recién en el export, con los commits ya hechos. Arreglo (global, sin tocar el vendor ni las plantillas): native_lot_registration.worker_context_bytes cuenta igual que el Worker, y lot_context_registration (que usa register_lot) comprueba ese conteo antes de cualquier commit. Si no cabe, cede primero lo consultivo: la memoria del pedido (como ya hacía F4.3), luego las entradas EKB de menor rango (texto sin filtro de origen, luego texto de la ruta, luego códigos del catálogo), que ekb_manifest.json lista con la razón CORTE_PRESUPUESTO_CONTEXTO. Si lo demás solo ya excede, se detiene con CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES antes de commitear. route_ekb separa la consulta (lot_lookup_context, una sola lectura) del render (render_lot_context); lot_context() da los mismos bytes que antes. Se descartaron: subir el presupuesto (cambia las plantillas, con refresco de plan, clave de examen y la igualdad plantilla/tarea de intervention_report F1C, y el EKB no se conoce al planificar) y recortar patrones (quita contexto del producto al constructor, regla 8). Regla 8, qué recibía el constructor y qué se conserva: (1) archivos de la plantilla, (2) fuentes derivadas, (3) profile, skills, protocolo, reutilizar, reglas_negocio, pantalla, lf_rules y su recibo, receipt: sin cambio en ningún lote; (4) memoria del pedido: igual que antes, cede primero; (5) ekb.md y ekb_manifest.json: completos en todo lote que cabe; solo en un lote que antes quedaba bloqueado sin contexto alguno, las entradas de menor rango quedan fuera y el manifiesto las nombra (req1226contrato2: 7 de 24 con el EKB de ensayo, todas del texto sin filtro). Esto último es una reducción que el owner aprueba o no en este PR. Nuevo tipo de ensayo context-budget en route-rehearsal.yml (registro en seco de cada lote con el código de cada lado y conteo con la función del Worker sobre un commit desechable; 'registered' mide cada tarea registrada en su commit de registro). Ensayo: req-1226 en base reproduce el fallo (contrato2 207 987 B, CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES), en ref los 5 lotes caben (máximo 199 660 B) con el mismo contexto sin EKB que en base; las 33 tareas registradas miden lo mismo con el Worker y con la emulación, todas dentro del tope, así que el ajuste nunca actúa en ellas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/ekb/route_ekb.py",
+      "pilot/ekb/test_chg0893_ekb_budget.py",
+      "pilot/orchestrator/native_lot_registration.py",
+      "pilot/orchestrator/test_chg0893_context_budget.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/context_budget.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0893.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1239"
+  }
+}

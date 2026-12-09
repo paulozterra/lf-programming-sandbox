@@ -42,6 +42,19 @@
      "expect": [{"side": "base", "fact": "status", "equals": "SKIPPED_NO_READER_APP"},
                 {"side": "ref", "fact": "status", "equals": "REHEARSAL_SWEEP_DONE"},
                 {"side": "ref", "fact": "writes_executed", "equals": 0},
-                {"side": "ref", "fact": "api_calls_total", "max": 400}]}
+                {"side": "ref", "fact": "api_calls_total", "max": 400}]},
+    {"id": "budget-req1226", "kind": "context-budget", "base": "4eb1e13a2e00a99ec2573b4909d713753f3f0c24", "ref": "b0b6161c41b6adf426e257f37875e928a63b6eca", "request": "req-1226", "notes": "CHG-0893: req-1226 on main; contrato2 fails at export on base, fits with its EKB trimmed on ref",
+     "expect": [{"side": "base", "fact": "lots_over_budget", "equals": ["req1226contrato2"]},
+                {"side": "base", "fact": "lots_count", "equals": 5},
+                {"side": "ref", "fact": "lots_over_budget", "equals": []},
+                {"side": "ref", "fact": "all_fit", "equals": true},
+                {"side": "ref", "fact": "trimmed", "equals": ["req1226contrato2"]},
+                {"side": "ref", "fact": "emulation_mismatch", "equals": 0}]},
+    {"id": "budget-registered", "kind": "context-budget", "base": "4eb1e13a2e00a99ec2573b4909d713753f3f0c24", "ref": "b0b6161c41b6adf426e257f37875e928a63b6eca", "request": "registered", "notes": "CHG-0893: every registered task measured by the vendored Worker on its registration commit",
+     "expect": [{"side": "base", "fact": "registered_count", "equals": 33},
+                {"side": "base", "fact": "registered_over_budget", "equals": 0},
+                {"side": "ref", "fact": "registered_count", "equals": 33},
+                {"side": "ref", "fact": "registered_over_budget", "equals": 0},
+                {"side": "ref", "fact": "emulation_mismatch", "equals": 0}]}
   ]
 }
