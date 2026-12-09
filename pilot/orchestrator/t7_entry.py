@@ -98,12 +98,50 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         except (ValueError,KeyError,TypeError,OSError,RequestStateError,subprocess.SubprocessError):
             # Not a gate. Missing proof remains explicitly not attested.
             baseline_context=None
+    planned_before = (folder / "lots.json").exists()
     lots = plan_lots.plan(root, slug, a7_original=generated["source"]["a7"],
                           baseline_context=baseline_context)
+    if not planned_before:
+        _visible_contract(root, slug, code, package, lots, base_sha)
     chain = generate_chain.generate(root, slug, lots)
     write_analysis_report(root, slug, source)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: dict,
+                      base_sha: str) -> None:
+    """CHG-0889: a protected visible test that contradicts the new screen
+    contract stops T7 before the FRONTEND lot opens (no attempt is spent).
+    Unbound cases are a warning only. Nothing is read when the registry has
+    no entry for the screen or the plan has no FRONTEND lot."""
+    if not any(isinstance(lot, dict) and lot.get("area") == "FRONTEND"
+               for lot in lots.get("lots", [])):
+        return
+    from pilot.orchestrator import visible_contract
+    suite = generate_chain._visible_suite_root()
+    if suite is None:
+        return
+    report = visible_contract.check(root, screen, package, suite)
+    if not report:
+        return
+    lines = visible_contract.log_lines(report)
+    # Warnings first, so the blocking lines stay at the end of the log.
+    ordered = ([x for x in lines if x.startswith("VISIBLE_TEST_SIN_VINCULO:")]
+               + [x for x in lines if not x.startswith("VISIBLE_TEST_SIN_VINCULO:")])
+    for line in ordered:
+        print("T7_VISIBLE_CONTRACT:" + line, file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if ordered and summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write("\n".join("- `" + line + "`" for line in ordered) + "\n")
+        except OSError:
+            pass
+    visible_contract.write_report(slug, report, base_sha)
+    code = visible_contract.blocking_code(report)
+    if code:
+        raise EntryBlocked(code)
 
 
 def main() -> int:
