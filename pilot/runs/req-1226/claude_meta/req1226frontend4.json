@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1226frontend4.oracle.json.age",
+  "holdout_sha256": "986c97ed95aa687d5c6dd0de8c3faad959b4e44f91e0dd435acfdf4c8af89f73",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_b2b_login (SBX-B2B-R-INT-HOME, SBX-B2B-R-LAYOUT-COMPOSITION, SBX-B2B-R-RESP-BREAKPOINTS, SBX-B2B-R-UX-RECOVERY, SBX-B2B-R-INT-RETURN)",
+  "exam_convention": "LF_S2_V2"
+}
