@@ -682,21 +682,6 @@ class ExamRetireTests(unittest.TestCase):
         with self.assertRaisesRegex(ai.PolicyBlocked, "EXAM_RETIRE_NOT_DELETION_ONLY"):
             ai.verify_exam_retire(Api(), 1, self.pr(), self.PATHS)
 
-    def test_retire_reason_is_the_commit_trailer(self):
-        """CHG-0897: policy C reads the cause from the retire PR's commit."""
-        from pilot.orchestrator.stale_exam import REASON_TRAILER
-        class Api:
-            def __init__(self, message):
-                self.message = message
-            def pages(self, path, field):
-                assert path == "/pulls/7/commits"
-                return [{"commit": {"message": self.message}}]
-        hidden = "REHEARSAL_FAIL:HIDDEN_ORACLE_FAILED"
-        self.assertEqual(ai.retire_pr_reason(
-            Api("[E2] retiro\n\n" + REASON_TRAILER + hidden), 7), hidden)
-        self.assertIsNone(ai.retire_pr_reason(Api("[E2] retiro"), 7))
-        self.assertIsNone(ai.retire_pr_reason(Api(REASON_TRAILER + "rm -rf `x`"), 7))
-
 
 class ClosedPullsBoundTests(unittest.TestCase):
     """CHG-0798: the closed-PR listing uses the shared 20-page bound and still

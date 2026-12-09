@@ -181,6 +181,7 @@ def loop_decisions(tree: Path) -> dict:
           "-m", "LF-E2-Reason: " + HIDDEN)
         g("checkout", "-q", "main")
         g("merge", "--no-ff", "-qm", "Merge PR #1 via sandbox-train", "retire")
+        oracle.parent.mkdir(parents=True, exist_ok=True)   # git rm removed the empty folder
         oracle.write_bytes(b"synthetic-2")
         g("add", ".")
         g("commit", "-qm", "exam v2")
