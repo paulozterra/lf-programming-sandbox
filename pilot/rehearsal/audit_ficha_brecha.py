@@ -17,6 +17,8 @@ report, exam or reference is changed or read beyond the published reports
   validator_on_gap    validate_report.ficha_checks on a DEFECT that rests on the gap
   validator_backed    the same DEFECT citing a value the ficha defines
   published_reports   ficha_checks over every published audit report (expected: no change)
+  repository_open     the side's own closures registry and published reports through
+  repository_closed   T7's finding policy for the fixture's repository_rules (read-only)
 """
 from __future__ import annotations
 
@@ -110,6 +112,14 @@ if hasattr(vr, "ficha_checks"):
     out["published_reports"] = "UNCHANGED" if not changed else "CHANGED:" + ",".join(changed)
 else:
     out["validator_on_gap"] = out["validator_backed"] = out["published_reports"] = "ABSENT"
+head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+try:
+    policy, _ = ra.finding_policy(ra.collect_findings(root, head, spec["consumer_request"]),
+                                  set(spec["repository_rules"]))
+    out["repository_open"] = sorted(d["finding"] for d in policy["open_defects"])
+    out["repository_closed"] = sorted(policy["closed"])
+except ra.ReuseBlocked as exc:
+    out["repository_open"] = out["repository_closed"] = "BLOCKED:" + str(exc)
 print(json.dumps(out, ensure_ascii=False, sort_keys=True))
 """
 

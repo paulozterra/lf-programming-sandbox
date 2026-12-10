@@ -66,11 +66,12 @@ def test_closures_registry_holds_only_owner_approved_closures():
     # CHG-0885: the registry started empty; each row is an owner decision
     # with the exact keys T7 accepts (reuse_assessment._closures_at).
     # CHG-0888: V2 adds owner-accepted risks (ACCEPTED_RISK, no correction).
+    # CHG-0918: V3 adds the owner's FICHA_BRECHA closures (CHG-0917).
     from pilot.orchestrator.reuse_assessment import (
-        ACCEPTED_RISK_KEYS, CLOSURE_KEYS, FINDING_ID, _closures_at)
+        ACCEPTED_RISK_KEYS, CLOSURE_KEYS, FICHA_BRECHA_KEYS, FINDING_ID, _closures_at)
     data = json.loads((ROOT / "pilot/registry/finding_closures.json").read_text("utf-8"))
     assert set(data) == {"schema_version", "closures"}
-    assert data["schema_version"] == "T7_FINDING_CLOSURES_V2"
+    assert data["schema_version"] == "T7_FINDING_CLOSURES_V3"
     findings = [row["finding"] for row in data["closures"]]
     assert len(findings) == len(set(findings))
     for row in data["closures"]:
@@ -78,11 +79,16 @@ def test_closures_registry_holds_only_owner_approved_closures():
         if row.get("resolution") == "ACCEPTED_RISK":
             assert set(row) == ACCEPTED_RISK_KEYS
             continue
+        if row.get("resolution") == "FICHA_BRECHA":
+            assert set(row) == FICHA_BRECHA_KEYS
+            continue
         assert set(row) == CLOSURE_KEYS
         assert set(row["verification"]) == {"kind", "ref"}
         assert row["verification"]["kind"] in ("AUDIT", "EXAM")
     assert findings == ["req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY",
-                        "req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT"]
+                        "req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT",
+                        "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+                        "req-286:F-ERROR-CTA-NOT-ACTIONABLE"]
     assert sorted(_closures_at(ROOT, "HEAD")) == sorted(findings)  # T7 accepts it as is
 
 
