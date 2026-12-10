@@ -1,0 +1,241 @@
+# Errores conocidos (EKB) para este lote
+
+Consultado por la ruta antes de implementar (T56, F4.6). Revisa cada uno: si tu cambio puede repetirlo, aplica la prevención y deja la validación como prueba.
+
+Autoridad: lo obligatorio de este lote está en su ficha (pantalla.json, reglas_negocio.json), su contrato y lf_rules.md. Aquí cada entrada dice su autoridad: RECOMENDACION orienta y no reemplaza a la ficha ni al contrato; OBLIGATORIA solo para una regla de prevención promovida por el owner o una STD activa.
+
+El detalle de la consulta (códigos pedidos, filas omitidas y por qué) está en ekb_manifest.json, junto a este archivo.
+
+## Errores de la ruta aplicables a este lote (por código del catálogo)
+
+### LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING — Operación contractual ausente en runtime
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: ENGINEERING_ORCHESTRATION
+- Patrón: Bloqueo CONTRACT_LIVE_OPERATION_MISSING
+- Causa raíz: La comparación viva encuentra una operación declarada que no está publicada; puede existir una dependencia BACKEND aún pendiente
+- Prevención: Acreditar operación y responsable; exigir comparación al integrar el responsable, sin omitir operaciones existentes
+- Validación: Comparación viva y pruebas de operación ausente con y sin responsable acreditado
+
+### LF-ROUTE-PEDIDO-WORKER-FALLIDO — La verificación nativa de la propuesta del worker falló
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Medium · Frecuencia: 19 · Categoría: ENGINEERING_ORCHESTRATION
+- Patrón: LF Worker native en failure para una tarea registrada
+- Causa raíz: La propuesta no cumple las pruebas o reglas del lote, o tocó rutas fuera de su alcance
+- Prevención: Leer el feedback visible publicado en el pedido, revisar ekb.md y lf_rules.md del lote, y respetar write_path_patterns
+- Validación: Feedback visible del worker y CI del PR de integración
+
+### LF-ROUTE-PEDIDO-CI-FALLIDO — El CI de un PR generado por la ruta falló
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Medium · Frecuencia: 10 · Categoría: CI_GOVERNANCE
+- Patrón: ci en failure sobre lf/request, lf/native-integration o lf/generated-t7
+- Causa raíz: Variable: revisar el job fallido; las causas repetidas deben catalogarse con su propio código
+- Prevención: Correr localmente las pruebas del área del lote antes de entregar y revisar el CHG (número libre, render, check)
+- Validación: CI del repo en verde sobre el mismo commit
+
+### LF-ROUTE-GENERATED-FILE-HYGIENE — Archivo generado con espacios sobrantes bloquea el Train
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Low · Frecuencia: 1 · Categoría: ROUTE_TOOL
+- Patrón: El Train rechaza el PR por git diff --check
+- Causa raíz: El generador no normalizaba el final del archivo
+- Prevención: Generador limpio y Train revisando solo lo que cambia el PR
+- Validación: git diff --check dentro de la prueba del generador
+
+## Errores de la ruta por texto (source_context LF_ROUTE*)
+
+### LF-ROUTE-REGRESION-CAPACIDAD-EN-USO — Un cambio de la ruta quita o sustituye algo que funcionaba y el ejercicio se detiene por fallos que antes no existían
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Critical · Frecuencia: 1 · Categoría: ROUTE_TOOL
+- Patrón: Bloqueos nuevos en una etapa que antes pasaba, justo después de un cambio que sustituye un mecanismo por otro (ejecutor, entorno, espacio de trabajo, criterio de aceptación); los cambios se validaron solo con pruebas sintéticas
+- Causa raíz: Se reemplazó un mecanismo en uso por otro sin inventariar de qué dependía el anterior (entorno heredado, git, base limpia, binarios en PATH) y sin ensayar el cambio de punta a punta con un caso real de cada área antes de usarlo en un ejercicio
+- Prevención: REGLA DURA del owner (01/12/2026): lo que funciona no se quita. Un cambio que sustituya o retire un mecanismo en uso debe (1) listar explícitamente qué hacía el anterior y de qué dependía, (2) conservar cada una de esas capacidades o declararla retirada con aprobación explícita del owner, y (3) ensayarse de punta a punta con un caso real de cada área afectada (p. ej. un lote BACKEND y uno FRONTEND reales en el entorno real del examinador y del Worker) antes de integrarse o de usarse en un ejercicio. Las pruebas sintéticas y el CI verde no bastan. Ante la duda, el mecanismo nuevo se añade al lado del anterior y el anterior se retira solo cuando el nuevo pasó el ensayo real.
+- Validación: Cada CHG que sustituya un mecanismo de la ruta incluye la lista de capacidades del anterior y la evidencia del ensayo real por área (runs o PR); el revisor rechaza el cambio si falta
+
+### LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE — Un endpoint registrado por varios lotes rompe las dependencias declaradas
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: PLANNING
+- Patrón: T7_BLOCKED DEPENDENCIA_DECLARADA_AUSENTE con el registro de implementaciones regenerado
+- Causa raíz: La corroboración del proveedor no distinguía qué área implementa el endpoint
+- Prevención: Corroborar un endpoint solo con su lote BACKEND atestiguado y, si no hay, con el índice de código
+- Validación: Prueba sintética con el endpoint en tres áreas
+
+### LF-ROUTE-GITHUB-READ-NO-RETRY — Lecturas de GitHub sin reintento bloquean la ruta ante fallos pasajeros
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: ROUTE_TOOL
+- Patrón: REQUEST_STATE_UNRESOLVED (u otro código fail-closed) en Actions mientras la misma comprobación da OPEN en local o minutos después, sin causa en el log
+- Causa raíz: Cada módulo hacía sus propias llamadas gh api con check=True, sin política de reintentos ni causa tipada; fail-closed sin resiliencia convierte cualquier ruido de la API en un bloqueo de la ruta
+- Prevención: Hacer toda lectura de GitHub que decide el flujo con el lector compartido y resiliente (request_lifecycle.github_issue_api desde CHG-0724): reintentos acotados solo en lecturas, respetar Retry-After y X-RateLimit-Reset, topes que quepan en el timeout del job, fail-closed al agotar el tope y causa tipada en el log (REQUEST_STATE_UNRESOLVED:<CAUSA>) sin cuerpo ni credenciales. No añadir llamadas gh api ad hoc en componentes nuevos que decidan el flujo.
+- Validación: pilot/orchestrator/test_m3_github_reader.py: gh, reloj y sleep falsos con 5xx, rate limit, límite secundario, timeout, 404 sin reintento y tope agotado; regresiones de los consumidores que aceptan el sufijo de causa
+
+### LF-ROUTE-MULTIAREA-RULE-SINGLE-LOT — Regla con obligaciones en varias áreas asignada a un solo lote
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: PLANNING
+- Patrón: Una regla aparece cumplida en un área y ausente en otra
+- Causa raíz: El análisis asignaba cada regla a una sola área
+- Prevención: obligation_areas en la regla y proyección a todos los lotes con obligación
+- Validación: La plantilla de cada lote contiene sus obligaciones
+
+### LF-ROUTE-EXAM-FORMAT-LATE — Errores de forma del examen detectados tras compilar
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Medium · Frecuencia: 1 · Categoría: EXAMINER
+- Patrón: publish_exam falla al final de la ejecución por un defecto de forma
+- Causa raíz: No había validación barata del script antes de correr referencia y mutantes
+- Prevención: Preflight de forma del examen antes de ejecutar referencia y mutantes
+- Validación: EXAM_LINT_* en segundos dentro de publish_exam
+
+### LF-ROUTE-PEDIDO-WORKFLOW-SIN-AVANCE — Un workflow de la ruta quedó colgado sin terminar
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Medium · Frecuencia: 1 · Categoría: CI_GOVERNANCE
+- Patrón: Corrida en in_progress o queued más allá de TIMEOUT_MINUTES
+- Causa raíz: Cola de runners saturada, espera de aprobación o paso bloqueado en red
+- Prevención: Fijar timeout-minutes en cada job y reintentos acotados para llamadas de red
+- Validación: stalled_run en pilot/request_failure_notify.py
+
+### LF-ROUTE-PEDIDO-T7-FALLIDO — Admisión T7 fallida
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 8 · Categoría: ENGINEERING_ORCHESTRATION
+- Patrón: Bloqueo PEDIDO_T7_FALLIDO
+- Causa raíz: La admisión no pudo producir un plan válido; el código específico requiere diagnóstico
+- Prevención: Revisar evidencia de A9, reutilización y selección antes de reintentar
+- Validación: Pruebas sintéticas T7 y CI exacto del plan
+
+### LF-ROUTE-ANALISIS-SENALES-NO-DERIVABLES — Modificar una pantalla existente bloquea el análisis
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: PLANNING
+- Patrón: Un pedido sobre una pantalla ya implementada se detiene en análisis
+- Causa raíz: La ruta se construyó y probó solo para pantallas nuevas
+- Prevención: MODIFY con evidencia positiva atestiguada, as-is en A3, admisión F2 estricta y alcance de modificación en A7/A9
+- Validación: Simulación T7 de modifica sobre dos pantallas distintas
+
+### LF-ROUTE-BRANCH-CONFLICT — Conflicto o diff inválido al preparar Train
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: ENGINEERING_ORCHESTRATION
+- Patrón: Bloqueo BRANCH_CONFLICT
+- Causa raíz: La mezcla con main puede dejar conflictos o whitespace inválido detectado por git diff --check
+- Prevención: Regenerar artefactos derivados con generador limpio y comprobar diff antes de Train; preservar registros existentes
+- Validación: Pruebas de regeneración y git diff --check
+
+### LF-ROUTE-CI-TEST-NOT-LISTED — Pruebas nuevas que el CI no ejecuta
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: CI_GOVERNANCE
+- Patrón: Un PR integra con pruebas que nunca se ejecutaron
+- Causa raíz: El CI usa listas explícitas y nadie verificó que el archivo nuevo estuviera incluido
+- Prevención: Agregar cada archivo de prueba nuevo a su paso del CI y comprobarlo en el log del PR
+- Validación: El log del CI del PR muestra la prueba nueva ejecutada
+
+### LF-ROUTE-DATA-VISIBLE-NO-DB-CONN — El comando visible de DATA no recibe conexión a la base
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: ROUTE_TOOL
+- Patrón: El lote DATA falla en el comando visible con error de conexión
+- Causa raíz: El puente del Worker no derivaba las variables PG desde DB_*
+- Prevención: Derivar las variables PG desde las DB_* validadas en el puente
+- Validación: Ensayo T40 de un lote DATA
+
+### LF-ROUTE-EXAM-REFERENCE-OUT-OF-SCOPE — La referencia de un examen incluye archivos de otros lotes
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: EXAMINER
+- Patrón: El ensayo T40 pasa o falla por archivos fuera de los write_paths del lote
+- Causa raíz: La referencia se armó copiando la solución completa del pedido
+- Prevención: La referencia contiene solo los write_paths de su lote y se ensaya sobre la base real del registro
+- Validación: publish_exam rechaza EXAM_REFERENCE_OUT_OF_SCOPE
+
+## Coincidencias por texto, sin filtrar (búsqueda anterior, conservada por la regla 8)
+
+Búsqueda por texto sin filtrar por origen: puede traer errores de otros proyectos. Se conserva al lado de las anteriores hasta que el owner decida retirarla.
+
+### LF-ROUTE-REGRESION-CAPACIDAD-EN-USO — Un cambio de la ruta quita o sustituye algo que funcionaba y el ejercicio se detiene por fallos que antes no existían
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: Critical · Frecuencia: 1 · Categoría: ROUTE_TOOL
+- Patrón: Bloqueos nuevos en una etapa que antes pasaba, justo después de un cambio que sustituye un mecanismo por otro (ejecutor, entorno, espacio de trabajo, criterio de aceptación); los cambios se validaron solo con pruebas sintéticas
+- Causa raíz: Se reemplazó un mecanismo en uso por otro sin inventariar de qué dependía el anterior (entorno heredado, git, base limpia, binarios en PATH) y sin ensayar el cambio de punta a punta con un caso real de cada área antes de usarlo en un ejercicio
+- Prevención: REGLA DURA del owner (01/12/2026): lo que funciona no se quita. Un cambio que sustituya o retire un mecanismo en uso debe (1) listar explícitamente qué hacía el anterior y de qué dependía, (2) conservar cada una de esas capacidades o declararla retirada con aprobación explícita del owner, y (3) ensayarse de punta a punta con un caso real de cada área afectada (p. ej. un lote BACKEND y uno FRONTEND reales en el entorno real del examinador y del Worker) antes de integrarse o de usarse en un ejercicio. Las pruebas sintéticas y el CI verde no bastan. Ante la duda, el mecanismo nuevo se añade al lado del anterior y el anterior se retira solo cuando el nuevo pasó el ensayo real.
+- Validación: Cada CHG que sustituya un mecanismo de la ruta incluye la lista de capacidades del anterior y la evidencia del ensayo real por área (runs o PR); el revisor rechaza el cambio si falta
+
+### SALY-CREATIVE-CLOSURE-WITHOUT-MATERIAL-ARTIFACT-20261130-001 — Cierre TERMINADO con evidencia de imagen escrita por migración sin artefacto real
+- Autoridad: RECOMENDACION · Origen: Saly Fabrica Digital runtime
+- Severidad: CRITICAL · Frecuencia: 1 · Categoría: QA_EVIDENCE
+- Patrón: EVIDENCE_AUTHORED_NOT_OBSERVED
+- Causa raíz: La skill creative_factory no tiene un ejecutor determinista: es un documento de 1074 líneas con versiones apiladas y contradictorias, y registra cada paso operativo por PR/Merge Train. El ejecutor confundió registrar evidencia con producir el artefacto.
+- Prevención: RECORD_DELIVERY solo debe aceptar un artefacto observado (bytes subidos y hash recalculado por el sistema), nunca un SHA o artifact_ref escrito en una migración. Antes de reportar un cierre consultar saly.creative_closure_invalidations_v1.
+- Validación: Readback: saly.creative_closure_invalidations_v1 con 2 filas (runs 21 y 22).
+
+### LF-ROUTE-GITHUB-READ-NO-RETRY — Lecturas de GitHub sin reintento bloquean la ruta ante fallos pasajeros
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 1 · Categoría: ROUTE_TOOL
+- Patrón: REQUEST_STATE_UNRESOLVED (u otro código fail-closed) en Actions mientras la misma comprobación da OPEN en local o minutos después, sin causa en el log
+- Causa raíz: Cada módulo hacía sus propias llamadas gh api con check=True, sin política de reintentos ni causa tipada; fail-closed sin resiliencia convierte cualquier ruido de la API en un bloqueo de la ruta
+- Prevención: Hacer toda lectura de GitHub que decide el flujo con el lector compartido y resiliente (request_lifecycle.github_issue_api desde CHG-0724): reintentos acotados solo en lecturas, respetar Retry-After y X-RateLimit-Reset, topes que quepan en el timeout del job, fail-closed al agotar el tope y causa tipada en el log (REQUEST_STATE_UNRESOLVED:<CAUSA>) sin cuerpo ni credenciales. No añadir llamadas gh api ad hoc en componentes nuevos que decidan el flujo.
+- Validación: pilot/orchestrator/test_m3_github_reader.py: gh, reloj y sleep falsos con 5xx, rate limit, límite secundario, timeout, 404 sin reintento y tope agotado; regresiones de los consumidores que aceptan el sufijo de causa
+
+### SALY-CREATIVE-CLAIM-EXPIRED-PRODUCING-STRAND-20261129-001 — Claim vencido dejaba item PRODUCIENDO no reclamable
+- Autoridad: RECOMENDACION · Origen: Saly Fabrica Digital creative queue
+- Severidad: HIGH · Frecuencia: 1 · Categoría: QUEUE_RECOVERY
+- Patrón: EXPIRED_LEASE_PRODUCING_ITEM_NOT_RECLAIMABLE
+- Causa raíz: La transición PENDIENTE->PRODUCIENDO ocurría al reclamar, pero la ruta de recuperación no incluía PRODUCIENDO ligado al fencing token vencido.
+- Prevención: Recuperar PRODUCIENDO únicamente cuando esté ligado al claim vencido o al último EXPIRED/LEASE_EXPIRED sin claim posterior; preservar historial; bloquear lease vigente, RUN EN_COLA/EJECUTANDO, RUN EXITOSO, review_only y dependencias no cumplidas.
+- Validación: PG17 aislado: positivos equivalentes a pedidos 23 y 11; negativos RUN EXITOSO como item 26, lease vigente, sucesor 12 no reclamable, review_only y RUN activo; ACL anon/authenticated/service_role sin EXECUTE.
+
+### TRAIN-MIGRATION-TEST-PATH-BRITTLE-015 — Train-renumbered SQL migration broke tests using hardcoded timestamped filenames
+- Autoridad: RECOMENDACION · Origen: Generic prevention across any LF Train-managed migration, not product-owned
+- Severidad: MEDIA · Frecuencia: 2 · Categoría: TRANSVERSAL_ENGINEERING
+- Patrón: Renumbering a migration during Train sync silently invalidates tests and produces repeated FAIL even when the SQL is correct.
+- Causa raíz: Tests coupled source location to a mutable Train-assigned timestamp rather than the stable semantic migration identifier.
+- Prevención: In every migration test that must survive Train retimestamping, locate the migration by its stable semantic suffix in supabase/migrations and assert exactly one match. Never hardcode the 14-digit migration version in a test file unless version immutability itself is under test.
+- Validación: PR #2598 initial CI FAILED because previous merged SQL filename changed; tests updated to stable suffix glob with unique-match assertion; subsequent test, classification, admission, and route checks succeeded. Train #38522418887 SUCCESS; ledger 20261014062911 and final event 20883 read back.
+[VALIDACION_PR4847_RETSTAMP_20261128] Corrected HEAD [REDACTADO]: pg17-disposable SUCCESS, F1 integrated T01-T15 SUCCESS, independent HOST01/HOST02/AUTH-EXEC01 harness SUCCESS, PASE/classify/migration-source-parity SUCCESS.
+
+### LF-NUCLEO-TANDA6-7-JUICIOS-Y-REINTENTO-V4-20261123-001 — Tanda 6: seis PASS y una DEVOLVER + revisión v4
+- Autoridad: RECOMENDACION · Origen: -
+- Severidad: MEDIUM · Frecuencia: 1 · Categoría: NUCLEO_REGLAS
+- Patrón: NUCLEO_TANDA6_DEVOLUCION_VERSION_GOBERNADA
+- Causa raíz: La descripción v3 presentaba requisitos como alternativas; el backend, las pruebas y la condición requieren todos. REG_TEC_009 borde de idempotencia pendiente de validación runtime de Paulo.
+- Prevención: No promover REG_CHK_004 v4 sin otro juicio independiente. Validar en Paulo comportamiento real del borde exacto AUTH/IDEMPOTENCY_KEY_VALIDITY_MINUTES=5 y bindings de usuario, clave, sha y operación.
+- Validación: PG17 BEGIN ROLLBACK, hash alterado negativo por 7 reglas, 6 AUTO, v3 DEVUELTA, v4 CANDIDATA no promovida, 17 regresiones y lector IG 14/14.
+
+### LF-ROUTE-PEDIDO-T7-FALLIDO — Admisión T7 fallida
+- Autoridad: RECOMENDACION · Origen: LF_ROUTE_SANDBOX
+- Severidad: High · Frecuencia: 8 · Categoría: ENGINEERING_ORCHESTRATION
+- Patrón: Bloqueo PEDIDO_T7_FALLIDO
+- Causa raíz: La admisión no pudo producir un plan válido; el código específico requiere diagnóstico
+- Prevención: Revisar evidencia de A9, reutilización y selección antes de reintentar
+- Validación: Pruebas sintéticas T7 y CI exacto del plan
+
+### SALY-CREATIVE-RESERVED-RUN-LEASE-EXPIRED-RETRY-20261129-001 — RUN reservado venció antes de transmisión y dejó claim activo vencido
+- Autoridad: RECOMENDACION · Origen: Saly Fabrica Digital runtime
+- Severidad: HIGH · Frecuencia: 2 · Categoría: QUEUE_RECOVERY
+- Patrón: STALE_RUN_PLUS_STALE_CLAIM_PLUS_UNUSED_RESERVATION
+- Causa raíz: La admisión gobernada ocurrió, pero el render real no se completó dentro de la ventana congelada del RUN/claim.
+- Prevención: Cerrar primero el RUN vencido con creative_run_expire_v1; después recuperar el claim por creative_queue_claim_by_id_v1 y admitir un intento nuevo con snapshot/prompt sellados. Nunca reutilizar token, RUN o reserva vencidos.
+- Validación: Pedido 11: RUN 17 deadline vencido + claim 12 lease vencido + reserva 5 no transmitida -> RUN 17 FALLIDO/LEASE_EXPIRED -> claim 12 EXPIRED/LEASE_EXPIRED -> nuevo claim/RUN/wire con prompt_sha 17c975cc… intacto.
+Recurrencia 2: RUN 18 / claim 13 / reserva 6 repitieron el patrón; RUN 18 terminó FALLIDO/LEASE_EXPIRED, claim 13 EXPIRED y reserva 6 permaneció RESERVED_NOT_DISPATCHED. Recuperación final: RUN 21 EXITOSO, claim 16 DONE, pedido 11 TERMINADO.
+
+### IG-M101-SUPABASE-PUBLIC-DEFAULT-RPC-GRANTS-001 — Supabase public schema default EXECUTE grants must be explicitly revoked for new facades
+- Autoridad: RECOMENDACION · Origen: M10.1 CP4 role-restricted public facade, sandbox source migration
+- Severidad: HIGH · Frecuencia: 1 · Categoría: IG_SECURITY_FACADE
+- Patrón: Schema-level default grants can silently expose a SECURITY INVOKER wrapper even when its runtime authority is intended to remain restricted.
+- Causa raíz: postgres pg_default_acl for public functions grants EXECUTE directly to anon, authenticated and service_role. Revoking PUBLIC alone does not remove those explicit default privileges.
+- Prevención: For each new public facade, query pg_default_acl first; REVOKE specifically from anon and authenticated, and service_role for owner-only dependencies. Verify has_function_privilege across roles in a ROLLBACK transaction, keep SECURITY INVOKER and reuse original function, then Git PR merge, exact migration ledger and DB readback. Do not add SECURITY DEFINER to bypass privilege errors.
+- Validación: Initial source rollback failed M101_NEW_FACADE_PUBLIC_ROLE_EXPOSURE. Corrected in PR #2301 and verified: anon/authenticated EXECUTE=false on both new facades; service_role only worker_spec=true, currentness=false. Positive and negative router behavior parity in rollback, no residues. PR#2301 merged main [REDACTADO]; migration 20261012153000 exact Git blob [REDACTADO]. CP4 DONE, no production/runtime activation.
+
+### IG-VALIDATOR-HANDOFF-PRODUCER-NOT-WIRED-001 — Validator Edge promotion blocked: verified Curator handoff producer not wired
+- Autoridad: RECOMENDACION · Origen: -
+- Severidad: HIGH · Frecuencia: 1 · Categoría: INPUT_GOVERNANCE_REFACTOR
+- Patrón: -
+- Causa raíz: Edge Curator v12 calls materialize but does not invoke fn_input_governance_curator_handoff_receipt_v1; no SQL producer references, and zero EVIDENCE_VERIFICATION receipts for input_governance_curator_handoff. New Validator requires receipt before first validation chunk.
+- Prevención: Do not deploy the deadline Validator/Agent until an actual Curator→handoff receipt→EVIDENCE_VERIFIER VERIFIED→Validator consumer run is proven end-to-end with rollback and fail-closed negative cases. Repair producer at its canonical owner; do not bypass handoff or invent receipt. Preserve deployment backups and use selective sandbox verification.
+- Validación: 2026-10-08: deployed Validator v15 and Agent v14 from GitHub, exact-source sandbox resume 8/8 PASS; preflight detected 0 verified handoff receipts and Curator v12 no producer call. Rolled back to original Edge code (Validator deployed v16, Agent deployed v15), verified exact backup parity and verify_jwt. RPC bridge PR #2002 reverted by PR #2004 and migration rollback applied. M8.8 remains 6/7 pending real post-deploy verification. [IG_M88_UPSTREAM_REPAIRED_20261008] PR #2005 merged [REDACTADO]; migration applied, canonical materialize readback producer/consumer guards true; rollback E2E 47/47 families, 5 continuations + COMPLETED sixth, VERIFIED handoff each, 0 residue. PR #2006 merged [REDACTADO]; service_role-only RPC adapters restored. Edge Agent v16 and Validator v17 deployed exact source with verify_jwt; anon HTTP 403. Authenticated Edge E2E and 30-day performance margin remain unproven, hence checkpoint CHUNK_MARGIN_READBACK PENDING.
+
+### LF-NUCLEO-M1-C03-BACKEND-GUARD-20261123-001 — Regla de recibo bloquea backend sin intento de emisión
+- Autoridad: RECOMENDACION · Origen: -
+- Severidad: HIGH · Frecuencia: 1 · Categoría: NUCLEO_REGLAS
+- Patrón: RECIBO_EMISION_GUARD_AUSENTE
+- Causa raíz: Guard de evento omitido para regla BACKEND
+- Prevención: Exigir hecho booleano de intento y probar no-emisión con backend inválido; no inferir persistencia de incidencia sin binding.
+- Validación: V2 por REVISION canónica; siete casos sintéticos y mutante sin guard; PG17/rollback.
+
+### LF-NUCLEO-M4C-B2B-AUTH-BINDINGS-PENDING-20261123-001 — M4C controles B2B autenticacion y tenant pendientes de binding
+- Autoridad: RECOMENDACION · Origen: -
+- Severidad: HIGH · Frecuencia: 1 · Categoría: NUCLEO_REGLAS
+- Patrón: M4C_B2B_AUTH_BINDINGS_PENDING
+- Causa raíz: Migración de textos antes de binding físico con fuente verificable
+- Prevención: Exigir binding acreditado de Paulo, señal de intento real, tests de integración y juicio independiente antes de publicar.
+- Validación: 8 candidatas; 32 casos; 8 mutantes; PG17 BEGIN/ROLLBACK; no publicar
