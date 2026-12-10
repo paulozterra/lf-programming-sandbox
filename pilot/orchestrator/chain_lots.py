@@ -1580,6 +1580,25 @@ def stale_exam_reason_trailer(reason: str) -> str | None:
     return REASON_TRAILER + reason if REASON.fullmatch(reason) else None
 
 
+def owner_withdrawal_step(request: str, lot_id: str, task: str, head: str) -> dict | None:
+    """CHG-0919/CHG-0924: the governed E2 retire of an exam the owner declared
+    not derivable from the ficha, while that exam is still published. None when
+    there is no such row, the exam is no longer published (idempotent after the
+    E2 merge) or its retire PR is already open; the caller then goes on exactly
+    as before. Verified again by policy C before the deletion lands."""
+    if pending_draft(f"lf/exam-retire/{task}-"):
+        return None
+    from pilot.orchestrator.exam_withdrawal import pending_retire
+    try:
+        owner_reason = pending_retire(ROOT, request, task)
+    except ValueError as exc:
+        return {"request": request, "lot_id": lot_id, "status": str(exc)}
+    if owner_reason is None:
+        return None
+    return {"request": request, "lot_id": lot_id,
+            **retire_stale_exam(request, task, head, reason=owner_reason)}
+
+
 def retire_stale_exam(request: str, task: str, head: str, reason: str | None = None) -> dict:
     """Open one bot PR deleting exactly the stale exam's files; close the
     registration drafts built on it. Policy C re-verifies staleness on main."""
@@ -2938,6 +2957,16 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                 relevant_base_diff)
         else:
             candidate = task
+        # CHG-0919/CHG-0924: the owner's withdrawal of the published exam
+        # (pilot/registry/exam_withdrawals.json) is checked BEFORE the variant
+        # filter. A lot whose exam already charged attempts is registered and,
+        # without base drift, registration_variant returns None: the old check
+        # sat after that ``continue`` and never ran (req1226frontend5).
+        if lot_id not in recoveries:
+            owner = owner_withdrawal_step(request, lot_id, task, head)
+            if owner is not None:
+                outcomes.append(owner)
+                continue
         if candidate is None:
             continue
         chosen = dict(bindings[lot_id], task_name=candidate,
@@ -2958,20 +2987,6 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         # the automatic examiner rewrites it on current main.
         from stale_exam import is_stale
         dependency_tasks = [bindings[d]["task_name"] for d in lot["depends_on"] if d in bindings]
-        # CHG-0919: the owner declared the published exam not derivable from the
-        # ficha (pilot/registry/exam_withdrawals.json): retire it (governed E2
-        # PR, verified again by policy C) so the examiner writes a derived one.
-        if candidate == task and not pending_draft(f"lf/exam-retire/{task}-"):
-            from pilot.orchestrator.exam_withdrawal import pending_retire
-            try:
-                owner_reason = pending_retire(ROOT, request, task)
-            except ValueError as exc:
-                outcomes.append({"request": request, "lot_id": lot_id, "status": str(exc)})
-                continue
-            if owner_reason is not None:
-                outcomes.append({"request": request, "lot_id": lot_id,
-                                 **retire_stale_exam(request, task, head, reason=owner_reason)})
-                continue
         if candidate == task and is_stale(ROOT, task, dependency_tasks):
             outcomes.append({"request": request, "lot_id": lot_id,
                              **retire_stale_exam(request, task, head)})
