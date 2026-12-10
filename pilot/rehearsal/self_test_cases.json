@@ -122,7 +122,7 @@
                 {"side": "ref", "fact": "failure_report_status", "equals": "FICHA_REVISION_NO_DISPONIBLE"},
                 {"side": "ref", "fact": "failure_notice_says_unavailable", "equals": true},
                 {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-derivation", "kind": "exam-derivation", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "de2a1133eb6580098a87100055fe3fb0b7144be9", "notes": "CHG-0916: synthetic cases on req1226frontend5 lot; publish_exam and T40 block underivable and contradicting cases; a V2 reference passes as legacy",
+    {"id": "exam-derivation", "kind": "exam-derivation", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "583ca83e424d782fdebc077adff6ac97180c2261", "notes": "CHG-0916: synthetic cases on req1226frontend5 lot; publish_exam and T40 block underivable and contradicting cases; a V2 reference passes as legacy",
      "expect": [{"side": "base", "fact": "publish", "equals": "ABSENT"},
                 {"side": "base", "fact": "t40", "equals": "ABSENT"},
                 {"side": "base", "fact": "tree_clean", "equals": true},
