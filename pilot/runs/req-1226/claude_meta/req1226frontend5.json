@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1226frontend5.oracle.json.age",
+  "holdout_sha256": "0e497d5f090e758f956a88b504cb62e1dbde0c947c64084714e0038fdc30ec3d",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_b2b_login (SBX-B2B-R-DESIGN-NO-HARDCODE, SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND, SBX-B2B-R-INT-ROUTE, SBX-B2B-R-UX-SINGLE-FLIGHT)",
+  "exam_convention": "LF_S2_V2"
+}
