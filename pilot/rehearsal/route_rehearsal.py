@@ -39,7 +39,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
-         "ficha-readiness", "exam-derivation", "t7-remark")
+         "ficha-readiness", "exam-derivation", "t7-remark",
+         "audit-ficha-brecha")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -88,6 +89,9 @@ FICHA_TIMEOUT = 15 * 60
 # exam-derivation (CHG-0916): synthetic cases on req1226frontend5's lot
 # through publish_exam's derivation check and the T40 one (read-only).
 DERIVATION_TIMEOUT = 10 * 60
+# audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
+# through the side's T7 finding policy and report validator (throwaway repo).
+AUDIT_FICHA_TIMEOUT = 10 * 60
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
 MAX_TESTS = 60
@@ -526,6 +530,18 @@ def derivation_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def audit_ficha_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0917: the side's T7 finding policy and report validator on
+    synthetic findings that need a decision of the ficha."""
+    report = out_dir / "audit_ficha.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("audit_ficha_brecha.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=AUDIT_FICHA_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_AUDIT_FICHA_NO_REPORT", "facts": {"status": "REHEARSAL_AUDIT_FICHA_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def parity_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0897: the examiner's rehearsal and the Worker's T40 control on the
     DATA canary lot, for main's canary exam and the ref's (both sides run
@@ -694,6 +710,8 @@ def cmd_side(args) -> int:
         value = ficha_side(tree, out.parent)
     elif kind == "exam-derivation":
         value = derivation_side(tree, out.parent)
+    elif kind == "audit-ficha-brecha":
+        value = audit_ficha_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -765,7 +783,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "worker_browser_version", "examiner_pin", "same_browser", "frontend_canary")
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
-    if kind in ("reuse-attested", "ficha-readiness", "exam-derivation"):
+    if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

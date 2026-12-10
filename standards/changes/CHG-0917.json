@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0917",
+  "title": "Hallazgos de auditoría que necesitan una decisión de la ficha (C): FICHA_BRECHA no reabre la obligación; el auditor cita la ficha; cierre del owner mientras la brecha exista",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (10/12/2026), diseño 'ficha lista para programar' aprobado (parte C): F-ERROR-CTA-NOT-ACTIONABLE reabrió una obligación con un comportamiento que la ficha sbx_b2b_login no define"
+  },
+  "reason": "Parte C del diseño 'ficha lista para programar' (aprobado por el coordinador el 10/12): los hallazgos de auditoría que necesitan una decisión de la ficha pasan primero por la ficha. Hechos: el hallazgo F-ERROR-CTA-NOT-ACTIONABLE (req-1005) detectó bien el síntoma, pero su correction propuso un comportamiento que la ficha sbx_b2b_login no define; como DEFECT con RULE: reabrió la obligación para el FRONTEND (CHG-0788) y el examen de req1226frontend5 se construyó sobre esa expectativa. Cambio: (1) pilot/audit/AUDITOR.md §3.3: una correction cita la parte de la ficha que la respalda (ficha:<ruta> con las rutas de CHG-0915, o RULE:<código>); si exige algo que la ficha no define, el hallazgo es FICHA_BRECHA: id F-FICHA-<slug>, kind GOVERNANCE_GAP, defect que empieza con '[FICHA_BRECHA] ' y cita la ruta ficha: que falta; nunca un comportamiento nuevo como si fuera requisito. (2) validate_report.ficha_checks bloquea un DEFECT que cita una ruta anotada como brecha del pedido (AUDIT_FINDING_FICHA_BRECHA:<id>, hay que reclasificarlo) y un F-FICHA- mal formado (AUDIT_FINDING_FICHA_BRECHA_INVALID:<id>); las brechas son las de ficha_gaps.json o, para pedidos anteriores, las calculadas de la ficha fijada. Los 6 informes publicados no citan rutas ficha: y su resultado no cambia (prueba y ensayo). (3) T7 (reuse_assessment): un F-FICHA- GOVERNANCE_GAP ya era informado y no reabría; ahora la nota lo nombra (HALLAZGO_FICHA_BRECHA_NO_REABRE). El registro de cierres acepta T7_FINDING_CLOSURES_V3 con filas resolution FICHA_BRECHA del owner (fixture, ficha_path, justification, approved_by, approved_on): cierran el hallazgo mientras esa ruta siga siendo una brecha de la ficha en el commit de corte; cuando la ficha la define, el hallazgo vuelve a contar (HALLAZGO_FICHA_DEFINIDA_REABRE) y vuelve a ser obligación examinable. Una fila mal formada, en un registro V1/V2 o con una ficha ilegible da CIERRES_HALLAZGOS_INVALIDO (cerrado ante la duda). Diferencia con el diseño: no hace falta una política de hallazgos V2; el diccionario de la política (open_defects, closed, informed) no cambia de forma y solo se añaden notas, así que los recibos ya emitidos no dan DRIFT. Los cierres de los 4 hallazgos existentes (req-286 y req-1005 F-ERROR-CTA-NOT-ACTIONABLE, req-1005 F-PENDING-NO-PROCESSING-LABEL, req-286 F-SINGLE-FLIGHT-NO-PROCESSING-LABEL) no van aquí: van en un PR aparte como decisión del owner. Regla 8, lo que hacía cada pieza y se conserva: CHG-0788, un DEFECT abierto con RULE: reabre su regla, sin cambios (el mismo síntoma como DEFECT sigue reabriendo, prueba y ensayo); CHG-0873 y CHG-0890, los hallazgos DATA de rollback y la deuda de rollbacks siguen el mismo camino; CHG-0888, los cierres V1 por corrección y V2 ACCEPTED_RISK se leen igual (V3 es un superconjunto); validate_report conserva todos sus controles y --all sobre los informes históricos da lo mismo. Ensayo: route-rehearsal, tipo nuevo audit-ficha-brecha (repositorio git desechable, hallazgos y cierres sintéticos sobre una copia de la ficha del login; ningún informe real cambia). Pruebas: pilot/orchestrator/test_chg0917_ficha_brecha.py. Los códigos sintéticos viven en pilot/rehearsal/fixtures/audit_ficha_brecha/case.json (guardia T2). No se tocan exámenes, oráculos, holdouts, vendor ni req-1226.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "analysis/host/ficha_readiness.py",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/validate_report.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_chg0917_ficha_brecha.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/audit_ficha_brecha.py",
+      "pilot/rehearsal/fixtures/audit_ficha_brecha/case.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0917.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
