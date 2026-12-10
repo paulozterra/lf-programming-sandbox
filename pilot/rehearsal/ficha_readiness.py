@@ -168,6 +168,26 @@ def probe(repo: Path, slug: str, report: Path) -> dict:
         return {"error": done.stderr[-300:]}
 
 
+def inventory(tree: Path) -> dict:
+    """E (CHG-0920): the side's gap inventory of every ficha, read-only
+    (--check regenerates in memory and compares with the committed one)."""
+    script = tree / "pilot/metrics/ficha_gaps_inventory.py"
+    if not script.is_file():
+        return {"inventory": "ABSENT", "inventory_total": "ABSENT", "inventory_by_ficha": "ABSENT"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GH_", "GITHUB_", "ACTIONS_", "PILOT_"))}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    done = subprocess.run([sys.executable, "-I", str(script), "--check"], cwd=tree, env=env,
+                          capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
+    try:
+        data = json.loads((tree / "evidence/ficha_gaps/inventory.json").read_text("utf-8"))
+        total = data["total_gaps"]
+        by = [f"{Path(f['fixture']).name}={f['gaps']}" for f in data["fichas"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        total, by = "UNREADABLE", "UNREADABLE"
+    return {"inventory": (done.stdout.strip().splitlines() or ["NO_OUTPUT"])[-1],
+            "inventory_total": total, "inventory_by_ficha": by}
+
+
 def run(tree: Path) -> dict:
     tree = tree.resolve()
     before = git(tree, "status", "--porcelain")
@@ -216,6 +236,7 @@ def run(tree: Path) -> dict:
         facts["failure_notice_says_unavailable"] = ("`FICHA_REVISION_NO_DISPONIBLE`" in notice
                                                     if notice not in ("ABSENT", "NO_REPORT") else notice)
         shutil.rmtree(repo, ignore_errors=True)
+    facts.update(inventory(tree))
     facts["tree_clean"] = git(tree, "status", "--porcelain") == before
     facts["status"] = "REHEARSAL_FICHA_DONE"
     return facts
