@@ -296,6 +296,16 @@
         "SBX-B2B-R-UX-PASSWORD-VISIBILITY"
       ],
       "status": "NO_DERIVABLE",
+      "superseded_by": [
+        {
+          "merge_sha": "5b28cc55b4c5380340a6515489325423c2640f10",
+          "rule_code": "SBX-B2B-R-AUTH-OUTCOMES"
+        },
+        {
+          "merge_sha": "5b28cc55b4c5380340a6515489325423c2640f10",
+          "rule_code": "SBX-B2B-R-ERROR-TRACE"
+        }
+      ],
       "unchanged_paths": [
         "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginController.java",
         "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java"
@@ -575,6 +585,12 @@
         "SBX-B2B-R-INT-EMAIL-LOGIN"
       ],
       "status": "NO_DERIVABLE",
+      "superseded_by": [
+        {
+          "merge_sha": "5b28cc55b4c5380340a6515489325423c2640f10",
+          "rule_code": "SBX-B2B-R-DATA-ATTEMPTS"
+        }
+      ],
       "unchanged_paths": [
         "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginController.java"
       ]
@@ -901,5 +917,5 @@
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "5b28cc55b4c5380340a6515489325423c2640f10"
+  "source_main_sha": "711d38c6c4cdc0641daaf069d4c2374d384b8676"
 }
