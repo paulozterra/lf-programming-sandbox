@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Owner withdrawal of a hidden exam that is not derivable from the ficha, and
+the restitution of the attempts it charged (part D of "ficha lista para
+programar").
+
+The decision is an owner row of pilot/registry/exam_withdrawals.json
+(LF_EXAM_WITHDRAWAL_V1, append-only, merged through the Train with its CHG):
+the task, the exam it withdraws (the holdout_sha256 of its public metadata),
+the cause EXAMEN_NO_DERIVABLE, the evidence (the decision's CHG, the T40 run
+if any, the ficha gaps the exam rested on) and the runs it charged.
+
+What it moves, each step through an existing governed mechanism:
+
+1. CP3.6 sees the row while that exam is still published and opens the E2
+   retire PR (chain_lots.retire_stale_exam) with the commit trailer
+   ``LF-E2-Reason: OWNER_UNDERIVABLE:<CHG>``. Policy C accepts that deletion
+   only if the row exists on trusted main for the exam being deleted
+   (``owner_retire_allowed``). An owner withdrawal does not consume the
+   rehearsal-retire budget (stale_exam.rehearsal_retirements).
+2. The automatic examiner writes a new exam (derived, CHG-0916) and CP3.6
+   registers the lot with it, as after any E2 retirement.
+3. ``forgive`` writes the T32 record pilot/worker_v08/examiner_defects/<task>.json
+   from the row, only once the registration binds the new exam. T32 itself is
+   unchanged: it honours the record only while the registration binds a
+   different exam than the withdrawn one.
+
+Nothing here reads, decrypts or infers an exam: it compares public hashes.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+REGISTRY = "pilot/registry/exam_withdrawals.json"
+SCHEMA = "LF_EXAM_WITHDRAWAL_V1"
+CAUSE = "EXAMEN_NO_DERIVABLE"
+REASON_PREFIX = "OWNER_UNDERIVABLE:"
+DEFECT_SCHEMA = "LF_NATIVE_EXAMINER_DEFECT_V1"
+INVALID = "EXAM_WITHDRAWAL_INVALID"
+NOT_FOUND = "EXAM_WITHDRAWAL_NOT_FOUND"
+NOT_REANCHORED = "EXAM_WITHDRAWAL_NOT_REANCHORED"
+
+TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
+SLUG = re.compile(r"req-[1-9][0-9]{0,6}\Z")
+CHG = re.compile(r"CHG-[0-9]{4}\Z")
+SHA40 = re.compile(r"[0-9a-f]{40}\Z")
+SHA64 = re.compile(r"[0-9a-f]{64}\Z")
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+FICHA_PATH = re.compile(r"ficha:[A-Za-z0-9_./-]{1,200}\Z")
+UNSAFE = re.compile(r"https?://|www\.|@|[\x00-\x1f\x7f]")
+SUMMARY_MAX = 400
+ROW_KEYS = frozenset({"task", "request", "holdout_sha256", "cause", "decision_chg", "approved_by",
+                      "approved_on", "evidence", "charged_runs"})
+EVIDENCE_KEYS = frozenset({"t40_run", "ficha_gaps", "summary"})
+RUN_KEYS = frozenset({"run_id", "proposal_commit_sha", "task_pack_sha256"})
+
+
+def _date(value) -> bool:
+    import datetime
+    if not isinstance(value, str) or not DATE.fullmatch(value):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _run_row(row) -> bool:
+    return (isinstance(row, dict) and set(row) == RUN_KEYS
+            and type(row["run_id"]) is int and row["run_id"] > 0
+            and isinstance(row["proposal_commit_sha"], str) and SHA40.fullmatch(row["proposal_commit_sha"]) is not None
+            and isinstance(row["task_pack_sha256"], str) and SHA64.fullmatch(row["task_pack_sha256"]) is not None)
+
+
+def _row(row) -> bool:
+    if not isinstance(row, dict) or set(row) != ROW_KEYS:
+        return False
+    evidence, runs = row["evidence"], row["charged_runs"]
+    return (isinstance(row["task"], str) and TASK.fullmatch(row["task"]) is not None
+            and isinstance(row["request"], str) and SLUG.fullmatch(row["request"]) is not None
+            and isinstance(row["holdout_sha256"], str) and SHA64.fullmatch(row["holdout_sha256"]) is not None
+            and row["cause"] == CAUSE
+            and isinstance(row["decision_chg"], str) and CHG.fullmatch(row["decision_chg"]) is not None
+            and row["approved_by"] == "owner" and _date(row["approved_on"])
+            and isinstance(evidence, dict) and set(evidence) == EVIDENCE_KEYS
+            and (evidence["t40_run"] is None or (type(evidence["t40_run"]) is int and evidence["t40_run"] > 0))
+            and isinstance(evidence["ficha_gaps"], list) and len(evidence["ficha_gaps"]) <= 50
+            and all(isinstance(p, str) and FICHA_PATH.fullmatch(p) for p in evidence["ficha_gaps"])
+            and isinstance(evidence["summary"], str) and evidence["summary"] == evidence["summary"].strip()
+            and 0 < len(evidence["summary"]) <= SUMMARY_MAX and not UNSAFE.search(evidence["summary"])
+            and isinstance(runs, list) and 1 <= len(runs) <= 3 and all(_run_row(r) for r in runs)
+            and len({r["run_id"] for r in runs}) == len(runs))
+
+
+def parse(text: str | None) -> list[dict]:
+    """The registry's rows; [] when it does not exist (None). Strict."""
+    if text is None:
+        return []
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise ValueError(INVALID) from exc
+    rows = data.get("withdrawals") if isinstance(data, dict) else None
+    if (not isinstance(data, dict) or set(data) != {"schema_version", "withdrawals"}
+            or data["schema_version"] != SCHEMA or not isinstance(rows, list)
+            or not all(_row(r) for r in rows)
+            or len({(r["task"], r["holdout_sha256"]) for r in rows}) != len(rows)):
+        raise ValueError(INVALID)
+    return rows
+
+
+def _git_show(root: Path, rev: str, path: str) -> str | None:
+    done = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{path}"], capture_output=True,
+                          text=True, timeout=60)
+    return done.stdout if done.returncode == 0 else None
+
+
+def load(root: Path, rev: str | None = None) -> list[dict]:
+    """Rows of the registry in the working tree (rev None) or at ``rev``."""
+    if rev is None:
+        file = root / REGISTRY
+        return parse(file.read_text("utf-8") if file.is_file() else None)
+    return parse(_git_show(root, rev, REGISTRY))
+
+
+def append_only(old: list[dict], new: list[dict]) -> bool:
+    """True when ``new`` keeps every old row byte-for-byte, in order."""
+    return new[:len(old)] == old
+
+
+def retire_reason(row: dict) -> str:
+    return REASON_PREFIX + row["decision_chg"]
+
+
+def _meta_sha(root: Path, request: str, task: str, rev: str | None = None) -> str | None:
+    """holdout_sha256 of the exam's public metadata (never the exam itself)."""
+    from pilot.config.project_config import storage_path
+    rel = (storage_path("requests_root", request, root=root) / "claude_meta" / (task + ".json")).relative_to(root)
+    text = (_git_show(root, rev, rel.as_posix()) if rev is not None
+            else ((root / rel).read_text("utf-8") if (root / rel).is_file() else None))
+    try:
+        value = json.loads(text)["holdout_sha256"] if text is not None else None
+    except (ValueError, KeyError, TypeError):
+        return None
+    return value if isinstance(value, str) and SHA64.fullmatch(value) else None
+
+
+def entry_for(rows: list[dict], task: str, holdout_sha256: str | None) -> dict | None:
+    return next((r for r in rows if r["task"] == task and r["holdout_sha256"] == holdout_sha256), None)
+
+
+def pending_retire(root: Path, request: str, task: str) -> str | None:
+    """The E2 reason when an owner row withdraws the exam published now for
+    ``task`` (CP3.6 then opens the retire PR); None otherwise."""
+    if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
+        return None
+    if not (root / "pilot/holdouts" / (task + ".oracle.json.age")).is_file():
+        return None
+    row = entry_for(load(root), task, _meta_sha(root, request, task))
+    return retire_reason(row) if row is not None and row["request"] == request else None
+
+
+def owner_retire_allowed(root: Path, request: str, task: str, messages: list[str]) -> bool:
+    """Policy C: an E2 PR deleting ``task``'s exam with the trailer
+    ``LF-E2-Reason: OWNER_UNDERIVABLE:<CHG>`` is allowed only if trusted main
+    has an owner row for that CHG and the exam it deletes."""
+    from pilot.orchestrator.stale_exam import REASON_TRAILER
+    reasons = {line[len(REASON_TRAILER):].strip() for text in messages if isinstance(text, str)
+               for line in text.splitlines() if line.startswith(REASON_TRAILER)}
+    owner = {r for r in reasons if r.startswith(REASON_PREFIX)}
+    if len(owner) != 1:
+        return False
+    try:
+        row = entry_for(load(root), task, _meta_sha(root, request, task))
+    except ValueError:
+        return False
+    return row is not None and row["request"] == request and retire_reason(row) in owner
+
+
+def forgive_record(root: Path, task: str) -> dict:
+    """The T32 record that gives back the charged runs of the newest owner
+    withdrawal of ``task``, once its registration binds a new exam."""
+    from pilot.config.project_config import storage_path
+    rows = [r for r in load(root) if r["task"] == task]
+    if not rows:
+        raise ValueError(NOT_FOUND)
+    row = rows[-1]
+    registration = storage_path("registrations_root", root=root) / (task + ".json")
+    try:
+        current = json.loads(registration.read_text("utf-8")).get("holdout_sha256")
+    except (OSError, ValueError, AttributeError):
+        current = None
+    if (not isinstance(current, str) or not SHA64.fullmatch(current) or current == row["holdout_sha256"]
+            or _meta_sha(root, row["request"], task) != current):
+        raise ValueError(NOT_REANCHORED)
+    return {"schema_version": DEFECT_SCHEMA, "task": task,
+            "superseded_holdout_sha256": row["holdout_sha256"], "current_holdout_sha256": current,
+            "forgiven": [dict(r) for r in row["charged_runs"]],
+            "reason": f"{CAUSE}:{row['decision_chg']}: {row['evidence']['summary']}"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("check", help="validate the registry (and append-only against --base)")
+    check.add_argument("--base")
+    forgive = sub.add_parser("forgive", help="write the T32 record of a withdrawn exam")
+    forgive.add_argument("--task", required=True)
+    forgive.add_argument("--write", action="store_true",
+                         help="write pilot/worker_v08/examiner_defects/<task>.json (else print it)")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "check":
+            rows = load(ROOT)
+            if args.base and not append_only(load(ROOT, args.base), rows):
+                raise ValueError("EXAM_WITHDRAWAL_NOT_APPEND_ONLY")
+            print(f"EXAM_WITHDRAWALS_VALID:{len(rows)}")
+            return 0
+        record = forgive_record(ROOT, args.task)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    text = json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+    if args.write:
+        out = ROOT / "pilot/worker_v08/examiner_defects" / (args.task + ".json")
+        if out.exists():
+            print("EXAM_WITHDRAWAL_DEFECT_RECORD_EXISTS", file=sys.stderr)
+            return 2
+        out.write_text(text, "utf-8")
+        print("EXAM_WITHDRAWAL_FORGIVE_WRITTEN:" + out.relative_to(ROOT).as_posix())
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

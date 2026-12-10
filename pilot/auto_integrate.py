@@ -429,6 +429,14 @@ def verify_exam_retire(api, number, pr, paths):
         block("EXAM_RETIRE_LOT_UNRESOLVED")
     if is_stale(root, task, deps):
         return
+    # CHG-0919: or the owner withdrew this exact exam as not derivable from the
+    # ficha (row of pilot/registry/exam_withdrawals.json on trusted main, cause
+    # in the PR commit's LF-E2-Reason trailer).
+    from pilot.orchestrator.exam_withdrawal import owner_retire_allowed
+    commits = api.pages(f"/pulls/{number}/commits", None)
+    messages = [((c or {}).get("commit") or {}).get("message") for c in commits if isinstance(c, dict)]
+    if owner_retire_allowed(root, request, task, messages):
+        return
     # Or: the task's latest registration failed its T40 rehearsal, within the cap.
     from pilot.orchestrator.stale_exam import (rehearsal_failure, retire_count,
                                                MAX_REHEARSAL_RETIRES)

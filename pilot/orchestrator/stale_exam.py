@@ -113,7 +113,11 @@ def retire_count(root: Path, task: str, dependency_tasks: list[str]) -> int:
 # retire PR's own commit, second parent of the Train merge), never in a PR
 # description. A retirement before CHG-0897 has no recorded cause (None).
 REASON_TRAILER = "LF-E2-Reason: "
-REASON = re.compile(r"REHEARSAL_FAIL(?::[\w ./:=,-]{1,300})?")
+REASON = re.compile(r"REHEARSAL_FAIL(?::[\w ./:=,-]{1,300})?|OWNER_UNDERIVABLE:CHG-[0-9]{4}")
+# CHG-0919: an owner withdrawal (pilot/registry/exam_withdrawals.json) is
+# recorded with this cause; it is a decision, not a rehearsal failure, so it
+# never consumes the rehearsal-retire budget.
+OWNER_REASON_PREFIX = "OWNER_UNDERIVABLE:"
 LOOP_STOPPED = "EXAM_REHEARSAL_LOOP_STOPPED"
 
 
@@ -174,7 +178,7 @@ def rehearsal_retirements(root: Path, task: str, dependency_tasks: list[str]) ->
                     if relation.returncode == 1:
                         stale = True
                         break
-        if not stale:
+        if not stale and not (retirement_reason(root, sha) or "").startswith(OWNER_REASON_PREFIX):
             found.append(sha)
     return found
 

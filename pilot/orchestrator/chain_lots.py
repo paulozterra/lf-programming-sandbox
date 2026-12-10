@@ -1608,13 +1608,19 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
         require_open(request, lifecycle_api, root=ROOT)
         run("git", "push", "--set-upstream", "origin", branch, cwd=root)
         require_open(request, lifecycle_api, root=ROOT)
-        why = (f"su referencia falla el ensayo T40 ({reason})" if reason
+        owner = bool(reason) and reason.startswith("OWNER_UNDERIVABLE:")
+        why = (f"el owner lo declaró no derivable de la ficha ({reason}, "
+               "pilot/registry/exam_withdrawals.json)" if owner
+               else f"su referencia falla el ensayo T40 ({reason})" if reason
                else "se publicó antes de integrar una dependencia del lote")
         # CHG-0897: a hidden-oracle failure is not a visible command's.
         hint = ("La referencia pasó los comandos visibles y el examen oculto falló en el "
                 "Worker, que lo corre sobre la base que dejan esos visibles: revisar el "
                 "punto de partida del examen antes que la referencia."
                 if reason and "HIDDEN_" in reason else
+                "Escribir un examen nuevo en el que cada caso cite la ficha fijada del pedido "
+                "(EXAMINADOR_AUTOMATICO.md §3); lo que la ficha no define no se examina."
+                if owner else
                 "Reescribir el examen y su referencia considerando ese comando visible.")
         url = run("gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                   "--title", f"[E2] retiro de examen {task} ({request})",
@@ -1627,8 +1633,10 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
                         and str(issue.get("title", "")).endswith(task)):
                     require_open(request, lifecycle_api, root=ROOT)
                     run("gh", "issue", "comment", str(int(issue["number"])), "--repo", REPO,
-                        "--body", "Examen retirado (E2): la referencia no pasa el ensayo T40 en la "
-                        f"base actual — `{reason}`. " + hint, cwd=root)
+                        "--body", ("Examen retirado (E2) por decisión del owner: no es derivable de "
+                                   f"la ficha — `{reason}`. " if owner else
+                                   "Examen retirado (E2): la referencia no pasa el ensayo T40 en la "
+                                   f"base actual — `{reason}`. ") + hint, cwd=root)
         require_open(request, lifecycle_api, root=ROOT)
         run("gh", "workflow", "run", "ci.yml", "--repo", REPO, "--ref", branch, cwd=root)
         return {"status": "EXAM_STALE_RETIRE_PROPOSED", "retire_pr": url, "closed_registrations": closed}
@@ -2950,6 +2958,20 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         # the automatic examiner rewrites it on current main.
         from stale_exam import is_stale
         dependency_tasks = [bindings[d]["task_name"] for d in lot["depends_on"] if d in bindings]
+        # CHG-0919: the owner declared the published exam not derivable from the
+        # ficha (pilot/registry/exam_withdrawals.json): retire it (governed E2
+        # PR, verified again by policy C) so the examiner writes a derived one.
+        if candidate == task and not pending_draft(f"lf/exam-retire/{task}-"):
+            from pilot.orchestrator.exam_withdrawal import pending_retire
+            try:
+                owner_reason = pending_retire(ROOT, request, task)
+            except ValueError as exc:
+                outcomes.append({"request": request, "lot_id": lot_id, "status": str(exc)})
+                continue
+            if owner_reason is not None:
+                outcomes.append({"request": request, "lot_id": lot_id,
+                                 **retire_stale_exam(request, task, head, reason=owner_reason)})
+                continue
         if candidate == task and is_stale(ROOT, task, dependency_tasks):
             outcomes.append({"request": request, "lot_id": lot_id,
                              **retire_stale_exam(request, task, head)})
