@@ -13,7 +13,7 @@ turns that rule into data:
   stable code ``FICHA_INCOMPLETA:<pantalla>:<elemento>:<que falta>`` and a
   stable path ``ficha:<...>``;
 * ``resolve(contract, path)``: the value a ``ficha:`` path names (used by the
-  examiner validators, CHG-0916).
+  examiner validators, part B of the design).
 
 The extension is optional: a ficha without these keys stays valid and simply
 has gaps. Every declared structured value must cite what backs it: the rule
@@ -158,7 +158,7 @@ def gaps(contract: dict, rules_by_ref: dict, vocab: dict | None = None,
     """Every gap of the ficha against the vocabulary, sorted by code. Error
     gaps link the error's own rules plus ``error_rule_codes`` (the rules of
     the vocabulary's error categories), so a case that cites only one of
-    those rules is recognised as resting on an undefined part (CHG-0916)."""
+    those rules is recognised as resting on an undefined part (part B of the design)."""
     vocab = vocab or vocabulary()
     names = vocab["missing_names"]
     out = _Collector(_screen(contract), names)
@@ -322,7 +322,7 @@ def resolve(contract: dict, path: str):
 
 def from_fixture(folder: Path) -> tuple[dict, dict, set]:
     """(contract_sections, rules_by_ref, error_rule_codes) read directly from a
-    fixture folder, for the dry inventory (CHG-0919). T7 always uses the
+    fixture folder, for the dry inventory (part E of the design). T7 always uses the
     pinned package."""
     screen = json.loads((folder / "screen_contract.json").read_text("utf-8"))
     direct = json.loads((folder / "direct_rules.json").read_text("utf-8"))
