@@ -458,6 +458,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             block(str(exc))
     reuse_markdown = None
     reuse_sha = {}
+    reuse_changes = {}
     report_refs = [p for p in spec.get("context_path_patterns", [])
                    if isinstance(p, str) and re.fullmatch(
                        r"pilot/runs/[a-z][a-z0-9_-]{0,63}/reuse_assessment[.]json", p)]
@@ -490,14 +491,29 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                 if rel not in spec.get("context_path_patterns", []):
                     continue
                 if (rel in lot_paths or src.is_symlink() or not src.is_file()
-                        or not isinstance(sha, str) or digest(src.read_bytes()) != sha):
+                        or not isinstance(sha, str)):
                     block("REUTILIZACION_INDETERMINADA")
+                current = digest(src.read_bytes())
+                if current != sha:
+                    # CHG-0913: an earlier lot of this same request changed
+                    # the file; only an attested integration explains it.
+                    from reuse_evidence import attested_change, ReuseEvidenceMissing
+                    try:
+                        reuse_changes[rel] = attested_change(root, report_refs[0], rel, sha, current)
+                    except ReuseEvidenceMissing as exc:
+                        block(str(exc))
+                    sha = current
                 reuse_sha[rel] = sha
         for rel, sha in sorted(reuse_sha.items()):
             signatures = [r["key"] for r in indexed if r["path"] == rel
                           and r["kind"] in ("public_signature", "endpoint")]
             lines.append("## " + rel)
             lines.append("SHA-256: " + sha)
+            if rel in reuse_changes:
+                change = reuse_changes[rel]
+                lines.append("SHA-256 del informe T7: " + change["t7_sha256"])
+                lines.append("Cambiado por la integración atestiguada " + change["merge_sha"]
+                             + " (" + change["request"] + " " + change["lot"] + ")")
             for signature in sorted(set(signatures)):
                 lines.append("- " + signature)
         reuse_markdown = ("\n".join(lines) + "\n").encode("utf-8")
@@ -611,6 +627,10 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         **({"lf_rules_worker_safety": lf_rules_worker_safety}
            if lf_rules_worker_safety is not None else {}),
         **({"reuse_context_sha256": reuse_sha} if reuse_markdown is not None else {}),
+        # CHG-0913: both shas and the attesting integration; absent when no
+        # reused file changed (receipt identical to before).
+        **({"reuse_context_attested_changes": {k: reuse_changes[k] for k in sorted(reuse_changes)}}
+           if reuse_changes else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},
         "production_authority": False,

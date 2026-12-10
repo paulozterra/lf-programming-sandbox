@@ -441,8 +441,11 @@ def _reuse_gate(source: Path, raw_task: dict, patch_text: str) -> tuple[bool, st
             for ref in row["reuse_context"]:
                 if isinstance(ref, dict) and ref.get("path") in raw_task.get("context_path_patterns", []):
                     reuse_context.append(ref)
+        # CHG-0913: same criterion as the registration for a reused file an
+        # earlier lot of this request changed (attested integration only).
         check_reuse(source, patch_text, reuse_context,
-                    writable=raw_task.get("write_path_patterns", []))
+                    writable=raw_task.get("write_path_patterns", []),
+                    evidence_report=reports[0])
     except (DuplicateComponent, OSError, ValueError, KeyError) as exc:
         code = str(exc).split(":", 1)[0]
         if code not in ("DUPLICA_COMPONENTE_EXISTENTE", "REUTILIZACION_INDETERMINADA"):

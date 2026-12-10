@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0913",
+  "title": "Un lote posterior reutiliza un archivo que cambió un lote anterior del mismo pedido si la integración lo atestigua; sin evidencia sigue bloqueando (req-1226, req1226frontend5)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (10/12/2026): run 48496842899 (CP3.6 main) bloqueó el registro de req1226frontend5 con CP35_BLOCKED:REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:INSPECT_BRANCH_BEFORE_RETRY; #1226 quedó con lf-request-blocked"
+  },
+  "reason": "Hechos (main 6ed40160, sin leer exámenes): el run 48496842899 (CP3.6, 07:37Z) terminó con CP35_BLOCKED:REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA al registrar req1226frontend5. Reproducido en lectura (register_task_context.register, persist=False): el contexto del lote incluye AuthController.java; pilot/runs/req-1226/reuse_assessment.json (T7) guarda su sha256 de antes de req1226backend3 (23407d64…) y el archivo actual (b1605cf9…) es el que integró #1260 (merge 5b28cc55), atestiguado en pilot/registry/implemented.json (req-1226 SOL-002 ATTESTED). Con solo ese sha corregido en memoria el registro pasa: es la única causa. SbxB2bLoginService.java tiene el mismo desfase (no está en el contexto de frontend5). Mismo supuesto (el sha del T7 fijo durante todo el pedido) en: native_run._reuse_gate -> reuse_guard.check (compuerta previa a la aceptación del Worker), que con main también da REUTILIZACION_INDETERMINADA para frontend5 aunque el registro pasara; exam_rehearsal.reference_gate_failure (control T40 de la referencia del examen, usa _reuse_gate: daría REFERENCE_T7); route_tool_defect.replay_preacceptance (réplica T37, llama a reuse_guard.check con el contexto del T7). T22 solo publica el feedback del Worker (no compara sha). El modo dry-run-reuse de native_run recibe el contexto explícito y no cambia. Arreglo (principio: un lote posterior puede reutilizar un archivo que cambió un lote anterior del mismo pedido si la integración lo atestigua; sin evidencia sigue bloqueando): pilot/worker_v08/reuse_evidence.attested_change, un solo criterio, sin git ni red (el árbol fuente del Worker es un checkout de profundidad 1): el sha actual se acepta solo si el registro de implementados del mismo árbol tiene una entrada ATTESTED del mismo pedido (carpeta del informe), de un lote de pilot/runs/<pedido>/lots.json cuyo write_paths incluye el archivo (un lote existe solo después del T7 del pedido, así que su integración es posterior al informe), con exactamente ese sha256 y merge_sha válido. Si no: REUTILIZACION_INDETERMINADA:<SHA_SIN_INTEGRACION_ATESTIGUADA|REGISTRO_IMPLEMENTADOS_NO_DISPONIBLE|LOTES_DEL_PEDIDO_NO_DISPONIBLES|INFORME_T7_NO_RECONOCIDO>:<archivo>. register_task_context lo consulta solo cuando el sha difiere; reutilizar.md añade el sha del informe T7 y el merge que lo cambió, y receipt.json reuse_context_attested_changes (ambos sha, pedido, lote, merge); sin cambios, los bytes son los de antes. Observabilidad: chain_lots solo conservaba la parte en mayúsculas de la última línea de prepare_native_lot (CP35_BLOCKED:[A-Z0-9_:-]); ahora conserva además, solo tras un código CP35, una ruta relativa acotada (<=180, sin '..', mismo criterio que T50), así el issue muestra la evidencia que faltó y el archivo sin leer el log; el patrón anterior queda igual y cualquier otra cosa se descarta como antes. reuse_guard.check recibe evidence_report (lo pasa _reuse_gate, así el Worker y el T40 usan el mismo criterio; el feedback público sigue siendo el código sin detalle) y la réplica T37 lo pasa solo si el guard replayado lo acepta. Alternativa descartada: regenerar la reutilización de los lotes pendientes tras cada integración (reescribe un informe gobernado del pedido, más superficie y no explica qué cambió). Regla 8, lo que hacía el control y se conserva: (1) informe ausente, symlink, repetido o con esquema inválido: bloquea; (2) entrada malformada o ruta insegura: bloquea; (3) archivo del contexto en el alcance de escritura del lote: bloquea con el mismo código de antes (registro y guard); (4) archivo ausente o symlink: bloquea; (5) sha distinto sin integración atestiguada del mismo pedido (cambio sin evidencia, de otro pedido, entrada NO_DERIVABLE, lote que no escribe el archivo, sha distinto al atestiguado): bloquea, ahora nombrando archivo y evidencia; (6) modificar un archivo reutilizado, duplicar endpoint, tipo o firma (comparado con los bytes actuales): DUPLICA_COMPONENTE_EXISTENTE como antes; (7) sin evidence_report (dry-run-reuse, guards antiguos en T37): regla anterior intacta. Solo cambia bloqueo -> paso en el caso atestiguado. Pedidos cerrados: registro en seco de los 43 lotes planificados de pilot/runs con el código de main y el de la rama sobre los mismos archivos: 18 OK con artefactos idénticos byte a byte, 1 LOTE_ESCRITURA_FUERA_DE_SCOPE igual, 22 lotes de pedidos cerrados siguen bloqueados (sus archivos los cambiaron otros pedidos) con el código detallado; solo pasan req1226frontend5 y req1226contrato2 (ya integrado, la ruta no lo vuelve a registrar). Ensayo: route-rehearsal, tipo nuevo reuse-attested (pedido sintético req-990013 de dos lotes en un clon desechable: atestiguado, sin atestiguar, atestiguado por otro pedido y archivo en el alcance de escritura; registro y compuerta del Worker; además req1226frontend5 real en lectura y tree_clean). Pruebas: test_chg0913_reuse_attested.py (21). Recuperación de #1226 tras el merge: ver el cuerpo del PR (no se ejecuta aquí). No se toca vendor, exámenes ni oráculos.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/CP3_6.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/route_tool_defect.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/reuse_attested.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/worker_v08/native_run.py",
+      "pilot/worker_v08/register_task_context.py",
+      "pilot/worker_v08/reuse_evidence.py",
+      "pilot/worker_v08/reuse_guard.py",
+      "pilot/worker_v08/test_chg0913_reuse_attested.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0913.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1266"
+  }
+}

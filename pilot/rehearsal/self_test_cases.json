@@ -86,6 +86,24 @@
                 {"side": "ref", "fact": "worker_pin", "equals": "CHROMIUM_PIN_OK"},
                 {"side": "ref", "fact": "examiner_browser_version", "equals": "141.0.7390.37"},
                 {"side": "ref", "fact": "same_browser", "equals": true},
-                {"side": "ref", "fact": "frontend_canary", "equals": "EXAM_READY_TO_PUBLISH"}]}
+                {"side": "ref", "fact": "frontend_canary", "equals": "EXAM_READY_TO_PUBLISH"}]},
+    {"id": "reuse-attested", "kind": "reuse-attested", "base": "6ed40160fc4e1b7643da58617e2d6637e323fb1e", "ref": "c0aadaa0491bffec5de2f1f6f0e93030bd21ee7b", "notes": "CHG-0913: lot 2 reuses a file lot 1 of the same request changed; attested passes on ref, unattested blocks on both; real req1226frontend5 read-only",
+     "expect": [{"side": "base", "fact": "attested_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"},
+                {"side": "base", "fact": "attested_gate", "equals": "REUTILIZACION_INDETERMINADA"},
+                {"side": "base", "fact": "frontend5_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"},
+                {"side": "base", "fact": "frontend5_gate", "equals": "REUTILIZACION_INDETERMINADA"},
+                {"side": "base", "fact": "tree_clean", "equals": true},
+                {"side": "ref", "fact": "attested_register", "equals": "OK"},
+                {"side": "ref", "fact": "attested_gate", "equals": "PASS"},
+                {"side": "ref", "fact": "attested_changes", "equals": ["apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"]},
+                {"side": "ref", "fact": "unattested_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"},
+                {"side": "ref", "fact": "unattested_gate", "equals": "REUTILIZACION_INDETERMINADA"},
+                {"side": "ref", "fact": "other_request_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"},
+                {"side": "ref", "fact": "other_request_gate", "equals": "REUTILIZACION_INDETERMINADA"},
+                {"side": "ref", "fact": "writable_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"},
+                {"side": "ref", "fact": "writable_gate", "equals": "REUTILIZACION_INDETERMINADA"},
+                {"side": "ref", "fact": "frontend5_register", "equals": "OK"},
+                {"side": "ref", "fact": "frontend5_gate", "equals": "PASS"},
+                {"side": "ref", "fact": "tree_clean", "equals": true}]}
   ]
 }

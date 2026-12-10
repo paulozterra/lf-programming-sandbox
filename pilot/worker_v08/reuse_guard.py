@@ -270,10 +270,17 @@ def _postimage(root: Path, path: str, diff: list[str]) -> tuple[str, str]:
 
 
 def check(root: Path, patch: str, reuse_context: list[dict],
-          writable: tuple[str, ...] | list[str] = ()) -> None:
+          writable: tuple[str, ...] | list[str] = (),
+          evidence_report: str | None = None) -> None:
     """``writable``: files the registered task is authorized to change (an
     EXTEND lot). Editing them in place is the task itself, never a duplicate;
-    duplicating them elsewhere is still rejected."""
+    duplicating them elsewhere is still rejected.
+
+    ``evidence_report`` (CHG-0913): the T7 report the context came from. With
+    it, a reused file whose sha differs from the report's is accepted only if
+    an attested integration of the same request explains its current bytes
+    (reuse_evidence.attested_change, the registration's own criterion).
+    Without it, as before: any difference is REUTILIZACION_INDETERMINADA."""
     if not isinstance(patch, str) or not isinstance(reuse_context, list):
         raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
     writable = frozenset(p for p in writable if isinstance(p, str))
@@ -311,8 +318,19 @@ def check(root: Path, patch: str, reuse_context: list[dict],
                 or not isinstance(sha, str)):
             raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
         import hashlib
-        if hashlib.sha256(candidate.read_bytes()).hexdigest() != sha:
-            raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
+        live = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        if live != sha:
+            # A file in the lot's write scope keeps blocking as before.
+            if evidence_report is None or path in writable:
+                raise DuplicateComponent("REUTILIZACION_INDETERMINADA")
+            try:
+                from reuse_evidence import attested_change, ReuseEvidenceMissing
+            except ImportError:  # imported as pilot.worker_v08.reuse_guard
+                from pilot.worker_v08.reuse_evidence import attested_change, ReuseEvidenceMissing
+            try:
+                attested_change(root, evidence_report, path, sha, live)
+            except ReuseEvidenceMissing as exc:
+                raise DuplicateComponent(str(exc)) from None
     grouped = {}
     for path, line in added:
         grouped.setdefault(path, []).append(line)

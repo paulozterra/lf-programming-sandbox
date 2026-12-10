@@ -559,3 +559,36 @@ def test_chromium_side_reads_the_steps_and_compares_with_the_worker(tmp_path, mo
     assert facts["fallback_warned"] is True and facts["same_browser"] is False
     diff = rr.diff_sides("chromium-pin", {"facts": facts}, {"facts": {"same_browser": True}})
     assert diff["same_browser"] == [False, True]
+
+
+def test_reuse_attested_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0913: the side's code decides; the tool runs isolated, no token."""
+    assert "reuse-attested" in rr.KINDS
+    assert "reuse-attested" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    assert rr.runs_side({"kind": "reuse-attested"}, "base") and rr.runs_side({"kind": "reuse-attested"}, "ref")
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_REUSE_DONE",
+                                             "facts": {"status": "REHEARSAL_REUSE_DONE",
+                                                       "attested_register": "OK"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.reuse_side(tmp_path, tmp_path)
+    assert value["facts"]["attested_register"] == "OK"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("reuse_attested.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.REUSE_TIMEOUT
+
+
+def test_reuse_attested_diff_pairs_every_fact():
+    base = {"facts": {"status": "REHEARSAL_REUSE_DONE", "attested_register": "BLOCK",
+                      "unattested_register": "BLOCK"}}
+    ref = {"facts": {"status": "REHEARSAL_REUSE_DONE", "attested_register": "OK",
+                     "unattested_register": "BLOCK"}}
+    diff = rr.diff_sides("reuse-attested", base, ref)
+    assert diff["facts"]["attested_register"] == ["BLOCK", "OK"]
+    assert diff["changed"] == ["attested_register"]
