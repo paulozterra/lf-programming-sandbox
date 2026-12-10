@@ -247,8 +247,13 @@ for row in doc['obligations']:
 proposal = parse_patch_proposal(data['proposal'], parse_worker_task(spec))
 patch = proposal.patch
 inspect_patch(proposal, parse_worker_task(spec))
+import inspect
+# CHG-0913: the replayed control's own criterion (a guard that predates
+# evidence_report replays exactly as it ran).
+extra = ({'evidence_report': reports[0]}
+         if 'evidence_report' in inspect.signature(check).parameters else {})
 try:
-    check(source, patch, ctx, writable=spec.get('write_path_patterns', []))
+    check(source, patch, ctx, writable=spec.get('write_path_patterns', []), **extra)
 except DuplicateComponent as exc:
     print(json.dumps({'reason': str(exc)[:500]}))
 else:
