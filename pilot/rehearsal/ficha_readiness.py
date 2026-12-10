@@ -173,7 +173,8 @@ def inventory(tree: Path) -> dict:
     (--check regenerates in memory and compares with the committed one)."""
     script = tree / "pilot/metrics/ficha_gaps_inventory.py"
     if not script.is_file():
-        return {"inventory": "ABSENT", "inventory_total": "ABSENT", "inventory_by_ficha": "ABSENT"}
+        return {"inventory": "ABSENT", "inventory_total": "ABSENT", "inventory_by_ficha": "ABSENT",
+                "inventory_login_gaps": "ABSENT"}
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GH_", "GITHUB_", "ACTIONS_", "PILOT_"))}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     done = subprocess.run([sys.executable, "-I", str(script), "--check"], cwd=tree, env=env,
@@ -182,10 +183,12 @@ def inventory(tree: Path) -> dict:
         data = json.loads((tree / "evidence/ficha_gaps/inventory.json").read_text("utf-8"))
         total = data["total_gaps"]
         by = [f"{Path(f['fixture']).name}={f['gaps']}" for f in data["fichas"]]
+        login = [f"{r['element']}:{r['missing']}" for f in data["fichas"] if f["fixture"] == LOGIN
+                 for r in f["rows"]]
     except (OSError, ValueError, KeyError, TypeError):
-        total, by = "UNREADABLE", "UNREADABLE"
+        total, by, login = "UNREADABLE", "UNREADABLE", "UNREADABLE"
     return {"inventory": (done.stdout.strip().splitlines() or ["NO_OUTPUT"])[-1],
-            "inventory_total": total, "inventory_by_ficha": by}
+            "inventory_total": total, "inventory_by_ficha": by, "inventory_login_gaps": login}
 
 
 def run(tree: Path) -> dict:

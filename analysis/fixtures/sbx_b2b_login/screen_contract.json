@@ -99,7 +99,13 @@
           "supabase://lf_ops.reglas/301",
           "supabase://lf_ops.reglas/304",
           "supabase://lf_ops.reglas/315"
-        ]
+        ],
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "FOCUS_FIELD",
+          "target": "SBX-B2B-F-EMAIL",
+          "decision_ref": "Decisión del owner del 10/12/2026 (CHG-0921)"
+        }
       },
       {
         "error_code": "SBX-B2B-E-RATE",
@@ -114,7 +120,12 @@
         "rule_refs": [
           "supabase://lf_ops.reglas/310",
           "supabase://lf_ops.reglas/304"
-        ]
+        ],
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "decision_ref": "Decisión del owner del 10/12/2026 (CHG-0921)"
+        }
       },
       {
         "error_code": "SBX-B2B-E-NETWORK",
@@ -129,7 +140,12 @@
         "rule_refs": [
           "supabase://lf_ops.reglas/309",
           "supabase://lf_ops.reglas/304"
-        ]
+        ],
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RESUBMIT_ONCE",
+          "decision_ref": "Decisión del owner del 10/12/2026 (CHG-0921)"
+        }
       },
       {
         "error_code": "SBX-B2B-E-UNEXPECTED",
@@ -144,7 +160,13 @@
         "rule_refs": [
           "supabase://lf_ops.reglas/314",
           "supabase://lf_ops.reglas/315"
-        ]
+        ],
+        "action": {
+          "kind": "LINK",
+          "behavior": "NO_FUNCTIONAL_DESTINATION",
+          "target": "SBX-B2B-EL-SUPPORT",
+          "decision_ref": "Decisión del owner del 10/12/2026 (CHG-0921)"
+        }
       }
     ],
     "visual": {
@@ -748,7 +770,15 @@
           "status": "VIGENTE",
           "role": "PASSWORD_VISIBILITY_ACTION",
           "label_visible": null,
-          "component_token": "auth_credential_input_icons"
+          "component_token": "auth_credential_input_icons",
+          "interaction": {
+            "behavior": "TOGGLE_PASSWORD_MASK",
+            "target": "SBX-B2B-F-PASSWORD",
+            "rule_refs": [
+              "SBX-B2B-R-UX-ACTIONS",
+              "SBX-B2B-R-UX-PASSWORD-VISIBILITY"
+            ]
+          }
         },
         {
           "code": "SBX-B2B-EL-CREDENTIAL-ICONS",
@@ -762,14 +792,30 @@
           "status": "VIGENTE",
           "role": "INLINE_LINK",
           "label_visible": "¿Olvidaste tu contraseña?",
-          "component_token": "link_inline_default"
+          "component_token": "link_inline_default",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "rule_refs": [
+              "SBX-B2B-R-UX-ACTIONS",
+              "SBX-B2B-R-UX-RECOVERY"
+            ]
+          }
         },
         {
           "code": "SBX-B2B-EL-SUBMIT",
           "status": "VIGENTE",
           "role": "PRIMARY_CTA",
           "label_visible": "Acceder",
-          "component_token": "cta_primary_default"
+          "component_token": "cta_primary_default",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "SUBMIT_FORM",
+            "rule_refs": [
+              "SBX-B2B-R-UX-ACTIONS",
+              "SBX-B2B-R-UX-SINGLE-FLIGHT"
+            ]
+          }
         },
         {
           "code": "SBX-B2B-EL-ERROR",
@@ -783,21 +829,42 @@
           "status": "VIGENTE",
           "role": "LEGAL_LINK",
           "label_visible": "Términos y condiciones",
-          "component_token": "link_inline_default"
+          "component_token": "link_inline_default",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "rule_refs": [
+              "SBX-B2B-R-UX-ACTIONS"
+            ]
+          }
         },
         {
           "code": "SBX-B2B-EL-PRIVACY",
           "status": "VIGENTE",
           "role": "LEGAL_LINK",
           "label_visible": "Política de privacidad",
-          "component_token": "link_inline_default"
+          "component_token": "link_inline_default",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "rule_refs": [
+              "SBX-B2B-R-UX-ACTIONS"
+            ]
+          }
         },
         {
           "code": "SBX-B2B-EL-SUPPORT",
           "status": "VIGENTE",
           "role": "SUPPORT_LINK",
           "label_visible": "Contáctanos",
-          "component_token": "link_inline_default"
+          "component_token": "link_inline_default",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "rule_refs": [
+              "SBX-B2B-R-UX-ACTIONS"
+            ]
+          }
         },
         {
           "code": "SBX-B2B-EL-LAYOUT",
@@ -827,7 +894,16 @@
           "order": 2
         }
       ],
-      "messages": []
+      "messages": [],
+      "error_presentation": {
+        "reference_source": "CORRELATION_ID",
+        "unknown_code_error": "SBX-B2B-E-UNEXPECTED",
+        "grouping": "SINGLE_BLOCK",
+        "announce": "ALERT_ONCE",
+        "focus": "KEEP",
+        "persistence": "UNTIL_USER_ACTION",
+        "decision_ref": "Decisión del owner del 10/12/2026 (CHG-0921)"
+      }
     },
     "metadata": {
       "screen_code": "SBX-B2B-LOGIN",

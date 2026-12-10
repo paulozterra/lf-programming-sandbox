@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0921",
+  "title": "Ficha del login con las decisiones del owner del 10/12 y la prosa de sus reglas estructurada (F): acciones de los errores, presentación del error y controles; 7 brechas quedan para decidir",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisiones del owner del 10/12/2026 sobre la ficha sbx_b2b_login, transmitidas por el coordinador; respuesta 3 del coordinador sobre estructurar la prosa"
+  },
+  "reason": "Parte F del diseño 'ficha lista para programar': la corrección puntual de la ficha del login, en su propio PR, con las decisiones que el owner aprobó el 10/12/2026 y el vocabulario de CHG-0915 (claves dentro de contract.context y contract.errors, sin interaction.json; A3 y A9 las aceptan). Decisiones del owner (decision_ref 'Decisión del owner del 10/12/2026'): código desconocido, se muestra SBX-B2B-E-UNEXPECTED; código de referencia, el correlation_id que devuelve el servidor (reference_source CORRELATION_ID); bloque de error: un solo bloque (SINGLE_BLOCK), se anuncia una vez como alerta (ALERT_ONCE), no mueve el foco (KEEP), se queda hasta que el usuario actúe (UNTIL_USER_ACTION); 'Revisar datos', botón que enfoca el correo (FOCUS_FIELD, SBX-B2B-F-EMAIL); 'Reintentar después', botón que vuelve al formulario sin reenviar (RETURN_TO_FORM_NO_RESUBMIT); 'Reintentar', botón que reenvía una vez (RESUBMIT_ONCE); 'Contactar soporte', enlace al 'Contáctanos' del pie, sin destino funcional en el sandbox (LINK, NO_FUNCTIONAL_DESTINATION, objetivo SBX-B2B-EL-SUPPORT), con el código de referencia visible (lo cubre reference_source del bloque). Prosa ya escrita en la ficha, estructurada sin decisiones nuevas y con la regla de donde sale (rule_refs), como pidió el coordinador: recuperación, términos, privacidad y Contáctanos son enlaces sin destino funcional (SBX-B2B-R-UX-ACTIONS, que los nombra 'enlaces sin destino funcional' y los lista en visual_only_actions; recuperación cita además SBX-B2B-R-UX-RECOVERY); 'Acceder' es un botón que envía el formulario (UX-ACTIONS: iniciar sesión; UX-SINGLE-FLIGHT: submit_button_state); el control de visibilidad alterna la máscara de la contraseña (UX-ACTIONS y UX-PASSWORD-VISIBILITY). Queda como brecha lo que la prosa no fija: si el control de visibilidad es botón o enlace (la regla dice 'control de visibilidad'), y los 6 estados visibles (la regla UX-SINGLE-FLIGHT pide un estado procesando pero no cómo se ve ni qué se anuncia; no se inventa). La ficha pasa de 22 a 7 brechas; el inventario (CHG-0920) pasa de 64 a 49 y se regenera en este PR. SOURCE_PIN.json se actualiza con el sha256 nuevo de screen_contract.json. Efectos: solo en los pedidos nuevos del login (T7 fija la ficha en analysis.json al admitir); req-1226 y los pedidos cerrados no cambian. En un pedido nuevo, las acciones de los errores dejan de ir como 'no definido' al constructor y al examinador y pasan a ser obligación examinable con respaldo de la ficha; si se integró el cierre FICHA_BRECHA del owner (CHG-0918), los hallazgos del CTA de error vuelven a contar (HALLAZGO_FICHA_DEFINIDA_REABRE), como estaba previsto, y los de PROCESSING siguen cerrados porque esa brecha sigue abierta. Regla 8: no se quita nada de la ficha; solo se agregan claves opcionales. Las pruebas de A que tomaban la ficha real como caso de referencia del motor de brechas pasan a usar esa ficha sin la extensión (lo que probaban no cambia). La suite de análisis F0 y el flujo A1-A9 pasan. Ensayo: route-rehearsal ficha-readiness, caso ficha-login-decisions (inventario 49, las 7 brechas del login y T7 sigue avisando sin bloquear). Pruebas: pilot/orchestrator/test_chg0921_login_ficha.py. Al rebasar sobre main con B integrado: las pruebas de CHG-0916 leían la ficha real del login y daban por abiertas brechas que este cambio cierra; ahora quitan de la ficha las claves de la extensión (la ficha como la fijó req-1226) antes de cada caso, así siguen probando el bloqueo sobre brechas sin depender del fixture de hoy.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/fixtures/sbx_b2b_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_b2b_login/screen_contract.json",
+      "evidence/ficha_gaps/INVENTARIO.md",
+      "evidence/ficha_gaps/inventory.json",
+      "pilot/orchestrator/test_chg0915_ficha_readiness.py",
+      "pilot/orchestrator/test_chg0921_login_ficha.py",
+      "pilot/rehearsal/ficha_readiness.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/test_chg0916_exam_derivation.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0921.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1274"
+  }
+}
