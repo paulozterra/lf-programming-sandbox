@@ -439,4 +439,4 @@
 | CHG-0913 | ADDITIVE | Un lote posterior reutiliza un archivo que cambió un lote anterior del mismo pedido si la integración lo atestigua; sin evidencia sigue bloqueando (req-1226, req1226frontend5) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1266 |
 | CHG-0914 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1267 |
 | CHG-0915 | ADDITIVE | Ficha lista para programar (A, aviso): vocabulario cerrado de interacción, error y estados; la T7 anota las brechas sin bloquear y viajan como 'no definido' al task-pack y al brief del examinador |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1268 |
-| CHG-0922 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
+| CHG-0922 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1275 |
