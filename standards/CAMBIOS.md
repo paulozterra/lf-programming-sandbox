@@ -437,3 +437,4 @@
 | CHG-0910 | EDITORIAL | CP3.5: integración verificada nativa req1226backend3 (run 48459968600) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1260 |
 | CHG-0912 | ADDITIVE | El examinador usa el mismo Chromium fijado que el Worker, byte a byte, aunque su red no llegue al CDN de Playwright; nunca mide pantallas con otro build (req-1226, #1262) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1264 |
 | CHG-0913 | ADDITIVE | Un lote posterior reutiliza un archivo que cambió un lote anterior del mismo pedido si la integración lo atestigua; sin evidencia sigue bloqueando (req-1226, req1226frontend5) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1266 |
+| CHG-0914 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1267 |
