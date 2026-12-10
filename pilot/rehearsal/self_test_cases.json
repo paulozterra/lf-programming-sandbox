@@ -147,7 +147,7 @@
                 {"side": "ref", "fact": "remark_marks_removed", "equals": []},
                 {"side": "ref", "fact": "remark_other_changes", "equals": false},
                 {"side": "ref", "fact": "status", "equals": "LOTS_PLANNED"}]},
-    {"id": "audit-ficha-brecha", "kind": "audit-ficha-brecha", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "69ad1fadfe595110854ffb60096e708422450025", "notes": "CHG-0917: synthetic findings that need a ficha decision; FICHA_BRECHA informs without reopening, an owner closure holds while the gap exists, a DEFECT still reopens",
+    {"id": "audit-ficha-brecha", "kind": "audit-ficha-brecha", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "592ac70ebff7541f0bb404a19b5e1a4da9d75c91", "notes": "CHG-0917: synthetic findings that need a ficha decision; FICHA_BRECHA informs without reopening, an owner closure holds while the gap exists, a DEFECT still reopens",
      "expect": [{"side": "base", "fact": "closure_gap_open", "equals": "BLOCKED:CIERRES_HALLAZGOS_INVALIDO"},
                 {"side": "base", "fact": "validator_on_gap", "equals": "ABSENT"},
                 {"side": "base", "fact": "defect_reopens", "contains": ["open=req-990017:F-CTA"]},
