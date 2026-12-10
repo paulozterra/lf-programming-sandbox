@@ -26,7 +26,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login]
       request:
         description: "t7-dry: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
         required: false

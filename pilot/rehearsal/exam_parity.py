@@ -2,6 +2,7 @@
 """CHG-0897: does the examiner's rehearsal agree with the Worker's T40 run?
 
     exam_parity.py <tree> <out.json> <exams_dir> [--python lf-python]
+                   [--canary DATA|BACKEND] [--surefire-order ORDER]
 
 <tree> is a checkout of the code to rehearse (base or ref). Its own modules
 are imported, never this checkout's. <exams_dir> holds one folder per exam
@@ -21,6 +22,14 @@ It also asks the tree's E2 rule what happens on a repeated failure: on a
 synthetic history (one retirement whose cause was HIDDEN_ORACLE_FAILED,
 then the same failure again) and on req1226data1's real history.
 
+CHG-0908 (--canary BACKEND): the same two runs on the BACKEND canary lot,
+whose visible "backend-package" runs the backend's automated tests on the
+same database before the hidden oracle. The reference is the lot's file with
+a no-op comment (the Worker needs a patch), the same for both runs.
+--surefire-order commits .mvn/maven.config (-Dsurefire.runOrder=ORDER) in
+<tree> first, so which test class seeds the database first does not depend on
+the runner's filesystem order; both sides of a rehearsal use the same order.
+
 Needs the job's disposable PostgreSQL (DB_*), and lf-python, java, mvn and
 psql on the vendor's fixed PATH (pilot/orchestrator/examiner_env.sh).
 """
@@ -39,6 +48,10 @@ from types import SimpleNamespace
 
 HIDDEN = "REHEARSAL_FAIL:HIDDEN_ORACLE_FAILED"
 CANARY = "DATA"
+SUREFIRE_ORDERS = ("alphabetical", "reversealphabetical", "filesystem")
+NOOP = "\n// Rehearsal (CHG-0908): no-op change of the BACKEND canary lot.\n"
+IDENTITY = {"GIT_AUTHOR_NAME": "rehearsal", "GIT_AUTHOR_EMAIL": "r@example.test",
+            "GIT_COMMITTER_NAME": "rehearsal", "GIT_COMMITTER_EMAIL": "r@example.test"}
 
 
 def git(cwd: Path, *args: str, env: dict | None = None) -> str:
@@ -50,6 +63,33 @@ def load_tree(tree: Path) -> None:
     for extra in (tree / "pilot/worker_v08", tree / "vendor/programming-agent/src", tree):
         sys.path.insert(0, str(extra))
     os.chdir(tree)
+
+
+def lot_reference(tree: Path, reference: Path) -> None:
+    """The canary lot's reference: DATA's fixture overlay; for BACKEND, the
+    lot's file with a no-op comment."""
+    from pilot.orchestrator import exam_canary as ec
+    fixed = ec.FIXTURES / CANARY.lower() / "ref"
+    if fixed.is_dir():
+        import shutil
+        shutil.copytree(fixed, reference, dirs_exist_ok=True)
+    if CANARY == "BACKEND":
+        from pilot.config.project_config import area_component
+        rel = area_component("BACKEND", "maven")["source_roots"][0] + "/" + ec.CANARIES[CANARY]["file"]
+        target = reference / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((tree / rel).read_bytes() + NOOP.encode("utf-8"))
+
+
+def pin_surefire_order(tree: Path, order: str) -> str:
+    """Commit .mvn/maven.config with the run order; returns the new HEAD."""
+    folder = tree / ".mvn"
+    folder.mkdir(exist_ok=True)
+    (folder / "maven.config").write_text(f"-Dsurefire.runOrder={order}\n", "utf-8")
+    env = {**os.environ, **IDENTITY}
+    git(tree, "add", ".mvn/maven.config", env=env)
+    git(tree, "commit", "-qm", f"rehearsal: surefire run order {order}", env=env)
+    return git(tree, "rev-parse", "HEAD")
 
 
 def examiner(tree: Path, exam: Path, python: str) -> tuple[str, bytes | None, float]:
@@ -70,13 +110,10 @@ def examiner(tree: Path, exam: Path, python: str) -> tuple[str, bytes | None, fl
         ec.write_request(data_root, canary)
         reference = Path(tmp) / "ref"
         reference.mkdir()
-        fixed = ec.FIXTURES / CANARY.lower() / "ref"
-        if fixed.is_dir():
-            import shutil
-            shutil.copytree(fixed, reference, dirs_exist_ok=True)
+        lot_reference(tree, reference)
         args = SimpleNamespace(
             task=canary["task"], request=canary["request"], script=exam / "exam.py",
-            trace=exam / "trace.json", family="data", version="parity", name="holdout",
+            trace=exam / "trace.json", family=CANARY.lower(), version="parity", name="holdout",
             timeout=600, max_output=8000, worktree=tree, reference=reference,
             mutants=ec.FIXTURES / CANARY.lower() / "mut", python=python)
         pe.exercise_v2 = capture
@@ -130,7 +167,7 @@ def worker(tree: Path, raw: bytes, reference_files: dict) -> tuple[str, float]:
             paths = list(spec_value["write_path_patterns"])
             spec_value.update(
                 schema_version=1, task_id="LF-WORKER-NATIVE-" + canary["task"].upper(),
-                objective="Rehearsal of the DATA canary lot (CHG-0897), synthetic",
+                objective=f"Rehearsal of the {CANARY} canary lot (CHG-0897/CHG-0908), synthetic",
                 base_head_sha=git(source, "rev-parse", "HEAD"),
                 source_snapshot_sha256=source_snapshot_sha256(source),
                 context_path_patterns=paths,
@@ -197,11 +234,18 @@ def main() -> int:
     p.add_argument("out", type=Path)
     p.add_argument("exams", type=Path)
     p.add_argument("--python", default="/usr/local/bin/lf-python")
+    p.add_argument("--canary", choices=("DATA", "BACKEND"), default="DATA")
+    p.add_argument("--surefire-order", choices=SUREFIRE_ORDERS)
     a = p.parse_args()
+    global CANARY
+    CANARY = a.canary
     tree, out = a.tree.resolve(), a.out.resolve()
     exams = sorted(d for d in a.exams.resolve().iterdir() if (d / "exam.py").is_file())
+    rows, facts = {}, {"canary": CANARY}
+    if a.surefire_order:
+        facts["surefire_order"] = a.surefire_order
+        facts["tree_head"] = pin_surefire_order(tree, a.surefire_order)
     load_tree(tree)
-    rows, facts = {}, {}
     for exam in exams:
         label = exam.name
         verdict, raw, seconds = examiner(tree, exam, a.python)
@@ -215,12 +259,13 @@ def main() -> int:
         facts["examiner_" + label] = row["examiner"].split(":", 1)[0]
         facts["worker_" + label] = row["worker"]
         print(json.dumps({"exam": label, **row}, sort_keys=True), flush=True)
-    loop = loop_decisions(tree)
+    loop = loop_decisions(tree) if CANARY == "DATA" else {}
     facts.update(status="REHEARSAL_PARITY_DONE",
                  disagree=sorted(k for k, r in rows.items() if not r["agree"]),
-                 all_agree=all(r["agree"] for r in rows.values()) and bool(rows),
-                 loop_same_cause=loop["same_cause_second_failure"],
-                 loop_req1226data1=loop["req1226data1_third_failure"])
+                 all_agree=all(r["agree"] for r in rows.values()) and bool(rows))
+    if loop:
+        facts.update(loop_same_cause=loop["same_cause_second_failure"],
+                     loop_req1226data1=loop["req1226data1_third_failure"])
     out.write_text(json.dumps({"status": "REHEARSAL_PARITY_DONE", "exams": rows, "loop": loop,
                                "facts": facts}, sort_keys=True, indent=1) + "\n", "utf-8")
     print(json.dumps(facts, sort_keys=True))

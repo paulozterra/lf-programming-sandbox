@@ -67,6 +67,21 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <!-- CHG-0908: automated tests use their own schema (sbx_tests) in the same
+           database, never the application's schema. The application, the
+           visible commands that start it and the hidden exam see only what the
+           application and the migrations write. Checked by
+           TestDatabaseIsolationTest and pilot/orchestrator/backend_test_isolation.py. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <spring.flyway.schemas>sbx_tests</spring.flyway.schemas>
+            <spring.datasource.hikari.schema>sbx_tests</spring.datasource.hikari.schema>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
       <!-- LF STD-BE-05: catalog v0.6.1: Spotless 3.10.4, Palantir 2.102.0. -->
       <plugin>
         <groupId>com.diffplug.spotless</groupId>
