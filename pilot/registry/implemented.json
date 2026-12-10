@@ -854,8 +854,52 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+          "sha256": "b1605cf98e2ab40334bd0062a153b689f6e18cf46fa9a91190f3eb4bd7fa9b66"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java",
+          "sha256": "5e7bce0be8a0fa4e57860f04f729aa4c36c9d1ad9561b71733c414b45eb66a69"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+          "sha256": "2d6c4d6d25269116a65cc4262b13d9c2a568a9c25c1d4095016e7c1203b05d9f"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "5b28cc55b4c5380340a6515489325423c2640f10",
+      "projected_rule_codes": [
+        "SBX-B2B-R-DATA-ATTEMPTS"
+      ],
+      "reasons": [],
+      "request": "req-1226",
+      "requirement_ids": [
+        "REQ-SBX-B2B-R-AUTH-GENERIC",
+        "REQ-SBX-B2B-R-AUTH-OUTCOMES",
+        "REQ-SBX-B2B-R-DATA-ATTEMPTS-BACKEND",
+        "REQ-SBX-B2B-R-ERROR-TRACE",
+        "REQ-SBX-B2B-R-INT-EMAIL-LOGIN"
+      ],
+      "rule_codes": [
+        "SBX-B2B-R-AUTH-GENERIC",
+        "SBX-B2B-R-AUTH-OUTCOMES",
+        "SBX-B2B-R-DATA-ATTEMPTS",
+        "SBX-B2B-R-ERROR-TRACE",
+        "SBX-B2B-R-INT-EMAIL-LOGIN"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "5caf42dfc096e5a05732afea2da3670230450d31"
+  "source_main_sha": "5b28cc55b4c5380340a6515489325423c2640f10"
 }
