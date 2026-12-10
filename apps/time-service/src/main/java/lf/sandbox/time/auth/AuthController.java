@@ -1,11 +1,18 @@
 package lf.sandbox.time.auth;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lf.sandbox.time.sbxb2blogin.SbxB2bLoginService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuthController {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthController.class);
     private static final Map<String, String> GENERIC_ERROR = Map.of("error", "SBX-E-GENERIC");
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[^@\\s.]+(?:\\.[^@\\s.]+)*@[^@\\s.]+(?:\\.[^@\\s.]+)+$");
@@ -69,36 +77,36 @@ public class AuthController {
             return invalidCredentials(correlationId);
         }
         String email = suppliedEmail.strip();
-        if (password.isEmpty()) {
-            return invalidCredentials(correlationId);
-        }
         try {
+            if (email.length() > 254 || !EMAIL_PATTERN.matcher(email).matches()) {
+                passwordEncoder.matches(password, authUser.passwordBcrypt());
+                return invalidCredentials(correlationId);
+            }
             if (persisted != null) {
                 var result = persisted.authenticateB2b(email, password, correlationId);
                 if ("AUTHENTICATED".equals(result.outcome())) {
                     return ResponseEntity.ok(new B2bLoginResponse("AUTHENTICATED", correlationId, result.token()));
                 }
                 if ("RATE_LIMITED".equals(result.outcome())) {
-                    return ResponseEntity.status(429)
-                            .body(new B2bLoginFailure("RATE_LIMITED", correlationId, "SBX-B2B-E-RATE"));
+                    return rateLimited(correlationId, result.retryAfterSeconds());
                 }
                 return invalidCredentials(correlationId);
             }
-            boolean emailMatches =
-                    email.length() <= 254 && EMAIL_PATTERN.matcher(email).matches() && matchesConfiguredEmail(email);
-            if (!emailMatches) {
+            if (!matchesConfiguredEmail(email)) {
                 // Execute the same password-hash work without creating a session.
                 passwordEncoder.matches(password, authUser.passwordBcrypt());
                 return invalidCredentials(correlationId);
             }
-            return authService
-                    .login(authUser.username(), password)
+            var attempt = authService.loginWithOutcome(authUser.username(), password);
+            if (attempt.retryAfterSeconds() > 0) {
+                return rateLimited(correlationId, attempt.retryAfterSeconds());
+            }
+            return attempt.login()
                     .<ResponseEntity<?>>map(login ->
                             ResponseEntity.ok(new B2bLoginResponse("AUTHENTICATED", correlationId, login.token())))
                     .orElseGet(() -> invalidCredentials(correlationId));
         } catch (RuntimeException exception) {
-            return ResponseEntity.status(503)
-                    .body(new B2bLoginFailure("SERVICE_UNAVAILABLE", correlationId, "SBX-B2B-E-NETWORK"));
+            return failure(503, "SERVICE_UNAVAILABLE", correlationId, "SBX-B2B-E-NETWORK", 0);
         }
     }
 
@@ -112,8 +120,28 @@ public class AuthController {
     }
 
     private static ResponseEntity<?> invalidCredentials(String correlationId) {
-        return ResponseEntity.status(401)
-                .body(new B2bLoginFailure("INVALID_CREDENTIALS", correlationId, "SBX-B2B-E-CREDENTIALS"));
+        return failure(401, "INVALID_CREDENTIALS", correlationId, "SBX-B2B-E-CREDENTIALS", 0);
+    }
+
+    private static ResponseEntity<?> rateLimited(String correlationId, long retryAfterSeconds) {
+        return failure(429, "RATE_LIMITED", correlationId, "SBX-B2B-E-RATE", retryAfterSeconds);
+    }
+
+    private static ResponseEntity<?> failure(
+            int status, String outcome, String correlationId, String errorCode, long retryAfterSeconds) {
+        String date = LocalDate.now(ZoneOffset.UTC).format(DateTimeFormatter.BASIC_ISO_DATE);
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String traceCode = "SBX-" + date + "-" + suffix;
+        LOGGER.warn(
+                "Authentication failure trace_code={} correlation_id={} error_code={}",
+                traceCode,
+                correlationId,
+                errorCode);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+        if (status == 429) {
+            response.header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
+        }
+        return response.body(new B2bLoginFailure(outcome, correlationId, errorCode, traceCode));
     }
 
     @GetMapping("/api/auth/session")
@@ -152,5 +180,5 @@ public class AuthController {
 
     public record B2bLoginResponse(String outcome, String correlation_id, String token) {}
 
-    public record B2bLoginFailure(String outcome, String correlation_id, String error_code) {}
+    public record B2bLoginFailure(String outcome, String correlation_id, String error_code, String trace_code) {}
 }

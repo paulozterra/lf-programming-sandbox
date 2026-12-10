@@ -2,6 +2,7 @@ package lf.sandbox.time.auth;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
@@ -48,28 +49,37 @@ public class AuthService {
     }
 
     public synchronized Optional<LoginResult> login(String username, String password) {
-        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+        if (password == null || password.isBlank()) {
             return Optional.empty();
+        }
+        return loginWithOutcome(username, password).login();
+    }
+
+    public synchronized LoginAttempt loginWithOutcome(String username, String password) {
+        if (username == null || username.isBlank() || password == null || password.isEmpty()) {
+            return new LoginAttempt(Optional.empty(), 0);
         }
 
         Instant now = clock.instant();
+        boolean valid = passwordEncoder.matches(password, user.passwordBcrypt());
         if (!user.username().equals(username)) {
-            return Optional.empty();
+            return new LoginAttempt(Optional.empty(), 0);
         }
         if (lockedUntil != null) {
             if (now.isBefore(lockedUntil)) {
-                return Optional.empty();
+                long seconds = Math.max(1, (Duration.between(now, lockedUntil).toMillis() + 999) / 1000);
+                return new LoginAttempt(Optional.empty(), seconds);
             }
             lockedUntil = null;
             consecutiveFailures = 0;
         }
 
-        if (!passwordEncoder.matches(password, user.passwordBcrypt())) {
+        if (!valid) {
             consecutiveFailures++;
             if (consecutiveFailures >= maxFailedAttempts) {
                 lockedUntil = now.plus(lockMinutes, ChronoUnit.MINUTES);
             }
-            return Optional.empty();
+            return new LoginAttempt(Optional.empty(), 0);
         }
 
         consecutiveFailures = 0;
@@ -78,7 +88,7 @@ public class AuthService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
         Instant expiresAt = now.plus(sessionMinutes, ChronoUnit.MINUTES);
         sessions.put(token, new Session(user.username(), expiresAt));
-        return Optional.of(new LoginResult(token, expiresAt));
+        return new LoginAttempt(Optional.of(new LoginResult(token, expiresAt)), 0);
     }
 
     public synchronized Optional<String> session(String authorization) {
@@ -100,6 +110,8 @@ public class AuthService {
         }
         return Optional.of(stored.username());
     }
+
+    public record LoginAttempt(Optional<LoginResult> login, long retryAfterSeconds) {}
 
     public record LoginResult(String token, Instant expiresAt) {}
 

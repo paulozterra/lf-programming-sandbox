@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
@@ -74,30 +75,30 @@ public class SbxB2bLoginService {
     public B2bOutcome authenticateB2b(String email, String password, String correlationId) {
         String normalized = email.strip().toLowerCase(Locale.ROOT);
         seedDemoAccounts();
-        Instant now = clock.instant();
         jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, normalized);
+        Instant now = clock.instant();
         List<Account> accounts = jdbc.query(
                 "SELECT id, password_hash, status FROM sbx_b2b_accounts WHERE lower(email) = ?",
                 (rs, row) -> new Account(rs.getLong("id"), rs.getString("password_hash"), rs.getString("status")),
                 normalized);
         Account account = accounts.isEmpty() ? null : accounts.get(0);
         Long accountId = account == null ? null : account.id();
-        Long failures = jdbc.queryForObject(
-                "SELECT count(*) FROM sbx_b2b_login_attempts WHERE email_normalized = ? "
-                        + "AND outcome = 'INVALID_CREDENTIALS' AND created_at > ? "
-                        + "AND created_at > COALESCE("
-                        + "(SELECT max(created_at) FROM sbx_b2b_sessions WHERE account_id = ?), "
-                        + "'-infinity'::timestamptz)",
-                Long.class,
-                normalized,
-                Timestamp.from(now.minus(lockMinutes, ChronoUnit.MINUTES)),
-                accountId);
-        if (failures != null && failures >= maxFailures) {
-            recordFailure(accountId, normalized, "RATE_LIMITED", correlationId, now);
-            return new B2bOutcome("RATE_LIMITED", null);
-        }
         boolean valid = encoder.matches(password, account == null ? demo.passwordBcrypt() : account.hash());
-        if (!valid || account == null || !"ACTIVE".equals(account.status())) {
+        List<Instant> failures = jdbc.query(
+                "SELECT created_at FROM sbx_b2b_login_attempts WHERE email_normalized = ? "
+                        + "AND outcome = 'INVALID_CREDENTIALS' AND created_at > COALESCE("
+                        + "(SELECT max(created_at) FROM sbx_b2b_sessions WHERE account_id = ?), "
+                        + "'-infinity'::timestamptz) ORDER BY created_at, id",
+                (rs, row) -> rs.getTimestamp(1).toInstant(),
+                normalized,
+                accountId);
+        Instant lockedUntil = replayLock(failures, maxFailures, lockMinutes);
+        if (lockedUntil != null && now.isBefore(lockedUntil)) {
+            recordFailure(accountId, normalized, "RATE_LIMITED", correlationId, now);
+            long seconds = Math.max(1, (Duration.between(now, lockedUntil).toMillis() + 999) / 1000);
+            return new B2bOutcome("RATE_LIMITED", null, seconds);
+        }
+        if (!valid || password.isEmpty() || account == null || !"ACTIVE".equals(account.status())) {
             recordFailure(accountId, normalized, "INVALID_CREDENTIALS", correlationId, now);
             return new B2bOutcome("INVALID_CREDENTIALS", null);
         }
@@ -191,5 +192,27 @@ public class SbxB2bLoginService {
 
     private record Account(long id, String hash, String status) {}
 
-    public record B2bOutcome(String outcome, String token) {}
+    private static Instant replayLock(List<Instant> failures, int maxFailures, int lockMinutes) {
+        int consecutiveFailures = 0;
+        Instant lockedUntil = null;
+        for (Instant occurredAt : failures) {
+            if (lockedUntil != null) {
+                if (occurredAt.isBefore(lockedUntil)) {
+                    continue;
+                }
+                lockedUntil = null;
+                consecutiveFailures = 0;
+            }
+            if (++consecutiveFailures == maxFailures) {
+                lockedUntil = occurredAt.plus(lockMinutes, ChronoUnit.MINUTES);
+            }
+        }
+        return lockedUntil;
+    }
+
+    public record B2bOutcome(String outcome, String token, long retryAfterSeconds) {
+        public B2bOutcome(String outcome, String token) {
+            this(outcome, token, 0);
+        }
+    }
 }
