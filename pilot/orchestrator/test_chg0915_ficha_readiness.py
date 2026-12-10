@@ -33,7 +33,15 @@ SHA = "a" * 40
 
 
 def _login():
+    """The login ficha without the readiness extension (as before CHG-0921
+    loaded the owner's decisions): the gap engine's own reference case."""
     contract, rules, general = fr.from_fixture(LOGIN)
+    for element in contract["context"]["elements"]:
+        element.pop("interaction", None)
+    for error in contract["errors"]:
+        error.pop("action", None)
+    contract["context"].pop("error_presentation", None)
+    contract["context"].pop("visible_states", None)
     return contract, rules, general
 
 

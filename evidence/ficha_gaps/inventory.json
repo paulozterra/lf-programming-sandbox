@@ -1,7 +1,7 @@
 {
   "schema_version": "LF_FICHA_GAPS_INVENTORY_V1",
   "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
-  "total_gaps": 64,
+  "total_gaps": 49,
   "fichas": [
     {
       "fixture": "analysis/fixtures/sbx_auth_login",
@@ -139,108 +139,14 @@
     {
       "fixture": "analysis/fixtures/sbx_b2b_login",
       "screen": "SBX-B2B-LOGIN",
-      "gaps": 22,
+      "gaps": 7,
       "rows": [
-        {
-          "element": "SBX-B2B-E-CREDENTIALS",
-          "label": "No pudimos iniciar sesión · Revisar datos",
-          "missing": "accion",
-          "what": "qué es la acción sugerida (botón o enlace) y qué hace",
-          "path": "ficha:errors/SBX-B2B-E-CREDENTIALS/action",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE"
-          ]
-        },
-        {
-          "element": "SBX-B2B-E-NETWORK",
-          "label": "Conexión interrumpida · Reintentar",
-          "missing": "accion",
-          "what": "qué es la acción sugerida (botón o enlace) y qué hace",
-          "path": "ficha:errors/SBX-B2B-E-NETWORK/action",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE"
-          ]
-        },
-        {
-          "element": "SBX-B2B-E-RATE",
-          "label": "Demasiadas solicitudes · Reintentar después",
-          "missing": "accion",
-          "what": "qué es la acción sugerida (botón o enlace) y qué hace",
-          "path": "ficha:errors/SBX-B2B-E-RATE/action",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
-        },
-        {
-          "element": "SBX-B2B-E-UNEXPECTED",
-          "label": "No pudimos completar la operación · Contactar soporte",
-          "missing": "accion",
-          "what": "qué es la acción sugerida (botón o enlace) y qué hace",
-          "path": "ficha:errors/SBX-B2B-E-UNEXPECTED/action",
-          "rule_refs": [
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE"
-          ]
-        },
         {
           "element": "SBX-B2B-EL-PASSWORD-VISIBILITY",
           "label": "PASSWORD_VISIBILITY_ACTION",
-          "missing": "interaccion",
+          "missing": "interaccion.tipo",
           "what": "qué es (botón o enlace) y qué hace",
-          "path": "ficha:elements/SBX-B2B-EL-PASSWORD-VISIBILITY/interaction",
-          "rule_refs": []
-        },
-        {
-          "element": "SBX-B2B-EL-PRIVACY",
-          "label": "LEGAL_LINK Política de privacidad",
-          "missing": "interaccion",
-          "what": "qué es (botón o enlace) y qué hace",
-          "path": "ficha:elements/SBX-B2B-EL-PRIVACY/interaction",
-          "rule_refs": []
-        },
-        {
-          "element": "SBX-B2B-EL-RECOVERY-LINK",
-          "label": "INLINE_LINK ¿Olvidaste tu contraseña?",
-          "missing": "interaccion",
-          "what": "qué es (botón o enlace) y qué hace",
-          "path": "ficha:elements/SBX-B2B-EL-RECOVERY-LINK/interaction",
-          "rule_refs": []
-        },
-        {
-          "element": "SBX-B2B-EL-SUBMIT",
-          "label": "PRIMARY_CTA Acceder",
-          "missing": "interaccion",
-          "what": "qué es (botón o enlace) y qué hace",
-          "path": "ficha:elements/SBX-B2B-EL-SUBMIT/interaction",
-          "rule_refs": []
-        },
-        {
-          "element": "SBX-B2B-EL-SUPPORT",
-          "label": "SUPPORT_LINK Contáctanos",
-          "missing": "interaccion",
-          "what": "qué es (botón o enlace) y qué hace",
-          "path": "ficha:elements/SBX-B2B-EL-SUPPORT/interaction",
-          "rule_refs": []
-        },
-        {
-          "element": "SBX-B2B-EL-TERMS",
-          "label": "LEGAL_LINK Términos y condiciones",
-          "missing": "interaccion",
-          "what": "qué es (botón o enlace) y qué hace",
-          "path": "ficha:elements/SBX-B2B-EL-TERMS/interaction",
+          "path": "ficha:elements/SBX-B2B-EL-PASSWORD-VISIBILITY/interaction/kind",
           "rule_refs": []
         },
         {
@@ -290,102 +196,6 @@
           "what": "qué se ve y qué se anuncia en el estado SUCCESS",
           "path": "ficha:visible_states/SUCCESS",
           "rule_refs": []
-        },
-        {
-          "element": "presentacion_error",
-          "label": "",
-          "missing": "agrupacion",
-          "what": "cómo se agrupan los errores (un bloque o varios)",
-          "path": "ficha:error_presentation/grouping",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
-        },
-        {
-          "element": "presentacion_error",
-          "label": "",
-          "missing": "anuncio",
-          "what": "cómo se anuncia el error",
-          "path": "ficha:error_presentation/announce",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
-        },
-        {
-          "element": "presentacion_error",
-          "label": "",
-          "missing": "error_desconocido",
-          "what": "qué error se muestra ante un código desconocido",
-          "path": "ficha:error_presentation/unknown_code_error",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
-        },
-        {
-          "element": "presentacion_error",
-          "label": "",
-          "missing": "foco",
-          "what": "si el error mueve el foco",
-          "path": "ficha:error_presentation/focus",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
-        },
-        {
-          "element": "presentacion_error",
-          "label": "",
-          "missing": "persistencia",
-          "what": "cuánto dura el bloque de error",
-          "path": "ficha:error_presentation/persistence",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
-        },
-        {
-          "element": "presentacion_error",
-          "label": "",
-          "missing": "referencia",
-          "what": "qué identificador se muestra como referencia",
-          "path": "ficha:error_presentation/reference_source",
-          "rule_refs": [
-            "SBX-B2B-R-AUTH-GENERIC",
-            "SBX-B2B-R-AUTH-OUTCOMES",
-            "SBX-B2B-R-AUTH-TIMEOUT",
-            "SBX-B2B-R-ERROR-CODE",
-            "SBX-B2B-R-ERROR-SAFE-MESSAGE",
-            "SBX-B2B-R-ERROR-TRACE",
-            "SBX-B2B-R-RATE-LIMIT"
-          ]
         }
       ]
     },
