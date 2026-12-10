@@ -40,7 +40,7 @@ SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
-         "audit-ficha-brecha")
+         "audit-ficha-brecha", "exam-withdrawal")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -92,6 +92,9 @@ DERIVATION_TIMEOUT = 10 * 60
 # audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
 # through the side's T7 finding policy and report validator (throwaway repo).
 AUDIT_FICHA_TIMEOUT = 10 * 60
+# exam-withdrawal (CHG-0919): owner withdrawal of an exam not derivable from
+# the ficha through E2 and T32 (throwaway repo, synthetic task and hashes).
+WITHDRAWAL_TIMEOUT = 10 * 60
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
 MAX_TESTS = 60
@@ -542,6 +545,17 @@ def audit_ficha_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def withdrawal_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0919: the side's owner-withdrawal path (E2 retire, policy C, T32)."""
+    report = out_dir / "withdrawal.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("exam_withdrawal.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=WITHDRAWAL_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_WITHDRAWAL_NO_REPORT", "facts": {"status": "REHEARSAL_WITHDRAWAL_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def parity_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0897: the examiner's rehearsal and the Worker's T40 control on the
     DATA canary lot, for main's canary exam and the ref's (both sides run
@@ -712,6 +726,8 @@ def cmd_side(args) -> int:
         value = derivation_side(tree, out.parent)
     elif kind == "audit-ficha-brecha":
         value = audit_ficha_side(tree, out.parent)
+    elif kind == "exam-withdrawal":
+        value = withdrawal_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -783,7 +799,8 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "worker_browser_version", "examiner_pin", "same_browser", "frontend_canary")
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
-    if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha"):
+    if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
+                "exam-withdrawal"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

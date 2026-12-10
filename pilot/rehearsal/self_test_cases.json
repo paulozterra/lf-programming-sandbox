@@ -159,6 +159,23 @@
                 {"side": "ref", "fact": "validator_on_gap", "equals": ["AUDIT_FINDING_FICHA_BRECHA:F-CTA"]},
                 {"side": "ref", "fact": "validator_backed", "equals": []},
                 {"side": "ref", "fact": "published_reports", "equals": "UNCHANGED"},
+                {"side": "ref", "fact": "tree_clean", "equals": true}]},
+    {"id": "exam-withdrawal", "kind": "exam-withdrawal", "base": "9d445acc1d52e4261088d3d2745253ac7c704c2f", "ref": "73c6e17beff450796ba081e96b0801257bf5290d", "notes": "CHG-0919: owner withdrawal of an exam not derivable from the ficha; E2 retire without spending the rehearsal budget, policy C checks the owner row, T32 forgives only after the new exam is bound",
+     "expect": [{"side": "base", "fact": "registry", "equals": "ABSENT"},
+                {"side": "base", "fact": "reason_recorded", "equals": false},
+                {"side": "base", "fact": "budget_after_owner", "equals": 1},
+                {"side": "base", "fact": "tree_clean", "equals": true},
+                {"side": "ref", "fact": "registry", "equals": "VALID:0"},
+                {"side": "ref", "fact": "reason_recorded", "equals": true},
+                {"side": "ref", "fact": "budget_after_owner", "equals": 0},
+                {"side": "ref", "fact": "pending_retire", "equals": "OWNER_UNDERIVABLE:CHG-0999"},
+                {"side": "ref", "fact": "pending_retire_other_exam", "equals": "NONE"},
+                {"side": "ref", "fact": "policy_c_owner", "equals": true},
+                {"side": "ref", "fact": "policy_c_wrong_chg", "equals": false},
+                {"side": "ref", "fact": "policy_c_no_trailer", "equals": false},
+                {"side": "ref", "fact": "forgive_before", "equals": "EXAM_WITHDRAWAL_NOT_REANCHORED"},
+                {"side": "ref", "fact": "t32_new_exam", "equals": ["11", "12"]},
+                {"side": "ref", "fact": "t32_old_exam", "equals": []},
                 {"side": "ref", "fact": "tree_clean", "equals": true}]}
   ]
 }

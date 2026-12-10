@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0919",
+  "title": "Retiro de un examen no derivable de la ficha por decisión del owner (D): registro exam_withdrawals, causa E2 OWNER_UNDERIVABLE sin gastar presupuesto, política C la verifica y forgive genera el registro T32",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (10/12/2026), diseño 'ficha lista para programar' aprobado (parte D): req1226frontend5 gastó 2 intentos en un examen que exige lo que la ficha no define"
+  },
+  "reason": "Parte D del diseño 'ficha lista para programar' (aprobado por el coordinador el 10/12): no cobrar intentos perdidos por un examen que no se deriva de la ficha, con un camino gobernado y sin tocar el historial a mano. Hechos: req1226frontend5 gastó 2 de 3 intentos en un examen que, según la revisión independiente del owner, exige lo que la ficha no define. Hoy existen el retiro E2 (solo por examen desactualizado o por fallo del ensayo T40, con presupuesto de 2 retiros por ensayo) y T32 (examiner_defects: perdona corridas exactas cuando el registro se ancla a un examen distinto), pero ninguna causa gobernada 'el owner declara el examen no derivable'. Cambio: (1) pilot/registry/exam_withdrawals.json (LF_EXAM_WITHDRAWAL_V1, vacío, solo agregar): una fila del owner por examen retirado (task, request, holdout_sha256 de la metadata pública, cause EXAMEN_NO_DERIVABLE, decision_chg, approved_by owner, approved_on, evidence {t40_run, ficha_gaps, summary sin URL ni correo}, charged_runs de 1 a 3 en la forma de T32). pilot/orchestrator/exam_withdrawal.py la valida de forma estricta (EXAM_WITHDRAWAL_INVALID) y comprueba que el registro solo crezca (check --base). (2) Retiro: el barrido CP3.6 ve la fila mientras ese examen siga publicado y abre el PR E2 existente (retire_stale_exam) con LF-E2-Reason: OWNER_UNDERIVABLE:<CHG>; el PR y el issue del examen lo explican y piden un examen derivado. stale_exam.REASON acepta esa causa, y una retirada del owner no gasta el presupuesto de retiros por ensayo (rehearsal_retirements la excluye). Política C (auto_integrate.verify_exam_retire) acepta el PR de solo borrado si el examen está desactualizado, si su ensayo falló (como hoy) o si en main hay una fila del owner para ese examen exacto y esa causa (owner_retire_allowed); si no, EXAM_RETIRE_NOT_STALE como hoy. (3) Examen nuevo: sin cambios; el examinador vuelve a la cola por el retiro y escribe un examen derivado (CHG-0916). (4) Devolución: exam_withdrawal.py forgive --task <t> [--write] genera pilot/worker_v08/examiner_defects/<t>.json (T32, sin cambios de esquema) desde la fila, solo cuando el registro del lote y la metadata publicada ya apuntan a un examen distinto del retirado (EXAM_WITHDRAWAL_NOT_REANCHORED antes). Va en un PR con su CHG. Regla 8, lo que hacía cada pieza y se conserva: E2 conserva sus dos causas (desactualizado y fallo de ensayo), su presupuesto y su parada por causa repetida (las retiradas sin trailer o con REHEARSAL_FAIL cuentan igual que antes; ningún commit existente tiene la causa nueva, así que el historial de los pedidos cerrados da lo mismo); política C conserva solo borrado, lote resuelto, desactualizado y ensayo con tope; T32 no cambia; lot_recovery para lotes agotados no cambia. auto_integrate.py está fijado en test_s2_r1: la pin se actualiza con su motivo. req1226frontend5 (no ejecutado; lo decide el owner): después de integrar A, B y D, (a) un CHG del owner con la fila (holdout_sha256 de pilot/runs/req-1226/claude_meta/req1226frontend5.json, las corridas 48583410120 y 48591449135 con su commit de propuesta y su task-pack); (b) el barrido abre el retiro E2 y el examinador escribe un examen derivado de la ficha fijada de req-1226 (antes de F, así que las acciones de los errores siguen siendo brechas y no se examinan); (c) cuando el registro se ancle al examen nuevo, forgive --write y su PR: el lote vuelve a 3 intentos. Ensayo: route-rehearsal, tipo nuevo exam-withdrawal (repositorio desechable, tarea, hashes y archivo sintéticos; ningún examen real). Pruebas: pilot/orchestrator/test_chg0919_exam_withdrawal.py. Documentación: EXAMINADOR_AUTOMATICO.md §6.1 y el aviso del issue en §1.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/auto_integrate.py",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/exam_withdrawal.py",
+      "pilot/orchestrator/stale_exam.py",
+      "pilot/orchestrator/test_chg0919_exam_withdrawal.py",
+      "pilot/registry/exam_withdrawals.json",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0919.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
