@@ -66,6 +66,12 @@
                 {"side": "ref", "fact": "examiner_worker-state", "equals": "EXAM_READY_TO_PUBLISH"},
                 {"side": "ref", "fact": "worker_worker-state", "equals": "PASS"},
                 {"side": "ref", "fact": "loop_same_cause", "equals": "EXAM_REHEARSAL_LOOP_STOPPED"},
-                {"side": "ref", "fact": "loop_req1226data1", "equals": "EXAM_REHEARSAL_LOOP_STOPPED"}]}
+                {"side": "ref", "fact": "loop_req1226data1", "equals": "EXAM_REHEARSAL_LOOP_STOPPED"}]},
+    {"id": "backend-demo-login", "kind": "backend-demo-login", "base": "6c80036d6417a75b20ffb2a7f78175baf3b727ec", "ref": "1733f7ea148c7ec81ab12fc45af108d50dca2850", "notes": "CHG-0908: demo login after backend-package (tests on the same database), examiner and Worker, surefire order pinned",
+     "expect": [{"side": "base", "fact": "examiner_demo-login", "equals": "EXAM_REFERENCE_DOES_NOT_PASS"},
+                {"side": "base", "fact": "worker_demo-login", "equals": "FAIL:HIDDEN_ORACLE_FAILED"},
+                {"side": "ref", "fact": "examiner_demo-login", "equals": "EXAM_READY_TO_PUBLISH"},
+                {"side": "ref", "fact": "worker_demo-login", "equals": "PASS"},
+                {"side": "ref", "fact": "all_agree", "equals": true}]}
   ]
 }
