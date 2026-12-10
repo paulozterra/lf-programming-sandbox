@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0912",
   "title": "El examinador usa el mismo Chromium fijado que el Worker, byte a byte, aunque su red no llegue al CDN de Playwright; nunca mide pantallas con otro build (req-1226, #1262)",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Pedido del owner (10/12/2026): el examinador no puede escribir el examen de req1226frontend5 (#1262, EXAMINER_ENV_NOT_READY:CHROMIUM_PINNED_BUILD) porque su sesión no descarga el Chromium fijado y el fallback usa otro build"
