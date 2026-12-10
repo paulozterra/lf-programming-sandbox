@@ -38,10 +38,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
-         "exam-parity")
+         "exam-parity", "backend-demo-login")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
-EXAMINER_KINDS = ("exam-parity",)
+EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
 API_KINDS = ("registry-diff", "sweep-dry")
 SELECTOR_KINDS = ("t7-dry", "suites-diff")
 SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
@@ -58,6 +58,11 @@ CONTEXT_TIMEOUT = 25 * 60
 # assumes an empty database) and as the ref has it.
 CANARY_EXAM = "pilot/orchestrator/fixtures/exam_canary/data"
 PARITY_TIMEOUT = 24 * 60
+# backend-demo-login (CHG-0908): one synthetic BACKEND exam (the BACKEND
+# canary plus a demo login), the same on both sides, read from this checkout;
+# surefire's run order pinned so the class that seeds first is the same.
+DEMO_LOGIN_EXAM = Path(__file__).with_name("fixtures") / "backend_demo_login"
+DEMO_LOGIN_ORDER = "reversealphabetical"
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
 MAX_TESTS = 60
@@ -464,6 +469,24 @@ def parity_side(tree: Path, case: dict, out_dir: Path) -> dict:
     return value
 
 
+def demo_login_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0908: the examiner's rehearsal and the Worker's T40 control on the
+    BACKEND canary lot with an exam that logs in with the demo account after
+    the visible commands (backend-package runs the tests on the same database)."""
+    exams = out_dir / "exams" / "demo-login"
+    exams.mkdir(parents=True, exist_ok=True)
+    for name in ("exam.py", "trace.json"):
+        (exams / name).write_bytes((DEMO_LOGIN_EXAM / name).read_bytes())
+    report = out_dir / "parity.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("exam_parity.py")), str(tree),
+                   str(report), str(exams.parent), "--canary", "BACKEND",
+                   "--surefire-order", DEMO_LOGIN_ORDER], tree, clean_env(), timeout=PARITY_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_PARITY_NO_REPORT", "facts": {"status": "REHEARSAL_PARITY_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def flyway_side(tree: Path, case: dict) -> dict:
     undo = case["undo"]
     number = int(UNDO.fullmatch(undo).group(1))
@@ -526,6 +549,8 @@ def cmd_side(args) -> int:
         value = context_side(tree, case, out.parent)
     elif kind == "exam-parity":
         value = parity_side(tree, case, out.parent)
+    elif kind == "backend-demo-login":
+        value = demo_login_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -585,7 +610,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         return {"lots": rows,
                 "changed": [x["lot"] for x in rows if x["payload"][0] != x["payload"][1]
                             or x["verdict"][0] != x["verdict"][1] or not x["same_context_without_ekb"]]}
-    if kind == "exam-parity":
+    if kind in EXAMINER_KINDS:
         b, r = base.get("exams") or {}, ref.get("exams") or {}
         rows = {k: {"examiner": [(b.get(k) or {}).get("examiner"), (r.get(k) or {}).get("examiner")],
                     "worker": [(b.get(k) or {}).get("worker"), (r.get(k) or {}).get("worker")],

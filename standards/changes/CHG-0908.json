@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0908",
+  "title": "Las pruebas automáticas del servidor usan su propio esquema (sbx_tests), nunca el de la aplicación ni el que ve el examen oculto (req-1226, #1253)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (09/12/2026): el examinador quedó examiner-blocked en req1226backend3 (#1253, EXAM_REFERENCE_DOES_NOT_PASS:EXIT_NONZERO:68) porque las pruebas de mvn package dejan la cuenta demo con otro hash"
+  },
+  "reason": "Hechos (código, sin leer ningún examen): (1) Las clases @SpringBootTest del servidor (TimeServiceContextTest, TimeServiceUtcIntegrationTest, ReminderControllerVisibleTest, ReminderControllerDeleteSearchVisibleTest) arrancan el contexto real contra spring.datasource.url=${DB_URL}, el mismo esquema public que usan la aplicación, los visibles y el examen oculto. Flyway migra public y, al quedar lista la aplicación (ApplicationReadyEvent), SbxB2bLoginService.seedDemoAccounts inserta demo@sandbox.test con el hash configurado y ON CONFLICT DO NOTHING. Las dos clases Reminder*VisibleTest configuran otro hash (app.auth.default-password-bcrypt de prueba), así que el hash que queda es el de la primera clase que arranca, y eso depende del orden de surefire (por defecto, el del sistema de archivos). (2) DB_URL apunta a la base pilot en el Worker (worker-native.yml, worker_db_env) y en el examinador (examiner_env.sh), y a lf_ci en el job backend del CI. El visible backend-package corre mvn package con pruebas; backend-start-openapi arranca la aplicación sobre la misma base y no vuelve a sembrar; el examen oculto corre después, sobre esa base (CHG-0897). (3) El CI no lo ve: el job backend no inicia sesión después de las pruebas y el job Playwright compila con -DskipTests. DATA (data_flyway_restart usa -DskipTests) y FRONTEND (playwright_gate usa spring-boot:run) no corren las pruebas. (4) La siembra con ON CONFLICT llegó con req1005backend1 (CHG-0748, 01/12); antes no había cuenta persistida. Hasta CHG-0897 el examinador reiniciaba la base antes de cada caso y no podía verlo; el Worker siempre corrió el oráculo sobre la base sucia, así que también afecta al Worker de GPT. Hipótesis (no verificable sin leer exámenes): los exámenes BACKEND anteriores (req-1005, req-1095) no iniciaban sesión con la cuenta demo después de los visibles, o en su corrida sembró primero una clase con el hash real. Arreglo (el principio: las pruebas no modifican la base que usan la aplicación y el examen): el pom da a todo contexto de prueba su propio esquema en la misma base (maven-surefire-plugin, systemPropertyVariables spring.flyway.schemas=sbx_tests y spring.datasource.hikari.schema=sbx_tests). Vale igual en el Worker, el examinador, el CI y en local, sin variables nuevas ni privilegios (el dueño de la base crea el esquema). Se descartó restaurar la cuenta antes del examen: esconde el defecto, es específico de un dato y rompería la paridad de DATA. Guardas: la prueba de producto TestDatabaseIsolationTest falla dentro de backend-package si una prueba vuelve a public; pilot/orchestrator/backend_test_isolation.py (en la suite offline del CI) exige la configuración en el pom y que ningún archivo de las raíces de prueba redirija la base o el esquema (spring.datasource.url, hikari.schema, spring.flyway.schemas/default-schema/url, currentSchema). No se agrega regla STD al catálogo en este cambio: se propone aparte. Regla 8: antes, las pruebas migraban public y dejaban sus filas (cuenta demo, intentos, sesiones) en la base de la aplicación; nadie depende de eso: backend-start-openapi y el examen arrancan la aplicación, que migra y siembra public por sí misma. Las pruebas siguen corriendo igual, con PostgreSQL real y Flyway real, en sbx_tests. Los visibles, el vendor, el T40 y los exámenes publicados no cambian. Ensayo: route-rehearsal, tipo nuevo backend-demo-login (job examiner): el ensayo del examinador y el control T40 del Worker en el lote BACKEND del canario, con un examen sintético (el canario BACKEND más el inicio de sesión de la cuenta demo) y el orden de surefire fijado en reversealphabetical en ambos lados.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/route-rehearsal.yml",
+      "apps/time-service/pom.xml",
+      "apps/time-service/src/test/java/lf/sandbox/time/TestDatabaseIsolationTest.java",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/backend_test_isolation.py",
+      "pilot/orchestrator/test_backend_test_isolation.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_parity.py",
+      "pilot/rehearsal/fixtures/backend_demo_login/exam.py",
+      "pilot/rehearsal/fixtures/backend_demo_login/trace.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0908.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1257"
+  }
+}

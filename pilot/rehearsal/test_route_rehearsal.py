@@ -489,3 +489,28 @@ def test_exam_parity_diff_pairs_each_exam_and_the_loop_rule():
     diff = rr.diff_sides("exam-parity", base, ref)
     assert diff["exams"]["clean-db"]["agree"] == [False, True]
     assert diff["loop"][1]["same_cause_second_failure"] == "EXAM_REHEARSAL_LOOP_STOPPED"
+
+
+# ---------------------------------------------- backend-demo-login (CHG-0908)
+
+def test_backend_demo_login_runs_in_the_examiner_job_with_its_own_synthetic_exam():
+    assert "backend-demo-login" in rr.KINDS and "backend-demo-login" in rr.EXAMINER_KINDS
+    assert rr.runs_side({"kind": "backend-demo-login"}, "base")
+    exam = (rr.DEMO_LOGIN_EXAM / "exam.py").read_text("utf-8")
+    trace = json.loads((rr.DEMO_LOGIN_EXAM / "trace.json").read_text("utf-8"))
+    from pilot.orchestrator.publish_exam import FAIL_CODE
+    assert set(FAIL_CODE.findall(exam)) == set(trace)
+    assert trace["CANARY_DEMO_LOGIN"] == "contract:apps/time-service/AUTH_SPEC.md"
+    assert rr.DEMO_LOGIN_ORDER == "reversealphabetical"
+    canary = (ROOT / "pilot/orchestrator/fixtures/exam_canary/backend/exam.py").read_text("utf-8")
+    # The canary's checks are kept as they are (zone, start, database).
+    assert canary.split("import json", 1)[1].split('print("CANARY_BACKEND_PASS")')[0] in exam
+
+
+def test_backend_demo_login_diff_pairs_the_exam():
+    base = {"exams": {"demo-login": {"examiner": "EXAM_REFERENCE_DOES_NOT_PASS:x",
+                                     "worker": "FAIL:HIDDEN_ORACLE_FAILED", "agree": True}}}
+    ref = {"exams": {"demo-login": {"examiner": "EXAM_READY_TO_PUBLISH", "worker": "PASS",
+                                    "agree": True}}}
+    diff = rr.diff_sides("backend-demo-login", base, ref)
+    assert diff["exams"]["demo-login"]["worker"] == ["FAIL:HIDDEN_ORACLE_FAILED", "PASS"]
