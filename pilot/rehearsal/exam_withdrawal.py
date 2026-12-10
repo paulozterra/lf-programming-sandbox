@@ -17,6 +17,12 @@ read or decrypted (rule 4). Facts:
   forgive_before      T32 record before the registration binds a new exam
   t32_new_exam        runs T32 forgives once the new exam is bound
   t32_old_exam        runs T32 forgives while the old exam is still bound
+  real_frontend5_retire     CHG-0924, read-only over the side's REAL state: the
+                            E2 reasons one CP3.6 sweep of req-1226 would open for
+                            the registered lot req1226frontend5 (no API, no PR,
+                            no write: GitHub calls are stubbed, the retire is
+                            recorded instead of opened)
+  real_frontend5_admission  whether that sweep went on to admission/preparation
 """
 from __future__ import annotations
 
@@ -103,6 +109,47 @@ print(json.dumps(out, sort_keys=True))
 """
 
 
+# CHG-0924: the side's own CP3.6 loop over its real req-1226 plan, read-only.
+# Only GitHub reads/writes are stubbed; plans, registrations, exam metadata,
+# the withdrawal registry and registration_variant (git) are the real ones.
+REAL_PROBE = r"""
+import json, subprocess, sys
+from pathlib import Path
+from unittest.mock import patch
+root = Path(sys.argv[1]).resolve()
+sys.path[:0] = [str(root), str(root / "pilot/orchestrator"), str(root / "pilot/worker_v08")]
+from pilot.orchestrator import chain_lots as cl
+REQUEST, TASK = "req-1226", "req1226frontend5"
+head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True,
+                      capture_output=True, text=True).stdout.strip()
+_, lots, state, bindings = next(r for r in cl.plans() if r[0] == REQUEST)
+lot = next(l for l, b in bindings.items() if b["task_name"] == TASK)
+done = {l: {"task_name": b["task_name"], "lot_id": l} for l, b in bindings.items() if l != lot}
+retires, reached = [], []
+def retire(request, task, head, reason=None):
+    retires.append(reason)
+    return {"status": "RETIRE_RECORDED"}
+def stop(*_a, **_k):
+    reached.append(True)
+    return {"status": "STOPPED"}
+stubs = {"request_state": "OPEN", "completed_lots": done, "_s2_integrated": [], "s2_lot_verdicts": [],
+         "close_orphan_variant_exam_requests": [], "complete_registered_exam_requests": [],
+         "request_all_lot_exams": [], "failed_lots": {}, "open_integration_branches": [],
+         "pending_draft": False, "close_failed_old_registration_drafts": []}
+patches = [patch.object(cl, k, return_value=v) for k, v in stubs.items()]
+patches += [patch.object(cl, "retire_stale_exam", side_effect=retire),
+            patch.object(cl, "admit_registration", side_effect=stop),
+            patch.object(cl, "prepare_successor", side_effect=stop)]
+for p in patches:
+    p.start()
+try:
+    cl.process_one_plan(REQUEST, lots, state, bindings, head, "TRAIN", True, None, None, [])
+finally:
+    for p in patches:
+        p.stop()
+print(json.dumps({"real_frontend5_retire": retires, "real_frontend5_admission": bool(reached)}))
+"""
+
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
                           text=True, timeout=300, stdin=subprocess.DEVNULL).stdout.strip()
@@ -128,6 +175,13 @@ def run(tree: Path) -> dict:
             facts = json.loads(done.stdout.strip().splitlines()[-1])
         except (ValueError, IndexError):
             facts = {"error": (done.stderr or "")[-400:]}
+        real = subprocess.run([sys.executable, "-c", REAL_PROBE, str(repo)],
+                              cwd=repo, env=env, capture_output=True, text=True, timeout=TIMEOUT,
+                              stdin=subprocess.DEVNULL)
+        try:
+            facts.update(json.loads(real.stdout.strip().splitlines()[-1]))
+        except (ValueError, IndexError):
+            facts["real_frontend5_error"] = (real.stderr or "")[-400:]
         shutil.rmtree(repo, ignore_errors=True)
     facts["tree_clean"] = git(tree, "status", "--porcelain") == before
     facts["status"] = "REHEARSAL_WITHDRAWAL_DONE"
