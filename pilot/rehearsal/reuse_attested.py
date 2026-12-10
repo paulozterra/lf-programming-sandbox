@@ -7,7 +7,8 @@
 request req-990013 with two lots, built in a disposable shared clone of the
 tree (never in the tree; removed afterwards):
 
-  T7       the report pins the reused file F (AuthController.java) as it is;
+  T7       the report pins the reused file F as it is: the Java file that
+           req1226frontend5's real template reuses (AuthController.java);
   lot 1    (BACKEND, writes F) changes F and is integrated: merge commit M,
            then the registry entry ATTESTED (req-990013, SOL-001, F, sha(F'));
   lot 2    (FRONTEND, the write scope of req1226frontend5) reuses F.
@@ -38,11 +39,21 @@ import tempfile
 from pathlib import Path
 
 REQUEST = "req-990013"
-REUSED = "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
 REAL_REQUEST, REAL_LOT, REAL_TASK = "req-1226", "SOL-001", "req1226frontend5"
 TEMPLATE = f"pilot/runs/{REAL_REQUEST}/templates/{REAL_TASK}.task.json"
 REGISTRY = "pilot/registry/implemented.json"
 TASK = "req990013frontend2"
+REUSED = ""  # F, set by run() from the real template (reused_file)
+
+
+def reused_file(template: dict) -> str:
+    """F: the one Java component the real req1226frontend5 template reuses."""
+    spec = template["task_spec"]
+    found = sorted(p for p in spec["context_path_patterns"]
+                   if p.endswith(".java") and p not in spec["write_path_patterns"])
+    if len(found) != 1:
+        raise ValueError("REHEARSAL_REUSE_TEMPLATE_CHANGED")
+    return found[0]
 
 
 def git(repo: Path, *args: str) -> str:
@@ -108,7 +119,8 @@ def build(tree: Path, work: Path) -> tuple[Path, dict]:
     git(repo, "checkout", "-q", "--detach", git(tree, "rev-parse", "HEAD"))
     template = json.loads((repo / TEMPLATE).read_text("utf-8"))
     writes = sorted(template["task_spec"]["write_path_patterns"])
-    folder = repo / "pilot/runs" / REQUEST
+    from pilot.config.project_config import storage_path   # the side's own storage layout
+    folder = storage_path("requests_root", REQUEST, root=repo)
     folder.mkdir(parents=True)
     lots = {"lots": [{"id": "SOL-001", "area": "BACKEND", "write_paths": [REUSED]},
                      {"id": "SOL-002", "area": "FRONTEND", "write_paths": writes}]}
@@ -145,7 +157,9 @@ def integrate(repo: Path, t7: str, branch: str, entry: dict | None) -> None:
 
 
 def run(tree: Path) -> dict:
+    global REUSED
     tree = tree.resolve()
+    REUSED = reused_file(json.loads((tree / TEMPLATE).read_text("utf-8")))
     before = git(tree, "status", "--porcelain")
     side = load_side(tree)
     attested = {"request": REQUEST, "lot": "SOL-001", "area": "BACKEND", "status": "ATTESTED",

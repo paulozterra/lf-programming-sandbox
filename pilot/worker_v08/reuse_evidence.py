@@ -71,6 +71,16 @@ def _json(path: Path):
         return None
 
 
+def _requests_root(root: Path, request: str) -> Path:
+    """The request folder under the project's declared storage (T54)."""
+    import sys
+    top = str(Path(__file__).resolve().parents[2])
+    if top not in sys.path:
+        sys.path.insert(0, top)
+    from pilot.config.project_config import storage_path
+    return storage_path("requests_root", request, root=root)
+
+
 def attested_change(root: Path, report: str, path: str, report_sha: str,
                     current_sha: str) -> dict:
     """The attested integration that explains ``current_sha``, or raise.
@@ -89,7 +99,10 @@ def attested_change(root: Path, report: str, path: str, report_sha: str,
     if (not isinstance(registry, dict) or registry.get("schema_version") != REGISTRY_SCHEMA
             or not isinstance(registry.get("entries"), list)):
         raise _missing(NO_REGISTRY, path)
-    lots_file = root / "pilot/runs" / request / "lots.json"
+    try:
+        lots_file = _requests_root(root, request) / "lots.json"
+    except Exception:  # undeclared storage: no evidence, closed
+        raise _missing(NO_LOTS, path) from None
     lots = _json(lots_file) if _regular(lots_file) else None
     if not isinstance(lots, dict) or not isinstance(lots.get("lots"), list):
         raise _missing(NO_LOTS, path)
