@@ -435,4 +435,4 @@
 | CHG-0908 | EDITORIAL | Las pruebas automáticas del servidor usan su propio esquema (sbx_tests), nunca el de la aplicación ni el que ve el examen oculto (req-1226, #1253) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1257 |
 | CHG-0909 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1259 |
 | CHG-0910 | EDITORIAL | CP3.5: integración verificada nativa req1226backend3 (run 48459968600) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1260 |
-| CHG-0911 | ADDITIVE | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
+| CHG-0911 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
