@@ -51,8 +51,12 @@ def _exam(root: Path, sha=OLD, rows=(ROW,)):
 
 # ------------------------------------------------------------------ registry
 
-def test_the_repository_registry_is_valid_and_starts_empty():
-    assert ew.load(ROOT) == []
+def test_the_repository_registry_is_valid_and_owner_only():
+    # It started empty (CHG-0919); owner rows are added later, each by its own CHG
+    # (CHG-0923: req1226frontend5). load() is strict, so any invalid row fails here.
+    rows = ew.load(ROOT)
+    assert isinstance(rows, list)
+    assert all(r["approved_by"] == "owner" and r["cause"] == ew.CAUSE for r in rows)
 
 
 def test_a_valid_row_parses():

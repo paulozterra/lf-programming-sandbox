@@ -1,0 +1,34 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0923",
+  "title": "Retiro del examen no derivable de req1226frontend5 por decisión del owner: fila en exam_withdrawals (devolución de las 2 corridas cobradas tras el examen nuevo)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (10/12/2026): examen de req1226frontend5 no derivable de la ficha fijada de req-1226; retirar, examen nuevo derivado y devolver intentos"
+  },
+  "reason": "Decisión del owner (10/12/2026): el examen publicado de req1226frontend5 (req-1226) exige comportamientos que la ficha fijada del pedido no define, y se declara no derivable de la ficha (EXAMEN_NO_DERIVABLE). La revisión la hizo el owner por fuera del repo; aquí no se lee, descifra ni cita el examen, la referencia ni los mutantes. Este cambio solo agrega la fila del registro de retiros (camino de CHG-0919, EXAMINADOR_AUTOMATICO.md §6.1): holdout_sha256 de la metadata pública (0e497d5f…); t40_run 48578044229 (exam-rehearsal del PR de registro del lote, en verde); ficha_gaps = las 10 rutas del inventario de brechas (evidence/ficha_gaps/inventory.json, CHG-0920) cuyas rule_refs incluyen SBX-B2B-R-ERROR-SAFE-MESSAGE, la regla de la obligación REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND; la ficha de main es la fijada al admitir req-1226 (último cambio 08/12, admisión 09/12). charged_runs: 48583410120 y 48591449135; proposal_commit_sha = el sha del título de cada corrida (lf-native-auto-…-<sha>) y task_pack_sha256 = el del archivo de propuesta de ese commit (pilot/native_proposals/req1226frontend5.json), que es el valor que native_run copia a la prueba de intento; coincide con el task-pack registrado en main (e8e8c3af…). Después del merge: el barrido CP3.6 abre el retiro E2 con LF-E2-Reason OWNER_UNDERIVABLE:CHG-0923, el examinador escribe un examen derivado y, cuando el registro quede anclado al examen nuevo, forgive --write en un PR aparte devuelve los 2 intentos. No toca exámenes, holdouts, implemented.json ni el issue #1226. La prueba de CHG-0919 que exigía el registro vacío pasa a exigir que sea válido y solo de filas del owner.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_chg0919_exam_withdrawal.py",
+      "pilot/registry/exam_withdrawals.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}
