@@ -668,8 +668,30 @@ def environment_doctor(root: Path, request: str, task: str, python: str) -> None
         missing.append("python-runtime")
     if not _database_ready():
         missing.append("database")
+    if uses_browser(commands, lot_area(folder, bound_task)) and not _pinned_chromium():
+        missing.append("chromium-pinned-build")
     if missing:
         raise ExamBlocked("EXAM_ENV_NOT_READY:" + ",".join(missing))
+
+
+# CHG-0912: a lot that runs the browser gate (FRONTEND) is measured only with
+# the Chromium build the Worker downloads (chromium_pin.json: archive and
+# extracted files by sha256), never with another build linked at its path.
+BROWSER_GATE = "pilot/worker_v08/playwright_gate.py"
+
+
+def uses_browser(commands: list, area: str | None) -> bool:
+    return area == "FRONTEND" or any(BROWSER_GATE in [str(a) for a in (cmd.get("argv") or [])]
+                                     for cmd in commands if isinstance(cmd, dict))
+
+
+def _pinned_chromium() -> bool:
+    from pilot.orchestrator import chromium_pin
+    from pilot.worker_v08.playwright_gate import BROWSERS_DIR
+    try:
+        return chromium_pin.verify(chromium_pin.load(), Path(BROWSERS_DIR))["status"] == "CHROMIUM_PIN_OK"
+    except (chromium_pin.PinError, OSError):
+        return False
 
 
 def _database_ready() -> bool:

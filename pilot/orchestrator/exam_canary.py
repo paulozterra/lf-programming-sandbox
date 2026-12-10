@@ -250,6 +250,8 @@ SCOPE = (
     "pilot/orchestrator/infra_validate.py", "pilot/orchestrator/dependency_allowlist_v1.json",
     # CHG-0871: DATA's real Flyway restart visible.
     "pilot/orchestrator/data_flyway_restart.py",
+    # CHG-0912: the pinned Chromium (manifest and its fetch/verify tool).
+    "pilot/orchestrator/chromium_pin.py", "pilot/orchestrator/chromium_pin.json",
     "pilot/config/projects/*",
     "pilot/worker_v08/*", "vendor/*",
     ".github/workflows/worker-native.yml", ".github/workflows/ci.yml",

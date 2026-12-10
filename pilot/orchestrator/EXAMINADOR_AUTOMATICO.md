@@ -36,6 +36,10 @@ bash pilot/orchestrator/examiner_env.sh    # idempotente; termina en EXAMINER_EN
   - Chromium de Playwright.
   Termina con el mismo smoke test del Worker.
 - **Si falla.** Sale con `EXAMINER_ENV_NOT_READY:<lo que falta>` y no instala versiones por su cuenta. Si falta Java 21, Node 22 o PostgreSQL, hay que arreglar el entorno.
+- **Chromium fijado (CHG-0912).** Solo mide pantallas el build que instala la versión fijada de Playwright, el mismo que descarga el Worker. `pilot/orchestrator/chromium_pin.json` guarda su revisión, el sha256 del archivo y el de cada archivo extraído.
+  - El script lo toma, en orden, de lo ya instalado (si es ese build), del CDN de Playwright (como el Worker) y, si la red de la sesión lo bloquea, de la copia del mismo archivo guardada como asset de release de este repositorio (`lf-chromium-headless-shell-<revisión>`), verificada byte a byte.
+  - Si nada de eso funciona, sale con `EXAMINER_ENV_PARTIAL:chromium-pinned-build:<código>` (código de salida 3). El Chromium de la imagen queda enlazado solo para lotes **sin navegador** (DATA, BACKEND): se pueden examinar. Un lote FRONTEND, o cualquiera que corra `playwright_gate.py`, lo bloquea `publish_exam.py` con `EXAM_ENV_NOT_READY:chromium-pinned-build`: tarea pendiente por entorno (no cuenta como vuelta), con el código en el issue.
+  - Si falta la copia de una revisión nueva (`CHROMIUM_PIN_MIRROR_MISSING`), la publica el workflow `chromium-pin-mirror.yml`; no se baja ni se enlaza otro navegador a mano.
 - **`sitecustomize`/`usercustomize` ajenos.** Se **neutralizan** dentro del runtime y el smoke test lo verifica.
 - **Con el script en verde.** Ejecutar `publish_exam.py` siempre con `--python /usr/local/bin/lf-python`.
 - **Comprobación opcional.** Si hay dudas sobre el entorno, `python3 pilot/orchestrator/exam_canary.py --area <backend|frontend>` ensaya un examen real del área de punta a punta, sin publicar nada. Debe terminar en `EXAM_READY_TO_PUBLISH`.

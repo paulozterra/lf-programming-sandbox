@@ -1,0 +1,20 @@
+{
+  "schema_version": "LF_CHROMIUM_PIN_V1",
+  "playwright": "1.56.0",
+  "browser": "chromium-headless-shell",
+  "revision": "1194",
+  "browser_version": "141.0.7390.37",
+  "platform": "linux-x64",
+  "official_url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-headless-shell-linux.zip",
+  "archive_sha256": "d745c7210cc88b73c7991a22c9624819960d84bc3de77ac7336d2de841a8c91f",
+  "archive_size": 109380198,
+  "tree_sha256": "d5c945ed20f2248e25cb0a5f7d7fee5babbbec87bfba80d629009bf2045d025c",
+  "executable": "chrome-linux/headless_shell",
+  "mirror": {
+    "repository": "paulozterra/lf-programming-sandbox",
+    "tag": "lf-chromium-headless-shell-1194",
+    "asset": "chromium-headless-shell-linux-1194.zip",
+    "notice": "pilot/orchestrator/chromium_pin_NOTICE.md"
+  },
+  "license": "Chromium: BSD-3-Clause (The Chromium Authors) plus the open-source licenses of its third_party components; unmodified archive, see mirror.notice"
+}
