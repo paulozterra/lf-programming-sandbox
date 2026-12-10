@@ -433,4 +433,4 @@
 | CHG-0901 | EDITORIAL | Canario DATA autocontenido: el mutante del rollback es una copia fija del U1 anterior, no el U1 vivo (req-1226, #1246) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1249 |
 | CHG-0903 | EDITORIAL | CP3.5: integración verificada nativa req1226frontend4 (run 48430758403) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1251 |
 | CHG-0908 | EDITORIAL | Las pruebas automáticas del servidor usan su propio esquema (sbx_tests), nunca el de la aplicación ni el que ve el examen oculto (req-1226, #1253) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1257 |
-| CHG-0909 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
+| CHG-0909 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1259 |
