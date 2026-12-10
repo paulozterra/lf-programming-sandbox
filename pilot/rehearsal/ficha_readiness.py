@@ -9,8 +9,8 @@ afterwards). No exam, oracle, secret or network.
 
 A (warning, CHG-0915)
   ficha    the login ficha with the full readiness extension declared and
-           backed, except one button: Acceder (SBX-B2B-EL-SUBMIT) has no
-           behavior. Pinned again (SOURCE_PIN) and committed in the clone.
+           backed, except one button: the primary one (Acceder) has no
+           behavior (fixtures/ficha_readiness/declared.json). Pinned again (SOURCE_PIN) and committed in the clone.
   T7       a synthetic request req-990014 (the text of req-1226) goes through
            the side's T7: it must not block; the side writes (or not)
            ficha_gaps.json and the notice report; the notice body lists the
@@ -31,11 +31,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-LOGIN = "analysis/fixtures/sbx_b2b_login"
-SOURCE_REQUEST = "req-1226"   # its request text, read through the side's storage layout
+SPEC = json.loads((Path(__file__).with_name("fixtures") / "ficha_readiness" / "declared.json")
+                  .read_text("utf-8"))   # synthetic codes live in the fixture, not here (T2)
+LOGIN = SPEC["fixture"]
+SOURCE_REQUEST = SPEC["source_request"]   # its request text, read through the side's storage layout
 VOCAB = "analysis/host/ficha_readiness_vocab_v1.json"
 REQUEST, FAILING = "req-990014", "req-990015"
-GAP = "FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"
+GAP = SPEC["expected_gap"]
 T7_TIMEOUT = 540
 
 
@@ -59,31 +61,18 @@ def clean_env(extra: dict | None = None) -> dict:
 
 
 def declared_login(contract: dict) -> dict:
-    """The full readiness extension, every value backed; Acceder without behavior."""
+    """The full readiness extension, every value backed; the primary button
+    without behavior (fixtures/ficha_readiness/declared.json)."""
     ctx = contract["context"]
-    rules = {"rule_refs": ["SBX-B2B-R-UX-ACTIONS"]}
-    decision = {"decision_ref": "ensayo CHG-0915 (sintético)"}
+    rules = {"rule_refs": list(SPEC["interaction_rule_refs"])}
+    decision = {"decision_ref": SPEC["decision_ref"]}
     for element in ctx["elements"]:
-        role = element.get("role")
-        if role in ("INLINE_LINK", "LEGAL_LINK", "SUPPORT_LINK"):
-            element["interaction"] = {"kind": "LINK", "behavior": "NO_FUNCTIONAL_DESTINATION", **rules}
-        elif role == "PRIMARY_CTA":
-            element["interaction"] = {"kind": "BUTTON", **rules}   # behavior missing on purpose
-        elif role == "PASSWORD_VISIBILITY_ACTION":
-            element["interaction"] = {"kind": "BUTTON", "behavior": "TOGGLE_PASSWORD_MASK",
-                                      "target": "SBX-B2B-F-PASSWORD", **rules}
-    actions = {"SBX-B2B-E-CREDENTIALS": {"kind": "BUTTON", "behavior": "FOCUS_FIELD",
-                                         "target": "SBX-B2B-F-EMAIL"},
-               "SBX-B2B-E-RATE": {"kind": "BUTTON", "behavior": "RETURN_TO_FORM_NO_RESUBMIT"},
-               "SBX-B2B-E-NETWORK": {"kind": "BUTTON", "behavior": "RESUBMIT_ONCE"},
-               "SBX-B2B-E-UNEXPECTED": {"kind": "LINK", "behavior": "NO_FUNCTIONAL_DESTINATION",
-                                        "target": "SBX-B2B-EL-SUPPORT"}}
+        interaction = SPEC["interaction_by_role"].get(element.get("role"))
+        if interaction is not None:
+            element["interaction"] = {**interaction, **rules}
     for error in contract["errors"]:
-        error["action"] = {**actions[error["error_code"]], **decision}
-    ctx["error_presentation"] = {"reference_source": "CORRELATION_ID",
-                                 "unknown_code_error": "SBX-B2B-E-UNEXPECTED",
-                                 "grouping": "SINGLE_BLOCK", "announce": "ALERT_ONCE",
-                                 "focus": "KEEP", "persistence": "UNTIL_USER_ACTION", **decision}
+        error["action"] = {**SPEC["actions_by_error"][error["error_code"]], **decision}
+    ctx["error_presentation"] = {**SPEC["error_presentation"], **decision}
     ctx["visible_states"] = [{"kind": k, "applies": False, **decision} for k in
                              ("EMPTY", "FIELD_ERROR", "GENERAL_ERROR", "LOCKED", "PROCESSING", "SUCCESS")]
     return contract

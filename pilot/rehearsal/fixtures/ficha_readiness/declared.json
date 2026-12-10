@@ -1,0 +1,60 @@
+{
+  "note": "CHG-0915: datos sintéticos del ensayo ficha-readiness (rule 4: ningún examen). La ficha del login con la extensión declarada salvo el comportamiento del botón principal.",
+  "fixture": "analysis/fixtures/sbx_b2b_login",
+  "source_request": "req-1226",
+  "interaction_by_role": {
+    "INLINE_LINK": {
+      "kind": "LINK",
+      "behavior": "NO_FUNCTIONAL_DESTINATION"
+    },
+    "LEGAL_LINK": {
+      "kind": "LINK",
+      "behavior": "NO_FUNCTIONAL_DESTINATION"
+    },
+    "SUPPORT_LINK": {
+      "kind": "LINK",
+      "behavior": "NO_FUNCTIONAL_DESTINATION"
+    },
+    "PRIMARY_CTA": {
+      "kind": "BUTTON"
+    },
+    "PASSWORD_VISIBILITY_ACTION": {
+      "kind": "BUTTON",
+      "behavior": "TOGGLE_PASSWORD_MASK",
+      "target": "SBX-B2B-F-PASSWORD"
+    }
+  },
+  "interaction_rule_refs": [
+    "SBX-B2B-R-UX-ACTIONS"
+  ],
+  "actions_by_error": {
+    "SBX-B2B-E-CREDENTIALS": {
+      "kind": "BUTTON",
+      "behavior": "FOCUS_FIELD",
+      "target": "SBX-B2B-F-EMAIL"
+    },
+    "SBX-B2B-E-RATE": {
+      "kind": "BUTTON",
+      "behavior": "RETURN_TO_FORM_NO_RESUBMIT"
+    },
+    "SBX-B2B-E-NETWORK": {
+      "kind": "BUTTON",
+      "behavior": "RESUBMIT_ONCE"
+    },
+    "SBX-B2B-E-UNEXPECTED": {
+      "kind": "LINK",
+      "behavior": "NO_FUNCTIONAL_DESTINATION",
+      "target": "SBX-B2B-EL-SUPPORT"
+    }
+  },
+  "error_presentation": {
+    "reference_source": "CORRELATION_ID",
+    "unknown_code_error": "SBX-B2B-E-UNEXPECTED",
+    "grouping": "SINGLE_BLOCK",
+    "announce": "ALERT_ONCE",
+    "focus": "KEEP",
+    "persistence": "UNTIL_USER_ACTION"
+  },
+  "decision_ref": "ensayo CHG-0915 (sintético)",
+  "expected_gap": "FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"
+}
