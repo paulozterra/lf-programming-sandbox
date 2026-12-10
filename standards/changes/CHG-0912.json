@@ -1,0 +1,50 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0912",
+  "title": "El examinador usa el mismo Chromium fijado que el Worker, byte a byte, aunque su red no llegue al CDN de Playwright; nunca mide pantallas con otro build (req-1226, #1262)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (10/12/2026): el examinador no puede escribir el examen de req1226frontend5 (#1262, EXAMINER_ENV_NOT_READY:CHROMIUM_PINNED_BUILD) porque su sesión no descarga el Chromium fijado y el fallback usa otro build"
+  },
+  "reason": "Hechos (sin leer ningún examen): (1) La ruta fija playwright==1.56.0 (pilot/worker_v08/python_runtime_requirements.txt); su browsers.json instala chromium-headless-shell revisión 1194 (Chromium 141.0.7390.37), desde cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-headless-shell-linux.zip, con playwright.download.prss.microsoft.com como espejo (109 380 198 bytes, sha256 d745c721…). (2) El Worker (worker-native.yml), el CI (T5) y los ensayos lo descargan de ese CDN desde los runners de GitHub. (3) La sesión en la nube del examinador no llega a esos dos hosts. examiner_env.sh caía entonces en CHROMIUM_FALLBACK: enlazaba el headless shell de la imagen (revisión 1243, Playwright 1.63, Chromium 153) en la ruta del build fijado y solo dejaba un aviso en stderr; el smoke test daba EXAMINER_ENV_READY. Con ese build, frontend-visible-suite de req1226frontend5 falla en dos casos de caracterización de layout (justify-content se serializa flow-end/flow-start en vez de flex-end/flex-start) y la tarea quedó pendiente por entorno (#1262, 03:21Z, 04:12Z y 05:13Z). (4) El fallback existe desde CHG-0755 (01/12). Ni el canario del examinador del CI ni exam-parity podían verlo: corren en runners que sí llegan al CDN, nunca pasan por el fallback, y nada comparaba browser.version ni los bytes con los del Worker. Hipótesis (no verificable sin los registros de las sesiones del examinador): los exámenes FRONTEND anteriores (req-1095, req1226frontend4) se escribieron con el fallback; si alguno quedó medido con otro navegador, el T40 del registro lo corrió en el Worker con el build fijado y se integró (frontend4: #1244), así que no hubo aceptación falsa; el riesgo era un bucle o un bloqueo como este. Arreglo (principio: el examinador, el Worker y los ensayos usan exactamente los mismos bytes del Chromium fijado, y ninguno depende de llegar a los sitios de Playwright): chromium_pin.json guarda la versión de Playwright, la revisión, la versión de Chromium, la URL oficial, el sha256 y el tamaño del archivo y un hash de cada archivo extraído (bit de ejecución, sha256, ruta). chromium_pin.py lo verifica (check, verify, fetch, archive, refresh, probe). examiner_env.sh: (a) usa lo instalado solo si es ese build; (b) si no, borra lo que haya en la ruta fijada y prueba el CDN, como el Worker; (c) si falla, baja la copia del asset de release lf-chromium-headless-shell-1194 de este repositorio (release-assets.githubusercontent.com, en la allowlist por defecto de las sesiones en la nube) y verifica tamaño, sha256 y archivos; (d) si también falla, conserva el fallback solo para lotes sin navegador y termina con EXAMINER_ENV_PARTIAL:chromium-pinned-build:<código> (salida 3), nunca READY. publish_exam.py (doctor) bloquea todo lote FRONTEND o que corra playwright_gate.py si el build instalado no es el fijado (EXAM_ENV_NOT_READY:chromium-pinned-build). El CI (T5) verifica que lo que dio el CDN es el build del manifiesto. Versión nueva de Playwright: la prueba offline falla con CHROMIUM_PIN_STALE y nombra el comando (chromium_pin.py refresh); al integrarse el manifiesto, chromium-pin-mirror.yml baja el archivo del CDN, lo verifica, publica la copia si falta (nunca reemplaza una) y la vuelve a leer por la URL pública; mientras falte, el examinador recibe CHROMIUM_PIN_MIRROR_MISSING. Regla 8: el Worker no cambia (sigue descargando del CDN); el CI y los ensayos tampoco cambian de fuente; el fallback se conserva para lo que no mide pantallas (DATA, BACKEND) y deja de ser silencioso; no se quita ninguna capacidad. Regla 5: la copia es un archivo estático guardado en el almacenamiento de releases de este mismo repositorio en GitHub, como el código; no se despliega ni se ejecuta nada en la nube y no hay endpoints de AWS. Licencia: Chromium es BSD-3-Clause (The Chromium Authors) más las licencias abiertas de sus componentes de third_party; se redistribuye el archivo sin modificar, con el texto de la licencia y el enlace al código fuente exacto (chromium_pin_NOTICE.md, también como asset NOTICE.md). Ensayo: route-rehearsal, tipo nuevo chromium-pin (hosts bloqueados, Chromium de imagen en /opt/pw-browsers, control con el comando del Worker, canario FRONTEND). No se toca el vendor.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/chromium-pin-mirror.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/chromium_pin.json",
+      "pilot/orchestrator/chromium_pin.py",
+      "pilot/orchestrator/chromium_pin_NOTICE.md",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/examiner_env.sh",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_chromium_pin.py",
+      "pilot/orchestrator/test_t31_publish_exam.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0912.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

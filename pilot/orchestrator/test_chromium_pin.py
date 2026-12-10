@@ -1,4 +1,4 @@
-"""CHG-0910: the pinned Chromium (chromium_pin.json) and its copy for the examiner."""
+"""CHG-0912: the pinned Chromium (chromium_pin.json) and its copy for the examiner."""
 from __future__ import annotations
 
 import hashlib

@@ -1,5 +1,5 @@
 name: chromium-pin-mirror
-# CHG-0910: keeps the copy of the pinned Chromium headless shell that the
+# CHG-0912: keeps the copy of the pinned Chromium headless shell that the
 # examiner's cloud session downloads (it cannot reach Playwright's CDN). The
 # archive comes from Playwright's CDN, as the Worker downloads it, and is
 # published only if its size, sha256 and extracted files match

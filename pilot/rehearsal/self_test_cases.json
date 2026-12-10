@@ -72,6 +72,20 @@
                 {"side": "base", "fact": "worker_demo-login", "equals": "FAIL:HIDDEN_ORACLE_FAILED"},
                 {"side": "ref", "fact": "examiner_demo-login", "equals": "EXAM_READY_TO_PUBLISH"},
                 {"side": "ref", "fact": "worker_demo-login", "equals": "PASS"},
-                {"side": "ref", "fact": "all_agree", "equals": true}]}
+                {"side": "ref", "fact": "all_agree", "equals": true}]},
+    {"id": "chromium-pin", "kind": "chromium-pin", "base": "5db07b5af96ac30f2cc9ccf39191f8e3473c9865", "ref": "3a914a299d30564626391d0ee551ddca158134b8", "notes": "CHG-0912: examiner Chromium with Playwright's hosts blocked, against the Worker's install; FRONTEND canary",
+     "expect": [{"side": "base", "fact": "cdn_blocked", "equals": true},
+                {"side": "base", "fact": "fallback_warned", "equals": true},
+                {"side": "base", "fact": "examiner_pin", "equals": "CHROMIUM_PIN_NOT_PINNED"},
+                {"side": "base", "fact": "worker_pin", "equals": "CHROMIUM_PIN_OK"},
+                {"side": "base", "fact": "same_browser", "equals": false},
+                {"side": "ref", "fact": "cdn_blocked", "equals": true},
+                {"side": "ref", "fact": "examiner_env_code", "equals": "EXAMINER_ENV_READY"},
+                {"side": "ref", "fact": "chromium_source", "equals": "mirror"},
+                {"side": "ref", "fact": "examiner_pin", "equals": "CHROMIUM_PIN_OK"},
+                {"side": "ref", "fact": "worker_pin", "equals": "CHROMIUM_PIN_OK"},
+                {"side": "ref", "fact": "examiner_browser_version", "equals": "141.0.7390.37"},
+                {"side": "ref", "fact": "same_browser", "equals": true},
+                {"side": "ref", "fact": "frontend_canary", "equals": "EXAM_READY_TO_PUBLISH"}]}
   ]
 }

@@ -572,7 +572,7 @@ def _doctor_case(tmp_path, monkeypatch, argv0, *, area_tools=(), present=(), db=
         (bin_dir / name).chmod(0o755)
     monkeypatch.setattr(pe, "VENDOR_PATH", str(bin_dir))
     monkeypatch.setattr(pe, "_database_ready", lambda: db)
-    monkeypatch.setattr(pe, "_pinned_chromium", lambda: chromium)   # CHG-0910
+    monkeypatch.setattr(pe, "_pinned_chromium", lambda: chromium)   # CHG-0912
     monkeypatch.setattr(pe, "lot_area", lambda folder, task: "FRONTEND" if area_tools else None)
     return work, ref
 
@@ -628,7 +628,7 @@ def test_doctor_passes_when_the_worker_environment_is_complete(tmp_path, monkeyp
 
 
 def test_doctor_refuses_a_browser_lot_without_the_pinned_chromium(tmp_path, monkeypatch):
-    """CHG-0910: a FRONTEND lot (or any lot running playwright_gate.py) is never
+    """CHG-0912: a FRONTEND lot (or any lot running playwright_gate.py) is never
     measured with a Chromium that is not chromium_pin.json's build; other lots
     keep working with whatever Chromium the session has."""
     _doctor_case(tmp_path, monkeypatch, "lf-python", area_tools=True, chromium=False,

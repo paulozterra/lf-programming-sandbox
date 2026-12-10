@@ -516,7 +516,7 @@ def test_backend_demo_login_diff_pairs_the_exam():
     assert diff["exams"]["demo-login"]["worker"] == ["FAIL:HIDDEN_ORACLE_FAILED", "PASS"]
 
 
-# --------------------------------------------------- chromium-pin (CHG-0910)
+# --------------------------------------------------- chromium-pin (CHG-0912)
 
 def test_chromium_pin_runs_in_its_own_job_with_the_hosts_blocked_and_no_secret():
     doc = _workflow()

@@ -7,7 +7,7 @@
 #
 #   bash pilot/orchestrator/examiner_env.sh          # prepare + smoke test
 #   bash pilot/orchestrator/examiner_env.sh --check  # smoke test only, no change
-#   exit 0 EXAMINER_ENV_READY; 1 EXAMINER_ENV_NOT_READY:<what>; 3 (CHG-0910)
+#   exit 0 EXAMINER_ENV_READY; 1 EXAMINER_ENV_NOT_READY:<what>; 3 (CHG-0912)
 #   EXAMINER_ENV_PARTIAL:chromium-pinned-build:<code> (no FRONTEND lot)
 #   . /tmp/lf-examiner.env                           # DB_* and JAVA_HOME for publish_exam.py
 #
@@ -24,7 +24,7 @@
 #     .pth that runs before site imports them) and verified by the smoke test;
 #   - npm: when the registry is reachable only through a CA that Node does not
 #     bundle (egress gateway), npm's builtin config trusts the system bundle;
-#   - Chromium (CHG-0910): if Playwright's CDN is refused, the same pinned
+#   - Chromium (CHG-0912): if Playwright's CDN is refused, the same pinned
 #     archive comes from this repository's release asset, checked against
 #     chromium_pin.json; only if that fails too is the image's headless shell
 #     linked (lots without the browser only: exit 3, EXAMINER_ENV_PARTIAL).
@@ -104,7 +104,7 @@ p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); 
     printf 'EXAMINER_ENV_NOT_READY:%s\n' "${missing[*]}"
     return 1
   fi
-  # CHG-0910: ready, but Chromium is not the pinned build (chromium_pin.json):
+  # CHG-0912: ready, but Chromium is not the pinned build (chromium_pin.json):
   # usable only for lots that do not use the browser (publish_exam refuses
   # the others). Typed, never silent.
   local verified status
@@ -281,7 +281,7 @@ if ! login; then
 fi
 
 # ---------------------------------------------------------------- Chromium
-# CHG-0910: only the pinned build measures layout. chromium_pin.json names the
+# CHG-0912: only the pinned build measures layout. chromium_pin.json names the
 # revision that the pinned Playwright installs, the sha256 of its archive and
 # of every extracted file. Sources, in order: what is installed (only if it is
 # that build), Playwright's CDN exactly as the Worker downloads it, then the

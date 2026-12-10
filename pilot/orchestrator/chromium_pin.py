@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-0910: the one Chromium build that measures FRONTEND lots.
+"""CHG-0912: the one Chromium build that measures FRONTEND lots.
 
 The route pins Playwright in pilot/worker_v08/python_runtime_requirements.txt;
 that version installs exactly one chromium-headless-shell revision. The

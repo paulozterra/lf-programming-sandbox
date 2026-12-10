@@ -1,4 +1,4 @@
-# Chromium headless shell: copy kept by this repository (CHG-0910)
+# Chromium headless shell: copy kept by this repository (CHG-0912)
 
 The release assets tagged `lf-chromium-headless-shell-<revision>` of this repository are
 **unmodified copies** of the archive that Playwright publishes for the Chromium headless shell

@@ -6,7 +6,7 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # it from main with the branch to rehearse; read the artifact and the job
 # summary (CHG-0893 adds context-budget: each lot's Worker context against its
 # max_context_bytes; CHG-0897 adds exam-parity: the examiner's rehearsal and
-# the Worker's T40 control on the DATA canary lot, base and ref; CHG-0910 adds
+# the Worker's T40 control on the DATA canary lot, base and ref; CHG-0912 adds
 # chromium-pin: the examiner's Chromium with Playwright's hosts blocked
 # against the Worker's, and the FRONTEND canary). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
@@ -400,7 +400,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # CHG-0910: the examiner's Chromium with Playwright's two download hosts
+  # CHG-0912: the examiner's Chromium with Playwright's two download hosts
   # blocked, as in the examiner's cloud session. The side's own
   # examiner_env.sh prepares everything (base: main's script; ref: the
   # branch's); the Worker's exact install command runs first, unblocked, into

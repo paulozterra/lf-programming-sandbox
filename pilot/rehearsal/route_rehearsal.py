@@ -42,7 +42,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
-# CHG-0910: the examiner's Chromium with Playwright's hosts blocked (own job:
+# CHG-0912: the examiner's Chromium with Playwright's hosts blocked (own job:
 # the side's examiner_env.sh, the Worker's install as control, the FRONTEND
 # canary). What the workflow's steps leave in the out folder is read here.
 CHROMIUM_KINDS = ("chromium-pin",)
@@ -518,7 +518,7 @@ def probe_browser(python: str, browsers: str, tree: Path) -> dict:
 
 
 def chromium_side(tree: Path, out_dir: Path) -> dict:
-    """CHG-0910: what the examiner's environment gives with Playwright's hosts
+    """CHG-0912: what the examiner's environment gives with Playwright's hosts
     blocked (the side's examiner_env.sh ran in the previous step) against the
     Worker's own install, then the FRONTEND canary in that environment."""
     rc_text = read_text(out_dir / "examiner_env.rc").strip()

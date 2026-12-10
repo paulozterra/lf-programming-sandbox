@@ -674,7 +674,7 @@ def environment_doctor(root: Path, request: str, task: str, python: str) -> None
         raise ExamBlocked("EXAM_ENV_NOT_READY:" + ",".join(missing))
 
 
-# CHG-0910: a lot that runs the browser gate (FRONTEND) is measured only with
+# CHG-0912: a lot that runs the browser gate (FRONTEND) is measured only with
 # the Chromium build the Worker downloads (chromium_pin.json: archive and
 # extracted files by sha256), never with another build linked at its path.
 BROWSER_GATE = "pilot/worker_v08/playwright_gate.py"
