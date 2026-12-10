@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0924",
+  "title": "El retiro del owner (CHG-0919) llega también a un lote ya registrado: CP3.6 lo comprueba antes del filtro de variante",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (10/12/2026): tras integrar CHG-0923 el barrido CP3.6 no abrió el PR E2 de retiro de req1226frontend5; diagnóstico confirmado en main y arreglo aprobado"
+  },
+  "reason": "Hechos (main cf369774): con la fila de CHG-0923 en pilot/registry/exam_withdrawals.json y el CI de main en verde, CP3.6 48664762659 y el barrido 48664782189 corrieron solos y ninguno abrió el E2 de req1226frontend5. Causa: en chain_lots.process_one_plan la comprobación del retiro del owner (pending_retire) estaba después de 'if candidate is None: continue'; para un lote ya registrado cuya base no cambió, registration_variant devuelve None y el bucle salía antes de llegar a ella. Ese es justamente el caso para el que existe el retiro del owner (un examen que ya cobró intentos). Las pruebas y el ensayo de CHG-0919 usaban un lote sin registrar y no lo detectaron. Cambio: (1) la comprobación pasa a una función owner_withdrawal_step(request, lot_id, task, head) que se llama ANTES del filtro de variante, sobre la tarea registrada del lote, haya cambiado o no su base; mismas condiciones de hoy: el lote no está en recuperación, no hay un borrador lf/exam-retire/<tarea>- abierto, y un PASS pendiente de integración ya sale antes en el bucle; un registro de retiros inválido sigue dando EXAM_WITHDRAWAL_INVALID. Sustituye al bloque anterior, que solo cubría lotes sin registrar (candidate == task): el caso nuevo lo incluye. (2) Idempotencia: pending_retire solo responde mientras el examen de la fila siga publicado; integrado el E2 (o publicado un examen nuevo), no se vuelve a proponer retiro. (3) Sin efecto en otros lotes: un lote registrado sin fila de retiro sale por el filtro de variante igual que hoy, sin anotar nada. Regla 8, lo que hacía el control anterior y se conserva: abría el E2 OWNER_UNDERIVABLE para un lote sin registrar con la fila del owner y el examen publicado, salvo con un borrador de retiro abierto; todo eso sigue igual (prueba unregistered). No cambian E2, su presupuesto, política C, T32 ni lot_recovery. Ensayo: route-rehearsal, tipo exam-withdrawal, caso nuevo exam-withdrawal-registered: además del repositorio sintético, recorre en solo lectura el bucle CP3.6 de req-1226 sobre el estado real de cada lado con las llamadas a GitHub sustituidas; con main no abre nada para req1226frontend5, con la rama OWNER_UNDERIVABLE:CHG-0923; tree_clean confirma que no se escribió nada. Pruebas: pilot/orchestrator/test_chg0924_owner_retire_registered.py (lote registrado sin cambio de base, sin registrar, en recuperación, borrador abierto, PASS pendiente, idempotencia tras el E2, examen nuevo publicado, fila de otro examen u otro pedido, lote registrado sin fila, registro inválido, y una prueba de estructura que falla si la comprobación vuelve detrás del continue). Hueco siguiente, fuera de este cambio y anotado para decisión del coordinador: integrado el E2 y publicado el examen nuevo, nada reancla el registro de un lote ya registrado (pilot/worker_v08/native_tasks/<tarea>.json) al examen nuevo; forgive lo exige (EXAM_WITHDRAWAL_NOT_REANCHORED). Precedente: CHG-0175 y CHG-0193 lo hicieron en un PR con su CHG.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/test_chg0924_owner_retire_registered.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0924.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {}
+}

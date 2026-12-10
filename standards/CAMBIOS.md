@@ -446,3 +446,4 @@
 | CHG-0920 | ADDITIVE | Inventario en seco de las brechas de las fichas sbx_* (E): informe para que decida el owner, sin corregir nada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1273 |
 | CHG-0922 | ADDITIVE | El registro reemplaza una entrada NO_DERIVABLE cuando un lote posterior del mismo área reimplementa la regla y reescribe todos sus archivos |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1276 |
 | CHG-0923 | EDITORIAL | Retiro del examen no derivable de req1226frontend5 por decisión del owner: fila en exam_withdrawals (devolución de las 2 corridas cobradas tras el examen nuevo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1278 |
+| CHG-0924 | ADDITIVE | El retiro del owner (CHG-0919) llega también a un lote ya registrado: CP3.6 lo comprueba antes del filtro de variante |  | paulozterra |  |
