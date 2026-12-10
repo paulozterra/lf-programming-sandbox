@@ -21,8 +21,24 @@ LOGIN = ROOT / "analysis/fixtures/sbx_b2b_login"
 REQUEST = "req-1226"
 
 
+def _pinned(contract: dict) -> dict:
+    """The login ficha as req-1226 fixed it, before CHG-0921 loaded the owner's
+    decisions: these cases are about a ficha with those gaps, whatever the
+    fixture says today."""
+    contract = copy.deepcopy(contract)
+    ctx = contract["context"]
+    for key in ("error_presentation", "visible_states"):
+        ctx.pop(key, None)
+    for element in ctx.get("elements", []):
+        element.pop("interaction", None)
+    for error in contract["errors"]:
+        error.pop("action", None)
+    return contract
+
+
 def _context(declared: bool = False, area: str = "FRONTEND") -> dict:
     contract, rules_by_ref, general = fr.from_fixture(LOGIN)
+    contract = _pinned(contract)
     if declared:
         contract = _declare(contract)
     gaps = [g for g in fr.gaps(contract, rules_by_ref, error_rule_codes=general) if area in g["areas"]]
