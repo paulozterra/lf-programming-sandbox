@@ -57,7 +57,6 @@ INVALID = "EXAM_WITHDRAWAL_INVALID"
 NOT_FOUND = "EXAM_WITHDRAWAL_NOT_FOUND"
 NOT_REANCHORED = "EXAM_WITHDRAWAL_NOT_REANCHORED"
 REANCHOR_UNVERIFIED = "EXAM_REANCHOR_UNVERIFIED"
-REGISTRATIONS = "pilot/worker_v08/native_tasks"
 DEFECTS = "pilot/worker_v08/examiner_defects"
 REANCHOR_BRANCH = "lf/native-registration/reanchor-"
 
@@ -234,6 +233,12 @@ def forgive_record(root: Path, task: str) -> dict:
 # withdrawal. Registrations stay immutable everywhere else
 # (register_task_context.write_native_registration: NATIVE_TASK_EXISTS).
 
+def registration_path(root: Path, task: str) -> str:
+    """Repository path of the task's registration (the configured storage)."""
+    from pilot.config.project_config import storage_path
+    return (storage_path("registrations_root", root=root) / (task + ".json")).relative_to(root).as_posix()
+
+
 def _canonical(obj: object) -> bytes:
     # Same serialization as register_task_context.canonical (registrations).
     return (json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
@@ -317,7 +322,7 @@ def reanchor_files(root: Path, request: str, task: str) -> dict[str, bytes]:
         updated["holdout_ref"] = ref
     if (root / DEFECTS / (task + ".json")).exists():
         raise ValueError("EXAM_REANCHOR_DEFECT_RECORD_EXISTS")
-    return {f"{REGISTRATIONS}/{task}.json": _canonical(updated),
+    return {registration_path(root, task): _canonical(updated),
             f"{DEFECTS}/{task}.json": defect_bytes(_defect(row, current))}
 
 
@@ -330,7 +335,7 @@ def verify_reanchor(root: Path, task: str, files: dict[str, bytes]) -> None:
         raise ValueError(f"{REANCHOR_UNVERIFIED}:{what}")
     if not isinstance(task, str) or not TASK.fullmatch(task):
         fail("TASK")
-    reg_path, defect_path = f"{REGISTRATIONS}/{task}.json", f"{DEFECTS}/{task}.json"
+    reg_path, defect_path = registration_path(root, task), f"{DEFECTS}/{task}.json"
     if set(files) != {reg_path, defect_path}:
         fail("PATHS")
     rows = [r for r in load(root) if r["task"] == task]

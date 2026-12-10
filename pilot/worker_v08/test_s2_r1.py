@@ -536,7 +536,7 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # whose commit names an owner withdrawal of that exact exam (exam_withdrawals.json).
     # CHG-0925 (design approved by the coordinator 2026-12-10): verify_exam_reanchor
     # checks a re-anchor draft (registration + T32 record) against trusted main.
-    "pilot/auto_integrate.py": "57e6a50a62870fd029db78d9a87b15b06c643088ac5d315ecfadbfc9c8ffc380",
+    "pilot/auto_integrate.py": "3b12e6c1e62abac44b60e2e0d1997e6a537afce57ec9fdd7b70680b2fefa1624",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

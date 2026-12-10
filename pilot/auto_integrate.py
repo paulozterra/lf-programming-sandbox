@@ -458,8 +458,14 @@ def verify_exam_reanchor(api, pr, paths):
     compared and may differ from main's only in holdout_sha256/holdout_ref."""
     branch = pr["head"]["ref"]
     task = branch.removeprefix(REANCHOR_PREFIX).rsplit("-", 1)[0]
-    registration = f"pilot/worker_v08/native_tasks/{task}.json"
-    defect = f"pilot/worker_v08/examiner_defects/{task}.json"
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from pilot.orchestrator.exam_withdrawal import DEFECTS, registration_path, verify_reanchor
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", task):
+        block("EXAM_REANCHOR_UNVERIFIED:TASK")
+    registration = registration_path(root, task)
+    defect = f"{DEFECTS}/{task}.json"
     rest = [p for p in paths if p not in (registration, defect)]
     changes = [p for p in rest if CHANGE_FILE.fullmatch(p)]
     if (registration not in paths or defect not in paths or len(changes) != 1
@@ -467,10 +473,6 @@ def verify_exam_reanchor(api, pr, paths):
         block("EXAM_REANCHOR_UNVERIFIED:PATHS")
     head = pr["head"]["sha"]
     files = {registration: _content(api, registration, head), defect: _content(api, defect, head)}
-    root = Path(__file__).resolve().parents[1]
-    if str(root) not in sys.path:
-        sys.path.insert(0, str(root))
-    from pilot.orchestrator.exam_withdrawal import verify_reanchor
     try:
         verify_reanchor(root, task, files)
     except ValueError as exc:
