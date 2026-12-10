@@ -160,7 +160,7 @@
                 {"side": "ref", "fact": "validator_backed", "equals": []},
                 {"side": "ref", "fact": "published_reports", "equals": "UNCHANGED"},
                 {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-withdrawal", "kind": "exam-withdrawal", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "73c6e17beff450796ba081e96b0801257bf5290d", "notes": "CHG-0919: owner withdrawal of an exam not derivable from the ficha; E2 retire without spending the rehearsal budget, policy C checks the owner row, T32 forgives only after the new exam is bound",
+    {"id": "exam-withdrawal", "kind": "exam-withdrawal", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "441d789cf629898b1b459ade30aa574a79e90748", "notes": "CHG-0919: owner withdrawal of an exam not derivable from the ficha; E2 retire without spending the rehearsal budget, policy C checks the owner row, T32 forgives only after the new exam is bound",
      "expect": [{"side": "base", "fact": "registry", "equals": "ABSENT"},
                 {"side": "base", "fact": "reason_recorded", "equals": false},
                 {"side": "base", "fact": "budget_after_owner", "equals": 1},
