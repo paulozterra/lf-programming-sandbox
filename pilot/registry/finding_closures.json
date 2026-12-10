@@ -20,7 +20,47 @@
       "resolution": "ACCEPTED_RISK",
       "review_by": "2027-03-31",
       "rule_code": "SBX-COLAB-R-DATA-COMPANIES"
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-10",
+      "ficha_path": "ficha:errors/SBX-B2B-E-NETWORK/action",
+      "finding": "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+      "fixture": "analysis/fixtures/sbx_b2b_login",
+      "justification": "La ficha define la etiqueta de la acción sugerida de cada error (action_label), pero no si es botón o enlace ni qué hace (enfocar un campo, reenviar, volver al formulario, sin destino funcional). La corrección del hallazgo propone ese comportamiento sin respaldo en la ficha. Brecha de la ficha (CHG-0917), no defecto del código; vuelve a contar cuando la ficha defina la acción.",
+      "resolution": "FICHA_BRECHA",
+      "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-10",
+      "ficha_path": "ficha:visible_states/PROCESSING",
+      "finding": "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+      "fixture": "analysis/fixtures/sbx_b2b_login",
+      "justification": "La regla pide que el CTA permanezca en estado procesando (submit_button_state PROCESSING_DISABLED), pero la ficha no define cómo se ve ni qué se anuncia en ese estado (texto del botón, mensaje para lectores de pantalla). La corrección propone un texto que la ficha no define. Brecha de la ficha (CHG-0917), no defecto del código; vuelve a contar cuando la ficha defina el estado PROCESSING.",
+      "resolution": "FICHA_BRECHA",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT"
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-10",
+      "ficha_path": "ficha:errors/SBX-B2B-E-NETWORK/action",
+      "finding": "req-286:F-ERROR-CTA-NOT-ACTIONABLE",
+      "fixture": "analysis/fixtures/sbx_b2b_login",
+      "justification": "La ficha define la etiqueta de la acción sugerida de cada error (action_label), pero no si es botón o enlace ni qué hace (enfocar un campo, reenviar, volver al formulario, sin destino funcional). La corrección del hallazgo propone ese comportamiento sin respaldo en la ficha. Brecha de la ficha (CHG-0917), no defecto del código; vuelve a contar cuando la ficha defina la acción.",
+      "resolution": "FICHA_BRECHA",
+      "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+    },
+    {
+      "approved_by": "owner",
+      "approved_on": "2026-12-10",
+      "ficha_path": "ficha:visible_states/PROCESSING",
+      "finding": "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+      "fixture": "analysis/fixtures/sbx_b2b_login",
+      "justification": "La regla pide que el CTA permanezca en estado procesando (submit_button_state PROCESSING_DISABLED), pero la ficha no define cómo se ve ni qué se anuncia en ese estado (texto del botón, mensaje para lectores de pantalla). La corrección propone un texto que la ficha no define. Brecha de la ficha (CHG-0917), no defecto del código; vuelve a contar cuando la ficha defina el estado PROCESSING.",
+      "resolution": "FICHA_BRECHA",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT"
     }
   ],
-  "schema_version": "T7_FINDING_CLOSURES_V2"
+  "schema_version": "T7_FINDING_CLOSURES_V3"
 }
