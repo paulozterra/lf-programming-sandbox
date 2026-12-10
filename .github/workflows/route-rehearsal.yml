@@ -13,7 +13,9 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # registration and Worker gate; CHG-0915 adds ficha-readiness: a synthetic
 # login ficha with one button without behavior through the side's T7, warning
 # only; CHG-0916 adds exam-derivation: synthetic cases on req1226frontend5's
-# lot through publish_exam's and T40's derivation checks, read-only). A PR that changes the rehearsal tool reruns the known cases of
+# lot through publish_exam's and T40's derivation checks, read-only; CHG-0922
+# adds t7-remark: t7-dry after re-marking the side's committed registry with
+# its own code, offline, in the throwaway tree). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
 # it in workflow_run); it writes nothing to the repository, issues or PRs.
@@ -33,9 +35,9 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark]
       request:
-        description: "t7-dry: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
+        description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
         required: false
         type: string
         default: ""

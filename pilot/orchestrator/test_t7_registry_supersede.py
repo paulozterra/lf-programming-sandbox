@@ -242,6 +242,15 @@ def test_registry_pr_with_a_mark_is_attributed_to_the_correcting_request(monkeyp
 
 
 def test_committed_registry_is_unchanged_by_the_mark():
+    # CHG-0922: the code that marks may run ahead of the committed registry
+    # (the governed registry sync brings the new marks after the merge). The
+    # mark only ever adds superseded_by: every other field, every entry and
+    # every mark already committed stay as they are.
     registry = json.loads((ROOT / "pilot/registry/implemented.json").read_text("utf-8"))
     before = copy.deepcopy(registry["entries"])
-    assert mark_superseded(ROOT, registry["entries"]) == before
+    after = mark_superseded(ROOT, registry["entries"])
+    assert len(after) == len(before)
+    strip = lambda row: {k: v for k, v in row.items() if k != "superseded_by"}  # noqa: E731
+    for old, new in zip(before, after):
+        assert strip(old) == strip(new)
+        assert all(mark in new.get("superseded_by", []) for mark in old.get("superseded_by", []))

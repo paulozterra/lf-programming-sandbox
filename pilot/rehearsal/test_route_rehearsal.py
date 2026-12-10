@@ -654,3 +654,43 @@ def test_exam_derivation_runs_both_sides_in_the_side_jobs_without_secrets(monkey
     diff = rr.diff_sides("exam-derivation", {"facts": {"publish": "ABSENT"}},
                          {"facts": {"publish_gap": "EXAM_CASE_UNDERIVABLE:CASE_A:BRECHA_ANOTADA"}})
     assert diff["changed"] == ["publish", "publish_gap"]
+
+
+def test_t7_remark_validates_like_t7_dry_and_diffs_the_same(repo):
+    # CHG-0922: t7-remark is t7-dry after the side's own registry re-mark.
+    for raw, code in (({"kind": "t7-remark"}, "REHEARSAL_REQUEST_MISSING"),
+                      ({"kind": "t7-remark", "request": "modifica $(id)"}, "REHEARSAL_REQUEST_INVALID")):
+        with pytest.raises(rr.Rejected) as exc:
+            _case(repo, **raw)
+        assert exc.value.code == code
+    case = _case(repo, kind="t7-remark", request="modifica SBX-X (ensayo)")
+    assert case["request"] == "modifica SBX-X (ensayo)" and "t7-remark" in rr.SELECTOR_KINDS
+    base = {"lots": [LOT_DATA], "reuse": {"R1": "EXTEND"}}
+    ref = {"lots": [LOT_DATA], "reuse": {"R1": "REUSE_AS_IS"}}
+    assert rr.diff_sides("t7-remark", base, ref) == rr.diff_sides("t7-dry", base, ref)
+
+
+def test_t7_remark_side_stops_when_the_remark_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(rr, "execute", lambda *a, **k: {"rc": 1, "stderr_tail": "x", "stdout_tail": ""})
+    called = []
+    monkeypatch.setattr(rr, "t7_side", lambda *a: called.append(a) or {"facts": {}})
+    value = rr.remark_side(tmp_path, {"request": "modifica X"}, "a" * 40, tmp_path)
+    assert value["facts"]["status"] == "REHEARSAL_REMARK_FAILED" and called == []
+
+
+def test_registry_remark_on_a_clone_only_adds_marks(tmp_path):
+    # The driver over a shared clone of this repository (never the repo):
+    # the current code only ever adds superseded_by marks.
+    import subprocess
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(rr.ROOT), str(clone)], check=True)
+    head = subprocess.run(["git", "-C", str(rr.ROOT), "rev-parse", "HEAD"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+    subprocess.run(["git", "-C", str(clone), "checkout", "-q", head], check=True)
+    out = tmp_path / "remark.json"
+    done = subprocess.run([sys.executable, "-I", str(rr.ROOT / "pilot/rehearsal/registry_remark.py"),
+                           str(clone), str(out)], cwd=clone, capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-2000:]
+    facts = json.loads(out.read_text("utf-8"))
+    assert facts["status"] == "REMARK_DONE"
+    assert facts["other_changes"] is False and facts["marks_removed"] == []
