@@ -324,8 +324,14 @@ def from_fixture(folder: Path) -> tuple[dict, dict, set]:
     """(contract_sections, rules_by_ref, error_rule_codes) read directly from a
     fixture folder, for the dry inventory (part E of the design). T7 always uses the
     pinned package."""
-    screen = json.loads((folder / "screen_contract.json").read_text("utf-8"))
-    direct = json.loads((folder / "direct_rules.json").read_text("utf-8"))
+    return from_fixture_texts((folder / "screen_contract.json").read_text("utf-8"),
+                              (folder / "direct_rules.json").read_text("utf-8"))
+
+
+def from_fixture_texts(screen_text: str, direct_text: str) -> tuple[dict, dict, set]:
+    """from_fixture on the two files' texts (e.g. read from a git commit)."""
+    screen = json.loads(screen_text)
+    direct = json.loads(direct_text)
     contract = {k: v for k, v in _dict(screen.get("contract")).items() if k not in ("rules", "policies")}
     linked = [r for r in _list(direct.get("linked_rules"))
               if isinstance(r, dict) and isinstance(r.get("code"), str)]
