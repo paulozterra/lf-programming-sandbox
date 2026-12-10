@@ -133,7 +133,7 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
         allow = re.compile(
             r"pilot/runs/[a-z][a-z0-9_-]{0,63}/(?:"
             r"analysis[.]json|state[.]json|lots[.]json|reuse_assessment[.]json|"
-            r"atomized_inputs[.]json|chain_plan[.]json|ANALYSIS_REPORT[.]md|"
+            r"atomized_inputs[.]json|chain_plan[.]json|ANALYSIS_REPORT[.]md|ficha_gaps[.]json|"
             r"templates/[a-zA-Z0-9_-]+(?:[.]task|[.]skeleton)[.]json)$")
         if any(is_prohibited(p) or not allow.fullmatch(p) for p in paths):
             block("PR_PATH_NOT_ALLOWED")
@@ -531,6 +531,14 @@ def verify_generated_content(api, pr, paths, kind):
                 expected = (staging / "analysis.json").read_bytes()
             if _content(api, path, head) != expected:
                 block("GENERATED_CONTENT_DRIFT")
+            # CHG-0915: the gap list is a pure projection of the A9 package
+            # regenerated above. Optional (a check that failed leaves none).
+            gaps_path = f"pilot/runs/{slug}/ficha_gaps.json"
+            if gaps_path in paths:
+                from analysis.host import ficha_readiness
+                if _content(api, gaps_path, head) != ficha_readiness.serialize(
+                        ficha_readiness.document(slug, json.loads(expected))):
+                    block("GENERATED_CONTENT_DRIFT")
             if collected is not None and finding_policy(collected, {
                     r["rule_code"] for r in json.loads(expected).get("applicable_rules", [])
             })[0] != policy:

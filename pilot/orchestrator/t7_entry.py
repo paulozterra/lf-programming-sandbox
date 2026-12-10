@@ -73,6 +73,11 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
             raise EntryBlocked("ANALISIS_SENALES_NO_DERIVABLES") from exc
         raise
     package = generated["package"]
+    # CHG-0915: "ficha lista para programar", warning only, before any lot
+    # or exam exists. A request admitted before (stored receipt) is replayed
+    # untouched.
+    if not present:
+        _ficha_readiness(folder, slug, package, base_sha)
     # Use the SHA-pinned screen inventory, not inferred request prose.
     from analysis.host.fixture_readback_host import FixtureHost
     pinned = FixtureHost(source).read_all(raw.decode("utf-8").strip())
@@ -185,6 +190,49 @@ def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: d
     code = visible_contract.blocking_code(report)
     if code:
         raise EntryBlocked(code)
+
+
+FICHA_REPORT_DIR_ENV = "LF_FICHA_GAPS_REPORT_DIR"
+FICHA_UNAVAILABLE = "FICHA_REVISION_NO_DISPONIBLE"
+
+
+def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> None:
+    """CHG-0915: write ficha_gaps.json (pure projection of the A9 package) and
+    hand the notice step a report. Never blocks T7: if the check itself
+    fails, the report says FICHA_REVISION_NO_DISPONIBLE and the issue shows it."""
+    report = {"request": slug, "base_sha": base_sha}
+    try:
+        from analysis.host import ficha_readiness
+        doc = ficha_readiness.document(slug, package)
+        target = folder / "ficha_gaps.json"
+        if target.is_symlink():
+            raise ValueError("FICHA_GAPS_SYMLINK")
+        content = ficha_readiness.serialize(doc)
+        if not target.exists() or target.read_bytes() != content:
+            target.write_bytes(content)
+        report.update(status="OK", screen=doc["screen"], mode=doc["mode"],
+                      gaps=[g["code"] for g in doc["gaps"]])
+        lines = ["T7_FICHA:" + g["code"] for g in doc["gaps"]]
+    except Exception as exc:  # warning mode: the admission goes on, never silently
+        report.update(status=FICHA_UNAVAILABLE, reason=type(exc).__name__)
+        lines = ["T7_FICHA:" + FICHA_UNAVAILABLE + ":" + type(exc).__name__]
+    for line in lines:
+        print(line, file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary and lines:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write("\n".join("- `" + line + "`" for line in lines) + "\n")
+        except OSError:
+            pass
+    out = os.environ.get(FICHA_REPORT_DIR_ENV)
+    if out:
+        try:
+            Path(out).mkdir(parents=True, exist_ok=True)
+            (Path(out) / (slug + ".json")).write_text(
+                json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", "utf-8")
+        except OSError:
+            print("T7_FICHA:" + FICHA_UNAVAILABLE + ":REPORT_NOT_WRITTEN", file=sys.stderr)
 
 
 def _registry_notice(root: Path) -> None:

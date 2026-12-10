@@ -1,0 +1,95 @@
+{
+  "schema_version": "SBX_FICHA_READINESS_VOCAB_V1",
+  "mode": "AVISO",
+  "note": "Lo que una ficha define para cada elemento que el usuario ve o toca. Listas cerradas; un valor fuera de ellas es una brecha. Extension opcional de la ficha (CHG-0915): sin estas claves la ficha sigue siendo valida y el control solo anota sus brechas. Las brechas de errores enlazan las reglas del error (rule_refs) y las de categoria ERROR.",
+  "roles": {
+    "interactive": [
+      "PRIMARY_CTA",
+      "SECONDARY_CTA",
+      "INLINE_LINK",
+      "LEGAL_LINK",
+      "SUPPORT_LINK",
+      "PASSWORD_VISIBILITY_ACTION"
+    ],
+    "non_interactive": [
+      "BRAND_LOGO",
+      "HEADER_LABEL",
+      "HEADING",
+      "INPUT_ICONS",
+      "AUTH_LAYOUT",
+      "DECORATIVE_WATERMARK",
+      "FORM_ERROR",
+      "EMAIL_INPUT",
+      "PASSWORD_INPUT",
+      "TEXT_INPUT"
+    ]
+  },
+  "kinds": [
+    "BUTTON",
+    "LINK"
+  ],
+  "behaviors": {
+    "SUBMIT_FORM": "none",
+    "RESUBMIT_ONCE": "none",
+    "RETURN_TO_FORM_NO_RESUBMIT": "none",
+    "FOCUS_FIELD": "field",
+    "TOGGLE_PASSWORD_MASK": "field",
+    "NAVIGATE": "route",
+    "NO_FUNCTIONAL_DESTINATION": "element_optional",
+    "COPY_REFERENCE": "none"
+  },
+  "error_presentation": {
+    "reference_source": [
+      "CORRELATION_ID",
+      "TRACE_CODE",
+      "NONE"
+    ],
+    "unknown_code_error": "error_code",
+    "grouping": [
+      "SINGLE_BLOCK",
+      "PER_ERROR"
+    ],
+    "announce": [
+      "ALERT_ONCE",
+      "POLITE_STATUS",
+      "NONE"
+    ],
+    "focus": [
+      "KEEP",
+      "MOVE_TO_BLOCK"
+    ],
+    "persistence": [
+      "UNTIL_USER_ACTION",
+      "UNTIL_NEXT_SUBMIT",
+      "TIMED"
+    ],
+    "position": "composition_or_declared"
+  },
+  "visible_state_kinds": [
+    "EMPTY",
+    "FIELD_ERROR",
+    "GENERAL_ERROR",
+    "LOCKED",
+    "PROCESSING",
+    "SUCCESS"
+  ],
+  "missing_names": {
+    "interaction": "interaccion",
+    "action": "accion",
+    "kind": "tipo",
+    "behavior": "comportamiento",
+    "target": "objetivo",
+    "backing": "respaldo",
+    "reference_source": "referencia",
+    "unknown_code_error": "error_desconocido",
+    "grouping": "agrupacion",
+    "announce": "anuncio",
+    "focus": "foco",
+    "persistence": "persistencia",
+    "position": "posicion",
+    "content": "contenido"
+  },
+  "error_rule_categories": [
+    "ERROR"
+  ]
+}

@@ -119,5 +119,41 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str) -> di
                      "en FRONTEND, tokens visuales y variantes) copiada del paquete A9. "
                      "Usar estos textos y valores tal cual; no inventar otros."),
             "run": slug, "area": area, "sections": wanted}
+    undefined = undefined_material(file.parent, slug, area)
+    if undefined is not None:
+        out["no_definido.json"] = undefined
     return {name: (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
             for name, doc in out.items()}
+
+
+UNDEFINED_NOTE = ("Esto no lo define la ficha: lo decides tú; no se examina. Elige una solución "
+                  "razonable, coherente con la ficha y con los estándares, y no la presentes como "
+                  "requisito.")
+UNDEFINED_MAX_BYTES = 16_000
+
+
+def undefined_material(folder: Path, slug: str, area: str) -> dict | None:
+    """CHG-0915: the lot's "no definido" list, only for requests whose T7 wrote
+    ficha_gaps.json (older registrations stay byte-identical)."""
+    stored = folder / "ficha_gaps.json"
+    if not stored.exists():
+        return None
+    if stored.is_symlink() or not stored.is_file():
+        _fail("CONTEXTO_NEGOCIO_FICHA_GAPS_INVALIDO")
+    try:
+        doc = json.loads(stored.read_text("utf-8"))
+    except (OSError, ValueError):
+        _fail("CONTEXTO_NEGOCIO_FICHA_GAPS_INVALIDO")
+    if not isinstance(doc, dict) or doc.get("schema_version") != "LF_FICHA_GAPS_V1" \
+            or not isinstance(doc.get("gaps"), list):
+        _fail("CONTEXTO_NEGOCIO_FICHA_GAPS_INVALIDO")
+    rows = [{k: g.get(k) for k in ("code", "element", "missing", "path")}
+            for g in doc["gaps"] if isinstance(g, dict) and area in (g.get("areas") or [])]
+    if not rows:
+        return None
+    material_doc = {"schema_version": "LF_LOT_UNDEFINED_V1", "note": UNDEFINED_NOTE,
+                    "run": slug, "area": area, "screen": doc.get("screen"), "undefined": rows}
+    size = len(json.dumps(material_doc, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8"))
+    if size > UNDEFINED_MAX_BYTES:
+        _fail("CONTEXTO_NEGOCIO_NO_DEFINIDO_EXCEDE")
+    return material_doc
