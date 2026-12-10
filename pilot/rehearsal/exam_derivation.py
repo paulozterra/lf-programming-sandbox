@@ -29,7 +29,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-REQUEST, TASK = "req-1226", "req1226frontend5"
+FIXTURE = Path(__file__).with_name("fixtures") / "exam_derivation" / "cases.json"
+SPEC = json.loads(FIXTURE.read_text("utf-8"))   # synthetic codes live in the fixture, not here (T2)
+REQUEST, TASK = SPEC["request"], SPEC["task"]
 TIMEOUT = 300
 
 PROBE = r"""
@@ -42,17 +44,8 @@ out = {}
 if not hasattr(pe, "check_derivation"):
     print(json.dumps({"publish": "ABSENT", "t40": "ABSENT"}))
     raise SystemExit(0)
-SAFE = "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE"
-NETWORK = "ficha:errors/SBX-B2B-E-NETWORK"
-CASES = {
-    "no_derivation": {"derived_from": []},
-    "gap": {"derived_from": ["ficha:errors/SBX-B2B-E-RATE/action", SAFE]},
-    "rule_with_gap": {"derived_from": [SAFE]},
-    "contradiction": {"derived_from": [NETWORK + "/action_label"],
-                      "expects": {NETWORK + "/action_label": "Otro texto"}},
-    "derived": {"derived_from": [NETWORK + "/message", SAFE],
-                "expects": {NETWORK + "/action_label": "Reintentar"}},
-}
+SPEC = json.loads(Path(sys.argv[5]).read_text("utf-8"))
+SAFE, CASES = SPEC["trace_case"], SPEC["cases"]
 from pilot.config.project_config import storage_path
 template = json.loads((storage_path("requests_root", request, root=root) / "templates"
                        / (task + ".task.json")).read_text("utf-8"))
@@ -75,7 +68,7 @@ t40 = {}
 for name, case in CASES.items():
     folder = private / name
     folder.mkdir(parents=True)
-    signal = {"64": "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE", "65": None}
+    signal = {"64": SPEC["signal_obligation"], "65": None}
     derivation = {"64": {"kind": "rule", "derived_from": case["derived_from"],
                          "expects": case.get("expects", {})},
                   "65": {"kind": "env", "derived_from": ["env:build"], "expects": {}}}
@@ -88,7 +81,7 @@ legacy = private / "legacy"
 legacy.mkdir()
 (legacy / "reference.json").write_text(json.dumps({
     "schema_version": c.SCHEMA_V2, "task": task, "holdout_sha256": "0" * 64,
-    "patch": "--- a/x\n+++ b/x\n", "signal": {"64": "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE"}}), "utf-8")
+    "patch": "--- a/x\n+++ b/x\n", "signal": {"64": SPEC["signal_obligation"]}}), "utf-8")
 failure, is_legacy = rh.derivation_failure(root, root, task, legacy, "0" * 64, template, root, "")
 t40["legacy_v2"] = failure or ("LEGACY" if is_legacy else "DERIVED")
 t40["legacy_note"] = rh.LEGACY_NOTE.strip()
@@ -114,7 +107,8 @@ def run(tree: Path) -> dict:
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("GH_", "GITHUB_", "ACTIONS_", "PILOT_"))}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        done = subprocess.run([sys.executable, "-c", PROBE, str(repo), REQUEST, TASK, str(work / "private")],
+        done = subprocess.run([sys.executable, "-c", PROBE, str(repo), REQUEST, TASK, str(work / "private"),
+                               str(FIXTURE)],
                               cwd=repo, env=env, capture_output=True, text=True, timeout=TIMEOUT,
                               stdin=subprocess.DEVNULL)
         try:

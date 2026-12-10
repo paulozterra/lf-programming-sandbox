@@ -4,10 +4,9 @@ defines (blocking).
 Each case of an exam (each ``fail("CODE")``) declares in its trace where it
 comes from::
 
-    "CODE": {"trace": "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE",
-             "derived_from": ["ficha:errors/SBX-B2B-E-NETWORK/message",
-                              "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE"],
-             "expects": {"ficha:errors/SBX-B2B-E-NETWORK/action/behavior": "RESUBMIT_ONCE"}}
+    "CODE": {"trace": "rule:<rule code>",
+             "derived_from": ["ficha:errors/<error code>/message", "rule:<rule code>"],
+             "expects": {"ficha:errors/<error code>/action/behavior": "RESUBMIT_ONCE"}}
 
 The plain string form (``"CODE": "rule:..."``) is the legacy trace: only an
 exam already published can keep it (``--add-reference``).
