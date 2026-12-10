@@ -4,3 +4,10 @@ DROP TABLE IF EXISTS sbx_b2b_sessions;
 DROP TABLE IF EXISTS sbx_b2b_login_attempts;
 DROP TABLE IF EXISTS sbx_b2b_accounts;
 DROP FUNCTION IF EXISTS sbx_b2b_touch_updated_at();
+
+-- Remove only V1 from Flyway history so it can be reapplied.
+DO $lf_flyway$ BEGIN
+    IF to_regclass('flyway_schema_history') IS NOT NULL THEN
+        DELETE FROM flyway_schema_history WHERE version = '1';
+    END IF;
+END $lf_flyway$;

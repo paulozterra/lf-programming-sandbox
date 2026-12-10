@@ -441,7 +441,21 @@
         "SBX-B2B-R-DATA-SESSIONS",
         "SBX-B2B-R-DATA-USER-STORE"
       ],
-      "status": "ATTESTED"
+      "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "b96fb958a82e20f4fa294548202f5729eb1cea15",
+          "rule_code": "SBX-B2B-R-DATA-ATTEMPTS"
+        },
+        {
+          "merge_sha": "b96fb958a82e20f4fa294548202f5729eb1cea15",
+          "rule_code": "SBX-B2B-R-DATA-SESSIONS"
+        },
+        {
+          "merge_sha": "b96fb958a82e20f4fa294548202f5729eb1cea15",
+          "rule_code": "SBX-B2B-R-DATA-USER-STORE"
+        }
+      ]
     },
     {
       "area": "CONTRATO",
@@ -794,8 +808,33 @@
       ],
       "rule_codes": [],
       "status": "ATTESTED"
+    },
+    {
+      "area": "DATA",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+          "sha256": "6410410ff2a52198de476b66b62a52c92fda0eac3a8789876798a92bca37fad2"
+        }
+      ],
+      "lot": "SOL-003",
+      "merge_sha": "b96fb958a82e20f4fa294548202f5729eb1cea15",
+      "reasons": [],
+      "request": "req-1226",
+      "requirement_ids": [
+        "REQ-SBX-B2B-R-DATA-ATTEMPTS",
+        "REQ-SBX-B2B-R-DATA-SESSIONS",
+        "REQ-SBX-B2B-R-DATA-USER-STORE"
+      ],
+      "rule_codes": [
+        "SBX-B2B-R-DATA-ATTEMPTS",
+        "SBX-B2B-R-DATA-SESSIONS",
+        "SBX-B2B-R-DATA-USER-STORE"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "f58cbbf9b60274a74e4598a3dad26e5a17ad2523"
+  "source_main_sha": "b96fb958a82e20f4fa294548202f5729eb1cea15"
 }
