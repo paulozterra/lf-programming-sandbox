@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0920",
+  "title": "Inventario en seco de las brechas de las fichas sbx_* (E): informe para que decida el owner, sin corregir nada",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (10/12/2026), diseño 'ficha lista para programar' aprobado (parte E)"
+  },
+  "reason": "Parte E del diseño 'ficha lista para programar' (aprobado por el coordinador el 10/12): inventario de las brechas de las fichas actuales, para que el owner decida; no corrige nada ni bloquea nada. Cambio: pilot/metrics/ficha_gaps_inventory.py corre en seco el control de CHG-0915 (analysis/host/ficha_readiness.py y su vocabulario) sobre cada analysis/fixtures/sbx_* y escribe evidence/ficha_gaps/inventory.json (LF_FICHA_GAPS_INVENTORY_V1) y evidence/ficha_gaps/INVENTARIO.md, por ficha y elemento: qué es el elemento, qué falta, la ruta ficha: y las reglas relacionadas. Determinista; --check falla si el inventario commiteado no coincide con el que se regenera (así un cambio de ficha, como la parte F, lo actualiza en el mismo PR). Resultado a la fecha: 64 brechas. sbx_b2b_login 22 (las acciones de los 4 errores, la interacción de 6 controles, la presentación del error salvo la posición, que se deduce de la composición, y los 6 estados visibles); sbx_auth_login, sbx_colab_list y sbx_rem_list 14 cada una (sin inventario de elementos, la presentación del error y los 6 estados). Regla 8: no se toca ninguna ficha ni ningún control; el ensayo ficha-readiness añade tres hechos (inventory, inventory_total, inventory_by_ficha) que en un lado sin el generador valen ABSENT, así que los casos existentes no cambian. Ensayo: route-rehearsal ficha-readiness, caso ficha-gaps-inventory (solo lectura). Pruebas: pilot/metrics/test_chg0920_ficha_gaps_inventory.py.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "evidence/ficha_gaps/INVENTARIO.md",
+      "evidence/ficha_gaps/inventory.json",
+      "pilot/metrics/ficha_gaps_inventory.py",
+      "pilot/metrics/test_chg0920_ficha_gaps_inventory.py",
+      "pilot/rehearsal/ficha_readiness.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0920.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1273"
+  }
+}
