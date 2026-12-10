@@ -64,6 +64,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pilot/worker_v08")
 ROOT = Path(__file__).resolve().parents[2]
 from pilot.config.project_config import ProjectConfigError, storage, storage_path, template_path_pattern, repo_storage
 REPO = "paulozterra/lf-programming-sandbox"
+# CHG-0913: a bounded repository-relative path a CP35 code may name.
+CP35_PATH = r"([a-z0-9_.][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_.-]+){1,15})"
+CP35_PATH_SUFFIX = CP35_PATH + r"(?::INSPECT_BRANCH_BEFORE_RETRY)?"
 TRAIN = ".github/workflows/sandbox-train.yml"
 NATIVE = ".github/workflows/worker-native.yml"
 CI = ".github/workflows/ci.yml"
@@ -138,6 +141,14 @@ def run(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
         match = re.search(r"(CP35_BLOCKED|TEMPLATE_WORKER_SCHEMA_INVALID):([A-Z0-9_:-]{1,120})", last)
         detail = (match.group(1) + ":" + match.group(2).rstrip(":")
                   if match else "STDERR_REDACTED" if last else "NO_STDERR")
+        # CHG-0913: a CP35 code may name the repository file it is about
+        # (REUTILIZACION_INDETERMINADA:<evidence>:<path>). Keep only a bounded
+        # relative path right after the code, never other stderr text.
+        named = (re.fullmatch(CP35_PATH_SUFFIX, last[match.end():])
+                 if match and match.group(1) == "CP35_BLOCKED"
+                 and match.group(2).endswith(":") else None)
+        if named and len(named.group(1)) <= 180 and ".." not in named.group(1).split("/"):
+            detail += ":" + named.group(1)
         deny("COMMAND_FAILED:" + command + ":" + detail)
     raise ValueError("GITHUB_TRANSITORIO:API")
 
@@ -1771,6 +1782,13 @@ def safe_failure_code(exc: Exception) -> str:
         r"(?:STDERR_REDACTED|NO_STDERR|CP35_BLOCKED:[A-Z0-9_:-]{1,100})",
         raw,
     ):
+        return raw
+    # CHG-0913: the same CP35 code followed by the bounded relative path it
+    # names (see run()); no '..' segment.
+    named = re.fullmatch(
+        r"CP36_COMMAND_FAILED:[A-Za-z0-9_.-]{1,80}:CP35_BLOCKED:[A-Z0-9_:-]{1,100}:" + CP35_PATH,
+        raw)
+    if named and len(named.group(1)) <= 180 and ".." not in named.group(1).split("/"):
         return raw
     status = getattr(exc, "code", None)
     status_part = f":{status}" if type(status) is int and 100 <= status <= 599 else ""

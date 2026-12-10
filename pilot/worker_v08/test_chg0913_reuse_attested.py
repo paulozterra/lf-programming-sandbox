@@ -201,3 +201,38 @@ def test_gate_passes_an_attested_change_and_keeps_its_public_text_otherwise(tmp_
 def test_t37_replay_passes_the_report_only_to_a_guard_that_takes_it():
     source = (ROOT / "pilot/orchestrator/route_tool_defect.py").read_text("utf-8")
     assert "'evidence_report' in inspect.signature(check).parameters" in source
+
+
+# --- observability: CP3.6 keeps the file the code names -----------------------
+
+def _cp36_code(monkeypatch, stderr_line):
+    sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
+    import subprocess
+    import chain_lots
+    monkeypatch.setattr(chain_lots.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
+        a[0], 1, "", "other line\n" + stderr_line + "\n"))
+    with pytest.raises(ValueError) as exc:
+        chain_lots.run("python3", "pilot/orchestrator/prepare_native_lot.py")
+    return chain_lots, str(exc.value)
+
+
+def test_cp36_issue_code_names_the_file_and_the_missing_evidence(monkeypatch):
+    f = "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+    line = ("CP35_BLOCKED:REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:"
+            f"SHA_SIN_INTEGRACION_ATESTIGUADA:{f}:INSPECT_BRANCH_BEFORE_RETRY")
+    chain_lots, raw = _cp36_code(monkeypatch, line)
+    code = chain_lots.safe_failure_code(ValueError(raw))
+    assert code == ("CP36_COMMAND_FAILED:prepare_native_lot.py:CP35_BLOCKED:REGISTER_CONTEXT_BLOCK:"
+                    f"REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:{f}")
+
+
+@pytest.mark.parametrize("tail, kept", [
+    ("CP35_BLOCKED:REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:INSPECT_BRANCH_BEFORE_RETRY",
+     "CP35_BLOCKED:REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:INSPECT_BRANCH_BEFORE_RETRY"),
+    ("CP35_BLOCKED:X_BLOCK:apps/../etc/passwd:INSPECT_BRANCH_BEFORE_RETRY", "CP35_BLOCKED:X_BLOCK"),
+    ("CP35_BLOCKED:X_BLOCK:apps/a b/c.java", "CP35_BLOCKED:X_BLOCK"),
+    ("CP35_BLOCKED:X_BLOCK:" + "a/" * 100 + "b", "CP35_BLOCKED:X_BLOCK"),
+])
+def test_cp36_keeps_only_a_bounded_safe_path(monkeypatch, tail, kept):
+    chain_lots, raw = _cp36_code(monkeypatch, tail)
+    assert raw.endswith("COMMAND_FAILED:prepare_native_lot.py:" + kept)
