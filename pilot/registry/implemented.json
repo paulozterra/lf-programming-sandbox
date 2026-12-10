@@ -833,8 +833,29 @@
         "SBX-B2B-R-DATA-USER-STORE"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "frontend/visible-tests/sol-kd368f2f0c27f.json",
+          "sha256": "9792dbc6cf9ce258053dd7e78b8d6887e9dc4b96abb3a3990c8c7ede768a6bb3"
+        }
+      ],
+      "lot": "SOL-Kd368f2f0c27f",
+      "lot_kind": "CHARACTERIZATION",
+      "merge_sha": "5caf42dfc096e5a05732afea2da3670230450d31",
+      "reasons": [
+        "CHARACTERIZATION_NOT_IMPLEMENTATION",
+        "CONTRACT_ENDPOINTS_NOT_DERIVABLE"
+      ],
+      "request": "req-1226",
+      "requirement_ids": [],
+      "rule_codes": [],
+      "status": "NO_DERIVABLE"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "b96fb958a82e20f4fa294548202f5729eb1cea15"
+  "source_main_sha": "5caf42dfc096e5a05732afea2da3670230450d31"
 }
