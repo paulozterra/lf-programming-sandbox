@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1226backend3.oracle.json.age",
+  "holdout_sha256": "900071d642499693b421cfbc08198b0ddbdbae54015506d0197e45203745da95",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_b2b_login (SBX-B2B-R-AUTH-GENERIC, SBX-B2B-R-AUTH-OUTCOMES, SBX-B2B-R-DATA-ATTEMPTS-BACKEND, SBX-B2B-R-ERROR-TRACE, SBX-B2B-R-INT-EMAIL-LOGIN)",
+  "exam_convention": "LF_S2_V2"
+}
