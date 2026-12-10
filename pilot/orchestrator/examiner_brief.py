@@ -370,6 +370,12 @@ def render_md(brief: dict) -> str:
                                 ensure_ascii=False, indent=1))
         lines.append("```")
     undefined = brief.get("undefined") or {}
+    # CHG-0916 (part B): the rule the derivation validator relies on.
+    lines += ["", "## Derivación de cada caso", "",
+              "Un caso sin cita exacta de la ficha no se escribe. Cada código de `trace.json` declara "
+              "`derived_from` (`ficha:<ruta>`, `rule:`, `contract:`, `request:` o `env:`) y, si da por "
+              "sentado un valor de la ficha, `expects`. El validador confía en esa declaración: no lee "
+              "qué afirma el examen. Ver EXAMINADOR_AUTOMATICO.md §3."]
     lines += ["", "## No definido en la ficha: no lo examines", ""]
     if undefined.get("status") != "OK":
         lines.append("`FICHA_REVISION_NO_DISPONIBLE`: no se pudo calcular qué no define la ficha. "

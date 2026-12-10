@@ -201,6 +201,11 @@ def _main_args(tmp_path, *extra, script=EXAM):
             "--trace", str(trace), "--derived-from", "synthetic", *extra]
 
 
+def _derivation():
+    return {exit_code: {"kind": "rule", "derived_from": ["rule:SBX-R-ONE"], "expects": {}}
+            for exit_code in _signal()}
+
+
 def _stub_pipeline(tmp_path, monkeypatch, written):
     from pilot.orchestrator.lifecycle_test_support import fake_api
     monkeypatch.setattr(pe, "lifecycle_api", fake_api({}))
@@ -210,6 +215,9 @@ def _stub_pipeline(tmp_path, monkeypatch, written):
     for name in ("check_trace", "check_trace_lot", "lint_overlay_scope"):
         monkeypatch.setattr(pe, name, lambda *a, **k: None)
     monkeypatch.setattr(pe, "exam_signal", lambda *a: _signal())
+    # CHG-0916: the per-case derivation is checked in its own tests
+    # (test_chg0916_exam_derivation); here it is the validated result.
+    monkeypatch.setattr(pe, "check_derivation", lambda *a: _derivation())
     # CHG-0755: the environment doctor checks the real session (fixed PATH, DB);
     # these tests stub every runtime step after the static checks.
     monkeypatch.setattr(pe, "environment_doctor", lambda *a: None)
@@ -234,7 +242,9 @@ def test_main_publishes_v2_reference_and_public_convention_marker(tmp_path, monk
     oracle = written[f"{TASK}.oracle.json.age"]
     assert "_LFExamFail" in "".join(json.loads(oracle)["commands"][0]["argv"])
     reference = json.loads(written[f"{TASK}.reference.json.age"])
-    assert reference["schema_version"] == "LF_EXAM_REFERENCE_V2" and reference["signal"] == _signal()
+    # CHG-0916: a new exam's reference is V3 (V2 plus its private derivation).
+    assert reference["schema_version"] == "LF_EXAM_REFERENCE_V3" and reference["signal"] == _signal()
+    assert reference["derivation"] == _derivation()
     meta = json.loads((tmp_path / "runs/req-9/claude_meta" / f"{TASK}.json").read_text())
     assert meta["exam_convention"] == "LF_S2_V2"
     assert set(meta) == {"holdout_ref", "holdout_sha256", "project_ref", "written_by",
@@ -275,7 +285,7 @@ def test_v1_convention_only_adds_a_reference_to_a_legacy_exam(tmp_path, monkeypa
 
 # --- T40 rehearsal: reference PASS on the original Worker within 35 min -------------
 
-def _rehearse(tmp_path, monkeypatch, *, signal, seconds, status="PASS"):
+def _rehearse(tmp_path, monkeypatch, *, signal, seconds, status="PASS", derivation=None):
     import exam_rehearsal as rh
     import native_run
     import holdout_age
@@ -288,6 +298,7 @@ def _rehearse(tmp_path, monkeypatch, *, signal, seconds, status="PASS"):
     monkeypatch.setattr(holdout_age, "decrypt_reference", lambda *a: Path("x"))
     monkeypatch.setattr(c, "load_reference", lambda p, t, s: "patch")
     monkeypatch.setattr(c, "load_reference_signal", lambda p, t, s: signal)
+    monkeypatch.setattr(c, "load_reference_derivation", lambda p, t, s: derivation)
     monkeypatch.setattr("programming_agent_runner.worker_spec.parse_worker_task",
                         lambda raw: types.SimpleNamespace(base_head_sha="b" * 40, max_attempts=1))
     monkeypatch.setattr("dataclasses.replace", lambda value, **k: value)
@@ -310,7 +321,8 @@ def _rehearse(tmp_path, monkeypatch, *, signal, seconds, status="PASS"):
 
 def test_rehearsal_accredits_the_measured_time_for_v2_exams(tmp_path, monkeypatch):
     verdict, ran = _rehearse(tmp_path, monkeypatch, signal=_signal(), seconds=600)
-    assert verdict == "REHEARSAL_PASS time_budget=21/35min" and len(ran) == 1
+    # CHG-0916: a V2 reference has no per-case derivation: legacy, only noted.
+    assert verdict == "REHEARSAL_PASS time_budget=21/35min derivation=LEGADO_SIN_DERIVACION" and len(ran) == 1
 
 
 def test_rehearsal_blocks_a_v2_exam_that_does_not_fit(tmp_path, monkeypatch):
@@ -320,7 +332,7 @@ def test_rehearsal_blocks_a_v2_exam_that_does_not_fit(tmp_path, monkeypatch):
 
 def test_rehearsal_of_legacy_exams_is_unchanged(tmp_path, monkeypatch):
     verdict, _ = _rehearse(tmp_path, monkeypatch, signal=None, seconds=5000)
-    assert verdict == "REHEARSAL_PASS"
+    assert verdict == "REHEARSAL_PASS derivation=LEGADO_SIN_DERIVACION"   # CHG-0916: still passes, noted
 
 
 # --- CHG-0742: every exam case starts on a clean disposable database ---------

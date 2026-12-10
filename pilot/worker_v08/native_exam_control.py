@@ -61,23 +61,33 @@ def changed_paths(patch: str) -> list[str]:
 
 
 def _parse_reference_data(raw: bytes, task: str, holdout_sha256: str) -> dict:
-    """Validated reference package (V1 or S2 V2), or raise ValueError."""
+    """Validated reference package (V1, S2 V2 or V3 with derivation), or raise ValueError."""
     if len(raw) > MAX_BYTES:
         raise ValueError("EXAM_REFERENCE_TOO_LARGE")
     data = strict_json_loads(raw.decode("utf-8"))
     schema = data.get("schema_version") if isinstance(data, dict) else None
-    fields = ({"schema_version", "task", "holdout_sha256", "patch", "signal"}
+    fields = ({"schema_version", "task", "holdout_sha256", "patch", "signal", "derivation"}
+              if schema == SCHEMA_V3 else
+              {"schema_version", "task", "holdout_sha256", "patch", "signal"}
               if schema == SCHEMA_V2 else
               {"schema_version", "task", "holdout_sha256", "patch"})
     if (not isinstance(data, dict)
             or set(data) != fields
-            or data["schema_version"] not in (SCHEMA, SCHEMA_V2) or data["task"] != task
+            or data["schema_version"] not in (SCHEMA, SCHEMA_V2, SCHEMA_V3) or data["task"] != task
             or not isinstance(data["holdout_sha256"], str)
             or not SHA64.fullmatch(data["holdout_sha256"])
             or not isinstance(data["patch"], str) or not data["patch"].strip()):
         raise ValueError("EXAM_REFERENCE_INVALID")
-    if schema == SCHEMA_V2:
+    if schema in (SCHEMA_V2, SCHEMA_V3):
         validate_signal(data["signal"])
+    if schema == SCHEMA_V3:
+        import sys
+        here = str(Path(__file__).resolve().parent)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        from exam_derivation import valid_package_derivation
+        if not valid_package_derivation(data["derivation"], data["signal"]):
+            raise ValueError("EXAM_REFERENCE_INVALID")
     if data["holdout_sha256"] != holdout_sha256:
         raise ValueError("EXAM_REFERENCE_FOR_OTHER_EXAM")
     return data
@@ -104,6 +114,8 @@ def load_reference(private: Path, task: str, holdout_sha256: str) -> str | None:
 # (legacy) reference never gives a signal.
 # ---------------------------------------------------------------------------
 SCHEMA_V2 = "LF_EXAM_REFERENCE_V2"
+# CHG-0916: V2 plus the per-case derivation (keyed by exit code, private).
+SCHEMA_V3 = "LF_EXAM_REFERENCE_V3"
 SIGNAL_EXIT_MIN = 64
 SIGNAL_EXIT_MAX = 125
 OBLIGATION = re.compile(
@@ -148,7 +160,18 @@ def load_reference_signal(private: Path, task: str, holdout_sha256: str) -> dict
         data = _parse_reference_data(file.read_bytes(), task, holdout_sha256)
     except (OSError, UnicodeError, ValueError, TypeError, AttributeError):
         return None
-    return dict(data["signal"]) if data["schema_version"] == SCHEMA_V2 else None
+    return dict(data["signal"]) if data["schema_version"] in (SCHEMA_V2, SCHEMA_V3) else None
+
+
+def load_reference_derivation(private: Path, task: str, holdout_sha256: str) -> dict | None:
+    """CHG-0916: the per-case derivation of a V3 reference bound to this exact
+    oracle, or None for a legacy (V1/V2) reference. Raises ValueError for an
+    invalid package (the caller already validated it with load_reference)."""
+    file = Path(private) / "reference.json"
+    data = _parse_reference_data(file.read_bytes(), task, holdout_sha256)
+    if data["schema_version"] != SCHEMA_V3:
+        return None
+    return {"signal": dict(data["signal"]), "derivation": dict(data["derivation"])}
 
 
 class ReferenceClient:

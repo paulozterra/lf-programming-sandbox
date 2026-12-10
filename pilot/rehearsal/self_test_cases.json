@@ -121,6 +121,23 @@
                 {"side": "ref", "fact": "failure_t7_blocked_by_ficha", "equals": false},
                 {"side": "ref", "fact": "failure_report_status", "equals": "FICHA_REVISION_NO_DISPONIBLE"},
                 {"side": "ref", "fact": "failure_notice_says_unavailable", "equals": true},
+                {"side": "ref", "fact": "tree_clean", "equals": true}]},
+    {"id": "exam-derivation", "kind": "exam-derivation", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "583ca83e424d782fdebc077adff6ac97180c2261", "notes": "CHG-0916: synthetic cases on req1226frontend5 lot; publish_exam and T40 block underivable and contradicting cases; a V2 reference passes as legacy",
+     "expect": [{"side": "base", "fact": "publish", "equals": "ABSENT"},
+                {"side": "base", "fact": "t40", "equals": "ABSENT"},
+                {"side": "base", "fact": "tree_clean", "equals": true},
+                {"side": "ref", "fact": "publish_no_derivation", "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:SIN_DERIVACION"},
+                {"side": "ref", "fact": "publish_gap", "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:BRECHA_ANOTADA"},
+                {"side": "ref", "fact": "publish_rule_with_gap", "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:REGLA_CON_BRECHA"},
+                {"side": "ref", "fact": "publish_contradiction", "equals": "EXAM_CASE_CONTRADICTS_FICHA:CASE_A:ficha:errors/SBX-B2B-E-NETWORK/action_label"},
+                {"side": "ref", "fact": "publish_derived", "equals": "DERIVED:64,65"},
+                {"side": "ref", "fact": "t40_no_derivation", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:SIN_DERIVACION"},
+                {"side": "ref", "fact": "t40_gap", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:BRECHA_ANOTADA"},
+                {"side": "ref", "fact": "t40_rule_with_gap", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:REGLA_CON_BRECHA"},
+                {"side": "ref", "fact": "t40_contradiction", "equals": "EXAM_CASE_CONTRADICTS_FICHA:exit=64:ficha:errors/SBX-B2B-E-NETWORK/action_label"},
+                {"side": "ref", "fact": "t40_derived", "equals": "DERIVED"},
+                {"side": "ref", "fact": "t40_legacy_v2", "equals": "LEGACY"},
+                {"side": "ref", "fact": "t40_legacy_note", "equals": "derivation=LEGADO_SIN_DERIVACION"},
                 {"side": "ref", "fact": "tree_clean", "equals": true}]}
   ]
 }

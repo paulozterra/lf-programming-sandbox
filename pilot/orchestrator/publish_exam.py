@@ -941,6 +941,51 @@ def check_trace_lot(root: Path, request: str, task: str, trace: dict) -> None:
             raise ExamBlocked("EXAM_TRACE_RULE_NOT_IN_LOT:" + code + "=" + value)
 
 
+def _derivation():
+    worker_dir = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if worker_dir not in sys.path:
+        sys.path.insert(0, worker_dir)
+    import exam_derivation
+    return exam_derivation
+
+
+def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: bool) -> dict | None:
+    """Part B (CHG-0916): every case of a new exam declares where it comes
+    from, and only from what the ficha defines. Returns the derivation keyed
+    by exit code (it travels only inside the encrypted reference), or None
+    for a legacy exam already published (--add-reference without it).
+
+    Assumed limit: the derivation is the examiner's declaration; nothing here
+    reads what the exam asserts. The brief therefore says that a case without
+    an exact citation of the ficha is not written."""
+    module = _derivation()
+    if not v2 or getattr(a, "add_reference", False) and not cases:
+        return None   # legacy exam already published: stays valid, listed as such
+    lot = lot_row(root, a.request, a.task)
+    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
+             else lot.get("requirement_ids"))
+    try:
+        context = module.request_context(root, a.request, lot.get("area"))
+    except Exception:
+        raise ExamBlocked("EXAM_DERIVATION_CONTEXT_UNRESOLVED") from None
+
+    def public_path(value: str) -> bool:
+        return bool(value) and ".." not in Path(value).parts and not Path(value).is_absolute() and (
+            (a.worktree / value).is_file() or (a.reference / value).is_file())
+
+    kinds = {code: target.partition(":")[0] for code, target in trace.items()}
+    failures = module.validate(cases, kinds, lot_rules=set(bound or []), request=a.request,
+                               public_path=public_path, **context)
+    if failures:
+        raise ExamBlocked(failures[0])
+    from pilot.orchestrator.exam_convention_v2 import exit_map, ConventionBlocked
+    try:
+        exits = exit_map(script)
+    except ConventionBlocked as exc:
+        raise ExamBlocked(str(exc)) from None
+    return module.by_exit(cases, trace, exits)
+
+
 def lint_script(script: str) -> None:
     """Reject untraceable exam failures without running any build."""
     if not FAIL_CODE.findall(script):
@@ -1026,11 +1071,14 @@ def reference_patch(worktree: Path, reference: Path) -> str:
     return patch
 
 
-def reference_package(task: str, raw: bytes, patch: str, signal: dict | None = None) -> bytes:
+def reference_package(task: str, raw: bytes, patch: str, signal: dict | None = None,
+                      derivation: dict | None = None) -> bytes:
     value = {"schema_version": "LF_EXAM_REFERENCE_V1", "task": task,
              "holdout_sha256": hashlib.sha256(raw).hexdigest(), "patch": patch}
     if signal is not None:  # S2 convention v2
         value.update(schema_version="LF_EXAM_REFERENCE_V2", signal=signal)
+        if derivation is not None:  # CHG-0916: per-case derivation, private
+            value.update(schema_version="LF_EXAM_REFERENCE_V3", derivation=derivation)
     return (json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
 
 
@@ -1076,9 +1124,17 @@ def rehearse(root: Path, a, v2: bool):
         trace = json.loads(a.trace.read_text("utf-8"))
     except (OSError, ValueError):
         raise ExamBlocked("EXAM_TRACE_UNREADABLE") from None
+    derivation_module = _derivation()
+    try:
+        # Part B (CHG-0916): a case is a string (legacy) or an object with
+        # its derivation; the rest of the checks see the flat trace.
+        trace, cases = derivation_module.split_trace(trace)
+    except derivation_module.DerivationError as exc:
+        raise ExamBlocked(str(exc)) from None
     check_trace(script, trace, a.worktree, a.reference, a.request)
     check_trace_lot(root, a.request, a.task, trace)
     signal = exam_signal(root, a.request, a.task, script, trace, a.worktree) if v2 else None
+    a.derivation = check_derivation(root, a, script, trace, cases, v2)
     if v2:
         # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
         # (immutable once registered) therefore pins it: another trace is
@@ -1137,7 +1193,8 @@ def main() -> int:
     p.add_argument("--python", default=sys.executable)
     p.add_argument("--project-ref", default="lf_java")
     p.add_argument("--trace", type=Path, required=True,
-                   help="T40: JSON {FAIL_CODE: rule:<id>|contract:<path>|request:<slug> ...|env:<why>}")
+                   help="T40: JSON {FAIL_CODE: rule:<id>|contract:<path>|request:<slug> ...|env:<why>}; "
+                        "CHG-0916: or {trace, derived_from, expects} per case (required for a new exam)")
     p.add_argument("--add-reference", action="store_true",
                    help="T40: exam already published unchanged; only add its reference")
     p.add_argument("--convention", choices=("v2", "v1"), default="v2",
@@ -1159,7 +1216,8 @@ def main() -> int:
         if not v2 and not a.add_reference:
             raise ExamBlocked("EXAM_CONVENTION_V1_ONLY_FOR_LEGACY_REFERENCE")
         raw, results, signal = rehearse(ROOT, a, v2)
-        package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal)
+        package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal,
+                                    getattr(a, "derivation", None))
         cipher = ROOT / "pilot/holdouts" / f"{a.task}.oracle.json.age"
         ref_cipher = ROOT / "pilot/holdouts" / f"{a.task}.reference.json.age"
         recipient = ROOT / "pilot/holdouts/recipient.txt"

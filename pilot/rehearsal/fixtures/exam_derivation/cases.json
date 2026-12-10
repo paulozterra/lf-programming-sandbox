@@ -1,0 +1,40 @@
+{
+  "note": "CHG-0916: casos sintéticos del ensayo exam-derivation sobre el lote de req1226frontend5 (rule 4: ningún examen real).",
+  "request": "req-1226",
+  "task": "req1226frontend5",
+  "trace_case": "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE",
+  "signal_obligation": "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE",
+  "cases": {
+    "no_derivation": {
+      "derived_from": []
+    },
+    "gap": {
+      "derived_from": [
+        "ficha:errors/SBX-B2B-E-RATE/action",
+        "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      ]
+    },
+    "rule_with_gap": {
+      "derived_from": [
+        "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      ]
+    },
+    "contradiction": {
+      "derived_from": [
+        "ficha:errors/SBX-B2B-E-NETWORK/action_label"
+      ],
+      "expects": {
+        "ficha:errors/SBX-B2B-E-NETWORK/action_label": "Otro texto"
+      }
+    },
+    "derived": {
+      "derived_from": [
+        "ficha:errors/SBX-B2B-E-NETWORK/message",
+        "rule:SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      ],
+      "expects": {
+        "ficha:errors/SBX-B2B-E-NETWORK/action_label": "Reintentar"
+      }
+    }
+  }
+}
