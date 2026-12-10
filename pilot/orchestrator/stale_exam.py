@@ -72,7 +72,9 @@ def rehearsal_failure(list_pulls, check_runs, task: str) -> dict | None:
 
     list_pulls() -> GitHub pulls (state=all); check_runs(sha) -> check runs.
     Returns {"pr", "head_sha", "job_id"} or None. Public metadata only."""
-    prefix = f"lf/native-registration/{task}-"
+    # CHG-0925: a re-anchor draft (registration bound to the exam written
+    # after an owner withdrawal) is a registration of the task too.
+    prefix = (f"lf/native-registration/{task}-", f"lf/native-registration/reanchor-{task}-")
     rows = [p for p in list_pulls() if isinstance(p, dict)
             and str((p.get("head") or {}).get("ref", "")).startswith(prefix)]
     if not rows:

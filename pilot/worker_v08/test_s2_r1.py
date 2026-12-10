@@ -534,7 +534,9 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # the one recomputed from analysis.json (GENERATED_CONTENT_DRIFT otherwise).
     # CHG-0919 (same design, part D): verify_exam_retire also accepts an E2 PR
     # whose commit names an owner withdrawal of that exact exam (exam_withdrawals.json).
-    "pilot/auto_integrate.py": "93245af58fa181e1c18e275691ac2216420a0583a17e120d61cfe10201070f94",
+    # CHG-0925 (design approved by the coordinator 2026-12-10): verify_exam_reanchor
+    # checks a re-anchor draft (registration + T32 record) against trusted main.
+    "pilot/auto_integrate.py": "57e6a50a62870fd029db78d9a87b15b06c643088ac5d315ecfadbfc9c8ffc380",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

@@ -1172,6 +1172,16 @@ def complete_registered_exam_requests(request: str, bindings: dict) -> list[int]
         if record.is_symlink():
             deny("EXAM_REGISTRATION_SYMLINK")
         if record.is_file() and not missing_exam(ROOT, task):
+            # CHG-0925: a registration still bound to an exam the owner
+            # withdrew is not registered with the published exam yet; its
+            # exam request stays open until the re-anchor merges.
+            from pilot.orchestrator.exam_withdrawal import owner_row_for_registration
+            try:
+                pending_reanchor = owner_row_for_registration(ROOT, request, task) is not None
+            except ValueError:
+                pending_reanchor = False    # as before CHG-0925; the registry check fails CI
+            if pending_reanchor:
+                continue
             registered.append(task)
     if not registered:
         return []
@@ -1293,8 +1303,32 @@ def close_orphan_variant_exam_requests(request: str, completed: dict, bindings: 
     return closed
 
 
-def request_missing_exam(request: str, binding: dict, lot: dict) -> dict:
-    """Single publication per (request, task, canonical template) per process."""
+def choose_owner_exam_issue(matches: list, key: str) -> tuple[str, dict | None]:
+    """CHG-0925: the exam request of a registered task whose exam the owner
+    withdrew. Any open request of the task is reused (never a second one);
+    a closed one carrying this withdrawal's key was already served."""
+    ordered = sorted(matches, key=lambda row: row.get("number", 0))
+    if any(type(row.get("number")) is not int or row["number"] <= 0
+           for row in ordered):
+        deny("EXAM_REQUEST_LIST_UNTRUSTED")
+    opened = [row for row in ordered if exam_issue_state(row)[0] == "open"]
+    if len(opened) > 1:
+        return "EXAM_REQUEST_DUPLICATE_OPEN", opened[0]
+    if opened:
+        return "EXAMEN_PENDIENTE", opened[0]
+    served = [row for row in ordered if f"<!-- {key} -->" in str(row.get("body", ""))]
+    if served:
+        return "EXAM_REQUEST_OWNER_ALREADY_SERVED", served[0]
+    return "CREATE_EXAM_REQUEST", None
+
+
+def request_missing_exam(request: str, binding: dict, lot: dict,
+                         owner_row: dict | None = None) -> dict:
+    """Single publication per (request, task, canonical template) per process.
+
+    CHG-0925: with ``owner_row`` (an owner withdrawal of the exam the task's
+    registration binds) the request is made although the task is registered,
+    under its own key, and never while another request of the task is open."""
     task = binding["task_name"]
     try:
         require_open(request, lifecycle_api, root=ROOT)
@@ -1308,16 +1342,27 @@ def request_missing_exam(request: str, binding: dict, lot: dict) -> dict:
                     "EXAM_REQUEST_TEMPLATE_UNRESOLVED")
         return {"status": "BLOCKED", "reason_code": "EXAM_REQUEST_TEMPLATE_UNRESOLVED",
                 "task": task}
+    if owner_row is not None:
+        key += ":owner-" + owner_row["holdout_sha256"][:16]
     if key in _EXAM_RUN_CACHE:
         return dict(_EXAM_RUN_CACHE[key])
     title, body = public_exam_request(ROOT, request, binding, lot)
+    if owner_row is not None:
+        body += ("\n\nExamen retirado por decisión del owner (`OWNER_UNDERIVABLE:"
+                 + owner_row["decision_chg"] + "`, pilot/registry/exam_withdrawals.json): "
+                 "escribir un examen nuevo derivado de la ficha fijada del pedido "
+                 "(EXAMINADOR_AUTOMATICO.md §3). Un caso sin cita exacta de la ficha no se escribe.")
     body += "\n\n" + exam_issue_marker(task) + "\n<!-- " + key + " -->\n"
     try:
-        matches = exam_request_matches(listed_exam_requests(), task, request, key)
         registration = storage_path("registrations_root", root=ROOT) / (task + ".json")
         if registration.is_symlink():
             deny("EXAM_REGISTRATION_SYMLINK")
-        outcome, found = choose_exam_issue(matches, registration.is_file())
+        if owner_row is not None:
+            matches = exam_request_matches(listed_exam_requests(), task, request)
+            outcome, found = choose_owner_exam_issue(matches, key)
+        else:
+            matches = exam_request_matches(listed_exam_requests(), task, request, key)
+            outcome, found = choose_exam_issue(matches, registration.is_file())
         if outcome == "EXAM_REQUEST_DUPLICATE_OPEN":
             found = reconcile_exam_duplicates(matches, request, key)
             result = {"status": "BLOCKED",
@@ -1498,7 +1543,9 @@ def close_registration_drafts(task: str, comment: str, request: str | None = Non
     for item in rows:
         ref = str(item.get("headRefName", "")) if isinstance(item, dict) else ""
         login = str((item.get("author") or {}).get("login", "")) if isinstance(item, dict) else ""
-        if (ref.startswith(f"lf/native-registration/{task}-")
+        # CHG-0925: a re-anchor draft binds the exam too; it is closed with it.
+        if (ref.startswith((f"lf/native-registration/{task}-",
+                            f"lf/native-registration/reanchor-{task}-"))
                 and login in ("app/github-actions", "github-actions[bot]", "github-actions")):
             if request is not None:
                 require_open(request, lifecycle_api, root=ROOT)
@@ -1580,23 +1627,77 @@ def stale_exam_reason_trailer(reason: str) -> str | None:
     return REASON_TRAILER + reason if REASON.fullmatch(reason) else None
 
 
-def owner_withdrawal_step(request: str, lot_id: str, task: str, head: str) -> dict | None:
+def owner_withdrawal_step(request: str, lot_id: str, task: str, head: str,
+                          binding: dict | None = None, lot: dict | None = None,
+                          dependency_tasks: list[str] | None = None) -> dict | None:
     """CHG-0919/CHG-0924: the governed E2 retire of an exam the owner declared
     not derivable from the ficha, while that exam is still published. None when
-    there is no such row, the exam is no longer published (idempotent after the
-    E2 merge) or its retire PR is already open; the caller then goes on exactly
-    as before. Verified again by policy C before the deletion lands."""
+    there is no such row or its retire PR is already open; the caller then
+    goes on exactly as before. Verified again by policy C before the deletion
+    lands.
+
+    CHG-0925: for a lot whose registration binds the withdrawn exam, once the
+    E2 merged: ask for the new exam (the owner exception to
+    EXAM_ALREADY_REGISTERED; never twice while a request is open) and, once
+    it is published, open the re-anchor draft (registration + T32 record).
+    A re-anchor draft whose T40 rehearsal failed gets the rehearsal retire of
+    today, within its budget (the owner retirement does not consume it)."""
     if pending_draft(f"lf/exam-retire/{task}-"):
         return None
-    from pilot.orchestrator.exam_withdrawal import pending_retire
+    from pilot.orchestrator.exam_withdrawal import pending_retire, reanchor_state, REANCHOR_BRANCH
     try:
         owner_reason = pending_retire(ROOT, request, task)
+        state = None if owner_reason is not None else reanchor_state(ROOT, request, task)
     except ValueError as exc:
         return {"request": request, "lot_id": lot_id, "status": str(exc)}
-    if owner_reason is None:
+    if owner_reason is not None:
+        return {"request": request, "lot_id": lot_id,
+                **retire_stale_exam(request, task, head, reason=owner_reason)}
+    if state is None or binding is None or lot is None:
         return None
-    return {"request": request, "lot_id": lot_id,
-            **retire_stale_exam(request, task, head, reason=owner_reason)}
+    kind, row = state
+    if kind == "REQUEST_EXAM":
+        requested = request_missing_exam(request, binding, lot, owner_row=row)
+        if requested.get("reason_code") == "EXAMEN_PENDIENTE" and "exam_issue" in requested:
+            from stale_exam import exam_retired
+            if exam_retired(ROOT, task):
+                requested = {**requested, "exam_retry": signal_exam_retry(task, request)}
+        return {"request": request, "lot_id": lot_id, "owner_withdrawal": row["decision_chg"],
+                **requested}
+    if kind != "REANCHOR":
+        return None
+    if pending_draft(f"{REANCHOR_BRANCH}{task}-"):
+        step = rehearsal_retire_step(request, task, head, list(dependency_tasks or []))
+        if step is not None:
+            return {"request": request, "lot_id": lot_id, **step}
+        return {"request": request, "lot_id": lot_id, "status": "EXAM_REANCHOR_PENDING"}
+    return {"request": request, "lot_id": lot_id, **publish_reanchor_draft(request, task, head)}
+
+
+def publish_reanchor_draft(request: str, task: str, head: str) -> dict:
+    """CHG-0925: one draft re-anchoring a registered task to the exam written
+    after an owner withdrawal: the registration (only holdout_sha256/
+    holdout_ref change) and the T32 record that gives back the charged runs.
+    Policy C (auto_integrate.verify_exam_reanchor) recomputes both on main."""
+    from pilot.orchestrator.exam_withdrawal import reanchor_files, REANCHOR_BRANCH
+    branch = f"{REANCHOR_BRANCH}{task}-{head[:12]}"
+    if run("git", "ls-remote", "--heads", "origin", branch):
+        return {"status": "EXAM_REANCHOR_PENDING", "task": task}
+    def create(root: Path):
+        try:
+            files = reanchor_files(root, request, task)
+        except ValueError as exc:
+            return {"status": str(exc), "task": task}
+        for path, raw in files.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(raw)
+        review = draft(root, branch, request, sorted(files),
+                       "CHG-0925: re-anclaje del registro al examen nuevo tras el retiro del "
+                       "owner (pilot/registry/exam_withdrawals.json); solo cambian holdout_sha256/"
+                       "holdout_ref; el registro T32 devuelve las corridas cobradas.",
+                       f"re-anclaje del registro {task}")
+        return {"status": "EXAM_REANCHOR_DRAFT", "task": task, **review}
+    return worktree(head, branch, create)
 
 
 def retire_stale_exam(request: str, task: str, head: str, reason: str | None = None) -> dict:
@@ -2963,7 +3064,9 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         # without base drift, registration_variant returns None: the old check
         # sat after that ``continue`` and never ran (req1226frontend5).
         if lot_id not in recoveries:
-            owner = owner_withdrawal_step(request, lot_id, task, head)
+            owner = owner_withdrawal_step(
+                request, lot_id, task, head, bindings[lot_id], lot,
+                [bindings[d]["task_name"] for d in lot["depends_on"] if d in bindings])
             if owner is not None:
                 outcomes.append(owner)
                 continue
