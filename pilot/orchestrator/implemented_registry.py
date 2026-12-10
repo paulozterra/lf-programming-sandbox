@@ -308,19 +308,45 @@ def _cites(root: Path, newer: dict, older: dict, rule: str) -> bool:
     return done.returncode == 0
 
 
+def _file_paths(entry: dict) -> set[str] | None:
+    """The registered paths of an entry; None when its files are not a
+    well-formed, non-empty list of {path, ...}."""
+    files = entry.get("files")
+    if not isinstance(files, list) or not files:
+        return None
+    paths = {row.get("path") for row in files if isinstance(row, dict)}
+    if len(paths) != len(files) or not all(isinstance(x, str) and x for x in paths):
+        return None
+    return paths
+
+
+def _replaceable(newer: dict, older: dict) -> bool:
+    """CHG-0883: an earlier ATTESTED entry. CHG-0922: also an earlier
+    NO_DERIVABLE entry (partial historical metadata, e.g.
+    INTEGRATED_FILES_MISSING), only when the later lot wrote again every file
+    that entry registers: the later attested version covers all of it."""
+    if older.get("status") == "ATTESTED":
+        return True
+    if older.get("status") != "NO_DERIVABLE":
+        return False
+    old, new = _file_paths(older), _file_paths(newer)
+    return old is not None and new is not None and old <= new
+
+
 def mark_superseded(root: Path, entries: list[dict]) -> list[dict]:
     """CHG-0883: a correction lot (EXTEND or reopening by an audit finding)
     implements again a rule some earlier lot of the same area already
     implemented. The earlier ATTESTED entry gets superseded_by for that rule,
     only with evidence (_cites); without it both stay and T7 still stops as
-    ambiguous. Entries in chronological (first-parent) order; entries not
-    involved are left untouched."""
+    ambiguous. CHG-0922: an earlier NO_DERIVABLE entry too, under the same
+    conditions plus _replaceable's file condition. Entries in chronological
+    (first-parent) order; entries not involved are left untouched."""
     for index, newer in enumerate(entries):
         if newer.get("status") != "ATTESTED" or not newer.get("request"):
             continue
         for rule in newer.get("rule_codes") or []:
             for older in entries[:index]:
-                if (older.get("status") == "ATTESTED"
+                if (_replaceable(newer, older)
                         and older.get("area") == newer.get("area")
                         and rule in (older.get("rule_codes") or [])
                         and _cites(root, newer, older, rule)):

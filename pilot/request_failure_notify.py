@@ -365,13 +365,33 @@ def registry_request(api, sha: str) -> int | None:
         return None
     # CHG-0883: an earlier entry that only gains superseded_by is a
     # consequence of the correcting entry the PR adds; that entry names the
-    # request, so the mark alone attributes nothing.
+    # request, so the mark alone attributes nothing. CHG-0922: when the PR
+    # adds no entry, the new mark's successor names it (below).
     def canon(row):
         if isinstance(row, dict):
             row = {k: v for k, v in row.items() if k != "superseded_by"}
         return json.dumps(row, sort_keys=True)
     known = {canon(row) for row in main}
     added = [row for row in head if canon(row) not in known]
+    # CHG-0922: a registry PR can carry only new marks (the code that marks
+    # changed after the correcting entry was already on main). Each new mark
+    # names its successor's merge; the successor entry names the request.
+    before = {canon(row): row.get("superseded_by") or [] for row in main
+              if isinstance(row, dict)}
+    for row in head:
+        if not isinstance(row, dict) or canon(row) not in before:
+            continue
+        marks = row.get("superseded_by") or []
+        if not isinstance(marks, list):
+            return None
+        for mark in marks:
+            if mark in before[canon(row)]:
+                continue
+            successors = [x for x in head if isinstance(x, dict) and isinstance(mark, dict)
+                          and x.get("merge_sha") == mark.get("merge_sha")]
+            if not successors:
+                return None
+            added += [x for x in successors if x not in added]
     slugs = set()
     for row in added:
         slug = row.get("request") if isinstance(row, dict) else None
@@ -812,6 +832,54 @@ def notify_global_cp36_sweep(api: Github, run: dict) -> str:
     return "RUTA_GLOBAL_CP36_NOTIFIED"
 
 
+REGISTRY_ALERT_TITLE = "[LF ROUTE ALERT] registro de implementados"
+
+
+def notify_registry_unattributed(api: Github, run: dict) -> str:
+    """CHG-0922: failed CI of a bot implemented-registry PR that no open
+    request can take (registry_request finds none, or its issue is closed)
+    is never silent: one comment per run on a single reusable route-alert
+    issue, comment-only, no labels and no PR content."""
+    branch, sha = str(run.get("head_branch") or ""), str(run.get("head_sha") or "")
+    if (str(run.get("path") or "").split("@")[0] != ".github/workflows/ci.yml"
+            or run.get("conclusion") not in ("failure", "timed_out")
+            or not re.fullmatch(r"lf/implemented-registry/[0-9a-f]{12}", branch)
+            or not re.fullmatch(r"[0-9a-f]{40}", sha)
+            or type(run.get("id")) is not int):
+        return "RUTA_NOT_REGISTRY_PR"
+    prs = api.api("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+    if not isinstance(prs, list) or len(prs) >= 100:
+        return "RUTA_NOT_REGISTRY_PR"
+    matches = [pr for pr in prs if isinstance(pr, dict)
+               and (pr.get("user") or {}).get("login") == "github-actions[bot]"
+               and (pr.get("head") or {}).get("ref") == branch
+               and (pr.get("head") or {}).get("sha") == sha
+               and (pr.get("head") or {}).get("repo", {}).get("full_name") == REPO
+               and type(pr.get("number")) is int]
+    if len(matches) != 1:
+        return "RUTA_NOT_REGISTRY_PR"
+    number = matches[0]["number"]
+    marker = f"<!-- LF_REGISTRY_CI_UNATTRIBUTED:{run['id']} -->"
+    alerts = [x for x in api.pages("/issues?state=open") if isinstance(x, dict)
+              and x.get("title") == REGISTRY_ALERT_TITLE and not x.get("pull_request")]
+    if alerts:
+        target = alerts[0]["number"]
+        if any(marker in str(item.get("body", "")) for item in api.pages(f"/issues/{target}/comments")
+               if isinstance(item, dict)):
+            return "RUTA_REGISTRY_ALERT_ALREADY_NOTIFIED"
+    else:
+        target = api.api("POST", "/issues", {
+            "title": REGISTRY_ALERT_TITLE,
+            "body": "Alerta única de la ruta LF para PRs del registro de implementados que "
+                    "ningún pedido abierto puede recibir. Sin datos sensibles ni etiquetas."})["number"]
+    link = "https://github.com/" + REPO + "/actions/runs/" + str(run["id"])
+    api.api("POST", f"/issues/{target}/comments", {
+        "body": marker + f"\n`REGISTRO_SIN_PEDIDO`: falló el CI del PR #{number} del registro de "
+                "implementados y ningún pedido abierto lo puede recibir. Corrida: " + link
+                + "\nRevisar el PR; el registro solo entra por su rama gobernada."})
+    return "RUTA_REGISTRY_ALERT_NOTIFIED"
+
+
 def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
     """Report a failed second CI from an authenticated one-HEAD bot retry.
 
@@ -1023,6 +1091,10 @@ def check_run(api: Github, run: dict) -> str:
         fallback = notify_global_cp36_sweep(api, run)
         if fallback != "RUTA_NOT_GLOBAL_CP36_SWEEP":
             return fallback
+    if outcome in ("RUTA_NO_ISSUE_ASSOCIATION", "RUTA_ISSUE_NOT_OPEN"):
+        registry = notify_registry_unattributed(api, run)
+        if registry != "RUTA_NOT_REGISTRY_PR":
+            return registry
     return outcome
 
 

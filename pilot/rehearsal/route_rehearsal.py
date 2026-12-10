@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
-         "ficha-readiness", "exam-derivation")
+         "ficha-readiness", "exam-derivation", "t7-remark")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -54,7 +54,10 @@ WORKER_PYTHON = "/tmp/lf-worker-control/bin/python"
 LF_PYTHON = "/usr/local/bin/lf-python"
 CANARY_TIMEOUT = 16 * 60
 API_KINDS = ("registry-diff", "sweep-dry")
-SELECTOR_KINDS = ("t7-dry", "suites-diff")
+SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark")
+# CHG-0922: t7-dry after re-marking the side's registry with its own code.
+T7_KINDS = ("t7-dry", "t7-remark")
+REMARK_TIMEOUT = 10 * 60
 SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
 SHA40 = re.compile(r"[0-9a-f]{40}")
 BRANCH = re.compile(r"(?!.*\.\.)(?!.*//)(?!.*@\{)(?!.*\.lock(?:/|$))[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
@@ -190,7 +193,7 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
             "base_sha": resolve_base(repo, raw.get("base") or ""), "notes": notes,
             "max_calls": max_calls, "request": "", "tests": [], "undo": "", "undo_from_sha": "",
             "expect": raw.get("expect") or []}
-    if kind == "t7-dry":
+    if kind in T7_KINDS:
         request = (raw.get("request") or "").strip()
         if not request:
             raise Rejected("REHEARSAL_REQUEST_MISSING")
@@ -385,6 +388,23 @@ def t7_side(tree: Path, case: dict, sha: str) -> dict:
                        "write_paths": sorted({p for x in result["lots"] for p in x["write_paths"]}),
                        "blocked": result.get("blocked", "")}
     return result
+
+
+def remark_side(tree: Path, case: dict, sha: str, out_dir: Path) -> dict:
+    """CHG-0922: the side's registry re-marked offline with its own code
+    (registry_remark.py, in the throwaway tree), then t7-dry on that tree."""
+    report = out_dir / "remark.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("registry_remark.py")),
+                   str(tree), str(report)], tree, clean_env(), timeout=REMARK_TIMEOUT)
+    remark = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_REMARK_NO_REPORT"}
+    if remark.get("status") != "REMARK_DONE":
+        return {"status": "REHEARSAL_REMARK_FAILED", "remark_command": run,
+                "facts": {"status": "REHEARSAL_REMARK_FAILED", **{f"remark_{k}": v for k, v in remark.items()}}}
+    value = t7_side(tree, case, sha)
+    value["remark_command"] = run
+    value["facts"].update({f"remark_{k}": v for k, v in remark.items() if k != "status"})
+    return value
 
 
 def suites_side(tree: Path, case: dict, out_dir: Path) -> dict:
@@ -650,6 +670,8 @@ def cmd_side(args) -> int:
     read_token = os.environ.get("GH_TOKEN", "")
     if kind == "t7-dry":
         value = t7_side(tree, case, sha)
+    elif kind == "t7-remark":
+        value = remark_side(tree, case, sha, out.parent)
     elif kind == "suites-diff":
         value = suites_side(tree, case, out.parent)
     elif kind == "registry-diff":
@@ -685,7 +707,7 @@ def cmd_side(args) -> int:
 
 def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
     base, ref = base or {}, ref or {}
-    if kind == "t7-dry":
+    if kind in T7_KINDS:
         key = lambda lot: json.dumps(lot, sort_keys=True)  # noqa: E731
         b, r = {key(x) for x in base.get("lots", [])}, {key(x) for x in ref.get("lots", [])}
         reuse_b, reuse_r = base.get("reuse", {}), ref.get("reuse", {})

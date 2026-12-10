@@ -1,0 +1,45 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0922",
+  "title": "El registro reemplaza una entrada NO_DERIVABLE cuando un lote posterior del mismo área reimplementa la regla y reescribe todos sus archivos",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Coordinador (10/12/2026): PR G aparte, después de F, para el problema anotado en CHG-0915 (req-1226 SOL-002 sobre req-286 SOL-002 en AUTH-OUTCOMES); diagnóstico aprobado con la condición de archivos para NO_DERIVABLE y aviso para el PR del registro que solo trae marcas"
+  },
+  "reason": "Antes: implemented_registry.mark_superseded (CHG-0883) solo marcaba como reemplazada una entrada anterior ATTESTED. Un pedido nuevo del login se detenía en T7 con REUTILIZACION_INDETERMINADA porque el registro tiene dos entradas BACKEND de SBX-B2B-R-AUTH-OUTCOMES: req-286 SOL-002 (NO_DERIVABLE, INTEGRATED_FILES_MISSING) y req-1226 SOL-002 (ATTESTED), y ninguna reemplaza a la otra aunque el reuse_assessment de req-1226 cita la de req-286 (EXTEND por hallazgo, merge ef343d9) en la misma área y sobre el mismo archivo. Corrección de la nota de CHG-0915 (no se edita ese CHG ya integrado, por decisión del coordinador del 10/12): decía que las dos entradas estaban ATTESTED; la de req-286 está NO_DERIVABLE. Ahora: mark_superseded también marca una entrada anterior NO_DERIVABLE con todas las condiciones de CHG-0883 (la posterior ATTESTED con pedido, misma área, la regla en las dos, la cita en el reuse_assessment del pedido posterior leído en su merge y el merge anterior ancestro del posterior) y además una condición de archivos, aprobada por el coordinador: todos los archivos registrados de la entrada anterior están entre los de la posterior (el lote posterior los volvió a escribir); con archivos vacíos o mal formados no se marca. Las entradas ATTESTED siguen exactamente igual que en CHG-0883 (sin la condición de archivos). La marca solo añade superseded_by: nunca cambia el estado, las reglas ni otro campo. Con el registro de main, el criterio marca tres reemplazos, todos a favor de req-1226 SOL-002: req-286 SOL-002 (SBX-B2B-R-AUTH-OUTCOMES y SBX-B2B-R-ERROR-TRACE) y req-1005 SOL-002 (NO_DERIVABLE, SBX-B2B-R-DATA-ATTEMPTS); en los tres el lote posterior reescribe todos los archivos. Cómo llega al registro: un PR de código no puede tocar pilot/registry/implemented.json (request_lifecycle); las marcas llegan con la próxima sincronización gobernada del registro tras el Train (rama lf/implemented-registry/, verificada por auto_integrate contra reconstruct), sin editar nada a mano. Aviso: request_failure_notify.registry_request atribuye un PR del registro que solo añade marcas al pedido de la entrada sucesora que cada marca nombra (aquí req-1226); y si el CI de un PR del registro falla y ningún pedido abierto lo puede recibir (sin atribución o con el issue cerrado), notify_registry_unattributed comenta una vez por corrida en un issue único de alerta de la ruta ('[LF ROUTE ALERT] registro de implementados', código REGISTRO_SIN_PEDIDO), solo comentario, sin etiquetas ni contenido del PR. Pedidos cerrados: cero cambios; T7 lee el registro en su commit de corte. Los demás lectores del registro (request_finalize, historical_evidence, reuse_evidence de CHG-0913, pg06_baseline) no leen superseded_by; #1226 no cambia. El paso del CI que reconstruye el registro y prueba la reutilización histórica elige los mismos 4 candidatos (f5-login, req-1095, req-1201, req-825) y todos siguen en REUSE_AS_IS con las marcas. Regla 8: qué hacía el control: (1) CHG-0883 reemplaza solo con evidencia y sin ella las dos entradas siguen y T7 se detiene; (2) una marca sin sucesor presente o mal formada bloquea; (3) el registro guardado es un punto fijo del marcado; (4) un PR del registro se atribuye por la entrada que añade. Se conserva todo: (1) igual para ATTESTED y más estricto para NO_DERIVABLE; (2) sin cambios; (3) pasa a 'el marcado solo añade superseded_by' porque el código puede ir por delante del registro hasta la sincronización (test_t7_registry_supersede); (4) se conserva y se añade la sucesora y la alerta de la ruta. Ensayo: route-rehearsal, tipo nuevo t7-remark (t7-dry después de volver a marcar en seco el registro guardado con el código de cada lado, registry_remark.py, en el clon desechable): caso t7-remark-login con 'modifica SBX-B2B-LOGIN'; con main, T7_BLOCKED REUTILIZACION_INDETERMINADA y ninguna marca nueva; con la rama, las 3 marcas, ningún otro cambio del registro, y T7 sigue más allá de la reutilización. Pruebas: pilot/orchestrator/test_chg0922_registry_no_derivable.py (reemplazo con todas las condiciones; sigue bloqueando sin archivo reescrito, sin cita, con otra área, con la posterior NO_DERIVABLE o archivos vacíos o mal formados; ATTESTED sin la condición de archivos; atribución de un PR solo de marcas; alerta de la ruta y su desvío desde check_run), test_route_rehearsal (t7-remark y el driver sobre un clon).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/implemented_registry.py",
+      "pilot/orchestrator/test_chg0922_registry_no_derivable.py",
+      "pilot/orchestrator/test_t7_registry_supersede.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/registry_remark.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/request_failure_notify.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0922.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "PENDIENTE"
+  }
+}
