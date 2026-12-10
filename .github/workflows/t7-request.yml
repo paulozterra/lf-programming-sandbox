@@ -65,6 +65,8 @@ jobs:
         env:
           # CHG-0889: T7 leaves its visible-test/contract report here.
           LF_VISIBLE_CONTRACT_REPORT_DIR: ${{ runner.temp }}/visible-contract
+          # CHG-0915: T7 leaves its "ficha lista para programar" report here.
+          LF_FICHA_GAPS_REPORT_DIR: ${{ runner.temp }}/ficha-gaps
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -105,6 +107,28 @@ jobs:
         if: always()
         continue-on-error: true
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/visible_contract_notice.py --root . --reports "$RUNNER_TEMP/visible-contract"
+      - name: Publish the "ficha lista para programar" result on the request issue
+        # CHG-0915: warning mode, never changes the admission's outcome.
+        id: ficha_notice
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/ficha_gaps_notice.py --root . --reports "$RUNNER_TEMP/ficha-gaps"
+      - name: Never silent - publish FICHA_REVISION_NO_DISPONIBLE when the ficha notice failed
+        if: always() && steps.ficha_notice.outcome == 'failure'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          for f in "$RUNNER_TEMP"/ficha-gaps/req-*.json; do
+            [ -e "$f" ] || continue
+            slug="$(basename "$f" .json)"
+            [ -e "$RUNNER_TEMP/ficha-gaps/$slug.posted" ] && continue
+            n="${slug#req-}"
+            case "$n" in (''|*[!0-9]*) continue;; esac
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$n/comments" \
+              -f body="**Ficha lista para programar** (T7, CHG-0915): \`FICHA_REVISION_NO_DISPONIBLE\`. El aviso no se pudo publicar; ver $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+              > /dev/null || echo "- FICHA_GAPS_FALLBACK_FAILED:$slug" >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Stage generated evidence only in a governed Draft PR
         if: steps.resolve.outputs.found == 'true'
         shell: bash

@@ -38,7 +38,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
-         "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested")
+         "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
+         "ficha-readiness")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -77,6 +78,10 @@ DEMO_LOGIN_ORDER = "reversealphabetical"
 # same request changed (synthetic two-lot request in a disposable clone) and
 # the real req1226frontend5 registration, read-only.
 REUSE_TIMEOUT = 15 * 60
+# ficha-readiness (CHG-0915): a synthetic login ficha with one button without
+# behavior and a synthetic request through the side's T7 (warning, never a
+# block), in a disposable clone.
+FICHA_TIMEOUT = 15 * 60
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
 MAX_TESTS = 60
@@ -475,6 +480,18 @@ def reuse_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def ficha_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0915: the side's "ficha lista para programar" warning at T7, its
+    notice, the lot's "no definido" list and the examiner brief."""
+    report = out_dir / "ficha.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("ficha_readiness.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=FICHA_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_FICHA_NO_REPORT", "facts": {"status": "REHEARSAL_FICHA_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def parity_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0897: the examiner's rehearsal and the Worker's T40 control on the
     DATA canary lot, for main's canary exam and the ref's (both sides run
@@ -637,6 +654,8 @@ def cmd_side(args) -> int:
         value = chromium_side(tree, out.parent)
     elif kind == "reuse-attested":
         value = reuse_side(tree, out.parent)
+    elif kind == "ficha-readiness":
+        value = ficha_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -708,7 +727,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "worker_browser_version", "examiner_pin", "same_browser", "frontend_canary")
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
-    if kind == "reuse-attested":
+    if kind in ("reuse-attested", "ficha-readiness"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

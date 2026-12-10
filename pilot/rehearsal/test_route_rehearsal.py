@@ -592,3 +592,40 @@ def test_reuse_attested_diff_pairs_every_fact():
     diff = rr.diff_sides("reuse-attested", base, ref)
     assert diff["facts"]["attested_register"] == ["BLOCK", "OK"]
     assert diff["changed"] == ["attested_register"]
+
+
+def test_ficha_readiness_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0915: the side's code decides; the tool runs isolated, no token."""
+    assert "ficha-readiness" in rr.KINDS
+    assert "ficha-readiness" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    assert rr.runs_side({"kind": "ficha-readiness"}, "base") and rr.runs_side({"kind": "ficha-readiness"}, "ref")
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_FICHA_DONE",
+                                             "facts": {"status": "REHEARSAL_FICHA_DONE", "gaps_file": True}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.ficha_side(tmp_path, tmp_path)
+    assert value["facts"]["gaps_file"] is True
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("ficha_readiness.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.FICHA_TIMEOUT
+
+
+def test_ficha_readiness_diff_pairs_every_fact():
+    base = {"facts": {"status": "REHEARSAL_FICHA_DONE", "gaps_file": False, "t7_blocked_by_ficha": False}}
+    ref = {"facts": {"status": "REHEARSAL_FICHA_DONE", "gaps_file": True, "t7_blocked_by_ficha": False}}
+    diff = rr.diff_sides("ficha-readiness", base, ref)
+    assert diff["facts"]["gaps_file"] == [False, True]
+    assert diff["changed"] == ["gaps_file"]
+
+
+def test_self_test_notes_pass_the_input_validation():
+    """CHG-0915: the self-test dispatches every case through the same input
+    validation (REHEARSAL_NOTES_INVALID would stop it before any side runs)."""
+    cases = json.loads(rr.SELF_TEST.read_text("utf-8"))["cases"]
+    assert all(rr.NOTES.fullmatch(case.get("notes", "")) for case in cases)

@@ -529,7 +529,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # admin gets one Train dispatch per label, a real conflict one typed notice,
     # and T42 counts the label's own pull_request Train (no duplicate Train).
     # Widened (owner-approved 2026-12-07) to any PR, bot-authored too.
-    "pilot/auto_integrate.py": "460ad0c4c51e3d46ca13573465d9a32accde87a07ac44e9bf324afdf78e7aaa0",
+    # CHG-0915 (design "ficha lista para programar" approved by the coordinator
+    # 2026-12-10): a T7-generated PR may carry ficha_gaps.json, only if it equals
+    # the one recomputed from analysis.json (GENERATED_CONTENT_DRIFT otherwise).
+    "pilot/auto_integrate.py": "fe45e8d72b264972529d490eb543ca6ef5dba281a828aa611bc6c2be83ca76a1",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

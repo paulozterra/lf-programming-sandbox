@@ -261,6 +261,21 @@ def _read_small(root: Path, rel: str) -> str | None:
     return data.decode("utf-8", "replace")
 
 
+def undefined_for(folder: Path, area) -> dict:
+    """CHG-0915: the request's ficha gaps for the lot's area (stored by T7, or
+    computed from the pinned A9 package for requests admitted before)."""
+    try:
+        from analysis.host import ficha_readiness
+        doc = ficha_readiness.request_gaps(folder)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"status": "FICHA_REVISION_NO_DISPONIBLE", "gaps": []}
+    if doc is None:
+        return {"status": "FICHA_REVISION_NO_DISPONIBLE", "gaps": []}
+    rows = [{k: g.get(k) for k in ("code", "path", "rule_refs")}
+            for g in ficha_readiness.for_area(doc, str(area))]
+    return {"status": "OK", "screen": doc.get("screen"), "gaps": rows}
+
+
 def build_brief(root: Path, request: str, task: str, write_paths: list[str],
                 requirement_ids: list[str], issue: int | None = None) -> dict:
     if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
@@ -318,6 +333,8 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         "visible_acceptance_commands": spec.get("acceptance_commands") or [],
         "requirement_ids": requirement_ids,
         "rules": rules,
+        # CHG-0915: what the ficha does not define is not examinable.
+        "undefined": undefined_for(folder, lot.get("area")),
         "rules_without_text": missing,
         "rule_resolution": rule_resolution,
         "context_files": context,
@@ -352,6 +369,17 @@ def render_md(brief: dict) -> str:
         lines.append(json.dumps({k: v for k, v in rule.items() if k not in ("source_ref",)},
                                 ensure_ascii=False, indent=1))
         lines.append("```")
+    undefined = brief.get("undefined") or {}
+    lines += ["", "## No definido en la ficha: no lo examines", ""]
+    if undefined.get("status") != "OK":
+        lines.append("`FICHA_REVISION_NO_DISPONIBLE`: no se pudo calcular qué no define la ficha. "
+                     "Examina solo lo que la ficha dice de forma explícita.")
+    elif not undefined.get("gaps"):
+        lines.append("La ficha define todo lo que el vocabulario pide para esta área.")
+    else:
+        lines.append("Estas rutas de la ficha no están definidas: el constructor decide y no se "
+                     "examinan. Ningún caso puede exigirlas ni derivarse de ellas.")
+        lines += [f"- `{g['path']}` ({g['code']})" for g in undefined["gaps"]]
     lines += ["", "## Pruebas visibles del lote", "```json",
               json.dumps(brief["visible_acceptance_commands"], ensure_ascii=False, indent=1),
               "```", "", "## Archivos de contexto"]
