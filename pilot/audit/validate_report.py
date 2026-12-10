@@ -9,13 +9,16 @@ Two layers, both deterministic:
    * audit_context.source_revision == input.base_commit (the request's closing merge);
    * promotion_authorized is false (the stage never authorizes effects);
    * one audit task "RULE:<code>" per acceptance criterion (inverse trace, H4);
-   * every EKB code cited in the checklist exists in the live EKB (codes only).
+   * every EKB code cited in the checklist exists in the live EKB (codes only);
+   * CHG-0917: FICHA_BRECHA findings are well formed, and no DEFECT rests on
+     a part of the ficha annotated as a gap.
 """
 from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -49,6 +52,51 @@ def route_checks(report: dict, audit_input: dict, ekb_codes: list[str] | None) -
     return errors
 
 
+FICHA_TOKEN = re.compile(r"ficha:[A-Za-z0-9_./-]{1,200}")
+FICHA_MARK = "[FICHA_BRECHA] "
+
+
+def _cited(finding: dict) -> list[str]:
+    """ficha:<path> tokens a finding cites (expected.behavior, correction.code)."""
+    expected = finding.get("expected") if isinstance(finding.get("expected"), dict) else {}
+    correction = finding.get("correction") if isinstance(finding.get("correction"), dict) else {}
+    text = " ".join(str(x) for x in (expected.get("behavior", ""), correction.get("code", "")))
+    return sorted({t.rstrip(".") for t in FICHA_TOKEN.findall(text)})
+
+
+def ficha_checks(report: dict, gap_paths: list[str]) -> list[str]:
+    """CHG-0917: a correction cites the part of the ficha that backs it, or the
+    finding is a FICHA_BRECHA (never a new behavior presented as requirement).
+    * F-FICHA-<slug>: kind GOVERNANCE_GAP, defect starting with
+      "[FICHA_BRECHA] " and at least one ficha:<path> citation.
+    * A DEFECT that cites a ficha path annotated as a gap of the request's
+      ficha is a FICHA_BRECHA in disguise: AUDIT_FINDING_FICHA_BRECHA:<id>.
+    Reports without ficha citations (every report before) are unchanged."""
+    errors = []
+    for finding in report.get("findings", []):
+        if not isinstance(finding, dict) or not isinstance(finding.get("id"), str):
+            continue
+        cited = _cited(finding)
+        if finding["id"].startswith("F-FICHA-"):
+            if (finding.get("kind") != "GOVERNANCE_GAP"
+                    or not str(finding.get("defect", "")).startswith(FICHA_MARK) or not cited):
+                errors.append("AUDIT_FINDING_FICHA_BRECHA_INVALID:" + finding["id"])
+        elif finding.get("kind") == "DEFECT" and any(
+                path == gap or path.startswith(gap + "/") for path in cited for gap in gap_paths):
+            errors.append("AUDIT_FINDING_FICHA_BRECHA:" + finding["id"])
+    return errors
+
+
+def request_gap_paths(report_file: Path, root: Path) -> list[str]:
+    """Gap paths of the report's request (ficha_gaps.json stored by T7, or
+    computed from its pinned analysis); none when it has no ficha."""
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from analysis.host import ficha_readiness
+    doc = ficha_readiness.request_gaps(report_file.parent.parent)
+    return [] if doc is None else [g["path"] for g in doc.get("gaps") or [] if isinstance(g.get("path"), str)]
+
+
 def skill_checks(report: dict, skill_dir: Path, root: Path) -> list[str]:
     sys.path.insert(0, str(skill_dir / "scripts"))
     sys.path.insert(0, str(skill_dir / "validators"))
@@ -69,6 +117,10 @@ def validate(report_file: Path, skill_dir: Path, root: Path = ROOT,
     if not isinstance(report, dict) or not isinstance(audit_input, dict):
         return ["AUDIT_REPORT_INVALID:NOT_OBJECT"]
     errors = route_checks(report, audit_input, ekb_codes)
+    try:
+        errors += ficha_checks(report, request_gap_paths(report_file, root))
+    except Exception:
+        errors.append("AUDIT_FICHA_GAPS_UNRESOLVED")
     try:
         with evidence_view(root, report_file, report, audit_input) as view:
             return errors + skill_checks(report, skill_dir, view)

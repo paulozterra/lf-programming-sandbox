@@ -190,7 +190,7 @@ def test_expiry_follows_the_cutoff_commit_not_the_wall_clock(repo):
 
 @pytest.mark.parametrize("rows,version", [
     ([_accepted()], "T7_FINDING_CLOSURES_V1"),                       # V1 has no accepted risks
-    ([_accepted()], "T7_FINDING_CLOSURES_V3"),                       # unknown version
+    ([_accepted()], "T7_FINDING_CLOSURES_V4"),                       # unknown version (V3: CHG-0917)
     ([_accepted(approved_by="coordinator")], None),                  # only the owner
     ([_accepted(approved_by=None)], None),                           # missing key
     ([_accepted(), _accepted()], None),                              # one row per finding

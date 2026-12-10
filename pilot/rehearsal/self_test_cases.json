@@ -146,6 +146,19 @@
                 {"side": "ref", "fact": "remark_marks_added", "equals": ["req-1005:SOL-002:SBX-B2B-R-DATA-ATTEMPTS", "req-286:SOL-002:SBX-B2B-R-AUTH-OUTCOMES", "req-286:SOL-002:SBX-B2B-R-ERROR-TRACE"]},
                 {"side": "ref", "fact": "remark_marks_removed", "equals": []},
                 {"side": "ref", "fact": "remark_other_changes", "equals": false},
-                {"side": "ref", "fact": "status", "equals": "LOTS_PLANNED"}]}
+                {"side": "ref", "fact": "status", "equals": "LOTS_PLANNED"}]},
+    {"id": "audit-ficha-brecha", "kind": "audit-ficha-brecha", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "592ac70ebff7541f0bb404a19b5e1a4da9d75c91", "notes": "CHG-0917: synthetic findings that need a ficha decision; FICHA_BRECHA informs without reopening, an owner closure holds while the gap exists, a DEFECT still reopens",
+     "expect": [{"side": "base", "fact": "closure_gap_open", "equals": "BLOCKED:CIERRES_HALLAZGOS_INVALIDO"},
+                {"side": "base", "fact": "validator_on_gap", "equals": "ABSENT"},
+                {"side": "base", "fact": "defect_reopens", "contains": ["open=req-990017:F-CTA"]},
+                {"side": "base", "fact": "tree_clean", "equals": true},
+                {"side": "ref", "fact": "ficha_finding", "contains": ["open=", "informed=req-990017:F-FICHA-CTA-BEHAVIOR", "notes=HALLAZGO_FICHA_BRECHA_NO_REABRE:req-990017:F-FICHA-CTA-BEHAVIOR"]},
+                {"side": "ref", "fact": "defect_reopens", "contains": ["open=req-990017:F-CTA"]},
+                {"side": "ref", "fact": "closure_gap_open", "contains": ["closed=req-990017:F-CTA", "open=", "notes=HALLAZGO_FICHA_BRECHA_NO_REABRE:req-990017:F-CTA:ficha:errors/SBX-B2B-E-RATE/action"]},
+                {"side": "ref", "fact": "closure_defined", "contains": ["open=req-990017:F-CTA", "notes=HALLAZGO_FICHA_DEFINIDA_REABRE:req-990017:F-CTA:ficha:errors/SBX-B2B-E-RATE/action"]},
+                {"side": "ref", "fact": "validator_on_gap", "equals": ["AUDIT_FINDING_FICHA_BRECHA:F-CTA"]},
+                {"side": "ref", "fact": "validator_backed", "equals": []},
+                {"side": "ref", "fact": "published_reports", "equals": "UNCHANGED"},
+                {"side": "ref", "fact": "tree_clean", "equals": true}]}
   ]
 }

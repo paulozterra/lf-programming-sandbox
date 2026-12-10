@@ -694,3 +694,28 @@ def test_registry_remark_on_a_clone_only_adds_marks(tmp_path):
     facts = json.loads(out.read_text("utf-8"))
     assert facts["status"] == "REMARK_DONE"
     assert facts["other_changes"] is False and facts["marks_removed"] == []
+
+
+def test_audit_ficha_brecha_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0917: the side's code decides; the tool runs isolated, no token."""
+    assert "audit-ficha-brecha" in rr.KINDS
+    assert "audit-ficha-brecha" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_AUDIT_FICHA_DONE",
+                                             "facts": {"status": "REHEARSAL_AUDIT_FICHA_DONE",
+                                                       "published_reports": "UNCHANGED"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.audit_ficha_side(tmp_path, tmp_path)
+    assert value["facts"]["published_reports"] == "UNCHANGED"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("audit_ficha_brecha.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.AUDIT_FICHA_TIMEOUT
+    diff = rr.diff_sides("audit-ficha-brecha", {"facts": {"published_reports": "ABSENT"}},
+                         {"facts": {"published_reports": "UNCHANGED"}})
+    assert diff["changed"] == ["published_reports"]

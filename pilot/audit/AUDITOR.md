@@ -104,6 +104,29 @@ abierto (`HALLAZGO_RIESGO_ACEPTADO_VENCIDO`).
   de cierres: el hallazgo nuevo reabre la regla por sí solo en T7.
 - Si no se cumple, la tarea lo dice (`CUMPLE` o `CUMPLE parcial`, con el riesgo aceptado citado); no se abre hallazgo.
 
+## 3.3 Correcciones respaldadas por la ficha y `FICHA_BRECHA` (CHG-0917)
+Una `correction` **nunca propone un comportamiento nuevo como si fuera requisito**. Cita en `expected.behavior`
+(o en `correction.code`) la parte de la ficha que la respalda, con su ruta exacta `ficha:<ruta>` (por ejemplo
+`ficha:errors/<código de error>/action_label`; las listas se recorren por su código), o la regla `RULE:<código>`.
+Las rutas son las del control "ficha lista para programar" (CHG-0915); la sección "No definido en la ficha" del
+brief y `pilot/runs/<pedido>/ficha_gaps.json` listan lo que la ficha no define.
+- Si la corrección exige algo que la ficha **no define** (qué hace un botón, si es botón o enlace, qué referencia
+  se muestra, qué error se usa ante un código desconocido, cómo se anuncia o cuánto dura un bloque), el hallazgo es
+  una **`FICHA_BRECHA`**, no un defecto del código:
+  - `id` `F-FICHA-<slug>`, `kind` `GOVERNANCE_GAP`, `code` `RULE:<regla>`;
+  - `defect` empieza con `[FICHA_BRECHA] ` y cita la ruta `ficha:` que falta definir;
+  - va al owner o a Análisis como brecha de la ficha. En T7 no reabre la obligación para Programación
+    (`HALLAZGO_FICHA_BRECHA_NO_REABRE`). Cuando la ficha lo define, vuelve a ser una obligación examinable.
+- Si el síntoma tiene respaldo en la ficha, se separa en dos hallazgos: un `DEFECT` con lo que la ficha respalda
+  (por ejemplo, "la acción sugerida no es un control") y un `F-FICHA-…` con lo que no define (qué hace ese control).
+- `validate_report.py` bloquea un `DEFECT` que cita una ruta anotada como brecha (`AUDIT_FINDING_FICHA_BRECHA:<id>`:
+  hay que reclasificarlo) y un `F-FICHA-…` mal formado (`AUDIT_FINDING_FICHA_BRECHA_INVALID:<id>`).
+- Un hallazgo ya publicado como `DEFECT` que en realidad es una brecha lo cierra **el owner** con una fila
+  `"resolution": "FICHA_BRECHA"` en `pilot/registry/finding_closures.json` (esquema `T7_FINDING_CLOSURES_V3`:
+  `fixture`, `ficha_path`, `justification`). Vale **mientras esa ruta siga siendo una brecha** de la ficha en el commit
+  de corte del pedido; cuando la ficha la define, el hallazgo vuelve a contar (`HALLAZGO_FICHA_DEFINIDA_REABRE`).
+  El auditor no edita ese registro.
+
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
 (`LF_ROUTE_AUDIT_DRAFT_V1`; ver `report_scaffold.py` y el ejemplo de `req-286`), más

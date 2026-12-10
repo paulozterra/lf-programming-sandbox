@@ -1,0 +1,11 @@
+{
+  "note": "CHG-0917: hallazgos de auditoría sintéticos del ensayo audit-ficha-brecha (ningún informe real se modifica; la ficha del login se copia y se le quita o pone la acción de los errores).",
+  "fixture": "analysis/fixtures/sbx_b2b_login",
+  "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+  "location": "frontend/src/app/sbx-b2b-login/page.tsx",
+  "gap": "ficha:errors/SBX-B2B-E-RATE/action",
+  "backed": "ficha:errors/SBX-B2B-E-RATE/action_label",
+  "defined_action": {"kind": "BUTTON", "behavior": "RETURN_TO_FORM_NO_RESUBMIT", "decision_ref": "ensayo sintético"},
+  "source_request": "req-990017",
+  "consumer_request": "req-990018"
+}
