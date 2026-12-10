@@ -514,3 +514,48 @@ def test_backend_demo_login_diff_pairs_the_exam():
                                     "agree": True}}}
     diff = rr.diff_sides("backend-demo-login", base, ref)
     assert diff["exams"]["demo-login"]["worker"] == ["FAIL:HIDDEN_ORACLE_FAILED", "PASS"]
+
+
+# --------------------------------------------------- chromium-pin (CHG-0910)
+
+def test_chromium_pin_runs_in_its_own_job_with_the_hosts_blocked_and_no_secret():
+    doc = _workflow()
+    job = doc["jobs"]["chromium"]
+    raw = json.dumps(job)
+    assert "secrets." not in raw and "GH_TOKEN" not in raw and "read_token" not in raw
+    assert job["strategy"]["matrix"]["label"] == ["base", "ref"]
+    runs = [str(s.get("run", "")) for s in job["steps"]]
+    worker = next(i for i, r in enumerate(runs) if "/tmp/lf-worker-browsers" in r)
+    block = next(i for i, r in enumerate(runs) if "/etc/hosts" in r)
+    env = next(i for i, r in enumerate(runs) if 'side/pilot/orchestrator/examiner_env.sh' in r)
+    side = next(i for i, r in enumerate(runs) if "route_rehearsal.py side" in r)
+    assert worker < block < env < side          # control unblocked; the side's script blocked
+    assert "--with-deps --only-shell chromium" in runs[worker]
+    assert "cdn.playwright.dev playwright.download.prss.microsoft.com" in runs[block]
+    assert "chromium" in doc["jobs"]["compare"]["needs"]
+    assert "chromium-pin" in rr.KINDS and "chromium-pin" in rr.CHROMIUM_KINDS
+    assert "chromium-pin" not in rr.EXAMINER_KINDS
+    assert "chromium-pin" in doc["on"]["workflow_dispatch"]["inputs"]["kind"]["options"] \
+        if "on" in doc else "chromium-pin" in doc[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+
+
+def test_chromium_side_reads_the_steps_and_compares_with_the_worker(tmp_path, monkeypatch):
+    (tmp_path / "examiner_env.rc").write_text("0\n")
+    (tmp_path / "examiner_env.out").write_text("EXAMINER_ENV_READY\n")
+    (tmp_path / "examiner_env.err").write_text("[examiner_env] Chromium: pinned build from this repository's copy (sha256 checked)\n")
+    (tmp_path / "cdn_blocked").write_text("true\n")
+    same = {"status": "CHROMIUM_PIN_OK", "browser_version": "141.0.7390.37", "tree_sha256": "t"}
+    monkeypatch.setattr(rr, "probe_browser", lambda python, browsers, tree: dict(same))
+    monkeypatch.setattr(rr, "LF_PYTHON", str(tmp_path / "no-lf-python"))
+    facts = rr.chromium_side(tmp_path, tmp_path)["facts"]
+    assert facts["cdn_blocked"] is True and facts["examiner_env_rc"] == 0
+    assert facts["chromium_source"] == "mirror" and facts["same_browser"] is True
+    assert facts["frontend_canary"] == "REHEARSAL_CANARY_NOT_RUN"
+    (tmp_path / "examiner_env.err").write_text("WARNING CHROMIUM_FALLBACK: pinned build 1194 not downloadable\n")
+    monkeypatch.setattr(rr, "probe_browser", lambda python, browsers, tree: dict(
+        same, browser_version="153.0.8010.12", tree_sha256="x", status="CHROMIUM_PIN_NOT_PINNED")
+        if browsers == rr.EXAMINER_BROWSERS else dict(same))
+    facts = rr.chromium_side(tmp_path, tmp_path)["facts"]
+    assert facts["fallback_warned"] is True and facts["same_browser"] is False
+    diff = rr.diff_sides("chromium-pin", {"facts": facts}, {"facts": {"same_browser": True}})
+    assert diff["same_browser"] == [False, True]

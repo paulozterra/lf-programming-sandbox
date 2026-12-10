@@ -7,6 +7,8 @@
 #
 #   bash pilot/orchestrator/examiner_env.sh          # prepare + smoke test
 #   bash pilot/orchestrator/examiner_env.sh --check  # smoke test only, no change
+#   exit 0 EXAMINER_ENV_READY; 1 EXAMINER_ENV_NOT_READY:<what>; 3 (CHG-0910)
+#   EXAMINER_ENV_PARTIAL:chromium-pinned-build:<code> (no FRONTEND lot)
 #   . /tmp/lf-examiner.env                           # DB_* and JAVA_HOME for publish_exam.py
 #
 # Worker steps reproduced, in the same order:
@@ -22,8 +24,10 @@
 #     .pth that runs before site imports them) and verified by the smoke test;
 #   - npm: when the registry is reachable only through a CA that Node does not
 #     bundle (egress gateway), npm's builtin config trusts the system bundle;
-#   - Chromium: if the pinned download is refused, the image's Playwright
-#     headless shell is linked in the pinned path (warned; launch-checked).
+#   - Chromium (CHG-0910): if Playwright's CDN is refused, the same pinned
+#     archive comes from this repository's release asset, checked against
+#     chromium_pin.json; only if that fails too is the image's headless shell
+#     linked (lots without the browser only: exit 3, EXAMINER_ENV_PARTIAL).
 # It never installs Java, Node or PostgreSQL: if Java 21 or Node 22 is
 # missing it fails naming what is missing. Idempotent.
 set -uo pipefail
@@ -99,6 +103,17 @@ p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); 
     local IFS=,
     printf 'EXAMINER_ENV_NOT_READY:%s\n' "${missing[*]}"
     return 1
+  fi
+  # CHG-0910: ready, but Chromium is not the pinned build (chromium_pin.json):
+  # usable only for lots that do not use the browser (publish_exam refuses
+  # the others). Typed, never silent.
+  local verified status
+  verified="$(isolated env PLAYWRIGHT_BROWSERS_PATH="$BROWSERS" lf-python "$HERE/chromium_pin.py" verify --browsers "$BROWSERS" 2>/dev/null)"
+  status=$?
+  if [ -n "${CHROMIUM_UNPINNED:-}" ] || [ "$status" -ne 0 ]; then
+    [ -n "${CHROMIUM_UNPINNED:-}" ] || CHROMIUM_UNPINNED="$(printf '%s\n' "$verified" | sed -n 's/.*"status": "\(CHROMIUM_PIN_[A-Z_]*\)".*/\1/p' | tail -1)"
+    printf 'EXAMINER_ENV_PARTIAL:chromium-pinned-build:%s\n' "${CHROMIUM_UNPINNED:-CHROMIUM_PIN_NOT_PINNED}"
+    return 3
   fi
   printf 'EXAMINER_ENV_READY\n'
 }
@@ -266,33 +281,57 @@ if ! login; then
 fi
 
 # ---------------------------------------------------------------- Chromium
+# CHG-0910: only the pinned build measures layout. chromium_pin.json names the
+# revision that the pinned Playwright installs, the sha256 of its archive and
+# of every extracted file. Sources, in order: what is installed (only if it is
+# that build), Playwright's CDN exactly as the Worker downloads it, then the
+# copy of the same archive kept as a release asset of this repository (the
+# examiner's session cannot reach the CDN), checked byte for byte.
+# The old CHROMIUM_FALLBACK (the image's headless shell linked at the pinned
+# path) stays only for lots that do not use the browser: the script then ends
+# with EXAMINER_ENV_PARTIAL:chromium-pinned-build:<code> (exit 3), and
+# publish_exam.py refuses every lot that runs playwright_gate.py
+# (EXAM_ENV_NOT_READY:chromium-pinned-build).
 log "Playwright Chromium headless shell ($BROWSERS)"
 launch() {
   PLAYWRIGHT_BROWSERS_PATH="$BROWSERS" "$RUNTIME/bin/python" -c 'from playwright.sync_api import sync_playwright
 p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()' >/dev/null 2>&1
 }
-if ! launch; then
+pin() { "$RUNTIME/bin/python" -I "$HERE/chromium_pin.py" "$1" --browsers "$BROWSERS"; }
+pinned() { pin verify >/dev/null 2>&1 && launch; }
+if ! pinned; then
+  pin clear >&2   # a build at the pinned path that is not the pinned build never launches
   PLAYWRIGHT_BROWSERS_PATH="$BROWSERS" "$RUNTIME/bin/python" -m playwright install --with-deps --only-shell chromium >&2
-  if ! launch; then
-    revision="$("$RUNTIME/bin/python" - <<'PY'
+  if pinned; then
+    log "Chromium: pinned build from Playwright's CDN (as the Worker)"
+  else
+    fetched="$(pin fetch 2>&1)"
+    log "chromium_pin fetch: $fetched"
+    if pinned; then
+      log "Chromium: pinned build from this repository's copy (sha256 checked)"
+    else
+      CHROMIUM_UNPINNED="$(printf '%s\n' "$fetched" | sed -n 's/.*"status": "\(CHROMIUM_PIN_[A-Z_]*\)".*/\1/p' | tail -1)"
+      [ -n "$CHROMIUM_UNPINNED" ] || CHROMIUM_UNPINNED=CHROMIUM_PIN_NOT_PINNED
+      revision="$("$RUNTIME/bin/python" - <<'PY'
 import json, pathlib, playwright
 data = json.loads((pathlib.Path(playwright.__file__).parent / "driver/package/browsers.json").read_text())
 print(next(b["revision"] for b in data["browsers"] if b["name"] == "chromium-headless-shell"))
 PY
 )"
-    image_shell=""
-    for root in "${PLAYWRIGHT_BROWSERS_PATH:-}" /opt/pw-browsers; do
-      [ -n "$root" ] || continue
-      image_shell="$(ls -d "$root"/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -1)"
-      [ -n "$image_shell" ] && break
-    done
-    [ -n "$revision" ] && [ -n "$image_shell" ] || die "chromium" "pinned Chromium download refused and no image headless shell to use"
-    log "WARNING CHROMIUM_FALLBACK: pinned build $revision not downloadable; using the image's $image_shell"
-    target="$BROWSERS/chromium_headless_shell-$revision"
-    mkdir -p "$target/chrome-linux"
-    ln -sfn "$image_shell" "$target/chrome-linux/headless_shell"
-    touch "$target/INSTALLATION_COMPLETE" "$target/DEPENDENCIES_VALIDATED"
-    launch || die "chromium" "Chromium does not launch"
+      image_shell=""
+      for root in "${PLAYWRIGHT_BROWSERS_PATH:-}" /opt/pw-browsers; do
+        [ -n "$root" ] || continue
+        image_shell="$(ls -d "$root"/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -1)"
+        [ -n "$image_shell" ] && break
+      done
+      [ -n "$revision" ] && [ -n "$image_shell" ] || die "chromium-pinned-build:$CHROMIUM_UNPINNED" "pinned Chromium unavailable ($CHROMIUM_UNPINNED) and no image headless shell to use"
+      log "WARNING CHROMIUM_FALLBACK: pinned build $revision unavailable ($CHROMIUM_UNPINNED); the image's $image_shell is linked for lots WITHOUT the browser only"
+      target="$BROWSERS/chromium_headless_shell-$revision"
+      mkdir -p "$target/chrome-linux"
+      ln -sfn "$image_shell" "$target/chrome-linux/headless_shell"
+      touch "$target/INSTALLATION_COMPLETE" "$target/DEPENDENCIES_VALIDATED"
+      launch || die "chromium" "Chromium does not launch"
+    fi
   fi
 fi
 

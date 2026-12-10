@@ -716,6 +716,10 @@ jobs:
           /tmp/lf-python-runtime/bin/python -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
           PLAYWRIGHT_BROWSERS_PATH=/tmp/lf-playwright-browsers \
             /tmp/lf-python-runtime/bin/python -m playwright install --with-deps --only-shell chromium
+      # CHG-0910: the build Playwright's CDN gave is byte for byte the one in
+      # chromium_pin.json, the one the examiner gets from this repository's copy.
+      - name: "CHG-0910: installed Chromium is the pinned build (chromium_pin.json)"
+        run: /tmp/lf-python-runtime/bin/python -I pilot/orchestrator/chromium_pin.py probe --browsers /tmp/lf-playwright-browsers
       - name: "CHG-0782: Maven network probe (diagnostic, never fails)"
         working-directory: .
         continue-on-error: true

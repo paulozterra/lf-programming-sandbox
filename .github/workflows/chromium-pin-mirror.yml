@@ -1,0 +1,77 @@
+name: chromium-pin-mirror
+# CHG-0910: keeps the copy of the pinned Chromium headless shell that the
+# examiner's cloud session downloads (it cannot reach Playwright's CDN). The
+# archive comes from Playwright's CDN, as the Worker downloads it, and is
+# published only if its size, sha256 and extracted files match
+# pilot/orchestrator/chromium_pin.json. Idempotent: an existing copy is never
+# replaced, only read back through its public URL and checked again (a copy
+# that differs fails this job). Runs when the manifest changes on main
+# (a Playwright bump) and on manual dispatch. Static file storage of this
+# repository; nothing is deployed or executed anywhere.
+on:
+  push:
+    branches: [main]
+    paths:
+      - pilot/orchestrator/chromium_pin.json
+      - pilot/orchestrator/chromium_pin_NOTICE.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-pin-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: pinned Chromium copy (release asset of this repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Download from Playwright's CDN and check it against chromium_pin.json
+        id: pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I pilot/orchestrator/chromium_pin.py archive --out "$RUNNER_TEMP/pin/archive.zip"
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          pin = json.load(open("pilot/orchestrator/chromium_pin.json", encoding="utf-8"))
+          print(f"tag={pin['mirror']['tag']}")
+          print(f"asset={pin['mirror']['asset']}")
+          print(f"title=Chromium headless shell {pin['revision']} ({pin['browser_version']}) for Playwright {pin['playwright']}")
+          PY
+      - name: Publish the copy if it is missing (never replaces one)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pin.outputs.tag }}
+          ASSET: ${{ steps.pin.outputs.asset }}
+          TITLE: ${{ steps.pin.outputs.title }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TITLE" \
+              --notes-file pilot/orchestrator/chromium_pin_NOTICE.md --prerelease --latest=false
+          fi
+          names="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! grep -qxF "$ASSET" <<<"$names"; then
+            cp "$RUNNER_TEMP/pin/archive.zip" "$RUNNER_TEMP/pin/$ASSET"
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/pin/$ASSET"
+          fi
+          if ! grep -qxF NOTICE.md <<<"$names"; then
+            cp pilot/orchestrator/chromium_pin_NOTICE.md "$RUNNER_TEMP/pin/NOTICE.md"
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/pin/NOTICE.md"
+          fi
+      - name: Read the copy back as the examiner does (public URL, sha256 checked)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I pilot/orchestrator/chromium_pin.py fetch --browsers "$RUNNER_TEMP/readback"
+          python3 -I pilot/orchestrator/chromium_pin.py verify --browsers "$RUNNER_TEMP/readback"

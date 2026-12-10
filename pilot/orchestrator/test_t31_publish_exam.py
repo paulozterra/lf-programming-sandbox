@@ -562,7 +562,7 @@ def test_examiner_env_reproduces_the_worker_job_exactly():
     assert 'LF_EXAMINER_FIXED_PATH:-/usr/local/bin:/usr/bin:/bin}' in script
 
 
-def _doctor_case(tmp_path, monkeypatch, argv0, *, area_tools=(), present=(), db=True):
+def _doctor_case(tmp_path, monkeypatch, argv0, *, area_tools=(), present=(), db=True, chromium=True):
     commands = [{"name": "visible-1", "argv": [argv0, "-c", "pass"], "timeout_seconds": 60}]
     work, ref, _ = _preflight_case(tmp_path, monkeypatch, commands)
     bin_dir = tmp_path / "vendor-path"
@@ -572,6 +572,7 @@ def _doctor_case(tmp_path, monkeypatch, argv0, *, area_tools=(), present=(), db=
         (bin_dir / name).chmod(0o755)
     monkeypatch.setattr(pe, "VENDOR_PATH", str(bin_dir))
     monkeypatch.setattr(pe, "_database_ready", lambda: db)
+    monkeypatch.setattr(pe, "_pinned_chromium", lambda: chromium)   # CHG-0910
     monkeypatch.setattr(pe, "lot_area", lambda folder, task: "FRONTEND" if area_tools else None)
     return work, ref
 
@@ -624,6 +625,25 @@ def test_doctor_passes_when_the_worker_environment_is_complete(tmp_path, monkeyp
     runtime.write_text("#!/bin/sh\nexit 0\n")
     runtime.chmod(0o755)
     pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
+
+
+def test_doctor_refuses_a_browser_lot_without_the_pinned_chromium(tmp_path, monkeypatch):
+    """CHG-0910: a FRONTEND lot (or any lot running playwright_gate.py) is never
+    measured with a Chromium that is not chromium_pin.json's build; other lots
+    keep working with whatever Chromium the session has."""
+    _doctor_case(tmp_path, monkeypatch, "lf-python", area_tools=True, chromium=False,
+                 present=("lf-python", "node", "npm", "git"))
+    runtime = tmp_path / "runtime-python"
+    runtime.write_text("#!/bin/sh\nexit 0\n")
+    runtime.chmod(0o755)
+    with pytest.raises(pe.ExamBlocked, match=r"^EXAM_ENV_NOT_READY:chromium-pinned-build$"):
+        pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))
+    monkeypatch.setattr(pe, "lot_area", lambda folder, task: None)
+    pe.environment_doctor(tmp_path, "req-1", "t1", str(runtime))     # no browser: unaffected
+    gate = [{"argv": ["python3", pe.BROWSER_GATE, "--cases", "x"]}]
+    assert pe.uses_browser(gate, "BACKEND") and pe.uses_browser([], "FRONTEND")
+    assert not pe.uses_browser([{"argv": ["mvn", "package"]}], "BACKEND")
+    assert not pe.uses_browser([{"argv": ["psql"]}], "DATA")
 
 
 def test_doctor_declares_the_data_toolchain(tmp_path, monkeypatch):

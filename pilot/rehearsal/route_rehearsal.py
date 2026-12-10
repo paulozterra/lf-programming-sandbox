@@ -38,10 +38,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
-         "exam-parity", "backend-demo-login")
+         "exam-parity", "backend-demo-login", "chromium-pin")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
+# CHG-0910: the examiner's Chromium with Playwright's hosts blocked (own job:
+# the side's examiner_env.sh, the Worker's install as control, the FRONTEND
+# canary). What the workflow's steps leave in the out folder is read here.
+CHROMIUM_KINDS = ("chromium-pin",)
+EXAMINER_BROWSERS = "/tmp/lf-playwright-browsers"
+EXAMINER_PYTHON = "/tmp/lf-python-runtime/bin/python"
+WORKER_BROWSERS = "/tmp/lf-worker-browsers"
+WORKER_PYTHON = "/tmp/lf-worker-control/bin/python"
+LF_PYTHON = "/usr/local/bin/lf-python"
+CANARY_TIMEOUT = 16 * 60
 API_KINDS = ("registry-diff", "sweep-dry")
 SELECTOR_KINDS = ("t7-dry", "suites-diff")
 SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
@@ -237,12 +247,15 @@ def cmd_plan(_args) -> int:
         print(f"::error title=Ensayo rechazado::{exc.code}")
         print(json.dumps({"status": "REHEARSAL_REJECTED", "code": exc.code}))
         return 2
-    sides = [c for c in cases if c["kind"] != "data-flyway" and c["kind"] not in EXAMINER_KINDS]
+    sides = [c for c in cases if c["kind"] != "data-flyway" and c["kind"] not in EXAMINER_KINDS
+             and c["kind"] not in CHROMIUM_KINDS]
     flyway = [c for c in cases if c["kind"] == "data-flyway"]
     examiner = [c for c in cases if c["kind"] in EXAMINER_KINDS]
+    chromium = [c for c in cases if c["kind"] in CHROMIUM_KINDS]
     write_outputs({"side_cases": json.dumps(sides, separators=(",", ":")),
                    "flyway_cases": json.dumps(flyway, separators=(",", ":")),
                    "examiner_cases": json.dumps(examiner, separators=(",", ":")),
+                   "chromium_cases": json.dumps(chromium, separators=(",", ":")),
                    "all_cases": json.dumps(cases, separators=(",", ":"))})
     for case in cases:
         print(json.dumps({"status": "REHEARSAL_PLANNED", "id": case["id"], "kind": case["kind"],
@@ -487,6 +500,59 @@ def demo_login_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def probe_browser(python: str, browsers: str, tree: Path) -> dict:
+    """This checkout's chromium_pin.py probe (the same pin for both sides):
+    the installed build's hashes against chromium_pin.json and browser.version."""
+    if not Path(python).is_file():
+        return {"status": "REHEARSAL_PYTHON_ABSENT", "python": python}
+    run = execute([python, "-I", str(ROOT / "pilot/orchestrator/chromium_pin.py"), "probe",
+                   "--browsers", browsers], tree, clean_env(), timeout=300)
+    return last_json(run["stdout_tail"]) or {"status": "REHEARSAL_PROBE_NO_REPORT", "command": run}
+
+
+def chromium_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0910: what the examiner's environment gives with Playwright's hosts
+    blocked (the side's examiner_env.sh ran in the previous step) against the
+    Worker's own install, then the FRONTEND canary in that environment."""
+    rc_text = read_text(out_dir / "examiner_env.rc").strip()
+    env_rc = int(rc_text) if rc_text.lstrip("-").isdigit() else None
+    env_out = read_text(out_dir / "examiner_env.out").strip().splitlines()
+    env_err = read_text(out_dir / "examiner_env.err")
+    source = ("fallback" if "CHROMIUM_FALLBACK" in env_err else
+              "mirror" if "this repository's copy" in env_err else
+              "cdn" if "Playwright's CDN" in env_err else None)
+    examiner = probe_browser(EXAMINER_PYTHON, EXAMINER_BROWSERS, tree)
+    worker = probe_browser(WORKER_PYTHON, WORKER_BROWSERS, tree)
+    canary = {"status": "REHEARSAL_CANARY_NOT_RUN"}
+    if Path(LF_PYTHON).exists():
+        run = execute([LF_PYTHON, "-m", "pilot.workflow_entrypoint", "pilot/orchestrator/exam_canary.py",
+                       "--area", "FRONTEND", "--python", LF_PYTHON], tree, clean_env(), timeout=CANARY_TIMEOUT)
+        canary = {**(last_json(run["stdout_tail"]) or {"status": "REHEARSAL_CANARY_NO_REPORT"}),
+                  "rc": run["rc"], "seconds": run["seconds"]}
+    same = (examiner.get("browser_version") is not None
+            and examiner.get("browser_version") == worker.get("browser_version")
+            and examiner.get("tree_sha256") is not None
+            and examiner.get("tree_sha256") == worker.get("tree_sha256"))
+    return {"status": "REHEARSAL_CHROMIUM_DONE", "examiner_env_stdout": env_out[-5:],
+            "examiner_env_log": [l for l in env_err.splitlines() if "hromium" in l or "CHROMIUM" in l][-12:],
+            "examiner": examiner, "worker": worker, "canary": canary,
+            "facts": {"status": "REHEARSAL_CHROMIUM_DONE",
+                      "cdn_blocked": read_text(out_dir / "cdn_blocked").strip() == "true",
+                      "examiner_env_rc": env_rc, "examiner_env_code": env_out[-1] if env_out else None,
+                      "chromium_source": source, "fallback_warned": source == "fallback",
+                      "examiner_browser_version": examiner.get("browser_version"),
+                      "worker_browser_version": worker.get("browser_version"),
+                      "examiner_pin": examiner.get("status"), "worker_pin": worker.get("status"),
+                      "same_browser": same, "frontend_canary": canary.get("status")}}
+
+
 def flyway_side(tree: Path, case: dict) -> dict:
     undo = case["undo"]
     number = int(UNDO.fullmatch(undo).group(1))
@@ -551,6 +617,8 @@ def cmd_side(args) -> int:
         value = parity_side(tree, case, out.parent)
     elif kind == "backend-demo-login":
         value = demo_login_side(tree, out.parent)
+    elif kind == "chromium-pin":
+        value = chromium_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -617,6 +685,11 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                     "agree": [(b.get(k) or {}).get("agree"), (r.get(k) or {}).get("agree")]}
                 for k in sorted(set(b) | set(r))}
         return {"exams": rows, "loop": [base.get("loop"), ref.get("loop")]}
+    if kind in CHROMIUM_KINDS:
+        keys = ("examiner_env_code", "chromium_source", "examiner_browser_version",
+                "worker_browser_version", "examiner_pin", "same_browser", "frontend_canary")
+        b, r = base.get("facts") or {}, ref.get("facts") or {}
+        return {k: [b.get(k), r.get(k)] for k in keys}
     if kind == "sweep-dry":
         cb, cr = base.get("api_calls") or {}, ref.get("api_calls") or {}
         canon = lambda rows: {json.dumps(x, sort_keys=True, default=str) for x in rows or []}  # noqa: E731

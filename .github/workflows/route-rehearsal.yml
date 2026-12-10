@@ -6,7 +6,9 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # it from main with the branch to rehearse; read the artifact and the job
 # summary (CHG-0893 adds context-budget: each lot's Worker context against its
 # max_context_bytes; CHG-0897 adds exam-parity: the examiner's rehearsal and
-# the Worker's T40 control on the DATA canary lot, base and ref). A PR that changes the rehearsal tool reruns the known cases of
+# the Worker's T40 control on the DATA canary lot, base and ref; CHG-0910 adds
+# chromium-pin: the examiner's Chromium with Playwright's hosts blocked
+# against the Worker's, and the FRONTEND canary). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
 # it in workflow_run); it writes nothing to the repository, issues or PRs.
@@ -26,7 +28,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin]
       request:
         description: "t7-dry: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
         required: false
@@ -84,6 +86,7 @@ jobs:
       side_cases: ${{ steps.plan.outputs.side_cases }}
       flyway_cases: ${{ steps.plan.outputs.flyway_cases }}
       examiner_cases: ${{ steps.plan.outputs.examiner_cases }}
+      chromium_cases: ${{ steps.plan.outputs.chromium_cases }}
       all_cases: ${{ steps.plan.outputs.all_cases }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -397,9 +400,111 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # CHG-0910: the examiner's Chromium with Playwright's two download hosts
+  # blocked, as in the examiner's cloud session. The side's own
+  # examiner_env.sh prepares everything (base: main's script; ref: the
+  # branch's); the Worker's exact install command runs first, unblocked, into
+  # another folder, as the control; an image Chromium of another Playwright
+  # (the session's /opt/pw-browsers) is present, as in the session. Then the
+  # FRONTEND canary runs with that environment. No secret, no token.
+  chromium:
+    name: chromium ${{ matrix.label }} ${{ matrix.case.id }}
+    needs: plan
+    if: needs.plan.outputs.chromium_cases != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(needs.plan.outputs.chromium_cases) }}
+        label: [base, ref]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Add the side worktree
+        id: prepare
+        env:
+          REHEARSAL_CASE: ${{ toJSON(matrix.case) }}
+          SIDE_LABEL: ${{ matrix.label }}
+        run: python3 -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py prepare --label "$SIDE_LABEL" --tree "$RUNNER_TEMP/side"
+      - name: Worker control (worker-native.yml's install command, network open)
+        if: steps.prepare.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/lf-worker-control
+          /tmp/lf-worker-control/bin/python -m pip install --disable-pip-version-check --no-input -q -r "$RUNNER_TEMP/side/pilot/worker_v08/python_runtime_requirements.txt"
+          PLAYWRIGHT_BROWSERS_PATH=/tmp/lf-worker-browsers \
+            /tmp/lf-worker-control/bin/python -m playwright install --with-deps --only-shell chromium
+      - name: Image Chromium of another Playwright (the session's /opt/pw-browsers)
+        if: steps.prepare.outputs.run == 'true'
+        shell: bash
+        env:
+          IMAGE_PLAYWRIGHT: "1.63.0"
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/lf-image-playwright
+          /tmp/lf-image-playwright/bin/python -m pip install --disable-pip-version-check --no-input -q "playwright==$IMAGE_PLAYWRIGHT"
+          sudo mkdir -p /opt/pw-browsers && sudo chown "$(id -u):$(id -g)" /opt/pw-browsers
+          PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers /tmp/lf-image-playwright/bin/python -m playwright install --only-shell chromium
+          ls -d /opt/pw-browsers/chromium_headless_shell-*
+      - name: Block Playwright's download hosts (as the examiner's session)
+        if: steps.prepare.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '0.0.0.0 cdn.playwright.dev playwright.download.prss.microsoft.com\n' | sudo tee -a /etc/hosts
+          mkdir -p "$RUNNER_TEMP/out"
+          if curl -sS --max-time 15 -o /dev/null https://cdn.playwright.dev/ 2>/dev/null \
+             || curl -sS --max-time 15 -o /dev/null https://playwright.download.prss.microsoft.com/ 2>/dev/null; then
+            echo false > "$RUNNER_TEMP/out/cdn_blocked"
+          else
+            echo true > "$RUNNER_TEMP/out/cdn_blocked"
+          fi
+          cat "$RUNNER_TEMP/out/cdn_blocked"
+      - name: Examiner environment (the side's examiner_env.sh, hosts blocked)
+        if: steps.prepare.outputs.run == 'true'
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
+        run: |
+          set +e
+          bash "$RUNNER_TEMP/side/pilot/orchestrator/examiner_env.sh" > "$RUNNER_TEMP/out/examiner_env.out" 2> "$RUNNER_TEMP/out/examiner_env.err"
+          echo $? > "$RUNNER_TEMP/out/examiner_env.rc"
+          cat "$RUNNER_TEMP/out/examiner_env.rc" "$RUNNER_TEMP/out/examiner_env.out"
+          grep -E "CHROMIUM|Chromium|chromium_pin" "$RUNNER_TEMP/out/examiner_env.err" || true
+          exit 0
+      - name: Browsers measured and the FRONTEND canary (hosts still blocked)
+        if: steps.prepare.outputs.run == 'true'
+        timeout-minutes: 20
+        shell: bash
+        env:
+          REHEARSAL_CASE: ${{ toJSON(matrix.case) }}
+          SIDE_LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          [ -r /tmp/lf-examiner.env ] && . /tmp/lf-examiner.env
+          python3 -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py side --label "$SIDE_LABEL" --tree "$RUNNER_TEMP/side" --out "$RUNNER_TEMP/out/side-$SIDE_LABEL.json"
+      - name: Keep the side result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: side-${{ matrix.case.id }}-${{ matrix.label }}
+          path: ${{ runner.temp }}/out/side-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   compare:
     name: result ${{ matrix.case.id }}
-    needs: [plan, base, ref, flyway, examiner]
+    needs: [plan, base, ref, flyway, examiner, chromium]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
