@@ -105,7 +105,7 @@
                 {"side": "ref", "fact": "frontend5_register", "equals": "OK"},
                 {"side": "ref", "fact": "frontend5_gate", "equals": "PASS"},
                 {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "ficha-readiness", "kind": "ficha-readiness", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "7c849b468106e03b770e8839b942d3b5ccd33b9a", "notes": "CHG-0915: synthetic login ficha with Acceder without behavior; T7 warns, never blocks; gap in notice, task-pack and brief; unreadable vocabulary -> FICHA_REVISION_NO_DISPONIBLE",
+    {"id": "ficha-readiness", "kind": "ficha-readiness", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "7c849b468106e03b770e8839b942d3b5ccd33b9a", "notes": "CHG-0915: synthetic login ficha with Acceder without behavior; T7 warns, never blocks; gap in notice, task-pack and brief; unreadable vocabulary gives FICHA_REVISION_NO_DISPONIBLE",
      "expect": [{"side": "base", "fact": "gaps_file", "equals": false},
                 {"side": "base", "fact": "t7_blocked_by_ficha", "equals": false},
                 {"side": "base", "fact": "t7_blocked", "equals": "REUTILIZACION_INDETERMINADA"},

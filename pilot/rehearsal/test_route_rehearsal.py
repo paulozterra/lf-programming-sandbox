@@ -622,3 +622,10 @@ def test_ficha_readiness_diff_pairs_every_fact():
     diff = rr.diff_sides("ficha-readiness", base, ref)
     assert diff["facts"]["gaps_file"] == [False, True]
     assert diff["changed"] == ["gaps_file"]
+
+
+def test_self_test_notes_pass_the_input_validation():
+    """CHG-0915: the self-test dispatches every case through the same input
+    validation (REHEARSAL_NOTES_INVALID would stop it before any side runs)."""
+    cases = json.loads(rr.SELF_TEST.read_text("utf-8"))["cases"]
+    assert all(rr.NOTES.fullmatch(case.get("notes", "")) for case in cases)
