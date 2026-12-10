@@ -56,6 +56,8 @@ Disparo: la rutina de evento reacciona a un issue `exam-request` **abierto** (ex
 
 Si el issue tiene un comentario "Examen retirado (E2)", el examen anterior se retiró porque su referencia no pasó el ensayo T40, y el comentario trae el código. Si el código es de un comando visible, corregir la referencia para que lo pase (por ejemplo, implementar todas las operaciones del contrato asociadas a las reglas del lote). Si es `HIDDEN_ORACLE_FAILED`, la referencia pasó los visibles y falló el examen oculto en el Worker: revisar el punto de partida del examen (la base que dejan los visibles, ver «Lote DATA» en §3) antes que la referencia. Si un lote vuelve a fallar por la misma causa, la ruta no retira el examen otra vez: se detiene con `EXAM_REHEARSAL_LOOP_STOPPED` y avisa en el issue del pedido (CHG-0897).
 
+Si el comentario dice "Examen retirado (E2) por decisión del owner" (`OWNER_UNDERIVABLE:<CHG>`, CHG-0919), el owner declaró que el examen anterior no era derivable de la ficha. El examen nuevo sigue §3 al pie de la letra: cada caso cita la ficha fijada del pedido y lo que la ficha no define (sección "No definido en la ficha" del brief) no se examina. Ese retiro no gasta el presupuesto de retiros por ensayo.
+
 ## 2. Brief (sin explorar el repo)
 
 ```bash
@@ -180,6 +182,14 @@ Tras 3 vueltas sin éxito: etiqueta `examiner-blocked` en el issue, quitar `exam
 ## 7. Resumen de la corrida
 
 Una línea por tarea: `task → PR #n` o `task → examiner-blocked (<código>)`, más la lista `stale` si no está vacía.
+
+## 6.1 Retiro de un examen no derivable (decisión del owner, CHG-0919)
+Cuando el owner concluye, con evidencia y sin contenido del examen en el repo, que un examen publicado exige lo que la ficha no define, el camino es gobernado y no se edita el historial a mano:
+1. **Decisión.** Un PR del owner con su CHG agrega una fila a `pilot/registry/exam_withdrawals.json` (`LF_EXAM_WITHDRAWAL_V1`, solo agregar): `task`, `request`, el `holdout_sha256` de la metadata pública del examen, `cause` `EXAMEN_NO_DERIVABLE`, `decision_chg`, `approved_by` `owner`, `approved_on`, `evidence` (`t40_run` o `null`, las rutas `ficha:` de las brechas y un resumen sin contenido del examen) y `charged_runs` (de 1 a 3 corridas: `run_id`, `proposal_commit_sha` = el commit de la propuesta que corrió el Worker, `task_pack_sha256` = el del task-pack de esa corrida). `python3 pilot/orchestrator/exam_withdrawal.py check --base origin/main` valida la fila y que el registro solo crezca.
+2. **Retiro.** El siguiente barrido CP3.6 ve la fila mientras ese examen siga publicado y abre el PR E2 de retiro con `LF-E2-Reason: OWNER_UNDERIVABLE:<CHG>`. Política C solo lo acepta si en main existe la fila para ese examen y esa causa. No gasta el presupuesto de retiros por ensayo.
+3. **Examen nuevo.** El examinador escribe un examen derivado (§3) y CP3.6 vuelve a registrar el lote con él, como tras cualquier retiro E2.
+4. **Devolución de intentos.** Con el registro ya anclado al examen nuevo, `python3 pilot/orchestrator/exam_withdrawal.py forgive --task <tarea> --write` escribe `pilot/worker_v08/examiner_defects/<tarea>.json` (T32, sin cambios de esquema) desde la fila; va en un PR con su CHG. Antes de ese anclaje se niega (`EXAM_WITHDRAWAL_NOT_REANCHORED`), y T32 solo perdona las corridas mientras el registro apunte a un examen distinto del retirado.
+5. Si el lote ya agotó sus intentos, se combina con `lot_recovery`, como hoy.
 
 ## Nunca
 

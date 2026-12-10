@@ -17,7 +17,9 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # adds t7-remark: t7-dry after re-marking the side's committed registry with
 # its own code, offline, in the throwaway tree; CHG-0917 adds audit-ficha-brecha:
 # synthetic audit findings that need a decision of the ficha through the side's
-# T7 finding policy and report validator). A PR that changes the rehearsal tool reruns the known cases of
+# T7 finding policy and report validator; CHG-0919 adds exam-withdrawal: owner
+# withdrawal of an exam not derivable from the ficha through E2 and T32,
+# synthetic task and hashes). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
 # it in workflow_run); it writes nothing to the repository, issues or PRs.
@@ -37,7 +39,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal]
       request:
         description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
         required: false

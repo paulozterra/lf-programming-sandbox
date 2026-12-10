@@ -532,7 +532,9 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-0915 (design "ficha lista para programar" approved by the coordinator
     # 2026-12-10): a T7-generated PR may carry ficha_gaps.json, only if it equals
     # the one recomputed from analysis.json (GENERATED_CONTENT_DRIFT otherwise).
-    "pilot/auto_integrate.py": "fe45e8d72b264972529d490eb543ca6ef5dba281a828aa611bc6c2be83ca76a1",
+    # CHG-0919 (same design, part D): verify_exam_retire also accepts an E2 PR
+    # whose commit names an owner withdrawal of that exact exam (exam_withdrawals.json).
+    "pilot/auto_integrate.py": "93245af58fa181e1c18e275691ac2216420a0583a17e120d61cfe10201070f94",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

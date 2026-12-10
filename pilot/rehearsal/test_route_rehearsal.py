@@ -719,3 +719,28 @@ def test_audit_ficha_brecha_runs_both_sides_in_the_side_jobs_without_secrets(mon
     diff = rr.diff_sides("audit-ficha-brecha", {"facts": {"published_reports": "ABSENT"}},
                          {"facts": {"published_reports": "UNCHANGED"}})
     assert diff["changed"] == ["published_reports"]
+
+
+def test_exam_withdrawal_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0919: the side's code decides; the tool runs isolated, no token."""
+    assert "exam-withdrawal" in rr.KINDS
+    assert "exam-withdrawal" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_WITHDRAWAL_DONE",
+                                             "facts": {"status": "REHEARSAL_WITHDRAWAL_DONE",
+                                                       "budget_after_owner": 0}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.withdrawal_side(tmp_path, tmp_path)
+    assert value["facts"]["budget_after_owner"] == 0
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("exam_withdrawal.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.WITHDRAWAL_TIMEOUT
+    diff = rr.diff_sides("exam-withdrawal", {"facts": {"budget_after_owner": 1}},
+                         {"facts": {"budget_after_owner": 0}})
+    assert diff["changed"] == ["budget_after_owner"]
