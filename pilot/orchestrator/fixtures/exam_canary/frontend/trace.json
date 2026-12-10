@@ -1,5 +1,20 @@
 {
-  "CANARY_ENV_BROWSER": "env:Worker browser gate (backend, next dev, Chromium)",
-  "CANARY_ENV_NODE": "env:node and npm on the Worker fixed PATH",
-  "CANARY_HOME_TEXT": "contract:frontend/src/app/page.tsx"
+  "CANARY_ENV_BROWSER": {
+    "trace": "env:Worker browser gate (backend, next dev, Chromium)",
+    "derived_from": [
+      "env:Worker browser gate (backend, next dev, Chromium)"
+    ]
+  },
+  "CANARY_ENV_NODE": {
+    "trace": "env:node and npm on the Worker fixed PATH",
+    "derived_from": [
+      "env:node and npm on the Worker fixed PATH"
+    ]
+  },
+  "CANARY_HOME_TEXT": {
+    "trace": "contract:frontend/src/app/page.tsx",
+    "derived_from": [
+      "contract:frontend/src/app/page.tsx"
+    ]
+  }
 }

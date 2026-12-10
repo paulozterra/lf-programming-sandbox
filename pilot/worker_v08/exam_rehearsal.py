@@ -67,6 +67,47 @@ def reference_gate_failure(control: Path, source: Path, raw_task: dict, task: st
     return None
 
 
+# CHG-0916: a legacy exam (no per-case derivation) stays valid; it is only noted.
+LEGACY_NOTE = " derivation=LEGADO_SIN_DERIVACION"
+
+
+def derivation_failure(control: Path, data: Path, task: str, private: Path, holdout_sha: str,
+                       raw_task: dict, source: Path, patch: str) -> tuple[str | None, bool]:
+    """CHG-0916 (part B): the per-case derivation of a V3 reference, checked
+    again here, independently of publish_exam, with main's code against the
+    request's ficha and gaps in the data tree. Returns (failure, legacy):
+    failure is "EXAM_CASE_UNDERIVABLE:exit=<n>:<motive>" or
+    "EXAM_CASE_CONTRADICTS_FICHA:exit=<n>:<ficha path>" (never the case's
+    name or content); legacy is True for a V1/V2 reference."""
+    from native_exam_control import load_reference_derivation, changed_paths
+    import exam_derivation as ed
+    from pilot.orchestrator.request_lifecycle import request_for_task
+    loaded = load_reference_derivation(private, task, holdout_sha)
+    if loaded is None:
+        return None, True
+    try:
+        request = request_for_task(task, root=data)
+        lot = ed.lot_for_task(data, request, raw_task["task_spec"])
+        context = ed.request_context(data, request, lot.get("area"), code_root=control)
+    except Exception:
+        return "EXAM_DERIVATION_CONTEXT_UNRESOLVED", False
+    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
+             else lot.get("requirement_ids"))
+    patched = set(changed_paths(patch))
+
+    def public_path(value: str) -> bool:
+        return bool(value) and ".." not in Path(value).parts and not Path(value).is_absolute() and (
+            (source / value).is_file() or value in patched)
+
+    rows = loaded["derivation"]
+    failures = ed.validate(rows, {k: row["kind"] for k, row in rows.items()},
+                           lot_rules=set(bound or []), request=request, public_path=public_path, **context)
+    if not failures:
+        return None, False
+    prefix, key, motive = failures[0].split(":", 2)
+    return f"{prefix}:exit={key}:{motive}", False
+
+
 def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
              key: str) -> str:
     sys.path.insert(0, str(control / "pilot/worker_v08"))
@@ -104,6 +145,10 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         gate_failure = reference_gate_failure(control, source, raw_task, task, patch)
         if gate_failure is not None:
             return "REHEARSAL_FAIL:" + gate_failure
+        underivable, legacy = derivation_failure(control, data, task, private, holdout_sha,
+                                                 raw_task, source, patch)
+        if underivable is not None:
+            return "REHEARSAL_FAIL:" + underivable
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
         convention_v2 = load_reference_signal(private, task, holdout_sha) is not None
         started = time.monotonic()
@@ -119,8 +164,8 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
             minutes = f"{int(needed // 60) + 1}/{WORKER_STEP_BUDGET_SECONDS // 60}min"
             if needed > WORKER_STEP_BUDGET_SECONDS - BUDGET_MARGIN_SECONDS:
                 return "REHEARSAL_FAIL:EXAM_TIME_BUDGET_EXCEEDED " + minutes
-            return "REHEARSAL_PASS time_budget=" + minutes
-        return "REHEARSAL_PASS"
+            return "REHEARSAL_PASS time_budget=" + minutes + (LEGACY_NOTE if legacy else "")
+        return "REHEARSAL_PASS" + LEGACY_NOTE
     failed = [n for n in result.get("visible_failed", []) if re.fullmatch(r"[a-z0-9_-]{1,64}", n)]
     patch = result.get("patch_reason")
     return ("REHEARSAL_FAIL:" + result["reason"]

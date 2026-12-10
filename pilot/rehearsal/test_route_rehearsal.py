@@ -629,3 +629,28 @@ def test_self_test_notes_pass_the_input_validation():
     validation (REHEARSAL_NOTES_INVALID would stop it before any side runs)."""
     cases = json.loads(rr.SELF_TEST.read_text("utf-8"))["cases"]
     assert all(rr.NOTES.fullmatch(case.get("notes", "")) for case in cases)
+
+
+def test_exam_derivation_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0916: the side's code decides; the tool runs isolated, no token."""
+    assert "exam-derivation" in rr.KINDS
+    assert "exam-derivation" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_DERIVATION_DONE",
+                                             "facts": {"status": "REHEARSAL_DERIVATION_DONE",
+                                                       "publish_derived": "DERIVED:64,65"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.derivation_side(tmp_path, tmp_path)
+    assert value["facts"]["publish_derived"] == "DERIVED:64,65"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("exam_derivation.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.DERIVATION_TIMEOUT
+    diff = rr.diff_sides("exam-derivation", {"facts": {"publish": "ABSENT"}},
+                         {"facts": {"publish_gap": "EXAM_CASE_UNDERIVABLE:CASE_A:BRECHA_ANOTADA"}})
+    assert diff["changed"] == ["publish", "publish_gap"]

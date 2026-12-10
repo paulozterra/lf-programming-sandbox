@@ -1,12 +1,62 @@
 {
-  "CANARY_DATA_CONSTRAINT": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
-  "CANARY_DATA_INDEX": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
-  "CANARY_DATA_MIGRATION": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
-  "CANARY_DATA_QUERY": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
-  "CANARY_DATA_REAPPLY": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
-  "CANARY_DATA_ROLLBACK": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
-  "CANARY_DATA_ROLLBACK_HISTORY": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
-  "CANARY_ENV_DATABASE": "env:disposable PostgreSQL of the Worker bridge",
-  "CANARY_ENV_DB_NOT_CLEAN": "env:own copy of the database before every case (CHG-0742)",
-  "CANARY_ENV_DB_NOT_WORKER_STATE": "env:the Worker's hidden exam starts on the database the visible commands leave (CHG-0897)"
+  "CANARY_DATA_CONSTRAINT": {
+    "trace": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_DATA_INDEX": {
+    "trace": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_DATA_MIGRATION": {
+    "trace": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_DATA_QUERY": {
+    "trace": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_DATA_REAPPLY": {
+    "trace": "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_DATA_ROLLBACK": {
+    "trace": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_DATA_ROLLBACK_HISTORY": {
+    "trace": "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+    "derived_from": [
+      "contract:apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+    ]
+  },
+  "CANARY_ENV_DATABASE": {
+    "trace": "env:disposable PostgreSQL of the Worker bridge",
+    "derived_from": [
+      "env:disposable PostgreSQL of the Worker bridge"
+    ]
+  },
+  "CANARY_ENV_DB_NOT_CLEAN": {
+    "trace": "env:own copy of the database before every case (CHG-0742)",
+    "derived_from": [
+      "env:own copy of the database before every case (CHG-0742)"
+    ]
+  },
+  "CANARY_ENV_DB_NOT_WORKER_STATE": {
+    "trace": "env:the Worker's hidden exam starts on the database the visible commands leave (CHG-0897)",
+    "derived_from": [
+      "env:the Worker's hidden exam starts on the database the visible commands leave (CHG-0897)"
+    ]
+  }
 }

@@ -1,0 +1,202 @@
+{
+  "schema_version": "LF_EXAM_DERIVATION_LEGACY_V1",
+  "note": "CHG-0916: exámenes publicados antes de la derivación por caso. Siguen valiendo (legado sin derivación); un examen nuevo no entra aquí. Generado de los claude_meta y los nombres de pilot/holdouts, sin descifrar nada.",
+  "base_commit": "e082f30952daedaae5a93171a4c79c436a1bc762",
+  "exams": [
+    {
+      "task": "ex8b",
+      "request": null,
+      "holdout_sha256": null
+    },
+    {
+      "task": "f5backend",
+      "request": "f5-login",
+      "holdout_sha256": "bbe05bea60342b1769864d50fc2d481d83e55073660f29af166abc09f984cbac"
+    },
+    {
+      "task": "p4be",
+      "request": "p4-prioridad",
+      "holdout_sha256": "30126b838c784a2508a393076dcf521851b683c9353d5af59d7570aaedda2c70"
+    },
+    {
+      "task": "p4be2",
+      "request": "p4-prioridad",
+      "holdout_sha256": "30126b838c784a2508a393076dcf521851b683c9353d5af59d7570aaedda2c70"
+    },
+    {
+      "task": "p4be3",
+      "request": "p4-prioridad",
+      "holdout_sha256": "30126b838c784a2508a393076dcf521851b683c9353d5af59d7570aaedda2c70"
+    },
+    {
+      "task": "p4data",
+      "request": "p4-prioridad",
+      "holdout_sha256": "317d37eaaf569b4d37a40f5d5664653be0d29cfe29ea8820cdf0ed92ccc43a12"
+    },
+    {
+      "task": "req1005backend1",
+      "request": "req-1005",
+      "holdout_sha256": "6ff2254c9e793093ef48edc396997b1cc7a4013fc9bb65af0b93e2b1bd588b06"
+    },
+    {
+      "task": "req1005frontend2",
+      "request": "req-1005",
+      "holdout_sha256": "ff04cdef5d28214a3139e12409716f66808586b5c0bd88363e1e8b9089804724"
+    },
+    {
+      "task": "req1005frontend22",
+      "request": "req-1005",
+      "holdout_sha256": "2e4a5af187f4179a51e3ee73fa2c378d40ebaf38e879d5ee1a8d0da030e01dd8"
+    },
+    {
+      "task": "req1095backend3",
+      "request": "req-1095",
+      "holdout_sha256": "e3420e2ea35f05818e9c88f3a2705392f48f8da5a91b5df755b6c822e164f73c"
+    },
+    {
+      "task": "req1095contrato2",
+      "request": "req-1095",
+      "holdout_sha256": "25db6ab73032b79126a87c344b5416bebc6f35e382ccf3b7c2ba15f1ffce8cef"
+    },
+    {
+      "task": "req1095data1",
+      "request": "req-1095",
+      "holdout_sha256": "3200a9821d3bbcdb2e26ff31baca8d48136bd7a7740db19d4f049259b0232043"
+    },
+    {
+      "task": "req1095frontend4",
+      "request": "req-1095",
+      "holdout_sha256": "61457ca0136f6aca7c0e590dbf804f568e7754a40f60beb76b2b378fce61bc59"
+    },
+    {
+      "task": "req1201data1",
+      "request": "req-1201",
+      "holdout_sha256": "02bb879742a8de57c469b0a95a4ef665da2b4dec9cf47bd7c9114d4026e3a935"
+    },
+    {
+      "task": "req1226backend3",
+      "request": "req-1226",
+      "holdout_sha256": "900071d642499693b421cfbc08198b0ddbdbae54015506d0197e45203745da95"
+    },
+    {
+      "task": "req1226contrato2",
+      "request": "req-1226",
+      "holdout_sha256": "b61a91b6706ead4b0c9d1cadc4d0e74e0afacc7a22fe6d6aab1f43812e5b4f80"
+    },
+    {
+      "task": "req1226data1",
+      "request": "req-1226",
+      "holdout_sha256": "aa8e0e60f798631dfc77662be63315d0e7f8c5108bc83852b9bc33fc84b8cef1"
+    },
+    {
+      "task": "req1226frontend4",
+      "request": "req-1226",
+      "holdout_sha256": "986c97ed95aa687d5c6dd0de8c3faad959b4e44f91e0dd435acfdf4c8af89f73"
+    },
+    {
+      "task": "req1226frontend5",
+      "request": "req-1226",
+      "holdout_sha256": "0e497d5f090e758f956a88b504cb62e1dbde0c947c64084714e0038fdc30ec3d"
+    },
+    {
+      "task": "req186backend2",
+      "request": "req-186",
+      "holdout_sha256": "e474c552015c12aa025441dd518ac1cf53c24a07ed8276fce48164c04c388f0b"
+    },
+    {
+      "task": "req186contrato1",
+      "request": "req-186",
+      "holdout_sha256": "1f793bec4d1d9eb5f9972700e207d10553a6b6e6b07ac89b0ccd577f72280dc8"
+    },
+    {
+      "task": "req186frontend3",
+      "request": "req-186",
+      "holdout_sha256": "df2d4b16bcca73e942d1a502b7f21a4a6163af3ccad2d026dee1a94b9ae0f2d3"
+    },
+    {
+      "task": "req286backend2",
+      "request": "req-286",
+      "holdout_sha256": "27cc8e218158804f70ac8a2be5014d1dc13566b9ef1e8a0b1c477b9ca5b54a43"
+    },
+    {
+      "task": "req286contrato1",
+      "request": "req-286",
+      "holdout_sha256": "59e17e34b6ec0ea979b2b9f9bdb8b3d1f40cf41c4822d3ce2c3f0d4fa38f41c7"
+    },
+    {
+      "task": "req286frontend3",
+      "request": "req-286",
+      "holdout_sha256": "cd540bd702fa043c403ad10883d8bb5ee062f47ff06d7f7c67ad89e3948cec0f"
+    },
+    {
+      "task": "req391backend4",
+      "request": "req-391",
+      "holdout_sha256": "e6b9fdf71c40773a6776734ddfb5c7b2301faa4f9b36c58784cf7835ec975145"
+    },
+    {
+      "task": "req391contrato3",
+      "request": "req-391",
+      "holdout_sha256": "cd7ef656357b05dbd0286affcc9a1e417e0dd7de4fc5e9ff110c961811b6d229"
+    },
+    {
+      "task": "req391data2",
+      "request": "req-391",
+      "holdout_sha256": "c66b1126833c2268c2537887ca3a9bae29a191f9f44dcdf5da30eb699ffa9d6d"
+    },
+    {
+      "task": "req391frontend5",
+      "request": "req-391",
+      "holdout_sha256": "16e39262a0accc9ed28204f08af9c0e60693f8839eeefd9c090232de293afcfa"
+    },
+    {
+      "task": "req391infra1",
+      "request": "req-391",
+      "holdout_sha256": "fad4954fe0b040be51f37d463cde3b5911a9514c4b70ffd040f09aa3c8ffdd5c"
+    },
+    {
+      "task": "req619backend3",
+      "request": "req-619",
+      "holdout_sha256": "a5a955a6184bccaa086d4ad712b6ef17411463586d8ae2d14cf0efb6c811fa34"
+    },
+    {
+      "task": "req619data1",
+      "request": "req-619",
+      "holdout_sha256": "63c880f00cb9d5660e217cea6ce32a4f195bd0406202188eeedbb80ad6d129ed"
+    },
+    {
+      "task": "req652backend2",
+      "request": "req-652",
+      "holdout_sha256": "5287739f0a291be3965b81e3eec0589b57150437bbbb071c5c33e98d6e26621d"
+    },
+    {
+      "task": "req652backend22",
+      "request": "req-652",
+      "holdout_sha256": "f712500afa23b3816fda4dac6bde604a8abc496015eab6e6b8ec1161c72ffbc8"
+    },
+    {
+      "task": "req652contrato1",
+      "request": "req-652",
+      "holdout_sha256": "689e698aa0a4c54ac6084a6f7851b68aa1052712c22bbddb97a039e238a16a14"
+    },
+    {
+      "task": "req652frontend3",
+      "request": "req-652",
+      "holdout_sha256": "6fbe07367684a1be28504b0575d74d1405d93cad3c27c99bf8da6680bbe60f73"
+    },
+    {
+      "task": "req652frontend4",
+      "request": "req-652",
+      "holdout_sha256": "51780450246b5ea2bc6fee484de21238cb45fbabece7a1691a7cd9da730b5373"
+    },
+    {
+      "task": "req825backend1",
+      "request": "req-825",
+      "holdout_sha256": "7ba591c80d3030c4f4aded5734bbf4d08dd7582fb7dcec853e4541d4ac21c3b8"
+    },
+    {
+      "task": "req973backend1",
+      "request": "req-973",
+      "holdout_sha256": "748c962601b2419f26c153e799bb403226f36753b7f110cc6c3cc19783527905"
+    }
+  ]
+}

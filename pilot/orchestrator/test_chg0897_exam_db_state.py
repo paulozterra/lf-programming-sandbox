@@ -131,4 +131,4 @@ def test_the_data_canary_starts_where_the_worker_starts():
     first_migration = text.index('run(["-f", str(MIGRATION)])')
     assert worker_state < own_reset < first_migration
     trace = json.loads((ROOT / "pilot/orchestrator/fixtures/exam_canary/data/trace.json").read_text("utf-8"))
-    assert trace["CANARY_ENV_DB_NOT_WORKER_STATE"].startswith("env:")
+    assert trace["CANARY_ENV_DB_NOT_WORKER_STATE"]["trace"].startswith("env:")   # CHG-0916: derived form

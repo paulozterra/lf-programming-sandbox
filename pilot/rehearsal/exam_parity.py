@@ -92,6 +92,22 @@ def pin_surefire_order(tree: Path, order: str) -> str:
     return git(tree, "rev-parse", "HEAD")
 
 
+def side_trace(pe, source: Path, dest: Path) -> Path:
+    """CHG-0916: the synthetic canary trace in the form this side's
+    publish_exam reads. A side with per-case derivation gets each legacy
+    entry derived from its own target (the canary's citations are its
+    contract files and environment probes); an older side gets the flat
+    form. Never a real exam (rule 4)."""
+    trace = json.loads(source.read_text("utf-8"))
+    if hasattr(pe, "check_derivation"):
+        trace = {code: value if isinstance(value, dict) else {"trace": value, "derived_from": [value]}
+                 for code, value in trace.items()}
+    else:
+        trace = {code: value["trace"] if isinstance(value, dict) else value for code, value in trace.items()}
+    dest.write_text(json.dumps(trace, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return dest
+
+
 def examiner(tree: Path, exam: Path, python: str) -> tuple[str, bytes | None, float]:
     """The tree's publish_exam.rehearse on the canary lot, with this exam.
     Returns (EXAM_READY_TO_PUBLISH or the block code, oracle bytes, seconds)."""
@@ -113,7 +129,8 @@ def examiner(tree: Path, exam: Path, python: str) -> tuple[str, bytes | None, fl
         lot_reference(tree, reference)
         args = SimpleNamespace(
             task=canary["task"], request=canary["request"], script=exam / "exam.py",
-            trace=exam / "trace.json", family=CANARY.lower(), version="parity", name="holdout",
+            trace=side_trace(pe, exam / "trace.json", Path(tmp) / "trace.json"),
+            family=CANARY.lower(), version="parity", name="holdout",
             timeout=600, max_output=8000, worktree=tree, reference=reference,
             mutants=ec.FIXTURES / CANARY.lower() / "mut", python=python)
         pe.exercise_v2 = capture

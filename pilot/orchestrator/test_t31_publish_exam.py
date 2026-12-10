@@ -585,7 +585,7 @@ def test_doctor_names_a_missing_visible_binary_before_any_case(tmp_path, monkeyp
     ran = []
     monkeypatch.setattr(pe, "visible_preflight", lambda *a: ran.append("preflight"))
     monkeypatch.setattr(pe, "exercise_v2", lambda *a: ran.append("exam"))
-    for name in ("check_trace", "check_trace_lot", "lint_overlay_scope", "worker_load"):
+    for name in ("check_trace", "check_trace_lot", "lint_overlay_scope", "worker_load", "check_derivation"):
         monkeypatch.setattr(pe, name, lambda *a, **k: None)
     monkeypatch.setattr(pe, "exam_signal", lambda *a: {"64": "REQUEST"})
     script, trace = tmp_path / "exam.py", tmp_path / "trace.json"
@@ -708,7 +708,10 @@ def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
     canary = exam_canary.CANARIES[name.upper()]
     lot_paths = exam_canary.lot_paths(canary)
     script = (CANARY / name / "exam.py").read_text()
-    trace = json.loads((CANARY / name / "trace.json").read_text())
+    # CHG-0916: every canary case declares its derivation (its own contract
+    # file or environment probe); the rest of the checks see the flat trace.
+    trace, cases = _derivation_module().split_trace(json.loads((CANARY / name / "trace.json").read_text()))
+    assert set(cases) == set(trace)
     v2.lint(script)
     pe.lint_script(script)
     assert set(trace) == set(v2.codes(script))
@@ -726,6 +729,13 @@ def test_canary_fixtures_follow_the_v2_convention_and_their_lot(name, tmp_path):
         reference = tmp_path / "ref"
         reference.mkdir()
     real_pe.lint_overlay_scope(tmp_path, canary["request"], canary["task"], reference, mutants)
+    # CHG-0916: the canary's derivation passes publish_exam's own check and
+    # travels keyed by exit code, one entry per signal entry.
+    from types import SimpleNamespace
+    derived = real_pe.check_derivation(
+        tmp_path, SimpleNamespace(request=canary["request"], task=canary["task"], worktree=ROOT,
+                                  reference=reference), script, trace, cases, True)
+    assert set(derived) == set(signal)
 
     def reference_text(rel):
         fixed = reference / rel
@@ -797,7 +807,7 @@ def test_data_canary_lot_is_the_existing_migration_and_its_rollback():
     killed = {"no-email-check": "CANARY_DATA_CONSTRAINT", "rollback-partial": "CANARY_DATA_ROLLBACK",
               "rollback-no-history": "CANARY_DATA_ROLLBACK_HISTORY"}
     assert sorted(d.name for d in (CANARY / "data/mut").iterdir()) == sorted(killed)
-    trace = json.loads((CANARY / "data/trace.json").read_text())
+    trace, _ = _derivation_module().split_trace(json.loads((CANARY / "data/trace.json").read_text()))
     assert all(trace[code].startswith("contract:") for code in killed.values())
 
 
@@ -951,3 +961,11 @@ def test_canary_shows_the_tail_of_a_slow_visible_command_and_restores_maven_args
     exam_canary.run("BACKEND", ROOT, sys.executable)
     assert seen[0].startswith("-Dbase=1 ") and exam_canary.MAVEN_TRACE_ARGS[0] in seen[0]
     assert os.environ["MAVEN_ARGS"] == "-Dbase=1"                          # restored
+
+
+def _derivation_module():
+    worker = str(ROOT / "pilot/worker_v08")
+    if worker not in sys.path:
+        sys.path.insert(0, worker)
+    import exam_derivation
+    return exam_derivation
