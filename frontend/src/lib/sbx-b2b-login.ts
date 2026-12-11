@@ -7,6 +7,8 @@ export const HOME_ROUTE = "/home";
 export const SESSION_KEY = "sbx-session-token";
 const api = createClient<paths>({ baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "" });
 
+// Central SBX_DS_V1 token registry, pinned to the registered screen material.
+// The registered colors are defined only here; components consume these tokens.
 export const tokens = {
   navy_core: "#0F172A",
   navy_muted: "#334155",
@@ -55,6 +57,14 @@ export const tokens = {
   text_body_small: { fontSize: "14px", lineHeight: "20px" },
   text_button: { fontSize: "14px", lineHeight: "20px", fontWeight: 700 },
   font_family_base: "Inter, sans-serif",
+  // Registered composition: divider thickness and credential icon size.
+  sbx_border_width: "1px",
+  sbx_credential_icon_size: "20px",
+  // Structural fill and centering, not independent design measurements.
+  layout_fill: "100%",
+  layout_center: "50%",
+  layout_viewport_height: "100dvh",
+  layout_zero: 0,
 } as const;
 
 export const errorCatalog = {
@@ -63,30 +73,42 @@ export const errorCatalog = {
     message: "No pudimos validar tus datos de acceso. Revisa la información e inténtalo nuevamente.",
     suggestedAction: "Verifica tu correo y contraseña. Si no recuerdas tu contraseña, utiliza la opción de recuperación.",
     actionLabel: "Revisar datos",
+    action: "REVIEW_CREDENTIALS",
   },
   "SBX-B2B-E-RATE": {
     title: "Demasiadas solicitudes",
     message: "Se alcanzó temporalmente el límite de operaciones.",
     suggestedAction: "Espere unos minutos antes de volver a intentar.",
     actionLabel: "Reintentar después",
+    action: "RETRY_LATER",
   },
   "SBX-B2B-E-NETWORK": {
     title: "Conexión interrumpida",
     message: "Se perdió la conexión durante la operación.",
     suggestedAction: "Verifique su conexión. La aplicación intentará recuperar el estado.",
     actionLabel: "Reintentar",
+    action: "RETRY",
   },
   "SBX-B2B-E-UNEXPECTED": {
     title: "No pudimos completar la operación",
     message: "Ocurrió un error inesperado.",
     suggestedAction: "Use el código de referencia para solicitar soporte.",
     actionLabel: "Contactar soporte",
+    action: "SUPPORT_REFERENCE",
   },
 } as const;
 export type ErrorCode = keyof typeof errorCatalog;
 type Failure = components["schemas"]["LoginFailure"];
 type Success = components["schemas"]["LoginSuccess"];
-export type Result = { ok: true; success: Success } | { ok: false; code: ErrorCode; correlationId?: string };
+export type Result =
+  | { ok: true; success: Success }
+  | { ok: false; code: ErrorCode; traceCode?: string };
+
+function safeTraceCode(value: unknown): string | undefined {
+  return typeof value === "string" && value.length === 21 && /^SBX-[0-9]{8}-[A-Z0-9]{8}$/.test(value)
+    ? value
+    : undefined;
+}
 
 function known(code: unknown): code is ErrorCode {
   return typeof code === "string" && Object.prototype.hasOwnProperty.call(errorCatalog, code);
@@ -94,7 +116,7 @@ function known(code: unknown): code is ErrorCode {
 export async function authenticate(email: string, password: string): Promise<Result> {
   try {
     const { response, data, error } = await api.POST("/api/auth/login", { body: { email, password } });
-    if (response.status === 200 && data?.outcome === "AUTHENTICATED" && data.token) {
+    if (response.status === 200 && data?.outcome === "AUTHENTICATED" && typeof data.token === "string" && data.token.length > 0) {
       return { ok: true, success: data };
     }
     const failure = error as Failure | undefined;
@@ -105,7 +127,11 @@ export async function authenticate(email: string, password: string): Promise<Res
         : response.status === 503
           ? "SBX-B2B-E-NETWORK"
           : "SBX-B2B-E-UNEXPECTED";
-    return { ok: false, code: known(failure?.error_code) ? failure.error_code : fallback, correlationId: failure?.correlation_id };
+    return {
+      ok: false,
+      code: known(failure?.error_code) ? failure.error_code : fallback,
+      traceCode: safeTraceCode(failure?.trace_code),
+    };
   } catch {
     return { ok: false, code: "SBX-B2B-E-NETWORK" };
   }

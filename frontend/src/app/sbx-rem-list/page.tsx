@@ -6,8 +6,9 @@ import {
   type Reminder,
   type ReminderPriority,
 } from "@/lib/sbx-rem-list";
+import { LOGIN_ROUTE, REMINDERS_ROUTE, SESSION_KEY } from "@/lib/sbx-b2b-login";
 
-const LOGIN_PATH = "/sbx-b2b-login?next=/sbx-rem-list";
+const LOGIN_PATH = `${LOGIN_ROUTE}?next=${REMINDERS_ROUTE}`;
 
 export default function SbxRemListPage() {
   const [query, setQuery] = useState("");
@@ -17,6 +18,10 @@ export default function SbxRemListPage() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (!window.sessionStorage.getItem(SESSION_KEY)) {
+      window.location.assign(LOGIN_PATH);
+      return;
+    }
     let active = true;
     void listReminders(query, priority || undefined)
       .then((result) => {
