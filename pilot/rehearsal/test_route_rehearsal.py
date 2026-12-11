@@ -769,3 +769,47 @@ def test_exam_withdrawal_runs_both_sides_in_the_side_jobs_without_secrets(monkey
     diff = rr.diff_sides("exam-withdrawal", {"facts": {"budget_after_owner": 1}},
                          {"facts": {"budget_after_owner": 0}})
     assert diff["changed"] == ["budget_after_owner"]
+
+
+def test_std_baseline_validates_its_target_and_runs_both_sides_without_secrets(repo, monkeypatch, tmp_path):
+    """CHG-0936: the target is a commit of this repository (never a fork or a
+    commit on no branch); the side's tools measure it, isolated, no token."""
+    assert "std-baseline" in rr.KINDS and "std-baseline" in rr.JSX_KINDS
+    assert "std-baseline" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    for request, code in (("", "REHEARSAL_TARGET_MISSING"), ("someone:x", "REHEARSAL_TARGET_FORK"),
+                          (repo["dangling"], "REHEARSAL_TARGET_NOT_IN_REPO")):
+        with pytest.raises(rr.Rejected) as exc:
+            _case(repo, kind="std-baseline", request=request)
+        assert exc.value.code == code
+    case = _case(repo, kind="std-baseline", request=repo["feature"][:12])
+    assert case["request"] == repo["feature"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[5]).write_text(json.dumps({"status": "REHEARSAL_STD_BASELINE_DONE",
+                                             "facts": {"status": "REHEARSAL_STD_BASELINE_DONE",
+                                                       "verdict": "PASS"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.std_baseline_side(tmp_path, case, tmp_path)
+    assert value["facts"]["verdict"] == "PASS"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("std_baseline.py")
+    assert seen["argv"][4] == repo["feature"]
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.STD_BASELINE_TIMEOUT
+    diff = rr.diff_sides("std-baseline", {"facts": {"verdict": "FAIL", "parser": "ABSENT"}},
+                         {"facts": {"verdict": "PASS", "parser": "PINNED_5.9.3"}})
+    assert diff["changed"] == ["parser", "verdict"]
+
+
+def test_std_baseline_side_jobs_install_only_the_side_trees_pinned_parser():
+    doc = _workflow()
+    for name in ("base", "ref"):
+        steps = [s for s in doc["jobs"][name]["steps"] if "CHG-0936" in s.get("name", "")]
+        assert [s.get("if") for s in steps] == ["steps.prepare.outputs.jsx == 'true'"] * 2
+        run = steps[1]["run"]
+        assert 'cd "$RUNNER_TEMP/side/standards/tools/jsx"' in run and "npm ci --ignore-scripts" in run
+        assert "secrets." not in json.dumps(steps)

@@ -7,8 +7,11 @@ Subcomandos:
   check-diff --base <ref>     STD-GEN-01 en sombra: revisa solo las líneas agregadas respecto de <ref>.
   coverage <mapa.json>        Cobertura positiva: cada identificador de dominio nuevo cita sus term_id.
 
-Solo librería estándar. Los literales y comentarios no se revisan (el copy y los códigos de la
-Fase 1 son datos, STD-GEN-07).
+Solo librería estándar, salvo el texto JSX visible de .tsx/.jsx (CHG-0936): lo reconoce el parser de
+TypeScript fijado en standards/tools/jsx/ (Node), aparte del código que se revisa. Sin ese parser el
+escáner falla cerrado (GLOSSARY_JSX_PARSER_UNAVAILABLE) y nunca vuelve a expresiones regulares. Los
+literales y comentarios no se revisan (el copy y los códigos de la Fase 1 son datos, STD-GEN-07); se
+vacían conservando sus saltos de línea, para que el número de línea y la huella sean los reales.
 """
 
 import fnmatch
@@ -169,35 +172,103 @@ def split_tokens(identifier: str) -> list[str]:
     return tokens
 
 
-JSX_TEXT_BLOCK = re.compile(
-    r"((?<![=\-])>[ \t]*\n)((?:[ \t]*[^\s<>{}=;][^<>{}=;\n]*\n)+)(?=[ \t]*<)")
+JSX_DIR = Path(__file__).resolve().parent / "jsx"
+JSX_TIMEOUT = 120
+PARSER_UNAVAILABLE = "GLOSSARY_JSX_PARSER_UNAVAILABLE"
+PARSE_ERROR = "GLOSSARY_JSX_PARSE_ERROR"
 
 
-def strip_code(text: str, suffix: str) -> str:
-    """Quita comentarios y literales para no revisar texto en español legítimo."""
+class ParserUnavailable(RuntimeError):
+    """CHG-0936: the pinned TypeScript parser cannot run; the scan fails closed."""
+
+    def __init__(self, detail: str):
+        super().__init__(f"{PARSER_UNAVAILABLE}:{detail}")
+        self.code = PARSER_UNAVAILABLE
+
+
+_JSX_CACHE: dict[str, dict] = {}
+
+
+def pinned_typescript() -> str:
+    lock = json.loads((JSX_DIR / "package-lock.json").read_text(encoding="utf-8"))
+    return lock["packages"]["node_modules/typescript"]["version"]
+
+
+def jsx_text_ranges(text: str) -> dict:
+    """{"ranges": [(start, end), ...], "parse_errors": n} of the visible JSX
+    text (TypeScript's JsxText nodes) in ``text``, by the TypeScript pinned in
+    standards/tools/jsx/. Raises ParserUnavailable when Node, that TypeScript
+    or its exact version is missing."""
+    key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if key in _JSX_CACHE:
+        return _JSX_CACHE[key]
+    try:
+        done = subprocess.run(["node", str(JSX_DIR / "jsx_text.js")], cwd=JSX_DIR,
+                              input=json.dumps({"texts": [text]}), capture_output=True, text=True,
+                              encoding="utf-8", timeout=JSX_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ParserUnavailable(type(exc).__name__) from None
+    try:
+        answer = json.loads(done.stdout)
+    except ValueError:
+        answer = {}
+    if done.returncode != 0 or "files" not in answer:
+        raise ParserUnavailable(str(answer.get("error") or f"EXIT_{done.returncode}"))
+    if answer.get("version") != pinned_typescript():
+        raise ParserUnavailable("VERSION_" + str(answer.get("version")))
+    found = answer["files"][0]
+    result = {"ranges": [tuple(r) for r in found["ranges"]], "parse_errors": int(found["parse_errors"])}
+    _JSX_CACHE[key] = result
+    return result
+
+
+def _blank(match: re.Match) -> str:
+    """Empties a comment, keeping its line breaks (line numbers stay real)."""
+    return " " + "\n" * match.group(0).count("\n")
+
+
+def _literal(empty: str):
+    """Replaces a literal with an empty one, keeping its line breaks."""
+    return lambda match: empty + "\n" * match.group(0).count("\n")
+
+
+def strip_jsx_text(text: str, path: str = "") -> str:
+    """CHG-0936: visible JSX text (between tags, outside {...}) is UI copy,
+    often mandated in Spanish by the screen contract, not an identifier. The
+    pinned TypeScript parser finds it whatever the layout (same line, own
+    lines, next to {" "} or an expression); it is blanked keeping line breaks.
+    Identifiers in {...}, attributes, generics and comparisons are not JSX text
+    and stay scanned. A file that does not parse keeps all its text (stricter)."""
+    found = jsx_text_ranges(text)
+    if found["parse_errors"]:
+        print(f"{PARSE_ERROR}:{path or '?'}", file=sys.stderr)
+        return text
+    parts, last = [], 0
+    for start, end in found["ranges"]:
+        parts += [text[last:start], re.sub(r"[^\n]", " ", text[start:end])]
+        last = end
+    return "".join(parts + [text[last:]])
+
+
+def strip_code(text: str, suffix: str, path: str = "") -> str:
+    """Quita comentarios y literales para no revisar texto en español legítimo.
+    CHG-0936: los vacía conservando sus saltos de línea (número de línea real)."""
     if suffix == ".sql":
         text = re.sub(r"--[^\n]*", " ", text)
-        text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-        return re.sub(r"'(?:''|[^'])*'", "''", text)
+        text = re.sub(r"/\*.*?\*/", _blank, text, flags=re.S)
+        return re.sub(r"'(?:''|[^'])*'", _literal("''"), text)
     if suffix in (".yaml", ".yml"):
         text = re.sub(r"#[^\n]*", " ", text)
         text = re.sub(r"(description|summary|title|example)\s*:[^\n]*", r"\1:", text)
-        return re.sub(r"\"(?:\\.|[^\"\\])*\"|'(?:''|[^'])*'", '""', text)
+        return re.sub(r"\"(?:\\.|[^\"\\])*\"|'(?:''|[^'])*'", _literal('""'), text)
     if suffix == ".json":
         return re.sub(r"\"(description|summary|title|example)\"\s*:\s*\"(?:\\.|[^\"\\])*\"", '"":""', text)
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    text = re.sub(r"//[^\n]*", " ", text)
-    text = re.sub(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`", '""', text)
     if suffix in (".tsx", ".jsx"):
-        # T44: visible JSX text between tags is UI copy (often mandated in
-        # Spanish by the screen contract), not an identifier.
-        text = re.sub(r">([^<>{}\n]*[^\W\d_][^<>{}\n]*)<", "><", text)
-        # CHG-0837: Prettier puts long JSX text on its own lines, between a
-        # line that ends a tag (">", never "=>" or "->") and a line that starts
-        # with "<". Blank only those text lines, keeping line numbers. Lines
-        # with braces, "=", ";" or angle brackets are code and stay scanned.
-        text = JSX_TEXT_BLOCK.sub(lambda m: m.group(1) + "\n" * m.group(2).count("\n"), text)
-    return text
+        # First, before quotes in UI copy (an apostrophe) can open a fake literal.
+        text = strip_jsx_text(text, path)
+    text = re.sub(r"/\*.*?\*/", _blank, text, flags=re.S)
+    text = re.sub(r"//[^\n]*", " ", text)
+    return re.sub(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`[^`]*`", _literal('""'), text)
 
 
 def _matches(path: str, patterns: list[str]) -> bool:
@@ -241,7 +312,7 @@ class Scanner:
         spanish_on = _matches(path, self.spanish_paths)
         if not contexts and not spanish_on:
             return []
-        clean = strip_code(file_text, suffix)
+        clean = strip_code(file_text, suffix, path)
         violations: list[str] = []
         for number, line in enumerate(clean.splitlines(), 1):
             if line_numbers is not None and number not in line_numbers:
@@ -345,10 +416,14 @@ def main(argv: list[str]) -> int:
     if command == "check-diff" and len(argv) == 4 and argv[2] == "--base":
         scanner = Scanner(glossaries)
         violations: list[str] = []
-        for path, lines in sorted(added_lines(argv[3]).items()):
-            full = ROOT / path
-            if full.is_file() and not path.startswith("standards/"):
-                violations += scanner.scan(path, full.read_text(encoding="utf-8", errors="replace"), lines)
+        try:
+            for path, lines in sorted(added_lines(argv[3]).items()):
+                full = ROOT / path
+                if full.is_file() and not path.startswith("standards/"):
+                    violations += scanner.scan(path, full.read_text(encoding="utf-8", errors="replace"), lines)
+        except ParserUnavailable as exc:
+            print(exc)
+            return 2
         for violation in violations:
             print(violation)
         print("OK glosario en el diff" if not violations else "")

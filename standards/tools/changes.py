@@ -508,7 +508,13 @@ def main(argv=None):
         baseline={p.stem:json.loads(p.read_text(encoding="utf8")) for p in BASELINE.glob("*.json")}
         # New or modified source findings are rejected by the existing diff scanners.
         # Historical fingerprint comparison requires same scanner version on both refs.
-        errors=compare_baseline_ref(base,baseline)
+        # CHG-0936: without the pinned JSX parser the measurement fails closed.
+        import glossary
+        try:
+            errors=compare_baseline_ref(base,baseline)
+        except glossary.ParserUnavailable as exc:
+            print(exc,file=sys.stderr)
+            errors=[glossary.PARSER_UNAVAILABLE]
         return report(errors,baseline_rules=len(baseline),not_measured=[r for r,v in baseline.items() if v.get("measurement")=="NOT_MEASURED_UNTIL_C10"],base_sha=base)
 
 

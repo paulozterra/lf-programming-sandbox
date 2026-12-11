@@ -340,6 +340,25 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      # CHG-0936: the TypeScript parser that STD-GEN-01 uses for visible JSX
+      # text, pinned apart from the code it checks (standards/tools/jsx). npm
+      # cache plus bounded retries, so a passing npm registry blip does not
+      # fail closed (GLOSSARY_JSX_PARSER_UNAVAILABLE) every PR.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: standards/tools/jsx/package-lock.json
+      - name: "CHG-0936: pinned JSX parser for STD-GEN-01 (standards/tools/jsx)"
+        working-directory: standards/tools/jsx
+        run: |
+          for attempt in 1 2 3; do
+            npm ci --ignore-scripts --no-audit --no-fund --prefer-offline \
+              --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 && exit 0
+            echo "::warning title=CHG-0936::npm ci attempt $attempt failed; retrying"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Classify Policy C branch using authoritative allowlist
         id: policy_c_branch
         env:
@@ -837,6 +856,18 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: standards/tools/jsx/package-lock.json
+      - name: "CHG-0936: pinned JSX parser for STD-GEN-01 (standards/tools/jsx)"
+        working-directory: standards/tools/jsx
+        run: |
+          for attempt in 1 2 3; do
+            npm ci --ignore-scripts --no-audit --no-fund --prefer-offline \
+              --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 && exit 0
+            echo "::warning title=CHG-0936::npm ci attempt $attempt failed; retrying"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: STD-BE-05 formato Java (Spotless + palantir)
         run: python3 standards/tools/stack_checks.py run --set spring-boot --check-id spring-spotless
       - name: STD-FE-07 formato frontend (Prettier)

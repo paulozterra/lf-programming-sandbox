@@ -457,3 +457,4 @@
 | CHG-0932 | ADDITIVE | Reemplazos sucesivos del examen de una tarea: registro T32 acumulativo (cadena de reemplazos, máximo 3) en el borrador de re-anclaje, recalculado por Política C |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1290 |
 | CHG-0933 | EDITORIAL | Segundo retiro del examen no derivable de req1226frontend5 por decisión del owner: fila en exam_withdrawals (devolución de las 2 corridas cobradas tras el examen nuevo) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1291 |
 | CHG-0934 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1295 |
+| CHG-0936 | RELAXING | STD-GEN-01: el texto JSX visible se reconoce con el parser de TypeScript fijado aparte (no con expresiones regulares) y las líneas reportadas son las reales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |

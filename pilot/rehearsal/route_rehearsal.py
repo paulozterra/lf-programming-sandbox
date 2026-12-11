@@ -40,7 +40,7 @@ SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
-         "audit-ficha-brecha", "exam-withdrawal", "exam-contract")
+         "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -92,6 +92,11 @@ DERIVATION_TIMEOUT = 10 * 60
 # exam-contract (CHG-0931): synthetic exams against a real sandbox contract
 # through publish_exam's and T40's exam-vs-contract control (read-only).
 CONTRACT_TIMEOUT = 10 * 60
+# std-baseline (CHG-0936): the C9 baseline step on a given commit (the
+# "request" field: a commit of this repository) with the side's standards
+# tools; its pinned JSX parser is installed by the side job (jsx output).
+STD_BASELINE_TIMEOUT = 15 * 60
+JSX_KINDS = ("std-baseline",)
 # audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
 # through the side's T7 finding policy and report validator (throwaway repo).
 AUDIT_FICHA_TIMEOUT = 10 * 60
@@ -233,6 +238,8 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
         case["undo"] = undo
         if (raw.get("undo_ref") or "").strip():
             case["undo_from_sha"] = resolve_ref(repo, raw["undo_ref"], "UNDO_REF")
+    if kind == "std-baseline":
+        case["request"] = resolve_ref(repo, raw.get("request") or "", "TARGET")
     if not isinstance(case["expect"], list):
         raise Rejected("REHEARSAL_EXPECT_INVALID")
     return case
@@ -302,7 +309,7 @@ def cmd_prepare(args) -> int:
     case = json.loads(os.environ["REHEARSAL_CASE"])
     tree = Path(args.tree)
     if not runs_side(case, args.label):
-        write_outputs({"run": "false", "selector": "false"})
+        write_outputs({"run": "false", "selector": "false", "jsx": "false"})
         return 0
     if tree.exists():
         raise SystemExit("REHEARSAL_TREE_EXISTS")
@@ -313,7 +320,9 @@ def cmd_prepare(args) -> int:
         if body.returncode != 0:
             raise SystemExit("REHEARSAL_UNDO_NOT_IN_UNDO_REF")
         (tree / case["undo"]).write_bytes(body.stdout)
-    write_outputs({"run": "true", "selector": str(case["kind"] in SELECTOR_KINDS).lower()})
+    jsx = case["kind"] in JSX_KINDS and (tree / "standards/tools/jsx/package-lock.json").is_file()
+    write_outputs({"run": "true", "selector": str(case["kind"] in SELECTOR_KINDS).lower(),
+                   "jsx": str(jsx).lower()})
     return 0
 
 
@@ -536,6 +545,18 @@ def contract_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def std_baseline_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    """CHG-0936: baseline-check on the case's target commit with the side's
+    standards tools (and its pinned JSX parser, when it has one)."""
+    report = out_dir / "std_baseline.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("std_baseline.py")), str(tree),
+                   case["request"], str(report)], tree, clean_env(), timeout=STD_BASELINE_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_STD_BASELINE_NO_REPORT", "facts": {"status": "REHEARSAL_STD_BASELINE_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def derivation_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0916: the side's per-case derivation checks (publish and T40)."""
     report = out_dir / "derivation.json"
@@ -750,6 +771,8 @@ def cmd_side(args) -> int:
         value = audit_ficha_side(tree, out.parent)
     elif kind == "exam-withdrawal":
         value = withdrawal_side(tree, out.parent, read_token)
+    elif kind == "std-baseline":
+        value = std_baseline_side(tree, case, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -822,7 +845,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
-                "exam-withdrawal", "exam-contract"):
+                "exam-withdrawal", "exam-contract", "std-baseline"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

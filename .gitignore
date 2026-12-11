@@ -2,6 +2,7 @@
 backend/target/
 # Node / Next.js
 frontend/node_modules/
+standards/tools/jsx/node_modules/
 frontend/.next/
 frontend/out/
 frontend/next-env.d.ts
