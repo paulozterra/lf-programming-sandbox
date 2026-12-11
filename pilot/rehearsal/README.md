@@ -32,6 +32,8 @@ definición de main; la rama a ensayar va en `ref`, nunca como `--ref` del dispa
 
 `base` es un SHA de main (vacío: main actual). `notes` va al resumen.
 
+Una expectativa con `"note": true` (con `side` y `fact`) es una nota: se registra con su valor real en el artefacto y en el resumen, pero no decide el veredicto (CHG-0936). Sirve para hechos que dependen del estado vivo de main, como las llamadas de `sweep-ref-only`.
+
 ## Resultado
 Cada caso deja el artefacto `rehearsal-<kind>-<ref>-<run>.json` (esquema `LF_ROUTE_REHEARSAL_V1`: casos, ambos lados,
 diff, expectativas y veredicto) y un resumen en el job. Un resultado esperado de falla (por ejemplo, un U con el bug)

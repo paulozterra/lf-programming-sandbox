@@ -182,6 +182,7 @@ def test_self_test_cases_are_well_formed():
     for row in rows["cases"]:
         assert row["expect"] and all(("fact" in e and "side" in e) or "changed_to" in e
                                      for e in row["expect"])
+        assert any(e.get("note") is not True for e in row["expect"])   # a note never stands alone
         assert not row.get("ref", "").startswith("refs/pull")
 
 
@@ -459,6 +460,45 @@ def test_compare_enforces_expectations_only_in_the_self_test(tmp_path, monkeypat
     side = {"facts": {"verdict": "FAIL"}}
     assert _compare(tmp_path / "a", monkeypatch, case, {"ref": side}, enforce=False) == 0
     assert _compare(tmp_path / "b", monkeypatch, case, {"ref": side}, enforce=True) == 1
+
+
+def test_compare_records_a_note_without_deciding_the_verdict(tmp_path, monkeypatch):
+    """CHG-0936: a fact of live state (sweep calls) is a note; the judged facts still fail."""
+    expect = [{"side": "ref", "fact": "status", "equals": "REHEARSAL_SWEEP_DONE"},
+              {"side": "ref", "fact": "writes_executed", "equals": 0},
+              {"side": "ref", "fact": "api_calls_total", "note": True}]
+    case = dict(_flyway_case(expect), kind="sweep-dry", base_sha="", ref_input="main")
+    big = {"facts": {"status": "REHEARSAL_SWEEP_DONE", "writes_executed": 0, "api_calls_total": 9999}}
+    skip = {"facts": {"status": "SKIPPED_NO_READER_APP"}}
+    assert _compare(tmp_path / "a", monkeypatch, case, {"base": skip, "ref": big}, enforce=True) == 0
+    [artifact] = (tmp_path / "a" / "res").glob("*.json")
+    value = json.loads(artifact.read_text())
+    assert value["verdict"] == "EXPECTATIONS_MET" and len(value["expectations"]) == 2
+    assert value["notes"] == [{"side": "ref", "fact": "api_calls_total", "note": True, "actual": 9999}]
+    assert "nota (no decide el veredicto)" in (tmp_path / "a" / "summary.md").read_text("utf-8")
+    for fact, bad in (("status", "REHEARSAL_CALL_CAP_REACHED"), ("writes_executed", 1)):
+        side = {"facts": dict(big["facts"], **{fact: bad})}
+        assert _compare(tmp_path / fact, monkeypatch, case, {"base": skip, "ref": side}, enforce=True) == 1
+
+
+def test_sweep_self_test_keeps_status_and_writes_as_failing_and_calls_as_note():
+    rows = json.loads(rr.SELF_TEST.read_text("utf-8"))
+    [case] = [row for row in rows["cases"] if row["id"] == "sweep-ref-only"]
+    judged = {(e["side"], e["fact"]): e for e in case["expect"] if not e.get("note")}
+    assert judged[("ref", "status")]["equals"] == "REHEARSAL_SWEEP_DONE"
+    assert judged[("ref", "writes_executed")]["equals"] == 0
+    assert ("ref", "api_calls_total") not in judged
+    assert {"side": "ref", "fact": "api_calls_total", "note": True} in case["expect"]
+    assert case["max_calls"] + rr.QUOTA_MARGIN <= 1000   # the GITHUB_TOKEN hourly quota
+
+
+@pytest.mark.parametrize("note", [False, "yes", 1])
+def test_a_note_must_be_true_and_name_its_fact(repo, note):
+    with pytest.raises(rr.Rejected, match="REHEARSAL_EXPECT_INVALID"):
+        _case(repo, expect=[{"side": "ref", "fact": "x", "note": note}])
+    with pytest.raises(rr.Rejected, match="REHEARSAL_EXPECT_INVALID"):
+        _case(repo, expect=[{"side": "ref", "note": True}])
+    assert _case(repo, expect=[{"side": "ref", "fact": "x", "note": True}])["expect"]
 
 
 def test_compare_fails_when_a_side_is_missing(tmp_path, monkeypatch):

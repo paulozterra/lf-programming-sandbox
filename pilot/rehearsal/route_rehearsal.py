@@ -240,7 +240,9 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
             case["undo_from_sha"] = resolve_ref(repo, raw["undo_ref"], "UNDO_REF")
     if kind == "std-baseline":
         case["request"] = resolve_ref(repo, raw.get("request") or "", "TARGET")
-    if not isinstance(case["expect"], list):
+    if not isinstance(case["expect"], list) or any(
+            isinstance(e, dict) and "note" in e and (e["note"] is not True or "fact" not in e or "side" not in e)
+            for e in case["expect"]):
         raise Rejected("REHEARSAL_EXPECT_INVALID")
     return case
 
@@ -877,6 +879,13 @@ def check_expectations(expect: list, sides: dict) -> list[dict]:
     return rows
 
 
+def record_notes(expect: list, sides: dict) -> list[dict]:
+    """CHG-0936: a note records a fact that depends on live state (for example the
+    calls a sweep of main spends) without deciding the verdict."""
+    return [{**item, "actual": ((sides.get(item.get("side")) or {}).get("facts") or {}).get(item.get("fact"))}
+            for item in expect if item.get("note") is True]
+
+
 def check_changed(expect: list, diff: dict) -> list[dict]:
     """Registry expectations: an entry (request, area) moved to a status."""
     rows = []
@@ -918,6 +927,11 @@ def summary_markdown(artifact: dict) -> str:
         for row in artifact["expectations"]:
             want = {k: v for k, v in row.items() if k not in ("actual", "ok")}
             lines.append(f"| `{json.dumps(want, ensure_ascii=False)}` | `{json.dumps(row['actual'], ensure_ascii=False, default=str)}` | {'sí' if row['ok'] else '**NO**'} |")
+    if artifact.get("notes"):
+        lines += ["", "| nota (no decide el veredicto) | real |", "|---|---|"]
+        for row in artifact["notes"]:
+            want = {k: v for k, v in row.items() if k not in ("actual", "note")}
+            lines.append(f"| `{json.dumps(want, ensure_ascii=False)}` | `{json.dumps(row['actual'], ensure_ascii=False, default=str)}` |")
     lines.append(f"\nVeredicto: **{artifact['verdict']}**\n")
     return "\n".join(lines)
 
@@ -930,8 +944,10 @@ def cmd_compare(args) -> int:
         hits = sorted(folder.glob(f"**/side-{label}.json"))
         sides[label] = json.loads(hits[0].read_text("utf-8")) if hits else None
     diff = diff_sides(case["kind"], sides["base"], sides["ref"])
-    expectations = check_expectations([e for e in case["expect"] if "fact" in e], sides)
-    expectations += check_changed(case["expect"], diff)
+    judged = [e for e in case["expect"] if e.get("note") is not True]
+    expectations = check_expectations([e for e in judged if "fact" in e], sides)
+    expectations += check_changed(judged, diff)
+    notes = record_notes(case["expect"], sides)
     missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
     verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
                "EXPECTATIONS_MET" if expectations and all(r["ok"] for r in expectations) else
@@ -941,7 +957,7 @@ def cmd_compare(args) -> int:
     if case["id"] != "dispatch":
         name += f"-{case['id']}"
     artifact = {"schema_version": SCHEMA, "case": case, "sides": sides, "diff": diff,
-                "expectations": expectations, "verdict": verdict, "run_id": run_id,
+                "expectations": expectations, "notes": notes, "verdict": verdict, "run_id": run_id,
                 "repository": os.environ.get("GITHUB_REPOSITORY", "")}
     out = Path(args.out_dir) / f"{name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
