@@ -37,6 +37,43 @@
           "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
         }
       ]
+    },
+    {
+      "task": "req1226frontend5",
+      "request": "req-1226",
+      "holdout_sha256": "edc8e9f13144288d140b42f242c340a5c7a851c256594aa06e9eb33a47f6a547",
+      "cause": "EXAMEN_NO_DERIVABLE",
+      "decision_chg": "CHG-0933",
+      "approved_by": "owner",
+      "approved_on": "2026-12-11",
+      "evidence": {
+        "t40_run": 48835113335,
+        "ficha_gaps": [
+          "ficha:errors/SBX-B2B-E-CREDENTIALS/action",
+          "ficha:errors/SBX-B2B-E-NETWORK/action",
+          "ficha:errors/SBX-B2B-E-RATE/action",
+          "ficha:errors/SBX-B2B-E-UNEXPECTED/action",
+          "ficha:error_presentation/grouping",
+          "ficha:error_presentation/announce",
+          "ficha:error_presentation/unknown_code_error",
+          "ficha:error_presentation/focus",
+          "ficha:error_presentation/persistence",
+          "ficha:error_presentation/reference_source"
+        ],
+        "summary": "El examen tiene un caso que la ficha y el contrato del pedido no sostienen (el T40 con CHG-0931 lo marca); decisión del owner tras revisión independiente."
+      },
+      "charged_runs": [
+        {
+          "run_id": 48803964033,
+          "proposal_commit_sha": "8fe7ea74a77efc3ea3eda728995b42f73509032c",
+          "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+        },
+        {
+          "run_id": 48806991557,
+          "proposal_commit_sha": "13b658ae4b3d6b54c42464de5a3d15a0781a7d71",
+          "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+        }
+      ]
     }
   ]
 }
