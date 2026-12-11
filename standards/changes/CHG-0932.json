@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0932",
+  "title": "Reemplazos sucesivos del examen de una tarea: registro T32 acumulativo (cadena de reemplazos, máximo 3) en el borrador de re-anclaje, recalculado por Política C",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (11/12/2026) de un segundo retiro y diseño aprobado por el coordinador (11/12/2026): registro T32 acumulativo con límite de 3 eslabones"
+  },
+  "reason": "Hecho: un segundo retiro del owner del examen de una misma tarea se traba. Ensayo de punta a punta de CHG-0928 sobre un clon desechable del estado real con una segunda fila del owner sintética: llega hasta la ventana (paso 4) y se detiene en el re-anclaje con EXAM_REANCHOR_DEFECT_RECORD_EXISTS, porque el registro T32 del primer reemplazo ya existe. Además, el registro T32 V1 guarda un solo par de huellas y el Worker solo lo honra mientras el registro de la tarea apunta a su current_holdout_sha256: al re-anclar al examen nuevo, las corridas devueltas en el primer reemplazo volverían a contar y la tarea se quedaría sin intentos. Las demás piezas ya aceptan varias filas de la misma tarea (eligen la fila por la huella del registro vigente) y el pedido del examen usa una clave nueva (:owner-<huella retirada>). Cambio, diseño aprobado por el coordinador (11/12): (1) registro T32 acumulativo LF_NATIVE_EXAMINER_DEFECT_V2 con una cadena de reemplazos (superseded -> current, corridas, motivo), cada eslabón empieza donde terminó el anterior y el último termina en el examen del registro; el Worker (native_examiner_defect.verified_examiner_defects) perdona las corridas de todos los eslabones; una cadena rota, una corrida o huella repetida o un final que no es el registro no perdona nada (falla cerrado); máximo 3 eslabones. (2) exam_withdrawal.defect_record: sin registro, el V1 de siempre (mismos bytes); con uno, solo si cada eslabón es lo que calcula una fila del owner en main y la cadena termina en el examen que se retira, el borrador de re-anclaje lo convierte (el V1 pasa a ser el primer eslabón) y añade el nuevo en el mismo PR; Política C (verify_reanchor) lo recalcula y compara byte a byte. Cualquier otro registro existente sigue deteniéndose para el owner (EXAM_REANCHOR_DEFECT_RECORD_EXISTS) y un cuarto reemplazo se detiene con EXAM_REPLACEMENT_LIMIT. Regla 8, lo que se conserva: un registro V1 se lee igual (mismo límite de tamaño); el primer reemplazo escribe los mismos bytes; forgive no cambia; las otras vías de perdón (T37, T38, migración) no cambian; la parada para un registro T32 que no vino de una fila del owner sigue; retiro, pedido, publicación y su T40 no cambian. Pruebas: pilot/orchestrator/test_chg0932_exam_replacement_chain.py (cadena de dos y tres eslabones, cadena rota, corrida y huella repetidas, cuatro eslabones, V1 sin cambios, gate de intentos con las corridas de dos reemplazos, límite, registros que no vienen de una fila, Política C byte a byte y una prueba con el registro T32, la fila y el registro reales leídos en solo lectura más una segunda fila sintética). Ensayo: route-rehearsal exam-withdrawal, hechos second_frontend5_e2e* (segunda fila sintética en un clon desechable; el paso 6 cuenta las corridas de todas las filas), caso de autoprueba exam-replacement-second: main se detiene en el re-anclaje, la rama llega al arranque del Worker con el siguiente intento en 1. La fila real del segundo retiro va en un PR aparte, después de este. No se tocan exámenes, pilot/holdouts ni implemented.json.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_withdrawal.py",
+      "pilot/orchestrator/test_chg0932_exam_replacement_chain.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/native_examiner_defect.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0932.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
