@@ -617,6 +617,17 @@ def git(repo: Path, *args: str) -> str:
 SECOND_TASK, SECOND_REQUEST = "req1226frontend5", "req-1226"
 
 
+def registrations_root(repo: Path) -> Path:
+    """The clone's configured registrations folder (its own storage config,
+    the same one its probes and the Worker read)."""
+    code = ("import sys; from pathlib import Path; sys.path[:0] = [sys.argv[1]]\n"
+            "from pilot.config.project_config import storage_path\n"
+            "print(storage_path('registrations_root', root=Path(sys.argv[1])))")
+    out = subprocess.run([sys.executable, "-c", code, str(repo)], cwd=repo, check=True,
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    return Path(out.stdout.strip().splitlines()[-1])
+
+
 def second_row(repo: Path) -> bool:
     """CHG-0932: commit a SYNTHETIC second owner row in the throwaway clone
     ``repo`` for the exam the registration binds now, once a first
@@ -624,7 +635,7 @@ def second_row(repo: Path) -> bool:
     exam yet. Public files only (registry, registration hash, T32 record):
     no exam is read. False when the state does not apply."""
     registry = repo / "pilot/registry/exam_withdrawals.json"
-    registration = repo / "pilot/worker_v08/native_tasks" / (SECOND_TASK + ".json")
+    registration = registrations_root(repo) / (SECOND_TASK + ".json")
     defect = repo / "pilot/worker_v08/examiner_defects" / (SECOND_TASK + ".json")
     if not (registry.is_file() and registration.is_file() and defect.is_file()):
         return False
