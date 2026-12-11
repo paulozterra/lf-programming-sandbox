@@ -379,7 +379,8 @@ def render_md(brief: dict) -> str:
     # CHG-0931: the exam keeps the contract of the request (convention v3).
     lines += ["", "## El examen cumple el contrato del pedido", "",
               "Toda respuesta de la API que el examen simula se declara en `LF_API_RESPONSES` "
-              "(literal, por operación y código HTTP) y se sirve solo con `lf_api_route`; debe cumplir "
+              "(literal, por operación y código HTTP) y se sirve solo con `lf_api_route` (ni en código ni "
+              "escrita como texto en otro archivo); debe cumplir "
               "el contrato OpenAPI del lote. Un valor, campo o formato concreto se cita con "
               "`ficha:<ruta>` o `contract:<archivo>#<puntero>`: la regla sola no basta. "
               "Ver EXAMINADOR_AUTOMATICO.md §3."]
