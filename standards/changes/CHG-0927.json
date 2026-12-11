@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0927",
+  "title": "T40: un PR de retiro E2 no ensaya la tarea cuyo examen borra (solo con la forma completa de un E2)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (11/12/2026): el T40 del E2 #1281 de req1226frontend5 falla con HOLDOUT_CIPHERTEXT_MISSING; diseño aprobado con el ajuste de exigir la forma completa de un E2"
+  },
+  "reason": "Hecho (corrida 48678802170 del PR E2 #1281, head 15f2c4ca): select eligió req1226frontend5 y rehearse_task terminó en REHEARSAL_FAIL:HOLDOUT_CIPHERTEXT_MISSING; rehearse falla y el Train exige un rehearse en verde (sandbox_train.needs_rehearsal), así que ningún E2 de una tarea registrada podía entrar. Causa (confirmada por el coordinador en main): exam_rehearsal.changed_tasks toma toda tarea con native_tasks/<t>.json u holdouts/<t>.{oracle,reference}.json.age cambiados y registro en HEAD; el borrado de un E2 cuenta como cambio. Los E2 anteriores eran de tareas sin registrar y el filtro 'tiene registro' los dejaba fuera; frontend5 es el primero de una tarea registrada (CHG-0924). Cambio (con el ajuste del coordinador): exam_rehearsal.exam_withdrawn exige la forma completa de un E2: el oráculo, la referencia (.reference.json.age) y la metadata pública (<requests_root>/<pedido>/claude_meta/<t>.json) existían en la base y ninguno existe en HEAD, y native_tasks/<t>.json es idéntico byte a byte. Solo esa tarea sale de la selección; rehearse queda en REHEARSAL_NOTHING_TO_DO como cualquier PR sin tareas. Lo que se permite en un E2 lo sigue verificando Política C (solo borrado, causa). Regla 8, se conserva: un registro nuevo o cambiado sin examen se sigue seleccionando y falla con HOLDOUT_CIPHERTEXT_MISSING; borrar el oráculo pero no la referencia o la metadata se selecciona y falla como hoy; un retiro que además toca el registro se selecciona; un examen nuevo o cambiado se ensaya como hoy; las tareas sin registro siguen fuera. El flujo del ensayo y el Train no cambian. #1281: la selección corre con el código de trusted main (checkout refs/heads/main en select). Entrado este cambio, hay que volver a correr el T40 de #1281 con 'Re-run all jobs' (o con un nuevo evento del PR, p. ej. actualizar la rama): 'Re-run failed jobs' no repite select, que terminó bien y conserva la selección anterior. Pruebas: pilot/worker_v08/test_chg0927_t40_e2_selection.py (forma completa, tres casos de borrado parcial, retiro con registro cambiado, registro sin examen, examen nuevo, examen ausente en la base, tarea sin registro). Ensayo: route-rehearsal, tipo exam-withdrawal, caso exam-retire-t40-selection: sobre el clon desechable del estado real con el E2 de req1226frontend5 simulado (git rm de los tres archivos, sin leerlos), la selección de main elige req1226frontend5 y la de la rama no elige nada. Lectura del head real de #1281 en local (solo selección): main ['req1226frontend5'], rama [].",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg0927_t40_e2_selection.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0927.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1283"
+  }
+}

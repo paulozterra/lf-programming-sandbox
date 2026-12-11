@@ -14,7 +14,9 @@ COMMIT = r"[0-9a-f]{12}"
 # All auxiliary prefixes produced by CP3.6/T17/T18/T19/T23/T26.
 # Match auxiliary families *before* task registration to prevent mistaken
 # exam-request closures for names like route-python-req186contrato1.
-AUXILIARY = ("route-python-", "pack-", "envelope-", "plan-")
+# CHG-0925: reanchor- re-binds a registered task to the exam written after an
+# owner withdrawal (exam_withdrawal.reanchor_files; Policy C verify_exam_reanchor).
+AUXILIARY = ("route-python-", "pack-", "envelope-", "plan-", "reanchor-")
 VALID = re.compile(r"^" + re.escape(PREFIX) + r"(" + TASK + r")-(" + COMMIT + r")$")
 AUX = {
     prefix: re.compile(r"^" + re.escape(PREFIX + prefix)

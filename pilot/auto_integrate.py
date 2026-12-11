@@ -447,6 +447,39 @@ def verify_exam_retire(api, number, pr, paths):
         block("EXAM_RETIRE_NOT_STALE")
 
 
+REANCHOR_PREFIX = "lf/native-registration/reanchor-"
+CHANGE_FILE = re.compile(r"standards/changes/CHG-[0-9]{4}[.]json")
+
+
+def verify_exam_reanchor(api, pr, paths):
+    """CHG-0925: a re-anchor draft carries exactly the task's registration and
+    its T32 record (plus its CHG and CAMBIOS.md). Both must equal what trusted
+    main computes (exam_withdrawal.verify_reanchor): the whole registration is
+    compared and may differ from main's only in holdout_sha256/holdout_ref."""
+    branch = pr["head"]["ref"]
+    task = branch.removeprefix(REANCHOR_PREFIX).rsplit("-", 1)[0]
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from pilot.orchestrator.exam_withdrawal import DEFECTS, registration_path, verify_reanchor
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", task):
+        block("EXAM_REANCHOR_UNVERIFIED:TASK")
+    registration = registration_path(root, task)
+    defect = f"{DEFECTS}/{task}.json"
+    rest = [p for p in paths if p not in (registration, defect)]
+    changes = [p for p in rest if CHANGE_FILE.fullmatch(p)]
+    if (registration not in paths or defect not in paths or len(changes) != 1
+            or sorted(rest) != sorted(changes + ["standards/CAMBIOS.md"])):
+        block("EXAM_REANCHOR_UNVERIFIED:PATHS")
+    head = pr["head"]["sha"]
+    files = {registration: _content(api, registration, head), defect: _content(api, defect, head)}
+    try:
+        verify_reanchor(root, task, files)
+    except ValueError as exc:
+        code = str(exc)
+        block(code if re.fullmatch(r"[A-Z0-9_:]{1,120}", code) else "EXAM_REANCHOR_UNVERIFIED")
+
+
 def verify_generated_content(api, pr, paths, kind):
     """Regenerate with TRUSTED main tooling before policy C labels a bot PR."""
     head = pr["head"]["sha"]
@@ -926,6 +959,8 @@ def evaluate_one(api, number):
         verify_generated_content(api, pr, paths, kind)
     if kind == "exam-retire":
         verify_exam_retire(api, number, pr, paths)
+    if kind == "registration" and pr["head"].get("ref", "").startswith(REANCHOR_PREFIX):
+        verify_exam_reanchor(api, pr, paths)
     if kind == "integration":
         try:
             integration_proof(api, pr, paths)

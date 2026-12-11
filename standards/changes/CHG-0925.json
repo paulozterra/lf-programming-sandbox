@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0925",
+  "title": "Re-anclaje automático del registro tras un retiro del owner: CP3.6 pide el examen nuevo de un lote registrado y, publicado, abre un borrador con el registro re-anclado y el registro T32 en el mismo PR",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (10/12/2026): re-anclaje automático y global tras un retiro del owner; diseño aprobado por el coordinador con cuatro condiciones (orden, comparación completa, retiro por ensayo con cupo, sin duplicados)"
+  },
+  "reason": "Diseño aprobado por el coordinador (10/12), con el owner que eligió el camino automático y global. Hechos en main: (1) un registro nunca se reescribe (register_task_context.write_native_registration: NATIVE_TASK_EXISTS); las únicas veces que se cambió el examen de un registro fueron a mano (CHG-0175, CHG-0193). (2) Tras el E2 de un lote ya registrado nadie pide el examen nuevo: request_all_lot_exams solo cubre lotes sin dependencias, admit_registration queda detrás del filtro de variante y choose_exam_issue responde EXAM_ALREADY_REGISTERED. (3) forgive y T32 ya exigen que el registro apunte al examen nuevo. Cambio, en el paso del owner de CP3.6 (owner_withdrawal_step, antes del filtro de variante; solo para un lote fuera de recuperación cuyo registro apunta al examen de una fila del owner en pilot/registry/exam_withdrawals.json). exam_withdrawal.reanchor_state distingue tres estados: RETIRE (el examen retirado sigue publicado: E2, como CHG-0924); REQUEST_EXAM (no hay examen publicado); REANCHOR (hay otro examen publicado). En REQUEST_EXAM, request_missing_exam pide el examen aunque la tarea esté registrada: es la única excepción a EXAM_ALREADY_REGISTERED y solo con la fila del owner, con su propia clave (:owner-<sha16>) y la regla 'un caso sin cita exacta de la ficha no se escribe'. Si hay cualquier issue de examen abierto de la tarea, no se crea otro (choose_owner_exam_issue); un issue cerrado con esa clave ya fue atendido (EXAM_REQUEST_OWNER_ALREADY_SERVED). complete_registered_exam_requests deja abierto ese issue hasta que el registro deja de apuntar al examen retirado. En REANCHOR, publish_reanchor_draft abre un borrador lf/native-registration/reanchor-<tarea>-<sha12> (familia auxiliar nueva) con dos archivos: el registro con solo holdout_sha256/holdout_ref movidos al examen publicado (task_spec, plantilla y task-pack idénticos), y el registro T32 examiner_defects/<tarea>.json con los mismos bytes que forgive --write; si ya existe un registro T32 para la tarea, se detiene (EXAM_REANCHOR_DEFECT_RECORD_EXISTS). Política C (auto_integrate.verify_exam_reanchor, exam_withdrawal.verify_reanchor) sobre main: rutas exactas (los dos archivos, su CHG y CAMBIOS.md); registro entero comparado contra main, mismas claves y diferencias solo en holdout_sha256/holdout_ref, sin lista de campos permitidos que deje pasar un campo nuevo; los dos archivos iguales byte a byte a los que recalcula main; si no, EXAM_REANCHOR_UNVERIFIED:<qué>. T40 corre en el borrador (exam-rehearsal.yml vigila native_tasks/**; el Train lo exige). Si falla, stale_exam.rehearsal_failure ve el borrador de re-anclaje y se aplica el retiro por ensayo de hoy con su cupo; el retiro del owner no lo gasta (CHG-0919); close_registration_drafts cierra también el borrador de re-anclaje. Intentos: al integrarse el borrador, T32 deja de contar las corridas cobradas de la fila (req1226frontend5: 48583410120 y 48591449135) y el lote vuelve a 3 intentos. Un lote que ya agotó sus intentos queda BLOCKED antes del bucle, como hoy: sigue por lot_recovery (sucesora con examen nuevo y 3 intentos); el re-anclaje no se aplica a un lote en recuperación. Alternativa descartada: registrar una variante (task2) cambia el nombre de la tarea y deja sin efecto el forgive por tarea. Regla 8, lo que se conserva: inmutabilidad de task_spec y task-pack; NATIVE_TASK_EXISTS para cualquier otra reescritura; esquema T32; E2, su presupuesto y Política C de hoy; lot_recovery; la petición de exámenes de las demás tareas (sin fila del owner no se lee ni su registro); los pedidos cerrados (solo existe la fila de req1226frontend5). auto_integrate.py está fijado en test_s2_r1: la pin se actualiza con su motivo. Orden: va encima de CHG-0924 (#1279), rebasado sobre main cuando este entre; el ready-to-merge lo decide el owner (toca el registro y los intentos). Ensayo: route-rehearsal, tipo exam-withdrawal, caso exam-reanchor-frontend5, sobre un clon desechable del estado real: se simula el E2 (git rm de los tres archivos del examen, sin leerlos); con main no se pide nada; con la rama se pide el examen con la clave del owner; luego, con un cifrado y una metadata sintéticos (no son un examen), con main nada y con la rama el borrador de re-anclaje de req1226frontend5: solo cambia holdout_sha256, T32 perdona las 2 corridas y Política C da OK; tree_clean. Pruebas: pilot/orchestrator/test_chg0925_owner_reanchor.py (estados, archivos del borrador, Política C con el registro entero, petición sin duplicados, borrador una sola vez, T40 fallido con retiro por ensayo y cupo, issue abierto hasta el re-anclaje).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/auto_integrate.py",
+      "pilot/native_registration_family.py",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/exam_withdrawal.py",
+      "pilot/orchestrator/stale_exam.py",
+      "pilot/orchestrator/test_chg0925_owner_reanchor.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0925.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1280"
+  }
+}

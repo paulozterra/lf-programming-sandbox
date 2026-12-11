@@ -39,6 +39,34 @@ WATCHED = re.compile(
     r"|holdouts/([a-z][a-z0-9_-]{0,31})\.(?:oracle|reference)\.json\.age)\Z")
 
 
+def _git_blob(data: Path, rev: str, path: str) -> bytes | None:
+    done = subprocess.run(["git", "-C", str(data), "cat-file", "blob", f"{rev}:{path}"],
+                          capture_output=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def exam_withdrawn(data: Path, base_ref: str, task: str) -> bool:
+    """CHG-0927: the complete shape of an E2 retire for ``task``: its oracle,
+    its reference and its public metadata existed at ``base_ref`` and none
+    exists at HEAD, and its registration is byte-identical. Such a PR leaves
+    no exam to rehearse; anything less (one file kept, the registration
+    touched) is still selected and fails as before."""
+    registrations = storage_path("registrations_root", root=data).relative_to(data).as_posix()
+    requests = storage_path("requests_root", root=data).relative_to(data).as_posix()
+    listed = subprocess.run(["git", "-C", str(data), "ls-tree", "-r", "--name-only", base_ref, "--", requests],
+                            check=True, capture_output=True, text=True).stdout.split()
+    metas = [p for p in listed if re.fullmatch(re.escape(requests) + r"/[^/]+/claude_meta/"
+                                               + re.escape(task) + r"[.]json", p)]
+    if len(metas) != 1:
+        return False
+    exam = [f"pilot/holdouts/{task}.oracle.json.age", f"pilot/holdouts/{task}.reference.json.age", metas[0]]
+    if any(_git_blob(data, base_ref, p) is None or _git_blob(data, "HEAD", p) is not None for p in exam):
+        return False
+    registration = f"{registrations}/{task}.json"
+    before, after = _git_blob(data, base_ref, registration), _git_blob(data, "HEAD", registration)
+    return before is not None and before == after
+
+
 def changed_tasks(data: Path, base_ref: str) -> list[str]:
     out = subprocess.run(["git", "-C", str(data), "diff", "--name-only", base_ref, "HEAD"],
                          check=True, capture_output=True, text=True).stdout.split()
@@ -47,9 +75,11 @@ def changed_tasks(data: Path, base_ref: str) -> list[str]:
         m = WATCHED.fullmatch(path)
         if m:
             tasks.add(m.group(1) or m.group(2))
-    # only tasks that still exist as exam-backed registrations at HEAD
+    # only tasks that still exist as exam-backed registrations at HEAD, and
+    # never the task whose exam an E2 retire PR deletes (CHG-0927)
     return sorted(t for t in tasks
-                  if (storage_path("registrations_root", root=data) / (t + ".json")).is_file())
+                  if (storage_path("registrations_root", root=data) / (t + ".json")).is_file()
+                  and not exam_withdrawn(data, base_ref, t))
 
 
 def reference_gate_failure(control: Path, source: Path, raw_task: dict, task: str,
