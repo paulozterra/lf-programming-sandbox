@@ -18,6 +18,11 @@ it, its gaps). The same synthetic cases go through:
             reference package written to a temporary private folder (never
             pilot/holdouts), independently of publish; and a V2 package
             (legacy) that passes with its note.
+  t40_registration
+            (CHG-0929) the same references through derivation_failure with
+            the lot's real registration as rehearse() passes it: the
+            task_spec that load_registration returns, never a wrapped
+            template. Read-only; the registration carries no exam content.
 """
 from __future__ import annotations
 
@@ -86,6 +91,15 @@ failure, is_legacy = rh.derivation_failure(root, root, task, legacy, "0" * 64, t
 t40["legacy_v2"] = failure or ("LEGACY" if is_legacy else "DERIVED")
 t40["legacy_note"] = rh.LEGACY_NOTE.strip()
 out["t40"] = t40
+# CHG-0929: the same synthetic references, with the lot's real registration
+# in the form rehearse() passes it (load_registration -> its task_spec).
+from native_run import load_registration
+spec, _sha = load_registration(root, task)
+form = {"registration_form": "WRAPPED" if "task_spec" in spec else "TASK_SPEC"}
+for name in CASES:
+    failure, legacy = rh.derivation_failure(root, root, task, private / name, "0" * 64, spec, root, "")
+    form[name] = failure or ("LEGACY" if legacy else "DERIVED")
+out["t40_registration"] = form
 print(json.dumps(out, ensure_ascii=False, sort_keys=True))
 """
 
@@ -117,7 +131,7 @@ def run(tree: Path) -> dict:
             seen = {"error": (done.stderr or "")[-400:]}
         shutil.rmtree(repo, ignore_errors=True)
     facts = {}
-    for side in ("publish", "t40"):
+    for side in ("publish", "t40", "t40_registration"):
         value = seen.get(side)
         if isinstance(value, dict):
             facts.update({f"{side}_{k}": v for k, v in value.items()})
