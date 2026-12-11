@@ -459,3 +459,4 @@
 | CHG-0934 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1295 |
 | CHG-0935 | EDITORIAL | CP3.5: integración verificada nativa req1226frontend5 (run 48865587939) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1296 |
 | CHG-0936 | RELAXING | STD-GEN-01: el texto JSX visible se reconoce con el parser de TypeScript fijado aparte (no con expresiones regulares) y las líneas reportadas son las reales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1297 |
+| CHG-0938 | ADDITIVE | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
