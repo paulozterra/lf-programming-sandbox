@@ -13,7 +13,8 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # registration and Worker gate; CHG-0915 adds ficha-readiness: a synthetic
 # login ficha with one button without behavior through the side's T7, warning
 # only; CHG-0916 adds exam-derivation: synthetic cases on req1226frontend5's
-# lot through publish_exam's and T40's derivation checks, read-only; CHG-0922
+# lot through publish_exam's and T40's derivation checks, read-only (CHG-0929:
+# also with the lot's real registration as T40 passes it); CHG-0922
 # adds t7-remark: t7-dry after re-marking the side's committed registry with
 # its own code, offline, in the throwaway tree; CHG-0917 adds audit-ficha-brecha:
 # synthetic audit findings that need a decision of the ficha through the side's

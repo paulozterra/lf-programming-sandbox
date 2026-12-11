@@ -108,7 +108,12 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
     request's ficha and gaps in the data tree. Returns (failure, legacy):
     failure is "EXAM_CASE_UNDERIVABLE:exit=<n>:<motive>" or
     "EXAM_CASE_CONTRADICTS_FICHA:exit=<n>:<ficha path>" (never the case's
-    name or content); legacy is True for a V1/V2 reference."""
+    name or content); legacy is True for a V1/V2 reference.
+
+    CHG-0929: raw_task is the task_spec as rehearse() gets it from
+    load_registration (native_tasks/<task>.json -> its task_spec). A whole
+    template or registration ({"task_spec": {...}, ...}) is still accepted;
+    a task_spec never carries a "task_spec" key of its own."""
     from native_exam_control import load_reference_derivation, changed_paths
     import exam_derivation as ed
     from pilot.orchestrator.request_lifecycle import request_for_task
@@ -117,7 +122,9 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
         return None, True
     try:
         request = request_for_task(task, root=data)
-        lot = ed.lot_for_task(data, request, raw_task["task_spec"])
+        nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
+        task_spec = nested if isinstance(nested, dict) else raw_task
+        lot = ed.lot_for_task(data, request, task_spec)
         context = ed.request_context(data, request, lot.get("area"), code_root=control)
     except Exception:
         return "EXAM_DERIVATION_CONTEXT_UNRESOLVED", False

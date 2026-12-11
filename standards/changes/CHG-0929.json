@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0929",
+  "title": "T40: el control de derivación recibe el task_spec del registro real (corrige CHG-0916)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (11/12/2026): el T40 de #1285 (corrida 48688549288, intento 2) falla con REHEARSAL_FAIL:EXAM_DERIVATION_CONTEXT_UNRESOLVED tras CHG-0928"
+  },
+  "reason": "Hecho (main 991bb897, reproducido en solo lectura con el registro real de req1226frontend5 y una referencia V3 sintética): rehearse() pasa a derivation_failure el primer valor de load_registration, que ya es el task_spec; CHG-0916 hacía raw_task[\"task_spec\"], lanzaba KeyError y lo reportaba como EXAM_DERIVATION_CONTEXT_UNRESOLVED. Afecta a todo examen V3 que pase por el T40. No se vio antes porque el ensayo exam-derivation y la prueba de CHG-0916 pasaban una plantilla envuelta ({\"task_spec\": ...}) y la prueba de S1 sustituía la función. Cambio: derivation_failure usa el task_spec tal como llega y sigue aceptando la forma envuelta (un task_spec nunca tiene clave task_spec); un lote que no se resuelve sigue fallando cerrado con el mismo código. Revisados los demás usos de load_registration (native_run, api_lot, native_format_*, native_s2_signal, intervention_report) y de raw_task en exam_rehearsal (reference_gate_failure, _reuse_gate, _rule_receipts, _rule_gate): todos reciben el task_spec y lo usan como tal; native_proposal_push_guard lee el registro entero y usa task_spec correctamente. Prueba nueva con el registro real (native_tasks/req1226frontend5.json vía load_registration): 3 de sus 6 pruebas fallan con main. Ensayo: el tipo exam-derivation añade t40_registration, los mismos casos sintéticos con el registro real en la forma de rehearse; caso exam-derivation-t40-registration: con main todos dan EXAM_DERIVATION_CONTEXT_UNRESOLVED, con la rama los mismos resultados que la forma envuelta. Regla 8: no cambia ningún criterio de derivación, ni publish_exam, ni el flujo del T40. Ningún examen, referencia ni holdout real se lee (regla 4).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_derivation.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg0929_derivation_task_spec.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0929.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1287"
+  }
+}
