@@ -454,3 +454,4 @@
 | CHG-0929 | ADDITIVE | T40: el control de derivación recibe el task_spec del registro real (corrige CHG-0916) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1287 |
 | CHG-0930 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1288 |
 | CHG-0931 | ADDITIVE | El examen cumple el contrato del pedido (paso 1): respuestas simuladas declaradas y validadas contra el OpenAPI del lote en publish_exam, cita contract:#, SOLO_REGLA en FRONTEND; el T40 solo anota |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1289 |
+| CHG-0932 | ADDITIVE | Reemplazos sucesivos del examen de una tarea: registro T32 acumulativo (cadena de reemplazos, máximo 3) en el borrador de re-anclaje, recalculado por Política C |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1290 |

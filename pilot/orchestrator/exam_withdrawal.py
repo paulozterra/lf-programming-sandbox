@@ -32,6 +32,14 @@ What it moves, each step through an existing governed mechanism:
    from the row, only once the registration binds the new exam. T32 itself is
    unchanged: it honours the record only while the registration binds a
    different exam than the withdrawn one.
+   CHG-0932: a second (or third) withdrawal of the same task's exam extends
+   that record into a chain (LF_NATIVE_EXAMINER_DEFECT_V2, ``defect_record``)
+   in the same re-anchor draft: the V1 record becomes the first replacement
+   and the new owner row adds the next one, so the runs given back before
+   stay given back. Every replacement of the chain must be what an owner row
+   on main computes; any other existing record still stops for the owner
+   (EXAM_REANCHOR_DEFECT_RECORD_EXISTS), and a fourth replacement stops with
+   EXAM_REPLACEMENT_LIMIT.
 
 Nothing here reads, decrypts or infers an exam: it compares public hashes.
 """
@@ -53,6 +61,10 @@ SCHEMA = "LF_EXAM_WITHDRAWAL_V1"
 CAUSE = "EXAMEN_NO_DERIVABLE"
 REASON_PREFIX = "OWNER_UNDERIVABLE:"
 DEFECT_SCHEMA = "LF_NATIVE_EXAMINER_DEFECT_V1"
+DEFECT_SCHEMA_V2 = "LF_NATIVE_EXAMINER_DEFECT_V2"      # CHG-0932: chain of replacements
+MAX_REPLACEMENTS = 3                                   # same as native_examiner_defect
+DEFECT_EXISTS = "EXAM_REANCHOR_DEFECT_RECORD_EXISTS"
+REPLACEMENT_LIMIT = "EXAM_REPLACEMENT_LIMIT"
 INVALID = "EXAM_WITHDRAWAL_INVALID"
 NOT_FOUND = "EXAM_WITHDRAWAL_NOT_FOUND"
 NOT_REANCHORED = "EXAM_WITHDRAWAL_NOT_REANCHORED"
@@ -198,11 +210,48 @@ def owner_retire_allowed(root: Path, request: str, task: str, messages: list[str
     return row is not None and row["request"] == request and retire_reason(row) in owner
 
 
-def _defect(row: dict, current: str) -> dict:
-    return {"schema_version": DEFECT_SCHEMA, "task": row["task"],
-            "superseded_holdout_sha256": row["holdout_sha256"], "current_holdout_sha256": current,
+def _link(row: dict, current: str) -> dict:
+    """One replacement: the exam the owner row withdraws -> ``current``."""
+    return {"superseded_holdout_sha256": row["holdout_sha256"], "current_holdout_sha256": current,
             "forgiven": [dict(r) for r in row["charged_runs"]],
             "reason": f"{CAUSE}:{row['decision_chg']}: {row['evidence']['summary']}"}
+
+
+def _defect(row: dict, current: str) -> dict:
+    return {"schema_version": DEFECT_SCHEMA, "task": row["task"], **_link(row, current)}
+
+
+def defect_record(root: Path, row: dict, current: str) -> dict:
+    """CHG-0932: the T32 record after the owner row ``row`` withdraws the exam
+    the task binds and ``current`` replaces it, computed on ``root`` (trusted
+    main). Without a record: the V1 record of CHG-0919 (same bytes as before).
+    With one: it must be a chain whose every replacement an owner row on
+    ``root`` computes and that ends on the exam ``row`` withdraws; the result
+    is that chain plus this replacement (V2). Anything else raises
+    EXAM_REANCHOR_DEFECT_RECORD_EXISTS (the owner decides); a chain already
+    at MAX_REPLACEMENTS raises EXAM_REPLACEMENT_LIMIT."""
+    task = row["task"]
+    file = root / DEFECTS / (task + ".json")
+    if not file.exists():
+        return _defect(row, current)
+    from pilot.worker_v08.native_examiner_defect import replacement_links
+    try:
+        links = None if file.is_symlink() else replacement_links(json.loads(file.read_text("utf-8")), task)
+    except (OSError, UnicodeError, ValueError):
+        links = None
+    if not links or links[-1]["current_holdout_sha256"] != row["holdout_sha256"]:
+        raise ValueError(DEFECT_EXISTS)
+    rows = load(root)
+    for link in links:
+        owner = entry_for(rows, task, link["superseded_holdout_sha256"])
+        if owner is None or owner["request"] != row["request"] or _link(owner, link["current_holdout_sha256"]) != link:
+            raise ValueError(DEFECT_EXISTS)
+    if len(links) >= MAX_REPLACEMENTS:
+        raise ValueError(REPLACEMENT_LIMIT)
+    if current in {link["superseded_holdout_sha256"] for link in links}:
+        raise ValueError(REANCHOR_UNVERIFIED + ":CHAIN")
+    return {"schema_version": DEFECT_SCHEMA_V2, "task": task,
+            "replacements": links + [_link(row, current)]}
 
 
 def defect_bytes(record: dict) -> bytes:
@@ -306,7 +355,8 @@ def reanchor_state(root: Path, request: str, task: str) -> tuple[str, dict] | No
 def reanchor_files(root: Path, request: str, task: str) -> dict[str, bytes]:
     """The two files of the re-anchor draft, computed on ``root``: the
     registration with only holdout_sha256 (and holdout_ref, when it has one)
-    moved to the published exam, and the T32 record from the owner row."""
+    moved to the published exam, and the T32 record from the owner row
+    (CHG-0932: extended into a chain when the task already has one)."""
     state = reanchor_state(root, request, task)
     if state is None or state[0] != "REANCHOR":
         raise ValueError(REANCHOR_UNVERIFIED + ":STATE")
@@ -314,10 +364,8 @@ def reanchor_files(root: Path, request: str, task: str) -> dict[str, bytes]:
     _raw, record = _registration(root, task)
     current = _meta_sha(root, request, task)
     updated = _reanchored(record, task, current, _published_meta(root, request, task))
-    if (root / DEFECTS / (task + ".json")).exists():
-        raise ValueError("EXAM_REANCHOR_DEFECT_RECORD_EXISTS")
     return {registration_path(root, task): _canonical(updated),
-            f"{DEFECTS}/{task}.json": defect_bytes(_defect(row, current))}
+            f"{DEFECTS}/{task}.json": defect_bytes(defect_record(root, row, current))}
 
 
 def _reanchored(record: dict, task: str, current: str, meta: dict | None) -> dict:

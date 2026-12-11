@@ -46,6 +46,14 @@ read or decrypted (rule 4). Facts:
                             Policy C, and the next attempt. The new exam is
                             synthetic plaintext and "age" is a copy: no exam is
                             read and nothing is decrypted
+  second_frontend5_e2e*     CHG-0932, the same end to end for a SECOND replacement
+                            of the task's exam: on another throwaway clone of the
+                            real state, once the first replacement is on it (a T32
+                            record exists) and main has no owner row yet for the
+                            exam the registration binds, a SYNTHETIC second owner
+                            row (synthetic runs) is committed first. Step 6 counts
+                            the charged runs of every owner row of the task.
+                            "NOT_APPLICABLE" in any other state
   real_frontend5_reanchor   then, with a SYNTHETIC ciphertext and metadata in
                             place of a new exam (not an exam): the re-anchor
                             draft the sweep prepares (paths, registration keys
@@ -344,7 +352,9 @@ def fake_draft(where, branch, request, paths, reason, title, **_):
     drafted.clear()
     drafted.update(branch=branch, files={p: (where / p).read_bytes() for p in paths})
     return {"draft_pr": "STUB"}
-row = next((r for r in ew.load(root) if r["task"] == TASK), None)
+# CHG-0932: the owner row of the exam the registration binds (the newest
+# withdrawal), not the first row of the task.
+row = ew.owner_row_for_registration(root, REQUEST, TASK)
 def matching_proofs(repository, token):
     packs = {r["run_id"]: r["task_pack_sha256"] for r in row["charged_runs"]}
     return lambda run_id: {"task_id": TASK, "attempt": 1, "task_pack_sha256": packs[run_id], "run_id": run_id}
@@ -489,6 +499,8 @@ try:
     defect = root / ew.DEFECTS / (TASK + ".json")
     if defect.exists() and not git("ls-files", str(defect.relative_to(root))):
         defect.unlink()
+    elif defect.exists():       # CHG-0932: main already has the record (an earlier replacement)
+        git("checkout", "-q", "--", str(defect.relative_to(root)))
     try:
         ew.verify_reanchor(root, TASK, files)
         pc = "OK"
@@ -520,10 +532,12 @@ try:
     # 6. T32 and the attempt gate (the two charged runs, proofs stubbed with the row's pack)
     from native_examiner_defect import verified_examiner_defects
     forgiven = verified_examiner_defects(root, TASK, new)
+    # CHG-0932: the charged runs of EVERY owner row of the task (an earlier
+    # replacement's runs must stay given back).
     charged = [{"id": r["run_id"], "event": "workflow_run", "head_branch": "main", "run_attempt": 1,
                 "status": "completed", "conclusion": "failure", "name": "x",
                 "display_title": "lf-native-auto-lf/native-proposal/" + TASK + "-" + r["proposal_commit_sha"]}
-               for r in row["charged_runs"]]
+               for owner in ew.load(root) if owner["task"] == TASK for r in owner["charged_runs"]]
     current = {"id": 99999999999, "display_title": "lf-native-auto-lf/native-proposal/" + TASK + "-" + "f" * 40,
                "event": "workflow_run", "head_branch": "main", "run_attempt": 1, "status": "in_progress",
                "conclusion": None, "name": "x"}
@@ -541,7 +555,8 @@ try:
                                       proposal_branch="lf/native-proposal/" + TASK)
         except Exception as exc:
             attempt = str(exc)
-    done("6_T32_intentos", attempt == 1, forgiven=sorted(str(k) for k in forgiven), next_attempt=attempt)
+    done("6_T32_intentos", attempt == 1, forgiven=sorted(str(k) for k in forgiven), next_attempt=attempt,
+         charged=len(charged))
     # 7. Worker start with a synthetic proposal: registration -> exam binding
     import native_run
     try:
@@ -597,6 +612,51 @@ print(json.dumps({"real_frontend5_charged_proofs": verdict}))
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
                           text=True, timeout=300, stdin=subprocess.DEVNULL).stdout.strip()
+
+
+SECOND_TASK, SECOND_REQUEST = "req1226frontend5", "req-1226"
+
+
+def registrations_root(repo: Path) -> Path:
+    """The clone's configured registrations folder (its own storage config,
+    the same one its probes and the Worker read)."""
+    code = ("import sys; from pathlib import Path; sys.path[:0] = [sys.argv[1]]\n"
+            "from pilot.config.project_config import storage_path\n"
+            "print(storage_path('registrations_root', root=Path(sys.argv[1])))")
+    out = subprocess.run([sys.executable, "-c", code, str(repo)], cwd=repo, check=True,
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    return Path(out.stdout.strip().splitlines()[-1])
+
+
+def second_row(repo: Path) -> bool:
+    """CHG-0932: commit a SYNTHETIC second owner row in the throwaway clone
+    ``repo`` for the exam the registration binds now, once a first
+    replacement is on it (its T32 record exists) and main has no row for that
+    exam yet. Public files only (registry, registration hash, T32 record):
+    no exam is read. False when the state does not apply."""
+    registry = repo / "pilot/registry/exam_withdrawals.json"
+    registration = registrations_root(repo) / (SECOND_TASK + ".json")
+    defect = repo / "pilot/worker_v08/examiner_defects" / (SECOND_TASK + ".json")
+    if not (registry.is_file() and registration.is_file() and defect.is_file()):
+        return False
+    data = json.loads(registry.read_text("utf-8"))
+    bound = json.loads(registration.read_text("utf-8")).get("holdout_sha256")
+    rows = [r for r in data.get("withdrawals", []) if r.get("task") == SECOND_TASK]
+    if not rows or any(r.get("holdout_sha256") == bound for r in rows):
+        return False
+    data["withdrawals"].append({
+        "task": SECOND_TASK, "request": SECOND_REQUEST, "holdout_sha256": bound,
+        "cause": "EXAMEN_NO_DERIVABLE", "decision_chg": "CHG-0998", "approved_by": "owner",
+        "approved_on": "2026-12-11",
+        "evidence": {"t40_run": None, "ficha_gaps": rows[-1]["evidence"]["ficha_gaps"],
+                     "summary": "Ensayo sintético del segundo reemplazo."},
+        "charged_runs": [{"run_id": 990000001, "proposal_commit_sha": "1" * 40, "task_pack_sha256": "c" * 64},
+                         {"run_id": 990000002, "proposal_commit_sha": "2" * 40, "task_pack_sha256": "c" * 64}]})
+    registry.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    git(repo, "add", "-A")
+    git(repo, "-c", "user.name=R", "-c", "user.email=r@example.invalid", "commit", "-q",
+        "-m", "ensayo: segunda fila sintética del owner")
+    return True
 
 
 def run(tree: Path) -> dict:
@@ -656,6 +716,23 @@ def run(tree: Path) -> dict:
         except (ValueError, IndexError):
             facts["real_frontend5_e2e"] = {"error": (e2e.stderr or "")[-400:]}
         shutil.rmtree(repo2, ignore_errors=True)
+        # CHG-0932: the second replacement, end to end, with a synthetic second row.
+        repo3 = work / "repo-second"
+        subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(tree), str(repo3)],
+                       check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
+        git(repo3, "checkout", "-q", "--detach", git(tree, "rev-parse", "HEAD"))
+        if second_row(repo3):
+            second = subprocess.run([sys.executable, "-c", E2E_PROBE, str(repo3)],
+                                    cwd=repo3, env=env, capture_output=True, text=True, timeout=TIMEOUT,
+                                    stdin=subprocess.DEVNULL)
+            try:
+                found = json.loads(second.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                found = {"real_frontend5_e2e": {"error": (second.stderr or "")[-400:]}}
+            facts.update({"second" + key[len("real"):]: value for key, value in found.items()})
+        else:
+            facts["second_frontend5_e2e_reached"] = "NOT_APPLICABLE"
+        shutil.rmtree(repo3, ignore_errors=True)
     facts["tree_clean"] = git(tree, "status", "--porcelain") == before
     facts["status"] = "REHEARSAL_WITHDRAWAL_DONE"
     return facts
