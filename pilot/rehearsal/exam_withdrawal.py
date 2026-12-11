@@ -274,6 +274,302 @@ print(json.dumps(facts, sort_keys=True))
 """
 
 
+# CHG-0928: end to end over a throwaway clone of the side's REAL state of
+# req1226frontend5: retire -> request -> publication -> T40 -> re-anchor -> T32
+# -> Worker start. The real exam is never read: if the E2 already merged, its
+# three files are put back as opaque blobs only so the retire can be replayed;
+# the "new exam" is synthetic plaintext and "age" is a copy (no cryptography,
+# no key). The run stops at the first step that fails and says where.
+E2E_PROBE = r"""
+import hashlib, json, os, stat, subprocess, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+root = Path(sys.argv[1]).resolve()
+sys.path[:0] = [str(root), str(root / "pilot"), str(root / "pilot/orchestrator"),
+                str(root / "pilot/worker_v08"), str(root / "vendor/programming-agent/src")]
+from pilot.orchestrator import chain_lots as cl
+from pilot.orchestrator import stale_exam
+from pilot.orchestrator import exam_withdrawal as ew
+from pilot.worker_v08 import exam_rehearsal as rh
+REQUEST, TASK = "req-1226", "req1226frontend5"
+REG = ew.registration_path(root, TASK)
+tmp = Path(tempfile.mkdtemp(prefix="lf-e2e-"))
+steps, out = {}, {"reached": None, "stopped_at": None}
+def git(*args, cwd=root):
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+def commit(message):
+    git("add", "-A")
+    git("-c", "user.name=R", "-c", "user.email=r@example.invalid", "commit", "-q", "--allow-empty", "-m", message)
+class Stop(Exception):
+    pass
+def done(name, ok, **facts):
+    steps[name] = facts
+    if not ok:
+        out["stopped_at"] = name
+        raise Stop()
+    out["reached"] = name
+_, lots, state, bindings = next(r for r in cl.plans() if r[0] == REQUEST)
+lot = next(l for l, b in bindings.items() if b["task_name"] == TASK)
+finished = {l: {"task_name": b["task_name"], "lot_id": l} for l, b in bindings.items() if l != lot}
+calls, drafted, retired = [], {}, {}
+real_run = cl.run
+def fake_run(*argv, **kw):
+    if argv and argv[0] == "gh":
+        calls.append(list(argv))
+        if argv[:3] == ("gh", "label", "list"):
+            return json.dumps([{"name": "exam-request"}])
+        if argv[:3] == ("gh", "issue", "create"):
+            return "https://github.com/example/sandbox/issues/1\n"
+        return ""
+    if argv[:2] == ("git", "ls-remote"):
+        return ""
+    if argv[:2] in (("git", "push"), ("git", "worktree")):
+        raise RuntimeError("REHEARSAL_NO_REMOTE")
+    return real_run(*argv, **kw)
+def fake_draft(where, branch, request, paths, reason, title, **_):
+    drafted.clear()
+    drafted.update(branch=branch, files={p: (where / p).read_bytes() for p in paths})
+    return {"draft_pr": "STUB"}
+row = next((r for r in ew.load(root) if r["task"] == TASK), None)
+def matching_proofs(repository, token):
+    packs = {r["run_id"]: r["task_pack_sha256"] for r in row["charged_runs"]}
+    return lambda run_id: {"task_id": TASK, "attempt": 1, "task_pack_sha256": packs[run_id], "run_id": run_id}
+def sweep():
+    head = git("rev-parse", "HEAD")
+    stubs = {"request_state": "OPEN", "completed_lots": finished, "_s2_integrated": [],
+             "s2_lot_verdicts": [], "close_orphan_variant_exam_requests": [],
+             "complete_registered_exam_requests": [], "request_all_lot_exams": [],
+             "failed_lots": {}, "open_integration_branches": [], "pending_draft": False,
+             "close_failed_old_registration_drafts": [], "listed_exam_requests": [],
+             "require_open": None, "exam_notice": None, "signal_exam_retry": "STUB"}
+    ps = [patch.object(cl, k, return_value=v) for k, v in stubs.items()]
+    ps += [patch.object(cl, "ROOT", root), patch.object(cl, "run", side_effect=fake_run),
+           patch.object(cl, "retire_stale_exam", side_effect=lambda *a, **k: retired.update(k) or {"status": "RETIRE_RECORDED"}),
+           patch.object(cl, "admit_registration", return_value={"status": "ADMISSION_REACHED"}),
+           patch.object(cl, "prepare_successor", return_value={"status": "PREPARATION_REACHED"}),
+           patch.object(cl, "worktree", side_effect=lambda base, branch, cb: cb(root)),
+           patch.object(cl, "draft", side_effect=fake_draft)]
+    if hasattr(ew, "github_proof_fetch"):      # the real proofs are a separate fact (H3)
+        ps.append(patch.object(ew, "github_proof_fetch", side_effect=matching_proofs))
+    for p in ps:
+        p.start()
+    try:
+        cl._EXAM_RUN_CACHE.clear()
+        res = cl.process_one_plan(REQUEST, lots, state, bindings, head, "TRAIN", True, None, None, [])
+    finally:
+        for p in ps:
+            p.stop()
+    return [str(o.get("reason_code") or o.get("status")) for o in res if o.get("lot_id") == lot]
+fake_age = tmp / "age"
+fake_age.write_text("#!/usr/bin/env python3\nimport shutil, sys\na = sys.argv\n"
+                    "shutil.copyfile(a[-1], a[a.index('--output') + 1])\n")
+fake_age.chmod(fake_age.stat().st_mode | stat.S_IEXEC)
+KEY = "AGE-SECRET-KEY-1SYNTHETICREHEARSALKEYNOTAREALKEY"
+def snapshot(rev, name):
+    where = tmp / name
+    git("worktree", "add", "-q", "--detach", str(where), rev)
+    return where
+# rehearse() puts its control checkout first on sys.path: everything this
+# probe uses is imported from the clone beforehand and sys.path is restored.
+import native_run_history as h, native_run, holdout_age, native_examiner_defect, native_exam_control
+import auto_integrate
+def rehearse(control, label):
+    import native_exam_control as c
+    import programming_agent_runner.worker_oracle as wo
+    saved = list(sys.path)
+    ps = [patch.object(rh, "reference_gate_failure", return_value=None),
+          patch.object(rh, "derivation_failure", return_value=(None, False)),
+          patch.object(c, "run_reference", return_value={"status": "PASS", "reason": "STUB"}),
+          patch.object(wo, "load_hidden_oracle", return_value=object())]
+    for p in ps:
+        p.start()
+    try:
+        return rh.rehearse(control, root, TASK, tmp / ("private-" + label), str(fake_age), KEY)
+    except Exception as exc:
+        return "ERROR:" + type(exc).__name__
+    finally:
+        sys.path[:] = saved
+        for p in ps:
+            p.stop()
+try:
+    if row is None:
+        done("0_estado_inicial", False, code="NO_OWNER_ROW")
+    exam = stale_exam.exam_paths(REQUEST, TASK)
+    if not (root / exam[0]).is_file():          # the E2 is on main: replay it from the blobs before it
+        deleted = git("log", "-1", "--format=%H", "--diff-filter=D", "--", exam[0])
+        git("checkout", "-q", deleted + "^", "--", *exam)
+        commit("ensayo: estado previo al E2 (blobs opacos, no se leen)")
+    done("0_estado_inicial", True, state=(ew.reanchor_state(root, REQUEST, TASK) or ("NONE",))[0])
+    # 1. retire
+    res = sweep()
+    msg = "[E2] retiro (ensayo)\n\nLF-E2-Reason: " + str(retired.get("reason"))
+    allowed = ew.owner_retire_allowed(root, REQUEST, TASK, [msg])
+    git("rm", "-q", "--", *exam)
+    commit(msg)
+    selection = rh.changed_tasks(root, "HEAD~1")
+    done("1_retiro_E2", res == ["RETIRE_RECORDED"] and allowed and selection == [],
+         sweep=res, reason=retired.get("reason"), policy_c=allowed, t40_selection=selection)
+    # 2. request
+    calls.clear()
+    res = sweep()
+    created = [x for x in calls if x[:3] == ["gh", "issue", "create"]]
+    owner_key = len(created) == 1 and ":owner-" in created[0][created[0].index("--body") + 1]
+    signals = {}
+    for name, labels, exam_pr in (("blocked", ["exam-request", "examiner-blocked"], False),
+                                  ("exam_pr_open", ["exam-request"], True)):
+        rows = [{"number": 1284, "state": "open", "title": "EXAM_REQUEST: " + TASK,
+                 "labels": [{"name": n} for n in labels]}]
+        def gh(*argv, **kw):
+            if argv[:3] == ("gh", "pr", "list"):
+                return json.dumps([{"headRefName": "exam/" + TASK}] if exam_pr else [])
+            return ""
+        with patch.object(cl, "listed_exam_requests", return_value=rows), \
+             patch.object(cl, "require_open", return_value=None), patch.object(cl, "run", side_effect=gh):
+            signals[name] = cl.signal_exam_retry(TASK, REQUEST)
+    done("2_pedido", res == ["EXAMEN_PENDIENTE"] and owner_key,
+         sweep=res, owner_key=owner_key, exam_retry=signals)
+    # 3. publication (synthetic exam PR) and its T40
+    import native_exam_control as c
+    plain = json.dumps({"synthetic": True, "note": "ensayo, no es un examen"}).encode()
+    new_sha = hashlib.sha256(plain).hexdigest()
+    (root / exam[0]).write_bytes(plain)
+    (root / exam[1]).write_bytes(json.dumps({"schema_version": c.SCHEMA, "task": TASK,
+                                             "holdout_sha256": new_sha, "patch": "--- a/x\n+++ b/x\n"}).encode())
+    (root / exam[2]).write_text(json.dumps({"holdout_sha256": new_sha, "holdout_ref": exam[0]}), "utf-8")
+    commit("exam(" + TASK + "): examen sintético (ensayo)")
+    main_now = snapshot("HEAD~1", "control-main")
+    verdict = rehearse(main_now, "publication")
+    simulated = None
+    if hasattr(ew, "replacement_registration"):
+        simulated = ew.replacement_registration(main_now, root, TASK)
+    # condition 1: a row that only the PR tree carries never authorizes
+    git("checkout", "-q", "-b", "fake-main", "HEAD~1")
+    (root / ew.REGISTRY).write_text(json.dumps({"schema_version": ew.SCHEMA, "withdrawals": []}), "utf-8")
+    commit("main sin fila (ensayo)")
+    fake_main = snapshot("HEAD", "control-fake")
+    git("checkout", "-q", "-")
+    fake_verdict = rehearse(fake_main, "fake-row")
+    steps["3_fila_solo_en_el_pr"] = fake_verdict
+    done("3_publicacion_T40", verdict.startswith("REHEARSAL_PASS"),
+         t40_selection=rh.changed_tasks(root, "HEAD~1"), rehearse=verdict)
+    # 4. window: new exam on main, registration still on the old one (a Worker run is not charged)
+    from holdout_age import decrypt_private, AgeBlocked
+    reg = json.loads((root / REG).read_text())
+    try:
+        decrypt_private(root, TASK, reg["holdout_ref"], reg["holdout_sha256"], KEY, tmp / "window", str(fake_age))
+        window = "DECRYPT_OK"
+    except AgeBlocked as exc:
+        window = str(exc)
+    import native_run_history as h
+    jobs = {"total_count": 1, "jobs": [{"name": "native", "conclusion": "failure", "steps": [
+        {"name": h._WORKER_STEP, "status": "completed", "conclusion": "skipped"}]}]}
+    with patch.object(h, "_artifact_json", return_value=None), patch.object(h, "_api", return_value=jobs):
+        uncharged = h._no_attempt_attested("x", "t", {"id": 1, "conclusion": "failure"}, TASK)
+    done("4_ventana", uncharged, worker_decrypt=window, uncharged=uncharged)
+    # 5. re-anchor draft, Policy C, its T40
+    res = sweep()
+    if not drafted:
+        done("5_reanclaje", False, sweep=res)
+    files = drafted["files"]
+    git("checkout", "-q", "--", REG)
+    defect = root / ew.DEFECTS / (TASK + ".json")
+    if defect.exists() and not git("ls-files", str(defect.relative_to(root))):
+        defect.unlink()
+    try:
+        ew.verify_reanchor(root, TASK, files)
+        pc = "OK"
+    except ValueError as exc:
+        pc = str(exc)
+    import auto_integrate as ai
+    pr = {"head": {"ref": drafted["branch"], "sha": "h"}}
+    paths = sorted(files) + ["standards/changes/CHG-9999.json", "standards/CAMBIOS.md"]
+    try:
+        with patch.object(ai, "_content", side_effect=lambda api, path, head: files[path]), \
+             patch.object(ew, "github_proof_fetch", side_effect=matching_proofs, create=True), \
+             patch.object(ai, "__file__", str(root / "pilot/auto_integrate.py")):
+            ai.verify_exam_reanchor(None, pr, paths)
+        pc_paths = "OK"
+    except BaseException as exc:
+        pc_paths = "BLOCK:" + str(exc)[:100]
+    parity = simulated is not None and files[REG] == simulated
+    old = json.loads(git("show", "HEAD:" + REG))
+    for rel, raw in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(raw)
+    commit("re-anclaje (ensayo)")
+    new = json.loads((root / REG).read_text())
+    reanchor_t40 = rehearse(snapshot("HEAD~1", "control-reanchor"), "reanchor")
+    done("5_reanclaje", pc == "OK" and pc_paths == "OK" and parity and reanchor_t40.startswith("REHEARSAL_PASS"),
+         sweep=res, policy_c=pc, policy_c_paths=pc_paths, parity_t40_draft_policy_c=parity,
+         registration_changed=sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k)),
+         t40=reanchor_t40)
+    # 6. T32 and the attempt gate (the two charged runs, proofs stubbed with the row's pack)
+    from native_examiner_defect import verified_examiner_defects
+    forgiven = verified_examiner_defects(root, TASK, new)
+    charged = [{"id": r["run_id"], "event": "workflow_run", "head_branch": "main", "run_attempt": 1,
+                "status": "completed", "conclusion": "failure", "name": "x",
+                "display_title": "lf-native-auto-lf/native-proposal/" + TASK + "-" + r["proposal_commit_sha"]}
+               for r in row["charged_runs"]]
+    current = {"id": 99999999999, "display_title": "lf-native-auto-lf/native-proposal/" + TASK + "-" + "f" * 40,
+               "event": "workflow_run", "head_branch": "main", "run_attempt": 1, "status": "in_progress",
+               "conclusion": None, "name": "x"}
+    runs = charged + [current]
+    def proof(base, token, run_id, artifact_name=None):
+        r = forgiven.get(run_id)
+        return {"task_id": TASK, "attempt": 1, "run_id": run_id,
+                "task_pack_sha256": r["task_pack_sha256"] if r else "0" * 64}
+    with patch.object(h, "_api", return_value={"total_count": len(runs), "workflow_runs": runs}), \
+         patch.object(h, "_artifact_json", side_effect=proof):
+        try:
+            attempt = h.admit_attempt(repository="paulozterra/lf-programming-sandbox", token="t", task=TASK,
+                                      attempt=None, run_id=current["id"], run_attempt=1, sha="f" * 40,
+                                      output=tmp / "history.json", event="workflow_run",
+                                      proposal_branch="lf/native-proposal/" + TASK)
+        except Exception as exc:
+            attempt = str(exc)
+    done("6_T32_intentos", attempt == 1, forgiven=sorted(str(k) for k in forgiven), next_attempt=attempt)
+    # 7. Worker start with a synthetic proposal: registration -> exam binding
+    import native_run
+    try:
+        _spec, sha = native_run.load_registration(root, TASK)
+        decrypt_private(root, TASK, new["holdout_ref"], sha, KEY, tmp / "worker", str(fake_age))
+        worker = "EXAM_BOUND_OK"
+    except (ValueError, AgeBlocked) as exc:
+        worker = str(exc)
+    done("7_worker_arranque", worker == "EXAM_BOUND_OK", result=worker)
+except Stop:
+    pass
+except Exception as exc:
+    out["stopped_at"] = "ERROR:" + type(exc).__name__ + ":" + str(exc)[:160]
+for w in ("control-main", "control-fake", "control-reanchor"):
+    if (tmp / w).exists():
+        subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(tmp / w)], capture_output=True)
+out["steps"] = steps
+print(json.dumps({"real_frontend5_e2e": out}, sort_keys=True))
+"""
+
+
+# CHG-0928 (H3): the real attempt proofs of the runs the owner row gives back,
+# read with the job's read-only token by the Worker's own proof reader.
+PROOF_PROBE = r"""
+import json, os, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve()
+sys.path[:0] = [str(root), str(root / "pilot/worker_v08")]
+from pilot.orchestrator import exam_withdrawal as ew
+if not hasattr(ew, "charged_proofs_for"):
+    print(json.dumps({"real_frontend5_charged_proofs": "ABSENT"}))
+    raise SystemExit(0)
+try:
+    ew.charged_proofs_for(root, "req1226frontend5", ew.github_proof_fetch(
+        "paulozterra/lf-programming-sandbox", os.environ.get("GH_TOKEN")))
+    verdict = "OK"
+except ValueError as exc:
+    verdict = str(exc)
+print(json.dumps({"real_frontend5_charged_proofs": verdict}))
+"""
+
+
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
                           text=True, timeout=300, stdin=subprocess.DEVNULL).stdout.strip()
@@ -314,6 +610,28 @@ def run(tree: Path) -> dict:
         except (ValueError, IndexError):
             facts["real_frontend5_reanchor_error"] = (again.stderr or "")[-400:]
         shutil.rmtree(repo, ignore_errors=True)
+        # CHG-0928: the end-to-end run on a fresh throwaway clone of the side.
+        repo2 = work / "repo-e2e"
+        subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(tree), str(repo2)],
+                       check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
+        git(repo2, "checkout", "-q", "--detach", git(tree, "rev-parse", "HEAD"))
+        # H3 only: the read-only token reaches this probe, never the others.
+        token_env = dict(env, GH_TOKEN=os.environ.get("GH_TOKEN", ""))
+        proofs = subprocess.run([sys.executable, "-c", PROOF_PROBE, str(repo2)],
+                                cwd=repo2, env=token_env, capture_output=True, text=True,
+                                timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        try:
+            facts.update(json.loads(proofs.stdout.strip().splitlines()[-1]))
+        except (ValueError, IndexError):
+            facts["real_frontend5_charged_proofs"] = "ERROR:" + (proofs.stderr or "")[-200:]
+        e2e = subprocess.run([sys.executable, "-c", E2E_PROBE, str(repo2)],
+                             cwd=repo2, env=env, capture_output=True, text=True, timeout=TIMEOUT,
+                             stdin=subprocess.DEVNULL)
+        try:
+            facts.update(json.loads(e2e.stdout.strip().splitlines()[-1]))
+        except (ValueError, IndexError):
+            facts["real_frontend5_e2e"] = {"error": (e2e.stderr or "")[-400:]}
+        shutil.rmtree(repo2, ignore_errors=True)
     facts["tree_clean"] = git(tree, "status", "--porcelain") == before
     facts["status"] = "REHEARSAL_WITHDRAWAL_DONE"
     return facts
