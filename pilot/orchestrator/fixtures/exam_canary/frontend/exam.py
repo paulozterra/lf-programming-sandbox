@@ -7,6 +7,7 @@
 # new exam must: declared in LF_API_RESPONSES (publish_exam and the T40 keep it
 # against the lot's contract) and served only by the preamble's lf_api_route.
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -55,6 +56,9 @@ if gate.returncode != 0:
     fail("CANARY_ENV_BROWSER the browser gate failed")
 
 # The declared response, through the helper: the page never reaches a server.
+# Chromium in the exam's own process is the Worker's pinned build, as the
+# browser gate uses it (playwright_gate.available); HOME is empty here.
+os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "/tmp/lf-playwright-browsers"
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
@@ -62,8 +66,8 @@ except ImportError:
 with sync_playwright() as playwright:
     try:
         browser = playwright.chromium.launch(headless=True)
-    except Exception:
-        fail("CANARY_ENV_BROWSER Chromium did not start in the exam")
+    except Exception as exc:
+        fail("CANARY_ENV_BROWSER Chromium did not start in the exam: " + type(exc).__name__)
     try:
         page = browser.new_page()
         lf_api_route(page, "collaborator")
