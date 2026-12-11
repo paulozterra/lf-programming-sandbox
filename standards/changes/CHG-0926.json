@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0926",
+  "title": "La prueba de la lista de exámenes legados (CHG-0916) admite un examen legado retirado después por E2",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "El PR E2 #1281 (retiro del examen de req1226frontend5 por decisión del owner, CHG-0923) quedó en rojo en 'estándares' por esta prueba"
+  },
+  "reason": "Hecho: el barrido abrió solo el PR E2 #1281, que borra los tres archivos del examen de req1226frontend5 (LF-E2-Reason: OWNER_UNDERIVABLE:CHG-0923). Su job 'estándares' falla en pilot/worker_v08/test_chg0916_exam_derivation.py::test_every_exam_published_before_is_listed_as_legacy, que exigía que cada examen de la lista de legados (pilot/registry/exam_derivation_legacy.json, congelada en CHG-0916) siguiera publicado. Esa lista es historia: un examen legado retirado después sigue listado. Sin este cambio, el Train no integra ningún retiro E2 de un examen legado, incluido el de frontend5. Cambio, solo en la prueba: cada tarea listada tiene que estar publicada o haber sido borrada en el historial (stale_exam.exam_retired); una tarea listada que no está en ninguno de los dos casos sigue fallando, y req1226frontend5 sigue en la lista. El job 'estándares' clona con fetch-depth 0. Regla 8: la lista, el informe de legados y CHG-0916 no cambian. Comprobado en local con el E2 simulado (git rm de los tres archivos, sin leerlos): pasan las 35 pruebas del archivo; con la prueba anterior falla una.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/worker_v08/test_chg0916_exam_derivation.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0926.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1282"
+  }
+}
