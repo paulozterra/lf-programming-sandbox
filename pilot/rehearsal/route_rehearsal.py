@@ -40,7 +40,7 @@ SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
-         "audit-ficha-brecha", "exam-withdrawal", "exam-contract")
+         "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -92,6 +92,11 @@ DERIVATION_TIMEOUT = 10 * 60
 # exam-contract (CHG-0931): synthetic exams against a real sandbox contract
 # through publish_exam's and T40's exam-vs-contract control (read-only).
 CONTRACT_TIMEOUT = 10 * 60
+# std-baseline (CHG-0936): the C9 baseline step on a given commit (the
+# "request" field: a commit of this repository) with the side's standards
+# tools; its pinned JSX parser is installed by the side job (jsx output).
+STD_BASELINE_TIMEOUT = 15 * 60
+JSX_KINDS = ("std-baseline",)
 # audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
 # through the side's T7 finding policy and report validator (throwaway repo).
 AUDIT_FICHA_TIMEOUT = 10 * 60
@@ -233,7 +238,11 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
         case["undo"] = undo
         if (raw.get("undo_ref") or "").strip():
             case["undo_from_sha"] = resolve_ref(repo, raw["undo_ref"], "UNDO_REF")
-    if not isinstance(case["expect"], list):
+    if kind == "std-baseline":
+        case["request"] = resolve_ref(repo, raw.get("request") or "", "TARGET")
+    if not isinstance(case["expect"], list) or any(
+            isinstance(e, dict) and "note" in e and (e["note"] is not True or "fact" not in e or "side" not in e)
+            for e in case["expect"]):
         raise Rejected("REHEARSAL_EXPECT_INVALID")
     return case
 
@@ -302,7 +311,7 @@ def cmd_prepare(args) -> int:
     case = json.loads(os.environ["REHEARSAL_CASE"])
     tree = Path(args.tree)
     if not runs_side(case, args.label):
-        write_outputs({"run": "false", "selector": "false"})
+        write_outputs({"run": "false", "selector": "false", "jsx": "false"})
         return 0
     if tree.exists():
         raise SystemExit("REHEARSAL_TREE_EXISTS")
@@ -313,7 +322,9 @@ def cmd_prepare(args) -> int:
         if body.returncode != 0:
             raise SystemExit("REHEARSAL_UNDO_NOT_IN_UNDO_REF")
         (tree / case["undo"]).write_bytes(body.stdout)
-    write_outputs({"run": "true", "selector": str(case["kind"] in SELECTOR_KINDS).lower()})
+    jsx = case["kind"] in JSX_KINDS and (tree / "standards/tools/jsx/package-lock.json").is_file()
+    write_outputs({"run": "true", "selector": str(case["kind"] in SELECTOR_KINDS).lower(),
+                   "jsx": str(jsx).lower()})
     return 0
 
 
@@ -536,6 +547,18 @@ def contract_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def std_baseline_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    """CHG-0936: baseline-check on the case's target commit with the side's
+    standards tools (and its pinned JSX parser, when it has one)."""
+    report = out_dir / "std_baseline.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("std_baseline.py")), str(tree),
+                   case["request"], str(report)], tree, clean_env(), timeout=STD_BASELINE_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_STD_BASELINE_NO_REPORT", "facts": {"status": "REHEARSAL_STD_BASELINE_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def derivation_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0916: the side's per-case derivation checks (publish and T40)."""
     report = out_dir / "derivation.json"
@@ -750,6 +773,8 @@ def cmd_side(args) -> int:
         value = audit_ficha_side(tree, out.parent)
     elif kind == "exam-withdrawal":
         value = withdrawal_side(tree, out.parent, read_token)
+    elif kind == "std-baseline":
+        value = std_baseline_side(tree, case, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -822,7 +847,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
-                "exam-withdrawal", "exam-contract"):
+                "exam-withdrawal", "exam-contract", "std-baseline"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},
@@ -852,6 +877,13 @@ def check_expectations(expect: list, sides: dict) -> list[dict]:
             ok = False
         rows.append({**item, "actual": actual, "ok": ok})
     return rows
+
+
+def record_notes(expect: list, sides: dict) -> list[dict]:
+    """CHG-0936: a note records a fact that depends on live state (for example the
+    calls a sweep of main spends) without deciding the verdict."""
+    return [{**item, "actual": ((sides.get(item.get("side")) or {}).get("facts") or {}).get(item.get("fact"))}
+            for item in expect if item.get("note") is True]
 
 
 def check_changed(expect: list, diff: dict) -> list[dict]:
@@ -895,6 +927,11 @@ def summary_markdown(artifact: dict) -> str:
         for row in artifact["expectations"]:
             want = {k: v for k, v in row.items() if k not in ("actual", "ok")}
             lines.append(f"| `{json.dumps(want, ensure_ascii=False)}` | `{json.dumps(row['actual'], ensure_ascii=False, default=str)}` | {'sí' if row['ok'] else '**NO**'} |")
+    if artifact.get("notes"):
+        lines += ["", "| nota (no decide el veredicto) | real |", "|---|---|"]
+        for row in artifact["notes"]:
+            want = {k: v for k, v in row.items() if k not in ("actual", "note")}
+            lines.append(f"| `{json.dumps(want, ensure_ascii=False)}` | `{json.dumps(row['actual'], ensure_ascii=False, default=str)}` |")
     lines.append(f"\nVeredicto: **{artifact['verdict']}**\n")
     return "\n".join(lines)
 
@@ -907,8 +944,10 @@ def cmd_compare(args) -> int:
         hits = sorted(folder.glob(f"**/side-{label}.json"))
         sides[label] = json.loads(hits[0].read_text("utf-8")) if hits else None
     diff = diff_sides(case["kind"], sides["base"], sides["ref"])
-    expectations = check_expectations([e for e in case["expect"] if "fact" in e], sides)
-    expectations += check_changed(case["expect"], diff)
+    judged = [e for e in case["expect"] if e.get("note") is not True]
+    expectations = check_expectations([e for e in judged if "fact" in e], sides)
+    expectations += check_changed(judged, diff)
+    notes = record_notes(case["expect"], sides)
     missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
     verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
                "EXPECTATIONS_MET" if expectations and all(r["ok"] for r in expectations) else
@@ -918,7 +957,7 @@ def cmd_compare(args) -> int:
     if case["id"] != "dispatch":
         name += f"-{case['id']}"
     artifact = {"schema_version": SCHEMA, "case": case, "sides": sides, "diff": diff,
-                "expectations": expectations, "verdict": verdict, "run_id": run_id,
+                "expectations": expectations, "notes": notes, "verdict": verdict, "run_id": run_id,
                 "repository": os.environ.get("GITHUB_REPOSITORY", "")}
     out = Path(args.out_dir) / f"{name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)

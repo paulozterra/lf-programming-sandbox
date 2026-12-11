@@ -1,0 +1,9 @@
+{
+  "name": "lf-standards-jsx-text",
+  "private": true,
+  "description": "CHG-0936: TypeScript parser pinned for standards/tools/glossary.py (visible JSX text), apart from the code it checks.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "typescript": "5.9.3"
+  }
+}
