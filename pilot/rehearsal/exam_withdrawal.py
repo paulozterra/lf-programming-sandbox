@@ -32,6 +32,20 @@ read or decrypted (rule 4). Facts:
                             E2 commit; selection only, nothing is rehearsed
   real_frontend5_exam_requested  whether that sweep asked for the new exam,
                             under the owner key, although the task is registered
+  real_frontend5_charged_proofs  CHG-0928 (H3): the real attempt proofs of the runs
+                            the owner row gives back, read with the job's read-only
+                            token by the Worker's proof reader: OK or the code that
+                            would block the re-anchor draft ("ABSENT" on older code)
+  real_frontend5_e2e*       CHG-0928, end to end on a fresh throwaway clone of the
+                            real state (retire, request, publication and its T40,
+                            the window, re-anchor + Policy C + its T40, T32 and the
+                            attempt gate, Worker start): the last step reached, the
+                            step where it stopped, the publication's T40 verdict,
+                            the T40 verdict when the owner row is only in the PR
+                            tree, H2's signals, the strict parity T40 = draft =
+                            Policy C, and the next attempt. The new exam is
+                            synthetic plaintext and "age" is a copy: no exam is
+                            read and nothing is decrypted
   real_frontend5_reanchor   then, with a SYNTHETIC ciphertext and metadata in
                             place of a new exam (not an exam): the re-anchor
                             draft the sweep prepares (paths, registration keys
@@ -545,7 +559,17 @@ for w in ("control-main", "control-fake", "control-reanchor"):
     if (tmp / w).exists():
         subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(tmp / w)], capture_output=True)
 out["steps"] = steps
-print(json.dumps({"real_frontend5_e2e": out}, sort_keys=True))
+pick = lambda name, key: (steps.get(name) or {}).get(key) if isinstance(steps.get(name), dict) else None
+print(json.dumps({"real_frontend5_e2e": out,
+                  "real_frontend5_e2e_reached": out["reached"],
+                  "real_frontend5_e2e_stopped_at": out["stopped_at"],
+                  "real_frontend5_e2e_publication_t40": pick("3_publicacion_T40", "rehearse"),
+                  "real_frontend5_e2e_fake_row_t40": steps.get("3_fila_solo_en_el_pr"),
+                  "real_frontend5_e2e_exam_retry": pick("2_pedido", "exam_retry"),
+                  "real_frontend5_e2e_parity": pick("5_reanclaje", "parity_t40_draft_policy_c"),
+                  "real_frontend5_e2e_reanchor_policy_c": pick("5_reanclaje", "policy_c_paths"),
+                  "real_frontend5_e2e_next_attempt": pick("6_T32_intentos", "next_attempt")},
+                 sort_keys=True))
 """
 
 
