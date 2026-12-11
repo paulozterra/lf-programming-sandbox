@@ -1,19 +1,40 @@
 {
-  "schema_version": "LF_NATIVE_EXAMINER_DEFECT_V1",
+  "schema_version": "LF_NATIVE_EXAMINER_DEFECT_V2",
   "task": "req1226frontend5",
-  "superseded_holdout_sha256": "0e497d5f090e758f956a88b504cb62e1dbde0c947c64084714e0038fdc30ec3d",
-  "current_holdout_sha256": "edc8e9f13144288d140b42f242c340a5c7a851c256594aa06e9eb33a47f6a547",
-  "forgiven": [
+  "replacements": [
     {
-      "run_id": 48583410120,
-      "proposal_commit_sha": "045d4b2d9ea2135890e7e321a12caab2ba510e29",
-      "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+      "forgiven": [
+        {
+          "run_id": 48583410120,
+          "proposal_commit_sha": "045d4b2d9ea2135890e7e321a12caab2ba510e29",
+          "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+        },
+        {
+          "run_id": 48591449135,
+          "proposal_commit_sha": "e68f1ec48cd945fb16614e53f95b341a947d45c4",
+          "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+        }
+      ],
+      "reason": "EXAMEN_NO_DERIVABLE:CHG-0923: El examen exige comportamientos de la regla de mensajes de error seguros que la ficha fijada del pedido no define; decisión del owner tras revisión independiente.",
+      "current_holdout_sha256": "edc8e9f13144288d140b42f242c340a5c7a851c256594aa06e9eb33a47f6a547",
+      "superseded_holdout_sha256": "0e497d5f090e758f956a88b504cb62e1dbde0c947c64084714e0038fdc30ec3d"
     },
     {
-      "run_id": 48591449135,
-      "proposal_commit_sha": "e68f1ec48cd945fb16614e53f95b341a947d45c4",
-      "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+      "superseded_holdout_sha256": "edc8e9f13144288d140b42f242c340a5c7a851c256594aa06e9eb33a47f6a547",
+      "current_holdout_sha256": "57c4c11d66353113d2b1b3abb5ce5b127a188a9d3ef2d33f34a4c7fd2d494f76",
+      "forgiven": [
+        {
+          "run_id": 48803964033,
+          "proposal_commit_sha": "8fe7ea74a77efc3ea3eda728995b42f73509032c",
+          "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+        },
+        {
+          "run_id": 48806991557,
+          "proposal_commit_sha": "13b658ae4b3d6b54c42464de5a3d15a0781a7d71",
+          "task_pack_sha256": "e8e8c3af08b651fc458d6e2a4c4855665c5b0e2f5b3dac7a6aa7e975afbefdae"
+        }
+      ],
+      "reason": "EXAMEN_NO_DERIVABLE:CHG-0933: El examen tiene un caso que la ficha y el contrato del pedido no sostienen (el T40 con CHG-0931 lo marca); decisión del owner tras revisión independiente."
     }
-  ],
-  "reason": "EXAMEN_NO_DERIVABLE:CHG-0923: El examen exige comportamientos de la regla de mensajes de error seguros que la ficha fijada del pedido no define; decisión del owner tras revisión independiente."
+  ]
 }
