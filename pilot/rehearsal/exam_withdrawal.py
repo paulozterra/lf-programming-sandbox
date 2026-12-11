@@ -610,7 +610,7 @@ def run(tree: Path) -> dict:
                        check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
         git(repo, "checkout", "-q", "--detach", git(tree, "rev-parse", "HEAD"))
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("GH_", "GITHUB_", "ACTIONS_", "PILOT_"))}
+               if not k.startswith(("GH_", "GITHUB_", "ACTIONS_", "PILOT_", "LF_GH_"))}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         done = subprocess.run([sys.executable, "-c", PROBE, str(repo), str(synthetic)],
                               cwd=repo, env=env, capture_output=True, text=True, timeout=TIMEOUT,
