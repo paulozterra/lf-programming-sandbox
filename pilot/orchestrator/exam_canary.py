@@ -55,8 +55,11 @@ CANARIES = {
     "BACKEND": {"request": "req-990001", "task": "req990001backend1", "area": "BACKEND",
                 "lot": "L-CANARY-BACKEND", "kind": "maven",
                 "file": "lf/sandbox/time/TimeController.java"},
+    # CHG-0931: the FRONTEND lot names a contract (an existing sandbox one),
+    # so the canary's declared API response is kept against it.
     "FRONTEND": {"request": "req-990002", "task": "req990002frontend1", "area": "FRONTEND",
-                 "lot": "L-CANARY-FRONTEND", "kind": "npm", "file": "app/page.tsx"},
+                 "lot": "L-CANARY-FRONTEND", "kind": "npm", "file": "app/page.tsx",
+                 "contract": "contracts/sbx-colab-list.openapi.yaml"},
     # CHG-0793: the lot is the existing migration and its rollback (main
     # unchanged is the reference), never a new file of the repository.
     "DATA": {"request": "req-990003", "task": "req990003data1", "area": "DATA",
@@ -173,6 +176,8 @@ def write_request(data_root: Path, canary: dict) -> None:
     paths = lot_paths(canary)
     lot = {"id": canary["lot"], "area": canary["area"], "write_paths": paths,
            "requirement_ids": []}
+    if canary.get("contract"):
+        lot["contract_context_ref"] = canary["contract"]
     (folder / "lots.json").write_text(json.dumps({"lots": [lot]}), "utf-8")
     (folder / "chain_plan.json").write_text(json.dumps({
         "request_id": canary["request"],

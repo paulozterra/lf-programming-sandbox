@@ -656,6 +656,31 @@ def test_exam_derivation_runs_both_sides_in_the_side_jobs_without_secrets(monkey
     assert diff["changed"] == ["publish", "publish_gap"]
 
 
+def test_exam_contract_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0931: the side's code decides; the tool runs isolated, no token."""
+    assert "exam-contract" in rr.KINDS
+    assert "exam-contract" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_CONTRACT_DONE",
+                                             "facts": {"status": "REHEARSAL_CONTRACT_DONE",
+                                                       "t40_detail_free": True}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.contract_side(tmp_path, tmp_path)
+    assert value["facts"]["t40_detail_free"] is True
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("exam_contract.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.CONTRACT_TIMEOUT
+    diff = rr.diff_sides("exam-contract", {"facts": {"publish": "ABSENT"}},
+                         {"facts": {"publish_api_conforming": "PASS"}})
+    assert diff["changed"] == ["publish", "publish_api_conforming"]
+
+
 def test_t7_remark_validates_like_t7_dry_and_diffs_the_same(repo):
     # CHG-0922: t7-remark is t7-dry after the side's own registry re-mark.
     for raw, code in (({"kind": "t7-remark"}, "REHEARSAL_REQUEST_MISSING"),

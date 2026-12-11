@@ -1,4 +1,10 @@
 {
+  "CANARY_API_ROUTE": {
+    "trace": "contract:contracts/sbx-colab-list.openapi.yaml",
+    "derived_from": [
+      "contract:contracts/sbx-colab-list.openapi.yaml"
+    ]
+  },
   "CANARY_ENV_BROWSER": {
     "trace": "env:Worker browser gate (backend, next dev, Chromium)",
     "derived_from": [

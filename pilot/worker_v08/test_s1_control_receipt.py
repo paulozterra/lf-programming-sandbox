@@ -827,6 +827,7 @@ def test_rehearsal_reports_infra_code_and_chain_lots_copies_it(tmp_path, monkeyp
     monkeypatch.setattr(c, "load_reference", lambda p, t, s: "patch")
     monkeypatch.setattr(exam_rehearsal, "reference_gate_failure", lambda *a: None)
     monkeypatch.setattr(exam_rehearsal, "derivation_failure", lambda *a: (None, False))   # CHG-0916
+    monkeypatch.setattr(exam_rehearsal, "contract_notes", lambda *a: "")   # CHG-0931
     monkeypatch.setattr(wo, "load_hidden_oracle", lambda path, sha: object())
     monkeypatch.setattr(c, "run_reference", lambda *a, **k: {"status": "ERROR", "reason": c.CONTROL_INFRA_DB_RESET})
     verdict = exam_rehearsal.rehearse(ROOT, data, TASK, tmp_path / "private", "age", "k")

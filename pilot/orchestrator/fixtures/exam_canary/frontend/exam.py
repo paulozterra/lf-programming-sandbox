@@ -3,6 +3,9 @@
 # v2, vendor executor, fixed PATH, empty HOME, disposable database): npm ci of
 # the real frontend, then the Worker's own browser gate (real backend + next
 # dev + Chromium) with an examiner case on an existing page.
+# CHG-0931 (convention v3): it also simulates one API response the way every
+# new exam must: declared in LF_API_RESPONSES (publish_exam and the T40 keep it
+# against the lot's contract) and served only by the preamble's lf_api_route.
 import json
 import subprocess
 from pathlib import Path
@@ -17,6 +20,16 @@ def component(kind):
 
 
 HOME_TEXT = "Repo de calificación del agente de Programación."
+# Fictitious data, an existing sandbox contract (collaborators list).
+LF_API_RESPONSES = {
+    "collaborator": {"operation": "GET /api/v1/collaborators/{id}", "status": 200,
+                     "body": {"id": 9001, "document_number": "CANARY-0001",
+                              "full_name": "Colaborador Canario", "status": "ACTIVO",
+                              "monthly_salary": {"amount": "1000.00", "currency": "PEN"}}},
+}
+API_URL = "http://127.0.0.1:8080/api/v1/collaborators/9001"
+API_BODY = {"id": 9001, "document_number": "CANARY-0001", "full_name": "Colaborador Canario",
+            "status": "ACTIVO", "monthly_salary": {"amount": "1000.00", "currency": "PEN"}}
 ENV_MARKERS = ("APP_NO_ARRANCA", "NAVEGADOR_NO_DISPONIBLE", "BROWSER_CASE_INVALID")
 
 try:
@@ -40,4 +53,24 @@ if gate.returncode != 0:
     if any(marker in output for marker in ENV_MARKERS):
         fail("CANARY_ENV_BROWSER the local app or Chromium did not start")
     fail("CANARY_ENV_BROWSER the browser gate failed")
+
+# The declared response, through the helper: the page never reaches a server.
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    fail("CANARY_ENV_BROWSER playwright is not in the exam runtime")
+with sync_playwright() as playwright:
+    try:
+        browser = playwright.chromium.launch(headless=True)
+    except Exception:
+        fail("CANARY_ENV_BROWSER Chromium did not start in the exam")
+    try:
+        page = browser.new_page()
+        lf_api_route(page, "collaborator")
+        response = page.goto(API_URL, timeout=15000)
+        seen = None if response is None else (response.status, response.json())
+    finally:
+        browser.close()
+if seen != (200, API_BODY):
+    fail("CANARY_API_ROUTE the declared API response was not served")
 print("CANARY_FRONTEND_PASS")

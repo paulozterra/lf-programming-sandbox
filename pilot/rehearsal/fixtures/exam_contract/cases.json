@@ -1,0 +1,36 @@
+{
+  "note": "CHG-0931: casos sintéticos del ensayo exam-contract (rule 4: ningún examen real). Pedido y lote sintéticos en un clon desechable; contrato real del sandbox de otra pantalla (lista de colaboradores); datos ficticios.",
+  "request": "req-990031",
+  "task": "req990031frontend1",
+  "lot": {
+    "id": "L-SYN-CONTRACT-FRONTEND",
+    "area": "FRONTEND",
+    "write_paths": ["frontend/src/app/page.tsx"],
+    "requirement_ids": ["REQ-SBX-SYN-R-ONE"],
+    "contract_context_ref": "contracts/sbx-colab-list.openapi.yaml"
+  },
+  "rule": "rule:SBX-SYN-R-ONE",
+  "schema_part": "contract:contracts/sbx-colab-list.openapi.yaml#/paths/~1api~1v1~1collaborators~1{id}/get/responses/200/content/application~1json/schema/properties/monthly_salary/properties/amount",
+  "operation": "GET /api/v1/collaborators/{id}",
+  "good_body": {"id": 9001, "document_number": "SYN-0001", "full_name": "Persona Ficticia", "status": "ACTIVO",
+                "monthly_salary": {"amount": "1000.00", "currency": "PEN"}},
+  "responses": {
+    "conforming": {"status": 200, "patch": {}},
+    "missing_required": {"status": 200, "drop": "status"},
+    "extra_field": {"status": 200, "patch": {"unexpected": true}},
+    "outside_pattern": {"status": 200, "patch": {"monthly_salary": {"amount": "1000", "currency": "PEN"}}},
+    "unknown_status": {"status": 418, "patch": {}},
+    "unknown_operation": {"status": 200, "patch": {}, "operation": "POST /api/v1/collaborators/{id}"}
+  },
+  "lint": {
+    "raw_fulfill": "page.route(\"**/api/v1/collaborators/*\", lambda route: route.fulfill(status=200, json={}))\nfail(\"SYN_CASE_ONE\")\n",
+    "own_server": "import http.server\nfail(\"SYN_CASE_ONE\")\n",
+    "helper_without_declaration": "lf_api_route(page, \"x\")\nfail(\"SYN_CASE_ONE\")\n"
+  },
+  "published": {
+    "literal_fulfill_contradicting": "page.route(\"**/api/v1/collaborators/*\", lambda route: route.fulfill(status=200, json={\"id\": 1}))\nfail(\"SYN_CASE_ONE\")\n",
+    "dynamic_fulfill": "page.route(\"**/api/v1/collaborators/*\", lambda route: route.fulfill(status=200, json=make()))\nfail(\"SYN_CASE_ONE\")\n",
+    "no_simulation": "fail(\"SYN_CASE_ONE\")\n"
+  },
+  "secrets": ["SYN_CASE_ONE", "exit=", "/api/v1", "GET", "POST", "200", "418", "conforming", "missing_required"]
+}

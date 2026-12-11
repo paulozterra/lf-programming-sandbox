@@ -137,12 +137,82 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
             (source / value).is_file() or value in patched)
 
     rows = loaded["derivation"]
+    # CHG-0931: a case may cite a part of the contract (contract:<file>#<ptr>);
+    # read with the pinned interpreter, as publish_exam does. Only exams
+    # published from now on can carry one.
+    import exam_api_contract as api
+    try:
+        context.update(api.contract_resolvers(api_python(), [source], rows, private))
+    except api.ApiContractError as exc:
+        return str(exc), False
     failures = ed.validate(rows, {k: row["kind"] for k, row in rows.items()},
                            lot_rules=set(bound or []), request=request, public_path=public_path, **context)
     if not failures:
         return None, False
     prefix, key, motive = failures[0].split(":", 2)
+    if prefix == ed.CONTRADICTS_CONTRACT:
+        # Public T40 output: the motive only, never the case or the contract part.
+        return f"{prefix}:{api.VALOR_DISTINTO}", False
     return f"{prefix}:exit={key}:{motive}", False
+
+
+# CHG-0931: the interpreter of the exam-vs-contract control: the pinned
+# runtime (PyYAML, openapi-schema-validator), which this job installs as
+# lf-python. Without it the note says EXAM_CONTRACT_VALIDATOR_UNAVAILABLE.
+API_PYTHON = "lf-python"
+
+
+def api_python() -> str:
+    import shutil
+    return shutil.which(API_PYTHON) or API_PYTHON
+
+
+# Closed vocabulary of the notes; anything else is reported as unavailable.
+API_OUTCOMES = ("SIN_SIMULACION", "NO_EXTRAIBLE", "CONFORME", "EXAM_CONTRACT_UNRESOLVED",
+                "EXAM_CONTRACT_VALIDATOR_UNAVAILABLE", "EXAM_API_RESPONSES_NOT_LITERAL")
+
+
+def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_task: dict,
+                   source: Path) -> str:
+    """CHG-0931, first step (notes only, never a failure): the exam-vs-contract
+    control on a V3 reference, independently of publish_exam, with main's
+    code on the decrypted oracle and the lot's contract in the base.
+
+    " api=<outcome>": SIN_SIMULACION, CONFORME, NO_EXTRAIBLE (a published
+    exam whose simulated responses cannot be read statically),
+    EXAM_CASE_CONTRADICTS_CONTRACT:<motive>, EXAM_CONTRACT_UNRESOLVED or
+    EXAM_CONTRACT_VALIDATOR_UNAVAILABLE; plus, for a FRONTEND lot with a case
+    that cites only rules, " cita=EXAM_CASE_UNDERIVABLE:SOLO_REGLA". Never
+    the case, its exit code, the route, the method or the status (the T40
+    output is public). A V1/V2 reference gets no note (legacy, unchanged)."""
+    import exam_api_contract as api
+    try:
+        from native_exam_control import load_reference_derivation
+        import exam_derivation as ed
+        from pilot.orchestrator.request_lifecycle import request_for_task
+        loaded = load_reference_derivation(private, task, holdout_sha)
+        if loaded is None:
+            return ""
+        request = request_for_task(task, root=data)
+        nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
+        lot = ed.lot_for_task(data, request, nested if isinstance(nested, dict) else raw_task)
+    except Exception:
+        return " api=" + api.UNRESOLVED
+    contract = api.lot_contract(lot, [source])
+    args = ["responses", "--oracle", str(private / "holdout.oracle.json"), "--mode", "published"]
+    result = api.run_tool(api_python(), args + (["--contract", str(contract)] if contract else []))
+    outcome = result.get("outcome") if isinstance(result, dict) else None
+    if outcome == api.CONTRADICE:
+        motives = [f.get("motive") for f in result.get("findings") or [] if isinstance(f, dict)]
+        motive = next((m for m in sorted(set(motives) & set(api.MOTIVES))), api.CUERPO_FUERA_DE_ESQUEMA)
+        note = " api=" + api.CONTRADICTS + ":" + motive
+    else:
+        note = " api=" + (outcome if outcome in API_OUTCOMES else api.UNAVAILABLE)
+    if lot.get("area") == "FRONTEND" and any(
+            ed.solo_regla(row, row.get("kind")) for row in loaded["derivation"].values()
+            if isinstance(row, dict)):
+        note += " cita=" + ed.UNDERIVABLE + ":" + ed.SOLO_REGLA
+    return note
 
 
 REANCHOR_NOTE = " reanchor=simulado"
@@ -206,6 +276,7 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
                                                  raw_task, source, patch)
         if underivable is not None:
             return "REHEARSAL_FAIL:" + underivable
+        notes = "" if legacy else contract_notes(data, task, private, holdout_sha, raw_task, source)
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
         convention_v2 = load_reference_signal(private, task, holdout_sha) is not None
         started = time.monotonic()
@@ -220,15 +291,15 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
             needed = 2 * elapsed
             minutes = f"{int(needed // 60) + 1}/{WORKER_STEP_BUDGET_SECONDS // 60}min"
             if needed > WORKER_STEP_BUDGET_SECONDS - BUDGET_MARGIN_SECONDS:
-                return "REHEARSAL_FAIL:EXAM_TIME_BUDGET_EXCEEDED " + minutes
+                return "REHEARSAL_FAIL:EXAM_TIME_BUDGET_EXCEEDED " + minutes + notes
             return ("REHEARSAL_PASS time_budget=" + minutes + (LEGACY_NOTE if legacy else "")
-                    + (REANCHOR_NOTE if simulated is not None else ""))
-        return "REHEARSAL_PASS" + LEGACY_NOTE + (REANCHOR_NOTE if simulated is not None else "")
+                    + (REANCHOR_NOTE if simulated is not None else "") + notes)
+        return "REHEARSAL_PASS" + LEGACY_NOTE + (REANCHOR_NOTE if simulated is not None else "") + notes
     failed = [n for n in result.get("visible_failed", []) if re.fullmatch(r"[a-z0-9_-]{1,64}", n)]
     patch = result.get("patch_reason")
     return ("REHEARSAL_FAIL:" + result["reason"]
             + (" visible_failed=" + ",".join(failed) if failed else "")
-            + (" patch=" + patch if isinstance(patch, str) and patch else ""))
+            + (" patch=" + patch if isinstance(patch, str) and patch else "") + notes)
 
 
 def checkout_sha(root: Path) -> str:
