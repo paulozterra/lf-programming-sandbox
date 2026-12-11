@@ -27,6 +27,9 @@ read or decrypted (rule 4). Facts:
                             state with the E2 simulated (the exam's three files
                             deleted with git rm, never read): the outcomes one
                             CP3.6 sweep gives req1226frontend5 (GitHub stubbed)
+  real_frontend5_e2_t40_selection  CHG-0927: the tasks the T40 selection
+                            (exam_rehearsal.changed_tasks) picks for that simulated
+                            E2 commit; selection only, nothing is rehearsed
   real_frontend5_exam_requested  whether that sweep asked for the new exam,
                             under the owner key, although the task is registered
   real_frontend5_reanchor   then, with a SYNTHETIC ciphertext and metadata in
@@ -227,6 +230,11 @@ facts = {}
 present = [p for p in stale_exam.exam_paths(REQUEST, TASK) if (root / p).is_file()]
 git("rm", "-q", "--", *present)                                   # what the E2 PR deletes
 commit("[E2] retiro (ensayo)\n\nLF-E2-Reason: OWNER_UNDERIVABLE:CHG-0923")
+try:   # CHG-0927: what T40 would select for that E2 PR (selection only, no rehearsal)
+    from pilot.worker_v08 import exam_rehearsal
+    facts["real_frontend5_e2_t40_selection"] = exam_rehearsal.changed_tasks(root, "HEAD~1")
+except Exception as exc:
+    facts["real_frontend5_e2_t40_selection"] = "ERROR:" + type(exc).__name__
 facts["real_frontend5_after_e2"] = sweep()
 created = [c for c in calls if c[:3] == ["gh", "issue", "create"]]
 facts["real_frontend5_exam_requested"] = (len(created) == 1 and ":owner-" in created[0][created[0].index("--body") + 1])
