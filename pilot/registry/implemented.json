@@ -366,7 +366,17 @@
         "SBX-B2B-R-UX-RECOVERY",
         "SBX-B2B-R-UX-SINGLE-FLIGHT"
       ],
-      "status": "ATTESTED"
+      "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+          "rule_code": "SBX-B2B-R-DESIGN-NO-HARDCODE"
+        },
+        {
+          "merge_sha": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+          "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT"
+        }
+      ]
     },
     {
       "area": "INFRA",
@@ -914,8 +924,50 @@
         "SBX-B2B-R-INT-EMAIL-LOGIN"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/auth/session",
+        "POST /api/auth/login",
+        "POST /api/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/sbx-b2b-login/page.tsx",
+          "sha256": "5c65cbc08ea7bc2841941999adfacf374445b49d3e48d482a0485ffe2db89018"
+        },
+        {
+          "path": "frontend/src/app/sbx-rem-list/page.tsx",
+          "sha256": "80f365be0e5f2e891a01ce6d102645fdca816d2fe92b946ec805ae648445d11c"
+        },
+        {
+          "path": "frontend/src/lib/sbx-b2b-login.ts",
+          "sha256": "6754762724d167d249e80c6cdf67b22526e2e60ae85adf3f57fb8425070cccd9"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+      "projected_rule_codes": [
+        "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+      ],
+      "reasons": [],
+      "request": "req-1226",
+      "requirement_ids": [
+        "REQ-SBX-B2B-R-DESIGN-NO-HARDCODE",
+        "REQ-SBX-B2B-R-ERROR-SAFE-MESSAGE-FRONTEND",
+        "REQ-SBX-B2B-R-INT-ROUTE",
+        "REQ-SBX-B2B-R-UX-SINGLE-FLIGHT"
+      ],
+      "rule_codes": [
+        "SBX-B2B-R-DESIGN-NO-HARDCODE",
+        "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+        "SBX-B2B-R-INT-ROUTE",
+        "SBX-B2B-R-UX-SINGLE-FLIGHT"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "711d38c6c4cdc0641daaf069d4c2374d384b8676"
+  "source_main_sha": "4f57519df7471ffb8d42a672a6f28b800785f2ce"
 }
