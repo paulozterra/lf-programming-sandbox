@@ -66,8 +66,8 @@ except ImportError:
 with sync_playwright() as playwright:
     try:
         browser = playwright.chromium.launch(headless=True)
-    except Exception as exc:
-        fail("CANARY_ENV_BROWSER Chromium did not start in the exam: " + type(exc).__name__)
+    except Exception:
+        fail("CANARY_ENV_BROWSER Chromium did not start in the exam")
     try:
         page = browser.new_page()
         lf_api_route(page, "collaborator")
