@@ -19,6 +19,15 @@ What it moves, each step through an existing governed mechanism:
    rehearsal-retire budget (stale_exam.rehearsal_retirements).
 2. The automatic examiner writes a new exam (derived, CHG-0916) and CP3.6
    registers the lot with it, as after any E2 retirement.
+   CHG-0925: for a lot that is already registered (the normal case: the
+   exam charged attempts), CP3.6 then asks for the new exam even though the
+   task is registered (``reanchor_state`` REQUEST_EXAM; only with the owner
+   row, never twice while an exam request is open) and, once the new exam
+   is published, opens a re-anchor draft (``reanchor_files``): the
+   registration with only ``holdout_sha256``/``holdout_ref`` moved to the
+   published exam, plus the T32 record below, in one PR. Policy C checks it
+   against trusted main (``verify_reanchor``): the whole registration is
+   compared, never a list of allowed fields.
 3. ``forgive`` writes the T32 record pilot/worker_v08/examiner_defects/<task>.json
    from the row, only once the registration binds the new exam. T32 itself is
    unchanged: it honours the record only while the registration binds a
@@ -47,6 +56,9 @@ DEFECT_SCHEMA = "LF_NATIVE_EXAMINER_DEFECT_V1"
 INVALID = "EXAM_WITHDRAWAL_INVALID"
 NOT_FOUND = "EXAM_WITHDRAWAL_NOT_FOUND"
 NOT_REANCHORED = "EXAM_WITHDRAWAL_NOT_REANCHORED"
+REANCHOR_UNVERIFIED = "EXAM_REANCHOR_UNVERIFIED"
+DEFECTS = "pilot/worker_v08/examiner_defects"
+REANCHOR_BRANCH = "lf/native-registration/reanchor-"
 
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 SLUG = re.compile(r"req-[1-9][0-9]{0,6}\Z")
@@ -186,6 +198,18 @@ def owner_retire_allowed(root: Path, request: str, task: str, messages: list[str
     return row is not None and row["request"] == request and retire_reason(row) in owner
 
 
+def _defect(row: dict, current: str) -> dict:
+    return {"schema_version": DEFECT_SCHEMA, "task": row["task"],
+            "superseded_holdout_sha256": row["holdout_sha256"], "current_holdout_sha256": current,
+            "forgiven": [dict(r) for r in row["charged_runs"]],
+            "reason": f"{CAUSE}:{row['decision_chg']}: {row['evidence']['summary']}"}
+
+
+def defect_bytes(record: dict) -> bytes:
+    """The T32 file exactly as ``forgive --write`` writes it."""
+    return (json.dumps(record, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 def forgive_record(root: Path, task: str) -> dict:
     """The T32 record that gives back the charged runs of the newest owner
     withdrawal of ``task``, once its registration binds a new exam."""
@@ -202,10 +226,144 @@ def forgive_record(root: Path, task: str) -> dict:
     if (not isinstance(current, str) or not SHA64.fullmatch(current) or current == row["holdout_sha256"]
             or _meta_sha(root, row["request"], task) != current):
         raise ValueError(NOT_REANCHORED)
-    return {"schema_version": DEFECT_SCHEMA, "task": task,
-            "superseded_holdout_sha256": row["holdout_sha256"], "current_holdout_sha256": current,
-            "forgiven": [dict(r) for r in row["charged_runs"]],
-            "reason": f"{CAUSE}:{row['decision_chg']}: {row['evidence']['summary']}"}
+    return _defect(row, current)
+
+
+# CHG-0925: re-anchoring a registered lot to the exam written after an owner
+# withdrawal. Registrations stay immutable everywhere else
+# (register_task_context.write_native_registration: NATIVE_TASK_EXISTS).
+
+def registration_path(root: Path, task: str) -> str:
+    """Repository path of the task's registration (the configured storage)."""
+    from pilot.config.project_config import storage_path
+    return (storage_path("registrations_root", root=root) / (task + ".json")).relative_to(root).as_posix()
+
+
+def _canonical(obj: object) -> bytes:
+    # Same serialization as register_task_context.canonical (registrations).
+    return (json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode("utf-8")
+
+
+def _registration(root: Path, task: str) -> tuple[bytes, dict] | None:
+    from pilot.config.project_config import storage_path
+    file = storage_path("registrations_root", root=root) / (task + ".json")
+    if file.is_symlink() or not file.is_file():
+        return None
+    raw = file.read_bytes()
+    try:
+        record = json.loads(raw)
+    except ValueError:
+        raise ValueError(REANCHOR_UNVERIFIED + ":REGISTRATION_INVALID") from None
+    if not isinstance(record, dict) or _canonical(record) != raw:
+        raise ValueError(REANCHOR_UNVERIFIED + ":REGISTRATION_INVALID")
+    return raw, record
+
+
+def owner_row_for_registration(root: Path, request: str, task: str) -> dict | None:
+    """The owner row that withdrew the exam the task's registration binds
+    (same task, same request, same holdout_sha256); None otherwise."""
+    if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
+        return None
+    rows = [r for r in load(root) if r["task"] == task and r["request"] == request]
+    if not rows:
+        return None             # every other task: its registration is not even read
+    found = _registration(root, task)
+    if found is None:
+        return None
+    bound = found[1].get("holdout_sha256")
+    rows = [r for r in rows if r["holdout_sha256"] == bound]
+    return rows[-1] if rows else None
+
+
+def _published_meta(root: Path, request: str, task: str) -> dict | None:
+    from pilot.config.project_config import storage_path
+    file = storage_path("requests_root", request, root=root) / "claude_meta" / (task + ".json")
+    if file.is_symlink() or not file.is_file():
+        return None
+    try:
+        meta = json.loads(file.read_text("utf-8"))
+    except ValueError:
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def reanchor_state(root: Path, request: str, task: str) -> tuple[str, dict] | None:
+    """Where a registered lot stands after an owner withdrawal of the exam it
+    binds: ("RETIRE", row) while that exam is still published (the E2 of
+    CHG-0919/0924), ("REQUEST_EXAM", row) once it is gone, ("REANCHOR", row)
+    once a different exam is published. None without such a row."""
+    row = owner_row_for_registration(root, request, task)
+    if row is None:
+        return None
+    if not (root / "pilot/holdouts" / (task + ".oracle.json.age")).is_file():
+        return "REQUEST_EXAM", row
+    published = _meta_sha(root, request, task)
+    if published is None:
+        raise ValueError(REANCHOR_UNVERIFIED + ":META_INVALID")
+    return ("RETIRE" if published == row["holdout_sha256"] else "REANCHOR"), row
+
+
+def reanchor_files(root: Path, request: str, task: str) -> dict[str, bytes]:
+    """The two files of the re-anchor draft, computed on ``root``: the
+    registration with only holdout_sha256 (and holdout_ref, when it has one)
+    moved to the published exam, and the T32 record from the owner row."""
+    state = reanchor_state(root, request, task)
+    if state is None or state[0] != "REANCHOR":
+        raise ValueError(REANCHOR_UNVERIFIED + ":STATE")
+    row = state[1]
+    _raw, record = _registration(root, task)
+    meta = _published_meta(root, request, task) or {}
+    current = _meta_sha(root, request, task)
+    updated = dict(record, holdout_sha256=current)
+    if "holdout_ref" in record:
+        ref = meta.get("holdout_ref")
+        if ref != f"pilot/holdouts/{task}.oracle.json.age":
+            raise ValueError(REANCHOR_UNVERIFIED + ":HOLDOUT_REF")
+        updated["holdout_ref"] = ref
+    if (root / DEFECTS / (task + ".json")).exists():
+        raise ValueError("EXAM_REANCHOR_DEFECT_RECORD_EXISTS")
+    return {registration_path(root, task): _canonical(updated),
+            f"{DEFECTS}/{task}.json": defect_bytes(_defect(row, current))}
+
+
+def verify_reanchor(root: Path, task: str, files: dict[str, bytes]) -> None:
+    """Policy C on trusted main (``root``): the PR's registration and T32
+    files are exactly what ``reanchor_files`` computes, and the registration
+    differs from main's only in holdout_sha256/holdout_ref (whole-record
+    comparison, same keys). Raises EXAM_REANCHOR_UNVERIFIED:<what>."""
+    def fail(what: str):
+        raise ValueError(f"{REANCHOR_UNVERIFIED}:{what}")
+    if not isinstance(task, str) or not TASK.fullmatch(task):
+        fail("TASK")
+    reg_path, defect_path = registration_path(root, task), f"{DEFECTS}/{task}.json"
+    if set(files) != {reg_path, defect_path}:
+        fail("PATHS")
+    rows = [r for r in load(root) if r["task"] == task]
+    requests = {r["request"] for r in rows}
+    if len(requests) != 1:
+        fail("OWNER_ROW")
+    request = requests.pop()
+    found = _registration(root, task)
+    if found is None:
+        fail("REGISTRATION_MISSING")
+    old = found[1]
+    try:
+        new = json.loads(files[reg_path])
+    except (ValueError, TypeError):
+        fail("REGISTRATION_INVALID")
+    if not isinstance(new, dict) or _canonical(new) != files[reg_path] or set(new) != set(old):
+        fail("REGISTRATION_KEYS")
+    changed = {k for k in old if old[k] != new[k]}
+    if "holdout_sha256" not in changed or not changed <= {"holdout_sha256", "holdout_ref"}:
+        fail("REGISTRATION_DIFF")
+    try:
+        expected = reanchor_files(root, request, task)
+    except ValueError as exc:
+        fail(str(exc).rsplit(":", 1)[-1] if str(exc).startswith(REANCHOR_UNVERIFIED) else str(exc))
+    if files[reg_path] != expected[reg_path]:
+        fail("REGISTRATION_NOT_PUBLISHED_EXAM")
+    if files[defect_path] != expected[defect_path]:
+        fail("DEFECT_RECORD")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -235,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
         if out.exists():
             print("EXAM_WITHDRAWAL_DEFECT_RECORD_EXISTS", file=sys.stderr)
             return 2
-        out.write_text(text, "utf-8")
+        out.write_text(text, "utf-8")  # same bytes as defect_bytes(record)
         print("EXAM_WITHDRAWAL_FORGIVE_WRITTEN:" + out.relative_to(ROOT).as_posix())
     else:
         sys.stdout.write(text)
