@@ -249,6 +249,17 @@ def test_static_reading_of_a_published_exam(tmp_path):
     assert api.extract_published("import http.server\n")[0] == api.NO_EXTRAIBLE
 
 
+def test_a_published_exam_simulating_as_text_is_not_extractable():
+    """A v3 exam already published that writes its simulation as text in a
+    file run apart does simulate: the T40 notes NO_EXTRAIBLE, never
+    SIN_SIMULACION. It is only read, never linted (--add-reference)."""
+    assert api.extract_published(WRITES_A_SIMULATION) == (api.NO_EXTRAIBLE, [])
+    assert api.extract_published('TEXT = "ctx.route_from_har(\'x.har\')"\nfail("A")\n') == \
+        (api.NO_EXTRAIBLE, [])
+    assert api.extract_published('fail("A the route /api/syn/items is not fulfilled")\n') == \
+        (api.SIN_SIMULACION, [])
+
+
 # ------------------------------------------------- preamble (convention v3)
 
 def test_wrap_is_unchanged_for_an_exam_without_declaration():
@@ -428,6 +439,7 @@ ROW = {"64": {"kind": "contract", "derived_from": [SCHEMA_PTR], "expects": {}}}
      'fail("SYN_CASE_ONE")\n', " api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"),
     ('page.route("**/api/syn/items/*", lambda route: route.fulfill(status=200, json=make()))\n'
      'fail("SYN_CASE_ONE")\n', " api=NO_EXTRAIBLE"),
+    (WRITES_A_SIMULATION, " api=NO_EXTRAIBLE"),                      # simulation written as text
     ('fail("SYN_CASE_ONE")\n', " api=SIN_SIMULACION"),
 ])
 def test_t40_notes_carry_only_a_closed_code(tmp_path, monkeypatch, body, expected):

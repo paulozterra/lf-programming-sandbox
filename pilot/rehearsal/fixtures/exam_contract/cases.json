@@ -70,7 +70,8 @@
   "published": {
     "literal_fulfill_contradicting": "page.route(\"**/api/v1/collaborators/*\", lambda route: route.fulfill(status=200, json={\"id\": 1}))\nfail(\"SYN_CASE_ONE\")\n",
     "dynamic_fulfill": "page.route(\"**/api/v1/collaborators/*\", lambda route: route.fulfill(status=200, json=make()))\nfail(\"SYN_CASE_ONE\")\n",
-    "no_simulation": "fail(\"SYN_CASE_ONE\")\n"
+    "no_simulation": "fail(\"SYN_CASE_ONE\")\n",
+    "simulation_as_text": "from pathlib import Path\nimport subprocess\nPath(\"syn_case.py\").write_text(\"page.route(\\\"**/api/v1/collaborators/*\\\", lambda route: route.fulfill(status=200, json={}))\\n\")\nif subprocess.run([\"lf-python\", \"syn_case.py\"]).returncode != 0:\n    fail(\"SYN_CASE_ONE\")\n"
   },
   "secrets": [
     "SYN_CASE_ONE",

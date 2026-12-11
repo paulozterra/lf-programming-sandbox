@@ -175,6 +175,15 @@ def _module_names(node) -> list[str]:
     return [module] + [module + "." + alias.name for alias in node.names]
 
 
+def _simulation_text(node) -> bool:
+    """A text literal (str, bytes or a fixed part of an f-string) that names
+    a simulation or a server: written to a file the exam runs apart."""
+    if not isinstance(node, ast.Constant) or not isinstance(node.value, (str, bytes)):
+        return False
+    text = node.value if isinstance(node.value, str) else node.value.decode("latin-1")
+    return any(item in text for item in SERVER_TEXT + SIMULATION_TEXT)
+
+
 def lint_api(script: str) -> None:
     """v3 lint for a new exam: a simulated response exists only as an entry of
     LF_API_RESPONSES served by lf_api_route. Raises ApiContractError."""
@@ -190,11 +199,8 @@ def lint_api(script: str) -> None:
             for module in _module_names(node):
                 if any(module == m or module.startswith(m + ".") for m in SERVER_MODULES):
                     raise ApiContractError(UNDECLARED)
-        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
-            text = (node.value if isinstance(node.value, str)
-                    else node.value.decode("latin-1"))
-            if any(item in text for item in SERVER_TEXT + SIMULATION_TEXT):
-                raise ApiContractError(UNDECLARED)
+        if _simulation_text(node):
+            raise ApiContractError(UNDECLARED)
         if isinstance(node, ast.Name) and node.id == HELPER:
             if not isinstance(node.ctx, ast.Load):
                 raise ApiContractError(UNDECLARED)
@@ -353,6 +359,8 @@ def extract_published(script: str) -> tuple[str, list[dict]]:
     other = False
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in SIMULATION_ATTRS - {"fulfill"}:
+            other = True
+        if _simulation_text(node):   # a simulation written as text: it exists, unread
             other = True
         if isinstance(node, (ast.Import, ast.ImportFrom)) and any(
                 any(m == s or m.startswith(s + ".") for s in SERVER_MODULES) for m in _module_names(node)):
