@@ -135,6 +135,52 @@ def test_v3_lint_accepts_the_declared_helper_and_plain_exams():
     api.lint_api('import urllib.request\nfail("SYN_CASE_ONE")\n')
 
 
+# An exam that writes a test file simulating the API inside a text and runs it
+# apart: the simulation is text, not a call, and is rejected too.
+WRITES_A_SIMULATION = '''import subprocess
+from pathlib import Path
+Path("syn_case.py").write_text("""
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    page = p.chromium.launch().new_page()
+    page.route("**/api/syn/items/*", lambda route: route.fulfill(status=200, json={"id": 7}))
+    page.goto("http://127.0.0.1:3000/")
+""")
+if subprocess.run(["lf-python", "syn_case.py"]).returncode != 0:
+    fail("SYN_CASE_ONE the page does not show the item")
+'''
+
+
+@pytest.mark.parametrize("script", [
+    WRITES_A_SIMULATION,
+    'TEXT = "page.route(\'**/x\', handle)"\n',                            # .route( in a text
+    'Path("t.py").write_bytes(b"r.fulfill(status=200)")\n',                 # bytes
+    'Path("t.py").write_text(f"ctx.route_from_har({name!r})")\n',           # f-string part
+    "TEXT = 'context.route_from_har'\n",
+])
+def test_v3_lint_rejects_a_simulation_written_as_text(script):
+    with pytest.raises(api.ApiContractError, match=api.UNDECLARED):
+        api.lint_api(script)
+
+
+def test_v3_lint_text_rule_leaves_the_helper_call_alone():
+    entries = {"item_ok": {"operation": OP, "status": 200, "body": GOOD}}
+    api.lint_api(_exam(entries, 'lf_api_route(page, "item_ok")\n'
+                                'fail("SYN_CASE_ONE lf_api_route(page, item_ok) served nothing")\n'))
+    api.lint_api('fail("SYN_CASE_ONE the route /api/syn/items is not fulfilled")\n')
+
+
+def test_publish_lints_new_exams_only(tmp_path):
+    """publish_exam: the v3 lint (code and text) for a new v2 exam; an exam
+    already published (--add-reference) and a legacy one are not linted."""
+    with pytest.raises(pe.ExamBlocked, match=api.UNDECLARED):
+        pe.lint_api_simulation(_publish_args(tmp_path, WRITES_A_SIMULATION),
+                               WRITES_A_SIMULATION, True)
+    pe.lint_api_simulation(_publish_args(tmp_path, WRITES_A_SIMULATION, add_reference=True),
+                           WRITES_A_SIMULATION, True)
+    pe.lint_api_simulation(_publish_args(tmp_path, WRITES_A_SIMULATION), WRITES_A_SIMULATION, False)
+
+
 # -------------------------------------------------------- the validator
 
 def test_a_conforming_response_passes(tmp_path):

@@ -962,6 +962,20 @@ def _new_exam(a, v2: bool) -> bool:
     return v2 and not getattr(a, "add_reference", False)
 
 
+def lint_api_simulation(a, script: str, v2: bool) -> None:
+    """CHG-0931 (v3), new exams only: a simulated response exists only as an
+    entry of LF_API_RESPONSES served by lf_api_route; no other way to
+    simulate, in code or written as text. An exam already published
+    (--add-reference) keeps the rules it was published with."""
+    if not _new_exam(a, v2):
+        return
+    api = _api_contract()
+    try:
+        api.lint_api(script)
+    except api.ApiContractError as exc:
+        raise ExamBlocked(str(exc)) from None
+
+
 def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
     """CHG-0931 (convention v3): every simulated API response of a new exam
     (LF_API_RESPONSES) keeps the OpenAPI contract of the lot
@@ -1173,14 +1187,7 @@ def rehearse(root: Path, a, v2: bool):
         from pilot.orchestrator.exam_convention_v2 import lint as lint_v2, wrap, ConventionBlocked
         try:
             lint_v2(script)
-            if _new_exam(a, v2):
-                # CHG-0931 (v3): a simulated response exists only as an
-                # entry of LF_API_RESPONSES served by lf_api_route.
-                api = _api_contract()
-                try:
-                    api.lint_api(script)
-                except api.ApiContractError as exc:
-                    raise ConventionBlocked(str(exc)) from None
+            lint_api_simulation(a, script, v2)
             oracle_script = wrap(script)
         except ConventionBlocked as exc:
             raise ExamBlocked(str(exc)) from None

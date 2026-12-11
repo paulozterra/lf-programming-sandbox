@@ -128,12 +128,24 @@ for name, row in SPEC["responses"].items():
         publish["api_" + name] = "PASS"
     except pe.ExamBlocked as exc:
         publish["api_" + name] = str(exc)
+def lint_gate(script, published):
+    # The side's v3 lint as publish_exam runs it (new exams only, CHG-0931).
+    if hasattr(pe, "lint_api_simulation"):
+        pe.lint_api_simulation(types.SimpleNamespace(add_reference=published), script, True)
+    elif not published:
+        api.lint_api(script)
+
 for name, script in SPEC["lint"].items():
     try:
-        api.lint_api(script)
+        lint_gate(script, False)
         publish["lint_" + name] = "PASS"
-    except api.ApiContractError as exc:
+    except (api.ApiContractError, pe.ExamBlocked) as exc:
         publish["lint_" + name] = str(exc)
+try:   # an exam already published that writes its simulation as text keeps its rules
+    lint_gate(SPEC["lint"]["simulation_as_text"], True)
+    publish["lint_published_simulation_as_text"] = "PASS"
+except (api.ApiContractError, pe.ExamBlocked) as exc:
+    publish["lint_published_simulation_as_text"] = str(exc)
 part = SPEC["schema_part"]
 derivations = {
     "solo_regla": {"derived_from": [SPEC["rule"]], "expects": {}},

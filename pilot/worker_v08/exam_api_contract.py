@@ -79,6 +79,9 @@ SIMULATION_ATTRS = frozenset({"fulfill", "route_from_har", "route_web_socket",
 SERVER_MODULES = ("http.server", "socketserver", "wsgiref", "xmlrpc.server", "aiohttp", "flask",
                   "fastapi", "uvicorn", "werkzeug", "bottle", "tornado", "twisted")
 SERVER_TEXT = ("http.server", "SimpleHTTPServer")
+# A simulation written as text (a test file the exam writes and runs apart):
+# a literal naming it is rejected too. lf_api_route(...) is a call, not text.
+SIMULATION_TEXT = (".fulfill(", ".route(", "route_from_har")
 SCHEMA_KEYS = frozenset({"type", "enum", "pattern", "format", "$ref", "properties", "items",
                          "allOf", "oneOf", "anyOf", "maxLength", "minLength", "minimum",
                          "maximum", "additionalProperties", "nullable"})
@@ -187,9 +190,11 @@ def lint_api(script: str) -> None:
             for module in _module_names(node):
                 if any(module == m or module.startswith(m + ".") for m in SERVER_MODULES):
                     raise ApiContractError(UNDECLARED)
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and any(
-                text in node.value for text in SERVER_TEXT):
-            raise ApiContractError(UNDECLARED)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+            text = (node.value if isinstance(node.value, str)
+                    else node.value.decode("latin-1"))
+            if any(item in text for item in SERVER_TEXT + SIMULATION_TEXT):
+                raise ApiContractError(UNDECLARED)
         if isinstance(node, ast.Name) and node.id == HELPER:
             if not isinstance(node.ctx, ast.Load):
                 raise ApiContractError(UNDECLARED)
