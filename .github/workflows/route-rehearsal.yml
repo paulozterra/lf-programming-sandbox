@@ -22,7 +22,9 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # withdrawal of an exam not derivable from the ficha through E2 and T32,
 # synthetic task and hashes; CHG-0931 adds exam-contract: synthetic exams
 # against a real sandbox contract through publish_exam's and T40's
-# exam-vs-contract control, read-only). A PR that changes the rehearsal tool reruns the known cases of
+# exam-vs-contract control, read-only; CHG-0936 adds std-baseline: the C9
+# baseline step on a given commit, in the request input, with the side's
+# standards tools and its pinned JSX parser, read-only). A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
 # it in workflow_run); it writes nothing to the repository, issues or PRs.
@@ -42,9 +44,9 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline]
       request:
-        description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces"
+        description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure"
         required: false
         type: string
         default: ""
@@ -153,6 +155,22 @@ jobs:
       - name: Pinned Python requirements of the base tree
         if: steps.prepare.outputs.run == 'true'
         run: python3 -m pip install --disable-pip-version-check --no-input -r "$RUNNER_TEMP/side/pilot/worker_v08/python_runtime_requirements.txt" pytest==8.4.2
+      - name: "CHG-0936: pinned JSX parser of the base tree (std-baseline)"
+        if: steps.prepare.outputs.jsx == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: "CHG-0936: install the base tree's pinned TypeScript (npm ci, bounded retries)"
+        if: steps.prepare.outputs.jsx == 'true'
+        run: |
+          cd "$RUNNER_TEMP/side/standards/tools/jsx"
+          for attempt in 1 2 3; do
+            npm ci --ignore-scripts --no-audit --no-fund --prefer-offline \
+              --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 && exit 0
+            echo "::warning title=CHG-0936::npm ci attempt $attempt failed; retrying"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Disposable selector of the base tree
         if: steps.prepare.outputs.selector == 'true'
         run: |
@@ -216,6 +234,22 @@ jobs:
       - name: Pinned Python requirements of the ref tree
         if: steps.prepare.outputs.run == 'true'
         run: python3 -m pip install --disable-pip-version-check --no-input -r "$RUNNER_TEMP/side/pilot/worker_v08/python_runtime_requirements.txt" pytest==8.4.2
+      - name: "CHG-0936: pinned JSX parser of the ref tree (std-baseline)"
+        if: steps.prepare.outputs.jsx == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: "CHG-0936: install the ref tree's pinned TypeScript (npm ci, bounded retries)"
+        if: steps.prepare.outputs.jsx == 'true'
+        run: |
+          cd "$RUNNER_TEMP/side/standards/tools/jsx"
+          for attempt in 1 2 3; do
+            npm ci --ignore-scripts --no-audit --no-fund --prefer-offline \
+              --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 && exit 0
+            echo "::warning title=CHG-0936::npm ci attempt $attempt failed; retrying"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Disposable selector of the ref tree
         if: steps.prepare.outputs.selector == 'true'
         run: |

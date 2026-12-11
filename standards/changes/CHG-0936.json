@@ -1,0 +1,50 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0936",
+  "title": "STD-GEN-01: el texto JSX visible se reconoce con el parser de TypeScript fijado aparte (no con expresiones regulares) y las líneas reportadas son las reales",
+  "change_class": "RELAXING",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (11/12/2026): solución general para el texto JSX visible en STD-GEN-01, no otro patrón; diseño revisado por el coordinador (TypeScript fijado aparte en standards/tools/jsx, corrección de números de línea, ensayo std-baseline)."
+  },
+  "reason": "STD-GEN-01 revisa identificadores, y el texto JSX visible es copy de pantalla, no un identificador. Hasta ahora strip_code lo reconocía con dos expresiones regulares (T44/CHG-0210: texto en la misma línea que las etiquetas; CHG-0837: líneas de texto entre una línea que termina en > y una que empieza con <), y cada forma nueva de JSX daba un falso positivo: la tercera es texto seguido de {\" \"} en su propia línea, que bloquea baseline-check de un PR de integración (BASELINE_INCREASE). Ahora strip_code, en .tsx/.jsx, deja en blanco los nodos JsxText que da el parser de TypeScript, sea cual sea la forma; los identificadores dentro de {…}, los atributos, los genéricos y las comparaciones no son JsxText y se siguen revisando. El parser es TypeScript 5.9.3 fijado aparte en standards/tools/jsx (package.json y package-lock.json solo con typescript, misma integridad que el de frontend), para que el verificador no dependa del código que revisa; el helper solo carga esa instalación y Python exige la versión exacta del lock. Sin Node, sin esa instalación o con otra versión, el escáner falla cerrado (GLOSSARY_JSX_PARSER_UNAVAILABLE, también en baseline-check y check-diff) y nunca vuelve a las expresiones regulares; un archivo que no se puede analizar conserva todo su texto (más estricto) y se avisa con GLOSSARY_JSX_PARSE_ERROR. Además, los literales y comentarios se vacían conservando sus saltos de línea: antes, un literal de varias líneas (p. ej. CSS en una plantilla) corría todas las líneas siguientes, y el hallazgo y su huella de la baseline apuntaban a otra línea; la baseline de STD-GEN-01 tiene 0 huellas, no hay nada que migrar. CI: los jobs de estándares y de sombra instalan solo standards/tools/jsx con npm ci, caché de npm y reintentos acotados (--prefer-offline, --fetch-retries y 3 intentos), para que un corte pasajero del registro no bloquee todos los PR. Regla 8: las dos expresiones regulares se reemplazan; sus capacidades (texto en la misma línea, texto en líneas propias, identificadores en {…}, genéricos, código tras > o =>, números de línea) se conservan y amplían, cubiertas por las 8 pruebas existentes sin cambios. Ensayo: tipo std-baseline en route-rehearsal, con el caso fijado al commit del PR bloqueado: main da FAIL BASELINE_INCREASE y la rama PASS; la medición de main sigue en 0 hallazgos. Además (decisión del owner, 11/12/2026): el caso de autoprueba sweep-ref-only de route-rehearsal mide un barrido en seco sobre el main vivo, y las llamadas que gasta crecen con el estado de main (337 el 10/12, 371 y después más de 400 el 11/12), así que su tope de 400 bloqueaba el Train sin relación con el cambio. api_calls_total pasa a ser una nota (el comparador la registra en el artefacto y el resumen, pero no decide el veredicto) y el tope del caso sube de 400 a 600 para que el barrido pueda terminar; status = REHEARSAL_SWEEP_DONE y writes_executed = 0 siguen como expectativas que fallan.",
+  "risk": "Todo texto que TypeScript reconozca como JSX visible deja de revisarse, aunque fuera una palabra en español escrita sin llaves entre etiquetas; en TSX válido eso es texto de pantalla, no código. Si el parser no está disponible, STD-GEN-01 falla cerrado en todos los PR hasta que se instale (mitigado con caché y reintentos). En el ensayo, sweep-ref-only ya no falla si el barrido gasta más llamadas, mientras termine dentro del tope de 600; necesita 800 de cuota libre del GITHUB_TOKEN (1 000 por hora para todo el repo), y si no la hay, el lado ref da REHEARSAL_QUOTA_INSUFFICIENT y el caso falla.",
+  "compensating_control": "Pruebas en standards/tests/test_t44_jsx_text.py: las 8 de CHG-0210 y CHG-0837 sin cambios, más texto antes de {\" \"} y una etiqueta, texto y expresión en la misma línea, identificador en español dentro de {…} en medio del texto (se sigue marcando, en su línea), apóstrofo en el texto que no oculta el código siguiente, caracteres fuera del BMP, línea real tras un literal o comentario de varias líneas, archivo que no se analiza (conserva su texto), falla cerrada sin parser y con otra versión, y parser fijado aparte. Ensayo std-baseline con el caso real. La medición de main sigue en 0 hallazgos STD-GEN-01. Notas del ensayo: pruebas en pilot/rehearsal/test_route_rehearsal.py (una nota se registra sin decidir el veredicto y el estado o una escritura siguen fallando; sweep-ref-only conserva status y writes_executed como expectativas y api_calls_total como nota, con tope + margen dentro de la cuota; una nota mal formada se rechaza con REHEARSAL_EXPECT_INVALID); el número de llamadas sigue visible en cada resultado.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      ".gitignore",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/std_baseline.py",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0936.json",
+      "standards/tests/test_t44_jsx_text.py",
+      "standards/tools/changes.py",
+      "standards/tools/glossary.py",
+      "standards/tools/jsx/jsx_text.js",
+      "standards/tools/jsx/package-lock.json",
+      "standards/tools/jsx/package.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1297"
+  }
+}
