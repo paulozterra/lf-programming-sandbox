@@ -1021,7 +1021,7 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
     # CHG-0931: contract parts (contract:<file>#<pointer>) and, for a new
     # FRONTEND exam, SOLO_REGLA. An exam already published keeps the rules
     # it was published with.
-    context["frontend"] = _new_exam(a, v2) and lot.get("area") == "FRONTEND"
+    context["check_solo_regla"] = _new_exam(a, v2) and lot.get("area") == "FRONTEND"
     api = _api_contract()
     with tempfile.TemporaryDirectory(prefix="lf-exam-cite-") as tmp:
         try:

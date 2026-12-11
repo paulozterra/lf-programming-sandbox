@@ -125,7 +125,7 @@ def _no_contract_part(ref: str) -> str:
 
 def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, rule_codes: set,
                lot_rules: set, request: str, public_path, gaps: list[dict],
-               frontend: bool = False, contract_citation=None,
+               check_solo_regla: bool = False, contract_citation=None,
                contract_expect=None) -> tuple[str, str] | None:
     """None when the case is derivable, else (prefix, motive): prefix is
     UNDERIVABLE, CONTRADICTS or CONTRADICTS_CONTRACT (CHG-0931, motive: the
@@ -186,7 +186,7 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
             return UNDERIVABLE, CITA_INVALIDA
     if kinds == {"rule"} and cited_rules & gap_rules:
         return UNDERIVABLE, REGLA_CON_BRECHA
-    if frontend and solo_regla(case, trace_kind):
+    if check_solo_regla and solo_regla(case, trace_kind):
         return UNDERIVABLE, SOLO_REGLA
     for path, wanted in sorted(expects.items()):
         if path.startswith("contract:"):   # CHG-0931
@@ -218,7 +218,7 @@ def validate(cases: dict, kinds: dict, **context) -> list[str]:
     """Every failure, sorted: "<prefix>:<key>:<motive>" (CONTRADICTS names the
     ficha path, public by definition; CONTRADICTS_CONTRACT the contract part).
     ``kinds`` maps each key to its trace kind (rule, contract, request or
-    env). CHG-0931: ``frontend`` (the lot's area is FRONTEND) turns on
+    env). CHG-0931: ``check_solo_regla`` (a new exam of a FRONTEND lot) turns on
     SOLO_REGLA; ``contract_citation``/``contract_expect`` read contract parts."""
     failures = []
     for key in sorted(kinds, key=str):

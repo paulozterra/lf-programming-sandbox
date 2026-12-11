@@ -272,7 +272,7 @@ def _validate(tmp_path, case: dict, *, frontend: bool, kind: str = "rule") -> li
                        resolve=lambda contract, path: None, rule_codes={"SBX-SYN-R-ONE"},
                        lot_rules={"REQ-SBX-SYN-R-ONE"}, request="req-990031",
                        public_path=lambda value: (tmp_path / value).is_file(), gaps=[],
-                       frontend=frontend, **context)
+                       check_solo_regla=frontend, **context)
 
 
 SCHEMA_PTR = "contract:" + CONTRACT_REF + "#/components/schemas/Item/properties/code"
