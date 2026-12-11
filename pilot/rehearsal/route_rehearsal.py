@@ -545,11 +545,17 @@ def audit_ficha_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
-def withdrawal_side(tree: Path, out_dir: Path) -> dict:
-    """CHG-0919: the side's owner-withdrawal path (E2 retire, policy C, T32)."""
+def withdrawal_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
+    """CHG-0919: the side's owner-withdrawal path (E2 retire, policy C, T32).
+    CHG-0928: only the job's read-only GITHUB_TOKEN goes in (as GH_TOKEN), for
+    the H3 probe that reads the real attempt proofs; every other probe of the
+    driver runs without it."""
     report = out_dir / "withdrawal.json"
+    env = clean_env()
+    if read_token:
+        env["GH_TOKEN"] = read_token
     run = execute([sys.executable, "-I", str(Path(__file__).with_name("exam_withdrawal.py")), str(tree),
-                   str(report)], tree, clean_env(), timeout=WITHDRAWAL_TIMEOUT)
+                   str(report)], tree, env, timeout=WITHDRAWAL_TIMEOUT)
     value = json.loads(report.read_text("utf-8")) if report.is_file() else {
         "status": "REHEARSAL_WITHDRAWAL_NO_REPORT", "facts": {"status": "REHEARSAL_WITHDRAWAL_NO_REPORT"}}
     value["command"] = run
@@ -727,7 +733,7 @@ def cmd_side(args) -> int:
     elif kind == "audit-ficha-brecha":
         value = audit_ficha_side(tree, out.parent)
     elif kind == "exam-withdrawal":
-        value = withdrawal_side(tree, out.parent)
+        value = withdrawal_side(tree, out.parent, read_token)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])

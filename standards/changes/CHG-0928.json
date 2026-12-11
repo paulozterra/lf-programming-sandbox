@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0928",
+  "title": "Reemplazar el examen de un lote registrado: una sola operación (T40 con el re-anclaje simulado desde main, H2 exam-retry, H3 pruebas de intento)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador (11/12/2026): #1285 falla el T40 con NATIVE_HOLDOUT_SHA_DRIFT; diseño de punta a punta aprobado con cinco condiciones (autorización desde main, paridad en CI, H3 en el borrador y en el CI, ensayo de punta a punta, familia exam anotada)"
+  },
+  "reason": "Hecho: el examen nuevo de req1226frontend5 (PR #1285, rama exam/req1226frontend5, tres archivos) falla su T40 (corrida 48688549288) con REHEARSAL_FAIL:NATIVE_HOLDOUT_SHA_DRIFT y el Train lo bloquea (TRAIN_BLOCKED CHECK_FAILED rehearse): el registro sigue apuntando al examen retirado (OWNER_UNDERIVABLE:CHG-0923) y el re-anclaje de CHG-0925 solo se abre con el examen ya en main. Inventario (caso 'lote registrado recibe un examen nuevo'): el retiro del owner es el único camino automático; la nueva versión por defecto del examinador (T32) solo se escribe dentro del borrador de re-anclaje de ese camino (antes, CHG-0175/0193 manuales); el retiro por ensayo de un lote registrado solo ocurre si falla el T40 del borrador de re-anclaje y vuelve al mismo camino; el retiro por examen vencido no alcanza a un lote registrado (exige candidate == task). Cambio: una sola operación gobernada, 'reemplazar el examen de un lote registrado'. Su única autorización es una fila del owner en main (checkout de control, nunca el árbol del PR) para el examen al que apunta el registro, ya retirado de main por el E2 (exam_withdrawal.replacement_registration). Con ella, el T40 del PR que publica el examen nuevo lo ensaya con el registro que escribirá el borrador de re-anclaje (mismos bytes, calculados por la misma función _reanchored que usan reanchor_files y Política C) y lo marca 'reanchor=simulado'. Exige que el PR no cambie el registro y traiga el examen completo (cifrado, referencia y metadata) con una huella distinta de la retirada. Cualquier otra diferencia de huella sigue fallando con NATIVE_HOLDOUT_SHA_DRIFT (regla 8). H2: signal_exam_retry ya no pone exam-retry en un issue con examiner-blocked (es la señal de desbloqueo del owner) ni mientras haya un PR exam/<tarea> abierto (EXAM_RETRY_EXAMINER_BLOCKED, EXAM_RETRY_EXAM_PR_OPEN). H3: el borrador de re-anclaje no se abre (CP3.6) y Política C no lo acepta (verify_exam_reanchor) hasta que las pruebas de intento reales (native-attempt-proof, leídas por el mismo lector del Worker) de las corridas que devuelve llevan el task-pack de la fila: EXAM_REANCHOR_PROOF_MISMATCH:<corrida> o, si no se pueden leer, EXAM_REANCHOR_PROOF_UNVERIFIED:<corrida>. Antes, un task-pack distinto hacía que T32 ignorara el perdón sin avisar. Regla 8, lo que no cambia: la selección del T40, el drift en cualquier otro caso, Política C para E2 y re-anclaje (sumando H3), el esquema T32, el gate de intentos, el Worker, lot_recovery y los pedidos cerrados (solo existe la fila de frontend5). Pruebas existentes ajustadas: test_e2_stale_exam (_signal sustituye open_exam_pr) y test_chg0925_owner_reanchor (sustituye la lectura de pruebas de intento). auto_integrate.py: pin de test_s2_r1 actualizado. Pruebas: pilot/orchestrator/test_chg0928_exam_replacement.py, en el CI: autorización, paridad estricta T40 = borrador = Política C, fila solo en el PR o modificada en el PR (no autoriza), ocho casos que dejan el registro tal cual, H2 y H3. Ensayo: route-rehearsal, tipo exam-withdrawal, caso exam-replacement-e2e: de punta a punta sobre un clon desechable del estado real de req1226frontend5 (retiro, pedido, publicación y su T40, ventana, re-anclaje con Política C y su T40, T32 y el gate de intentos, arranque del Worker), con un examen sintético en claro y un 'age' que copia; con main se detiene en el paso 3 (drift) y con la rama llega al 7. Además lee las pruebas de intento reales de 48583410120 y 48591449135 (H3). Observación anotada para la simplificación, sin cambio aquí: la familia exam de Política C espera lf/exam/<tarea> con 2 archivos y el examinador publica en exam/<tarea> con 3 por el Train. #1285: entrado este cambio, volver a correr su T40 con 'Re-run all jobs' y volver a disparar su Train; no quitar examiner-blocked de #1284 ni cerrar #1285 antes. El lado del ensayo exam-withdrawal recibe solo el GITHUB_TOKEN de solo lectura del job (route_rehearsal.withdrawal_side), y el driver se lo pasa únicamente a la sonda H3.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/auto_integrate.py",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/exam_withdrawal.py",
+      "pilot/orchestrator/test_chg0925_owner_reanchor.py",
+      "pilot/orchestrator/test_chg0928_exam_replacement.py",
+      "pilot/orchestrator/test_e2_stale_exam.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0928.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1286"
+  }
+}

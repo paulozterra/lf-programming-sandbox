@@ -161,6 +161,7 @@ def _signal(monkeypatch, rows):
     import chain_lots as cl
     calls = []
     monkeypatch.setattr(cl, "listed_exam_requests", lambda: rows)
+    monkeypatch.setattr(cl, "open_exam_pr", lambda task: False)   # CHG-0928: no exam PR open
     monkeypatch.setattr(cl, "run", lambda *a, **k: calls.append(a) or "")
     return cl, calls
 

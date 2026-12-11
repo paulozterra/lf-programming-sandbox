@@ -1569,6 +1569,15 @@ def rehearsal_reason(task: str, failed: dict) -> str:
     return found[-1] if found else "REHEARSAL_FAIL"
 
 
+def open_exam_pr(task: str) -> bool:
+    """CHG-0928: an open PR of the examiner for the task (exam/<task>)."""
+    rows = json.loads(run("gh", "pr", "list", "--repo", REPO, "--state", "open",
+                          "--head", f"exam/{task}", "--limit", "10", "--json", "headRefName"))
+    if not isinstance(rows, list):
+        raise ValueError("EXAM_PR_LIST_INVALID")
+    return any(isinstance(r, dict) and r.get("headRefName") == f"exam/{task}" for r in rows)
+
+
 def signal_exam_retry(task: str, request: str | None = None) -> str:
     """Event for the examiner routine: label the open exam request of a task
     whose exam was retired with `exam-retry` (GitHub `labeled` event), so it is
@@ -1581,6 +1590,13 @@ def signal_exam_retry(task: str, request: str | None = None) -> str:
                 labels = {str(l.get("name")) for l in issue.get("labels", []) if isinstance(l, dict)}
                 if EXAM_RETRY_LABEL in labels or "examiner-working" in labels:
                     return "EXAM_RETRY_ALREADY_SIGNALED"
+                # CHG-0928 (H2): `exam-retry` on a blocked issue is the owner's
+                # unblock signal, and an open exam PR is the examiner's work in
+                # flight; the route never adds the label in either case.
+                if "examiner-blocked" in labels:
+                    return "EXAM_RETRY_EXAMINER_BLOCKED"
+                if open_exam_pr(task):
+                    return "EXAM_RETRY_EXAM_PR_OPEN"
                 if request is not None:
                     require_open(request, lifecycle_api, root=ROOT)
                 run("gh", "issue", "edit", str(int(issue["number"])), "--repo", REPO,
@@ -1679,10 +1695,18 @@ def publish_reanchor_draft(request: str, task: str, head: str) -> dict:
     after an owner withdrawal: the registration (only holdout_sha256/
     holdout_ref change) and the T32 record that gives back the charged runs.
     Policy C (auto_integrate.verify_exam_reanchor) recomputes both on main."""
-    from pilot.orchestrator.exam_withdrawal import reanchor_files, REANCHOR_BRANCH
+    from pilot.orchestrator.exam_withdrawal import (
+        reanchor_files, REANCHOR_BRANCH, charged_proofs_for, github_proof_fetch)
     branch = f"{REANCHOR_BRANCH}{task}-{head[:12]}"
     if run("git", "ls-remote", "--heads", "origin", branch):
         return {"status": "EXAM_REANCHOR_PENDING", "task": task}
+    # CHG-0928 (H3): never open the draft while the T32 record it carries
+    # would not match the real attempt proofs of the runs it gives back.
+    try:
+        charged_proofs_for(ROOT, task, github_proof_fetch(
+            REPO, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")))
+    except ValueError as exc:
+        return {"status": str(exc), "task": task}
     def create(root: Path):
         try:
             files = reanchor_files(root, request, task)

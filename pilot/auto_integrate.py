@@ -461,7 +461,8 @@ def verify_exam_reanchor(api, pr, paths):
     root = Path(__file__).resolve().parents[1]
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    from pilot.orchestrator.exam_withdrawal import DEFECTS, registration_path, verify_reanchor
+    from pilot.orchestrator.exam_withdrawal import (
+        DEFECTS, registration_path, verify_reanchor, charged_proofs_for, github_proof_fetch)
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", task):
         block("EXAM_REANCHOR_UNVERIFIED:TASK")
     registration = registration_path(root, task)
@@ -475,6 +476,9 @@ def verify_exam_reanchor(api, pr, paths):
     files = {registration: _content(api, registration, head), defect: _content(api, defect, head)}
     try:
         verify_reanchor(root, task, files)
+        # CHG-0928 (H3): the runs the T32 record gives back are checked
+        # against their real attempt proofs (same reader as the Worker).
+        charged_proofs_for(root, task, github_proof_fetch(REPOSITORY, os.environ.get("GH_TOKEN")))
     except ValueError as exc:
         code = str(exc)
         block(code if re.fullmatch(r"[A-Z0-9_:]{1,120}", code) else "EXAM_REANCHOR_UNVERIFIED")

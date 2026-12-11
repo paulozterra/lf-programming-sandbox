@@ -108,7 +108,12 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
     request's ficha and gaps in the data tree. Returns (failure, legacy):
     failure is "EXAM_CASE_UNDERIVABLE:exit=<n>:<motive>" or
     "EXAM_CASE_CONTRADICTS_FICHA:exit=<n>:<ficha path>" (never the case's
-    name or content); legacy is True for a V1/V2 reference."""
+    name or content); legacy is True for a V1/V2 reference.
+
+    CHG-0929: raw_task is the task_spec as rehearse() gets it from
+    load_registration (native_tasks/<task>.json -> its task_spec). A whole
+    template or registration ({"task_spec": {...}, ...}) is still accepted;
+    a task_spec never carries a "task_spec" key of its own."""
     from native_exam_control import load_reference_derivation, changed_paths
     import exam_derivation as ed
     from pilot.orchestrator.request_lifecycle import request_for_task
@@ -117,7 +122,9 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
         return None, True
     try:
         request = request_for_task(task, root=data)
-        lot = ed.lot_for_task(data, request, raw_task["task_spec"])
+        nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
+        task_spec = nested if isinstance(nested, dict) else raw_task
+        lot = ed.lot_for_task(data, request, task_spec)
         context = ed.request_context(data, request, lot.get("area"), code_root=control)
     except Exception:
         return "EXAM_DERIVATION_CONTEXT_UNRESOLVED", False
@@ -138,6 +145,15 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
     return f"{prefix}:exit={key}:{motive}", False
 
 
+REANCHOR_NOTE = " reanchor=simulado"
+
+
+def replacement_registration(control: Path, data: Path, task: str) -> bytes | None:
+    """CHG-0928: the re-anchored registration authorized by main (control)."""
+    from pilot.orchestrator.exam_withdrawal import replacement_registration as authorized
+    return authorized(Path(control), Path(data), task)
+
+
 def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
              key: str) -> str:
     sys.path.insert(0, str(control / "pilot/worker_v08"))
@@ -151,6 +167,17 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
 
     raw_task, holdout_sha = load_registration(data, task)
     reg = json.loads((storage_path("registrations_root", root=data) / (task + ".json")).read_text("utf-8"))
+    # CHG-0928: the PR that publishes the new exam of a registered lot is
+    # rehearsed with the registration its re-anchor draft will write, only
+    # when trusted main (control, never this PR's tree) authorizes replacing
+    # the exam the registration binds. Otherwise the registration is used as
+    # it is, and any other hash difference fails as NATIVE_HOLDOUT_SHA_DRIFT.
+    simulated = replacement_registration(control, data, task)
+    if simulated is not None:
+        reg = json.loads(simulated)
+        holdout_sha = reg["holdout_sha256"]
+        if reg.get("task_spec") != raw_task:
+            return "REHEARSAL_FAIL:EXAM_REPLACEMENT_UNVERIFIED"
     if "holdout_ref" not in reg:
         return "REHEARSAL_SKIPPED_LEGACY"
     spec = replace(parse_worker_task(raw_task), max_attempts=1)
@@ -194,8 +221,9 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
             minutes = f"{int(needed // 60) + 1}/{WORKER_STEP_BUDGET_SECONDS // 60}min"
             if needed > WORKER_STEP_BUDGET_SECONDS - BUDGET_MARGIN_SECONDS:
                 return "REHEARSAL_FAIL:EXAM_TIME_BUDGET_EXCEEDED " + minutes
-            return "REHEARSAL_PASS time_budget=" + minutes + (LEGACY_NOTE if legacy else "")
-        return "REHEARSAL_PASS" + LEGACY_NOTE
+            return ("REHEARSAL_PASS time_budget=" + minutes + (LEGACY_NOTE if legacy else "")
+                    + (REANCHOR_NOTE if simulated is not None else ""))
+        return "REHEARSAL_PASS" + LEGACY_NOTE + (REANCHOR_NOTE if simulated is not None else "")
     failed = [n for n in result.get("visible_failed", []) if re.fullmatch(r"[a-z0-9_-]{1,64}", n)]
     patch = result.get("patch_reason")
     return ("REHEARSAL_FAIL:" + result["reason"]

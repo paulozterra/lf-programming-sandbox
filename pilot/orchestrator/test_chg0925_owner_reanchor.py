@@ -178,7 +178,8 @@ def test_the_reanchor_branch_is_a_registration_family_checked_by_policy_c():
     paths = [REG_PATH, DEFECT_PATH, "standards/changes/CHG-0999.json", "standards/CAMBIOS.md"]
     seen = []
     with patch("pilot.orchestrator.exam_withdrawal.verify_reanchor",
-               side_effect=lambda root, task, files: seen.append((task, sorted(files)))):
+               side_effect=lambda root, task, files: seen.append((task, sorted(files)))), \
+         patch("pilot.orchestrator.exam_withdrawal.charged_proofs_for"):   # CHG-0928 (H3)
         ai.verify_exam_reanchor(_Api({REG_PATH: b"r", DEFECT_PATH: b"d"}), _pr(), paths)
     assert seen == [(TASK, [DEFECT_PATH, REG_PATH])]
     for bad in (paths[:1] + paths[2:], paths + ["pilot/holdouts/x.oracle.json.age"],
