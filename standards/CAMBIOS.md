@@ -452,4 +452,4 @@
 | CHG-0927 | ADDITIVE | T40: un PR de retiro E2 no ensaya la tarea cuyo examen borra (solo con la forma completa de un E2) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1283 |
 | CHG-0928 | ADDITIVE | Reemplazar el examen de un lote registrado: una sola operación (T40 con el re-anclaje simulado desde main, H2 exam-retry, H3 pruebas de intento) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1286 |
 | CHG-0929 | ADDITIVE | T40: el control de derivación recibe el task_spec del registro real (corrige CHG-0916) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1287 |
-| CHG-0930 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra |  |
+| CHG-0930 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1288 |
