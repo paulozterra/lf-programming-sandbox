@@ -312,18 +312,125 @@ def reanchor_files(root: Path, request: str, task: str) -> dict[str, bytes]:
         raise ValueError(REANCHOR_UNVERIFIED + ":STATE")
     row = state[1]
     _raw, record = _registration(root, task)
-    meta = _published_meta(root, request, task) or {}
     current = _meta_sha(root, request, task)
-    updated = dict(record, holdout_sha256=current)
-    if "holdout_ref" in record:
-        ref = meta.get("holdout_ref")
-        if ref != f"pilot/holdouts/{task}.oracle.json.age":
-            raise ValueError(REANCHOR_UNVERIFIED + ":HOLDOUT_REF")
-        updated["holdout_ref"] = ref
+    updated = _reanchored(record, task, current, _published_meta(root, request, task))
     if (root / DEFECTS / (task + ".json")).exists():
         raise ValueError("EXAM_REANCHOR_DEFECT_RECORD_EXISTS")
     return {registration_path(root, task): _canonical(updated),
             f"{DEFECTS}/{task}.json": defect_bytes(_defect(row, current))}
+
+
+def _reanchored(record: dict, task: str, current: str, meta: dict | None) -> dict:
+    """The one way a registration moves to a new exam (CHG-0925/0928): the
+    same record with only holdout_sha256 (and holdout_ref, when it has one)
+    taken from the new exam's public metadata."""
+    updated = dict(record, holdout_sha256=current)
+    if "holdout_ref" in record:
+        ref = (meta or {}).get("holdout_ref")
+        if ref != f"pilot/holdouts/{task}.oracle.json.age":
+            raise ValueError(REANCHOR_UNVERIFIED + ":HOLDOUT_REF")
+        updated["holdout_ref"] = ref
+    return updated
+
+
+# CHG-0928: "replace the exam of a registered lot" is one governed operation.
+# Its only authorization is an owner row on trusted main (the control
+# checkout, never the PR tree) for the exam the registration binds, once the
+# E2 has removed that exam from main. The PR that publishes the new exam is
+# rehearsed by T40 with the registration the re-anchor draft will write;
+# every other hash difference keeps failing as NATIVE_HOLDOUT_SHA_DRIFT.
+
+def replacement_registration(control: Path, data: Path, task: str) -> bytes | None:
+    """The registration (canonical bytes) the re-anchor draft will write for
+    ``task`` once the exam published in ``data`` (a PR tree) reaches main;
+    None unless trusted main (``control``) authorizes replacing the exam the
+    registration binds. Requirements, all of them:
+
+    * main has an owner row for the task and the exam the registration binds,
+      and that exam is no longer on main (reanchor_state REQUEST_EXAM);
+    * the PR does not change the registration (same bytes as main);
+    * the PR carries the complete new exam (ciphertext, reference and public
+      metadata) with a holdout_sha256 other than the withdrawn one.
+
+    A row only present in (or changed by) the PR tree is never read."""
+    from pilot.orchestrator.stale_exam import exam_paths
+    if not isinstance(task, str) or not TASK.fullmatch(task):
+        return None
+    try:
+        rows = [r for r in load(control) if r["task"] == task]
+        requests = {r["request"] for r in rows}
+        if len(requests) != 1:
+            return None
+        request = requests.pop()
+        state = reanchor_state(control, request, task)
+        if state is None or state[0] != "REQUEST_EXAM":
+            return None
+        main_reg, pr_reg = _registration(control, task), _registration(data, task)
+        if main_reg is None or pr_reg is None or main_reg[0] != pr_reg[0]:
+            return None
+        for rel in exam_paths(request, task):
+            file = data / rel
+            if file.is_symlink() or not file.is_file():
+                return None
+        current = _meta_sha(data, request, task)
+        if current is None or current == state[1]["holdout_sha256"]:
+            return None
+        return _canonical(_reanchored(main_reg[1], task, current, _published_meta(data, request, task)))
+    except ValueError:
+        return None
+
+
+# CHG-0928 (H3): the T32 record forgives a charged run only if its attempt
+# proof carries the task pack the owner row names. A row that does not match
+# the real proof would be ignored silently by the Worker's admission, so the
+# re-anchor draft is never opened (and Policy C never accepts one) until the
+# proofs of every charged run are read and match.
+PROOF_MISMATCH = "EXAM_REANCHOR_PROOF_MISMATCH"
+PROOF_UNVERIFIED = "EXAM_REANCHOR_PROOF_UNVERIFIED"
+
+
+def verify_charged_proofs(row: dict, fetch) -> None:
+    """``fetch(run_id)`` returns the run's attempt proof (native-attempt-proof).
+    Raises EXAM_REANCHOR_PROOF_UNVERIFIED:<run> when a proof cannot be read
+    or is not this task's, EXAM_REANCHOR_PROOF_MISMATCH:<run> when its task
+    pack differs from the row's."""
+    for run in row["charged_runs"]:
+        run_id = run["run_id"]
+        try:
+            proof = fetch(run_id)
+        except Exception:  # unreadable: fail closed
+            raise ValueError(f"{PROOF_UNVERIFIED}:{run_id}") from None
+        if (not isinstance(proof, dict) or proof.get("run_id") != run_id
+                or proof.get("task_id") != row["task"]):
+            raise ValueError(f"{PROOF_UNVERIFIED}:{run_id}")
+        if proof.get("task_pack_sha256") != run["task_pack_sha256"]:
+            raise ValueError(f"{PROOF_MISMATCH}:{run_id}")
+
+
+def github_proof_fetch(repository: str, token: str | None):
+    """The Worker admission's own proof reader (native_run_history), which
+    never forwards credentials to signed storage and never opens an exam."""
+    def fetch(run_id: int):
+        if not token:
+            raise ValueError("GITHUB_TOKEN_MISSING")
+        worker = ROOT / "pilot/worker_v08"
+        if str(worker) not in sys.path:
+            sys.path.insert(0, str(worker))
+        from native_run_history import _artifact_json
+        return _artifact_json(repository, token, run_id)
+    return fetch
+
+
+def charged_proofs_for(root: Path, task: str, fetch) -> None:
+    """H3 on ``root`` (trusted main): the owner row of the exam the task's
+    registration binds, checked against the real attempt proofs."""
+    rows = [r for r in load(root) if r["task"] == task]
+    found = _registration(root, task)
+    bound = found[1].get("holdout_sha256") if found is not None else None
+    rows = [r for r in rows if r["holdout_sha256"] == bound]
+    if not rows:
+        raise ValueError(REANCHOR_UNVERIFIED + ":OWNER_ROW")
+    verify_charged_proofs(rows[-1], fetch)
 
 
 def verify_reanchor(root: Path, task: str, files: dict[str, bytes]) -> None:
