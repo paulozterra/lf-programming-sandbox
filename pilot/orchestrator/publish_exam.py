@@ -949,6 +949,70 @@ def _derivation():
     return exam_derivation
 
 
+def _api_contract():
+    """CHG-0931: the single exam-vs-contract control (also run by the T40)."""
+    _derivation()
+    import exam_api_contract
+    return exam_api_contract
+
+
+def _new_exam(a, v2: bool) -> bool:
+    """CHG-0931: the v3 rules apply to an exam published from now on; an exam
+    already published (--add-reference) stays as it was."""
+    return v2 and not getattr(a, "add_reference", False)
+
+
+def lint_api_simulation(a, script: str, v2: bool) -> None:
+    """CHG-0931 (v3), new exams only: a simulated response exists only as an
+    entry of LF_API_RESPONSES served by lf_api_route; no other way to
+    simulate, in code or written as text. An exam already published
+    (--add-reference) keeps the rules it was published with."""
+    if not _new_exam(a, v2):
+        return
+    api = _api_contract()
+    try:
+        api.lint_api(script)
+    except api.ApiContractError as exc:
+        raise ExamBlocked(str(exc)) from None
+
+
+def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
+    """CHG-0931 (convention v3): every simulated API response of a new exam
+    (LF_API_RESPONSES) keeps the OpenAPI contract of the lot
+    (lots.json contract_context_ref) for its operation and HTTP status.
+    The examiner sees the detail: EXAM_CASE_CONTRADICTS_CONTRACT:<METHOD>:
+    <path>:<status>:<motive>. The T40 repeats the check and prints only the
+    motive. Runs with the pinned interpreter (a.python), as the T40 does."""
+    if not _new_exam(a, v2):
+        return
+    module = _api_contract()
+    try:
+        declared = module.declared_responses(script)
+    except module.ApiContractError as exc:
+        raise ExamBlocked(str(exc)) from None
+    if declared is None:
+        return
+    lot = lot_row(root, a.request, a.task)
+    contract = module.lot_contract(lot, [a.worktree])
+    if contract is None:
+        raise ExamBlocked(module.UNRESOLVED)
+    with tempfile.TemporaryDirectory(prefix="lf-exam-api-") as tmp:
+        body = Path(tmp) / "exam.py"
+        body.write_text(script, "utf-8")
+        result = module.run_tool(getattr(a, "python", sys.executable),
+                                 ["responses", "--script", str(body), "--contract", str(contract),
+                                  "--mode", "new"])
+    if result is None:
+        raise ExamBlocked(module.UNAVAILABLE)
+    findings = result.get("findings") or []
+    if findings:
+        first = findings[0]
+        raise ExamBlocked(f"{module.CONTRADICTS}:{first['method']}:{first['path']}:"
+                          f"{first['status']}:{first['motive']}")
+    if result.get("outcome") != module.CONFORME:
+        raise ExamBlocked(str(result.get("outcome") or module.UNAVAILABLE))
+
+
 def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: bool) -> dict | None:
     """Part B (CHG-0916): every case of a new exam declares where it comes
     from, and only from what the ficha defines. Returns the derivation keyed
@@ -968,6 +1032,17 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
         context = module.request_context(root, a.request, lot.get("area"))
     except Exception:
         raise ExamBlocked("EXAM_DERIVATION_CONTEXT_UNRESOLVED") from None
+    # CHG-0931: contract parts (contract:<file>#<pointer>) and, for a new
+    # FRONTEND exam, SOLO_REGLA. An exam already published keeps the rules
+    # it was published with.
+    context["check_solo_regla"] = _new_exam(a, v2) and lot.get("area") == "FRONTEND"
+    api = _api_contract()
+    with tempfile.TemporaryDirectory(prefix="lf-exam-cite-") as tmp:
+        try:
+            context.update(api.contract_resolvers(getattr(a, "python", sys.executable),
+                                                  [a.worktree, a.reference], cases, Path(tmp)))
+        except api.ApiContractError as exc:
+            raise ExamBlocked(str(exc)) from None
 
     def public_path(value: str) -> bool:
         return bool(value) and ".." not in Path(value).parts and not Path(value).is_absolute() and (
@@ -1112,6 +1187,7 @@ def rehearse(root: Path, a, v2: bool):
         from pilot.orchestrator.exam_convention_v2 import lint as lint_v2, wrap, ConventionBlocked
         try:
             lint_v2(script)
+            lint_api_simulation(a, script, v2)
             oracle_script = wrap(script)
         except ConventionBlocked as exc:
             raise ExamBlocked(str(exc)) from None
@@ -1135,6 +1211,7 @@ def rehearse(root: Path, a, v2: bool):
     check_trace_lot(root, a.request, a.task, trace)
     signal = exam_signal(root, a.request, a.task, script, trace, a.worktree) if v2 else None
     a.derivation = check_derivation(root, a, script, trace, cases, v2)
+    check_api_contract(root, a, script, v2)   # CHG-0931: right after the derivation
     if v2:
         # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
         # (immutable once registered) therefore pins it: another trace is

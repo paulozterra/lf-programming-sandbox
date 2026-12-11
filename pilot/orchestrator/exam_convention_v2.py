@@ -275,13 +275,71 @@ def signal_digest(signal: dict) -> str:
     return hashlib.sha256(canonical({"schema_version": SIGNAL_SCHEMA, "signal": signal})).hexdigest()
 
 
+# CHG-0931 (convention v3): the helper that serves a declared simulated API
+# response. Injected only when the body declares LF_API_RESPONSES, so the
+# oracle of every other exam (published ones included: --add-reference
+# re-wraps them and must give the same bytes) is unchanged. The declaration
+# is embedded here as data (_LF_API): the oracle commits to what it serves.
+API_HELPER = r'''_LF_API = __LF_API_JSON__
+def lf_api_route(target, name):
+    import json as _lf_json
+    import urllib.parse as _lf_parse
+    _lf_entry = _lf_json.loads(_LF_API)[name]
+    _lf_method, _lf_sep, _lf_template = _lf_entry["operation"].partition(" ")
+    _lf_parts = []
+    for _lf_seg in _lf_template.split("/"):
+        if _lf_re.fullmatch(r"\{[^/{}]+\}", _lf_seg):
+            _lf_parts.append("[^/]+")
+        else:
+            _lf_parts.append(_lf_re.escape(_lf_seg))
+    _lf_pattern = _lf_re.compile("(?:/.*)?" + "/".join(_lf_parts) + "/?")
+    _lf_status = _lf_entry["status"]
+    _lf_has_body = "body" in _lf_entry
+    _lf_text = _lf_json.dumps(_lf_entry.get("body"), ensure_ascii=False)
+    def _lf_match(url):
+        return _lf_pattern.fullmatch(_lf_parse.urlsplit(url).path) is not None
+    def _lf_handle(route, *_lf_rest):
+        if route.request.method.upper() != _lf_method:
+            route.fallback()
+        elif _lf_has_body:
+            route.fulfill(status=_lf_status, content_type="application/json", body=_lf_text)
+        else:
+            route.fulfill(status=_lf_status, body="")
+    target.route(_lf_match, _lf_handle)
+'''
+API_ANCHOR = "_lf_rc = 1\ntry:\n"
+API_NAMESPACE = ('"lf_popen": lf_popen}', '"lf_popen": lf_popen, "lf_api_route": lf_api_route}')
+
+
+def _declared_api(script: str):
+    import sys
+    worker = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if worker not in sys.path:
+        sys.path.insert(0, worker)
+    from exam_api_contract import declared_responses, ApiContractError
+    try:
+        return declared_responses(script)
+    except ApiContractError as exc:
+        raise ConventionBlocked(str(exc)) from None
+
+
 def wrap(script: str, signal_sha256: str = "0" * 64) -> str:
-    """The single-command v2 exam: fixed preamble + the exam body as data."""
+    """The single-command v2 exam: fixed preamble + the exam body as data.
+    CHG-0931: a body that declares LF_API_RESPONSES also gets lf_api_route."""
     if not re.fullmatch(r"[0-9a-f]{64}", signal_sha256):
         raise ConventionBlocked("EXAM_SIGNAL_DIGEST_INVALID")
     mapping = exit_map(script)
-    return PREAMBLE.format(exit_map=json.dumps(mapping, sort_keys=True),
-                           body=repr(script), signal_sha256=signal_sha256)
+    wrapped = PREAMBLE.format(exit_map=json.dumps(mapping, sort_keys=True),
+                              body=repr(script), signal_sha256=signal_sha256)
+    declared = _declared_api(script)
+    if declared is None:
+        return wrapped
+    helper = API_HELPER.replace("__LF_API_JSON__", repr(json.dumps(
+        declared, sort_keys=True, separators=(",", ":"), ensure_ascii=False)))
+    if wrapped.count(API_ANCHOR) != 1 or wrapped.count(API_NAMESPACE[0]) != 1:
+        raise ConventionBlocked("EXAM_PREAMBLE_ANCHOR_MISSING")
+    wrapped = wrapped.replace(API_ANCHOR, helper + API_ANCHOR)
+    return wrapped.replace(*API_NAMESPACE)
 
 
 def oracle_signal_digest(oracle_manifest: bytes | dict) -> str | None:

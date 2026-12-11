@@ -40,7 +40,7 @@ SCHEMA = "LF_ROUTE_REHEARSAL_V1"
 KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "context-budget",
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
-         "audit-ficha-brecha", "exam-withdrawal")
+         "audit-ficha-brecha", "exam-withdrawal", "exam-contract")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -89,6 +89,9 @@ FICHA_TIMEOUT = 15 * 60
 # exam-derivation (CHG-0916): synthetic cases on req1226frontend5's lot
 # through publish_exam's derivation check and the T40 one (read-only).
 DERIVATION_TIMEOUT = 10 * 60
+# exam-contract (CHG-0931): synthetic exams against a real sandbox contract
+# through publish_exam's and T40's exam-vs-contract control (read-only).
+CONTRACT_TIMEOUT = 10 * 60
 # audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
 # through the side's T7 finding policy and report validator (throwaway repo).
 AUDIT_FICHA_TIMEOUT = 10 * 60
@@ -522,6 +525,17 @@ def ficha_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def contract_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0931: the side's exam-vs-contract control (publish and T40)."""
+    report = out_dir / "contract.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("exam_contract.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=CONTRACT_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_CONTRACT_NO_REPORT", "facts": {"status": "REHEARSAL_CONTRACT_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def derivation_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0916: the side's per-case derivation checks (publish and T40)."""
     report = out_dir / "derivation.json"
@@ -730,6 +744,8 @@ def cmd_side(args) -> int:
         value = ficha_side(tree, out.parent)
     elif kind == "exam-derivation":
         value = derivation_side(tree, out.parent)
+    elif kind == "exam-contract":
+        value = contract_side(tree, out.parent)
     elif kind == "audit-ficha-brecha":
         value = audit_ficha_side(tree, out.parent)
     elif kind == "exam-withdrawal":
@@ -806,7 +822,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
-                "exam-withdrawal"):
+                "exam-withdrawal", "exam-contract"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

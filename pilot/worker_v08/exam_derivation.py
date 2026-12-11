@@ -11,6 +11,15 @@ comes from::
 The plain string form (``"CODE": "rule:..."``) is the legacy trace: only an
 exam already published can keep it (``--add-reference``).
 
+CHG-0931: a case may also cite a part of the request's contract,
+``contract:<file>#<JSON pointer>`` (exact: a value, a list of values or a
+schema), and ``expects`` may name such a part (a value must be equal; a value
+for a schema must validate against it): otherwise
+EXAM_CASE_CONTRADICTS_CONTRACT. In a FRONTEND lot a case that cites only
+rules (or the request) is not derivable (SOLO_REGLA): a rule alone never
+defines the field, value or format a browser case demands. ``contract:<file>``
+without a pointer stays valid, as before.
+
 One validator, two independent callers: publish_exam (keys are the case
 codes, before any reference build) and the T40 rehearsal on the decrypted
 reference (keys are exit codes, so nothing of the exam is printed). The
@@ -40,6 +49,7 @@ NO_DESTINATION = "NO_FUNCTIONAL_DESTINATION"
 
 UNDERIVABLE = "EXAM_CASE_UNDERIVABLE"
 CONTRADICTS = "EXAM_CASE_CONTRADICTS_FICHA"
+CONTRADICTS_CONTRACT = "EXAM_CASE_CONTRADICTS_CONTRACT"   # CHG-0931
 # Motives (closed list, printed after the case or exit code):
 SIN_DERIVACION = "SIN_DERIVACION"          # no derived_from
 CITA_INVALIDA = "CITA_INVALIDA"            # malformed or unknown kind
@@ -48,6 +58,7 @@ CITA_NO_EXACTA = "CITA_NO_EXACTA"          # a ficha path that names a whole sec
 BRECHA_ANOTADA = "BRECHA_ANOTADA"          # cites a part annotated as a gap
 REGLA_CON_BRECHA = "REGLA_CON_BRECHA"      # only rules, and one of them rests on a gap
 SIN_EXPECTS = "SIN_EXPECTS_SIN_DESTINO"    # cites a NO_FUNCTIONAL_DESTINATION without expects
+SOLO_REGLA = "SOLO_REGLA"                  # CHG-0931: FRONTEND case citing only rules/request
 
 
 class DerivationError(ValueError):
@@ -100,10 +111,29 @@ def _no_destination_paths(contract: dict, path: str, resolve) -> list[str]:
     return sorted(set(found))
 
 
+def solo_regla(case, trace_kind: str) -> bool:
+    """CHG-0931: the case cites only rules or the request (never env)."""
+    items = case.get("derived_from") if isinstance(case, dict) else None
+    if trace_kind == "env" or not isinstance(items, list) or not items:
+        return False
+    return all(isinstance(i, str) and _kind(i)[0] in ("rule", "request") for i in items)
+
+
+def _no_contract_part(ref: str) -> str:
+    return RUTA_INEXISTENTE
+
+
 def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, rule_codes: set,
-               lot_rules: set, request: str, public_path, gaps: list[dict]) -> tuple[str, str] | None:
+               lot_rules: set, request: str, public_path, gaps: list[dict],
+               check_solo_regla: bool = False, contract_citation=None,
+               contract_expect=None) -> tuple[str, str] | None:
     """None when the case is derivable, else (prefix, motive): prefix is
-    UNDERIVABLE or CONTRADICTS."""
+    UNDERIVABLE, CONTRADICTS or CONTRADICTS_CONTRACT (CHG-0931, motive: the
+    contract part). ``contract_citation(ref)`` and ``contract_expect(ref,
+    value)`` read the contract (exam_api_contract.contract_resolvers);
+    without them a contract part does not resolve."""
+    contract_citation = contract_citation or _no_contract_part
+    contract_expect = contract_expect or (lambda ref, value: RUTA_INEXISTENTE)
     items = case.get("derived_from") if isinstance(case, dict) else None
     if items is None or items == []:
         return UNDERIVABLE, SIN_DERIVACION
@@ -111,7 +141,8 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
     if (not isinstance(items, list) or len(items) > MAX_ITEMS
             or not all(isinstance(i, str) and SAFE_ITEM.fullmatch(i) for i in items)
             or not isinstance(expects, dict) or len(expects) > MAX_ITEMS
-            or not all(isinstance(k, str) and k.startswith("ficha:") and SAFE_ITEM.fullmatch(k)
+            or not all(isinstance(k, str) and SAFE_ITEM.fullmatch(k)
+                       and (k.startswith("ficha:") or k.startswith("contract:") and "#" in k)
                        for k in expects)):
         return UNDERIVABLE, CITA_INVALIDA
     gap_paths = [g["path"] for g in gaps if isinstance(g.get("path"), str)]
@@ -141,8 +172,13 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
                 return UNDERIVABLE, RUTA_INEXISTENTE
             cited_rules.add(value)
         elif kind == "contract":
-            if not public_path(value):
+            file, part, _pointer = value.partition("#")
+            if not public_path(file.strip()):
                 return UNDERIVABLE, RUTA_INEXISTENTE
+            if part:   # CHG-0931: an exact part of the contract
+                state = contract_citation(item)
+                if state != "OK":
+                    return UNDERIVABLE, state if state in (RUTA_INEXISTENTE, CITA_NO_EXACTA) else CITA_INVALIDA
         elif kind == "request":
             if value.split()[0] != request:
                 return UNDERIVABLE, RUTA_INEXISTENTE
@@ -150,7 +186,16 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
             return UNDERIVABLE, CITA_INVALIDA
     if kinds == {"rule"} and cited_rules & gap_rules:
         return UNDERIVABLE, REGLA_CON_BRECHA
+    if check_solo_regla and solo_regla(case, trace_kind):
+        return UNDERIVABLE, SOLO_REGLA
     for path, wanted in sorted(expects.items()):
+        if path.startswith("contract:"):   # CHG-0931
+            state = contract_expect(path, wanted)
+            if state == "VALOR_DISTINTO":
+                return CONTRADICTS_CONTRACT, path
+            if state != "OK":
+                return UNDERIVABLE, RUTA_INEXISTENTE
+            continue
         if any(_under(path, gap) for gap in gap_paths):
             return UNDERIVABLE, BRECHA_ANOTADA
         try:
@@ -171,8 +216,10 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
 
 def validate(cases: dict, kinds: dict, **context) -> list[str]:
     """Every failure, sorted: "<prefix>:<key>:<motive>" (CONTRADICTS names the
-    ficha path, public by definition). ``kinds`` maps each key to its trace
-    kind (rule, contract, request or env)."""
+    ficha path, public by definition; CONTRADICTS_CONTRACT the contract part).
+    ``kinds`` maps each key to its trace kind (rule, contract, request or
+    env). CHG-0931: ``check_solo_regla`` (a new exam of a FRONTEND lot) turns on
+    SOLO_REGLA; ``contract_citation``/``contract_expect`` read contract parts."""
     failures = []
     for key in sorted(kinds, key=str):
         result = check_case(cases.get(key), trace_kind=kinds[key], **context)

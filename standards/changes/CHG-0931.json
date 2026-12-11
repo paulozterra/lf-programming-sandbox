@@ -1,0 +1,54 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0931",
+  "title": "El examen cumple el contrato del pedido (paso 1): respuestas simuladas declaradas y validadas contra el OpenAPI del lote en publish_exam, cita contract:#, SOLO_REGLA en FRONTEND; el T40 solo anota",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (11/12/2026 10:30) y diseño corto aprobado por el coordinador (11/12/2026): el examen debe cumplir el contrato del pedido"
+  },
+  "reason": "Decisión del owner (11/12): un examen FRONTEND podía simular respuestas de la API que no cumplen el contrato OpenAPI vigente del pedido, o exigir un campo, valor o formato concreto citando solo la regla; así un examen podía exigir algo que contradice el contrato del propio pedido y hacer fallar una propuesta que lo cumple. Diseño corto revisado por el coordinador (decisiones 1 a 4). Cambio, primer paso de dos (el segundo pasa las notas del T40 a fallo): (1) Convención v3 para todo examen que se publique desde ahora: toda respuesta simulada se declara como literal puro LF_API_RESPONSES = {<nombre>: {operation: '<MÉTODO> <ruta del contrato>', status, body}} y se sirve solo con lf_api_route(page_o_context, <nombre>), que el preámbulo define únicamente cuando el examen declara respuestas (wrap incrusta la declaración en el oráculo, así lo validado es lo que se sirve; un examen sin declaración conserva su oráculo byte a byte, también al re-envolver con --add-reference). El lint v3 (pilot/worker_v08/exam_api_contract.lint_api) rechaza otras formas de simular (fulfill, route_from_har, servidores propios, ayudante sin declaración o redefinido; también un literal de texto con .fulfill(, .route( o route_from_har, la simulación escrita en un archivo que el examen corre aparte, por decisión del coordinador; la llamada lf_api_route(...) no es texto): EXAM_V3_LINT_API_SIMULATION_UNDECLARED; una declaración que no es un literal puro: EXAM_API_RESPONSES_NOT_LITERAL. (2) Un solo control (exam_api_contract.py, autocontenido, corre con el intérprete fijado lf-python -I) valida cada respuesta contra el contrato del lote (lots.json contract_context_ref) con openapi-schema-validator OAS30ReadValidator (dependencia ya fijada por openapi-spec-validator 0.7.2; no se tocan los pines). publish_exam, justo después de la derivación, bloquea con EXAM_CASE_CONTRADICTS_CONTRACT:<MÉTODO>:<ruta>:<status>:<motivo> (OPERACION_INEXISTENTE, STATUS_INEXISTENTE, CUERPO_FUERA_DE_ESQUEMA), EXAM_CONTRACT_UNRESOLVED o EXAM_CONTRACT_VALIDATOR_UNAVAILABLE. (3) Derivación (exam_derivation): cita contract:<archivo>#<puntero JSON> (exacta: valor, lista de valores o esquema) y expects con esas claves (valor igual o que valide contra el esquema; si no, EXAM_CASE_CONTRADICTS_CONTRACT); en un lote FRONTEND un caso que cita solo reglas o el pedido queda EXAM_CASE_UNDERIVABLE:<caso>:SOLO_REGLA (decisión 3: solo FRONTEND). (4) T40, en este paso solo notas que no hacen fallar (decisión 1): ' api=SIN_SIMULACION|CONFORME|NO_EXTRAIBLE|EXAM_CASE_CONTRADICTS_CONTRACT:<motivo>|EXAM_CONTRACT_UNRESOLVED|EXAM_CONTRACT_VALIDATOR_UNAVAILABLE' y, en FRONTEND, ' cita=EXAM_CASE_UNDERIVABLE:SOLO_REGLA', sin caso, código de salida, ruta, método ni status (decisión 2); un examen v3 ya publicado sin declaración se lee de forma estática y de mejor esfuerzo (fulfill con valores literales) y lo que no se puede leer queda NO_EXTRAIBLE (decisión 4); también un examen publicado que simula como texto en un archivo que corre aparte, que sí simula (decisión del coordinador: SIN_SIMULACION sería falso); una referencia V1/V2 no lleva nota. Una contradicción de expects con el contrato falla ya en el T40 como EXAM_CASE_CONTRADICTS_CONTRACT:VALOR_DISTINTO: solo la puede tener un examen publicado desde este cambio. Regla 8, lo que hacía el control anterior y se conserva: publish_exam conserva lint, oráculo, check_trace, check_trace_lot, señal S2, derivación de CHG-0916 con todos sus motivos, alcance de la referencia, doctor, preflight visible, mutantes, sonda de timeout, presupuesto y cifrado en el mismo orden (el lint v3 va tras el lint v2 y el control del contrato tras la derivación, solo para exámenes nuevos); contract:<archivo> sin puntero y expects con ficha: siguen igual; BACKEND y DATA no tienen SOLO_REGLA; el T40 conserva descifrado, derivación, comparación, ejecución de la referencia, medición de tiempo y sus textos (las notas se añaden al final); los exámenes legados V1/V2 siguen como hoy; el preámbulo v2 no cambia para un examen sin declaración. El canario FRONTEND del examinador declara una respuesta (datos ficticios, contrato existente de la lista de colaboradores, que su lote nombra) y la sirve con lf_api_route en Chromium; los canarios BACKEND y DATA no cambian. Pruebas: pilot/worker_v08/test_chg0931_exam_api_contract.py (contrato y exámenes sintéticos: conforme, falta un requerido, campo extra con additionalProperties false, fuera de pattern, operación y status inexistentes, lint, lectura estática, preámbulo sin cambio y ayudante, SOLO_REGLA, cita al contrato, publish_exam con el detalle, notas del T40 y una corrida de rehearse() cuya salida no lleva caso, ruta, método ni status); test_s1_control_receipt sustituye también el control nuevo, como ya hacía con la derivación. Ensayo: route-rehearsal, tipo nuevo exam-contract (pedido y lote sintéticos en un clon desechable, contrato real de otra pantalla, ningún examen real), caso exam-contract de self_test_cases.json. El ensayo con el estado real (despacho manual del T40 sobre los exámenes FRONTEND v3 publicados, solo códigos por tarea) lo autoriza el owner después de este cambio y precede al segundo paso. No se tocan exámenes, pilot/holdouts, exam_withdrawals.json, implemented.json ni issues.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/exam_convention_v2.py",
+      "pilot/orchestrator/examiner_brief.py",
+      "pilot/orchestrator/fixtures/exam_canary/frontend/exam.py",
+      "pilot/orchestrator/fixtures/exam_canary/frontend/trace.json",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/exam_contract.py",
+      "pilot/rehearsal/fixtures/exam_contract/cases.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/worker_v08/exam_api_contract.py",
+      "pilot/worker_v08/exam_derivation.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg0931_exam_api_contract.py",
+      "pilot/worker_v08/test_s1_control_receipt.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0931.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1289"
+  }
+}
