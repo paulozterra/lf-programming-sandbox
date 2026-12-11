@@ -307,7 +307,13 @@ def test_every_exam_published_before_is_listed_as_legacy():
     listed = {row["task"] for row in rep.legacy(ROOT)}
     published = {p.name[:-len(".oracle.json.age")] for p in (ROOT / "pilot/holdouts").glob("*.oracle.json.age")}
     # Frozen at CHG-0916: every exam published then; later ones carry a derivation.
-    assert listed <= published and "req1226frontend5" in listed
+    # CHG-0926: the list is history. A legacy exam retired later (E2, e.g. the
+    # owner withdrawal of req1226frontend5) stays listed; it must then have been
+    # deleted on this history, never just be unknown.
+    from pilot.orchestrator.stale_exam import exam_retired
+    assert "req1226frontend5" in listed
+    assert all(task in published or exam_retired(ROOT, task) for task in listed), sorted(
+        task for task in listed if task not in published and not exam_retired(ROOT, task))
 
 
 def test_the_legacy_report_flags_lots_whose_area_has_gaps():
