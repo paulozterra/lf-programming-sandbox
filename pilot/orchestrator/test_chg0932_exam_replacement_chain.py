@@ -229,14 +229,17 @@ def test_the_real_v1_record_becomes_the_first_link_and_policy_c_agrees(tmp_path)
         pytest.skip("the real record is no longer the V1 of the first replacement")
     registered = json.loads(real[ew.registration_path(ROOT, REAL_TASK)])["holdout_sha256"]
     rows = [r for r in json.loads(real[ew.REGISTRY])["withdrawals"] if r["task"] == REAL_TASK]
-    if any(r["holdout_sha256"] == registered for r in rows):
-        pytest.skip("the real second owner row is already on main")
-    second = dict(_row(registered, "CHG-0998", [990000001, 990000002], task=REAL_TASK, request=REAL_REQUEST))
+    owned = [r for r in rows if r["holdout_sha256"] == registered]
+    # The real second owner row once it is on main (CHG-0933); a synthetic one before.
+    second = owned[-1] if owned else dict(_row(registered, "CHG-0998", [990000001, 990000002],
+                                                 task=REAL_TASK, request=REAL_REQUEST))
+    second_runs = [r["run_id"] for r in second["charged_runs"]]
     new_exam = "9" * 64
     for rel, raw in real.items():
         _write(tmp_path, rel, raw)
     registry = json.loads(real[ew.REGISTRY])
-    registry["withdrawals"].append(second)
+    if not owned:
+        registry["withdrawals"].append(second)
     _write(tmp_path, ew.REGISTRY, json.dumps(registry))
     ref = f"pilot/holdouts/{REAL_TASK}.oracle.json.age"
     _write(tmp_path, ref, "synthetic ciphertext, not an exam\n")
@@ -254,5 +257,5 @@ def test_the_real_v1_record_becomes_the_first_link_and_policy_c_agrees(tmp_path)
         ew.verify_reanchor(tmp_path, REAL_TASK, dict(files, **{defect_rel: ew.defect_bytes(ew._defect(second, new_exam))}))
     _write(tmp_path, defect_rel, files[defect_rel])
     forgiven = ned.verified_examiner_defects(tmp_path, REAL_TASK, json.loads(files[ew.registration_path(ROOT, REAL_TASK)]))
-    assert sorted(forgiven) == sorted([r["run_id"] for r in v1["forgiven"]] + [990000001, 990000002])
+    assert sorted(forgiven) == sorted([r["run_id"] for r in v1["forgiven"]] + second_runs)
     assert {rel: (ROOT / rel).read_bytes() for rel in real} == real          # read-only
