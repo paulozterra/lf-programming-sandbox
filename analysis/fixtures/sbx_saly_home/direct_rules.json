@@ -1,0 +1,705 @@
+{
+  "imitates": "lf_ops.pantallas + lf_ops.reglas_pantallas + lf_ops.reglas",
+  "schema_version": "SBX_DIRECT_RULES_READBACK_V1",
+  "linked_rules": [
+    {
+      "code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "title": "Inicio exige la sesión del login de Saly",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9451",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9951",
+      "categoria": "api",
+      "descripcion": "Inicio solo se muestra con una sesión válida emitida por el login de Saly (SBX-SALY-LOGIN-R-INT-SESSION-ISSUE). Al entrar lee el token de sessionStorage (sbx-saly-session-token) y lo envía como Authorization: Bearer <token> en cada llamada. Sin token, va directo a /saly-login. Si una llamada responde 401, borra el token y muestra el aviso que corresponde al motivo: REPLACED muestra SBX-SALY-HOME-E-SESSION-REPLACED; MISSING, INVALID, EXPIRED o LOGGED_OUT muestran SBX-SALY-HOME-E-SESSION-EXPIRED. No se muestran datos antes de validar la sesión."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "title": "Contexto autorizado del usuario",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9452",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9952",
+      "categoria": "api",
+      "descripcion": "Después de validar la sesión se pide GET /api/saly/context con el token: nombre y perfil del usuario, corporaciones y empresas autorizadas, y permisos efectivos. El servidor decide; el navegador no amplía permisos."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "title": "Datos de Inicio por alcance",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9453",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9953",
+      "categoria": "api",
+      "descripcion": "Pendientes y operaciones recientes se piden a GET /api/saly/home?corporation=<código>&company=<código o all> con el token. El servidor valida el alcance: si no está autorizado responde 403. Los pendientes vienen sumados por tipo; sin permiso approvals el campo tasks viene null. Las operaciones vienen ya ordenadas de la más nueva a la más antigua, máximo 3; sin permiso history el campo recent_operations viene null."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+      "title": "Selección de corporación y empresa",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9454",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9954",
+      "categoria": "UX",
+      "descripcion": "La barra superior tiene dos selectores: Corporación y Empresa. Solo listan lo autorizado; Empresa incluye «Todas las empresas». Al cambiar, se descartan los datos del alcance anterior, se recalcula el menú y se vuelve a Inicio."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "title": "Menú lateral según permisos",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9455",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9955",
+      "categoria": "UX",
+      "descripcion": "El menú muestra, en este orden y solo si el usuario tiene permiso: Inicio, Colaboradores, Gestión de adelantos, Autorizaciones, Pagos y conciliación, Reportes. El ítem actual queda marcado."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "title": "Menú contraíble",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9456",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9956",
+      "categoria": "UX",
+      "descripcion": "En escritorio el menú se puede contraer y expandir y la preferencia se recuerda. En pantallas de hasta 900 px el menú se abre como cajón con un botón y se cierra con Escape o tocando fuera."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-HOME-OPERATIONAL",
+      "title": "Inicio operativo",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9457",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9957",
+      "categoria": "UX",
+      "descripcion": "Inicio muestra lo que requiere atención y accesos a operaciones; no muestra indicadores, montos, saldos ni gráficos sin fuente definida."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "title": "Sección «Requieren atención»",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9458",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9958",
+      "categoria": "UX",
+      "descripcion": "Si el usuario puede consultar autorizaciones, se listan los pendientes del alcance sumados por tipo, con su cantidad. Con permiso de revisión se describe la acción; sin él se aclara que es solo seguimiento. Cada tarjeta y el enlace «Ver autorizaciones» llevan a Autorizaciones."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-QUICK-ACCESS",
+      "title": "Accesos rápidos",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9459",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9959",
+      "categoria": "UX",
+      "descripcion": "Se muestran como tarjetas solo las funciones habilitadas: Colaboradores, Nueva carga, Bajas, Autorizaciones, Pagos, Reportes."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-RECENT-OPERATIONS",
+      "title": "Operaciones recientes",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9460",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9960",
+      "categoria": "UX",
+      "descripcion": "Con permiso de historial se muestra una tabla de las 3 operaciones más recientes del alcance, de la más nueva a la más antigua, con Empresa, Operación, Fecha y Estado, y el enlace «Ver historial»."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SECTION-STATES",
+      "title": "Carga, error y vacío por sección",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9461",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9961",
+      "categoria": "UX",
+      "descripcion": "Cada sección muestra «Consultando…» mientras carga; si falla, un aviso de error con «Reintentar» (un error nunca se muestra como cero); si no hay datos, un mensaje de vacío."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-MAKER-CHECKER",
+      "title": "Preparar y autorizar",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9462",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9962",
+      "categoria": "UX",
+      "descripcion": "Quien prepara (MAKER) ejecuta las operaciones autorizadas; quien autoriza (CHECKER) aprueba solo cuando el contrato de la operación lo exige. Los perfiles de esta ficha son datos de prueba."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "title": "Módulos no construidos",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9463",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9963",
+      "categoria": "UX",
+      "descripcion": "Los destinos del menú y de los accesos que aún no existen muestran una página «Vista de referencia» con un enlace para volver a Inicio; no ejecutan operaciones."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SESSION-IDLE",
+      "title": "Aviso por inactividad",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9464",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9964",
+      "categoria": "SECURITY",
+      "descripcion": "Antes de cerrar la sesión por inactividad se avisa al usuario; los tiempos salen de la política de sesión."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SESSION-REPLACED",
+      "title": "Sesión reemplazada en otro dispositivo",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9465",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9965",
+      "categoria": "SECURITY",
+      "descripcion": "Si la sesión fue reemplazada por un login en otro dispositivo, la siguiente consulta se rechaza y se avisa que la sesión se cerró por eso; luego se va al login."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-LOGOUT",
+      "title": "Cerrar sesión",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9466",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9966",
+      "categoria": "SECURITY",
+      "descripcion": "Desde «Mi perfil», «Cerrar sesión» invalida en el servidor (POST /api/saly/auth/logout) solo la sesión del portal actual y lleva a /saly-login. «Cerrar todas las sesiones» y «Cambiar contraseña» se muestran como vista de referencia."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SUPPORT-PENDING",
+      "title": "Soporte sin canal oficial",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9467",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9967",
+      "categoria": "UX",
+      "descripcion": "«Contáctenos» abre un aviso: el canal oficial de soporte todavía no está definido y no se envía ningún dato."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "title": "Mensaje de error seguro",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9468",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9968",
+      "categoria": "ERROR",
+      "descripcion": "Los errores muestran título, mensaje, botón y código de referencia; nunca detalles técnicos."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-THEME-RESOLUTION",
+      "title": "Tema claro, oscuro o automático",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9469",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9969",
+      "categoria": "THEME",
+      "descripcion": "Selector de tema en la barra superior (Automático, Claro, Oscuro); preferencia guardada, luego sistema, luego claro."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+      "title": "Tamaños de pantalla",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9470",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9970",
+      "categoria": "RESPONSIVE",
+      "descripcion": "Móvil hasta 767 px, tableta de 768 a 1050 px y escritorio desde 1051 px. Hasta 900 px el menú es un cajón; en móvil la tabla de operaciones se muestra como lista con etiquetas."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "title": "Datos del portal para el sandbox",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9471",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9971",
+      "categoria": "DATOS",
+      "descripcion": "Corporaciones, empresas, permisos por cuenta y empresa, pendientes y operaciones recientes viven en tablas del sandbox con datos ficticios (los de test_data). Inicio solo lee; no hay operaciones reales."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "title": "Interacción accesible",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9472",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9972",
+      "categoria": "ACCESSIBILITY",
+      "descripcion": "Foco visible, teclado, etiquetas, área táctil de 44 px; al navegar el foco va al título de la página."
+    },
+    {
+      "code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "title": "Solo tokens",
+      "status": "VIGENTE",
+      "pending_decision": false,
+      "source_ref": "supabase://lf_ops.reglas/9473",
+      "association_ref": "supabase://lf_ops.reglas_pantallas/9973",
+      "categoria": "DESIGN",
+      "descripcion": "Tipografía, colores y medidas por tokens."
+    }
+  ],
+  "valor_config": [
+    {
+      "code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "valor_config": {
+        "session_store": "sbx_saly_session",
+        "issuer": "SBX-SALY-LOGIN",
+        "transport": {
+          "login_returns": "session_token (solo con outcome AUTHENTICATED)",
+          "token": "opaco, aleatorio de al menos 32 bytes, base64url",
+          "client_storage": {
+            "storage": "sessionStorage",
+            "key": "sbx-saly-session-token"
+          },
+          "request_header": "Authorization: Bearer <session_token>",
+          "protected_operations": [
+            "GET /api/saly/auth/session",
+            "POST /api/saly/auth/logout",
+            "GET /api/saly/context",
+            "GET /api/saly/home"
+          ],
+          "cookies": "DENY",
+          "token_in_url_or_query": "DENY",
+          "token_in_logs": "DENY",
+          "rejection": {
+            "http_status": 401,
+            "body": {
+              "correlation_id": "string",
+              "trace_code": "string",
+              "session_rejected": "MISSING | INVALID | EXPIRED | REPLACED | LOGGED_OUT"
+            },
+            "client_on_rejection": "borra el token guardado y va a /saly-login"
+          }
+        },
+        "first_call": "GET /api/saly/auth/session",
+        "on_missing_token": "/saly-login",
+        "rejection_to_error": {
+          "REPLACED": "SBX-SALY-HOME-E-SESSION-REPLACED",
+          "MISSING": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+          "INVALID": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+          "EXPIRED": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+          "LOGGED_OUT": "SBX-SALY-HOME-E-SESSION-EXPIRED"
+        },
+        "show_data_before_check": false,
+        "origin": "SANDBOX_PROPOSAL",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "valor_config": {
+        "method": "GET",
+        "route": "/api/saly/context",
+        "auth": "Authorization: Bearer",
+        "response": {
+          "http_status": 200,
+          "body": {
+            "user_display_name": "string",
+            "profile": "string",
+            "corporations": [
+              {
+                "code": "string",
+                "name": "string"
+              }
+            ],
+            "companies": [
+              {
+                "code": "string",
+                "name": "string",
+                "corporation_code": "string"
+              }
+            ],
+            "permissions": [
+              "home | people | upload | offboard | approvals | review | advances | payments | reports | history"
+            ]
+          }
+        },
+        "errors": {
+          "401": "SESSION_TRANSPORT.rejection",
+          "500": "SBX-SALY-HOME-E-UNEXPECTED"
+        },
+        "origin": "SANDBOX_PROPOSAL",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "valor_config": {
+        "method": "GET",
+        "route": "/api/saly/home",
+        "auth": "Authorization: Bearer",
+        "query": {
+          "corporation": "código autorizado",
+          "company": "código autorizado o all"
+        },
+        "response": {
+          "http_status": 200,
+          "body": {
+            "scope": {
+              "corporation": "string",
+              "company": "string | all",
+              "label": "string"
+            },
+            "tasks": [
+              {
+                "task_type": "LOAD_REQUESTS | HR_EXCEPTIONS",
+                "label": "string",
+                "count": "entero > 0"
+              }
+            ],
+            "recent_operations": [
+              {
+                "company_code": "string",
+                "company_name": "string",
+                "label": "string",
+                "operation_date": "YYYY-MM-DD",
+                "status": "string"
+              }
+            ]
+          },
+          "tasks_without_permission": null,
+          "recent_operations_without_permission": null,
+          "recent_operations_max": 3
+        },
+        "errors": {
+          "401": "SESSION_TRANSPORT.rejection",
+          "403": {
+            "body": {
+              "error_code": "SBX-SALY-HOME-E-FORBIDDEN",
+              "correlation_id": "string",
+              "trace_code": "string"
+            }
+          },
+          "503": {
+            "body": {
+              "error_code": "SBX-SALY-HOME-E-LOAD",
+              "correlation_id": "string",
+              "trace_code": "string"
+            }
+          },
+          "500": {
+            "body": {
+              "error_code": "SBX-SALY-HOME-E-UNEXPECTED",
+              "correlation_id": "string",
+              "trace_code": "string"
+            }
+          }
+        },
+        "origin": "SANDBOX_PROPOSAL",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+      "valor_config": {
+        "all_option_label": "Todas las empresas",
+        "all_scope_label": "Todas las empresas autorizadas",
+        "on_change": [
+          "CLEAR_SCOPE_DATA",
+          "RECALC_MENU",
+          "GO_HOME"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "valor_config": {
+        "items": [
+          {
+            "key": "home",
+            "label": "Inicio",
+            "route": "/saly-inicio"
+          },
+          {
+            "key": "people",
+            "label": "Colaboradores",
+            "route": "/saly-colaboradores"
+          },
+          {
+            "key": "advances",
+            "label": "Gestión de adelantos",
+            "route": "/saly-adelantos"
+          },
+          {
+            "key": "approvals",
+            "label": "Autorizaciones",
+            "route": "/saly-autorizaciones"
+          },
+          {
+            "key": "payments",
+            "label": "Pagos y conciliación",
+            "route": "/saly-pagos"
+          },
+          {
+            "key": "reports",
+            "label": "Reportes",
+            "route": "/saly-reportes"
+          }
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "valor_config": {
+        "remember_preference": true,
+        "drawer_max_width": 900
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-HOME-OPERATIONAL",
+      "valor_config": {
+        "kpis": false
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "valor_config": {
+        "requires_permission": "approvals",
+        "review_permission": "review",
+        "link_label": "Ver autorizaciones",
+        "target": "/saly-autorizaciones"
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-QUICK-ACCESS",
+      "valor_config": {
+        "items": [
+          {
+            "key": "people",
+            "label": "Colaboradores",
+            "description": "Gestionar personal",
+            "route": "/saly-colaboradores"
+          },
+          {
+            "key": "upload",
+            "label": "Nueva carga",
+            "description": "Cargar colaboradores",
+            "route": "/saly-colaboradores/carga"
+          },
+          {
+            "key": "offboard",
+            "label": "Bajas",
+            "description": "Gestionar bajas",
+            "route": "/saly-colaboradores/bajas"
+          },
+          {
+            "key": "approvals",
+            "label": "Autorizaciones",
+            "description": "Revisar solicitudes",
+            "route": "/saly-autorizaciones"
+          },
+          {
+            "key": "payments",
+            "label": "Pagos",
+            "description": "Consultar y registrar",
+            "route": "/saly-pagos"
+          },
+          {
+            "key": "reports",
+            "label": "Reportes",
+            "description": "Consultar reportes",
+            "route": "/saly-reportes"
+          }
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-RECENT-OPERATIONS",
+      "valor_config": {
+        "limit": 3,
+        "order": "DATE_DESC",
+        "columns": [
+          "Empresa",
+          "Operación",
+          "Fecha",
+          "Estado"
+        ],
+        "requires_permission": "history",
+        "link_label": "Ver historial",
+        "target": "/saly-historial"
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SECTION-STATES",
+      "valor_config": {
+        "error_is_not_zero": true
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-MAKER-CHECKER",
+      "valor_config": {
+        "profiles": [
+          "SBX-SALY-PROFILE-CHECKER",
+          "SBX-SALY-PROFILE-MAKER",
+          "SBX-SALY-PROFILE-LIMITED"
+        ],
+        "test_data": true,
+        "obligation_areas": [
+          "BACKEND"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "valor_config": {
+        "placeholder_title": "Vista de referencia",
+        "back_label": "Volver a Inicio"
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SESSION-IDLE",
+      "valor_config": {
+        "session_parameters": {
+          "idle_timeout_seconds": 900,
+          "warning_before_timeout_seconds": 120,
+          "absolute_timeout_seconds": 28800,
+          "access_token_ttl_seconds": 900,
+          "max_sessions_per_portal": 1
+        }
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SESSION-REPLACED",
+      "valor_config": {}
+    },
+    {
+      "code": "SBX-SALY-HOME-R-LOGOUT",
+      "valor_config": {
+        "route": "/api/saly/auth/logout",
+        "method": "POST",
+        "auth": "Authorization: Bearer",
+        "response": {
+          "http_status": 204
+        },
+        "scope": "CURRENT_PORTAL",
+        "client_after": [
+          "borra sbx-saly-session-token",
+          "navega a /saly-login"
+        ],
+        "keeps_device_trust": true,
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-SUPPORT-PENDING",
+      "valor_config": {
+        "channel": "SUPPORT_CHANNEL_PENDING"
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "valor_config": {
+        "show": [
+          "title",
+          "message",
+          "action_label",
+          "trace_code"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-THEME-RESOLUTION",
+      "valor_config": {
+        "options": [
+          "system",
+          "light",
+          "dark"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+      "valor_config": {
+        "mobile_max": 767,
+        "tablet": [
+          768,
+          1050
+        ],
+        "desktop_min": 1051,
+        "drawer_max": 900
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "valor_config": {
+        "origin": "SANDBOX_INTEGRATION",
+        "store": "SANDBOX_RELATIONAL_DB",
+        "seed": "FICTITIOUS_ONLY",
+        "seed_source": "context.test_data",
+        "tables": {
+          "sbx_saly_corporations": [
+            "id",
+            "code",
+            "name",
+            "created_at",
+            "updated_at"
+          ],
+          "sbx_saly_companies": [
+            "id",
+            "code",
+            "name",
+            "corporation_id",
+            "created_at",
+            "updated_at"
+          ],
+          "sbx_saly_account_companies": [
+            "id",
+            "account_id",
+            "company_id",
+            "created_at",
+            "updated_at"
+          ],
+          "sbx_saly_profile_permissions": [
+            "id",
+            "profile",
+            "permission",
+            "created_at",
+            "updated_at"
+          ],
+          "sbx_saly_pending_tasks": [
+            "id",
+            "company_id",
+            "task_type",
+            "pending_count",
+            "created_at",
+            "updated_at"
+          ],
+          "sbx_saly_operations": [
+            "id",
+            "company_id",
+            "label",
+            "operation_date",
+            "status",
+            "created_at",
+            "updated_at"
+          ]
+        },
+        "depends_on": "sbx_saly_accounts (SBX-SALY-LOGIN-R-DATA-ACCOUNTS)",
+        "standards": [
+          "STD-DB-01..09 como en las demás tablas del sandbox"
+        ],
+        "obligation_areas": [
+          "DATA",
+          "BACKEND"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "valor_config": {
+        "focus_heading_on_navigate": true
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "valor_config": {}
+    }
+  ]
+}

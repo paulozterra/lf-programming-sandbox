@@ -2,7 +2,7 @@
 
 Generado con `python3 pilot/metrics/ficha_gaps_inventory.py --write` (control "ficha lista para programar", CHG-0915, vocabulario `SBX_FICHA_READINESS_VOCAB_V1`), en seco y sin corregir nada. Es para que el owner decida qué debe definir cada ficha; una brecha no bloquea ningún pedido. Lo que la ficha no define viaja como "no definido" al constructor y al examinador.
 
-Total: **64** brechas.
+Total: **78** brechas.
 
 | Ficha | Pantalla | Brechas |
 |---|---|---|
@@ -10,6 +10,8 @@ Total: **64** brechas.
 | `analysis/fixtures/sbx_b2b_login` | SBX-B2B-LOGIN | 22 |
 | `analysis/fixtures/sbx_colab_list` | SBX-COLAB-LIST | 14 |
 | `analysis/fixtures/sbx_rem_list` | SBX-REM-LIST | 14 |
+| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 13 |
+| `analysis/fixtures/sbx_saly_login` | SBX-SALY-LOGIN | 1 |
 
 ## `analysis/fixtures/sbx_auth_login` (SBX-AUTH-LOGIN)
 
@@ -94,3 +96,27 @@ Total: **64** brechas.
 | `presentacion_error` | — | cuánto dura el bloque de error | `ficha:error_presentation/persistence` | SBX-R-ERR, SBX-R-SESSION-REQUIRED |
 | `presentacion_error` | — | dónde va el bloque de error | `ficha:error_presentation/position` | SBX-R-ERR, SBX-R-SESSION-REQUIRED |
 | `presentacion_error` | — | qué identificador se muestra como referencia | `ficha:error_presentation/reference_source` | SBX-R-ERR, SBX-R-SESSION-REQUIRED |
+
+## `analysis/fixtures/sbx_saly_home` (SBX-SALY-HOME)
+
+| Elemento | Qué es | Falta | Ruta | Reglas relacionadas |
+|---|---|---|---|---|
+| `SBX-SALY-HOME-EL-COMPANY-SELECTOR` | CONTEXT_SELECTOR Empresa | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role` | — |
+| `SBX-SALY-HOME-EL-CORPORATION-SELECTOR` | CONTEXT_SELECTOR Corporación | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-CORPORATION-SELECTOR/role` | — |
+| `SBX-SALY-HOME-EL-LAYOUT` | APP_SHELL | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-LAYOUT/role` | — |
+| `SBX-SALY-HOME-EL-NAV-ADVANCES` | NAV_ITEM Gestión de adelantos | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-ADVANCES/role` | — |
+| `SBX-SALY-HOME-EL-NAV-APPROVALS` | NAV_ITEM Autorizaciones | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-APPROVALS/role` | — |
+| `SBX-SALY-HOME-EL-NAV-HOME` | NAV_ITEM Inicio | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-HOME/role` | — |
+| `SBX-SALY-HOME-EL-NAV-PAYMENTS` | NAV_ITEM Pagos y conciliación | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-PAYMENTS/role` | — |
+| `SBX-SALY-HOME-EL-NAV-PEOPLE` | NAV_ITEM Colaboradores | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-PEOPLE/role` | — |
+| `SBX-SALY-HOME-EL-NAV-REPORTS` | NAV_ITEM Reportes | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-REPORTS/role` | — |
+| `SBX-SALY-HOME-EL-PROFILE-DIALOG` | PROFILE_DIALOG Mi perfil | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role` | — |
+| `SBX-SALY-HOME-EL-RECENT-TABLE` | DATA_TABLE Operaciones recientes | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role` | — |
+| `SBX-SALY-HOME-EL-SIDEBAR` | NAV_CONTAINER ESPACIO DE TRABAJO | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role` | — |
+| `SBX-SALY-HOME-EL-THEME-SELECTOR` | THEME_SELECTOR Tema visual | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role` | — |
+
+## `analysis/fixtures/sbx_saly_login` (SBX-SALY-LOGIN)
+
+| Elemento | Qué es | Falta | Ruta | Reglas relacionadas |
+|---|---|---|---|---|
+| `SBX-SALY-LOGIN-EL-THEME-SELECTOR` | THEME_SELECTOR Apariencia | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-LOGIN-EL-THEME-SELECTOR/role` | — |

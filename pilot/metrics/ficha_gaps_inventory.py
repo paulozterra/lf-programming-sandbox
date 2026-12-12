@@ -36,6 +36,7 @@ WHAT = {   # owner-facing wording of each missing word of the vocabulary
     "persistencia": "cuánto dura el bloque de error",
     "posicion": "dónde va el bloque de error",
     "inventario_elementos": "la lista de elementos que el usuario ve o toca",
+    "rol_no_clasificado": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
 }
 
 

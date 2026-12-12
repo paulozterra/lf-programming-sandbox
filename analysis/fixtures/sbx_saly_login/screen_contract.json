@@ -1,0 +1,1218 @@
+{
+  "imitates": "lf_ops.fn_screen_contract_v1",
+  "schema_version": "SBX_SCREEN_CONTRACT_FIXTURE_V1",
+  "target_ref": "SBX-SALY-LOGIN",
+  "screen_status": "VIGENTE",
+  "contract_version": "SBX-v1",
+  "contract": {
+    "fields": [
+      {
+        "field_code": "SBX-SALY-LOGIN-F-EMAIL",
+        "status": "VIGENTE",
+        "required": true,
+        "nombre": "email",
+        "tipo_dato": "email",
+        "sensitive": true,
+        "label": "Correo electrónico",
+        "placeholder": "usuario@empresa.com",
+        "order": 1,
+        "component_token": "saly_input_default",
+        "logs_allowed": false,
+        "analytics_allowed": false,
+        "masking_rule": "MASK_EMAIL",
+        "autocomplete": "username",
+        "validations": [
+          {
+            "code": "SBX-SALY-LOGIN-V-EMAIL-REQUIRED",
+            "type": "REQUIRED",
+            "blocking": true,
+            "message": "Ingresa tu correo electrónico."
+          },
+          {
+            "code": "SBX-SALY-LOGIN-V-EMAIL-FORMAT",
+            "type": "EMAIL",
+            "blocking": true,
+            "message": "Ingresa un correo electrónico válido."
+          }
+        ],
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9409",
+          "supabase://lf_ops.reglas/9411"
+        ]
+      },
+      {
+        "field_code": "SBX-SALY-LOGIN-F-PASSWORD",
+        "status": "VIGENTE",
+        "required": true,
+        "nombre": "password",
+        "tipo_dato": "password",
+        "sensitive": true,
+        "label": "Contraseña",
+        "placeholder": "Ingresa tu contraseña",
+        "order": 2,
+        "component_token": "saly_input_default",
+        "logs_allowed": false,
+        "analytics_allowed": false,
+        "masking_rule": "MASK_FULL",
+        "autocomplete": "current-password",
+        "validations": [
+          {
+            "code": "SBX-SALY-LOGIN-V-PASSWORD-REQUIRED",
+            "type": "REQUIRED",
+            "blocking": true,
+            "message": "Ingresa tu contraseña.",
+            "config": {
+              "trim": false
+            }
+          }
+        ],
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9409",
+          "supabase://lf_ops.reglas/9405",
+          "supabase://lf_ops.reglas/9412"
+        ]
+      }
+    ],
+    "errors": [
+      {
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 401,
+        "retryable": true,
+        "severity": "WARNING",
+        "title": "¿Problemas para ingresar?",
+        "message": "No pudimos validar tus datos. Revísalos e inténtalo otra vez.",
+        "suggested_action": "Si olvidaste tu contraseña, usa la opción de recuperación.",
+        "action_label": "Entendido",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "target": null,
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ]
+        },
+        "secondary_action": {
+          "label": "¿Olvidaste tu contraseña?",
+          "kind": "LINK",
+          "behavior": "NAVIGATE",
+          "target": "/saly-recuperar",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-RECOVERY-ENTRY"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9404"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-LOGIN-E-LOCKED",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 429,
+        "retryable": false,
+        "severity": "SECURITY",
+        "title": "Acceso limitado por un momento",
+        "message": "Por seguridad, vuelve a intentarlo más tarde.",
+        "suggested_action": null,
+        "action_label": "Entendido",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "target": null,
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9417"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-LOGIN-E-NETWORK",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 503,
+        "retryable": true,
+        "severity": "NETWORK",
+        "title": "Sin conexión",
+        "message": "Revisa tu conexión e inténtalo de nuevo.",
+        "suggested_action": null,
+        "action_label": "Entendido",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "target": null,
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9407"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 500,
+        "retryable": true,
+        "severity": "ERROR",
+        "title": "No pudimos completar la operación",
+        "message": "Inténtalo de nuevo o comunícate con soporte.",
+        "suggested_action": null,
+        "action_label": "Entendido",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "target": null,
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9406"
+        ]
+      }
+    ],
+    "visual": {
+      "design_system": {
+        "code": "SBX_SALY_DS_V1",
+        "name": "Sistema de diseño del sandbox (valores de Saly v0.11, candidatos)"
+      },
+      "colors": [
+        {
+          "token": "saly_page",
+          "hex": "#FFFFFF",
+          "role": "Fondo de página"
+        },
+        {
+          "token": "saly_canvas",
+          "hex": "#F5F7F7",
+          "role": "Lienzo y superficies sutiles"
+        },
+        {
+          "token": "saly_ink",
+          "hex": "#081631",
+          "role": "Texto principal"
+        },
+        {
+          "token": "saly_muted",
+          "hex": "#5C6577",
+          "role": "Texto secundario"
+        },
+        {
+          "token": "saly_border",
+          "hex": "#E4E8E8",
+          "role": "Bordes"
+        },
+        {
+          "token": "saly_cta",
+          "hex": "#008200",
+          "role": "Botón principal, enlaces y foco"
+        },
+        {
+          "token": "saly_cta_text",
+          "hex": "#FFFFFF",
+          "role": "Texto sobre botón principal"
+        },
+        {
+          "token": "saly_mint",
+          "hex": "#EAF9EE",
+          "role": "Panel de marca"
+        },
+        {
+          "token": "saly_error",
+          "hex": "#991B1B",
+          "role": "Texto de error"
+        },
+        {
+          "token": "saly_error_bg",
+          "hex": "#FEE2E2",
+          "role": "Fondo de error"
+        },
+        {
+          "token": "saly_warning",
+          "hex": "#92400E",
+          "role": "Texto de advertencia"
+        },
+        {
+          "token": "saly_warning_bg",
+          "hex": "#FEF3C7",
+          "role": "Fondo de advertencia"
+        },
+        {
+          "token": "saly_success_bg",
+          "hex": "#DCFCE7",
+          "role": "Fondo de confirmación"
+        },
+        {
+          "token": "saly_brand_navy",
+          "hex": "#090E3A",
+          "role": "Marca oscura"
+        }
+      ],
+      "colors_dark": [
+        {
+          "token": "saly_page",
+          "hex": "#111B2B"
+        },
+        {
+          "token": "saly_ink",
+          "hex": "#F1F5F9"
+        },
+        {
+          "token": "saly_muted",
+          "hex": "#BAC7D8"
+        },
+        {
+          "token": "saly_field",
+          "hex": "#1B293D"
+        },
+        {
+          "token": "saly_border",
+          "hex": "#77869A"
+        },
+        {
+          "token": "saly_link",
+          "hex": "#71E5A0"
+        },
+        {
+          "token": "saly_canvas",
+          "hex": "#1D2B3E"
+        },
+        {
+          "token": "saly_error",
+          "hex": "#FFB4B4"
+        },
+        {
+          "token": "saly_error_bg",
+          "hex": "#46252D"
+        },
+        {
+          "token": "saly_warning",
+          "hex": "#FFD08A"
+        },
+        {
+          "token": "saly_warning_bg",
+          "hex": "#42321F"
+        },
+        {
+          "token": "saly_success_bg",
+          "hex": "#183B30"
+        }
+      ],
+      "typography": [
+        {
+          "token": "type_family",
+          "family": "Inter",
+          "weight": null,
+          "size_px": null,
+          "line_height_px": null
+        },
+        {
+          "token": "type_caption",
+          "family": "Inter",
+          "weight": 400,
+          "size_px": 12,
+          "line_height_px": 16
+        },
+        {
+          "token": "type_secondary",
+          "family": "Inter",
+          "weight": 400,
+          "size_px": 14,
+          "line_height_px": 20
+        },
+        {
+          "token": "type_body",
+          "family": "Inter",
+          "weight": 400,
+          "size_px": 16,
+          "line_height_px": 24
+        },
+        {
+          "token": "type_card",
+          "family": "Inter",
+          "weight": 700,
+          "size_px": 20,
+          "line_height_px": 28
+        },
+        {
+          "token": "type_heading",
+          "family": "Inter",
+          "weight": 700,
+          "size_px": 22,
+          "line_height_px": 30
+        },
+        {
+          "token": "type_label",
+          "family": "Inter",
+          "weight": 600,
+          "size_px": 14,
+          "line_height_px": 20
+        }
+      ],
+      "spacing_and_radius": [
+        {
+          "token": "space_4",
+          "px": 4
+        },
+        {
+          "token": "space_8",
+          "px": 8
+        },
+        {
+          "token": "space_12",
+          "px": 12
+        },
+        {
+          "token": "space_16",
+          "px": 16
+        },
+        {
+          "token": "space_24",
+          "px": 24
+        },
+        {
+          "token": "space_32",
+          "px": 32
+        },
+        {
+          "token": "radius_8",
+          "px": 8
+        },
+        {
+          "token": "radius_12",
+          "px": 12
+        },
+        {
+          "token": "control_size_min",
+          "px": 44
+        }
+      ],
+      "components": [
+        {
+          "token": "saly_input_default",
+          "bindings": {
+            "text": "saly_ink",
+            "border": "saly_border",
+            "radius": "radius_12",
+            "background": "saly_page"
+          }
+        },
+        {
+          "token": "saly_cta_primary",
+          "bindings": {
+            "text": "saly_cta_text",
+            "background": "saly_cta",
+            "radius": "radius_12",
+            "min_height": "control_size_min"
+          }
+        },
+        {
+          "token": "saly_card",
+          "bindings": {
+            "background": "saly_page",
+            "border": "saly_border",
+            "radius": "radius_12"
+          }
+        }
+      ],
+      "decisions": [
+        {
+          "code": "SBX-SALY-LOGIN-VD-SPLIT",
+          "title": "Panel de marca y formulario",
+          "detail": "En escritorio y tableta, panel de marca a la izquierda y formulario a la derecha; en móvil solo el formulario con la marca arriba."
+        },
+        {
+          "code": "SBX-SALY-LOGIN-VD-DIALOG-ERRORS",
+          "title": "Errores generales en diálogo",
+          "detail": "Los errores del servidor se muestran en un diálogo modal; los de campo, bajo cada campo."
+        }
+      ],
+      "variants": [
+        {
+          "code": "SBX-SALY-LOGIN-V-DESKTOP",
+          "status": "VIGENTE",
+          "viewport": "viewport_desktop",
+          "theme": "SBX_SALY_THEME_SYSTEM",
+          "layout": "sbx_saly_auth_layout",
+          "supports_touch": false,
+          "density": "COMFORTABLE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9431",
+            "supabase://lf_ops.reglas/9430",
+            "supabase://lf_ops.reglas/9432",
+            "supabase://lf_ops.reglas/9428"
+          ]
+        },
+        {
+          "code": "SBX-SALY-LOGIN-V-TABLET",
+          "status": "VIGENTE",
+          "viewport": "viewport_tablet",
+          "theme": "SBX_SALY_THEME_SYSTEM",
+          "layout": "sbx_saly_auth_layout",
+          "supports_touch": true,
+          "density": "COMFORTABLE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9431",
+            "supabase://lf_ops.reglas/9430",
+            "supabase://lf_ops.reglas/9432",
+            "supabase://lf_ops.reglas/9428"
+          ]
+        },
+        {
+          "code": "SBX-SALY-LOGIN-V-MOBILE",
+          "status": "VIGENTE",
+          "viewport": "viewport_mobile",
+          "theme": "SBX_SALY_THEME_SYSTEM",
+          "layout": "sbx_saly_auth_layout",
+          "supports_touch": true,
+          "density": "COMFORTABLE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9431",
+            "supabase://lf_ops.reglas/9430",
+            "supabase://lf_ops.reglas/9432",
+            "supabase://lf_ops.reglas/9428"
+          ]
+        }
+      ],
+      "composition": {
+        "layout": "sbx_saly_auth_layout",
+        "measures": "TOKENS_ONLY",
+        "regions": [
+          {
+            "region": "BRAND_PANEL",
+            "placement": {
+              "viewport_desktop": "LEFT_COLUMN",
+              "viewport_tablet": "LEFT_COLUMN",
+              "viewport_mobile": "HIDDEN"
+            },
+            "elements": [
+              "SBX-SALY-LOGIN-EL-LOGO",
+              "SBX-SALY-LOGIN-EL-HEADER-CONTEXT",
+              "SBX-SALY-LOGIN-EL-BRAND-COPY"
+            ],
+            "background": "saly_mint"
+          },
+          {
+            "region": "MOBILE_BRAND",
+            "placement": {
+              "viewport_desktop": "HIDDEN",
+              "viewport_tablet": "HIDDEN",
+              "viewport_mobile": "TOP"
+            },
+            "elements": [
+              "SBX-SALY-LOGIN-EL-LOGO",
+              "SBX-SALY-LOGIN-EL-HEADER-CONTEXT"
+            ]
+          },
+          {
+            "region": "MAIN",
+            "placement": {
+              "viewport_desktop": "RIGHT_COLUMN",
+              "viewport_tablet": "RIGHT_COLUMN",
+              "viewport_mobile": "STACK"
+            },
+            "gap": "space_24",
+            "elements": [
+              {
+                "code": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
+                "order": 1,
+                "align": "END"
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-HEADING",
+                "order": 2
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-SUBTITLE",
+                "order": 3
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-EMAIL",
+                "order": 4,
+                "align": "STRETCH"
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-PASSWORD",
+                "order": 5,
+                "align": "STRETCH"
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-CAPS-NOTE",
+                "order": 6
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-RECOVERY-LINK",
+                "order": 7,
+                "align": "END"
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-SUBMIT",
+                "order": 8,
+                "align": "STRETCH"
+              },
+              {
+                "code": "SBX-SALY-LOGIN-EL-SUPPORT",
+                "order": 9
+              }
+            ]
+          },
+          {
+            "region": "FOOTER",
+            "placement": {
+              "viewport_desktop": "BOTTOM",
+              "viewport_tablet": "BOTTOM",
+              "viewport_mobile": "BOTTOM"
+            },
+            "elements": [
+              "SBX-SALY-LOGIN-EL-TERMS",
+              "SBX-SALY-LOGIN-EL-PRIVACY",
+              "SBX-SALY-LOGIN-EL-FOOTER-COPY"
+            ]
+          },
+          {
+            "region": "OVERLAY",
+            "placement": {
+              "viewport_desktop": "MODAL",
+              "viewport_tablet": "MODAL",
+              "viewport_mobile": "MODAL"
+            },
+            "elements": [
+              "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+            ]
+          }
+        ]
+      },
+      "brand_assets": [
+        {
+          "code": "SBX-SALY-ASSET-LOGO-LIGHT",
+          "path": "frontend/public/brand/saly/sbx-saly-logo-light.png",
+          "public_url": "/brand/saly/sbx-saly-logo-light.png",
+          "sha256": "c7bcdb325ccef9b2e03aed345cfa1a2e4aa232f08dfed1ed39ce79e8c51de9d2",
+          "size": [
+            686,
+            430
+          ],
+          "usage": "Logo para tema claro: texto azul marino sobre fondo transparente; proporción original",
+          "recreate": "DENY",
+          "alt": "Saly"
+        },
+        {
+          "code": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+          "path": "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
+          "public_url": "/brand/saly/sbx-saly-logo-navy-wide.png",
+          "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
+          "size": [
+            1600,
+            600
+          ],
+          "usage": "Logo horizontal blanco sobre fondo azul marino: tema oscuro y cabecera del menú expandido; proporción original",
+          "recreate": "DENY",
+          "alt": "Saly"
+        }
+      ]
+    },
+    "context": {
+      "module_code": "SBX-M-SALY-ACCESS",
+      "screen_name": "Iniciar sesión",
+      "description": "Acceso al portal Saly Empresas con correo y contraseña.",
+      "objective": "Autenticar al usuario de empresa y llevarlo a una ruta autorizada del portal.",
+      "route": "/saly-login",
+      "elements": [
+        {
+          "code": "SBX-SALY-LOGIN-EL-LOGO",
+          "status": "VIGENTE",
+          "role": "BRAND_LOGO",
+          "label_visible": null,
+          "component_token": null,
+          "asset": "SBX-SALY-ASSET-LOGO-LIGHT",
+          "asset_dark": "SBX-SALY-ASSET-LOGO-NAVY-WIDE"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-HEADER-CONTEXT",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "Empresas",
+          "component_token": null
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-BRAND-COPY",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "Beneficios financieros para tu equipo, en un solo lugar.",
+          "component_token": "type_heading"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
+          "status": "VIGENTE",
+          "role": "THEME_SELECTOR",
+          "label_visible": "Apariencia",
+          "component_token": "saly_input_default",
+          "options": [
+            "Automático",
+            "Claro",
+            "Oscuro"
+          ],
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9430"
+          ]
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-HEADING",
+          "status": "VIGENTE",
+          "role": "HEADING",
+          "label_visible": "Iniciar sesión",
+          "component_token": "type_heading"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-SUBTITLE",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "Accede al portal de Saly Empresas.",
+          "component_token": "type_body"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-EMAIL",
+          "status": "VIGENTE",
+          "role": "EMAIL_INPUT",
+          "label_visible": "Correo electrónico",
+          "component_token": "saly_input_default",
+          "field": "SBX-SALY-LOGIN-F-EMAIL"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-PASSWORD",
+          "status": "VIGENTE",
+          "role": "PASSWORD_INPUT",
+          "label_visible": "Contraseña",
+          "component_token": "saly_input_default",
+          "field": "SBX-SALY-LOGIN-F-PASSWORD"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-CREDENTIAL-ICONS",
+          "status": "VIGENTE",
+          "role": "INPUT_ICONS",
+          "label_visible": null,
+          "component_token": null
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-PASSWORD-VISIBILITY",
+          "status": "VIGENTE",
+          "role": "PASSWORD_VISIBILITY_ACTION",
+          "label_visible": null,
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "TOGGLE_PASSWORD_MASK",
+            "target": "SBX-SALY-LOGIN-F-PASSWORD",
+            "rule_refs": [
+              "SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-CAPS-NOTE",
+          "status": "VIGENTE",
+          "role": "FORM_ERROR",
+          "label_visible": "Tienes activado Bloq Mayús.",
+          "component_token": "type_caption",
+          "severity": "HINT"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-RECOVERY-LINK",
+          "status": "VIGENTE",
+          "role": "INLINE_LINK",
+          "label_visible": "¿Olvidaste tu contraseña?",
+          "component_token": "saly_link",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-recuperar",
+            "rule_refs": [
+              "SBX-SALY-LOGIN-R-RECOVERY-ENTRY"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-SUBMIT",
+          "status": "VIGENTE",
+          "role": "PRIMARY_CTA",
+          "label_visible": "Ingresar",
+          "component_token": "saly_cta_primary",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "SUBMIT_FORM",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+              "SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+          "status": "VIGENTE",
+          "role": "FORM_ERROR",
+          "label_visible": null,
+          "component_token": "saly_card"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-SUPPORT",
+          "status": "VIGENTE",
+          "role": "SUPPORT_LINK",
+          "label_visible": "Contactar a soporte",
+          "component_token": "saly_link",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-LOGIN-R-LINKS-PENDING"
+            ]
+          },
+          "info_dialog": {
+            "title": "¿Necesitas ayuda?",
+            "message": "El canal oficial de soporte se publicará pronto.",
+            "note": "No compartas códigos ni contraseñas."
+          }
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-TERMS",
+          "status": "VIGENTE",
+          "role": "LEGAL_LINK",
+          "label_visible": "Términos y condiciones",
+          "component_token": "saly_link",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-LOGIN-R-LINKS-PENDING"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-PRIVACY",
+          "status": "VIGENTE",
+          "role": "LEGAL_LINK",
+          "label_visible": "Política de privacidad",
+          "component_token": "saly_link",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-LOGIN-R-LINKS-PENDING"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-FOOTER-COPY",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "© 2026 Saly · Todos los derechos reservados",
+          "component_token": "type_caption"
+        },
+        {
+          "code": "SBX-SALY-LOGIN-EL-LAYOUT",
+          "status": "VIGENTE",
+          "role": "AUTH_LAYOUT",
+          "label_visible": null,
+          "component_token": "sbx_saly_auth_layout"
+        }
+      ],
+      "states": [
+        {
+          "code": "SBX-SALY-LOGIN-ST-UNAUTHENTICATED",
+          "status": "VIGENTE",
+          "order": 1
+        },
+        {
+          "code": "SBX-SALY-LOGIN-ST-MFA-REQUIRED",
+          "status": "VIGENTE",
+          "order": 2,
+          "in_scope": false
+        },
+        {
+          "code": "SBX-SALY-LOGIN-ST-AUTHENTICATED",
+          "status": "VIGENTE",
+          "order": 3
+        }
+      ],
+      "messages": [],
+      "visible_states": [
+        {
+          "kind": "EMPTY",
+          "applies": true,
+          "label": "Formulario vacío con el botón Ingresar habilitado",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION"
+          ]
+        },
+        {
+          "kind": "FIELD_ERROR",
+          "applies": true,
+          "label": "Mensaje bajo el campo con error, marcado como inválido",
+          "elements": [
+            "SBX-SALY-LOGIN-EL-EMAIL",
+            "SBX-SALY-LOGIN-EL-PASSWORD"
+          ],
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION"
+          ]
+        },
+        {
+          "kind": "GENERAL_ERROR",
+          "applies": true,
+          "label": "Diálogo con icono, título, mensaje y botón Entendido",
+          "elements": [
+            "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+          ],
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ]
+        },
+        {
+          "kind": "LOCKED",
+          "applies": true,
+          "label": "Diálogo de acceso limitado",
+          "elements": [
+            "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+          ],
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+          ]
+        },
+        {
+          "kind": "PROCESSING",
+          "applies": true,
+          "label": "Ingresando…",
+          "elements": [
+            "SBX-SALY-LOGIN-EL-SUBMIT"
+          ],
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT"
+          ]
+        },
+        {
+          "kind": "SUCCESS",
+          "applies": true,
+          "label": "Se navega al destino autorizado (Inicio por defecto)",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE"
+          ]
+        }
+      ],
+      "error_presentation": {
+        "reference_source": "TRACE_CODE",
+        "unknown_code_error": "SBX-SALY-LOGIN-E-UNEXPECTED",
+        "grouping": "SINGLE_BLOCK",
+        "announce": "ALERT_ONCE",
+        "focus": "MOVE_TO_BLOCK",
+        "persistence": "UNTIL_USER_ACTION",
+        "position": "MODAL_DIALOG",
+        "on_close_focus": "SBX-SALY-LOGIN-F-PASSWORD",
+        "rule_refs": [
+          "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+          "SBX-SALY-LOGIN-R-ERROR-TRACE"
+        ]
+      },
+      "session_parameters": {
+        "idle_timeout_seconds": 900,
+        "warning_before_timeout_seconds": 120,
+        "absolute_timeout_seconds": 28800,
+        "access_token_ttl_seconds": 900,
+        "max_sessions_per_portal": 1
+      }
+    },
+    "metadata": {
+      "screen_code": "SBX-SALY-LOGIN",
+      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login"
+    },
+    "profiles": [],
+    "analytics": [],
+    "evidence": [],
+    "policies": [
+      {
+        "code": "SBX-SALY-LOGIN-P-TIMEOUT"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-P-LOCKOUT"
+      }
+    ],
+    "rules": [
+      {
+        "code": "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "title": "Servicio de inicio de sesión del sandbox",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9401",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9901"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "title": "Sesión emitida para todo el portal y cómo viaja",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9402",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9902"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+        "title": "Destino después del login",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9403",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9903"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "title": "Fallo genérico sin revelar la cuenta",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9404",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9904"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "title": "Contraseña solo durante el intento",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9405",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9905"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "title": "Autenticación en el servidor, cerrada ante fallos",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9406",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9906"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "title": "Tiempo máximo del intento",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9407",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9907"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+        "title": "Un solo intento a la vez",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9408",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9908"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "title": "Validación de campos",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9409",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9909"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+        "title": "Mostrar u ocultar contraseña",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9410",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9910"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "title": "Compatible con gestores de contraseñas",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9411",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9911"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "title": "Aviso de mayúsculas activadas",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9412",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9912"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION",
+        "title": "Segundo factor antes de la sesión",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9413",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9913"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+        "title": "Una identidad, sesiones por portal",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9414",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9914"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+        "title": "Una sesión activa por usuario y portal",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9415",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9915"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+        "title": "Protección anti-bot",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9416",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9916"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+        "title": "Bloqueo temporal escalonado",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9417",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9917"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "title": "Ningún tiempo fijo en el código",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9418",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9918"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "title": "Mensaje de error seguro",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9419",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9919"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "title": "Trazabilidad del error",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9420",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9920"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+        "title": "Sin datos personales en telemetría",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9421",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9921"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+        "title": "Auditoría del acceso",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9422",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9922"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-LINKS-PENDING",
+        "title": "Enlaces legales y soporte sin destino",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9423",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9923"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+        "title": "Entrada a la recuperación",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9424",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9924"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "title": "Cuentas de Saly Empresas",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9425",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9925"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "title": "Registro de intentos fallidos",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9426",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9926"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+        "title": "Sesiones por portal",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9427",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9927"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+        "title": "Interacción accesible",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9428",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9928"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+        "title": "Estados no solo por color",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9429",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9929"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-THEME-RESOLUTION",
+        "title": "Tema claro, oscuro o automático",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9430",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9930"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+        "title": "Tres tamaños de pantalla",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9431",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9931"
+      },
+      {
+        "code": "SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+        "title": "Solo tokens del sistema de diseño",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9432",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9932"
+      }
+    ]
+  }
+}

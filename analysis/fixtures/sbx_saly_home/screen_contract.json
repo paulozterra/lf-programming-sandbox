@@ -1,0 +1,1540 @@
+{
+  "imitates": "lf_ops.fn_screen_contract_v1",
+  "schema_version": "SBX_SCREEN_CONTRACT_FIXTURE_V1",
+  "target_ref": "SBX-SALY-HOME",
+  "screen_status": "VIGENTE",
+  "contract_version": "SBX-v1",
+  "contract": {
+    "fields": [
+      {
+        "field_code": "SBX-SALY-HOME-F-CORPORATION",
+        "status": "VIGENTE",
+        "required": true,
+        "nombre": "corporation",
+        "tipo_dato": "select",
+        "sensitive": false,
+        "label": "Corporación",
+        "placeholder": null,
+        "order": 1,
+        "component_token": "saly_input_default",
+        "logs_allowed": true,
+        "analytics_allowed": false,
+        "masking_rule": null,
+        "validations": [],
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9454"
+        ]
+      },
+      {
+        "field_code": "SBX-SALY-HOME-F-COMPANY",
+        "status": "VIGENTE",
+        "required": true,
+        "nombre": "company",
+        "tipo_dato": "select",
+        "sensitive": false,
+        "label": "Empresa",
+        "placeholder": null,
+        "order": 2,
+        "component_token": "saly_input_default",
+        "logs_allowed": true,
+        "analytics_allowed": false,
+        "masking_rule": null,
+        "validations": [],
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9454"
+        ]
+      }
+    ],
+    "errors": [
+      {
+        "error_code": "SBX-SALY-HOME-E-LOAD",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 503,
+        "retryable": true,
+        "severity": "ERROR",
+        "title": "No pudimos consultar la información",
+        "message": "No es posible confirmar los datos de esta sección.",
+        "suggested_action": null,
+        "action_label": "Reintentar",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RESUBMIT_ONCE",
+          "target": null,
+          "rule_refs": [
+            "SBX-SALY-HOME-R-SECTION-STATES"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9461"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 401,
+        "retryable": false,
+        "severity": "SECURITY",
+        "title": "Tu sesión terminó",
+        "message": "Por seguridad, vuelve a iniciar sesión.",
+        "suggested_action": null,
+        "action_label": "Iniciar sesión",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "NAVIGATE",
+          "target": "/saly-login",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+            "SBX-SALY-HOME-R-SESSION-IDLE"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9451"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-HOME-E-SESSION-REPLACED",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 401,
+        "retryable": false,
+        "severity": "SECURITY",
+        "title": "Sesión cerrada",
+        "message": "Tu sesión se cerró porque iniciaste sesión desde otro dispositivo.",
+        "suggested_action": null,
+        "action_label": "Iniciar sesión",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "NAVIGATE",
+          "target": "/saly-login",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-SESSION-REPLACED"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9465"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 403,
+        "retryable": false,
+        "severity": "WARNING",
+        "title": "Acceso no disponible",
+        "message": "Tu permiso no habilita este recurso.",
+        "suggested_action": null,
+        "action_label": "Volver a Inicio",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "NAVIGATE",
+          "target": "/saly-inicio",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9455"
+        ]
+      },
+      {
+        "error_code": "SBX-SALY-HOME-E-UNEXPECTED",
+        "status": "VIGENTE",
+        "generic": true,
+        "http_status": 500,
+        "retryable": true,
+        "severity": "ERROR",
+        "title": "No pudimos completar la operación",
+        "message": "Inténtalo de nuevo o comunícate con soporte.",
+        "suggested_action": null,
+        "action_label": "Reintentar",
+        "action": {
+          "kind": "BUTTON",
+          "behavior": "RESUBMIT_ONCE",
+          "target": null,
+          "rule_refs": [
+            "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE"
+          ]
+        },
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468"
+        ]
+      }
+    ],
+    "visual": {
+      "design_system": {
+        "code": "SBX_SALY_DS_V1",
+        "name": "Sistema de diseño del sandbox (valores de Saly v0.11, candidatos)"
+      },
+      "colors": [
+        {
+          "token": "saly_page",
+          "hex": "#FFFFFF",
+          "role": "Fondo de página"
+        },
+        {
+          "token": "saly_canvas",
+          "hex": "#F5F7F7",
+          "role": "Lienzo y superficies sutiles"
+        },
+        {
+          "token": "saly_ink",
+          "hex": "#081631",
+          "role": "Texto principal"
+        },
+        {
+          "token": "saly_muted",
+          "hex": "#5C6577",
+          "role": "Texto secundario"
+        },
+        {
+          "token": "saly_border",
+          "hex": "#E4E8E8",
+          "role": "Bordes"
+        },
+        {
+          "token": "saly_cta",
+          "hex": "#008200",
+          "role": "Botón principal, enlaces y foco"
+        },
+        {
+          "token": "saly_cta_text",
+          "hex": "#FFFFFF",
+          "role": "Texto sobre botón principal"
+        },
+        {
+          "token": "saly_mint",
+          "hex": "#EAF9EE",
+          "role": "Panel de marca"
+        },
+        {
+          "token": "saly_error",
+          "hex": "#991B1B",
+          "role": "Texto de error"
+        },
+        {
+          "token": "saly_error_bg",
+          "hex": "#FEE2E2",
+          "role": "Fondo de error"
+        },
+        {
+          "token": "saly_warning",
+          "hex": "#92400E",
+          "role": "Texto de advertencia"
+        },
+        {
+          "token": "saly_warning_bg",
+          "hex": "#FEF3C7",
+          "role": "Fondo de advertencia"
+        },
+        {
+          "token": "saly_success_bg",
+          "hex": "#DCFCE7",
+          "role": "Fondo de confirmación"
+        },
+        {
+          "token": "saly_brand_navy",
+          "hex": "#090E3A",
+          "role": "Marca oscura"
+        }
+      ],
+      "colors_dark": [
+        {
+          "token": "saly_page",
+          "hex": "#111B2B"
+        },
+        {
+          "token": "saly_ink",
+          "hex": "#F1F5F9"
+        },
+        {
+          "token": "saly_muted",
+          "hex": "#BAC7D8"
+        },
+        {
+          "token": "saly_field",
+          "hex": "#1B293D"
+        },
+        {
+          "token": "saly_border",
+          "hex": "#77869A"
+        },
+        {
+          "token": "saly_link",
+          "hex": "#71E5A0"
+        },
+        {
+          "token": "saly_canvas",
+          "hex": "#1D2B3E"
+        },
+        {
+          "token": "saly_error",
+          "hex": "#FFB4B4"
+        },
+        {
+          "token": "saly_error_bg",
+          "hex": "#46252D"
+        },
+        {
+          "token": "saly_warning",
+          "hex": "#FFD08A"
+        },
+        {
+          "token": "saly_warning_bg",
+          "hex": "#42321F"
+        },
+        {
+          "token": "saly_success_bg",
+          "hex": "#183B30"
+        }
+      ],
+      "typography": [
+        {
+          "token": "type_family",
+          "family": "Inter",
+          "weight": null,
+          "size_px": null,
+          "line_height_px": null
+        },
+        {
+          "token": "type_caption",
+          "family": "Inter",
+          "weight": 400,
+          "size_px": 12,
+          "line_height_px": 16
+        },
+        {
+          "token": "type_secondary",
+          "family": "Inter",
+          "weight": 400,
+          "size_px": 14,
+          "line_height_px": 20
+        },
+        {
+          "token": "type_body",
+          "family": "Inter",
+          "weight": 400,
+          "size_px": 16,
+          "line_height_px": 24
+        },
+        {
+          "token": "type_card",
+          "family": "Inter",
+          "weight": 700,
+          "size_px": 20,
+          "line_height_px": 28
+        },
+        {
+          "token": "type_heading",
+          "family": "Inter",
+          "weight": 700,
+          "size_px": 22,
+          "line_height_px": 30
+        },
+        {
+          "token": "type_label",
+          "family": "Inter",
+          "weight": 600,
+          "size_px": 14,
+          "line_height_px": 20
+        }
+      ],
+      "spacing_and_radius": [
+        {
+          "token": "space_4",
+          "px": 4
+        },
+        {
+          "token": "space_8",
+          "px": 8
+        },
+        {
+          "token": "space_12",
+          "px": 12
+        },
+        {
+          "token": "space_16",
+          "px": 16
+        },
+        {
+          "token": "space_24",
+          "px": 24
+        },
+        {
+          "token": "space_32",
+          "px": 32
+        },
+        {
+          "token": "radius_8",
+          "px": 8
+        },
+        {
+          "token": "radius_12",
+          "px": 12
+        },
+        {
+          "token": "control_size_min",
+          "px": 44
+        }
+      ],
+      "components": [
+        {
+          "token": "saly_input_default",
+          "bindings": {
+            "text": "saly_ink",
+            "border": "saly_border",
+            "radius": "radius_12",
+            "background": "saly_page"
+          }
+        },
+        {
+          "token": "saly_cta_primary",
+          "bindings": {
+            "text": "saly_cta_text",
+            "background": "saly_cta",
+            "radius": "radius_12",
+            "min_height": "control_size_min"
+          }
+        },
+        {
+          "token": "saly_card",
+          "bindings": {
+            "background": "saly_page",
+            "border": "saly_border",
+            "radius": "radius_12"
+          }
+        }
+      ],
+      "decisions": [
+        {
+          "code": "SBX-SALY-HOME-VD-SHELL",
+          "title": "Estructura de portal",
+          "detail": "Menú lateral, barra superior con contexto y área de trabajo; sin indicadores gerenciales."
+        }
+      ],
+      "variants": [
+        {
+          "code": "SBX-SALY-HOME-V-DESKTOP",
+          "status": "VIGENTE",
+          "viewport": "viewport_desktop",
+          "theme": "SBX_SALY_THEME_SYSTEM",
+          "layout": "sbx_saly_app_shell",
+          "supports_touch": false,
+          "density": "COMFORTABLE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9470",
+            "supabase://lf_ops.reglas/9469",
+            "supabase://lf_ops.reglas/9473",
+            "supabase://lf_ops.reglas/9472"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-V-TABLET",
+          "status": "VIGENTE",
+          "viewport": "viewport_tablet",
+          "theme": "SBX_SALY_THEME_SYSTEM",
+          "layout": "sbx_saly_app_shell",
+          "supports_touch": true,
+          "density": "COMFORTABLE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9470",
+            "supabase://lf_ops.reglas/9469",
+            "supabase://lf_ops.reglas/9473",
+            "supabase://lf_ops.reglas/9472"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-V-MOBILE",
+          "status": "VIGENTE",
+          "viewport": "viewport_mobile",
+          "theme": "SBX_SALY_THEME_SYSTEM",
+          "layout": "sbx_saly_app_shell",
+          "supports_touch": true,
+          "density": "COMFORTABLE",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9470",
+            "supabase://lf_ops.reglas/9469",
+            "supabase://lf_ops.reglas/9473",
+            "supabase://lf_ops.reglas/9472"
+          ]
+        }
+      ],
+      "composition": {
+        "layout": "sbx_saly_app_shell",
+        "measures": "TOKENS_ONLY",
+        "regions": [
+          {
+            "region": "TOPBAR",
+            "placement": {
+              "viewport_desktop": "TOP",
+              "viewport_tablet": "TOP",
+              "viewport_mobile": "TOP"
+            },
+            "elements": [
+              "SBX-SALY-HOME-EL-MOBILE-MENU",
+              "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
+              "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
+              "SBX-SALY-HOME-EL-THEME-SELECTOR",
+              "SBX-SALY-HOME-EL-PROFILE"
+            ]
+          },
+          {
+            "region": "SIDEBAR",
+            "placement": {
+              "viewport_desktop": "LEFT_COLUMN",
+              "viewport_tablet": "DRAWER",
+              "viewport_mobile": "DRAWER"
+            },
+            "elements": [
+              "SBX-SALY-HOME-EL-LOGO",
+              "SBX-SALY-HOME-EL-HEADER-CONTEXT",
+              "SBX-SALY-HOME-EL-SIDEBAR",
+              "SBX-SALY-HOME-EL-NAV-HOME",
+              "SBX-SALY-HOME-EL-NAV-PEOPLE",
+              "SBX-SALY-HOME-EL-NAV-ADVANCES",
+              "SBX-SALY-HOME-EL-NAV-APPROVALS",
+              "SBX-SALY-HOME-EL-NAV-PAYMENTS",
+              "SBX-SALY-HOME-EL-NAV-REPORTS",
+              "SBX-SALY-HOME-EL-SUPPORT",
+              "SBX-SALY-HOME-EL-SIDEBAR-COLLAPSE"
+            ]
+          },
+          {
+            "region": "CONTENT",
+            "placement": {
+              "viewport_desktop": "MAIN",
+              "viewport_tablet": "MAIN",
+              "viewport_mobile": "STACK"
+            },
+            "gap": "space_24",
+            "elements": [
+              {
+                "code": "SBX-SALY-HOME-EL-HEADING",
+                "order": 1
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-SCOPE-LABEL",
+                "order": 2
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-ATTENTION-HEADING",
+                "order": 3
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-ATTENTION-CARD",
+                "order": 4
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-ATTENTION-LINK",
+                "order": 5
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-HEADING",
+                "order": 6
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-PEOPLE",
+                "order": 7
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-UPLOAD",
+                "order": 7
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-OFFBOARD",
+                "order": 7
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-APPROVALS",
+                "order": 7
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-PAYMENTS",
+                "order": 7
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-QUICK-REPORTS",
+                "order": 7
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-RECENT-HEADING",
+                "order": 8
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-RECENT-TABLE",
+                "order": 9
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-RECENT-LINK",
+                "order": 10
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-SECTION-ERROR",
+                "order": 11
+              }
+            ]
+          },
+          {
+            "region": "OVERLAY",
+            "placement": {
+              "viewport_desktop": "MODAL",
+              "viewport_tablet": "MODAL",
+              "viewport_mobile": "MODAL"
+            },
+            "elements": [
+              "SBX-SALY-HOME-EL-PROFILE-DIALOG"
+            ]
+          }
+        ]
+      },
+      "brand_assets": [
+        {
+          "code": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+          "path": "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
+          "public_url": "/brand/saly/sbx-saly-logo-navy-wide.png",
+          "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
+          "size": [
+            1600,
+            600
+          ],
+          "usage": "Logo horizontal blanco sobre fondo azul marino: tema oscuro y cabecera del menú expandido; proporción original",
+          "recreate": "DENY",
+          "alt": "Saly"
+        },
+        {
+          "code": "SBX-SALY-ASSET-LOGO-NAVY-SQUARE",
+          "path": "frontend/public/brand/saly/sbx-saly-logo-navy-square.png",
+          "public_url": "/brand/saly/sbx-saly-logo-navy-square.png",
+          "sha256": "2a30146443d4fbcb9ad84a69f77731fb21cfe012c5f05a8046cef8464d9c608e",
+          "size": [
+            1024,
+            1024
+          ],
+          "usage": "Logo cuadrado blanco sobre azul marino: menú contraído y móvil; proporción original",
+          "recreate": "DENY",
+          "alt": "Saly"
+        }
+      ]
+    },
+    "context": {
+      "module_code": "SBX-M-SALY-PORTAL",
+      "screen_name": "Inicio",
+      "description": "Página de inicio del portal Saly Empresas después del login.",
+      "objective": "Mostrar lo que requiere atención y dar acceso a las operaciones habilitadas en el alcance elegido.",
+      "route": "/saly-inicio",
+      "elements": [
+        {
+          "code": "SBX-SALY-HOME-EL-LOGO",
+          "status": "VIGENTE",
+          "role": "BRAND_LOGO",
+          "label_visible": null,
+          "component_token": null,
+          "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+          "asset_compact": "SBX-SALY-ASSET-LOGO-NAVY-SQUARE"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-HEADER-CONTEXT",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "EMPRESAS",
+          "component_token": "type_caption"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
+          "status": "VIGENTE",
+          "role": "CONTEXT_SELECTOR",
+          "label_visible": "Corporación",
+          "component_token": "saly_input_default",
+          "field": "SBX-SALY-HOME-F-CORPORATION",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9454"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
+          "status": "VIGENTE",
+          "role": "CONTEXT_SELECTOR",
+          "label_visible": "Empresa",
+          "component_token": "saly_input_default",
+          "field": "SBX-SALY-HOME-F-COMPANY",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9454"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-THEME-SELECTOR",
+          "status": "VIGENTE",
+          "role": "THEME_SELECTOR",
+          "label_visible": "Tema visual",
+          "component_token": "saly_input_default",
+          "options": [
+            "Automático",
+            "Claro",
+            "Oscuro"
+          ],
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9469"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-PROFILE",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Perfil y ajustes",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-LOGOUT"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+          "status": "VIGENTE",
+          "role": "PROFILE_DIALOG",
+          "label_visible": "Mi perfil",
+          "component_token": "saly_card",
+          "actions": [
+            {
+              "label": "Cambiar contraseña",
+              "kind": "BUTTON",
+              "behavior": "NO_FUNCTIONAL_DESTINATION",
+              "target": null,
+              "rule_refs": [
+                "SBX-SALY-HOME-R-LOGOUT"
+              ]
+            },
+            {
+              "label": "Cerrar sesión",
+              "kind": "BUTTON",
+              "behavior": "NAVIGATE",
+              "target": "/saly-login",
+              "rule_refs": [
+                "SBX-SALY-HOME-R-LOGOUT"
+              ]
+            },
+            {
+              "label": "Cerrar todas las sesiones",
+              "kind": "BUTTON",
+              "behavior": "NO_FUNCTIONAL_DESTINATION",
+              "target": null,
+              "rule_refs": [
+                "SBX-SALY-HOME-R-LOGOUT"
+              ]
+            }
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-MOBILE-MENU",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Abrir menú",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": "SBX-SALY-HOME-EL-SIDEBAR",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-SIDEBAR",
+          "status": "VIGENTE",
+          "role": "NAV_CONTAINER",
+          "label_visible": "ESPACIO DE TRABAJO",
+          "component_token": null,
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9455"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-NAV-HOME",
+          "status": "VIGENTE",
+          "role": "NAV_ITEM",
+          "label_visible": "Inicio",
+          "component_token": null,
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-inicio",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+            ]
+          },
+          "permission": "home"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-NAV-PEOPLE",
+          "status": "VIGENTE",
+          "role": "NAV_ITEM",
+          "label_visible": "Colaboradores",
+          "component_token": null,
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-colaboradores",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+            ]
+          },
+          "permission": "people"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-NAV-ADVANCES",
+          "status": "VIGENTE",
+          "role": "NAV_ITEM",
+          "label_visible": "Gestión de adelantos",
+          "component_token": null,
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-adelantos",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+            ]
+          },
+          "permission": "advances"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-NAV-APPROVALS",
+          "status": "VIGENTE",
+          "role": "NAV_ITEM",
+          "label_visible": "Autorizaciones",
+          "component_token": null,
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-autorizaciones",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+            ]
+          },
+          "permission": "approvals"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-NAV-PAYMENTS",
+          "status": "VIGENTE",
+          "role": "NAV_ITEM",
+          "label_visible": "Pagos y conciliación",
+          "component_token": null,
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-pagos",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+            ]
+          },
+          "permission": "payments"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-NAV-REPORTS",
+          "status": "VIGENTE",
+          "role": "NAV_ITEM",
+          "label_visible": "Reportes",
+          "component_token": null,
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-reportes",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+            ]
+          },
+          "permission": "reports"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-SIDEBAR-COLLAPSE",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Contraer menú",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": "SBX-SALY-HOME-EL-SIDEBAR",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE"
+            ]
+          },
+          "label_alt": "Expandir menú"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-SUPPORT",
+          "status": "VIGENTE",
+          "role": "SUPPORT_LINK",
+          "label_visible": "Contáctenos",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-SUPPORT-PENDING"
+            ]
+          },
+          "info_dialog": {
+            "title": "Contáctenos",
+            "message": "El canal oficial de soporte aún no está definido. No se envía ningún dato."
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-HEADING",
+          "status": "VIGENTE",
+          "role": "HEADING",
+          "label_visible": "Inicio",
+          "component_token": "type_heading"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-SCOPE-LABEL",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "{alcance} · Consulta lo que requiere atención y continúa con tu operación.",
+          "component_token": "type_secondary"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-ATTENTION-HEADING",
+          "status": "VIGENTE",
+          "role": "HEADING",
+          "label_visible": "Requieren atención",
+          "component_token": "type_card"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-ATTENTION-CARD",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "{tipo de pendiente} · {cantidad}",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-autorizaciones",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-ATTENTION-SECTION"
+            ]
+          },
+          "repeat": "tasks"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-ATTENTION-LINK",
+          "status": "VIGENTE",
+          "role": "INLINE_LINK",
+          "label_visible": "Ver autorizaciones",
+          "component_token": "saly_link",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-autorizaciones",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-ATTENTION-SECTION"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-HEADING",
+          "status": "VIGENTE",
+          "role": "HEADING",
+          "label_visible": "Accesos rápidos",
+          "component_token": "type_card"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-PEOPLE",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Colaboradores",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-colaboradores",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "description": "Gestionar personal",
+          "permission": "people"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-UPLOAD",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Nueva carga",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-colaboradores/carga",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "description": "Cargar colaboradores",
+          "permission": "upload"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-OFFBOARD",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Bajas",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-colaboradores/bajas",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "description": "Gestionar bajas",
+          "permission": "offboard"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-APPROVALS",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Autorizaciones",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-autorizaciones",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "description": "Revisar solicitudes",
+          "permission": "approvals"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-PAYMENTS",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Pagos",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-pagos",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "description": "Consultar y registrar",
+          "permission": "payments"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-QUICK-REPORTS",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Reportes",
+          "component_token": "saly_card",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-reportes",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "description": "Consultar reportes",
+          "permission": "reports"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-RECENT-HEADING",
+          "status": "VIGENTE",
+          "role": "HEADING",
+          "label_visible": "Operaciones recientes",
+          "component_token": "type_card"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-RECENT-TABLE",
+          "status": "VIGENTE",
+          "role": "DATA_TABLE",
+          "label_visible": "Operaciones recientes",
+          "component_token": "saly_card",
+          "columns": [
+            "Empresa",
+            "Operación",
+            "Fecha",
+            "Estado"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-RECENT-LINK",
+          "status": "VIGENTE",
+          "role": "INLINE_LINK",
+          "label_visible": "Ver historial",
+          "component_token": "saly_link",
+          "interaction": {
+            "kind": "LINK",
+            "behavior": "NAVIGATE",
+            "target": "/saly-historial",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-RECENT-OPERATIONS"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-SECTION-ERROR",
+          "status": "VIGENTE",
+          "role": "FORM_ERROR",
+          "label_visible": null,
+          "component_token": "saly_card"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-SECTION-RETRY",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Reintentar",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "RESUBMIT_ONCE",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-SECTION-STATES"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-LAYOUT",
+          "status": "VIGENTE",
+          "role": "APP_SHELL",
+          "label_visible": null,
+          "component_token": "sbx_saly_app_shell"
+        }
+      ],
+      "states": [
+        {
+          "code": "SBX-SALY-HOME-ST-LOADING",
+          "status": "VIGENTE",
+          "order": 1
+        },
+        {
+          "code": "SBX-SALY-HOME-ST-READY",
+          "status": "VIGENTE",
+          "order": 2
+        },
+        {
+          "code": "SBX-SALY-HOME-ST-EMPTY",
+          "status": "VIGENTE",
+          "order": 3
+        },
+        {
+          "code": "SBX-SALY-HOME-ST-ERROR",
+          "status": "VIGENTE",
+          "order": 4
+        },
+        {
+          "code": "SBX-SALY-HOME-ST-FORBIDDEN",
+          "status": "VIGENTE",
+          "order": 5
+        }
+      ],
+      "messages": [],
+      "visible_states": [
+        {
+          "kind": "EMPTY",
+          "applies": true,
+          "label": "No hay pendientes / No hay operaciones recientes",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-SECTION-STATES"
+          ]
+        },
+        {
+          "kind": "FIELD_ERROR",
+          "applies": false,
+          "rule_refs": [
+            "SBX-SALY-HOME-R-CONTEXT-SELECTION"
+          ]
+        },
+        {
+          "kind": "GENERAL_ERROR",
+          "applies": true,
+          "label": "Aviso de error en la sección con Reintentar",
+          "elements": [
+            "SBX-SALY-HOME-EL-SECTION-ERROR",
+            "SBX-SALY-HOME-EL-SECTION-RETRY"
+          ],
+          "rule_refs": [
+            "SBX-SALY-HOME-R-SECTION-STATES"
+          ]
+        },
+        {
+          "kind": "LOCKED",
+          "applies": true,
+          "label": "Acceso no disponible",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+          ]
+        },
+        {
+          "kind": "PROCESSING",
+          "applies": true,
+          "label": "Consultando…",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-SECTION-STATES"
+          ]
+        },
+        {
+          "kind": "SUCCESS",
+          "applies": false,
+          "rule_refs": [
+            "SBX-SALY-HOME-R-HOME-OPERATIONAL"
+          ]
+        }
+      ],
+      "error_presentation": {
+        "reference_source": "TRACE_CODE",
+        "unknown_code_error": "SBX-SALY-HOME-E-UNEXPECTED",
+        "grouping": "PER_ERROR",
+        "announce": "POLITE_STATUS",
+        "focus": "KEEP",
+        "persistence": "UNTIL_USER_ACTION",
+        "position": "IN_SECTION",
+        "rule_refs": [
+          "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE"
+        ]
+      },
+      "session_parameters": {
+        "idle_timeout_seconds": 900,
+        "warning_before_timeout_seconds": 120,
+        "absolute_timeout_seconds": 28800,
+        "access_token_ttl_seconds": 900,
+        "max_sessions_per_portal": 1
+      },
+      "test_data": {
+        "note": "Datos ficticios para el sandbox.",
+        "corporations": [
+          {
+            "code": "SBX-CORP-1",
+            "name": "Corporación Demo",
+            "companies": [
+              "SBX-CO-A",
+              "SBX-CO-B"
+            ]
+          },
+          {
+            "code": "SBX-CORP-2",
+            "name": "Grupo Demo Norte",
+            "companies": [
+              "SBX-CO-C"
+            ]
+          }
+        ],
+        "companies": {
+          "SBX-CO-A": "Empresa Demo A",
+          "SBX-CO-B": "Empresa Demo B",
+          "SBX-CO-C": "Empresa Demo C"
+        },
+        "profiles": {
+          "SBX-SALY-PROFILE-CHECKER": {
+            "companies": [
+              "SBX-CO-A",
+              "SBX-CO-B",
+              "SBX-CO-C"
+            ],
+            "permissions": [
+              "home",
+              "people",
+              "upload",
+              "offboard",
+              "approvals",
+              "review",
+              "payments",
+              "reports",
+              "history",
+              "advances"
+            ]
+          },
+          "SBX-SALY-PROFILE-MAKER": {
+            "companies": [
+              "SBX-CO-A",
+              "SBX-CO-C"
+            ],
+            "permissions": [
+              "home",
+              "people",
+              "upload",
+              "offboard",
+              "approvals",
+              "history"
+            ]
+          },
+          "SBX-SALY-PROFILE-LIMITED": {
+            "companies": [
+              "SBX-CO-A"
+            ],
+            "permissions": [
+              "home"
+            ]
+          }
+        },
+        "tasks": {
+          "SBX-CO-A": [
+            [
+              "Solicitudes de carga",
+              3
+            ],
+            [
+              "Excepciones RR.HH.",
+              2
+            ]
+          ],
+          "SBX-CO-B": [
+            [
+              "Solicitudes de carga",
+              1
+            ],
+            [
+              "Excepciones RR.HH.",
+              1
+            ]
+          ],
+          "SBX-CO-C": []
+        },
+        "recent_operations": {
+          "SBX-CO-A": [
+            [
+              "Carga de colaboradores · DEMO-003",
+              "2026-12-11",
+              "Procesada"
+            ],
+            [
+              "Carga de colaboradores · DEMO-001",
+              "2026-12-09",
+              "Procesada"
+            ]
+          ],
+          "SBX-CO-B": [
+            [
+              "Carga de colaboradores · DEMO-002",
+              "2026-12-10",
+              "Pendiente"
+            ]
+          ],
+          "SBX-CO-C": []
+        }
+      }
+    },
+    "metadata": {
+      "screen_code": "SBX-SALY-HOME",
+      "derived_from": "derivada de SALY Home Empresas v0.11, levantamiento funcional y rectificación de perfiles (11/12/2026), alcance: vista Inicio dentro del portal"
+    },
+    "profiles": [
+      {
+        "code": "SBX-SALY-PROFILE-CHECKER"
+      },
+      {
+        "code": "SBX-SALY-PROFILE-MAKER"
+      },
+      {
+        "code": "SBX-SALY-PROFILE-LIMITED"
+      }
+    ],
+    "analytics": [],
+    "evidence": [],
+    "policies": [
+      {
+        "code": "SBX-SALY-HOME-P-TIMEOUT"
+      }
+    ],
+    "rules": [
+      {
+        "code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+        "title": "Inicio exige la sesión del login de Saly",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9451",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9951"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+        "title": "Contexto autorizado del usuario",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9452",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9952"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-INT-HOME-API",
+        "title": "Datos de Inicio por alcance",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9453",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9953"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+        "title": "Selección de corporación y empresa",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9454",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9954"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+        "title": "Menú lateral según permisos",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9455",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9955"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+        "title": "Menú contraíble",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9456",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9956"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-HOME-OPERATIONAL",
+        "title": "Inicio operativo",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9457",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9957"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+        "title": "Sección «Requieren atención»",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9458",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9958"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-QUICK-ACCESS",
+        "title": "Accesos rápidos",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9459",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9959"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-RECENT-OPERATIONS",
+        "title": "Operaciones recientes",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9460",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9960"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-SECTION-STATES",
+        "title": "Carga, error y vacío por sección",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9461",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9961"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-MAKER-CHECKER",
+        "title": "Preparar y autorizar",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9462",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9962"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+        "title": "Módulos no construidos",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9463",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9963"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-SESSION-IDLE",
+        "title": "Aviso por inactividad",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9464",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9964"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-SESSION-REPLACED",
+        "title": "Sesión reemplazada en otro dispositivo",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9465",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9965"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-LOGOUT",
+        "title": "Cerrar sesión",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9466",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9966"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-SUPPORT-PENDING",
+        "title": "Soporte sin canal oficial",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9467",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9967"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+        "title": "Mensaje de error seguro",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9468",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9968"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-THEME-RESOLUTION",
+        "title": "Tema claro, oscuro o automático",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9469",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9969"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+        "title": "Tamaños de pantalla",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9470",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9970"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+        "title": "Datos del portal para el sandbox",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9471",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9971"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+        "title": "Interacción accesible",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9472",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9972"
+      },
+      {
+        "code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+        "title": "Solo tokens",
+        "status": "VIGENTE",
+        "pending_decision": false,
+        "source_ref": "supabase://lf_ops.reglas/9473",
+        "association_ref": "supabase://lf_ops.reglas_pantallas/9973"
+      }
+    ]
+  }
+}

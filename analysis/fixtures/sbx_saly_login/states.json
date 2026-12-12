@@ -1,0 +1,21 @@
+{
+  "imitates": "lf_ops.pantallas_estados",
+  "states": [
+    {
+      "code": "SBX-SALY-LOGIN-ST-UNAUTHENTICATED",
+      "status": "VIGENTE",
+      "order": 1
+    },
+    {
+      "code": "SBX-SALY-LOGIN-ST-MFA-REQUIRED",
+      "status": "VIGENTE",
+      "order": 2,
+      "in_scope": false
+    },
+    {
+      "code": "SBX-SALY-LOGIN-ST-AUTHENTICATED",
+      "status": "VIGENTE",
+      "order": 3
+    }
+  ]
+}

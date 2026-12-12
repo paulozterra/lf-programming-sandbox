@@ -39,3 +39,27 @@ def test_the_report_lists_each_gap_once_in_the_markdown():
         for row in f["rows"]:
             assert f"`{row['path']}`" in text
     assert json.loads(inv.render()["evidence/ficha_gaps/inventory.json"]) == data
+
+
+def test_an_unclassified_role_is_described_for_the_owner(tmp_path):
+    """CHG-0939: any element whose role is not in the vocabulary yet gets the
+    owner-facing wording, in whatever ficha it appears (not tied to a screen)."""
+    import shutil
+    target = tmp_path / "analysis/fixtures/sbx_any"
+    shutil.copytree(ROOT / "analysis/fixtures/sbx_b2b_login", target)
+    screen = json.loads((target / "screen_contract.json").read_text("utf-8"))
+    stack, changed = [screen], None
+    while stack and changed is None:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if isinstance(node.get("elements"), list) and node["elements"] and isinstance(node["elements"][0], dict):
+                node["elements"][0]["role"] = "ROL_QUE_EL_VOCABULARIO_NO_TIENE"
+                changed = node["elements"][0]["code"]
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    assert changed
+    (target / "screen_contract.json").write_text(json.dumps(screen), "utf-8")
+    rows = [r for f in inv.inventory(tmp_path)["fichas"] for r in f["rows"] if r["missing"] == "rol_no_clasificado"]
+    assert [r["element"] for r in rows] == [changed]
+    assert rows[0]["what"] == inv.WHAT["rol_no_clasificado"] != ""

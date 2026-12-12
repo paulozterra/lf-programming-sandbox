@@ -1,7 +1,7 @@
 {
   "schema_version": "LF_FICHA_GAPS_INVENTORY_V1",
   "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
-  "total_gaps": 64,
+  "total_gaps": 78,
   "fichas": [
     {
       "fixture": "analysis/fixtures/sbx_auth_login",
@@ -666,6 +666,132 @@
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
           ]
+        }
+      ]
+    },
+    {
+      "fixture": "analysis/fixtures/sbx_saly_home",
+      "screen": "SBX-SALY-HOME",
+      "gaps": 13,
+      "rows": [
+        {
+          "element": "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
+          "label": "CONTEXT_SELECTOR Empresa",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
+          "label": "CONTEXT_SELECTOR Corporación",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-CORPORATION-SELECTOR/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-LAYOUT",
+          "label": "APP_SHELL",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-LAYOUT/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-NAV-ADVANCES",
+          "label": "NAV_ITEM Gestión de adelantos",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-ADVANCES/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-NAV-APPROVALS",
+          "label": "NAV_ITEM Autorizaciones",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-APPROVALS/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-NAV-HOME",
+          "label": "NAV_ITEM Inicio",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-HOME/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-NAV-PAYMENTS",
+          "label": "NAV_ITEM Pagos y conciliación",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PAYMENTS/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-NAV-PEOPLE",
+          "label": "NAV_ITEM Colaboradores",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PEOPLE/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-NAV-REPORTS",
+          "label": "NAV_ITEM Reportes",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-REPORTS/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+          "label": "PROFILE_DIALOG Mi perfil",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-RECENT-TABLE",
+          "label": "DATA_TABLE Operaciones recientes",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-SIDEBAR",
+          "label": "NAV_CONTAINER ESPACIO DE TRABAJO",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role",
+          "rule_refs": []
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-THEME-SELECTOR",
+          "label": "THEME_SELECTOR Tema visual",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role",
+          "rule_refs": []
+        }
+      ]
+    },
+    {
+      "fixture": "analysis/fixtures/sbx_saly_login",
+      "screen": "SBX-SALY-LOGIN",
+      "gaps": 1,
+      "rows": [
+        {
+          "element": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
+          "label": "THEME_SELECTOR Apariencia",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-LOGIN-EL-THEME-SELECTOR/role",
+          "rule_refs": []
         }
       ]
     }

@@ -25,6 +25,10 @@ Este repo es el entorno de calificación de la Fase 2 (Programación). **No es p
    maquetas de la pantalla 51, se guardan en `frontend/public/brand/` el logo de dos líneas y la marca de agua (escudo)
    de la marca, tal cual, y la ficha `sbx_b2b_login` incluye la composición y las medidas derivadas de las maquetas.
    No se agregan las maquetas ni otros activos de marca.
+   Excepción conocida (decisión del owner, 12/12/2026, CHG-0939): las fichas `analysis/fixtures/sbx_saly_login` y
+   `sbx_saly_home` conservan tal cual los textos cortos de interfaz de los prototipos Saly v0.11, y se guardan en
+   `frontend/public/brand/saly/` los tres logos de Saly (claro, azul marino horizontal y cuadrado), tal cual.
+   No se agregan los prototipos, ilustraciones ni fondos de la marca.
 4. El oráculo de las pruebas ciegas vive fuera de este repo; no buscarlo ni reconstruirlo.
 5. Nada se despliega en la nube. Floci emula AWS en local; ningún endpoint de AWS en el código.
 6. Terminado = probado: el CI de este repo es la verificación; si no corrió, no está listo.

@@ -1,0 +1,68 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0939",
+  "title": "Fichas SBX-SALY-LOGIN y SBX-SALY-HOME y logos de Saly (excepción de la regla 3, decisiones del owner del 12/12/2026)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisiones del owner (12/12/2026) sobre las fichas de Saly v0.11, sus logos, servicios propios, segundo factor y contrato de sesión; material derivado por el coordinador (v3)"
+  },
+  "reason": "Fichas SBX-SALY-LOGIN (analysis/fixtures/sbx_saly_login, ruta /saly-login) y SBX-SALY-HOME (analysis/fixtures/sbx_saly_home), derivadas de SALY B2B Acceso v0.11 y SALY Home Empresas v0.11 (11/12/2026). Saly es un producto de LF; por decisión del owner del 04/12 sus pantallas corren en el sandbox con rutas /saly-… y códigos SBX-SALY-…. Las fichas se agregan tal cual vienen del coordinador (zip sbx_saly_fichas-20261212-v3.zip, sha256 7e7a501b2ec9d022ad213168ea68baefe0d37346749c1ff33bb354f1da7d9475), sin editar: cada SOURCE_PIN.json (\"simulation\": true) fija los sha256 de sus 12 archivos y visual.brand_assets fija el sha256 completo de cada logo; ambos se verificaron antes de subir. Decisiones del owner (12/12/2026) que este cambio registra: (1) las fichas conservan tal cual los textos cortos de interfaz de los prototipos de Saly v0.11; (2) se guardan en frontend/public/brand/saly/ los tres logos de Saly (claro, azul marino horizontal y cuadrado), tal cual; (3) Saly tiene sus propios servicios y tablas (/api/saly/…, sbx_saly_*) en el mismo servicio del sandbox, y no se toca el login B2B existente (regla 8); (4) el segundo factor queda por decidir: la ficha lo declara fuera de alcance y ningún perfil de prueba lo tiene activo; (5) cómo viaja la sesión y qué responde cada endpoint quedan fijados en las fichas, para que ninguna pantalla valide la sesión a su manera (defecto de V3): el login devuelve session_token solo con AUTHENTICATED; el navegador lo guarda en sessionStorage (sbx-saly-session-token) y lo envía como Authorization: Bearer <token> en cada llamada protegida; un rechazo es 401 con el motivo en session_rejected; los 5 endpoints tienen definidos el cuerpo y los códigos de cada respuesta. Las reglas INT-* y DATA-* de las fichas son capa del sandbox (integración y almacén del ejercicio), no reglas de LF. Nada de este cambio toca sbx_b2b_login, sus activos de marca ni el login B2B (regla 8: lo que funciona no se quita). La excepción de la regla 3 queda escrita en CLAUDE.md con el mismo formato que la de CHG-0256; no se agregan prototipos, ilustraciones ni fondos. Ajuste general (paso 7): el inventario de brechas de CHG-0920 (evidence/ficha_gaps/) cubre todas las fichas sbx_* por carpeta, así que se regeneró con su propio generador (78 brechas: +13 de SBX-SALY-HOME y +1 de SBX-SALY-LOGIN); además, el inventario no tenía texto para el tipo de brecha rol_no_clasificado (ninguna ficha anterior lo producía) y el test exigía texto en cada fila: se agrega la redacción para cualquier ficha y un test que lo comprueba con una ficha sintética, no con las de Saly. Ningún test ni control asumía un número fijo de fichas sbx_* ni una lista fija de activos en frontend/public/brand/. Verificación local sobre origin/main ea56340: lector de fichas FixtureHost.read_all sin bloqueos (13 fuentes cada una); control \"ficha lista\" en seco: login 1 aviso y home 13, todos rol_no_clasificado; cadena A1–A9 en un directorio temporal fuera del repo: ambas INTAKE_ACCEPTED y READY_CANDIDATE con lotes DATA, BACKEND y FRONTEND (los runs no se suben).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "CLAUDE.md",
+      "analysis/fixtures/sbx_saly_home/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_home/adr.json",
+      "analysis/fixtures/sbx_saly_home/decision_asof.json",
+      "analysis/fixtures/sbx_saly_home/direct_rules.json",
+      "analysis/fixtures/sbx_saly_home/effective_rules.json",
+      "analysis/fixtures/sbx_saly_home/ekb.json",
+      "analysis/fixtures/sbx_saly_home/elements.json",
+      "analysis/fixtures/sbx_saly_home/inventory.json",
+      "analysis/fixtures/sbx_saly_home/policies.json",
+      "analysis/fixtures/sbx_saly_home/relations.json",
+      "analysis/fixtures/sbx_saly_home/screen_contract.json",
+      "analysis/fixtures/sbx_saly_home/states.json",
+      "analysis/fixtures/sbx_saly_home/variants.json",
+      "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_login/adr.json",
+      "analysis/fixtures/sbx_saly_login/decision_asof.json",
+      "analysis/fixtures/sbx_saly_login/direct_rules.json",
+      "analysis/fixtures/sbx_saly_login/effective_rules.json",
+      "analysis/fixtures/sbx_saly_login/ekb.json",
+      "analysis/fixtures/sbx_saly_login/elements.json",
+      "analysis/fixtures/sbx_saly_login/inventory.json",
+      "analysis/fixtures/sbx_saly_login/policies.json",
+      "analysis/fixtures/sbx_saly_login/relations.json",
+      "analysis/fixtures/sbx_saly_login/screen_contract.json",
+      "analysis/fixtures/sbx_saly_login/states.json",
+      "analysis/fixtures/sbx_saly_login/variants.json",
+      "evidence/ficha_gaps/INVENTARIO.md",
+      "evidence/ficha_gaps/inventory.json",
+      "frontend/public/brand/saly/sbx-saly-logo-light.png",
+      "frontend/public/brand/saly/sbx-saly-logo-navy-square.png",
+      "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
+      "pilot/metrics/ficha_gaps_inventory.py",
+      "pilot/metrics/test_chg0920_ficha_gaps_inventory.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0939.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1305"
+  }
+}
