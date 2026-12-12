@@ -461,4 +461,4 @@
 | CHG-0936 | RELAXING | STD-GEN-01: el texto JSX visible se reconoce con el parser de TypeScript fijado aparte (no con expresiones regulares) y las líneas reportadas son las reales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1297 |
 | CHG-0938 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1301 |
 | CHG-0939 | EDITORIAL | Fichas SBX-SALY-LOGIN y SBX-SALY-HOME y logos de Saly (excepción de la regla 3, decisiones del owner del 12/12/2026) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1305 |
-| CHG-0940 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra |  |
+| CHG-0940 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1313 |
