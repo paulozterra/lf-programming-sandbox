@@ -966,8 +966,37 @@
         "SBX-B2B-R-UX-SINGLE-FLIGHT"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "DATA",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+          "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U3__sbx_saly_login.sql",
+          "sha256": "8588fbe5166d23b9b78fd84fc0d414cf0521f381f94789293fdf60eee2929aeb"
+        }
+      ],
+      "lot": "SOL-003",
+      "merge_sha": "54a34c8ecfe1f2868990f51eac4a50eaca48d330",
+      "reasons": [],
+      "request": "req-1306",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "SBX-SALY-LOGIN-R-DATA-SESSIONS"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "4f57519df7471ffb8d42a672a6f28b800785f2ce"
+  "source_main_sha": "54a34c8ecfe1f2868990f51eac4a50eaca48d330"
 }
