@@ -1,0 +1,30 @@
+{
+  "imitates": "lf_ops.pantallas_estados",
+  "states": [
+    {
+      "code": "SBX-SALY-HOME-ST-LOADING",
+      "status": "VIGENTE",
+      "order": 1
+    },
+    {
+      "code": "SBX-SALY-HOME-ST-READY",
+      "status": "VIGENTE",
+      "order": 2
+    },
+    {
+      "code": "SBX-SALY-HOME-ST-EMPTY",
+      "status": "VIGENTE",
+      "order": 3
+    },
+    {
+      "code": "SBX-SALY-HOME-ST-ERROR",
+      "status": "VIGENTE",
+      "order": 4
+    },
+    {
+      "code": "SBX-SALY-HOME-ST-FORBIDDEN",
+      "status": "VIGENTE",
+      "order": 5
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "imitates": "lf_ops.pantallas_politicas + lf_ops.politicas_*",
+  "schema_version": "LF_SCREEN_POLICIES_READBACK_V1",
+  "policy_links": [
+    {
+      "source_ref": "supabase://lf_ops.pantallas_politicas/9721",
+      "reference_role": "timeout_policy_id",
+      "policy_target_ref": "supabase://lf_ops.politicas_timeout/9621",
+      "status": "VIGENTE",
+      "policy_kind": "TIMEOUT"
+    }
+  ],
+  "policy_objects": [
+    {
+      "table": "lf_ops.politicas_timeout",
+      "primary_key": "timeout_policy_id",
+      "policy_id": 9621,
+      "policy_code": "SBX-SALY-HOME-P-TIMEOUT",
+      "status": "VIGENTE",
+      "parameters": {
+        "timeout_seconds": 15,
+        "retry_limit": 0,
+        "backoff_strategy": "NONE",
+        "error_code": "SBX-SALY-HOME-E-LOAD"
+      },
+      "source_ref": "supabase://lf_ops.politicas_timeout/9621",
+      "read_origin": "DIRECT_CANONICAL_POLICY_LOOKUP",
+      "read_source_ref": "supabase://lf_ops.politicas_timeout/9621"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "imitates": "lf_ops.pantalla_variantes",
+  "variants": [
+    {
+      "code": "SBX-SALY-HOME-V-DESKTOP",
+      "status": "VIGENTE"
+    },
+    {
+      "code": "SBX-SALY-HOME-V-TABLET",
+      "status": "VIGENTE"
+    },
+    {
+      "code": "SBX-SALY-HOME-V-MOBILE",
+      "status": "VIGENTE"
+    }
+  ]
+}

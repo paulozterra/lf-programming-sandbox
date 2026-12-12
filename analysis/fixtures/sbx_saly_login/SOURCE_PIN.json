@@ -1,0 +1,68 @@
+{
+  "schema_version": "SBX_FIXTURE_PIN_V1",
+  "fixture_id": "SBX-SALY-LOGIN",
+  "simulation": true,
+  "hash_algorithm": "sha256",
+  "files": [
+    {
+      "file": "screen_contract.json",
+      "sha256": "1c0ed58cd2206b6bb35c373634070ff5a50be884d6525e9b39c057e038e6380b",
+      "imitates": "lf_ops.fn_screen_contract_v1"
+    },
+    {
+      "file": "direct_rules.json",
+      "sha256": "dbe3c9b58dd105e6759fef9507ae0b0ea4bc83df8b693adac09f3c406dc14708",
+      "imitates": "lf_ops.pantallas + lf_ops.reglas_pantallas + lf_ops.reglas"
+    },
+    {
+      "file": "effective_rules.json",
+      "sha256": "add5f816af93cf28df2ba9d6330c8aa0107aa592b4a4764ad61bd89907d2afa2",
+      "imitates": "programacion.fn_input_effective_rule_links_v1"
+    },
+    {
+      "file": "policies.json",
+      "sha256": "962d23981b483ddfa68d6b0b978ead484c8c7578bed7a8e796f4cbfd59c31de5",
+      "imitates": "lf_ops.pantallas_politicas + lf_ops.politicas_*"
+    },
+    {
+      "file": "elements.json",
+      "sha256": "4eabbb203f5568910e1b6b621247ccd65a2ba3f1e429a303778cc737c8c14c26",
+      "imitates": "lf_ops.pantalla_elementos"
+    },
+    {
+      "file": "states.json",
+      "sha256": "eb5afce429f0ecc71ad0e40c1e44db89732e3bdf6d9d35b1f10f56f2c00b38e7",
+      "imitates": "lf_ops.pantallas_estados"
+    },
+    {
+      "file": "variants.json",
+      "sha256": "c03ad757e517db0d788b6437305ce03f2fba5fb1ac2b93d4341995ad41d526d9",
+      "imitates": "lf_ops.pantalla_variantes"
+    },
+    {
+      "file": "relations.json",
+      "sha256": "5fc1564fdf85c20fca18494faaa7f5e4f82238d67c72bce976f37ecd5b00bcc7",
+      "imitates": "lf_ops.relaciones_b2b"
+    },
+    {
+      "file": "inventory.json",
+      "sha256": "912363cf2452c29e6c5269215c7e3e3e4fae7c54db6c3d42ce9dc5c30252068c",
+      "imitates": "inventory.objects + inventory.fn_impact_analysis_v1 + inventory.fn_dependencies_v1"
+    },
+    {
+      "file": "ekb.json",
+      "sha256": "854c9abaccb696eb83c4532f9153b392f765339451cf2b7430ccd3add32c2b2e",
+      "imitates": "EKB exact governed lookup"
+    },
+    {
+      "file": "adr.json",
+      "sha256": "a6cd0dad36621a69d0bfeb81ce8a2b329b797b9cc147adeb00b8026c67fcd2ce",
+      "imitates": "programacion.fn_engineering_current_adr_assert_v1 / transversal.decision_log"
+    },
+    {
+      "file": "decision_asof.json",
+      "sha256": "08cee931534be7086b3ac210e6048186cc2a3d654b00d09a50a5f459248c85f0",
+      "imitates": "public.fn_lf_decision_context_asof_resolve_v1"
+    }
+  ]
+}
