@@ -1,0 +1,17 @@
+{
+ "phase": "after_restart",
+ "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+ "results": [
+  {
+   "case": "lock_survives_restart",
+   "kind": "check",
+   "data": {
+    "status": 429,
+    "outcome": "RATE_LIMITED",
+    "retry_after": "870",
+    "demo_login_after_restart": 200
+   },
+   "verdict": "OK"
+  }
+ ]
+}

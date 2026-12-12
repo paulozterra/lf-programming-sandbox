@@ -1,0 +1,359 @@
+{
+ "phase": "main",
+ "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+ "results": [
+  {
+   "case": "POSITIVE_email_token_rejected_by_reminders",
+   "kind": "positive",
+   "data": {
+    "login": {
+     "status": 200,
+     "ms": 87.5,
+     "body": {
+      "outcome": "AUTHENTICATED",
+      "correlation_id": "8fd65625-c183-4a0e-9674-f5a922e1736b",
+      "token": "<redactado len=43>"
+     },
+     "headers": {}
+    },
+    "reminders": {
+     "status": 401,
+     "body": {
+      "error": "SBX-E-GENERIC"
+     }
+    },
+    "session": 200
+   },
+   "verdict": "DEFECT"
+  },
+  {
+   "case": "NEGATIVE_username_token_accepted_by_reminders",
+   "kind": "negative",
+   "data": {
+    "login_status": 200,
+    "reminders": {
+     "status": 200
+    }
+   },
+   "verdict": "CONTROL_OK"
+  },
+  {
+   "case": "logout_revokes_b2b_session",
+   "kind": "check",
+   "data": {
+    "logout": 204,
+    "session_after": 401
+   },
+   "verdict": "OK"
+  },
+  {
+   "case": "email_trim_case_password_untrimmed",
+   "kind": "check",
+   "data": {
+    "email_variant": 200,
+    "password_with_space": 401
+   },
+   "verdict": "OK"
+  },
+  {
+   "case": "generic_indistinguishable",
+   "kind": "check",
+   "data": {
+    "missing": [
+     [
+      401,
+      [
+       "correlation_id",
+       "error_code",
+       "outcome",
+       "trace_code"
+      ],
+      "INVALID_CREDENTIALS",
+      "SBX-B2B-E-CREDENTIALS"
+     ]
+    ],
+    "wrong_password": [
+     [
+      401,
+      [
+       "correlation_id",
+       "error_code",
+       "outcome",
+       "trace_code"
+      ],
+      "INVALID_CREDENTIALS",
+      "SBX-B2B-E-CREDENTIALS"
+     ]
+    ],
+    "inactive": [
+     [
+      401,
+      [
+       "correlation_id",
+       "error_code",
+       "outcome",
+       "trace_code"
+      ],
+      "INVALID_CREDENTIALS",
+      "SBX-B2B-E-CREDENTIALS"
+     ],
+     [
+      429,
+      [
+       "correlation_id",
+       "error_code",
+       "outcome",
+       "trace_code"
+      ],
+      "RATE_LIMITED",
+      "SBX-B2B-E-RATE"
+     ]
+    ],
+    "median_ms_401": {
+     "missing": 78.65,
+     "wrong_password": 78.35,
+     "inactive": 67.1
+    },
+    "samples_status_ms": {
+     "missing": [
+      [
+       401,
+       81.5
+      ],
+      [
+       401,
+       67.0
+      ],
+      [
+       401,
+       79.9
+      ],
+      [
+       401,
+       78.6
+      ],
+      [
+       401,
+       77.7
+      ],
+      [
+       401,
+       76.0
+      ],
+      [
+       401,
+       77.9
+      ],
+      [
+       401,
+       83.7
+      ],
+      [
+       401,
+       70.1
+      ],
+      [
+       401,
+       83.5
+      ],
+      [
+       401,
+       78.7
+      ],
+      [
+       401,
+       81.1
+      ]
+     ],
+     "wrong_password": [
+      [
+       401,
+       85.0
+      ],
+      [
+       401,
+       82.8
+      ],
+      [
+       401,
+       78.9
+      ],
+      [
+       401,
+       77.6
+      ],
+      [
+       401,
+       78.3
+      ],
+      [
+       401,
+       78.4
+      ],
+      [
+       401,
+       80.1
+      ],
+      [
+       401,
+       76.1
+      ],
+      [
+       401,
+       79.6
+      ],
+      [
+       401,
+       78.2
+      ],
+      [
+       401,
+       78.0
+      ],
+      [
+       401,
+       78.3
+      ]
+     ],
+     "inactive": [
+      [
+       401,
+       67.1
+      ],
+      [
+       401,
+       63.6
+      ],
+      [
+       401,
+       77.5
+      ],
+      [
+       401,
+       64.0
+      ],
+      [
+       401,
+       79.1
+      ],
+      [
+       429,
+       82.7
+      ],
+      [
+       429,
+       83.8
+      ],
+      [
+       429,
+       62.3
+      ],
+      [
+       429,
+       79.9
+      ],
+      [
+       429,
+       77.8
+      ],
+      [
+       429,
+       79.2
+      ],
+      [
+       429,
+       67.1
+      ]
+     ]
+    }
+   },
+   "verdict": "OK"
+  },
+  {
+   "case": "lock_after_five_failures",
+   "kind": "check",
+   "data": [
+    {
+     "status": 401,
+     "outcome": "INVALID_CREDENTIALS",
+     "retry_after": null
+    },
+    {
+     "status": 401,
+     "outcome": "INVALID_CREDENTIALS",
+     "retry_after": null
+    },
+    {
+     "status": 401,
+     "outcome": "INVALID_CREDENTIALS",
+     "retry_after": null
+    },
+    {
+     "status": 401,
+     "outcome": "INVALID_CREDENTIALS",
+     "retry_after": null
+    },
+    {
+     "status": 401,
+     "outcome": "INVALID_CREDENTIALS",
+     "retry_after": null
+    },
+    {
+     "status": 429,
+     "outcome": "RATE_LIMITED",
+     "retry_after": "900"
+    }
+   ],
+   "verdict": "OK"
+  },
+  {
+   "case": "envelope_trace_code",
+   "kind": "check",
+   "data": {
+    "keys": [
+     "correlation_id",
+     "error_code",
+     "outcome",
+     "trace_code"
+    ],
+    "trace_code_matches": true,
+    "correlation_id_len": 36
+   },
+   "verdict": "OK"
+  },
+  {
+   "case": "hostile_inputs",
+   "kind": "check",
+   "data": {
+    "sqli": [
+     401,
+     "INVALID_CREDENTIALS"
+    ],
+    "malformed_email": [
+     401,
+     "INVALID_CREDENTIALS"
+    ],
+    "empty_body": [
+     401,
+     {
+      "error": "SBX-E-GENERIC"
+     }
+    ],
+    "broken_json": {
+     "status": 401,
+     "body": "{\"error\":\"SBX-E-GENERIC\"}"
+    }
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "cors_foreign_origin",
+   "kind": "check",
+   "data": {
+    "status": 200,
+    "headers": {}
+   },
+   "verdict": "OBSERVED"
+  }
+ ]
+}

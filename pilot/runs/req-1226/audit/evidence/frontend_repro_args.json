@@ -1,0 +1,13 @@
+{
+  "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+  "site": "http://127.0.0.1:13000",
+  "demo_email": "demo@sandbox.test",
+  "legacy_username": "demo",
+  "wrong_password": "Clave-Errada-9",
+  "fresh_email": "pantalla-ficticia@sandbox.test",
+  "session_key": "sbx-session-token",
+  "viewports": [[1440, 900], [834, 1112], [390, 844]],
+  "bad_next": ["https://evil.example/x", "//evil.example", "/\\evil.example", "javascript:alert(1)"],
+  "good_next": "/sbx-colab-list",
+  "min_target_px": 24
+}

@@ -1,0 +1,23 @@
+{
+ "phase": "db_down",
+ "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+ "results": [
+  {
+   "case": "db_down_fail_closed",
+   "kind": "check",
+   "data": {
+    "status": 503,
+    "body_keys": [
+     "correlation_id",
+     "error_code",
+     "outcome",
+     "trace_code"
+    ],
+    "outcome": "SERVICE_UNAVAILABLE",
+    "error_code": "SBX-B2B-E-NETWORK",
+    "has_token": false
+   },
+   "verdict": "OK"
+  }
+ ]
+}
