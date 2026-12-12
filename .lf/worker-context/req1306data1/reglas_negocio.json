@@ -1,0 +1,233 @@
+{
+  "area": "DATA",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "Las cuentas que pueden entrar al portal viven en la base del sandbox (migraciones Flyway del mismo servicio). Cada cuenta guarda correo, perfil, estado y si tiene acceso al portal Empresas; la contraseña solo como hash. El correo es único sin distinguir mayúsculas. Cuentas inactivas, restringidas o sin acceso al portal se tratan como credenciales inválidas hacia afuera. No se toca el login B2B existente."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9425"
+      ],
+      "outcome": "Las cuentas que pueden entrar al portal viven en la base del sandbox (migraciones Flyway del mismo servicio). Cada cuenta guarda correo, perfil, estado y si tiene acceso al portal Empresas; la contraseña solo como hash. El correo es único sin distinguir mayúsculas. Cuentas inactivas, restringidas o sin acceso al portal se tratan como credenciales inválidas hacia afuera. No se toca el login B2B existente.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+      "rule_code": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+          "source_ref": "supabase://lf_ops.reglas/9425",
+          "source_status": "VIGENTE",
+          "titulo": "Cuentas de Saly Empresas",
+          "valor_config": {
+            "email_uniqueness": "NORMALIZED_CASE_INSENSITIVE",
+            "engine": "postgres",
+            "existing_b2b_login": "UNCHANGED",
+            "migrations_dir": "apps/time-service/src/main/resources/db/migration",
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "password_storage": "HASH_ONLY",
+            "plaintext_password_in_seed": "DENY",
+            "rollback_dir": "apps/time-service/src/main/resources/db/rollback (fuera de la ubicación de Flyway)",
+            "schema": {
+              "allowed_profiles": [
+                "SBX-SALY-PROFILE-CHECKER",
+                "SBX-SALY-PROFILE-MAKER",
+                "SBX-SALY-PROFILE-LIMITED"
+              ],
+              "allowed_status": [
+                "ACTIVE",
+                "INACTIVE",
+                "RESTRICTED"
+              ],
+              "columns": {
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "display_name": "varchar(80) NOT NULL",
+                "email": "varchar(254) NOT NULL",
+                "id": "bigint identidad, PK",
+                "password_hash": "text NOT NULL, bcrypt",
+                "portal_empresas": "boolean NOT NULL DEFAULT true",
+                "profile": "varchar(40) NOT NULL, CHECK con allowed_profiles",
+                "status": "varchar(12) NOT NULL DEFAULT 'ACTIVE', CHECK con allowed_status",
+                "updated_at": "timestamptz NOT NULL DEFAULT now(), trigger"
+              },
+              "seed": [
+                {
+                  "display_name": "Operador demo",
+                  "email": "checker@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-CHECKER",
+                  "status": "ACTIVE"
+                },
+                {
+                  "display_name": "Preparador demo",
+                  "email": "maker@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-MAKER",
+                  "status": "ACTIVE"
+                },
+                {
+                  "display_name": "Consulta demo",
+                  "email": "limitado@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-LIMITED",
+                  "status": "ACTIVE"
+                },
+                {
+                  "display_name": "Inactivo demo",
+                  "email": "inactivo@saly.test",
+                  "profile": "SBX-SALY-PROFILE-LIMITED",
+                  "status": "INACTIVE"
+                }
+              ],
+              "table": "sbx_saly_accounts",
+              "unique": "lower(email)"
+            },
+            "seed": "FICTITIOUS_ONLY",
+            "standards": [
+              "STD-DB-01..09: plural snake_case, PK bigint identidad, created_at/updated_at, RLS activo sin privilegios a PUBLIC, migración V<n> con rollback U<n> que conserva datos"
+            ],
+            "store": "SANDBOX_RELATIONAL_DB"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Cada intento fallido se registra con la cuenta o el correo normalizado, la hora, el resultado y el correlation id; nunca la contraseña. El bloqueo temporal se calcula desde ese registro y sobrevive a reinicios."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9426"
+      ],
+      "outcome": "Cada intento fallido se registra con la cuenta o el correo normalizado, la hora, el resultado y el correlation id; nunca la contraseña. El bloqueo temporal se calcula desde ese registro y sobrevive a reinicios.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+      "rule_code": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+          "source_ref": "supabase://lf_ops.reglas/9426",
+          "source_status": "VIGENTE",
+          "titulo": "Registro de intentos fallidos",
+          "valor_config": {
+            "lockout_source": "PERSISTED_ATTEMPTS",
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "password_in_record": "DENY",
+            "schema": {
+              "columns": {
+                "account_id": "bigint NULL, FK a sbx_saly_accounts(id)",
+                "correlation_id": "varchar(64) NOT NULL",
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "id": "bigint identidad, PK",
+                "normalized_email": "varchar(254) NOT NULL",
+                "occurred_at": "timestamptz NOT NULL DEFAULT now()",
+                "outcome": "varchar(24) NOT NULL"
+              },
+              "table": "sbx_saly_login_attempts"
+            },
+            "store": "SANDBOX_RELATIONAL_DB"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "La sesión emitida se registra (solo el hash del token, la cuenta, el portal, creación, último uso, vencimiento y revocación). Al autenticar se revoca la sesión activa anterior de la misma cuenta y portal en la misma transacción. Cerrar sesión revoca el registro; un token revocado o vencido se rechaza."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9427"
+      ],
+      "outcome": "La sesión emitida se registra (solo el hash del token, la cuenta, el portal, creación, último uso, vencimiento y revocación). Al autenticar se revoca la sesión activa anterior de la misma cuenta y portal en la misma transacción. Cerrar sesión revoca el registro; un token revocado o vencido se rechaza.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS",
+      "rule_code": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+          "source_ref": "supabase://lf_ops.reglas/9427",
+          "source_status": "VIGENTE",
+          "titulo": "Sesiones por portal",
+          "valor_config": {
+            "client_storage": {
+              "key": "sbx-saly-session-token",
+              "password_storage": "DENY",
+              "storage": "sessionStorage"
+            },
+            "logout_endpoint": {
+              "auth": "Authorization: Bearer",
+              "idempotent": "token ya revocado, vencido o ausente también responde 204",
+              "operation": "POST /api/saly/auth/logout",
+              "response": {
+                "http_status": 204
+              },
+              "revokes": "solo la sesión del token, revoked_reason LOGOUT"
+            },
+            "max_active_per_account_portal": 1,
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "portal": "SALY_EMPRESAS",
+            "rejection_reason_mapping": {
+              "revoked_reason LOGOUT": "LOGGED_OUT",
+              "revoked_reason REPLACED": "REPLACED",
+              "sin token": "MISSING",
+              "token desconocido": "INVALID",
+              "vencida o inactiva": "EXPIRED"
+            },
+            "replace_previous": "ATOMIC_REVOKE",
+            "revoked_reason_values": [
+              "LOGOUT",
+              "REPLACED",
+              "EXPIRED"
+            ],
+            "schema": {
+              "check": "expires_at > created_at",
+              "columns": {
+                "account_id": "bigint NOT NULL, FK a sbx_saly_accounts(id)",
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "expires_at": "timestamptz NOT NULL",
+                "id": "bigint identidad, PK",
+                "last_seen_at": "timestamptz NOT NULL DEFAULT now()",
+                "portal": "varchar(24) NOT NULL DEFAULT 'SALY_EMPRESAS'",
+                "revoked_at": "timestamptz NULL",
+                "revoked_reason": "varchar(12) NULL",
+                "token_hash": "char(64) NOT NULL UNIQUE, SHA-256 hex",
+                "updated_at": "timestamptz NOT NULL DEFAULT now(), trigger"
+              },
+              "table": "sbx_saly_sessions",
+              "unique_active": "una fila con revoked_at NULL por (account_id, portal)"
+            },
+            "session_endpoint": {
+              "auth": "Authorization: Bearer",
+              "operation": "GET /api/saly/auth/session",
+              "rejection": "SESSION_TRANSPORT.rejection (401 con session_rejected)",
+              "response": {
+                "body": {
+                  "expires_at": "ISO-8601 UTC",
+                  "portal": "SALY_EMPRESAS",
+                  "profile": "string",
+                  "user_display_name": "string"
+                },
+                "http_status": 200
+              },
+              "updates": "last_seen_at"
+            },
+            "store": "SANDBOX_RELATIONAL_DB",
+            "token_storage": "HASH_ONLY"
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1306",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
