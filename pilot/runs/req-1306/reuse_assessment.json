@@ -1,0 +1,498 @@
+{
+  "finding_policy": {
+    "closed": [],
+    "cutoff_commit": "40d5095e7f424c3ae538c72e5151a5763b6fb2d2",
+    "informed": [],
+    "open_defects": [],
+    "reports": {},
+    "version": "T7_OPEN_FINDING_REUSE_V1"
+  },
+  "obligations": [
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 173,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 26
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    }
+  ],
+  "schema_index": {
+    "base_commit": "40d5095e7f424c3ae538c72e5151a5763b6fb2d2",
+    "version": "T7_SCHEMA_INDEX_V1"
+  },
+  "schema_version": "T7_REUSE_ASSESSMENT_V1"
+}
