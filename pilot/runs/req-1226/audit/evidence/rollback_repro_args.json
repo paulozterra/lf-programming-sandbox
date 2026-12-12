@@ -1,0 +1,18 @@
+{
+  "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+  "jar": "/tmp/claude-0/aud/src/apps/time-service/target/time-service-0.0.1-SNAPSHOT.jar",
+  "rollback_dir": "/tmp/claude-0/aud/src/apps/time-service/src/main/resources/db/rollback",
+  "u1": "U1__sbx_b2b_login.sql",
+  "u2": "U2__sbx_colab_list.sql",
+  "psql": ["psql", "-h", "/var/tmp/audpg", "-p", "55432"],
+  "admin_user": "postgres",
+  "app_user": "audit",
+  "db": "pilot",
+  "port": 18080,
+  "demo_email": "demo@sandbox.test",
+  "cases": [
+    {"case": "POSITIVE_U1_alone_with_V2_present", "rollbacks": ["u1"], "single_transaction": false},
+    {"case": "CONTROL_U1_alone_single_transaction", "rollbacks": ["u1"], "single_transaction": true},
+    {"case": "NEGATIVE_reverse_order_U2_then_U1", "rollbacks": ["u2", "u1"], "single_transaction": false}
+  ]
+}

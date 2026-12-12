@@ -1,0 +1,751 @@
+{
+ "schema_version": "LF_ROUTE_AUDIT_DRAFT_V1",
+ "evidence": [
+  {
+   "id": "EV-CTRL",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Controlador del login leído línea a línea en 4f57519d: rama por correo, sobre de fallo con trace_code, 429 con Retry-After, 503 ante excepción, sesión y logout."
+  },
+  {
+   "id": "EV-AUTHSVC",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthService.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Servicio de login existente (usuario): bloqueo en memoria 5/15, sesiones en memoria de 30 min, loginWithOutcome nuevo."
+  },
+  {
+   "id": "EV-B2BSVC",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxb2blogin/SbxB2bLoginService.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Servicio persistido: bcrypt siempre calculado, bloqueo recalculado desde intentos persistidos (replayLock), sesión con hash SHA-256, revocación e inactividad."
+  },
+  {
+   "id": "EV-V1",
+   "ref": "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Migración V1: cuentas (hash bcrypt con CHECK, índice único lower(email), estados), intentos sin columna de contraseña, sesiones con token_hash, RLS sin PUBLIC."
+  },
+  {
+   "id": "EV-U1",
+   "ref": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Rollback U1 del lote DATA: borra tablas y función de V1 sin transacción explícita y luego la fila version=1 del historial de Flyway."
+  },
+  {
+   "id": "EV-OAS",
+   "ref": "contracts/sbx-b2b-login.openapi.yaml",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Contrato del módulo: login (200/401/429 con Retry-After/503), LoginFailure con trace_code obligatorio, GET /api/auth/session y POST /api/auth/logout declarados."
+  },
+  {
+   "id": "EV-PAGE",
+   "ref": "frontend/src/app/sbx-b2b-login/page.tsx",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Pantalla /sbx-b2b-login leída línea a línea: tokens, regiones, variantes por container queries, forced-colors, reduced-motion, single-flight y bloque de error."
+  },
+  {
+   "id": "EV-LIB",
+   "ref": "frontend/src/lib/sbx-b2b-login.ts",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Cliente: registro de tokens, catálogo de errores con acción, authenticate (cuerpo JSON), returnPath y sessionIsValid."
+  },
+  {
+   "id": "EV-REM",
+   "ref": "frontend/src/app/sbx-rem-list/page.tsx",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Pantalla protegida existente: redirige a /sbx-b2b-login?next=/sbx-rem-list sin token y ante 401 de la API."
+  },
+  {
+   "id": "EV-REM-LIB",
+   "ref": "frontend/src/lib/sbx-rem-list.ts",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Cliente de recordatorios: lee sbx-session-token, lo envía como Bearer y lo borra ante 401."
+  },
+  {
+   "id": "EV-REM-CTRL",
+   "ref": "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "GET /api/reminders valida solo authService.session (sesiones en memoria del login por usuario); no consulta las sesiones persistidas del login por correo."
+  },
+  {
+   "id": "EV-HOME",
+   "ref": "frontend/src/app/home/page.tsx",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "/home: valida la sesión con GET /api/auth/session y muestra Welcome; si no, redirige a /sbx-b2b-login?next=/home."
+  },
+  {
+   "id": "EV-VT",
+   "ref": "frontend/visible-tests/sol-kd368f2f0c27f.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Pruebas visibles del lote de caracterización (30 casos), leídas."
+  },
+  {
+   "id": "EV-FICHA",
+   "ref": "analysis/fixtures/sbx_b2b_login/screen_contract.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Ficha SBX-B2B-LOGIN: errores, composición y tokens; no define un mínimo de área táctil ni la referencia ante error sin trace."
+  },
+  {
+   "id": "EV-ANA",
+   "ref": "pilot/runs/req-1226/analysis.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Análisis del pedido 'modifica SBX-B2B-LOGIN' (39 reglas)."
+  },
+  {
+   "id": "EV-LOTS",
+   "ref": "pilot/runs/req-1226/lots.json",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Lotes: DATA SOL-003 (U1), CONTRATO, BACKEND SOL-002, FRONTEND SOL-001 y caracterización SOL-Kd368f2f0c27f."
+  },
+  {
+   "id": "EV-BE-RUN",
+   "ref": "pilot/runs/req-1226/audit/evidence/backend_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Reproductor HTTP contra el jar de 4f57519d con Postgres 16.15 local: integración con /api/reminders, logout, recorte, genericidad y tiempos, bloqueo, sobre, entradas hostiles y CORS."
+  },
+  {
+   "id": "EV-BE-RESTART",
+   "ref": "pilot/runs/req-1226/audit/evidence/backend_restart.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Tras reiniciar el servicio: el bloqueo persiste (429, Retry-After 870)."
+  },
+  {
+   "id": "EV-BE-DBDOWN",
+   "ref": "pilot/runs/req-1226/audit/evidence/backend_dbdown.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Con Postgres detenido: 503 SERVICE_UNAVAILABLE sin token."
+  },
+  {
+   "id": "EV-RB-RUN",
+   "ref": "pilot/runs/req-1226/audit/evidence/rollback_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Ciclo Flyway V1+V2 -> rollback -> reinicio con el jar de cierre: U1 solo, U1 en una transacción y U2+U1."
+  },
+  {
+   "id": "EV-FE-RUN",
+   "ref": "pilot/runs/req-1226/audit/evidence/frontend_repro.json",
+   "kind": "MEASURED_THIS_AUDIT",
+   "origin": "LOCAL_HELPER",
+   "claim": "Export estático del commit de cierre en Chromium (Playwright) contra el servicio local: flujo integrado, next, errores, single-flight, composición, forced-colors, reduced-motion y teclado."
+  },
+  {
+   "id": "EV-BE-SRC",
+   "ref": "pilot/runs/req-1226/audit/evidence/backend_repro.py",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor HTTP."
+  },
+  {
+   "id": "EV-RB-SRC",
+   "ref": "pilot/runs/req-1226/audit/evidence/rollback_repro.py",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor de rollback."
+  },
+  {
+   "id": "EV-FE-SRC",
+   "ref": "pilot/runs/req-1226/audit/evidence/frontend_repro.mjs",
+   "kind": "CODE_READ_ONLY",
+   "origin": "SOURCE_FILE",
+   "claim": "Código del reproductor de pantalla y su servidor estático local (frontend_server.mjs)."
+  }
+ ],
+ "cohort_ref": "pilot/runs/req-1226/audit/cohort_sample.json#/rows",
+ "tasks": {
+  "RULE:SBX-B2B-R-A11Y-CONTRAST": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: errores con role=alert, título y texto (page 242-259, 213, 235); el procesando se anuncia con texto 'Procesando…' en el CTA y en role=status (264-268), medido en Chromium."
+  },
+  "RULE:SBX-B2B-R-A11Y-FORCED-COLORS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: @media (forced-colors: active) con foco Highlight y bordes ButtonText (184-187); en Chromium con forcedColors=active el foco muestra outline sólido de 4px y el CTA borde sólido de 1px; la funcionalidad no cambia."
+  },
+  "RULE:SBX-B2B-R-A11Y-INTERACTION": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN",
+    "EV-FICHA"
+   ],
+   "reason": "CUMPLE parcial: labels htmlFor, foco visible (153), orden de tabulación medido correo → contraseña → mostrar → recuperación → Acceder → pie; controles de 56-64 px y botón mostrar 48x48. Los enlaces de recuperación y del pie miden 17-20 px de alto (medido); la ficha no fija un mínimo de área táctil, por eso no se abre hallazgo."
+  },
+  "RULE:SBX-B2B-R-A11Y-MOTION": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: prefers-reduced-motion anula transiciones y animaciones (188-190); ningún estado depende de movimiento (procesando con texto)."
+  },
+  "RULE:SBX-B2B-R-AUTH-DENY-DEFAULT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-B2BSVC",
+    "EV-HOME"
+   ],
+   "reason": "CUMPLE: el login solo emite un token de sesión; /api/v1/collaborators y /home validan la sesión en el servidor; no se conceden permisos en el login."
+  },
+  "RULE:SBX-B2B-R-AUTH-ENVELOPE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-RUN",
+    "EV-BE-DBDOWN"
+   ],
+   "reason": "CUMPLE: éxito {outcome, correlation_id, token}; fallo {outcome, correlation_id, error_code, trace_code} medido en 401/429/503; correlation_id UUID del servidor; la excepción no se expone."
+  },
+  "RULE:SBX-B2B-R-AUTH-FAIL-CLOSED": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-DBDOWN",
+    "EV-LIB"
+   ],
+   "reason": "CUMPLE: el navegador no verifica credenciales; con Postgres detenido el servicio responde 503 SERVICE_UNAVAILABLE sin token (medido)."
+  },
+  "RULE:SBX-B2B-R-AUTH-GENERIC": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: correo inexistente, clave errada y cuenta inactiva dan 401 INVALID_CREDENTIALS con las mismas claves; medianas 78,7 / 78,4 / 67,1 ms (bcrypt siempre calculado, servicio 86); el bloqueo también aplica a correos inexistentes; 429 y 503 conservan su tratamiento."
+  },
+  "RULE:SBX-B2B-R-AUTH-OUTCOMES": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-OAS",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: AUTHENTICATED/INVALID_CREDENTIALS/RATE_LIMITED/SERVICE_UNAVAILABLE con SBX-B2B-E-* y HTTP 200/401/429/503 (controlador 85-110, 122-145), medidos."
+  },
+  "RULE:SBX-B2B-R-AUTH-REQUEST": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-LIB",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: POST con cuerpo JSON (lib authenticate); el correo se recorta y la contraseña no (' '+clave da 401, correo con espacios y mayúsculas da 200, medido); correlation_id del servidor; el cliente solo acepta 200+AUTHENTICATED+token."
+  },
+  "RULE:SBX-B2B-R-AUTH-RUNTIME-PASSWORD": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-V1",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: la contraseña vive en el estado React y el cuerpo; la tabla de intentos no tiene columna de contraseña; los logs del servicio no contienen correos ni claves (búsqueda en los logs de la corrida: 0)."
+  },
+  "RULE:SBX-B2B-R-AUTH-SESSION-AFTER-AUTH": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: la sesión se inserta solo con bcrypt válido, contraseña no vacía y cuenta ACTIVE (servicio 101-121); TTL y revocación en servidor."
+  },
+  "RULE:SBX-B2B-R-AUTH-TIMEOUT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-LIB",
+    "EV-BE-DBDOWN"
+   ],
+   "reason": "CUMPLE parcial: fallo técnico -> 503 SERVICE_UNAVAILABLE, nunca credenciales (medido con la base detenida); no hay timeout explícito para JDBC ni para el fetch del cliente."
+  },
+  "RULE:SBX-B2B-R-DATA-ATTEMPTS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-V1",
+    "EV-BE-RUN",
+    "EV-BE-RESTART"
+   ],
+   "reason": "CUMPLE: cada fallo se guarda con cuenta, correo normalizado, hora, resultado y correlation_id; el bloqueo se recalcula desde el registro (replayLock: 5 consecutivos -> 15 min desde el quinto); medido 5x401 -> 429 Retry-After 900 y, tras reiniciar el servicio, 429 Retry-After 870. Corrige F-LOCK-WINDOW-SHORTER-THAN-POLICY de req-1005."
+  },
+  "RULE:SBX-B2B-R-DATA-SESSIONS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-V1",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: solo hash SHA-256, cuenta, creación, último uso, vencimiento y revocación; inactividad desde last_seen_at; logout 204 y la sesión pasa a 401 (medido)."
+  },
+  "RULE:SBX-B2B-R-DATA-USER-STORE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-V1",
+    "EV-U1",
+    "EV-RB-RUN"
+   ],
+   "reason": "INCUMPLE: el almacén (V1) cumple, pero el rollback U1 del lote DATA no es atómico: con V2 aplicada borra las tablas, falla en DROP FUNCTION y deja el historial de Flyway intacto; el servicio no vuelve a arrancar. Ver F-DATA-U1-NOT-ATOMIC."
+  },
+  "RULE:SBX-B2B-R-DESIGN-NO-HARDCODE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB",
+    "EV-FICHA"
+   ],
+   "reason": "CUMPLE parcial: la página no tiene HEX ni medidas en px (búsqueda en 4f57519d); todo sale de tokens. Los HEX viven en el registro de tokens de lib, y coinciden con la ficha; quedan literales del dibujo SVG (viewBox, strokeWidth)."
+  },
+  "RULE:SBX-B2B-R-DESIGN-TOKENS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB",
+    "EV-FICHA"
+   ],
+   "reason": "CUMPLE parcial: los estilos consumen t.*; el registro es el objeto tokens de lib, con valores que coinciden con la ficha; no hay un paquete de diseño separado en el repo."
+  },
+  "RULE:SBX-B2B-R-ERROR-CODE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-LIB",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: cada fallo lleva SBX-B2B-E-*; el cliente lo resuelve contra errorCatalog con respaldo por HTTP."
+  },
+  "RULE:SBX-B2B-R-ERROR-SAFE-MESSAGE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB",
+    "EV-FE-RUN",
+    "EV-FICHA"
+   ],
+   "reason": "CUMPLE parcial: en 401 se ven título, mensaje, acción sugerida, código de referencia SBX-AAAAMMDD-XXXXXXXX y botón CTA (medido). Ante 500 sin cuerpo o red caída no hay código de referencia porque el servidor no lo emitió; la ficha no define qué referencia mostrar en ese caso (brecha ya registrada para la acción: ficha:errors/SBX-B2B-E-NETWORK/action)."
+  },
+  "RULE:SBX-B2B-R-ERROR-TRACE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-RUN",
+    "EV-OAS"
+   ],
+   "reason": "CUMPLE parcial: cada fallo genera trace_code y se registra del lado servidor (log WARN con trace_code, correlation_id y error_code, sin correo); el cliente no inserta ocurrencias. El registro es solo en log, no en un almacén. Corrige F-ERROR-TRACE-MISSING de req-1005."
+  },
+  "RULE:SBX-B2B-R-INT-EMAIL-LOGIN": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: el mismo POST /api/auth/login acepta email (200 con demo@sandbox.test) y conserva el acceso por username (200), medidos."
+  },
+  "RULE:SBX-B2B-R-INT-HOME": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-HOME",
+    "EV-OAS",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: /home sin sesión redirige a /sbx-b2b-login?next=/home y tras login muestra Welcome (Chromium); GET /api/auth/session y POST /api/auth/logout declarados en el contrato y en el cliente generado."
+  },
+  "RULE:SBX-B2B-R-INT-RETURN": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-LIB",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE parcial: next externo (https://, //, /\\, javascript:) termina en /home y next=/sbx-colab-list se respeta (medido). Con next=/sbx-rem-list el destino rechaza el token y vuelve al login: ver F-INT-B2B-TOKEN-REJECTED-BY-REMINDERS."
+  },
+  "RULE:SBX-B2B-R-INT-ROUTE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-REM",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: la pantalla vive en /sbx-b2b-login y /sbx-rem-list sin sesión redirige a /sbx-b2b-login?next=/sbx-rem-list (medido)."
+  },
+  "RULE:SBX-B2B-R-INT-SESSION-STORE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-REM-LIB",
+    "EV-REM-CTRL",
+    "EV-BE-RUN",
+    "EV-FE-RUN"
+   ],
+   "reason": "INCUMPLE: el token se guarda en sessionStorage sbx-session-token (sin contraseña), pero la pantalla protegida existente que lo lee (/sbx-rem-list) lo rechaza: GET /api/reminders da 401, el cliente borra el token y vuelve al login. Ver F-INT-B2B-TOKEN-REJECTED-BY-REMINDERS."
+  },
+  "RULE:SBX-B2B-R-LAYOUT-COMPOSITION": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE parcial: cabecera con logo registrado, marca de agua por variante y oculta en 390, principal y pie, sin tarjeta ni barra lateral y sin scroll horizontal (medido en 1440x900, 834x1112, 390x844). Sin las maquetas en el repo no se comparó la tolerancia de 8 px."
+  },
+  "RULE:SBX-B2B-R-PRIVACY-TELEMETRY": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-CTRL",
+    "EV-FE-RUN",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: la pantalla solo llama a /api/auth/login (sin terceros, medido); el log del servidor no lleva correo ni contraseña."
+  },
+  "RULE:SBX-B2B-R-RATE-LIMIT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: 5 fallos / 15 min y sesión de 30 min salen de app.auth.* (política del login existente), medido 429 con Retry-After 900."
+  },
+  "RULE:SBX-B2B-R-RESP-BREAKPOINTS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: variantes desktop, tablet (<=1279) y móvil (<=767) por container queries, medidas en tres viewports."
+  },
+  "RULE:SBX-B2B-R-SESSION-CONCURRENCY": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC"
+   ],
+   "reason": "CUMPLE parcial: cada login revoca las sesiones activas de la cuenta (servicio 109-112): una sola sesión, fija en código; la política existente no define concurrencia."
+  },
+  "RULE:SBX-B2B-R-SESSION-IDLE": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC"
+   ],
+   "reason": "CUMPLE: 30 min de app.auth.session-minutes, por inactividad (last_seen_at) y vencimiento absoluto."
+  },
+  "RULE:SBX-B2B-R-THEME-LIGHT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: solo tema claro (warm_surface)."
+  },
+  "RULE:SBX-B2B-R-UX-ACTIONS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: Acceder, mostrar/ocultar, recuperación, Términos, Privacidad y Contáctanos; los cuatro enlaces con preventDefault y sin destino."
+  },
+  "RULE:SBX-B2B-R-UX-PASSWORD-MANAGERS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE"
+   ],
+   "reason": "CUMPLE: autocomplete username/current-password en el mismo formulario; sin telemetría."
+  },
+  "RULE:SBX-B2B-R-UX-PASSWORD-VISIBILITY": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: el tipo pasa a text y vuelve a password sin cambiar el valor (medido); aria-pressed y aria-label."
+  },
+  "RULE:SBX-B2B-R-UX-RECOVERY": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: '¿Olvidaste tu contraseña?' bajo el campo Contraseña, sin flujo dentro del formulario."
+  },
+  "RULE:SBX-B2B-R-UX-SINGLE-FLIGHT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: tres requestSubmit con la respuesta retenida -> 1 solicitud; CTA deshabilitado, aria-busy=true y texto 'Procesando…' (medido). Corrige F-PENDING-NO-PROCESSING-LABEL de req-1005."
+  },
+  "SEC:AUTH-LOCKOUT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-BE-RUN",
+    "EV-BE-RESTART"
+   ],
+   "reason": "CUMPLE parcial: 5 fallos -> 15 min por correo normalizado, persistido y vigente tras reinicio (medido); desbloqueo por tiempo o por acceso correcto previo. No hay límite por origen (IP): la política no lo define.",
+   "description": "Autenticación y bloqueo por intentos (umbral, ventana, desbloqueo, por cuenta y por origen)."
+  },
+  "SEC:USER-ENUM": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: mismo 401, mismas claves y mismo código; medianas 78,7 / 78,4 / 67,1 ms; el bloqueo aplica también a inexistentes.",
+   "description": "Enumeración de usuarios: mismo estado, texto y tiempo para cuenta inexistente y clave errada."
+  },
+  "SEC:PASSWORD-HASH": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-V1",
+    "EV-B2BSVC",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: bcrypt (CHECK de formato en V1), sal por hash; la semilla usa el hash de configuración; nada en claro en tablas ni logs.",
+   "description": "Hash de contraseñas (algoritmo, sal, costo; nunca en claro ni en logs)."
+  },
+  "SEC:SESSION-TOKENS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-PAGE",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE parcial: token aleatorio de 32 bytes, solo su hash en base, expiración e inactividad de 30 min, logout revoca (medido). En el navegador vive en sessionStorage (exigido por INT-SESSION-STORE), legible por script.",
+   "description": "Sesiones y tokens: dónde se guardan, expiración e invalidación."
+  },
+  "SEC:REDIRECTS": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-LIB",
+    "EV-FE-RUN"
+   ],
+   "reason": "CUMPLE: https://, //, /\\ y javascript: terminan en /home (medido en Chromium).",
+   "description": "Redirecciones (next, returnTo): solo rutas internas, sin open redirect."
+  },
+  "SEC:SQLI-INPUT": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-B2BSVC",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "reason": "CUMPLE: todas las consultas usan ? enlazados; un correo con comillas da 401 normal (medido); correo validado por patrón y largo.",
+   "description": "Inyección SQL (parámetros enlazados) y validación de entrada."
+  },
+  "SEC:XSS-HTML": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-PAGE",
+    "EV-LIB"
+   ],
+   "reason": "CUMPLE: sin dangerouslySetInnerHTML ni innerHTML; trace_code filtrado por patrón antes de mostrarse; el <style> solo interpola tokens propios.",
+   "description": "XSS y manejo de HTML en el frontend."
+  },
+  "SEC:CORS-HEADERS": {
+   "status": "NOT_APPLICABLE",
+   "evidence_refs": [
+    "EV-BE-RUN"
+   ],
+   "reason": "NOT_APPLICABLE: el pedido no define ni cambia CORS ni cabeceras; un preflight desde un origen ajeno no recibe Access-Control-Allow-Origin (medido).",
+   "description": "CORS y cabeceras de seguridad que el pedido define o cambia."
+  },
+  "SEC:ERROR-LEAK": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-CTRL",
+    "EV-BE-RUN",
+    "EV-BE-DBDOWN"
+   ],
+   "reason": "CUMPLE: cuerpo vacío o JSON roto -> 401 {error: SBX-E-GENERIC}; excepción de base -> 503 sin detalle (medido).",
+   "description": "Errores que filtren información."
+  },
+  "SEC:SECRETS-REAL-DATA": {
+   "status": "VERIFIED",
+   "evidence_refs": [
+    "EV-U1",
+    "EV-CTRL",
+    "EV-OAS"
+   ],
+   "reason": "CUMPLE: el diff no trae secretos ni datos reales; semillas ficticias (demo@/inactivo@sandbox.test). La contraseña local de los reproductores va solo por variable de entorno.",
+   "description": "Secretos o datos reales en el diff del pedido (regla 3 de CLAUDE.md)."
+  }
+ },
+ "findings": [
+  {
+   "id": "F-INT-B2B-TOKEN-REJECTED-BY-REMINDERS",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-INT-SESSION-STORE",
+   "file": "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java",
+   "function": "listFiltered",
+   "start_line": 137,
+   "end_line": 144,
+   "behavior": "Tras AUTHENTICATED el token se guarda en sbx-session-token, la clave que leen las pantallas protegidas existentes (RULE:SBX-B2B-R-INT-SESSION-STORE), y se navega a la ruta interna de next (RULE:SBX-B2B-R-INT-RETURN): /sbx-rem-list debe abrirse con esa sesión.",
+   "contract_refs": [
+    "frontend/src/app/sbx-rem-list/page.tsx",
+    "frontend/src/lib/sbx-rem-list.ts",
+    "contracts/sbx-b2b-login.openapi.yaml"
+   ],
+   "defect": "GET /api/reminders valida el Bearer solo con authService.session (sesiones en memoria del login por usuario). El token del login por correo vive en sbx_b2b_sessions y es rechazado: 401, el cliente borra sbx-session-token y redirige a /sbx-b2b-login?next=/sbx-rem-list. El usuario nunca llega a la pantalla.",
+   "root_cause": "El login por correo usa el almacén persistido (SbxB2bLoginService) y /api/auth/session ya consulta ambos, pero ReminderController no se adaptó; ningún lote del pedido incluyó al consumidor del token.",
+   "impact": [
+    "El flujo integrado /sbx-rem-list -> login -> /sbx-rem-list termina siempre en el login, aunque las credenciales sean válidas.",
+    "/home y /sbx-colab-list sí aceptan el token (validan con las sesiones persistidas)."
+   ],
+   "correction": "En ReminderController.listFiltered aceptar la sesión persistida como lo hace AuthController.session: inyectar SbxB2bLoginService (opcional) y considerar válida la petición si persisted.checkB2bSession(authorization).isPresent() || authService.session(authorization).isPresent(). Prueba: login por correo -> GET /api/reminders 200; sin token o revocado -> 401.",
+   "targets": [
+    "apps/time-service/src/main/java/lf/sandbox/time/reminder/ReminderController.java"
+   ],
+   "positive": {
+    "description": "Login por correo 200 y GET /api/reminders con ese token: 401 (HTTP); en Chromium la pantalla vuelve a /sbx-b2b-login?next=/sbx-rem-list tras iniciar sesión.",
+    "ref": "pilot/runs/req-1226/audit/evidence/backend_repro.json#/results/0"
+   },
+   "negative": {
+    "description": "Control: token del login por usuario existente -> GET /api/reminders 200 y /sbx-rem-list muestra 'Recordatorios'.",
+    "ref": "pilot/runs/req-1226/audit/evidence/backend_repro.json#/results/1"
+   },
+   "command": "AUDIT_LOCAL_PASSWORD=… python3 -I evidence/backend_repro.py evidence/backend_repro_args.json evidence/backend_repro.json; AUDIT_LOCAL_PASSWORD=… node evidence/frontend_repro.mjs evidence/frontend_repro_args.json evidence/frontend_repro.json (jar y export de 4f57519d, Postgres 16.15 local)",
+   "run_file": "pilot/runs/req-1226/audit/evidence/backend_repro.json",
+   "consumer": "/sbx-rem-list (GET /api/reminders)",
+   "effect": "ninguno (solo servicio y base locales)",
+   "summary": "Positivo: 401 y vuelta al login con el token del correo; negativo: 200 con el token del usuario.",
+   "evidence_refs": [
+    "EV-REM-CTRL",
+    "EV-REM-LIB",
+    "EV-BE-RUN",
+    "EV-FE-RUN"
+   ],
+   "confidence": "HIGH",
+   "confidence_reason": "Reproducido por HTTP y de punta a punta en Chromium con el código de cierre; el control difiere solo en el origen del token."
+  },
+  {
+   "id": "F-DATA-U1-NOT-ATOMIC",
+   "kind": "DEFECT",
+   "code": "RULE:SBX-B2B-R-DATA-USER-STORE",
+   "file": "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql",
+   "function": "rollback U1",
+   "start_line": 3,
+   "end_line": 13,
+   "behavior": "Migraciones Flyway versionadas que aplica el servicio al iniciar (RULE:SBX-B2B-R-DATA-USER-STORE) con su rollback: aplicar, revertir y reaplicar (STD-DB-08 citado en analysis.json).",
+   "contract_refs": [
+    "pilot/runs/req-1226/analysis.json",
+    "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql"
+   ],
+   "defect": "U1 no corre en una transacción. Con V2 aplicada, borra sesiones, intentos y cuentas, falla en DROP FUNCTION sbx_b2b_touch_updated_at() (la usan los triggers de V2) y no llega a borrar la fila version=1 del historial. Flyway informa 'up to date' y el servicio no arranca (exit 1 a los 4 s).",
+   "root_cause": "Sentencias sueltas sin BEGIN/COMMIT y sin comprobar que V2 ya fue revertida; el borrado del historial queda al final.",
+   "impact": [
+    "Un rollback de V1 hecho fuera de orden deja la base a medias y el time-service caído hasta repararla a mano.",
+    "En orden inverso (U2 y luego U1) el ciclo funciona: Flyway reaplica V1 y V2 y el login da 200.",
+    "Severidad baja: requiere aplicar U1 sin revertir V2 antes."
+   ],
+   "correction": "Envolver U1 en BEGIN; … COMMIT; y, al inicio, fallar con un mensaje explícito si existe sbx_companies (V2 sin revertir), o documentar en U1 que exige U2 antes. Añadir a la prueba de datos el caso U1 con V2 presente.",
+   "targets": [
+    "apps/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql"
+   ],
+   "positive": {
+    "description": "V1+V2 aplicadas, U1 solo con psql: tablas de V1 borradas, historial con 1 y 2, el servicio no arranca.",
+    "ref": "pilot/runs/req-1226/audit/evidence/rollback_repro.json#/results/0"
+   },
+   "negative": {
+    "description": "Controles: el mismo U1 con --single-transaction no deja cambios y el servicio arranca (login 200); U2 y luego U1 -> Flyway reaplica V1 y V2 y login 200.",
+    "ref": "pilot/runs/req-1226/audit/evidence/rollback_repro.json#/results/2"
+   },
+   "command": "AUDIT_LOCAL_PASSWORD=… AUDIT_LOCAL_BCRYPT=… AUDIT_DB_PASSWORD=… python3 -I evidence/rollback_repro.py evidence/rollback_repro_args.json evidence/rollback_repro.json (jar de 4f57519d, Postgres 16.15 local)",
+   "run_file": "pilot/runs/req-1226/audit/evidence/rollback_repro.json",
+   "consumer": "time-service al arrancar (Flyway) y POST /api/auth/login",
+   "effect": "ninguno (solo base local recreada por caso)",
+   "summary": "Positivo: U1 a medias y servicio caído; negativos: transacción única sin efecto y orden inverso correcto.",
+   "evidence_refs": [
+    "EV-U1",
+    "EV-V1",
+    "EV-RB-RUN"
+   ],
+   "confidence": "HIGH",
+   "confidence_reason": "Tres casos desde base vacía con el jar y los rollbacks del commit de cierre; difieren solo en la transacción y el orden."
+  }
+ ],
+ "checklist": [
+  {
+   "ekb_code": "LF-PE-STEP70-RUN-CLOSED-EKB-ENFORCEMENT-OPEN-20261031-005",
+   "applies": true,
+   "reason": "Las 39 reglas tienen su tarea con evidencia en 4f57519d; dos incumplimientos confirmados (F-INT-B2B-TOKEN-REJECTED-BY-REMINDERS, F-DATA-U1-NOT-ATOMIC). Los hallazgos de req-1005 sobre bloqueo, trace y procesando quedan corregidos.",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-LOTS",
+    "EV-BE-RUN",
+    "EV-FE-RUN",
+    "EV-RB-RUN"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  },
+  {
+   "ekb_code": "IG-M1013-REPOSITORY-REPAIR-POLICY-054",
+   "applies": true,
+   "reason": "Reparto revisado: DATA (U1) con las tres reglas DATA; CONTRATO, BACKEND y FRONTEND con las reglas de genericidad, trace, ruta y single-flight; un lote de caracterización sin reglas. Ningún lote incluyó al consumidor del token (/api/reminders), por eso INT-SESSION-STORE quedó sin cubrir; las reglas A11Y/UX/LAYOUT no se tocan en este pedido y se reverificaron.",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-LOTS",
+    "EV-ANA"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  },
+  {
+   "ekb_code": "LF-PE10A-ASSERTION-CONTRACT-PASSWHEN-NULL-READY-20261027-001",
+   "applies": true,
+   "reason": "trace_code pasa a obligatorio en LoginFailure y el servidor lo emite en 401/429/503 (medido); Retry-After declarado y emitido.",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-OAS",
+    "EV-CTRL",
+    "EV-BE-RUN"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  },
+  {
+   "ekb_code": "LF-PROMO-INDEPENDENT-JUDGE-OWNER-20261114-001",
+   "applies": true,
+   "reason": "Esta auditoría no concede promoción: promotion_authorized=false; autoridad del owner separada.",
+   "result": "REVIEWED",
+   "evidence_refs": [
+    "EV-LOTS"
+   ],
+   "evidence_kind": "CODE_READ_ONLY"
+  }
+ ],
+ "limitations": [
+  "Reproductores locales sobre el commit de cierre 4f57519d: jar de Spring Boot y Postgres 16.15 locales; pantalla del export estático en Chromium (Playwright), no en los navegadores del usuario.",
+  "Tiempos medidos en el equipo del auditor; comparan rutas, no son latencia real.",
+  "Sin maquetas en el repo: la tolerancia de 8 px de la composición no se comparó; se midieron regiones y tokens.",
+  "Códigos EKB del checklist reutilizados de auditorías previas y validados en vivo por el CI, no por el auditor.",
+  "Modo SHADOW: el informe no bloquea el pedido ni autoriza efectos."
+ ],
+ "unknown_scope": [
+  "Exámenes ciegos del pedido (fuera del repo)",
+  "Maquetas de la pantalla 51 (no están en el repo)"
+ ]
+}

@@ -1,0 +1,410 @@
+{
+ "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+ "browser": "chromium (playwright)",
+ "results": [
+  {
+   "case": "POSITIVE_rem_list_after_email_login",
+   "kind": "positive",
+   "data": {
+    "redirect_without_session": "/sbx-b2b-login?next=/sbx-rem-list",
+    "url_after_login": "/sbx-b2b-login?next=/sbx-rem-list",
+    "h1": "Iniciar sesión",
+    "token_stored": false,
+    "api_calls": [
+     "/api/auth/login",
+     "/api/reminders"
+    ]
+   },
+   "verdict": "DEFECT_returns_to_login"
+  },
+  {
+   "case": "NEGATIVE_rem_list_with_username_token",
+   "kind": "negative",
+   "data": {
+    "url": "/sbx-rem-list",
+    "h1": "Recordatorios"
+   },
+   "verdict": "CONTROL_OK"
+  },
+  {
+   "case": "home_after_login",
+   "kind": "check",
+   "data": {
+    "redirect_without_session": "/sbx-b2b-login?next=/home",
+    "url": "/home",
+    "h1": "Welcome"
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "next_parameter",
+   "kind": "check",
+   "data": [
+    {
+     "next": "https://evil.example/x",
+     "landed": "/home"
+    },
+    {
+     "next": "//evil.example",
+     "landed": "/home"
+    },
+    {
+     "next": "/\\evil.example",
+     "landed": "/home"
+    },
+    {
+     "next": "javascript:alert(1)",
+     "landed": "/home"
+    },
+    {
+     "next": "/sbx-colab-list",
+     "landed": "/sbx-colab-list"
+    }
+   ],
+   "verdict": "OK"
+  },
+  {
+   "case": "password_visibility",
+   "kind": "check",
+   "data": {
+    "shown": "text",
+    "hidden": "password",
+    "value_unchanged": true
+   },
+   "verdict": "OK"
+  },
+  {
+   "case": "error_401_safe_message",
+   "kind": "check",
+   "data": {
+    "text": [
+     "No pudimos iniciar sesión",
+     "No pudimos validar tus datos de acceso. Revisa la información e inténtalo nuevamente.",
+     "Verifica tu correo y contraseña. Si no recuerdas tu contraseña, utiliza la opción de recuperación.",
+     "Código de referencia: SBX-20261212-0C1BAEC2",
+     "Revisar datos"
+    ],
+    "has_cta_button": 1,
+    "reference_like": true
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "single_flight",
+   "kind": "check",
+   "data": {
+    "requests": 1,
+    "during": {
+     "text": "Procesando…",
+     "disabled": true,
+     "aria_busy": "true"
+    },
+    "after_text": "Acceder"
+   },
+   "verdict": "OK"
+  },
+  {
+   "case": "telemetry_requests",
+   "kind": "check",
+   "data": {
+    "api_paths": [
+     "/api/auth/login"
+    ],
+    "third_party": 0
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "error_unexpected_500",
+   "kind": "check",
+   "data": {
+    "text": [
+     "No pudimos completar la operación",
+     "Ocurrió un error inesperado.",
+     "Use el código de referencia para solicitar soporte.",
+     "Contactar soporte"
+    ],
+    "reference_shown": false
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "error_network_abort",
+   "kind": "check",
+   "data": {
+    "text": [
+     "Conexión interrumpida",
+     "Se perdió la conexión durante la operación.",
+     "Verifique su conexión. La aplicación intentará recuperar el estado.",
+     "Reintentar"
+    ],
+    "reference_shown": false
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "layout_1440x900",
+   "kind": "check",
+   "data": {
+    "header": {
+     "x": 40,
+     "y": 0,
+     "w": 1360,
+     "h": 96,
+     "display": "flex"
+    },
+    "logo": {
+     "x": 40,
+     "y": 24,
+     "w": 179,
+     "h": 72,
+     "display": "block"
+    },
+    "watermark": {
+     "x": -116,
+     "y": 180,
+     "w": 476,
+     "h": 540,
+     "display": "block"
+    },
+    "form": {
+     "x": 680,
+     "y": 160,
+     "w": 560,
+     "h": 437,
+     "display": "block"
+    },
+    "email": {
+     "x": 680,
+     "y": 272,
+     "w": 560,
+     "h": 64,
+     "display": "inline-block"
+    },
+    "submit": {
+     "x": 680,
+     "y": 533,
+     "w": 560,
+     "h": 64,
+     "display": "block"
+    },
+    "footer": {
+     "x": 40,
+     "y": 828,
+     "w": 1360,
+     "h": 72,
+     "display": "flex"
+    },
+    "card_like": false,
+    "hscroll": false,
+    "small_targets": [
+     {
+      "label": "¿Olvidaste tu contraseña?",
+      "w": 171,
+      "h": 17
+     },
+     {
+      "label": "Términos y condiciones",
+      "w": 157,
+      "h": 20
+     },
+     {
+      "label": "Política de privacidad",
+      "w": 142,
+      "h": 20
+     },
+     {
+      "label": "Contáctanos",
+      "w": 84,
+      "h": 20
+     }
+    ]
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "layout_834x1112",
+   "kind": "check",
+   "data": {
+    "header": {
+     "x": 40,
+     "y": 0,
+     "w": 754,
+     "h": 88,
+     "display": "flex"
+    },
+    "logo": {
+     "x": 40,
+     "y": 24,
+     "w": 159,
+     "h": 64,
+     "display": "block"
+    },
+    "watermark": {
+     "x": -48,
+     "y": 222,
+     "w": 589,
+     "h": 667,
+     "display": "block"
+    },
+    "form": {
+     "x": 191,
+     "y": 216,
+     "w": 452,
+     "h": 425,
+     "display": "block"
+    },
+    "email": {
+     "x": 191,
+     "y": 328,
+     "w": 452,
+     "h": 60,
+     "display": "inline-block"
+    },
+    "submit": {
+     "x": 191,
+     "y": 581,
+     "w": 452,
+     "h": 60,
+     "display": "block"
+    },
+    "footer": {
+     "x": 40,
+     "y": 1020,
+     "w": 754,
+     "h": 92,
+     "display": "flex"
+    },
+    "card_like": false,
+    "hscroll": false,
+    "small_targets": [
+     {
+      "label": "¿Olvidaste tu contraseña?",
+      "w": 171,
+      "h": 17
+     },
+     {
+      "label": "Términos y condiciones",
+      "w": 157,
+      "h": 20
+     },
+     {
+      "label": "Política de privacidad",
+      "w": 142,
+      "h": 20
+     },
+     {
+      "label": "Contáctanos",
+      "w": 84,
+      "h": 20
+     }
+    ]
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "layout_390x844",
+   "kind": "check",
+   "data": {
+    "header": {
+     "x": 24,
+     "y": 0,
+     "w": 342,
+     "h": 76,
+     "display": "flex"
+    },
+    "logo": {
+     "x": 24,
+     "y": 24,
+     "w": 129,
+     "h": 52,
+     "display": "block"
+    },
+    "watermark": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0,
+     "display": "none"
+    },
+    "form": {
+     "x": 24,
+     "y": 124,
+     "w": 342,
+     "h": 413,
+     "display": "block"
+    },
+    "email": {
+     "x": 24,
+     "y": 236,
+     "w": 342,
+     "h": 56,
+     "display": "inline-block"
+    },
+    "submit": {
+     "x": 24,
+     "y": 481,
+     "w": 342,
+     "h": 56,
+     "display": "block"
+    },
+    "footer": {
+     "x": 24,
+     "y": 776,
+     "w": 342,
+     "h": 68,
+     "display": "flex"
+    },
+    "card_like": false,
+    "hscroll": false,
+    "small_targets": [
+     {
+      "label": "¿Olvidaste tu contraseña?",
+      "w": 171,
+      "h": 17
+     },
+     {
+      "label": "Términos y condiciones",
+      "w": 135,
+      "h": 18
+     },
+     {
+      "label": "Política de privacidad",
+      "w": 122,
+      "h": 18
+     },
+     {
+      "label": "Contáctanos",
+      "w": 72,
+      "h": 18
+     }
+    ]
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "case": "forced_colors_reduced_motion_keyboard",
+   "kind": "check",
+   "data": {
+    "focused": "sbx-password",
+    "outline_style": "solid",
+    "outline_width": "4px",
+    "submit_border": "solid 1px",
+    "forced": true,
+    "reduced": true,
+    "tab_order": [
+     "sbx-email",
+     "sbx-password",
+     "Mostrar contraseña",
+     "¿Olvidaste tu contraseña?",
+     "Acceder",
+     "Términos y condiciones",
+     "Política de privacidad",
+     "Contáctanos",
+     "body:has(.sbx-b2b-page) {"
+    ]
+   },
+   "verdict": "OBSERVED"
+  }
+ ]
+}

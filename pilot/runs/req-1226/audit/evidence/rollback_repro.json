@@ -1,0 +1,106 @@
+{
+ "base_commit": "4f57519df7471ffb8d42a672a6f28b800785f2ce",
+ "results": [
+  {
+   "case": "POSITIVE_U1_alone_with_V2_present",
+   "first_start": {
+    "started": true,
+    "secs": 4.0
+   },
+   "first_login": 200,
+   "rollback_steps": [
+    {
+     "file": "U1__sbx_b2b_login.sql",
+     "exit": 3,
+     "stderr_first": "/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql:6: ERROR:  cannot drop function sbx_b2b_touch_updated_at() because other objects depend on it"
+    }
+   ],
+   "after_rollback": {
+    "history": [
+     "1",
+     "2"
+    ],
+    "tables": [
+     "f|f|t"
+    ]
+   },
+   "restart": {
+    "started": false,
+    "exit": 1,
+    "secs": 4.0
+   },
+   "restart_flyway": [
+    "Schema \"public\" is up to date. No migration necessary.\n"
+   ],
+   "login_after_restart": null
+  },
+  {
+   "case": "CONTROL_U1_alone_single_transaction",
+   "first_start": {
+    "started": true,
+    "secs": 4.0
+   },
+   "first_login": 200,
+   "rollback_steps": [
+    {
+     "file": "U1__sbx_b2b_login.sql",
+     "exit": 3,
+     "stderr_first": "/time-service/src/main/resources/db/rollback/U1__sbx_b2b_login.sql:6: ERROR:  cannot drop function sbx_b2b_touch_updated_at() because other objects depend on it"
+    }
+   ],
+   "after_rollback": {
+    "history": [
+     "1",
+     "2"
+    ],
+    "tables": [
+     "t|t|t"
+    ]
+   },
+   "restart": {
+    "started": true,
+    "secs": 4.0
+   },
+   "restart_flyway": [
+    "Schema \"public\" is up to date. No migration necessary.\n"
+   ],
+   "login_after_restart": 200
+  },
+  {
+   "case": "NEGATIVE_reverse_order_U2_then_U1",
+   "first_start": {
+    "started": true,
+    "secs": 4.0
+   },
+   "first_login": 200,
+   "rollback_steps": [
+    {
+     "file": "U2__sbx_colab_list.sql",
+     "exit": 0,
+     "stderr_first": ""
+    },
+    {
+     "file": "U1__sbx_b2b_login.sql",
+     "exit": 0,
+     "stderr_first": ""
+    }
+   ],
+   "after_rollback": {
+    "history": [],
+    "tables": [
+     "f|f|f"
+    ]
+   },
+   "restart": {
+    "started": true,
+    "secs": 4.0
+   },
+   "restart_flyway": [
+    "Migrating schema \"public\" to version \"1 - sbx b2b login\"\n",
+    "Migrating schema \"public\" to version \"2 - sbx colab list\"\n",
+    "Successfully applied 2 migrations to schema \"public\", now at version v2 (execution time 00:00.053s)\n"
+   ],
+   "login_after_restart": 200
+  }
+ ]
+}
