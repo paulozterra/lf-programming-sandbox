@@ -463,3 +463,4 @@
 | CHG-0939 | EDITORIAL | Fichas SBX-SALY-LOGIN y SBX-SALY-HOME y logos de Saly (excepción de la regla 3, decisiones del owner del 12/12/2026) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1305 |
 | CHG-0940 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1313 |
 | CHG-0941 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1314 |
+| CHG-0942 | EDITORIAL | CP3.5: integración verificada nativa req1306data1 (run 49039667944) |  | paulozterra |  |
