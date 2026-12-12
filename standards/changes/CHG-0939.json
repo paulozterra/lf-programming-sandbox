@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-0939",
   "title": "Fichas SBX-SALY-LOGIN y SBX-SALY-HOME y logos de Saly (excepción de la regla 3, decisiones del owner del 12/12/2026)",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisiones del owner (12/12/2026) sobre las fichas de Saly v0.11, sus logos, servicios propios, segundo factor y contrato de sesión; material derivado por el coordinador (v3)"
