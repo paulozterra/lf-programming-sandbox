@@ -115,7 +115,7 @@ def test_gate_keeps_colab_list_ready(tmp_path):
 
 @pytest.mark.parametrize("text", [
     # SBX-B2B-LOGIN leaves this list with CHG-0950: its checklist has BLOQUEA gaps.
-    "modifica SBX-REM-LIST", "modifica SBX-SALY-HOME",
+    "modifica SBX-REM-LIST", "modifica SBX-SALY-HOME", "modifica SBX-COLAB-LIST",
 ])
 def test_gate_does_not_change_fichas_without_pending_values(tmp_path, text):
     """Without pending values the gate changes nothing (readiness may be
@@ -126,6 +126,9 @@ def test_gate_does_not_change_fichas_without_pending_values(tmp_path, text):
     assert with_gate["decisions_pending"] == without["decisions_pending"] == []
     assert with_gate["package_readiness_candidate"] == without["package_readiness_candidate"]
     assert with_gate["research_stop"]["decision"] == without["research_stop"]["decision"]
+    # Byte for byte: PG-06 reproduce_sources and the auto-integration content
+    # check regenerate the package without the gate (CHG-0950 fix).
+    assert with_gate == without
 
 
 def test_without_gate_the_package_is_unchanged(tmp_path):

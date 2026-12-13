@@ -131,7 +131,9 @@ def test_analysis_decisions_equal_the_document_blocking_gaps(tmp_path, screen, r
     assert sorted(d["code"] for d in package["decisions_pending"]) == sorted(
         fr.decision_code(g) for g in blocking)
     assert (package["package_readiness_candidate"] == "READY_CANDIDATE") is ready
-    assert package["ficha_decision_gate"]["checklist_sha256"] == fr.checklist_sha256()
+    # The gate is not written into the package: replays without it (PG-06,
+    # auto-integration) must regenerate the same bytes.
+    assert "ficha_decision_gate" not in package
     for d in package["decisions_pending"]:
         assert d["classification"] in ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA")
         assert d["code"].startswith(f"REQUIRES_DECISION:{screen}:") and d["question"]

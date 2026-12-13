@@ -410,9 +410,6 @@ def build(result, request_raw):
         "source_attested": False,
         **{k: False for k in AUTHORITY_FALSE},
     }
-    if isinstance(result.get("ficha_decision_gate"), dict):
-        # New requests only (T7): which pending/checklist versions decided.
-        package["ficha_decision_gate"] = deepcopy(result["ficha_decision_gate"])
     validate(package, request_raw, result=result)
     return package
 

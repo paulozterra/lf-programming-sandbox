@@ -26,6 +26,7 @@ def test_new_request_document_has_severity_and_blocking(tmp_path, monkeypatch):
     reports = tmp_path / "reports"
     monkeypatch.setenv(t7_entry.FICHA_REPORT_DIR_ENV, str(reports))
     folder, package = _package(tmp_path, "SBX-SALY-LOGIN", True)
+    monkeypatch.setattr(t7_entry, "_DECISION_GATED", {folder.name})
     t7_entry._ficha_readiness(folder, folder.name, package, SHA)
     doc = json.loads((folder / "ficha_gaps.json").read_text("utf-8"))
     assert BLOCK in doc["blocking"] and WARN not in doc["blocking"]
@@ -55,3 +56,47 @@ def test_notice_separates_blocking_from_warnings():
 def test_notice_without_severity_is_as_before():
     text = notice.body({"request": "req-9", "base_sha": SHA, "status": "OK", "gaps": [WARN]})
     assert "BLOQUEAN" not in text and "**No bloquea.**" in text
+
+
+def test_new_request_files_match_the_gate_less_replays(tmp_path, monkeypatch):
+    """PG-06 reproduce_sources and the auto-integration content check rebuild
+    A9 without the gate: a new request that was not stopped must give the same
+    package bytes, and its ficha_gaps.json must be the checklist projection of
+    that replayed package (the check picks it by ``checklist_sha256``)."""
+    from analysis.host import ficha_readiness as fr
+    folder, package = _package(tmp_path / "gate", "SBX-COLAB-LIST", True)
+    _, replay = _package(tmp_path / "replay", "SBX-COLAB-LIST", False)
+    assert package == replay
+    assert ((tmp_path / "gate/pilot/runs/req-990051/analysis.json").read_bytes()
+            == (tmp_path / "replay/pilot/runs/req-990051/analysis.json").read_bytes())
+    monkeypatch.setattr(t7_entry, "_DECISION_GATED", {folder.name})
+    t7_entry._ficha_readiness(folder, folder.name, package, SHA)
+    sent = (folder / "ficha_gaps.json").read_bytes()
+    assert "checklist_sha256" in json.loads(sent)
+    assert sent == fr.serialize(fr.document(folder.name, replay, with_checklist=True))
+
+
+def test_process_marks_only_new_requests_for_the_checklist(monkeypatch, tmp_path):
+    class Stop(Exception):
+        pass
+
+    def fake_run_f4(*a, **k):
+        raise Stop
+    monkeypatch.setattr(t7_entry, "run_f4", fake_run_f4)
+    monkeypatch.setattr(t7_entry, "stored_finding_policy", lambda root, slug: (True, None))
+    monkeypatch.setattr(t7_entry, "_DECISION_GATED", set())
+    root = Path(__file__).resolve().parents[2]
+    for slug, stored in (("req-990052", False), ("req-990053", True)):
+        folder = tmp_path / slug / "pilot/runs" / slug
+        folder.mkdir(parents=True)
+        (folder / "request.md").write_text("modifica SBX-COLAB-LIST\n", "utf-8")
+        if stored:
+            (folder / "analysis.json").write_text("{}", "utf-8")
+        monkeypatch.setattr(t7_entry, "storage_path", lambda name, root=None, _f=folder: _f.parent)
+        monkeypatch.setattr(t7_entry, "resolve", lambda r, raw: (
+            "SBX-COLAB-LIST", root / "analysis/fixtures/sbx_colab_list"))
+        try:
+            t7_entry.process(tmp_path, slug, SHA)
+        except Stop:
+            pass
+    assert t7_entry._DECISION_GATED == {"req-990052"}
