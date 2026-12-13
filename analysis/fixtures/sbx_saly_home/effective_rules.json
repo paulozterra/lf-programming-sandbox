@@ -71,6 +71,10 @@
         "method": "GET",
         "route": "/api/saly/context",
         "auth": "Authorization: Bearer",
+        "request": {
+          "body": null,
+          "query": null
+        },
         "response": {
           "http_status": 200,
           "body": {
@@ -121,6 +125,19 @@
         "query": {
           "corporation": "código autorizado",
           "company": "código autorizado o all"
+        },
+        "query_required": [
+          "corporation",
+          "company"
+        ],
+        "invalid_request_handling": {
+          "cases": [
+            "falta corporation o company",
+            "código inexistente o no autorizado",
+            "company que no pertenece a la corporación"
+          ],
+          "server_response": "403 con SBX-SALY-HOME-E-FORBIDDEN",
+          "schema_validation_error_responses": "DENY: el contrato no declara 400 ni 422"
         },
         "response": {
           "http_status": 200,
