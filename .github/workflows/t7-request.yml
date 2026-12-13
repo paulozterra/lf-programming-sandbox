@@ -67,6 +67,8 @@ jobs:
           LF_VISIBLE_CONTRACT_REPORT_DIR: ${{ runner.temp }}/visible-contract
           # CHG-0915: T7 leaves its "ficha lista para programar" report here.
           LF_FICHA_GAPS_REPORT_DIR: ${{ runner.temp }}/ficha-gaps
+          # CHG-0951 (PG-10): T7 leaves the decision packet of a stopped request here.
+          LF_DECISION_PACKET_DIR: ${{ runner.temp }}/decision-packets
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -193,6 +195,12 @@ jobs:
           # PRs created with GITHUB_TOKEN do not automatically trigger CI.
           guard_requests
           gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+      - name: Publish the human decision packet of a request stopped in the analysis
+        # CHG-0951 (PG-10): comment PROGRAMMING_HUMAN_DECISION_PACKET_V1 and
+        # label lf-request-decision; CLEAR removes the label. Never silent:
+        # a failure fails the job and wakes the route watchdog.
+        if: always()
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/decision_packet.py --root . --reports "$RUNNER_TEMP/decision-packets"
       - name: Stop selector's disposable database
         if: always()
         run: docker stop selector-disposable-db || true
