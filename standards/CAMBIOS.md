@@ -465,3 +465,4 @@
 | CHG-0941 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1314 |
 | CHG-0942 | EDITORIAL | CP3.5: integración verificada nativa req1306data1 (run 49039667944) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1315 |
 | CHG-0943 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1318 |
+| CHG-0945 | EDITORIAL | Fichas Saly v4: peticiones de servicios explícitas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1320 |

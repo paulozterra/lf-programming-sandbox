@@ -10,7 +10,7 @@
       "source_ref": "supabase://lf_ops.reglas/9401",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9901",
       "categoria": "api",
-      "descripcion": "El formulario envía correo y contraseña a POST /api/saly/auth/login. Con AUTHENTICATED la respuesta trae el session_token y su vencimiento; en los demás casos, el resultado, el identificador de correlación y, si falla, el código de error de la ficha y su trace_code. Campos vacíos o mal formados se tratan como credenciales inválidas."
+      "descripcion": "El formulario envía correo y contraseña a POST /api/saly/auth/login. En el contrato, email y password son obligatorios (schema_required); toda petición que no cumpla el esquema la responde el servidor como credenciales inválidas (401), nunca con un error de esquema (400 o 422). Con AUTHENTICATED la respuesta trae el session_token y su vencimiento; en los demás casos, el resultado, el identificador de correlación y, si falla, el código de error de la ficha y su trace_code. Campos vacíos o mal formados se tratan como credenciales inválidas."
     },
     {
       "code": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
@@ -334,7 +334,25 @@
           "body": {
             "email": "string",
             "password": "string"
-          }
+          },
+          "schema_required": [
+            "email",
+            "password"
+          ],
+          "invalid_request_handling": {
+            "cases": [
+              "falta email o password",
+              "campo vacío",
+              "tipo distinto de string",
+              "cuerpo ausente o JSON inválido"
+            ],
+            "server_response": "INVALID_CREDENTIALS (401, SBX-SALY-LOGIN-E-CREDENTIALS), igual que credenciales incorrectas",
+            "schema_validation_error_responses": "DENY: el contrato no declara 400 ni 422 y el servidor nunca responde con un error de esquema"
+          },
+          "not_defined": [
+            "formato o longitud de email y password en el esquema",
+            "additionalProperties"
+          ]
         },
         "responses": [
           {
@@ -739,6 +757,10 @@
         "session_endpoint": {
           "operation": "GET /api/saly/auth/session",
           "auth": "Authorization: Bearer",
+          "request": {
+            "body": null,
+            "query": null
+          },
           "updates": "last_seen_at",
           "response": {
             "http_status": 200,
@@ -754,6 +776,10 @@
         "logout_endpoint": {
           "operation": "POST /api/saly/auth/logout",
           "auth": "Authorization: Bearer",
+          "request": {
+            "body": null,
+            "query": null
+          },
           "revokes": "solo la sesión del token, revoked_reason LOGOUT",
           "response": {
             "http_status": 204
