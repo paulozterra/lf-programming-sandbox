@@ -15,7 +15,7 @@ from analysis.a7.front_coverage import run as run_a7
 from analysis.a8.stop_rule import run as run_a8
 
 
-def run_f3(fixtures=None, output_dir=None, request=None):
+def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
     result = run_f2(fixtures=fixtures if fixtures is not None else LEGACY_FIXTURES, output_dir=output_dir, request=request)
     # Verified by F1 host SOURCE_PIN.json before this metadata is read.
     checked_host = FixtureHost(fixtures if fixtures is not None else LEGACY_FIXTURES)
@@ -87,6 +87,23 @@ def run_f3(fixtures=None, output_dir=None, request=None):
         a8["decision_stable"] = False
         a8["reason"] = "A4 inventory dependency not verified against main"
         a8["requested_material_evidence_refs"] = ["A4_EXISTING_SHARED_DEPENDENCIES_NOT_ATTESTED"]
+    if decision_gate:
+        # Owner decision 13/12/2026 (new requests only, T7): a pending value of
+        # the pinned ficha stops the analysis with REQUIRES_DECISION.
+        from analysis.a9 import pending_decisions
+        screen = (pinned["screen_contract.json"].get("contract", {})
+                  .get("metadata", {}).get("screen_code"))
+        applicable = [row["rule_code"] for row in
+                      result["stages"]["A3"].get("policy_scope_clear_rule_candidates", [])]
+        pending = pending_decisions.detect(pinned, applicable, screen if isinstance(screen, str)
+                                           else result["stages"]["A3"].get("target_ref"))
+        result["ficha_decisions_pending"] = pending
+        result["ficha_decision_gate"] = {
+            "vocabulary": pending_decisions.vocabulary()["schema_version"],
+            "vocabulary_sha256": pending_decisions.vocabulary_sha256(),
+        }
+        if pending:
+            a8.update(pending_decisions.stop_fields(pending))
     from analysis.host.simulated_admission_gate import digest
     a8["stop_rule_fingerprint_sha256"] = digest({
         key: value for key, value in a8.items()

@@ -468,3 +468,4 @@
 | CHG-0945 | EDITORIAL | Fichas Saly v4: peticiones de servicios explícitas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1320 |
 | CHG-0946 | ADDITIVE | Ficha lista: peticiones de servicios sin ambigüedad (aviso) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1321 |
 | CHG-0948 | EDITORIAL | CP3.6: encadenamiento gobernado req-1323 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1328 |
+| CHG-0949 | ADDITIVE | El análisis detiene con REQUIRES_DECISION una ficha con valores pendientes (pedidos nuevos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |

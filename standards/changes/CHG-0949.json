@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0949",
+  "title": "El análisis detiene con REQUIRES_DECISION una ficha con valores pendientes (pedidos nuevos)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 13/12/2026: encender el freno; una ficha con huecos no llega a programación (req-1306 y req-1323 perdieron intentos del lote CONTRATO), punto 2"
+  },
+  "reason": "Nuevo detector analysis/a9/pending_decisions.py con vocabulario versionado (pending_decisions_v1.json): sobre la lectura fijada por SHA de la ficha recorre config y valor_config de cada regla aplicable de A3, los parameters de cada política y el contrato de pantalla (sin sus listas índice rules/policies). Un valor es pendiente si ES un marcador (PENDIENTE… en mayúsculas, TBD, por decidir, por definir; valor completo, nunca prosa: la etiqueta de datos 'Pendiente' de Saly Home no cuenta) o null en una clave obligatoria (parámetros de política, configuración completa de una regla). Cada pendiente entra en decisions_pending con código REQUIRES_DECISION:<pantalla>:<regla>#<clave>, origen (ruta ficha: y source_refs), valor, pregunta y opciones si la fuente las sugiere. Con al menos uno, A8 queda REQUIRES_DECISION con blocking_code REQUIRES_DECISION:FICHA_CON_PENDIENTES y las preguntas, A9 deja scopes y package_readiness_candidate en REQUIRES_DECISION y T7 se detiene con ANALISIS_REQUIERE_DECISION antes del recibo de reutilización, lotes o exámenes (no se gasta ningún intento); borra el analysis.json y state.json que escribió, así el pedido queda sin admitir y una T7 posterior lo vuelve a analizar con la ficha corregida. Solo pedidos nuevos: T7 aplica el freno cuando el pedido no tiene analysis.json guardado; recibos y pedidos históricos (req-1306, req-1323) se reproducen sin cambio (regla 8); run_f3/run_f4 sin el parámetro se comportan como antes. Ensayo con casos reales: la ficha sbx_saly_login que fijó req-1323 (mismos SHA de direct/effective_rules) da REQUIRES_DECISION con SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts y #lock_seconds (PENDIENTE_FICHA) y SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy (PENDIENTE_DECISION_OWNER); sbx_colab_list, sbx_b2b_login, sbx_rem_list y sbx_saly_home siguen READY_CANDIDATE; T7 real en un clon desechable: Saly se detiene, COLAB no se detiene por el freno. Pruebas: analysis/a9/test_pending_decisions.py (corre en la lista analysis/a9 del CI) y pilot/orchestrator/test_chg0949_ficha_decision.py, que se agrega a la lista de pytest de T7 en ci.yml (por eso ADDITIVE). Sin tocar exámenes, publish_exam, T40, protecciones, secretos ni Supabase; sin tocar req-1306 ni req-1323.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/a9/package.py",
+      "analysis/a9/pending_decisions.py",
+      "analysis/a9/pending_decisions_v1.json",
+      "analysis/a9/test_pending_decisions.py",
+      "analysis/host/run_a1_a8_fixture.py",
+      "analysis/host/run_a1_a9_fixture.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg0949_ficha_decision.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0949.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

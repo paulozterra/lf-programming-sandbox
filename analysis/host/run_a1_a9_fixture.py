@@ -31,7 +31,7 @@ def make_rule_sources(fixtures=None, request=None):
     }
 
 
-def run_f4(root, slug=SLUG, fixtures=None, finding_areas=None):
+def run_f4(root, slug=SLUG, fixtures=None, finding_areas=None, decision_gate=False):
     dest = Path(root) / "pilot" / "runs" / slug
     request = dest / "request.md"
     if request.is_symlink():
@@ -57,7 +57,8 @@ def run_f4(root, slug=SLUG, fixtures=None, finding_areas=None):
             fixtures = LEGACY_FIXTURES
         checked = FixtureHost(fixtures)
         raw = (checked.read_all()["semantic_signals.json"]["request_text"] + "\n").encode("utf-8")
-    source = run_f3(fixtures=fixtures, request=raw.decode("utf-8").strip())
+    source = run_f3(fixtures=fixtures, request=raw.decode("utf-8").strip(),
+                    decision_gate=decision_gate)
     source["rule_sources"] = make_rule_sources(fixtures, request=raw.decode("utf-8").strip())
     if finding_areas is not None:
         # CHG-0788: areas of open audit DEFECTs, fixed by T7's finding policy.
