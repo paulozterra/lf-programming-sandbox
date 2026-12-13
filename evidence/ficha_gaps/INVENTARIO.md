@@ -2,15 +2,15 @@
 
 Generado con `python3 pilot/metrics/ficha_gaps_inventory.py --write` (control "ficha lista para programar", CHG-0915, vocabulario `SBX_FICHA_READINESS_VOCAB_V1`), en seco y sin corregir nada. Es para que el owner decida qué debe definir cada ficha; una brecha no bloquea ningún pedido. Lo que la ficha no define viaja como "no definido" al constructor y al examinador.
 
-Total: **78** brechas.
+Total: **83** brechas.
 
 | Ficha | Pantalla | Brechas |
 |---|---|---|
 | `analysis/fixtures/sbx_auth_login` | SBX-AUTH-LOGIN | 14 |
-| `analysis/fixtures/sbx_b2b_login` | SBX-B2B-LOGIN | 22 |
-| `analysis/fixtures/sbx_colab_list` | SBX-COLAB-LIST | 14 |
+| `analysis/fixtures/sbx_b2b_login` | SBX-B2B-LOGIN | 25 |
+| `analysis/fixtures/sbx_colab_list` | SBX-COLAB-LIST | 15 |
 | `analysis/fixtures/sbx_rem_list` | SBX-REM-LIST | 14 |
-| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 13 |
+| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 14 |
 | `analysis/fixtures/sbx_saly_login` | SBX-SALY-LOGIN | 1 |
 
 ## `analysis/fixtures/sbx_auth_login` (SBX-AUTH-LOGIN)
@@ -46,6 +46,9 @@ Total: **78** brechas.
 | `SBX-B2B-EL-SUBMIT` | PRIMARY_CTA Acceder | qué es (botón o enlace) y qué hace | `ficha:elements/SBX-B2B-EL-SUBMIT/interaction` | — |
 | `SBX-B2B-EL-SUPPORT` | SUPPORT_LINK Contáctanos | qué es (botón o enlace) y qué hace | `ficha:elements/SBX-B2B-EL-SUPPORT/interaction` | — |
 | `SBX-B2B-EL-TERMS` | LEGAL_LINK Términos y condiciones | qué es (botón o enlace) y qué hace | `ficha:elements/SBX-B2B-EL-TERMS/interaction` | — |
+| `SBX-B2B-R-DATA-SESSIONS#logout_endpoint` | — | qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos | `ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/logout_endpoint/request` | SBX-B2B-R-DATA-SESSIONS |
+| `SBX-B2B-R-DATA-SESSIONS#session_endpoint` | — | qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos | `ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/session_endpoint/request` | SBX-B2B-R-DATA-SESSIONS |
+| `SBX-B2B-R-INT-EMAIL-LOGIN#root` | — | qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos | `ficha:rules/SBX-B2B-R-INT-EMAIL-LOGIN/config/request` | SBX-B2B-R-INT-EMAIL-LOGIN |
 | `estados_visibles` | — | qué se ve y qué se anuncia en el estado EMPTY | `ficha:visible_states/EMPTY` | — |
 | `estados_visibles` | — | qué se ve y qué se anuncia en el estado FIELD_ERROR | `ficha:visible_states/FIELD_ERROR` | — |
 | `estados_visibles` | — | qué se ve y qué se anuncia en el estado GENERAL_ERROR | `ficha:visible_states/GENERAL_ERROR` | — |
@@ -63,6 +66,7 @@ Total: **78** brechas.
 
 | Elemento | Qué es | Falta | Ruta | Reglas relacionadas |
 |---|---|---|---|---|
+| `SBX-COLAB-R-LIST-OWN-COMPANY#root` | — | qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos | `ficha:rules/SBX-COLAB-R-LIST-OWN-COMPANY/config/request` | SBX-COLAB-R-LIST-OWN-COMPANY |
 | `estados_visibles` | — | qué se ve y qué se anuncia en el estado EMPTY | `ficha:visible_states/EMPTY` | — |
 | `estados_visibles` | — | qué se ve y qué se anuncia en el estado FIELD_ERROR | `ficha:visible_states/FIELD_ERROR` | — |
 | `estados_visibles` | — | qué se ve y qué se anuncia en el estado GENERAL_ERROR | `ficha:visible_states/GENERAL_ERROR` | — |
@@ -114,6 +118,7 @@ Total: **78** brechas.
 | `SBX-SALY-HOME-EL-RECENT-TABLE` | DATA_TABLE Operaciones recientes | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role` | — |
 | `SBX-SALY-HOME-EL-SIDEBAR` | NAV_CONTAINER ESPACIO DE TRABAJO | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role` | — |
 | `SBX-SALY-HOME-EL-THEME-SELECTOR` | THEME_SELECTOR Tema visual | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role` | — |
+| `SBX-SALY-HOME-R-LOGOUT#root` | — | qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos | `ficha:rules/SBX-SALY-HOME-R-LOGOUT/config/request` | SBX-SALY-HOME-R-LOGOUT |
 
 ## `analysis/fixtures/sbx_saly_login` (SBX-SALY-LOGIN)
 
