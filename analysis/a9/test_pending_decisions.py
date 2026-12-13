@@ -113,14 +113,18 @@ def test_gate_keeps_colab_list_ready(tmp_path):
     assert package["research_stop"]["blocking_code"] is None
 
 
-@pytest.mark.parametrize("fixture,text", [
-    ("sbx_b2b_login", "modifica SBX-B2B-LOGIN"),
-    ("sbx_rem_list", "modifica SBX-REM-LIST"),
-    ("sbx_saly_home", "modifica SBX-SALY-HOME"),
+@pytest.mark.parametrize("text", [
+    "modifica SBX-B2B-LOGIN", "modifica SBX-REM-LIST", "modifica SBX-SALY-HOME",
 ])
-def test_gate_does_not_stop_fichas_without_pending_values(tmp_path, fixture, text):
-    _request(tmp_path, text)
-    assert _package(tmp_path, text, decision_gate=True)["package_readiness_candidate"] == "READY_CANDIDATE"
+def test_gate_does_not_change_fichas_without_pending_values(tmp_path, text):
+    """Without pending values the gate changes nothing (readiness may be
+    NEED_MORE_EVIDENCE for reasons of its own, e.g. A4 attestation on CI)."""
+    with_gate = run_f4(_request(tmp_path / "a", text).parents[2], slug="req-990001",
+                       decision_gate=True)["package"]
+    without = run_f4(_request(tmp_path / "b", text).parents[2], slug="req-990001")["package"]
+    assert with_gate["decisions_pending"] == without["decisions_pending"] == []
+    assert with_gate["package_readiness_candidate"] == without["package_readiness_candidate"]
+    assert with_gate["research_stop"]["decision"] == without["research_stop"]["decision"]
 
 
 def test_without_gate_the_package_is_unchanged(tmp_path):
