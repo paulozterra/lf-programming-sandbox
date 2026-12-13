@@ -581,16 +581,8 @@ def verify_generated_content(api, pr, paths, kind):
             gaps_path = f"pilot/runs/{slug}/ficha_gaps.json"
             if gaps_path in paths:
                 from analysis.host import ficha_readiness
-                sent = _content(api, gaps_path, head)
-                # CHG-0950: a new request's list carries the checklist
-                # severity. Either way it must be the exact projection of the
-                # trusted regenerated package; the content only says which.
-                try:
-                    checklist = "checklist_sha256" in json.loads(sent)
-                except (ValueError, TypeError):
-                    block("GENERATED_CONTENT_DRIFT")
-                if sent != ficha_readiness.serialize(ficha_readiness.document(
-                        slug, json.loads(expected), with_checklist=checklist)):
+                if _content(api, gaps_path, head) != ficha_readiness.serialize(
+                        ficha_readiness.document(slug, json.loads(expected))):
                     block("GENERATED_CONTENT_DRIFT")
             if collected is not None and finding_policy(collected, {
                     r["rule_code"] for r in json.loads(expected).get("applicable_rules", [])

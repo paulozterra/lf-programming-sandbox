@@ -271,21 +271,26 @@ def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> N
     report = {"request": slug, "base_sha": base_sha}
     try:
         from analysis.host import ficha_readiness
-        # Point 3: a request analysed with the decision gate (new request)
-        # gets the checklist severity; historical requests stay as before.
+        # The committed list stays the CHG-0915 projection (the one the
+        # auto-integration content check recomputes). Point 3: a request
+        # analysed with the decision gate (new request) gets the checklist
+        # severity in the notice report and the T7 lines; an admitted request
+        # never has BLOQUEA gaps (they stop it in the analysis).
+        stored = ficha_readiness.document(slug, package)
         doc = (ficha_readiness.document(slug, package, with_checklist=True)
-               if slug in _DECISION_GATED
-               else ficha_readiness.document(slug, package))
+               if slug in _DECISION_GATED else stored)
         target = folder / "ficha_gaps.json"
         if target.is_symlink():
             raise ValueError("FICHA_GAPS_SYMLINK")
-        content = ficha_readiness.serialize(doc)
+        content = ficha_readiness.serialize(stored)
         if not target.exists() or target.read_bytes() != content:
             target.write_bytes(content)
         report.update(status="OK", screen=doc["screen"], mode=doc["mode"],
                       gaps=[g["code"] for g in doc["gaps"]])
         if "blocking" in doc:
             report["blocking"] = list(doc["blocking"])
+            report["severity"] = {g["code"]: g["severity"] for g in doc["gaps"]}
+            report["checklist_sha256"] = doc["checklist_sha256"]
         lines = ["T7_FICHA:" + g["code"] + (":" + g["severity"] if "severity" in g else "")
                  for g in doc["gaps"]]
     except Exception as exc:  # warning mode: the admission goes on, never silently
