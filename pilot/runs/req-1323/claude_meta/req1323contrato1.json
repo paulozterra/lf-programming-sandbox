@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1323contrato1.oracle.json.age",
+  "holdout_sha256": "c500c7547680b3bb525c899f78e2dadd763abe12f2484ce8a4604abbc325ade8",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_login (SBX-SALY-LOGIN-R-INT-LOGIN-API, SBX-SALY-LOGIN-R-INT-SESSION-ISSUE, SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND, SBX-SALY-LOGIN-R-ERROR-TRACE, SBX-SALY-LOGIN-R-SECURITY-LOCKOUT)",
+  "exam_convention": "LF_S2_V2"
+}
