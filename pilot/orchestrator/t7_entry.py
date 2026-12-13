@@ -65,6 +65,8 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     # the analysis (REQUIRES_DECISION). A request with a stored analysis is a
     # historical receipt and is replayed byte for byte (rule 8).
     decision_gate = not (folder / "analysis.json").exists()
+    if decision_gate:
+        _DECISION_GATED.add(slug)
     # CHG-0951: a decision stop leaves the request folder as it found it.
     preexisting = {name for name in ("analysis.json", "state.json", "ficha_gaps.json")
                    if (folder / name).exists()}
@@ -203,6 +205,11 @@ def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: d
 
 
 DECISION_BLOCKED = "ANALISIS_REQUIERE_DECISION"
+# Requests this T7 process analysed with the decision gate (new requests).
+# Kept out of the A9 package on purpose: for a ficha without decisions the
+# package stays byte for byte what the gate-less replays (PG-06
+# reproduce_sources, the auto-integration content check) regenerate.
+_DECISION_GATED: set[str] = set()
 # Point 2 (pending values) and point 3 (checklist BLOQUEA gaps).
 FICHA_DECISION_CLASSES = ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA")
 
@@ -264,10 +271,10 @@ def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> N
     report = {"request": slug, "base_sha": base_sha}
     try:
         from analysis.host import ficha_readiness
-        # Point 3: a package analysed with the decision gate (new request)
-        # gets the checklist severity; historical packages stay as before.
+        # Point 3: a request analysed with the decision gate (new request)
+        # gets the checklist severity; historical requests stay as before.
         doc = (ficha_readiness.document(slug, package, with_checklist=True)
-               if isinstance(package.get("ficha_decision_gate"), dict)
+               if slug in _DECISION_GATED
                else ficha_readiness.document(slug, package))
         target = folder / "ficha_gaps.json"
         if target.is_symlink():
