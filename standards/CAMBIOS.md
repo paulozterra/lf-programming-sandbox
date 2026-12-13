@@ -467,4 +467,4 @@
 | CHG-0943 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1318 |
 | CHG-0945 | EDITORIAL | Fichas Saly v4: peticiones de servicios explícitas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1320 |
 | CHG-0946 | ADDITIVE | Ficha lista: peticiones de servicios sin ambigüedad (aviso) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1321 |
-| CHG-0948 | ADDITIVE | CP3.6: encadenamiento gobernado req-1323 |  | paulozterra |  |
+| CHG-0948 | EDITORIAL | CP3.6: encadenamiento gobernado req-1323 |  | paulozterra |  |
