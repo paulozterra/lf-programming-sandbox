@@ -32,7 +32,10 @@ import re
 import sys
 from pathlib import Path
 
-from analysis.host import ficha_request_readiness as rr
+if __package__ in (None, ""):
+    import ficha_request_readiness as rr
+else:
+    from analysis.host import ficha_request_readiness as rr
 
 VOCAB_FILE = Path(__file__).with_name("ficha_readiness_vocab_v1.json")
 GAPS_SCHEMA = "LF_FICHA_GAPS_V1"
