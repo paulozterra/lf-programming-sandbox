@@ -589,6 +589,10 @@
         "route": "/api/saly/auth/logout",
         "method": "POST",
         "auth": "Authorization: Bearer",
+        "request": {
+          "body": null,
+          "query": null
+        },
         "response": {
           "http_status": 204
         },

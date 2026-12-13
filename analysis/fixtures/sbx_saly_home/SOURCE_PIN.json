@@ -11,12 +11,12 @@
     },
     {
       "file": "direct_rules.json",
-      "sha256": "92d449dd4991e850e933e8945be019ed642700dc385a66ffaf3d84dec6593646",
+      "sha256": "45958db2dcf76a2e75097ab14fb8e1e3d20aa648b0a2bb62fa75c6dadff8e8b8",
       "imitates": "lf_ops.pantallas + lf_ops.reglas_pantallas + lf_ops.reglas"
     },
     {
       "file": "effective_rules.json",
-      "sha256": "b838003942944c4fb1e85bb994672de6d023ebb8f7a81e50f0b50e8623373de4",
+      "sha256": "9ce70ba37341cf4a4550b9d75b807171fca3b291c3f9acd94d82b6761ef1b0bb",
       "imitates": "programacion.fn_input_effective_rule_links_v1"
     },
     {
