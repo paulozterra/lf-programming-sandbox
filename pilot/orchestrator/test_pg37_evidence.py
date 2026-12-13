@@ -757,7 +757,7 @@ def test_t7_pre_target_arguments_and_independent_capture(tmp_path,monkeypatch,mo
     monkeypatch.setattr(b,"actions_archive",archive_reader)
     # Only external A9/PG01/A7 provider replaced; real intake, T7 planning,
     # atomize, reuse, source chain, chain generator and historical replay run.
-    def offline_a9(root,slug,fixtures):
+    def offline_a9(root,slug,fixtures,**_optional):  # CHG-0949: decision_gate
         folder=root/prefix
         (folder/"analysis.json").write_bytes(intake.canonical(package))
         return {"package":copy.deepcopy(package),"state":intake.accept(root,slug),"source":{"a7":copy.deepcopy(original)}}
