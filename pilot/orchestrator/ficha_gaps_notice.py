@@ -25,10 +25,10 @@ from pathlib import Path
 
 SLUG = re.compile(r"req-([1-9][0-9]*)\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
-GAP = re.compile(r"FICHA_INCOMPLETA:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+\Z")
+GAP = re.compile(r"FICHA_INCOMPLETA:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+(?:#[A-Za-z0-9_.-]+)?:[A-Za-z0-9_.-]+\Z")
 LABEL = "ficha-incompleta"
 LABEL_COLOR = "FBCA04"
-LABEL_DESCRIPTION = "La ficha no define algo que el usuario ve o toca (aviso, CHG-0915)"
+LABEL_DESCRIPTION = "La ficha no define interacción o petición de servicio (aviso, CHG-0915)"
 UNAVAILABLE = "FICHA_REVISION_NO_DISPONIBLE"
 LIMIT = 60_000
 
@@ -48,9 +48,9 @@ def body(report: dict) -> str:
         return "\n".join(lines)
     gaps = [g for g in report.get("gaps") or [] if isinstance(g, str) and GAP.fullmatch(g)]
     if not gaps:
-        lines.append("La ficha define todo lo que el vocabulario pide para lo que el usuario ve o toca.")
+        lines.append("La ficha define todo lo que el control pide para lo que el usuario ve o toca y las peticiones de servicios.")
         return "\n".join(lines)
-    lines.append(f"La ficha no define {len(gaps)} cosas que el usuario ve o toca. **No bloquea.**")
+    lines.append(f"La ficha no define {len(gaps)} aspectos de interacción o peticiones de servicios. **No bloquea.**")
     lines.append("")
     lines += [f"- `{g}`" for g in gaps]
     lines.append("")

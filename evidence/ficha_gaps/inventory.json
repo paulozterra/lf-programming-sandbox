@@ -1,7 +1,7 @@
 {
   "schema_version": "LF_FICHA_GAPS_INVENTORY_V1",
   "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
-  "total_gaps": 78,
+  "total_gaps": 82,
   "fichas": [
     {
       "fixture": "analysis/fixtures/sbx_auth_login",
@@ -139,7 +139,7 @@
     {
       "fixture": "analysis/fixtures/sbx_b2b_login",
       "screen": "SBX-B2B-LOGIN",
-      "gaps": 22,
+      "gaps": 25,
       "rows": [
         {
           "element": "SBX-B2B-E-CREDENTIALS",
@@ -242,6 +242,36 @@
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-TERMS/interaction",
           "rule_refs": []
+        },
+        {
+          "element": "SBX-B2B-R-DATA-SESSIONS#logout_endpoint",
+          "label": "",
+          "missing": "peticion_sin_obligatorios",
+          "what": "qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos",
+          "path": "ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/logout_endpoint/request",
+          "rule_refs": [
+            "SBX-B2B-R-DATA-SESSIONS"
+          ]
+        },
+        {
+          "element": "SBX-B2B-R-DATA-SESSIONS#session_endpoint",
+          "label": "",
+          "missing": "peticion_sin_obligatorios",
+          "what": "qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos",
+          "path": "ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/session_endpoint/request",
+          "rule_refs": [
+            "SBX-B2B-R-DATA-SESSIONS"
+          ]
+        },
+        {
+          "element": "SBX-B2B-R-INT-EMAIL-LOGIN#root",
+          "label": "",
+          "missing": "peticion_sin_obligatorios",
+          "what": "qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos",
+          "path": "ficha:rules/SBX-B2B-R-INT-EMAIL-LOGIN/config/request",
+          "rule_refs": [
+            "SBX-B2B-R-INT-EMAIL-LOGIN"
+          ]
         },
         {
           "element": "estados_visibles",
@@ -392,8 +422,18 @@
     {
       "fixture": "analysis/fixtures/sbx_colab_list",
       "screen": "SBX-COLAB-LIST",
-      "gaps": 14,
+      "gaps": 15,
       "rows": [
+        {
+          "element": "SBX-COLAB-R-LIST-OWN-COMPANY#root",
+          "label": "",
+          "missing": "peticion_sin_obligatorios",
+          "what": "qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos",
+          "path": "ficha:rules/SBX-COLAB-R-LIST-OWN-COMPANY/config/request",
+          "rule_refs": [
+            "SBX-COLAB-R-LIST-OWN-COMPANY"
+          ]
+        },
         {
           "element": "estados_visibles",
           "label": "",

@@ -32,6 +32,11 @@ import re
 import sys
 from pathlib import Path
 
+if __package__ in (None, ""):
+    import ficha_request_readiness as rr
+else:
+    from analysis.host import ficha_request_readiness as rr
+
 VOCAB_FILE = Path(__file__).with_name("ficha_readiness_vocab_v1.json")
 GAPS_SCHEMA = "LF_FICHA_GAPS_V1"
 CODE = "FICHA_INCOMPLETA"
@@ -154,7 +159,7 @@ def _interaction(out: _Collector, element: str, path: str, entry, vocab: dict, f
 
 
 def gaps(contract: dict, rules_by_ref: dict, vocab: dict | None = None,
-         error_rule_codes=()) -> list[dict]:
+         error_rule_codes=(), service_rules=()) -> list[dict]:
     """Every gap of the ficha against the vocabulary, sorted by code. Error
     gaps link the error's own rules plus ``error_rule_codes`` (the rules of
     the vocabulary's error categories), so a case that cites only one of
@@ -245,18 +250,20 @@ def gaps(contract: dict, rules_by_ref: dict, vocab: dict | None = None,
         if backing:
             out.add("estados_visibles", kind + "." + backing, path)
 
+    out.rows.extend(rr.service_gaps(out.screen, service_rules))
     unique = {row["code"]: row for row in out.rows}
     return [unique[k] for k in sorted(unique)]
 
 
-def document(request: str, package: dict) -> dict:
+def document(request: str, package: dict, *, include_service_requests: bool = True) -> dict:
     """The versioned gap list of one request (``ficha_gaps.json``)."""
     contract = contract_sections(package)
     return {"schema_version": GAPS_SCHEMA, "request": request, "screen": _screen(contract),
             "vocabulary": vocabulary()["schema_version"], "vocabulary_sha256": vocabulary_sha256(),
             "mode": vocabulary()["mode"],
             "source_snapshot_sha256": package.get("source_snapshot_sha256"),
-            "gaps": gaps(contract, rule_index(package), error_rule_codes=error_rules(package))}
+            "gaps": gaps(contract, rule_index(package), error_rule_codes=error_rules(package),
+                         service_rules=package.get("applicable_rules", []) if include_service_requests else ())}
 
 
 def serialize(doc: dict) -> bytes:
@@ -281,7 +288,9 @@ def request_gaps(folder: Path) -> dict | None:
     if not analysis.is_file() or analysis.is_symlink():
         return None
     package = json.loads(analysis.read_text("utf-8"))
-    return document(folder.name, package)
+    # Historical fallback retains its original visual-only semantics; only new
+    # admissions write service gaps. Stored receipts are never recalculated.
+    return document(folder.name, package, include_service_requests=False)
 
 
 # ------------------------------------------------------------------ paths
@@ -348,7 +357,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.fixture:
         contract, rules, general = from_fixture(args.fixture)
-        rows = gaps(contract, rules, error_rule_codes=general)
+        rows = gaps(contract, rules, error_rule_codes=general,
+                    service_rules=rr.fixture_rules_from_folder(args.fixture))
     else:
         package = json.loads(args.analysis.read_text("utf-8"))
         rows = document(args.analysis.parent.name, package)["gaps"]

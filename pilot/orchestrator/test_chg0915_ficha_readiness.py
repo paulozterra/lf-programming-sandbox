@@ -203,7 +203,11 @@ def test_document_is_a_pure_projection_of_the_package():
     one, two = fr.document("req-1226", package), fr.document("req-1226", copy.deepcopy(package))
     assert fr.serialize(one) == fr.serialize(two)
     assert one["schema_version"] == "LF_FICHA_GAPS_V1" and one["mode"] == "AVISO"
-    assert one["screen"] == "SBX-B2B-LOGIN" and len(one["gaps"]) == 22
+    assert one["screen"] == "SBX-B2B-LOGIN"
+    visual = fr.document("req-1226", package, include_service_requests=False)
+    assert len(visual["gaps"]) == 22
+    assert [g for g in one["gaps"] if "#" not in g["element"]] == visual["gaps"]
+    assert len(one["gaps"]) == 25
 
 
 def test_t7_writes_gaps_and_report(tmp_path, monkeypatch):
@@ -280,6 +284,9 @@ def test_notice_lists_exact_codes_and_labels(tmp_path):
     assert notice.notify(tmp_path, file, "o/r", gh) == "FICHA_GAPS_NOTICE_POSTED"
     posted = [p for a, p in gh.calls if a[-1].endswith("/comments") and p]
     assert len(posted) == 1 and f"`{GAP}`" in posted[0]["body"] and "No bloquea" in posted[0]["body"]
+    service_gap = "FICHA_INCOMPLETA:SBX-TEST:SBX-TEST-R-API#root:peticion_ambigua"
+    assert f"`{service_gap}`" in notice.body({"request": "req-9", "base_sha": SHA,
+                                               "status": "OK", "gaps": [service_gap]})
     assert any(a[-1] == "repos/o/r/labels" and p["name"] == "ficha-incompleta" for a, p in gh.calls if p)
     assert [p for a, p in gh.calls if a[-1] == "repos/o/r/issues/9/labels"][-1] == {
         "labels": ["ficha-incompleta"]}
@@ -327,7 +334,10 @@ def test_task_pack_gets_undefined_only_when_t7_wrote_the_file(tmp_path):
     assert doc["note"].startswith("Esto no lo define la ficha: lo decides tú; no se examina.")
     assert {"code": GAP, "element": "SBX-B2B-E-NETWORK", "missing": "accion",
             "path": "ficha:errors/SBX-B2B-E-NETWORK/action"} in doc["undefined"]
-    assert "no_definido.json" not in business_context.material(tmp_path, "req-1226", ids, "BACKEND")
+    for area in ("BACKEND", "CONTRATO"):
+        made = business_context.undefined_material(folder, "req-1226", area)
+        assert made is not None and len(made["undefined"]) == 3
+        assert all("#" in row["element"] for row in made["undefined"])
 
 
 def test_brief_lists_undefined_for_stored_and_older_requests(tmp_path):
@@ -335,7 +345,7 @@ def test_brief_lists_undefined_for_stored_and_older_requests(tmp_path):
         base = tmp_path / str(with_file)
         folder = _run(base, with_file=with_file)
         undefined = examiner_brief.undefined_for(folder, "FRONTEND")
-        assert undefined["status"] == "OK" and len(undefined["gaps"]) == 22
+        assert undefined["status"] == "OK" and len(undefined["gaps"]) == (25 if with_file else 22)
         assert examiner_brief.undefined_for(folder, "DATA")["gaps"] == []
     brief = {"task": "t", "area": "FRONTEND", "request": "req-1226", "lot": "SOL-1",
              "base_head_sha": SHA, "issue": 1, "depends_on": [], "write_paths": ["x"],

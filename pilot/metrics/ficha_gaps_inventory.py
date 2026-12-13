@@ -37,6 +37,9 @@ WHAT = {   # owner-facing wording of each missing word of the vocabulary
     "posicion": "dónde va el bloque de error",
     "inventario_elementos": "la lista de elementos que el usuario ve o toca",
     "rol_no_clasificado": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+    "peticion_sin_obligatorios": "qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos",
+    "peticion_invalida_sin_respuesta": "qué respuesta devuelve el servidor ante una petición inválida",
+    "peticion_ambigua": "cómo se reconcilia el manejo de peticiones inválidas con los campos obligatorios",
 }
 
 
@@ -60,7 +63,8 @@ def inventory(root: Path = ROOT) -> dict:
             continue
         contract, rules, general = fr.from_fixture(folder)
         rows = []
-        for gap in fr.gaps(contract, rules, vocab, error_rule_codes=general):
+        for gap in fr.gaps(contract, rules, vocab, error_rule_codes=general,
+                           service_rules=fr.rr.fixture_rules_from_folder(folder)):
             base = gap["missing"].split(".")[0]
             what = (f"qué se ve y qué se anuncia en el estado {gap['missing']}"
                     if gap["path"].startswith("ficha:visible_states/") else WHAT.get(base, ""))
