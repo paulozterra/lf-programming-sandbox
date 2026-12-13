@@ -1,203 +1,1850 @@
 {
-  "schema_version": "LF_ROUTE_REHEARSAL_SELF_TEST_V1",
-  "note": "CHG-0881: known results of 07/12/2026, rerun by route-rehearsal.yml on every PR that changes the rehearsal tool. Pinned commits keep them stable; sweep-dry reads live GitHub state.",
-  "cases": [
-    {"id": "t7-colab-chg0875", "kind": "t7-dry", "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
-     "ref": "c20fca3e5ac0f511045e5c436daf766210f671b5", "request": "modifica SBX-COLAB-LIST",
-     "notes": "CHG-0875 merged; registry not yet regenerated (that is #1196)",
-     "expect": [{"side": "base", "fact": "status", "equals": "LOTS_PLANNED"},
-                {"side": "base", "fact": "lots_count", "equals": 2},
-                {"side": "base", "fact": "areas", "equals": ["BACKEND", "DATA"]},
-                {"side": "ref", "fact": "status", "equals": "LOTS_PLANNED"}]},
-    {"id": "t7-colab-registry", "kind": "t7-dry", "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
-     "ref": "b3291f70e22fe3392ffdf4905c0dd7777adf77ad", "request": "modifica SBX-COLAB-LIST",
-     "notes": "CHG-0875 with the registry regenerated (#1196): one DATA lot on U2",
-     "expect": [{"side": "base", "fact": "lots_count", "equals": 2},
-                {"side": "ref", "fact": "status", "equals": "LOTS_PLANNED"},
-                {"side": "ref", "fact": "lots_count", "equals": 1},
-                {"side": "ref", "fact": "areas", "equals": ["DATA"]},
-                {"side": "ref", "fact": "write_paths", "equals": ["apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql"]}]},
-    {"id": "flyway-u2-known-bug", "kind": "data-flyway", "ref": "2c1176213a37feeba2849fa0065b10ace95b3d6f",
-     "undo": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
-     "notes": "U2 of main before req-1201: the psql visibles pass, the Flyway restart catches the bug",
-     "expect": [{"side": "ref", "fact": "visibles_pass", "equals": true},
-                {"side": "ref", "fact": "verdict", "equals": "FAIL"},
-                {"side": "ref", "fact": "code", "equals": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED"}]},
-    {"id": "registry-chg0875", "kind": "registry-diff", "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
-     "ref": "c20fca3e5ac0f511045e5c436daf766210f671b5",
-     "notes": "projected obligations resolved to their source rule",
-     "expect": [{"side": "base", "fact": "status", "equals": "REHEARSAL_REGISTRY_DONE"},
-                {"side": "ref", "fact": "status", "equals": "REHEARSAL_REGISTRY_DONE"},
-                {"changed_to": ["req-1095", "BACKEND", "ATTESTED"]},
-                {"changed_to": ["req-186", "FRONTEND", "ATTESTED"]}]},
-    {"id": "suites-chg0875", "kind": "suites-diff", "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
-     "ref": "c20fca3e5ac0f511045e5c436daf766210f671b5",
-     "tests": "pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t7_registry_projections.py",
-     "expect": [{"side": "ref", "fact": "status", "equals": "REHEARSAL_SUITES_DONE"},
-                {"side": "ref", "fact": "failed_count", "equals": 0},
-                {"side": "base", "fact": "missing_count", "equals": 1}]},
-    {"id": "sweep-ref-only", "kind": "sweep-dry", "base": "a8bc09ad739614f36dce3fd743e2e0a840892aaf",
-     "ref": "main", "max_calls": 600,
-     "notes": "PR self-test: no reader App, so only the ref side runs (GITHUB_TOKEN, capped). CHG-0936: the calls a sweep of live main spends grow with main's state (337 on 10/12, 371 and then over 400 on 11/12), so api_calls_total is a note, not an expectation; the cap rises to 600 so the sweep can finish",
-     "expect": [{"side": "base", "fact": "status", "equals": "SKIPPED_NO_READER_APP"},
-                {"side": "ref", "fact": "status", "equals": "REHEARSAL_SWEEP_DONE"},
-                {"side": "ref", "fact": "writes_executed", "equals": 0},
-                {"side": "ref", "fact": "api_calls_total", "note": true}]},
-    {"id": "budget-req1226", "kind": "context-budget", "base": "4eb1e13a2e00a99ec2573b4909d713753f3f0c24", "ref": "b0b6161c41b6adf426e257f37875e928a63b6eca", "request": "req-1226", "notes": "CHG-0893: req-1226 on main; contrato2 fails at export on base, fits with its EKB trimmed on ref",
-     "expect": [{"side": "base", "fact": "lots_over_budget", "equals": ["req1226contrato2"]},
-                {"side": "base", "fact": "lots_count", "equals": 5},
-                {"side": "ref", "fact": "lots_over_budget", "equals": []},
-                {"side": "ref", "fact": "all_fit", "equals": true},
-                {"side": "ref", "fact": "trimmed", "equals": ["req1226contrato2"]},
-                {"side": "ref", "fact": "emulation_mismatch", "equals": 0}]},
-    {"id": "budget-registered", "kind": "context-budget", "base": "4eb1e13a2e00a99ec2573b4909d713753f3f0c24", "ref": "b0b6161c41b6adf426e257f37875e928a63b6eca", "request": "registered", "notes": "CHG-0893: every registered task measured by the vendored Worker on its registration commit",
-     "expect": [{"side": "base", "fact": "registered_count", "equals": 33},
-                {"side": "base", "fact": "registered_over_budget", "equals": 0},
-                {"side": "ref", "fact": "registered_count", "equals": 33},
-                {"side": "ref", "fact": "registered_over_budget", "equals": 0},
-                {"side": "ref", "fact": "emulation_mismatch", "equals": 0}]},
-    {"id": "parity-data-canary", "kind": "exam-parity", "base": "c27afeed02fab86ce4bec9c653b9a0c1eb6f41bd", "ref": "5a626bd68ada3821cc19b72590e8a1837a90ce38", "notes": "CHG-0897: examiner rehearsal vs the Worker's T40 control on the DATA canary lot, and the E2 rule on a repeated failure",
-     "expect": [{"side": "base", "fact": "examiner_clean-db", "equals": "EXAM_READY_TO_PUBLISH"},
-                {"side": "base", "fact": "disagree", "contains": ["clean-db"]},
-                {"side": "base", "fact": "loop_same_cause", "equals": "RETIRE"},
-                {"side": "base", "fact": "loop_req1226data1", "equals": "NO_RETIRE_SILENT"},
-                {"side": "ref", "fact": "all_agree", "equals": true},
-                {"side": "ref", "fact": "examiner_clean-db", "equals": "EXAM_REFERENCE_DOES_NOT_PASS"},
-                {"side": "ref", "fact": "examiner_worker-state", "equals": "EXAM_READY_TO_PUBLISH"},
-                {"side": "ref", "fact": "worker_worker-state", "equals": "PASS"},
-                {"side": "ref", "fact": "loop_same_cause", "equals": "EXAM_REHEARSAL_LOOP_STOPPED"},
-                {"side": "ref", "fact": "loop_req1226data1", "equals": "EXAM_REHEARSAL_LOOP_STOPPED"}]},
-    {"id": "backend-demo-login", "kind": "backend-demo-login", "base": "6c80036d6417a75b20ffb2a7f78175baf3b727ec", "ref": "1733f7ea148c7ec81ab12fc45af108d50dca2850", "notes": "CHG-0908: demo login after backend-package (tests on the same database), examiner and Worker, surefire order pinned",
-     "expect": [{"side": "base", "fact": "examiner_demo-login", "equals": "EXAM_REFERENCE_DOES_NOT_PASS"},
-                {"side": "base", "fact": "worker_demo-login", "equals": "FAIL:HIDDEN_ORACLE_FAILED"},
-                {"side": "ref", "fact": "examiner_demo-login", "equals": "EXAM_READY_TO_PUBLISH"},
-                {"side": "ref", "fact": "worker_demo-login", "equals": "PASS"},
-                {"side": "ref", "fact": "all_agree", "equals": true}]},
-    {"id": "chromium-pin", "kind": "chromium-pin", "base": "5db07b5af96ac30f2cc9ccf39191f8e3473c9865", "ref": "3a914a299d30564626391d0ee551ddca158134b8", "notes": "CHG-0912: examiner Chromium with Playwright's hosts blocked, against the Worker's install; FRONTEND canary",
-     "expect": [{"side": "base", "fact": "cdn_blocked", "equals": true},
-                {"side": "base", "fact": "fallback_warned", "equals": true},
-                {"side": "base", "fact": "examiner_pin", "equals": "CHROMIUM_PIN_NOT_PINNED"},
-                {"side": "base", "fact": "worker_pin", "equals": "CHROMIUM_PIN_OK"},
-                {"side": "base", "fact": "same_browser", "equals": false},
-                {"side": "ref", "fact": "cdn_blocked", "equals": true},
-                {"side": "ref", "fact": "examiner_env_code", "equals": "EXAMINER_ENV_READY"},
-                {"side": "ref", "fact": "chromium_source", "equals": "mirror"},
-                {"side": "ref", "fact": "examiner_pin", "equals": "CHROMIUM_PIN_OK"},
-                {"side": "ref", "fact": "worker_pin", "equals": "CHROMIUM_PIN_OK"},
-                {"side": "ref", "fact": "examiner_browser_version", "equals": "141.0.7390.37"},
-                {"side": "ref", "fact": "same_browser", "equals": true},
-                {"side": "ref", "fact": "frontend_canary", "equals": "EXAM_READY_TO_PUBLISH"}]},
-    {"id": "reuse-attested", "kind": "reuse-attested", "base": "6ed40160fc4e1b7643da58617e2d6637e323fb1e", "ref": "c0aadaa0491bffec5de2f1f6f0e93030bd21ee7b", "notes": "CHG-0913: lot 2 reuses a file lot 1 of the same request changed; attested passes on ref, unattested blocks on both; real req1226frontend5 read-only",
-     "expect": [{"side": "base", "fact": "attested_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"},
-                {"side": "base", "fact": "attested_gate", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "base", "fact": "frontend5_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"},
-                {"side": "base", "fact": "frontend5_gate", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "base", "fact": "tree_clean", "equals": true},
-                {"side": "ref", "fact": "attested_register", "equals": "OK"},
-                {"side": "ref", "fact": "attested_gate", "equals": "PASS"},
-                {"side": "ref", "fact": "attested_changes", "equals": ["apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"]},
-                {"side": "ref", "fact": "unattested_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"},
-                {"side": "ref", "fact": "unattested_gate", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "ref", "fact": "other_request_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"},
-                {"side": "ref", "fact": "other_request_gate", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "ref", "fact": "writable_register", "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"},
-                {"side": "ref", "fact": "writable_gate", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "ref", "fact": "frontend5_register", "equals": "OK"},
-                {"side": "ref", "fact": "frontend5_gate", "equals": "PASS"},
-                {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "ficha-readiness", "kind": "ficha-readiness", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "7c849b468106e03b770e8839b942d3b5ccd33b9a", "notes": "CHG-0915: synthetic login ficha with Acceder without behavior; T7 warns, never blocks; gap in notice, task-pack and brief; unreadable vocabulary gives FICHA_REVISION_NO_DISPONIBLE",
-     "expect": [{"side": "base", "fact": "gaps_file", "equals": false},
-                {"side": "base", "fact": "t7_blocked_by_ficha", "equals": false},
-                {"side": "base", "fact": "t7_blocked", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "base", "fact": "tree_clean", "equals": true},
-                {"side": "ref", "fact": "t7_blocked_by_ficha", "equals": false},
-                {"side": "ref", "fact": "t7_blocked", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "ref", "fact": "gaps_file", "equals": true},
-                {"side": "ref", "fact": "gaps", "equals": ["FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"]},
-                {"side": "ref", "fact": "report_status", "equals": "OK"},
-                {"side": "ref", "fact": "notice_lists_gap", "equals": true},
-                {"side": "ref", "fact": "pack_undefined", "equals": ["FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"]},
-                {"side": "ref", "fact": "brief_undefined", "equals": ["FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"]},
-                {"side": "ref", "fact": "failure_t7_blocked_by_ficha", "equals": false},
-                {"side": "ref", "fact": "failure_report_status", "equals": "FICHA_REVISION_NO_DISPONIBLE"},
-                {"side": "ref", "fact": "failure_notice_says_unavailable", "equals": true},
-                {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-derivation-t40-registration", "kind": "exam-derivation", "base": "991bb89752a7c099b3e84cd38e629f7f08d4f480", "ref": "2f7cfceca341a53d118eb3976a815f4d6a8e639d", "notes": "CHG-0929: T40 derivation with the real req1226frontend5 registration as rehearse passes it; main fails every case with context unresolved, the branch gives the same results as the wrapped form",
-     "expect": [{"side": "base", "fact": "t40_registration_registration_form", "equals": "TASK_SPEC"},
-                {"side": "base", "fact": "t40_registration_derived", "equals": "EXAM_DERIVATION_CONTEXT_UNRESOLVED"},
-                {"side": "base", "fact": "t40_registration_gap", "equals": "EXAM_DERIVATION_CONTEXT_UNRESOLVED"},
-                {"side": "base", "fact": "tree_clean", "equals": true},
-                {"side": "ref", "fact": "t40_registration_registration_form", "equals": "TASK_SPEC"},
-                {"side": "ref", "fact": "t40_registration_derived", "equals": "DERIVED"},
-                {"side": "ref", "fact": "t40_registration_gap", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:BRECHA_ANOTADA"},
-                {"side": "ref", "fact": "t40_registration_no_derivation", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:SIN_DERIVACION"},
-                {"side": "ref", "fact": "t40_registration_rule_with_gap", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:REGLA_CON_BRECHA"},
-                {"side": "ref", "fact": "t40_registration_contradiction", "equals": "EXAM_CASE_CONTRADICTS_FICHA:exit=64:ficha:errors/SBX-B2B-E-NETWORK/action_label"},
-                {"side": "ref", "fact": "t40_derived", "equals": "DERIVED"},
-                {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-derivation", "kind": "exam-derivation", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "583ca83e424d782fdebc077adff6ac97180c2261", "notes": "CHG-0916: synthetic cases on req1226frontend5 lot; publish_exam and T40 block underivable and contradicting cases; a V2 reference passes as legacy",
-     "expect": [{"side": "base", "fact": "publish", "equals": "ABSENT"},
-                {"side": "base", "fact": "t40", "equals": "ABSENT"},
-                {"side": "base", "fact": "tree_clean", "equals": true},
-                {"side": "ref", "fact": "publish_no_derivation", "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:SIN_DERIVACION"},
-                {"side": "ref", "fact": "publish_gap", "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:BRECHA_ANOTADA"},
-                {"side": "ref", "fact": "publish_rule_with_gap", "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:REGLA_CON_BRECHA"},
-                {"side": "ref", "fact": "publish_contradiction", "equals": "EXAM_CASE_CONTRADICTS_FICHA:CASE_A:ficha:errors/SBX-B2B-E-NETWORK/action_label"},
-                {"side": "ref", "fact": "publish_derived", "equals": "DERIVED:64,65"},
-                {"side": "ref", "fact": "t40_no_derivation", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:SIN_DERIVACION"},
-                {"side": "ref", "fact": "t40_gap", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:BRECHA_ANOTADA"},
-                {"side": "ref", "fact": "t40_rule_with_gap", "equals": "EXAM_CASE_UNDERIVABLE:exit=64:REGLA_CON_BRECHA"},
-                {"side": "ref", "fact": "t40_contradiction", "equals": "EXAM_CASE_CONTRADICTS_FICHA:exit=64:ficha:errors/SBX-B2B-E-NETWORK/action_label"},
-                {"side": "ref", "fact": "t40_derived", "equals": "DERIVED"},
-                {"side": "ref", "fact": "t40_legacy_v2", "equals": "LEGACY"},
-                {"side": "ref", "fact": "t40_legacy_note", "equals": "derivation=LEGADO_SIN_DERIVACION"},
-                {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "t7-remark-login", "kind": "t7-remark", "base": "ca345b93ec9d103864d276ea8187a6411af0e0e4", "ref": "b8c46422b235f55c9fcd29366a56a534c460b9bf", "request": "modifica SBX-B2B-LOGIN", "notes": "CHG-0922: a new login request through T7 after re-marking the registry with each side code; main stops on the two AUTH-OUTCOMES BACKEND entries",
-     "expect": [{"side": "base", "fact": "blocked", "equals": "REUTILIZACION_INDETERMINADA"},
-                {"side": "base", "fact": "remark_marks_added", "equals": []},
-                {"side": "base", "fact": "remark_other_changes", "equals": false},
-                {"side": "ref", "fact": "remark_marks_added", "equals": ["req-1005:SOL-002:SBX-B2B-R-DATA-ATTEMPTS", "req-286:SOL-002:SBX-B2B-R-AUTH-OUTCOMES", "req-286:SOL-002:SBX-B2B-R-ERROR-TRACE"]},
-                {"side": "ref", "fact": "remark_marks_removed", "equals": []},
-                {"side": "ref", "fact": "remark_other_changes", "equals": false},
-                {"side": "ref", "fact": "status", "equals": "LOTS_PLANNED"}]},
-    {"id": "audit-ficha-brecha", "kind": "audit-ficha-brecha", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "592ac70ebff7541f0bb404a19b5e1a4da9d75c91", "notes": "CHG-0917: synthetic findings that need a ficha decision; FICHA_BRECHA informs without reopening, an owner closure holds while the gap exists, a DEFECT still reopens",
-     "expect": [{"side": "base", "fact": "closure_gap_open", "equals": "BLOCKED:CIERRES_HALLAZGOS_INVALIDO"},
-                {"side": "base", "fact": "validator_on_gap", "equals": "ABSENT"},
-                {"side": "base", "fact": "defect_reopens", "contains": ["open=req-990017:F-CTA"]},
-                {"side": "base", "fact": "tree_clean", "equals": true},
-                {"side": "ref", "fact": "ficha_finding", "contains": ["open=", "informed=req-990017:F-FICHA-CTA-BEHAVIOR", "notes=HALLAZGO_FICHA_BRECHA_NO_REABRE:req-990017:F-FICHA-CTA-BEHAVIOR"]},
-                {"side": "ref", "fact": "defect_reopens", "contains": ["open=req-990017:F-CTA"]},
-                {"side": "ref", "fact": "closure_gap_open", "contains": ["closed=req-990017:F-CTA", "open=", "notes=HALLAZGO_FICHA_BRECHA_NO_REABRE:req-990017:F-CTA:ficha:errors/SBX-B2B-E-RATE/action"]},
-                {"side": "ref", "fact": "closure_defined", "contains": ["open=req-990017:F-CTA", "notes=HALLAZGO_FICHA_DEFINIDA_REABRE:req-990017:F-CTA:ficha:errors/SBX-B2B-E-RATE/action"]},
-                {"side": "ref", "fact": "validator_on_gap", "equals": ["AUDIT_FINDING_FICHA_BRECHA:F-CTA"]},
-                {"side": "ref", "fact": "validator_backed", "equals": []},
-                {"side": "ref", "fact": "published_reports", "equals": "UNCHANGED"},
-                {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-withdrawal", "kind": "exam-withdrawal", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "441d789cf629898b1b459ade30aa574a79e90748", "notes": "CHG-0919: owner withdrawal of an exam not derivable from the ficha; E2 retire without spending the rehearsal budget, policy C checks the owner row, T32 forgives only after the new exam is bound",
-     "expect": [{"side": "base", "fact": "registry", "equals": "ABSENT"},
-                {"side": "base", "fact": "reason_recorded", "equals": false},
-                {"side": "base", "fact": "budget_after_owner", "equals": 1},
-                {"side": "base", "fact": "tree_clean", "equals": true},
-                {"side": "ref", "fact": "registry", "equals": "VALID:0"},
-                {"side": "ref", "fact": "reason_recorded", "equals": true},
-                {"side": "ref", "fact": "budget_after_owner", "equals": 0},
-                {"side": "ref", "fact": "pending_retire", "equals": "OWNER_UNDERIVABLE:CHG-0999"},
-                {"side": "ref", "fact": "pending_retire_other_exam", "equals": "NONE"},
-                {"side": "ref", "fact": "policy_c_owner", "equals": true},
-                {"side": "ref", "fact": "policy_c_wrong_chg", "equals": false},
-                {"side": "ref", "fact": "policy_c_no_trailer", "equals": false},
-                {"side": "ref", "fact": "forgive_before", "equals": "EXAM_WITHDRAWAL_NOT_REANCHORED"},
-                {"side": "ref", "fact": "t32_new_exam", "equals": ["11", "12"]},
-                {"side": "ref", "fact": "t32_old_exam", "equals": []},
-                {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "ficha-gaps-inventory", "kind": "ficha-readiness", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "427d95aa19d3542893b5128e8b78589cfd77f2da", "notes": "CHG-0920: dry-run inventory of the gaps of every sbx ficha is current (64 gaps), read-only; a report for the owner, nothing corrected", "expect": [{"side": "base", "fact": "inventory", "equals": "ABSENT"}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "inventory", "equals": "FICHA_GAPS_INVENTORY_CURRENT"}, {"side": "ref", "fact": "inventory_total", "equals": 64}, {"side": "ref", "fact": "inventory_by_ficha", "equals": ["sbx_auth_login=14", "sbx_b2b_login=22", "sbx_colab_list=14", "sbx_rem_list=14"]}, {"side": "ref", "fact": "t7_blocked_by_ficha", "equals": false}, {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "audit-ficha-brecha-owner-closures", "kind": "audit-ficha-brecha", "base": "e082f30952daedaae5a93171a4c79c436a1bc762", "ref": "e716e43c4d2f3c3e789be6d29e16f6f8e273571c", "notes": "CHG-0918 owner decision: only the 2 error-CTA login findings closed as FICHA_BRECHA while the ficha leaves the action undefined; the 2 processing ones still count; read-only", "expect": [{"side": "base", "fact": "repository_open", "contains": ["req-1005:F-ERROR-CTA-NOT-ACTIONABLE", "req-1005:F-PENDING-NO-PROCESSING-LABEL", "req-286:F-ERROR-CTA-NOT-ACTIONABLE", "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL"]}, {"side": "base", "fact": "repository_closed", "equals": []}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "repository_closed", "equals": ["req-1005:F-ERROR-CTA-NOT-ACTIONABLE", "req-286:F-ERROR-CTA-NOT-ACTIONABLE"]}, {"side": "ref", "fact": "repository_open", "equals": ["req-1005:F-PENDING-NO-PROCESSING-LABEL", "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL"]}, {"side": "ref", "fact": "published_reports", "equals": "UNCHANGED"}, {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-withdrawal-registered", "kind": "exam-withdrawal", "base": "cf369774922aeb349fc34ca688179d0ce809640e", "ref": "d68d66903db2ea66a475e7e33491554ab2d8e270", "notes": "CHG-0924: the owner withdrawal reaches a registered lot; read-only CP3.6 loop over the real req-1226 plan, main opens nothing for req1226frontend5, the branch opens the E2 with OWNER_UNDERIVABLE CHG-0923", "expect": [{"side": "base", "fact": "real_frontend5_retire", "equals": []}, {"side": "base", "fact": "real_frontend5_admission", "equals": false}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "registry", "equals": "VALID:1"}, {"side": "ref", "fact": "real_frontend5_retire", "equals": ["OWNER_UNDERIVABLE:CHG-0923"]}, {"side": "ref", "fact": "real_frontend5_admission", "equals": false}, {"side": "ref", "fact": "pending_retire", "equals": "OWNER_UNDERIVABLE:CHG-0999"}, {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-reanchor-frontend5", "kind": "exam-withdrawal", "base": "2d12fc3eeb415aa8a6360980c09eee37e75fa93f", "ref": "6311fc96999d637525f209ca6ce3ab1492ccf9a2", "notes": "CHG-0925: after the E2 (simulated on a throwaway clone of the real state) the sweep asks for the new exam of req1226frontend5; with a synthetic exam it prepares the re-anchor draft, Policy C OK", "expect": [{"side": "base", "fact": "real_frontend5_after_e2", "equals": []}, {"side": "base", "fact": "real_frontend5_exam_requested", "equals": false}, {"side": "base", "fact": "real_frontend5_reanchor", "equals": "NONE"}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "real_frontend5_after_e2", "equals": ["EXAMEN_PENDIENTE"]}, {"side": "ref", "fact": "real_frontend5_exam_requested", "equals": true}, {"side": "ref", "fact": "real_frontend5_reanchor", "equals": {"branch_family": "lf/native-registration/reanchor-req1226frontend5", "forgiven": ["48583410120", "48591449135"], "paths": ["pilot/worker_v08/examiner_defects/req1226frontend5.json", "pilot/worker_v08/native_tasks/req1226frontend5.json"], "policy_c": "OK", "registration_changed": ["holdout_sha256"]}}, {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-retire-t40-selection", "kind": "exam-withdrawal", "base": "2392de119a355210d54218bd95082e05b62b219e", "ref": "346bc8f2523925d1b835f5d7b61089272dffa082", "notes": "CHG-0927: for the simulated E2 of req1226frontend5 (throwaway clone of the real state) the T40 selection of main picks the task whose exam the PR deletes; the branch picks nothing", "expect": [{"side": "base", "fact": "real_frontend5_e2_t40_selection", "equals": ["req1226frontend5"]}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "real_frontend5_e2_t40_selection", "equals": []}, {"side": "ref", "fact": "real_frontend5_after_e2", "equals": ["EXAMEN_PENDIENTE"]}, {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "exam-replacement-e2e", "kind": "exam-withdrawal", "base": "9d366a3d57ce4df7cec3683f6de89e28656b89df", "ref": "1eb1154a49ef8016efe56b3fa3fddb58c630010d", "notes": "CHG-0928: req1226frontend5 end to end on a throwaway clone of the real state with a synthetic exam; main stops at the publication T40 (drift), the branch reaches the Worker start; H3 reads the real proofs of the two charged runs", "expect": [{"side": "base", "fact": "real_frontend5_e2e_reached", "equals": "2_pedido"}, {"side": "base", "fact": "real_frontend5_e2e_stopped_at", "equals": "3_publicacion_T40"}, {"side": "base", "fact": "real_frontend5_e2e_publication_t40", "equals": "REHEARSAL_FAIL:NATIVE_HOLDOUT_SHA_DRIFT"}, {"side": "base", "fact": "real_frontend5_charged_proofs", "equals": "ABSENT"}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "real_frontend5_e2e_reached", "equals": "7_worker_arranque"}, {"side": "ref", "fact": "real_frontend5_e2e_stopped_at", "equals": null}, {"side": "ref", "fact": "real_frontend5_e2e_publication_t40", "equals": "REHEARSAL_PASS derivation=LEGADO_SIN_DERIVACION reanchor=simulado"}, {"side": "ref", "fact": "real_frontend5_e2e_fake_row_t40", "equals": "REHEARSAL_FAIL:NATIVE_HOLDOUT_SHA_DRIFT"}, {"side": "ref", "fact": "real_frontend5_e2e_exam_retry", "equals": {"blocked": "EXAM_RETRY_EXAMINER_BLOCKED", "exam_pr_open": "EXAM_RETRY_EXAM_PR_OPEN"}}, {"side": "ref", "fact": "real_frontend5_e2e_parity", "equals": true}, {"side": "ref", "fact": "real_frontend5_e2e_reanchor_policy_c", "equals": "OK"}, {"side": "ref", "fact": "real_frontend5_e2e_next_attempt", "equals": 1}, {"side": "ref", "fact": "real_frontend5_charged_proofs", "equals": "OK"}, {"side": "ref", "fact": "tree_clean", "equals": true}]}
-    ,{"id": "exam-contract-synthetic", "kind": "exam-contract", "base": "fab799d7a84aa5244bf7c3c3cf81754712692370", "ref": "ecdb65f3deaf7b8b49dc07bf4521510f4de34916", "notes": "CHG-0931: synthetic FRONTEND request on a real sandbox contract of another screen; main has no control, the branch blocks each contradiction in publish_exam with detail and the T40 only notes closed codes; plain exams keep their bytes; canaries pass", "expect": [{"side": "base", "fact": "publish", "equals": "ABSENT"}, {"side": "base", "fact": "t40", "equals": "ABSENT"}, {"side": "base", "fact": "canary_BACKEND", "equals": "OK"}, {"side": "base", "fact": "canary_FRONTEND", "equals": "OK"}, {"side": "base", "fact": "canary_DATA", "equals": "OK"}, {"side": "base", "fact": "wrap_unchanged_without_declaration", "equals": true}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "base", "fact": "status", "equals": "REHEARSAL_CONTRACT_DONE"}, {"side": "ref", "fact": "canary_BACKEND", "equals": "OK"}, {"side": "ref", "fact": "canary_DATA", "equals": "OK"}, {"side": "ref", "fact": "canary_FRONTEND", "equals": "OK helper"}, {"side": "ref", "fact": "publish_api_conforming", "equals": "PASS"}, {"side": "ref", "fact": "publish_api_extra_field", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:200:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "publish_api_missing_required", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:200:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "publish_api_outside_pattern", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:200:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "publish_api_unknown_operation", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:POST:/api/v1/collaborators/{id}:200:OPERACION_INEXISTENTE"}, {"side": "ref", "fact": "publish_api_unknown_status", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:418:STATUS_INEXISTENTE"}, {"side": "ref", "fact": "publish_derivation_cites_contract", "equals": "DERIVED:64"}, {"side": "ref", "fact": "publish_derivation_contradicts_contract", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:SYN_CASE_ONE:contract:contracts/sbx-colab-list.openapi.yaml#/paths/~1api~1v1~1collaborators~1{id}/get/responses/200/content/application~1json/schema/properties/monthly_salary/properties/amount"}, {"side": "ref", "fact": "publish_derivation_solo_regla", "equals": "EXAM_CASE_UNDERIVABLE:SYN_CASE_ONE:SOLO_REGLA"}, {"side": "ref", "fact": "publish_lint_helper_without_declaration", "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"}, {"side": "ref", "fact": "publish_lint_own_server", "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"}, {"side": "ref", "fact": "publish_lint_raw_fulfill", "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"}, {"side": "ref", "fact": "status", "equals": "REHEARSAL_CONTRACT_DONE"}, {"side": "ref", "fact": "t40_derivation_cites_contract", "equals": "DERIVED"}, {"side": "ref", "fact": "t40_derivation_contradicts_contract", "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:VALOR_DISTINTO"}, {"side": "ref", "fact": "t40_detail_free", "equals": true}, {"side": "ref", "fact": "t40_notes_api_conforming", "equals": "api=CONFORME"}, {"side": "ref", "fact": "t40_notes_api_extra_field", "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "t40_notes_api_missing_required", "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "t40_notes_api_outside_pattern", "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "t40_notes_api_unknown_operation", "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:OPERACION_INEXISTENTE"}, {"side": "ref", "fact": "t40_notes_api_unknown_status", "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:STATUS_INEXISTENTE"}, {"side": "ref", "fact": "t40_notes_legacy_v2", "equals": "SIN_NOTA"}, {"side": "ref", "fact": "t40_notes_published_dynamic_fulfill", "equals": "api=NO_EXTRAIBLE"}, {"side": "ref", "fact": "t40_notes_published_literal_fulfill_contradicting", "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"}, {"side": "ref", "fact": "t40_notes_published_no_simulation", "equals": "api=SIN_SIMULACION"}, {"side": "ref", "fact": "t40_notes_solo_regla", "equals": "api=SIN_SIMULACION cita=EXAM_CASE_UNDERIVABLE:SOLO_REGLA"}, {"side": "ref", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "wrap_unchanged_without_declaration", "equals": true}, {"side": "ref", "fact": "publish_lint_simulation_as_text", "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"}, {"side": "ref", "fact": "publish_lint_published_simulation_as_text", "equals": "PASS"}, {"side": "ref", "fact": "publish_lint_helper_call_in_text", "equals": "PASS"}, {"side": "ref", "fact": "t40_notes_published_simulation_as_text", "equals": "api=NO_EXTRAIBLE"}]}
-    ,{"id": "exam-replacement-second", "kind": "exam-withdrawal", "base": "5e07ba836a16a0d78cd64af130f9b60751d91b91", "ref": "77a24d3957290069ce59f5b87e588c843ccf241a", "notes": "CHG-0932: second replacement of the same task's exam end to end, synthetic second owner row on a throwaway clone; main stops at the re-anchor (T32 record exists), the branch chains the T32 record and reaches the Worker start with attempt 1", "expect": [{"side": "base", "fact": "second_frontend5_e2e_reached", "equals": "4_ventana"}, {"side": "base", "fact": "second_frontend5_e2e_stopped_at", "equals": "5_reanclaje"}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "second_frontend5_e2e_reached", "equals": "7_worker_arranque"}, {"side": "ref", "fact": "second_frontend5_e2e_stopped_at", "equals": null}, {"side": "ref", "fact": "second_frontend5_e2e_reanchor_policy_c", "equals": "OK"}, {"side": "ref", "fact": "second_frontend5_e2e_parity", "equals": true}, {"side": "ref", "fact": "second_frontend5_e2e_next_attempt", "equals": 1}, {"side": "ref", "fact": "tree_clean", "equals": true}]}
-    ,{"id": "std-baseline-jsx-text", "kind": "std-baseline", "base": "9d57a34f8a1e8892a58d99e2eb964ba79f3437b9", "ref": "805c96e33c518b9d78cfaa76307b1f853738ec37", "request": "37c07989031c6026a2725e855fa3d534d61ee2f9", "notes": "CHG-0936: C9 baseline on a blocked integration PR head (JSX text before a space expression): main tools FAIL BASELINE_INCREASE, branch tools with the pinned TypeScript PASS", "expect": [{"side": "base", "fact": "verdict", "equals": "FAIL"}, {"side": "base", "fact": "findings", "contains": ["BASELINE_INCREASE"]}, {"side": "base", "fact": "parser", "equals": "ABSENT"}, {"side": "base", "fact": "tree_clean", "equals": true}, {"side": "ref", "fact": "verdict", "equals": "PASS"}, {"side": "ref", "fact": "gen01_head", "equals": 0}, {"side": "ref", "fact": "parser", "equals": "PINNED_5.9.3"}, {"side": "ref", "fact": "tree_clean", "equals": true}]}
-]
+ "schema_version": "LF_ROUTE_REHEARSAL_SELF_TEST_V1",
+ "note": "CHG-0881: known results of 07/12/2026, rerun by route-rehearsal.yml on every PR that changes the rehearsal tool. Pinned commits keep them stable; sweep-dry reads live GitHub state.",
+ "cases": [
+  {
+   "id": "t7-colab-chg0875",
+   "kind": "t7-dry",
+   "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
+   "ref": "c20fca3e5ac0f511045e5c436daf766210f671b5",
+   "request": "modifica SBX-COLAB-LIST",
+   "notes": "CHG-0875 merged; registry not yet regenerated (that is #1196)",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "status",
+     "equals": "LOTS_PLANNED"
+    },
+    {
+     "side": "base",
+     "fact": "lots_count",
+     "equals": 2
+    },
+    {
+     "side": "base",
+     "fact": "areas",
+     "equals": [
+      "BACKEND",
+      "DATA"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "LOTS_PLANNED"
+    }
+   ]
+  },
+  {
+   "id": "t7-colab-registry",
+   "kind": "t7-dry",
+   "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
+   "ref": "b3291f70e22fe3392ffdf4905c0dd7777adf77ad",
+   "request": "modifica SBX-COLAB-LIST",
+   "notes": "CHG-0875 with the registry regenerated (#1196): one DATA lot on U2",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "lots_count",
+     "equals": 2
+    },
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "LOTS_PLANNED"
+    },
+    {
+     "side": "ref",
+     "fact": "lots_count",
+     "equals": 1
+    },
+    {
+     "side": "ref",
+     "fact": "areas",
+     "equals": [
+      "DATA"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "write_paths",
+     "equals": [
+      "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flyway-u2-known-bug",
+   "kind": "data-flyway",
+   "ref": "2c1176213a37feeba2849fa0065b10ace95b3d6f",
+   "undo": "apps/time-service/src/main/resources/db/rollback/U2__sbx_colab_list.sql",
+   "notes": "U2 of main before req-1201: the psql visibles pass, the Flyway restart catches the bug",
+   "expect": [
+    {
+     "side": "ref",
+     "fact": "visibles_pass",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "verdict",
+     "equals": "FAIL"
+    },
+    {
+     "side": "ref",
+     "fact": "code",
+     "equals": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED"
+    }
+   ]
+  },
+  {
+   "id": "registry-chg0875",
+   "kind": "registry-diff",
+   "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
+   "ref": "c20fca3e5ac0f511045e5c436daf766210f671b5",
+   "notes": "projected obligations resolved to their source rule",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "status",
+     "equals": "REHEARSAL_REGISTRY_DONE"
+    },
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "REHEARSAL_REGISTRY_DONE"
+    },
+    {
+     "changed_to": [
+      "req-1095",
+      "BACKEND",
+      "ATTESTED"
+     ]
+    },
+    {
+     "changed_to": [
+      "req-186",
+      "FRONTEND",
+      "ATTESTED"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "suites-chg0875",
+   "kind": "suites-diff",
+   "base": "dd0d47e4d197fb0c6bc4c9f7167e31f8f2d68888",
+   "ref": "c20fca3e5ac0f511045e5c436daf766210f671b5",
+   "tests": "pilot/orchestrator/test_t7_registry.py pilot/orchestrator/test_t7_registry_projections.py",
+   "expect": [
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "REHEARSAL_SUITES_DONE"
+    },
+    {
+     "side": "ref",
+     "fact": "failed_count",
+     "equals": 0
+    },
+    {
+     "side": "base",
+     "fact": "missing_count",
+     "equals": 1
+    }
+   ]
+  },
+  {
+   "id": "sweep-ref-only",
+   "kind": "sweep-dry",
+   "base": "a8bc09ad739614f36dce3fd743e2e0a840892aaf",
+   "ref": "main",
+   "max_calls": 600,
+   "notes": "PR self-test: no reader App, so only the ref side runs (GITHUB_TOKEN, capped). CHG-0936: the calls a sweep of live main spends grow with main's state (337 on 10/12, 371 and then over 400 on 11/12), so api_calls_total is a note, not an expectation; the cap rises to 600 so the sweep can finish",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "status",
+     "equals": "SKIPPED_NO_READER_APP"
+    },
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "REHEARSAL_SWEEP_DONE"
+    },
+    {
+     "side": "ref",
+     "fact": "writes_executed",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "api_calls_total",
+     "note": true
+    }
+   ]
+  },
+  {
+   "id": "budget-req1226",
+   "kind": "context-budget",
+   "base": "4eb1e13a2e00a99ec2573b4909d713753f3f0c24",
+   "ref": "b0b6161c41b6adf426e257f37875e928a63b6eca",
+   "request": "req-1226",
+   "notes": "CHG-0893: req-1226 on main; contrato2 fails at export on base, fits with its EKB trimmed on ref",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "lots_over_budget",
+     "equals": [
+      "req1226contrato2"
+     ]
+    },
+    {
+     "side": "base",
+     "fact": "lots_count",
+     "equals": 5
+    },
+    {
+     "side": "ref",
+     "fact": "lots_over_budget",
+     "equals": []
+    },
+    {
+     "side": "ref",
+     "fact": "all_fit",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "trimmed",
+     "equals": [
+      "req1226contrato2"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "emulation_mismatch",
+     "equals": 0
+    }
+   ]
+  },
+  {
+   "id": "budget-registered",
+   "kind": "context-budget",
+   "base": "4eb1e13a2e00a99ec2573b4909d713753f3f0c24",
+   "ref": "b0b6161c41b6adf426e257f37875e928a63b6eca",
+   "request": "registered",
+   "notes": "CHG-0893: every registered task measured by the vendored Worker on its registration commit",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "registered_count",
+     "equals": 33
+    },
+    {
+     "side": "base",
+     "fact": "registered_over_budget",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "registered_count",
+     "equals": 33
+    },
+    {
+     "side": "ref",
+     "fact": "registered_over_budget",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "emulation_mismatch",
+     "equals": 0
+    }
+   ]
+  },
+  {
+   "id": "parity-data-canary",
+   "kind": "exam-parity",
+   "base": "c27afeed02fab86ce4bec9c653b9a0c1eb6f41bd",
+   "ref": "5a626bd68ada3821cc19b72590e8a1837a90ce38",
+   "notes": "CHG-0897: examiner rehearsal vs the Worker's T40 control on the DATA canary lot, and the E2 rule on a repeated failure",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "examiner_clean-db",
+     "equals": "EXAM_READY_TO_PUBLISH"
+    },
+    {
+     "side": "base",
+     "fact": "disagree",
+     "contains": [
+      "clean-db"
+     ]
+    },
+    {
+     "side": "base",
+     "fact": "loop_same_cause",
+     "equals": "RETIRE"
+    },
+    {
+     "side": "base",
+     "fact": "loop_req1226data1",
+     "equals": "NO_RETIRE_SILENT"
+    },
+    {
+     "side": "ref",
+     "fact": "all_agree",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "examiner_clean-db",
+     "equals": "EXAM_REFERENCE_DOES_NOT_PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "examiner_worker-state",
+     "equals": "EXAM_READY_TO_PUBLISH"
+    },
+    {
+     "side": "ref",
+     "fact": "worker_worker-state",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "loop_same_cause",
+     "equals": "EXAM_REHEARSAL_LOOP_STOPPED"
+    },
+    {
+     "side": "ref",
+     "fact": "loop_req1226data1",
+     "equals": "EXAM_REHEARSAL_LOOP_STOPPED"
+    }
+   ]
+  },
+  {
+   "id": "backend-demo-login",
+   "kind": "backend-demo-login",
+   "base": "6c80036d6417a75b20ffb2a7f78175baf3b727ec",
+   "ref": "1733f7ea148c7ec81ab12fc45af108d50dca2850",
+   "notes": "CHG-0908: demo login after backend-package (tests on the same database), examiner and Worker, surefire order pinned",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "examiner_demo-login",
+     "equals": "EXAM_REFERENCE_DOES_NOT_PASS"
+    },
+    {
+     "side": "base",
+     "fact": "worker_demo-login",
+     "equals": "FAIL:HIDDEN_ORACLE_FAILED"
+    },
+    {
+     "side": "ref",
+     "fact": "examiner_demo-login",
+     "equals": "EXAM_READY_TO_PUBLISH"
+    },
+    {
+     "side": "ref",
+     "fact": "worker_demo-login",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "all_agree",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "chromium-pin",
+   "kind": "chromium-pin",
+   "base": "5db07b5af96ac30f2cc9ccf39191f8e3473c9865",
+   "ref": "3a914a299d30564626391d0ee551ddca158134b8",
+   "notes": "CHG-0912: examiner Chromium with Playwright's hosts blocked, against the Worker's install; FRONTEND canary",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "cdn_blocked",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "fallback_warned",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "examiner_pin",
+     "equals": "CHROMIUM_PIN_NOT_PINNED"
+    },
+    {
+     "side": "base",
+     "fact": "worker_pin",
+     "equals": "CHROMIUM_PIN_OK"
+    },
+    {
+     "side": "base",
+     "fact": "same_browser",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "cdn_blocked",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "examiner_env_code",
+     "equals": "EXAMINER_ENV_READY"
+    },
+    {
+     "side": "ref",
+     "fact": "chromium_source",
+     "equals": "mirror"
+    },
+    {
+     "side": "ref",
+     "fact": "examiner_pin",
+     "equals": "CHROMIUM_PIN_OK"
+    },
+    {
+     "side": "ref",
+     "fact": "worker_pin",
+     "equals": "CHROMIUM_PIN_OK"
+    },
+    {
+     "side": "ref",
+     "fact": "examiner_browser_version",
+     "equals": "141.0.7390.37"
+    },
+    {
+     "side": "ref",
+     "fact": "same_browser",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "frontend_canary",
+     "equals": "EXAM_READY_TO_PUBLISH"
+    }
+   ]
+  },
+  {
+   "id": "reuse-attested",
+   "kind": "reuse-attested",
+   "base": "6ed40160fc4e1b7643da58617e2d6637e323fb1e",
+   "ref": "c0aadaa0491bffec5de2f1f6f0e93030bd21ee7b",
+   "notes": "CHG-0913: lot 2 reuses a file lot 1 of the same request changed; attested passes on ref, unattested blocks on both; real req1226frontend5 read-only",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "attested_register",
+     "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "base",
+     "fact": "attested_gate",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "base",
+     "fact": "frontend5_register",
+     "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "base",
+     "fact": "frontend5_gate",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "attested_register",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "attested_gate",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "attested_changes",
+     "equals": [
+      "apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "unattested_register",
+     "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+    },
+    {
+     "side": "ref",
+     "fact": "unattested_gate",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "ref",
+     "fact": "other_request_register",
+     "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA:SHA_SIN_INTEGRACION_ATESTIGUADA:apps/time-service/src/main/java/lf/sandbox/time/auth/AuthController.java"
+    },
+    {
+     "side": "ref",
+     "fact": "other_request_gate",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "ref",
+     "fact": "writable_register",
+     "equals": "REGISTER_CONTEXT_BLOCK:REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "ref",
+     "fact": "writable_gate",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "ref",
+     "fact": "frontend5_register",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "frontend5_gate",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "ficha-readiness",
+   "kind": "ficha-readiness",
+   "base": "e082f30952daedaae5a93171a4c79c436a1bc762",
+   "ref": "7c849b468106e03b770e8839b942d3b5ccd33b9a",
+   "notes": "CHG-0915: synthetic login ficha with Acceder without behavior; T7 warns, never blocks; gap in notice, task-pack and brief; unreadable vocabulary gives FICHA_REVISION_NO_DISPONIBLE",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "gaps_file",
+     "equals": false
+    },
+    {
+     "side": "base",
+     "fact": "t7_blocked_by_ficha",
+     "equals": false
+    },
+    {
+     "side": "base",
+     "fact": "t7_blocked",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "t7_blocked_by_ficha",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "t7_blocked",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "ref",
+     "fact": "gaps_file",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "gaps",
+     "equals": [
+      "FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "report_status",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "notice_lists_gap",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "pack_undefined",
+     "equals": [
+      "FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "brief_undefined",
+     "equals": [
+      "FICHA_INCOMPLETA:SBX-B2B-LOGIN:SBX-B2B-EL-SUBMIT:interaccion.comportamiento"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "failure_t7_blocked_by_ficha",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "failure_report_status",
+     "equals": "FICHA_REVISION_NO_DISPONIBLE"
+    },
+    {
+     "side": "ref",
+     "fact": "failure_notice_says_unavailable",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-derivation-t40-registration",
+   "kind": "exam-derivation",
+   "base": "991bb89752a7c099b3e84cd38e629f7f08d4f480",
+   "ref": "2f7cfceca341a53d118eb3976a815f4d6a8e639d",
+   "notes": "CHG-0929: T40 derivation with the real req1226frontend5 registration as rehearse passes it; main fails every case with context unresolved, the branch gives the same results as the wrapped form",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "t40_registration_registration_form",
+     "equals": "TASK_SPEC"
+    },
+    {
+     "side": "base",
+     "fact": "t40_registration_derived",
+     "equals": "EXAM_DERIVATION_CONTEXT_UNRESOLVED"
+    },
+    {
+     "side": "base",
+     "fact": "t40_registration_gap",
+     "equals": "EXAM_DERIVATION_CONTEXT_UNRESOLVED"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "t40_registration_registration_form",
+     "equals": "TASK_SPEC"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_registration_derived",
+     "equals": "DERIVED"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_registration_gap",
+     "equals": "EXAM_CASE_UNDERIVABLE:exit=64:BRECHA_ANOTADA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_registration_no_derivation",
+     "equals": "EXAM_CASE_UNDERIVABLE:exit=64:SIN_DERIVACION"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_registration_rule_with_gap",
+     "equals": "EXAM_CASE_UNDERIVABLE:exit=64:REGLA_CON_BRECHA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_registration_contradiction",
+     "equals": "EXAM_CASE_CONTRADICTS_FICHA:exit=64:ficha:errors/SBX-B2B-E-NETWORK/action_label"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_derived",
+     "equals": "DERIVED"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-derivation",
+   "kind": "exam-derivation",
+   "base": "e082f30952daedaae5a93171a4c79c436a1bc762",
+   "ref": "583ca83e424d782fdebc077adff6ac97180c2261",
+   "notes": "CHG-0916: synthetic cases on req1226frontend5 lot; publish_exam and T40 block underivable and contradicting cases; a V2 reference passes as legacy",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "publish",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "t40",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "publish_no_derivation",
+     "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:SIN_DERIVACION"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_gap",
+     "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:BRECHA_ANOTADA"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_rule_with_gap",
+     "equals": "EXAM_CASE_UNDERIVABLE:CASE_A:REGLA_CON_BRECHA"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_contradiction",
+     "equals": "EXAM_CASE_CONTRADICTS_FICHA:CASE_A:ficha:errors/SBX-B2B-E-NETWORK/action_label"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_derived",
+     "equals": "DERIVED:64,65"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_no_derivation",
+     "equals": "EXAM_CASE_UNDERIVABLE:exit=64:SIN_DERIVACION"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_gap",
+     "equals": "EXAM_CASE_UNDERIVABLE:exit=64:BRECHA_ANOTADA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_rule_with_gap",
+     "equals": "EXAM_CASE_UNDERIVABLE:exit=64:REGLA_CON_BRECHA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_contradiction",
+     "equals": "EXAM_CASE_CONTRADICTS_FICHA:exit=64:ficha:errors/SBX-B2B-E-NETWORK/action_label"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_derived",
+     "equals": "DERIVED"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_legacy_v2",
+     "equals": "LEGACY"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_legacy_note",
+     "equals": "derivation=LEGADO_SIN_DERIVACION"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "t7-remark-login",
+   "kind": "t7-remark",
+   "base": "ca345b93ec9d103864d276ea8187a6411af0e0e4",
+   "ref": "b8c46422b235f55c9fcd29366a56a534c460b9bf",
+   "request": "modifica SBX-B2B-LOGIN",
+   "notes": "CHG-0922: a new login request through T7 after re-marking the registry with each side code; main stops on the two AUTH-OUTCOMES BACKEND entries",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "blocked",
+     "equals": "REUTILIZACION_INDETERMINADA"
+    },
+    {
+     "side": "base",
+     "fact": "remark_marks_added",
+     "equals": []
+    },
+    {
+     "side": "base",
+     "fact": "remark_other_changes",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "remark_marks_added",
+     "equals": [
+      "req-1005:SOL-002:SBX-B2B-R-DATA-ATTEMPTS",
+      "req-286:SOL-002:SBX-B2B-R-AUTH-OUTCOMES",
+      "req-286:SOL-002:SBX-B2B-R-ERROR-TRACE"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "remark_marks_removed",
+     "equals": []
+    },
+    {
+     "side": "ref",
+     "fact": "remark_other_changes",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "LOTS_PLANNED"
+    }
+   ]
+  },
+  {
+   "id": "audit-ficha-brecha",
+   "kind": "audit-ficha-brecha",
+   "base": "e082f30952daedaae5a93171a4c79c436a1bc762",
+   "ref": "592ac70ebff7541f0bb404a19b5e1a4da9d75c91",
+   "notes": "CHG-0917: synthetic findings that need a ficha decision; FICHA_BRECHA informs without reopening, an owner closure holds while the gap exists, a DEFECT still reopens",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "closure_gap_open",
+     "equals": "BLOCKED:CIERRES_HALLAZGOS_INVALIDO"
+    },
+    {
+     "side": "base",
+     "fact": "validator_on_gap",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "defect_reopens",
+     "contains": [
+      "open=req-990017:F-CTA"
+     ]
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "ficha_finding",
+     "contains": [
+      "open=",
+      "informed=req-990017:F-FICHA-CTA-BEHAVIOR",
+      "notes=HALLAZGO_FICHA_BRECHA_NO_REABRE:req-990017:F-FICHA-CTA-BEHAVIOR"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "defect_reopens",
+     "contains": [
+      "open=req-990017:F-CTA"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "closure_gap_open",
+     "contains": [
+      "closed=req-990017:F-CTA",
+      "open=",
+      "notes=HALLAZGO_FICHA_BRECHA_NO_REABRE:req-990017:F-CTA:ficha:errors/SBX-B2B-E-RATE/action"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "closure_defined",
+     "contains": [
+      "open=req-990017:F-CTA",
+      "notes=HALLAZGO_FICHA_DEFINIDA_REABRE:req-990017:F-CTA:ficha:errors/SBX-B2B-E-RATE/action"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "validator_on_gap",
+     "equals": [
+      "AUDIT_FINDING_FICHA_BRECHA:F-CTA"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "validator_backed",
+     "equals": []
+    },
+    {
+     "side": "ref",
+     "fact": "published_reports",
+     "equals": "UNCHANGED"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-withdrawal",
+   "kind": "exam-withdrawal",
+   "base": "e082f30952daedaae5a93171a4c79c436a1bc762",
+   "ref": "441d789cf629898b1b459ade30aa574a79e90748",
+   "notes": "CHG-0919: owner withdrawal of an exam not derivable from the ficha; E2 retire without spending the rehearsal budget, policy C checks the owner row, T32 forgives only after the new exam is bound",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "registry",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "reason_recorded",
+     "equals": false
+    },
+    {
+     "side": "base",
+     "fact": "budget_after_owner",
+     "equals": 1
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "registry",
+     "equals": "VALID:0"
+    },
+    {
+     "side": "ref",
+     "fact": "reason_recorded",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "budget_after_owner",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "pending_retire",
+     "equals": "OWNER_UNDERIVABLE:CHG-0999"
+    },
+    {
+     "side": "ref",
+     "fact": "pending_retire_other_exam",
+     "equals": "NONE"
+    },
+    {
+     "side": "ref",
+     "fact": "policy_c_owner",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "policy_c_wrong_chg",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "policy_c_no_trailer",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "forgive_before",
+     "equals": "EXAM_WITHDRAWAL_NOT_REANCHORED"
+    },
+    {
+     "side": "ref",
+     "fact": "t32_new_exam",
+     "equals": [
+      "11",
+      "12"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "t32_old_exam",
+     "equals": []
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "ficha-gaps-inventory",
+   "kind": "ficha-readiness",
+   "base": "e082f30952daedaae5a93171a4c79c436a1bc762",
+   "ref": "427d95aa19d3542893b5128e8b78589cfd77f2da",
+   "notes": "CHG-0920: dry-run inventory of the gaps of every sbx ficha is current (64 gaps), read-only; a report for the owner, nothing corrected",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "inventory",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "inventory",
+     "equals": "FICHA_GAPS_INVENTORY_CURRENT"
+    },
+    {
+     "side": "ref",
+     "fact": "inventory_total",
+     "equals": 64
+    },
+    {
+     "side": "ref",
+     "fact": "inventory_by_ficha",
+     "equals": [
+      "sbx_auth_login=14",
+      "sbx_b2b_login=22",
+      "sbx_colab_list=14",
+      "sbx_rem_list=14"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "t7_blocked_by_ficha",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "audit-ficha-brecha-owner-closures",
+   "kind": "audit-ficha-brecha",
+   "base": "e082f30952daedaae5a93171a4c79c436a1bc762",
+   "ref": "e716e43c4d2f3c3e789be6d29e16f6f8e273571c",
+   "notes": "CHG-0918 owner decision: only the 2 error-CTA login findings closed as FICHA_BRECHA while the ficha leaves the action undefined; the 2 processing ones still count; read-only",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "repository_open",
+     "contains": [
+      "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+      "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+      "req-286:F-ERROR-CTA-NOT-ACTIONABLE",
+      "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL"
+     ]
+    },
+    {
+     "side": "base",
+     "fact": "repository_closed",
+     "equals": []
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "repository_closed",
+     "equals": [
+      "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+      "req-286:F-ERROR-CTA-NOT-ACTIONABLE"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "repository_open",
+     "equals": [
+      "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+      "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "published_reports",
+     "equals": "UNCHANGED"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-withdrawal-registered",
+   "kind": "exam-withdrawal",
+   "base": "cf369774922aeb349fc34ca688179d0ce809640e",
+   "ref": "d68d66903db2ea66a475e7e33491554ab2d8e270",
+   "notes": "CHG-0924: the owner withdrawal reaches a registered lot; read-only CP3.6 loop over the real req-1226 plan, main opens nothing for req1226frontend5, the branch opens the E2 with OWNER_UNDERIVABLE CHG-0923",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "real_frontend5_retire",
+     "equals": []
+    },
+    {
+     "side": "base",
+     "fact": "real_frontend5_admission",
+     "equals": false
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "registry",
+     "equals": "VALID:1"
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_retire",
+     "equals": [
+      "OWNER_UNDERIVABLE:CHG-0923"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_admission",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "pending_retire",
+     "equals": "OWNER_UNDERIVABLE:CHG-0999"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-reanchor-frontend5",
+   "kind": "exam-withdrawal",
+   "base": "2d12fc3eeb415aa8a6360980c09eee37e75fa93f",
+   "ref": "6311fc96999d637525f209ca6ce3ab1492ccf9a2",
+   "notes": "CHG-0925: after the E2 (simulated on a throwaway clone of the real state) the sweep asks for the new exam of req1226frontend5; with a synthetic exam it prepares the re-anchor draft, Policy C OK",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "real_frontend5_after_e2",
+     "equals": []
+    },
+    {
+     "side": "base",
+     "fact": "real_frontend5_exam_requested",
+     "equals": false
+    },
+    {
+     "side": "base",
+     "fact": "real_frontend5_reanchor",
+     "equals": "NONE"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_after_e2",
+     "equals": [
+      "EXAMEN_PENDIENTE"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_exam_requested",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_reanchor",
+     "equals": {
+      "branch_family": "lf/native-registration/reanchor-req1226frontend5",
+      "forgiven": [
+       "48583410120",
+       "48591449135"
+      ],
+      "paths": [
+       "pilot/worker_v08/examiner_defects/req1226frontend5.json",
+       "pilot/worker_v08/native_tasks/req1226frontend5.json"
+      ],
+      "policy_c": "OK",
+      "registration_changed": [
+       "holdout_sha256"
+      ]
+     }
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-retire-t40-selection",
+   "kind": "exam-withdrawal",
+   "base": "2392de119a355210d54218bd95082e05b62b219e",
+   "ref": "346bc8f2523925d1b835f5d7b61089272dffa082",
+   "notes": "CHG-0927: for the simulated E2 of req1226frontend5 (throwaway clone of the real state) the T40 selection of main picks the task whose exam the PR deletes; the branch picks nothing",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "real_frontend5_e2_t40_selection",
+     "equals": [
+      "req1226frontend5"
+     ]
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2_t40_selection",
+     "equals": []
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_after_e2",
+     "equals": [
+      "EXAMEN_PENDIENTE"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-replacement-e2e",
+   "kind": "exam-withdrawal",
+   "base": "9d366a3d57ce4df7cec3683f6de89e28656b89df",
+   "ref": "1eb1154a49ef8016efe56b3fa3fddb58c630010d",
+   "notes": "CHG-0928: req1226frontend5 end to end on a throwaway clone of the real state with a synthetic exam; main stops at the publication T40 (drift), the branch reaches the Worker start; H3 reads the real proofs of the two charged runs",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "real_frontend5_e2e_reached",
+     "equals": "2_pedido"
+    },
+    {
+     "side": "base",
+     "fact": "real_frontend5_e2e_stopped_at",
+     "equals": "3_publicacion_T40"
+    },
+    {
+     "side": "base",
+     "fact": "real_frontend5_e2e_publication_t40",
+     "equals": "REHEARSAL_FAIL:NATIVE_HOLDOUT_SHA_DRIFT"
+    },
+    {
+     "side": "base",
+     "fact": "real_frontend5_charged_proofs",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_reached",
+     "equals": "7_worker_arranque"
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_stopped_at",
+     "equals": null
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_publication_t40",
+     "equals": "REHEARSAL_PASS derivation=LEGADO_SIN_DERIVACION reanchor=simulado"
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_fake_row_t40",
+     "equals": "REHEARSAL_FAIL:NATIVE_HOLDOUT_SHA_DRIFT"
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_exam_retry",
+     "equals": {
+      "blocked": "EXAM_RETRY_EXAMINER_BLOCKED",
+      "exam_pr_open": "EXAM_RETRY_EXAM_PR_OPEN"
+     }
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_parity",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_reanchor_policy_c",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_e2e_next_attempt",
+     "equals": 1
+    },
+    {
+     "side": "ref",
+     "fact": "real_frontend5_charged_proofs",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "exam-contract-synthetic",
+   "kind": "exam-contract",
+   "base": "fab799d7a84aa5244bf7c3c3cf81754712692370",
+   "ref": "ecdb65f3deaf7b8b49dc07bf4521510f4de34916",
+   "notes": "CHG-0931: synthetic FRONTEND request on a real sandbox contract of another screen; main has no control, the branch blocks each contradiction in publish_exam with detail and the T40 only notes closed codes; plain exams keep their bytes; canaries pass",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "publish",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "t40",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "canary_BACKEND",
+     "equals": "OK"
+    },
+    {
+     "side": "base",
+     "fact": "canary_FRONTEND",
+     "equals": "OK"
+    },
+    {
+     "side": "base",
+     "fact": "canary_DATA",
+     "equals": "OK"
+    },
+    {
+     "side": "base",
+     "fact": "wrap_unchanged_without_declaration",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "status",
+     "equals": "REHEARSAL_CONTRACT_DONE"
+    },
+    {
+     "side": "ref",
+     "fact": "canary_BACKEND",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "canary_DATA",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "canary_FRONTEND",
+     "equals": "OK helper"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_api_conforming",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_api_extra_field",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:200:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_api_missing_required",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:200:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_api_outside_pattern",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:200:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_api_unknown_operation",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:POST:/api/v1/collaborators/{id}:200:OPERACION_INEXISTENTE"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_api_unknown_status",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:GET:/api/v1/collaborators/{id}:418:STATUS_INEXISTENTE"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_derivation_cites_contract",
+     "equals": "DERIVED:64"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_derivation_contradicts_contract",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:SYN_CASE_ONE:contract:contracts/sbx-colab-list.openapi.yaml#/paths/~1api~1v1~1collaborators~1{id}/get/responses/200/content/application~1json/schema/properties/monthly_salary/properties/amount"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_derivation_solo_regla",
+     "equals": "EXAM_CASE_UNDERIVABLE:SYN_CASE_ONE:SOLO_REGLA"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_lint_helper_without_declaration",
+     "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_lint_own_server",
+     "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_lint_raw_fulfill",
+     "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"
+    },
+    {
+     "side": "ref",
+     "fact": "status",
+     "equals": "REHEARSAL_CONTRACT_DONE"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_derivation_cites_contract",
+     "equals": "DERIVED"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_derivation_contradicts_contract",
+     "equals": "EXAM_CASE_CONTRADICTS_CONTRACT:VALOR_DISTINTO"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_detail_free",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_api_conforming",
+     "equals": "api=CONFORME"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_api_extra_field",
+     "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_api_missing_required",
+     "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_api_outside_pattern",
+     "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_api_unknown_operation",
+     "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:OPERACION_INEXISTENTE"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_api_unknown_status",
+     "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:STATUS_INEXISTENTE"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_legacy_v2",
+     "equals": "SIN_NOTA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_published_dynamic_fulfill",
+     "equals": "api=NO_EXTRAIBLE"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_published_literal_fulfill_contradicting",
+     "equals": "api=EXAM_CASE_CONTRADICTS_CONTRACT:CUERPO_FUERA_DE_ESQUEMA"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_published_no_simulation",
+     "equals": "api=SIN_SIMULACION"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_solo_regla",
+     "equals": "api=SIN_SIMULACION cita=EXAM_CASE_UNDERIVABLE:SOLO_REGLA"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "wrap_unchanged_without_declaration",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "publish_lint_simulation_as_text",
+     "equals": "EXAM_V3_LINT_API_SIMULATION_UNDECLARED"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_lint_published_simulation_as_text",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "publish_lint_helper_call_in_text",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "t40_notes_published_simulation_as_text",
+     "equals": "api=NO_EXTRAIBLE"
+    }
+   ]
+  },
+  {
+   "id": "exam-replacement-second",
+   "kind": "exam-withdrawal",
+   "base": "5e07ba836a16a0d78cd64af130f9b60751d91b91",
+   "ref": "77a24d3957290069ce59f5b87e588c843ccf241a",
+   "notes": "CHG-0932: second replacement of the same task's exam end to end, synthetic second owner row on a throwaway clone; main stops at the re-anchor (T32 record exists), the branch chains the T32 record and reaches the Worker start with attempt 1",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "second_frontend5_e2e_reached",
+     "equals": "4_ventana"
+    },
+    {
+     "side": "base",
+     "fact": "second_frontend5_e2e_stopped_at",
+     "equals": "5_reanclaje"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "second_frontend5_e2e_reached",
+     "equals": "7_worker_arranque"
+    },
+    {
+     "side": "ref",
+     "fact": "second_frontend5_e2e_stopped_at",
+     "equals": null
+    },
+    {
+     "side": "ref",
+     "fact": "second_frontend5_e2e_reanchor_policy_c",
+     "equals": "OK"
+    },
+    {
+     "side": "ref",
+     "fact": "second_frontend5_e2e_parity",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "second_frontend5_e2e_next_attempt",
+     "equals": 1
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "std-baseline-jsx-text",
+   "kind": "std-baseline",
+   "base": "9d57a34f8a1e8892a58d99e2eb964ba79f3437b9",
+   "ref": "805c96e33c518b9d78cfaa76307b1f853738ec37",
+   "request": "37c07989031c6026a2725e855fa3d534d61ee2f9",
+   "notes": "CHG-0936: C9 baseline on a blocked integration PR head (JSX text before a space expression): main tools FAIL BASELINE_INCREASE, branch tools with the pinned TypeScript PASS",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "verdict",
+     "equals": "FAIL"
+    },
+    {
+     "side": "base",
+     "fact": "findings",
+     "contains": [
+      "BASELINE_INCREASE"
+     ]
+    },
+    {
+     "side": "base",
+     "fact": "parser",
+     "equals": "ABSENT"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "verdict",
+     "equals": "PASS"
+    },
+    {
+     "side": "ref",
+     "fact": "gen01_head",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "parser",
+     "equals": "PINNED_5.9.3"
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    }
+   ]
+  },
+  {
+   "id": "ficha-decision-saly-colab",
+   "kind": "ficha-decision",
+   "base": "3193e3d252d2d764cad3287f05ae3d3aa2e1e655",
+   "ref": "7bfac1a19512476351010728909279671cec0232",
+   "notes": "Owner decision 13/12/2026 (points 2-4): req-1323's ficha as a new request stops in the analysis; req-1201's (colab) does not",
+   "expect": [
+    {
+     "side": "base",
+     "fact": "saly_same_ficha_as_req1323",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "saly_decision_stop",
+     "equals": false
+    },
+    {
+     "side": "base",
+     "fact": "saly_admitted",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "colab_readiness",
+     "equals": "READY_CANDIDATE"
+    },
+    {
+     "side": "base",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "saly_same_ficha_as_req1323",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "saly_rc",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "saly_decision_stop",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "saly_admitted",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "saly_files",
+     "equals": [
+      "request.md",
+      "request_meta.json"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "saly_packet_status",
+     "equals": "REQUIRES_DECISION"
+    },
+    {
+     "side": "ref",
+     "fact": "saly_decisions",
+     "contains": [
+      "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts",
+      "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "saly_lots_planned",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "saly_attempts_spent",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "colab_decision_stop",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "colab_blocked_by_decision",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "colab_readiness",
+     "equals": "READY_CANDIDATE"
+    },
+    {
+     "side": "ref",
+     "fact": "colab_packet_status",
+     "equals": "CLEAR"
+    },
+    {
+     "side": "ref",
+     "fact": "resume_same_ficha",
+     "equals": "WAIT"
+    },
+    {
+     "side": "ref",
+     "fact": "resume_after_ficha_pr",
+     "equals": "RESUME"
+    },
+    {
+     "side": "ref",
+     "fact": "rerun_decision_stop",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "rerun_admitted",
+     "equals": false
+    },
+    {
+     "side": "ref",
+     "fact": "rerun_left",
+     "equals": [
+      "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds"
+     ]
+    },
+    {
+     "side": "ref",
+     "fact": "rerun_pin_changed",
+     "equals": true
+    },
+    {
+     "side": "ref",
+     "fact": "rerun_lots_planned",
+     "equals": 0
+    },
+    {
+     "side": "ref",
+     "fact": "tree_clean",
+     "equals": true
+    },
+    {
+     "side": "base",
+     "fact": "saly_blocked",
+     "note": true
+    },
+    {
+     "side": "ref",
+     "fact": "colab_blocked",
+     "note": true
+    }
+   ]
+  }
+ ]
 }

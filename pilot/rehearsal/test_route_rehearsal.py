@@ -853,3 +853,43 @@ def test_std_baseline_side_jobs_install_only_the_side_trees_pinned_parser():
         run = steps[1]["run"]
         assert 'cd "$RUNNER_TEMP/side/standards/tools/jsx"' in run and "npm ci --ignore-scripts" in run
         assert "secrets." not in json.dumps(steps)
+
+
+def test_ficha_decision_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0952: the brake with real cases; the side's code decides, no token."""
+    assert "ficha-decision" in rr.KINDS
+    assert "ficha-decision" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+    assert rr.runs_side({"kind": "ficha-decision"}, "base") and rr.runs_side({"kind": "ficha-decision"}, "ref")
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_FICHA_DECISION_DONE",
+                                             "facts": {"status": "REHEARSAL_FICHA_DECISION_DONE",
+                                                       "saly_decision_stop": True}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.ficha_decision_side(tmp_path, tmp_path)
+    assert value["facts"]["saly_decision_stop"] is True
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("ficha_decision.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.FICHA_DECISION_TIMEOUT
+    diff = rr.diff_sides("ficha-decision", {"facts": {"saly_decision_stop": False}}, value)
+    assert diff["changed"] == ["saly_decision_stop"]
+
+
+def test_ficha_decision_cases_are_real_requests():
+    """CHG-0952: the texts come from the real requests (rule 8); only the
+    resolved value is synthetic, and it never leaves the disposable clone."""
+    spec = json.loads((Path(rr.__file__).with_name("fixtures") / "ficha_decision" / "cases.json")
+                      .read_text("utf-8"))
+    root = Path(rr.__file__).resolve().parents[2]
+    for case in (spec["blocked"], spec["clear"]):
+        assert (root / "pilot/runs" / case["source_request"] / "request.md").is_file()
+        assert not (root / "pilot/runs" / case["slug"]).exists()
+    assert spec["blocked"]["source_request"] == "req-1323"
+    policies = json.loads((root / spec["blocked"]["fixture"] / spec["resolve"]["file"]).read_text("utf-8"))
+    row = [p for p in policies["policy_objects"] if p.get("policy_code") == spec["resolve"]["policy_code"]]
+    assert row and str(row[0]["parameters"][spec["resolve"]["key"]]).startswith("PENDIENTE")

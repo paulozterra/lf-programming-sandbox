@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0952",
+  "title": "Ensayo ficha-decision: el freno de punta a punta con casos reales (req-1323 se detiene, req-1201 no)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 13/12/2026: encender el freno, punto 5 (activación y ensayo de punta a punta)"
+  },
+  "reason": "Agrega a route-rehearsal.yml (CHG-0881) el tipo ficha-decision (pilot/rehearsal/ficha_decision.py) y su caso de self-test ficha-decision-saly-colab: base = main antes del freno, ref = la cabeza del punto 4 (CHG-0949, 0950, 0951). En un clon desechable de cada lado, sin red, secretos ni GitHub, la T7 del lado recibe dos pedidos NUEVOS con el texto de pedidos reales: el de req-1323 (ficha sbx_saly_login, la misma que req-1323 fijó: lo comprueba el árbol de la ficha en el commit que admitió req-1323) y el de req-1201 (sbx_colab_list). Hechos esperados en ref: saly se detiene (T7 sale 0 con T7_DECISION_STOP), la carpeta queda solo con request.md y request_meta.json, el paquete PG-10 lleva P-LOCKOUT#max_failed_attempts y #lock_seconds, 0 lotes y 0 intentos; colab no se detiene, su paquete sigue READY_CANDIDATE y su informe es CLEAR. Reanudación: con el paquete publicado y la misma ficha, R1 espera; tras un PR sintético que define un solo valor de la ficha (solo en el clon, repinado y con commit ahí; nunca en el repo), R1 reanuda y la T7 vuelve a analizar con la ficha nueva: sale solo esa decisión, el pin cambia y sigue sin lotes. En base (main de hoy) saly se admite y sigue hacia programación: es el hueco que cierra el freno. Activación (regla 8): el freno aplica solo a pedidos nuevos (sin analysis.json); req-1306, req-1323 y todos los pedidos históricos no se recalculan ni se tocan. Pruebas: pilot/rehearsal/test_route_rehearsal.py (ya en el CI) suma dos pruebas; el self-test del ensayo corre en el PR (por eso ADDITIVE). Depende de CHG-0949, 0950 y 0951.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/rehearsal/ficha_decision.py",
+      "pilot/rehearsal/fixtures/ficha_decision/cases.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}
