@@ -1693,7 +1693,7 @@
    "id": "ficha-decision-saly-colab",
    "kind": "ficha-decision",
    "base": "3193e3d252d2d764cad3287f05ae3d3aa2e1e655",
-   "ref": "7bfac1a19512476351010728909279671cec0232",
+   "ref": "405d35861e041f02c3301c314ca49b330929c882",
    "notes": "Owner decision 13/12/2026 (points 2-4): req-1323's ficha as a new request stops in the analysis; req-1201's (colab) does not",
    "expect": [
     {

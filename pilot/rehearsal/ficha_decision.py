@@ -11,7 +11,7 @@ resume probe serves the issue from memory).
 blocked  the text of req-1323 (the ficha ``sbx_saly_login`` it pinned) as a
          NEW request through the side's T7: with the brake it stops with
          REQUIRES_DECISION, no lot, the folder unadmitted and the decision
-         packet report (PG-10) among them SBX-SALY-LOGIN-P-LOCKOUT.
+         packet report (PG-10) with its pending values (fixture cases.json).
 clear    the text of req-1201 (``sbx_colab_list``) as a NEW request: not
          stopped by a decision; its package stays READY_CANDIDATE and the
          packet report is CLEAR.
