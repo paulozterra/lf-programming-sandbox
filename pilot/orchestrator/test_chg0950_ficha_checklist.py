@@ -28,11 +28,16 @@ def test_new_request_document_has_severity_and_blocking(tmp_path, monkeypatch):
     folder, package = _package(tmp_path, "SBX-SALY-LOGIN", True)
     monkeypatch.setattr(t7_entry, "_DECISION_GATED", {folder.name})
     t7_entry._ficha_readiness(folder, folder.name, package, SHA)
-    doc = json.loads((folder / "ficha_gaps.json").read_text("utf-8"))
-    assert BLOCK in doc["blocking"] and WARN not in doc["blocking"]
-    assert {g["code"]: g["severity"] for g in doc["gaps"]}[WARN] == "AVISA"
     report = json.loads((reports / (folder.name + ".json")).read_text("utf-8"))
-    assert report["blocking"] == doc["blocking"]
+    assert BLOCK in report["blocking"] and WARN not in report["blocking"]
+    assert report["severity"][WARN] == "AVISA" and report["severity"][BLOCK] == "BLOQUEA"
+    from analysis.host import ficha_readiness as fr
+    doc = fr.document(folder.name, package, with_checklist=True)
+    assert report["blocking"] == doc["blocking"] and report["checklist_sha256"] == fr.checklist_sha256()
+    # The committed list keeps the CHG-0915 projection (auto-integration
+    # recomputes exactly that one; pilot/auto_integrate.py is unchanged).
+    stored = (folder / "ficha_gaps.json").read_bytes()
+    assert stored == fr.serialize(fr.document(folder.name, package))
 
 
 def test_historical_package_document_is_unchanged(tmp_path):
@@ -61,8 +66,8 @@ def test_notice_without_severity_is_as_before():
 def test_new_request_files_match_the_gate_less_replays(tmp_path, monkeypatch):
     """PG-06 reproduce_sources and the auto-integration content check rebuild
     A9 without the gate: a new request that was not stopped must give the same
-    package bytes, and its ficha_gaps.json must be the checklist projection of
-    that replayed package (the check picks it by ``checklist_sha256``)."""
+    package bytes, and its ficha_gaps.json the same CHG-0915 projection of
+    that replayed package (auto_integrate.py is pinned and unchanged)."""
     from analysis.host import ficha_readiness as fr
     folder, package = _package(tmp_path / "gate", "SBX-COLAB-LIST", True)
     _, replay = _package(tmp_path / "replay", "SBX-COLAB-LIST", False)
@@ -72,8 +77,7 @@ def test_new_request_files_match_the_gate_less_replays(tmp_path, monkeypatch):
     monkeypatch.setattr(t7_entry, "_DECISION_GATED", {folder.name})
     t7_entry._ficha_readiness(folder, folder.name, package, SHA)
     sent = (folder / "ficha_gaps.json").read_bytes()
-    assert "checklist_sha256" in json.loads(sent)
-    assert sent == fr.serialize(fr.document(folder.name, replay, with_checklist=True))
+    assert sent == fr.serialize(fr.document(folder.name, replay))
 
 
 def test_process_marks_only_new_requests_for_the_checklist(monkeypatch, tmp_path):
