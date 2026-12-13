@@ -2,7 +2,7 @@
 
 Generado con `python3 pilot/metrics/ficha_gaps_inventory.py --write` (control "ficha lista para programar", CHG-0915, vocabulario `SBX_FICHA_READINESS_VOCAB_V1`), en seco y sin corregir nada. Es para que el owner decida qué debe definir cada ficha; una brecha no bloquea ningún pedido. Lo que la ficha no define viaja como "no definido" al constructor y al examinador.
 
-Total: **83** brechas.
+Total: **82** brechas.
 
 | Ficha | Pantalla | Brechas |
 |---|---|---|
@@ -10,7 +10,7 @@ Total: **83** brechas.
 | `analysis/fixtures/sbx_b2b_login` | SBX-B2B-LOGIN | 25 |
 | `analysis/fixtures/sbx_colab_list` | SBX-COLAB-LIST | 15 |
 | `analysis/fixtures/sbx_rem_list` | SBX-REM-LIST | 14 |
-| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 14 |
+| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 13 |
 | `analysis/fixtures/sbx_saly_login` | SBX-SALY-LOGIN | 1 |
 
 ## `analysis/fixtures/sbx_auth_login` (SBX-AUTH-LOGIN)
@@ -118,7 +118,6 @@ Total: **83** brechas.
 | `SBX-SALY-HOME-EL-RECENT-TABLE` | DATA_TABLE Operaciones recientes | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role` | — |
 | `SBX-SALY-HOME-EL-SIDEBAR` | NAV_CONTAINER ESPACIO DE TRABAJO | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role` | — |
 | `SBX-SALY-HOME-EL-THEME-SELECTOR` | THEME_SELECTOR Tema visual | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role` | — |
-| `SBX-SALY-HOME-R-LOGOUT#root` | — | qué campos son obligatorios en el cuerpo o query, o si la petición no tiene ninguno de los dos | `ficha:rules/SBX-SALY-HOME-R-LOGOUT/config/request` | SBX-SALY-HOME-R-LOGOUT |
 
 ## `analysis/fixtures/sbx_saly_login` (SBX-SALY-LOGIN)
 

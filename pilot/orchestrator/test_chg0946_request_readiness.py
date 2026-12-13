@@ -72,12 +72,12 @@ def test_effective_and_direct_configs_and_no_payload_false_positive():
     assert service_gaps(SCREEN, fixture_rules(json.dumps(direct), json.dumps(effective))) == []
 
 
-def test_actual_v4_fixtures():
+def test_actual_saly_fixtures():
     fixtures = ROOT / "analysis/fixtures"
     login = fixture_rules_from_folder(fixtures / "sbx_saly_login")
     home = fixture_rules_from_folder(fixtures / "sbx_saly_home")
     assert service_gaps("SBX-SALY-LOGIN", login) == []
-    # v4 intentionally imported unmodified: the Home rule separately declares
-    # logout without request, even though Login's canonical logout is explicit.
-    assert [g["code"] for g in service_gaps("SBX-SALY-HOME", home)] == [
-        "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-R-LOGOUT#root:peticion_sin_obligatorios"]
+    # Home v5 (CHG-0945) imports the exact logout declaration: the Home rule
+    # SBX-SALY-HOME-R-LOGOUT now states its request explicitly, so the v4
+    # gap (logout without request) is gone and Home has no request gaps.
+    assert service_gaps("SBX-SALY-HOME", home) == []
