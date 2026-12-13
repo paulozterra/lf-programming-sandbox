@@ -199,12 +199,14 @@ def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: d
 
 
 DECISION_BLOCKED = "ANALISIS_REQUIERE_DECISION"
+# Point 2 (pending values) and point 3 (checklist BLOQUEA gaps).
+FICHA_DECISION_CLASSES = ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA")
 
 
 def ficha_decisions(package: dict) -> list[dict]:
     """The pending ficha decisions of an A9 package (owner decision 13/12/2026)."""
     return [d for d in package.get("decisions_pending") or []
-            if isinstance(d, dict) and d.get("classification") == "FICHA_PENDING_VALUE"]
+            if isinstance(d, dict) and d.get("classification") in FICHA_DECISION_CLASSES]
 
 
 def _decision_stop(folder: Path, slug: str, package: dict) -> None:
@@ -246,7 +248,11 @@ def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> N
     report = {"request": slug, "base_sha": base_sha}
     try:
         from analysis.host import ficha_readiness
-        doc = ficha_readiness.document(slug, package)
+        # Point 3: a package analysed with the decision gate (new request)
+        # gets the checklist severity; historical packages stay as before.
+        doc = (ficha_readiness.document(slug, package, with_checklist=True)
+               if isinstance(package.get("ficha_decision_gate"), dict)
+               else ficha_readiness.document(slug, package))
         target = folder / "ficha_gaps.json"
         if target.is_symlink():
             raise ValueError("FICHA_GAPS_SYMLINK")
@@ -255,7 +261,10 @@ def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> N
             target.write_bytes(content)
         report.update(status="OK", screen=doc["screen"], mode=doc["mode"],
                       gaps=[g["code"] for g in doc["gaps"]])
-        lines = ["T7_FICHA:" + g["code"] for g in doc["gaps"]]
+        if "blocking" in doc:
+            report["blocking"] = list(doc["blocking"])
+        lines = ["T7_FICHA:" + g["code"] + (":" + g["severity"] if "severity" in g else "")
+                 for g in doc["gaps"]]
     except Exception as exc:  # warning mode: the admission goes on, never silently
         report.update(status=FICHA_UNAVAILABLE, reason=type(exc).__name__)
         lines = ["T7_FICHA:" + FICHA_UNAVAILABLE + ":" + type(exc).__name__]

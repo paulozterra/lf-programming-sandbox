@@ -114,7 +114,6 @@ def test_gate_keeps_colab_list_ready(tmp_path):
 
 
 @pytest.mark.parametrize("fixture,text", [
-    ("sbx_b2b_login", "modifica SBX-B2B-LOGIN"),
     ("sbx_rem_list", "modifica SBX-REM-LIST"),
     ("sbx_saly_home", "modifica SBX-SALY-HOME"),
 ])

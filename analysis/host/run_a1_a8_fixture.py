@@ -97,10 +97,21 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
                       result["stages"]["A3"].get("policy_scope_clear_rule_candidates", [])]
         pending = pending_decisions.detect(pinned, applicable, screen if isinstance(screen, str)
                                            else result["stages"]["A3"].get("target_ref"))
+        # Point 3: what the "ficha lista" checklist marks BLOQUEA enters
+        # decisions_pending too (same pinned inputs as T7's ficha_gaps.json).
+        from analysis.host import ficha_readiness
+        contract, rules_by_ref, general, service = ficha_readiness.pinned_inputs(pinned, applicable)
+        spec = ficha_readiness.checklist()
+        rows = ficha_readiness.gaps(contract, rules_by_ref, error_rule_codes=general,
+                                    service_rules=service, checklist_spec=spec, pending=pending)
+        pending = sorted(pending + ficha_readiness.blocking_decisions(rows, spec),
+                         key=lambda d: d["code"])
         result["ficha_decisions_pending"] = pending
         result["ficha_decision_gate"] = {
             "vocabulary": pending_decisions.vocabulary()["schema_version"],
             "vocabulary_sha256": pending_decisions.vocabulary_sha256(),
+            "checklist": spec["schema_version"],
+            "checklist_sha256": ficha_readiness.checklist_sha256(),
         }
         if pending:
             a8.update(pending_decisions.stop_fields(pending))

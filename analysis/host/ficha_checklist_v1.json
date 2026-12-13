@@ -1,0 +1,26 @@
+{
+  "schema_version": "SBX_FICHA_CHECKLIST_V1",
+  "note": "Severidad de cada brecha del control 'ficha lista' (CHG-0915/0946) y chequeos mecánicos agregados (decisión del owner del 13/12/2026, punto 3). BLOQUEA: la brecha entra en decisions_pending y el pedido se detiene en el análisis con un paquete de decisión. AVISA: como hoy, comentario en el issue y 'no definido' para el constructor y el examinador. Toda brecha cuyo 'missing' no esté en blocking_missing (o que no cumpla su condición) es AVISA.",
+  "profile_ref": "P4",
+  "severities": ["BLOQUEA", "AVISA"],
+  "default_severity": "AVISA",
+  "blocking_missing": {
+    "valor_pendiente": "un valor de negocio pendiente",
+    "servicio_sin_respuesta": "un servicio sin ninguna respuesta declarada",
+    "respuesta_sin_http": "una respuesta de un caso sin su código HTTP",
+    "peticion_invalida_sin_respuesta": "el caso de petición inválida sin la respuesta del servidor",
+    "operacion_protegida_sin_seguridad": "una operación protegida sin seguridad declarada en la ficha",
+    "cuenta_sin_contrasena": "una cuenta de prueba sin el mecanismo de su contraseña (P2.2)",
+    "integracion_sin_servicio": "una integración (consumers) sin servicio que la sostenga"
+  },
+  "blocking_button_missing": [
+    "interaccion",
+    "interaccion.comportamiento",
+    "interaccion.comportamiento.valor_no_valido"
+  ],
+  "button_roles": ["PRIMARY_CTA", "SECONDARY_CTA", "PASSWORD_VISIBILITY_ACTION"],
+  "button_kind": "BUTTON",
+  "operation_lists": ["protected_operations", "operations"],
+  "session_flags": ["requires_session"],
+  "password_marker": "password"
+}
