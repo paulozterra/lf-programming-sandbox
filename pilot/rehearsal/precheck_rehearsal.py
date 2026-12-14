@@ -12,11 +12,19 @@ No exam, reference or holdout is read: the precheck never loads one.
 Facts: the precheck's verdict per control and per visible command, the
 whole size of the Spotless output against the vendor's 4,000-character
 excerpt, and that nothing an attempt leaves exists afterwards.
+
+CHG-0964 (when the side has ``native_format_fix.py``): the formatter's diff in
+the precheck; that base + the envelope's patch + that diff passes the
+registered ``spotless:check``; and the attempt's own path (``native_run``'s
+format fix, then its own notice built by ``native_format_fix.publish`` with
+GitHub replaced by a recorder) gives the same diff, whole.
 """
 from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import replace
+from unittest.mock import patch
 import subprocess
 import sys
 import tempfile
@@ -57,6 +65,93 @@ def envelope_bytes(tree: Path) -> bytes:
     return done.stdout
 
 
+def format_facts(tree: Path, source: Path, work: Path, registration: dict, report: dict) -> dict:
+    """CHG-0964: the precheck's diff fixes the check; the attempt path agrees."""
+    from programming_agent_runner.worker_commands import run_acceptance_command
+    from programming_agent_runner.worker_patch import parse_patch_proposal
+    from programming_agent_runner.worker_spec import parse_worker_task
+    import native_feedback_delivery as fd
+    import native_format_fix
+    import native_run
+    fix = report.get("format_fix") or native_format_fix.empty()
+    facts = {"format_fix_status": fix["status"], "format_fix_reason": fix["reason"],
+             "format_fix_paths": fix["paths"],
+             "format_fix_paths_outside_proposal": fix["paths_outside_proposal"],
+             "format_fix_diff_chars": fix["diff_chars"],
+             "format_fix_diff_truncated": fix["diff_truncated"],
+             "format_fix_commands": [f"{c['name']}:{c['status']}" for c in fix["commands"]]}
+    body = native_precheck_body(report)
+    facts["comment_has_whole_format_diff"] = bool(fix["diff"]) and fix["diff"].rstrip("\n") in body
+    envelope = json.loads(envelope_bytes(tree))
+    spec = replace(parse_worker_task(registration["task_spec"]), max_attempts=1)
+    proposal = parse_patch_proposal(envelope["proposal"], spec)
+    check = next(c for c in spec.acceptance_commands if c.name == SPOTLESS)
+    # 1. base + the envelope's patch + the diff passes the registered check.
+    fresh = work / "fresh"
+    subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(source), str(fresh)],
+                   check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
+    git(fresh, "checkout", "-q", "--detach", registration["task_spec"]["base_head_sha"])
+    for text in (proposal.patch, fix["diff"]):
+        if text:
+            subprocess.run(["git", "-C", str(fresh), "apply", "-"], input=text, text=True,
+                           check=True, capture_output=True, timeout=120)
+    result = run_acceptance_command(fresh, check)
+    facts["format_diff_makes_check_pass"] = result.status == "PASS"
+    facts["format_diff_check_reason"] = result.reason
+    shutil.rmtree(fresh, ignore_errors=True)
+    # 2. The attempt's path: what the Worker ran (up to the first failure).
+    acceptance = []
+    for command in report["commands"]:
+        if not command.get("worker_runs_it"):
+            break
+        acceptance.append({"name": command["name"], "status": command["status"],
+                           "reason": command["reason"], "returncode": command["returncode"],
+                           "stdout_excerpt": command["stdout"][-4000:],
+                           "stderr_excerpt": command["stderr"][-4000:]})
+    visible = {"attempts": [{"acceptance": acceptance}]}
+    attempt_private = work / "attempt-private"
+    public = attempt_private / "public"
+    native_run._format_fix(source, spec, proposal, visible, attempt_private, public)
+    attempt_fix = native_format_fix.read(public / "format-fix.json")
+    facts["attempt_format_fix_status"] = attempt_fix["status"] if attempt_fix else "NONE"
+    facts["attempt_diff_equals_precheck_diff"] = bool(attempt_fix) and attempt_fix["diff"] == fix["diff"]
+    facts["attempt_diff_file_equals_diff"] = bool(attempt_fix) and (
+        (public / "format-fix.diff").is_file()
+        and (public / "format-fix.diff").read_text("utf-8") == attempt_fix["diff"])
+    facts["attempt_path_attempt_files_left"] = sorted(
+        {p.name for p in attempt_private.rglob("*")} & set(ATTEMPT_FILES))
+    # The attempt's own notice through the real publisher; GitHub replaced by
+    # a recorder (no comment is written anywhere).
+    from pilot.orchestrator import request_lifecycle
+    posted = []
+
+    def recorder(*args):
+        if args[:2] == ("gh", "api"):
+            return "[]"
+        posted.append(args[args.index("--body") + 1])
+        return ""
+    issue = fd.issue_for_task(tree, TASK)
+    api = lambda route: {"number": issue, "state": "open"}   # noqa: E731
+    with patch.object(request_lifecycle, "request_state", lambda *a, **k: request_lifecycle.OPEN):
+        facts["attempt_notice_status"] = native_format_fix.publish(
+            recorder, api, native_format_fix.REPO, tree, TASK, ENVELOPE_COMMIT, 3, attempt_fix, 1)
+    notice = posted[0] if posted else ""
+    facts["attempt_notice_issue"] = issue
+    facts["attempt_notice_is_its_own_comment"] = (
+        notice.startswith(f"<!-- LF_NATIVE_FORMAT_FIX:{TASK}:{ENVELOPE_COMMIT}:3 -->")
+        and "LF_NATIVE_VISIBLE_FEEDBACK" not in notice)
+    facts["attempt_notice_has_whole_format_diff"] = bool(attempt_fix) and bool(attempt_fix["diff"]) and (
+        attempt_fix["diff"].rstrip("\n") in notice)
+    facts["attempt_notice_chars"] = len(notice)
+    facts["attempt_notice_under_github_limit"] = len(notice) <= 65_536
+    return facts
+
+
+def native_precheck_body(report: dict) -> str:
+    import native_precheck
+    return native_precheck.comment_body(dict(report, run_id=0))
+
+
 def run(tree: Path) -> tuple[dict, dict | None]:
     tree = tree.resolve()
     before = git(tree, "status", "--porcelain")
@@ -89,6 +184,10 @@ def run(tree: Path) -> tuple[dict, dict | None]:
             report = side.run(tree, source, proposal, private, TASK, 0, ENVELOPE_COMMIT)
             left = sorted({p.name for p in private.rglob("*")} & set(ATTEMPT_FILES)) if private.exists() else []
             facts["attempt_files_left"] = left
+            has_fix = (tree / "pilot/worker_v08/native_format_fix.py").is_file()
+            facts["format_fix"] = "PRESENT" if has_fix else "ABSENT"
+            if has_fix:
+                facts.update(format_facts(tree, source, work, registration, report))
             shutil.rmtree(source, ignore_errors=True)
         facts.update({
             "precheck_status": report["status"], "precheck_error": report["error"],

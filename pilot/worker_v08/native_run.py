@@ -385,6 +385,10 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
                      calls=capture.calls)
         except Exception:
             discard_hidden_quietly(private)
+        # CHG-0964: last, after every existing step of a failed attempt, so it
+        # can neither delay nor change them: the formatter's whole diff on the
+        # proposal's own patch when a visible format check failed.
+        _format_fix(source, spec, proposal, visible, private, public)
         return False
     if not outcome.patch:
         raise ValueError("NATIVE_EMPTY_PASS_PATCH")
@@ -394,6 +398,32 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     with (public / "worker.patch").open("xb") as target:
         target.write(outcome.patch.encode("utf-8"))
     return True
+
+
+# CHG-0964: the attempt's formatter run is bounded below the registered check
+# timeout, so the 35-minute Worker step keeps its margin.
+FORMAT_FIX_TIMEOUT_SECONDS = 240
+
+
+def _format_fix(source: Path, spec, proposal, visible: dict | None,
+                private: Path, public: Path) -> None:
+    """Write public/format-fix.json (+ .diff) when a visible format check failed.
+
+    Never raises and never touches feedback.json, status.json or the receipts."""
+    try:
+        import native_format_fix
+        failed = native_format_fix.violation_names(
+            item for row in (visible or {}).get("attempts", [])
+            for item in row.get("acceptance", []))
+        if not native_format_fix.failed_format_commands(spec, failed):
+            return
+        facts = inspect_patch(proposal, spec)
+        report = native_format_fix.build(
+            source, spec, proposal, facts, failed, private,
+            timeout_cap=FORMAT_FIX_TIMEOUT_SECONDS)
+        native_format_fix.write(public, report)
+    except Exception:
+        pass
 
 
 def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,

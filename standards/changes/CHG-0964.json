@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0964",
+  "title": "Formato completo y accionable: si falla spotless:check por violaciones, la ruta aplica spotless:apply en una copia de la base con el parche de GPT y entrega el git diff completo, en la prueba previa y en el feedback visible de cada intento",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (14/12/2026 17:05): arreglar la ruta de raíz; encargo prompt-constructor-verificador-unico-20261214.md, punto 2"
+  },
+  "reason": "Decisión del owner (14/12/2026 17:05), punto 2 del encargo prompt-constructor-verificador-unico-20261214.md. Hechos (req-1338): el intento 2 de req1338backend2 falló solo en std-be-05-spotless-check; GPT no tiene Maven ni red; Spotless imprime como máximo unas 50 líneas de diferencias ('(40 more lines that didn't fit)') y el ejecutor de vendor guarda solo los últimos 4.000 caracteres, así que el aviso no bastaba para corregir. Cambio: nuevo pilot/worker_v08/native_format_fix.py. Cuando un comando de formato determinista registrado (hoy solo 'mvn -B -q -f <pom> spotless:check') termina con EXIT_NONZERO, arma con las funciones del propio vendor la misma copia que el Worker (base, parche de la propuesta, espacio de comandos con el parche como línea base), corre 'spotless:apply' con el ejecutor de comandos del vendor (mismo entorno fijo, mismo límite de salida, tiempo del comando registrado) y devuelve el git diff completo de los archivos del parche; los archivos de la base que el formateador toque solo se nombran. Nunca lanza excepción ni decide nada: un problema de la ruta es status ERROR con código fijo. Prueba previa (CHG-0963): el informe lleva format_fix, el comentario muestra la sección 'Formato: spotless:apply sobre tu parche' antes de los comandos (diff entero si cabe; si no, el inicio y el tamaño exacto) y el artefacto lleva format-fix.json y format-fix.diff. Cada intento: native_run.execute, en la rama de intento fallido y después de todos los pasos existentes (control del examinador y S2), escribe public/format-fix.json y .diff, con el formateador acotado a 240 s; no toca feedback.json, status.json, la prueba de intento ni los recibos. worker-native.yml sube un artefacto aparte, native-format-fix (el paquete native-visible-feedback-and-cost conserva sus tres archivos exactos, que la integración lee de forma estricta), y un paso nuevo, justo después del feedback visible T22 (que no cambia), publica el diff como comentario propio del intento con el marcador <!-- LF_NATIVE_FORMAT_FIX:<tarea>:<sha>:<intento> --> (una vez por intento, solo con prueba de intento de esa corrida, bajo el límite de GitHub y dejando 10 comentarios de margen para el feedback; continue-on-error, no cambia el veredicto). native_feedback_delivery.py no se edita: es un consumidor fijado del registro de intentos (S2 R3-07). Un format-fix.json ausente o inseguro solo omite ese comentario; el diff queda en el artefacto. MODO_CONTINUO.md lo explica. Regla 8: no se retira nada; sin un comando de formato con violaciones todo queda exactamente igual; la prevalidación de formato de CHG-0577 (tareas inscritas en native_format_activation.json) no cambia. vendor/ no se toca. Pruebas: pilot/worker_v08/test_chg0964_format_fix.py (22), en la lista T16 del CI. Ensayo con caso real: route-rehearsal, tipo native-precheck, caso format-fix-req1338backend2 con el sobre público del intento 2 (0e1e1e43): el diff se entrega entero, base + parche + diff pasa el spotless:check registrado y el camino del intento (native_run y su comentario propio, con GitHub reemplazado por un registrador) da el mismo diff, sin cobrar ni correr el examen. Fuera de alcance: puntos 3 a 6 del encargo. PR apilado sobre #1354 (CHG-0963).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/worker-native.yml",
+      "pilot/orchestrator/MODO_CONTINUO.md",
+      "pilot/rehearsal/precheck_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/worker_v08/native_format_fix.py",
+      "pilot/worker_v08/native_precheck.py",
+      "pilot/worker_v08/native_run.py",
+      "pilot/worker_v08/test_chg0964_format_fix.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0964.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/PENDING"
+  }
+}

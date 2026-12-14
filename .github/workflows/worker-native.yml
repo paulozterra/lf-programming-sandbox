@@ -599,6 +599,19 @@ jobs:
             ${{ runner.temp }}/native-private/public/status.json
           if-no-files-found: ignore
           retention-days: 90
+      # CHG-0964: the formatter's whole diff on the proposal's own patch, only
+      # when a visible format check failed. Separate artifact: the feedback
+      # bundle above keeps its exact three files.
+      - name: Upload format fix of a failed format check (CHG-0964)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-format-fix
+          path: |
+            ${{ runner.temp }}/native-private/public/format-fix.json
+            ${{ runner.temp }}/native-private/public/format-fix.diff
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Publish schema-checked visible native feedback to original request issue (T22)
         if: ${{ always() && steps.source.outcome == 'success' && steps.history.outcome == 'success' && (steps.worker.outcome == 'success' || steps.worker.outcome == 'failure') }}
         shell: bash
@@ -618,6 +631,28 @@ jobs:
             --run-id "$GITHUB_RUN_ID" \
             --feedback "$RUNNER_TEMP/native-private/public/feedback.json" \
             --outcome "$WORKER_OUTCOME"
+      # CHG-0964: the formatter's whole diff of a failed format check, as its
+      # own comment right after the visible feedback (the T22 delivery above is
+      # unchanged). Never changes the job verdict or the attempt evidence.
+      - name: Publish format fix of a failed format check to the request issue (CHG-0964)
+        if: ${{ always() && steps.source.outcome == 'success' && steps.history.outcome == 'success' && (steps.worker.outcome == 'success' || steps.worker.outcome == 'failure') }}
+        timeout-minutes: 2
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+          PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
+          NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/native-private/public/format-fix.json"
+          if [ ! -f "$report" ]; then echo FORMAT_FIX_NOT_APPLICABLE; exit 0; fi
+          python3 control/pilot/worker_v08/native_format_fix.py publish \
+            --control control --task "$NATIVE_TASK" \
+            --sha "$PROPOSAL_SHA" --attempt "$NATIVE_ATTEMPT" \
+            --run-id "$GITHUB_RUN_ID" --report "$report"
       # S2 (CHG-0729): verdict projection only from the reconciled S1 receipt.
       # Token-free; never changes the job verdict or the attempt evidence.
       - name: Project S2 verdict from the reconciled control receipt (S2)
