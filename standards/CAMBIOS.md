@@ -475,4 +475,4 @@
 | CHG-0953 | EDITORIAL | Ensayo de ruta: el main que ve la T7 de un caso del self-test se puede fijar (t7-remark-login, hermético) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1333 |
 | CHG-0954 | ADDITIVE | D15: perfil técnico del sandbox v1 versionado; el pedido nuevo lo fija y sin él se detiene con REQUIRES_DECISION |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1334 |
 | CHG-0955 | ADDITIVE | Huecos diferidos: una ficha puede dejar ítems para después; la ruta no los construye, no los examina y bloquea si la marca es incoherente |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1335 |
-| CHG-0956 | EDITORIAL | Ficha sbx_saly_login v6: decisiones del owner del 14/12/2026 y perfil técnico v1; el segundo factor queda diferido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1336 |
+| CHG-0956 | ADDITIVE | Ficha sbx_saly_login v6: decisiones del owner del 14/12/2026 y perfil técnico v1; el segundo factor queda diferido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1336 |
