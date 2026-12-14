@@ -55,6 +55,9 @@ RISK = {
                             "contra qué medirlo: el lote perdería intentos por un hueco de la ficha."),
     "FICHA_CHECKLIST_BLOQUEA": ("Sin definirlo en la ficha, esa parte técnica se improvisa y el examen no "
                                 "tiene contra qué medirla: el lote perdería intentos por un hueco de la ficha."),
+    "FICHA_DIFERIDO_INCOHERENTE": ("Lo diferido y lo que queda en la ficha no cuadran: el constructor "
+                                   "programaría a medias algo que depende de lo diferido y el examen "
+                                   "exigiría lo que no se construye (decisión del owner del 14/12/2026)."),
     "PERFIL_TECNICO_AUSENTE": ("Sin perfil técnico vigente, la parte técnica de toda ficha se improvisaría "
                                "pedido a pedido (D15): ni el constructor ni el examen tendrían contra qué medirla."),
 }
@@ -129,7 +132,15 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
         "resume_pin": resume_pin(fixture),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
+        # Owner decision 14/12/2026: deferred items do not stop the request.
+        **({"deferred": _deferred_summary(package["deferred_items"])}
+           if package.get("deferred_items") else {}),
     }
+
+
+def _deferred_summary(items) -> list[dict]:
+    from analysis.host import deferred_items
+    return deferred_items.summary(items)
 
 
 def clear(slug: str, base_sha: str) -> dict:
@@ -168,6 +179,11 @@ def body(doc: dict) -> str:
                   f"- **Referencia:** `{d['reference']}`"
                   + (" (" + ", ".join(f"`{r}`" for r in d["source_refs"]) + ")" if d["source_refs"] else ""),
                   f"- **Reanudación:** {d['resume_condition']}", ""]
+    if doc.get("deferred"):
+        from analysis.host import deferred_items
+        lines += deferred_items.markdown(
+            doc["deferred"], "**DIFERIDO** (no bloquea): la ficha deja esto para después; no entra en "
+            "este pedido ni en estas decisiones.")
     lines += ["La etiqueta `lf-request-decision` se quita sola cuando el pedido vuelve a analizarse sin "
               "decisiones pendientes.", "", "<details><summary>Paquete (JSON)</summary>", "", "```json",
               json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True), "```", "</details>"]

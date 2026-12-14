@@ -15,6 +15,37 @@ from analysis.a7.front_coverage import run as run_a7
 from analysis.a8.stop_rule import run as run_a8
 
 
+def _screen_code(pinned: dict, result: dict) -> str:
+    screen = (pinned["screen_contract.json"].get("contract", {})
+              .get("metadata", {}).get("screen_code"))
+    return screen if isinstance(screen, str) else result["stages"]["A3"].get("target_ref")
+
+
+def _ficha_rows(pinned: dict, applicable, screen: str) -> list[dict]:
+    """Pending values and checklist gaps (with severity) of a readback."""
+    from analysis.a9 import pending_decisions
+    from analysis.host import ficha_readiness
+    pending = pending_decisions.detect(pinned, applicable, screen)
+    contract, rules_by_ref, general, service = ficha_readiness.pinned_inputs(pinned, applicable)
+    return ficha_readiness.gaps(contract, rules_by_ref, error_rule_codes=general,
+                                service_rules=service, checklist_spec=ficha_readiness.checklist(),
+                                pending=pending)
+
+
+def _deferred_items(host, pinned: dict, result: dict) -> list[dict]:
+    """The package's deferred items: each with what it absorbed (the gaps and
+    pending values the ficha has with it and not without it)."""
+    from analysis.host import deferred_items
+    screen = _screen_code(pinned, result)
+    applicable = [row["rule_code"] for row in
+                  result["stages"]["A3"].get("policy_scope_clear_rule_candidates", [])]
+    items = deferred_items.package_items(host.deferred)
+    with_it = _ficha_rows(host.raw, set(applicable) | deferred_items.excluded_rules(items), screen)
+    without = {row["code"] for row in _ficha_rows(pinned, applicable, screen)}
+    absorbed = [row for row in with_it if row["code"] not in without]
+    return deferred_items.package_items(host.deferred, deferred_items.attribute(items, absorbed))
+
+
 def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
     result = run_f2(fixtures=fixtures if fixtures is not None else LEGACY_FIXTURES, output_dir=output_dir, request=request)
     # Verified by F1 host SOURCE_PIN.json before this metadata is read.
@@ -87,6 +118,13 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         a8["decision_stable"] = False
         a8["reason"] = "A4 inventory dependency not verified against main"
         a8["requested_material_evidence_refs"] = ["A4_EXISTING_SHARED_DEPENDENCIES_NOT_ATTESTED"]
+    # Owner decision 14/12/2026: what the ficha defers left the readback
+    # (FixtureHost). The package lists it, with every gap or pending value the
+    # deferral absorbed, marked DIFERIDO instead of BLOQUEA. Same with or
+    # without the gate (a pure function of the pinned ficha); absent without
+    # a mark, so historical packages stay byte for byte.
+    if checked_host.deferred is not None:
+        result["deferred_items"] = _deferred_items(checked_host, pinned, result)
     if decision_gate:
         # Owner decision 13/12/2026 (new requests only, T7): a pending value of
         # the pinned ficha stops the analysis with REQUIRES_DECISION.
@@ -112,6 +150,9 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         profile_pin, profile_reason = technical_profile.check()
         if profile_pin is None:
             pending.append(technical_profile.decision(profile_reason, screen))
+        # Owner decision 14/12/2026: an incoherent deferral BLOQUEA.
+        from analysis.host import deferred_items
+        pending += deferred_items.decisions(checked_host.deferred)
         result["technical_profile"] = profile_pin
         pending = sorted(pending, key=lambda d: d["code"])
         result["ficha_decisions_pending"] = pending

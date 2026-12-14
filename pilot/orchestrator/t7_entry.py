@@ -224,7 +224,7 @@ _DECISION_GATED: set[str] = set()
 # Point 2 (pending values), point 3 (checklist BLOQUEA gaps) and point 1
 # (D15: no current technical profile).
 FICHA_DECISION_CLASSES = ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA",
-                          "PERFIL_TECNICO_AUSENTE")
+                          "PERFIL_TECNICO_AUSENTE", "FICHA_DIFERIDO_INCOHERENTE")
 
 
 def ficha_decisions(package: dict) -> list[dict]:
@@ -300,6 +300,8 @@ def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> N
             target.write_bytes(content)
         report.update(status="OK", screen=doc["screen"], mode=doc["mode"],
                       gaps=[g["code"] for g in doc["gaps"]])
+        if doc.get("deferred"):   # owner decision 14/12/2026
+            report["deferred"] = list(doc["deferred"])
         if "blocking" in doc:
             report["blocking"] = list(doc["blocking"])
             report["severity"] = {g["code"]: g["severity"] for g in doc["gaps"]}

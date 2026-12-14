@@ -122,6 +122,9 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str) -> di
     undefined = undefined_material(file.parent, slug, area)
     if undefined is not None:
         out["no_definido.json"] = undefined
+    deferred = deferred_material(package, slug, area)
+    if deferred is not None:
+        out["diferido.json"] = deferred
     return {name: (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
             for name, doc in out.items()}
 
@@ -157,3 +160,27 @@ def undefined_material(folder: Path, slug: str, area: str) -> dict | None:
     if size > UNDEFINED_MAX_BYTES:
         _fail("CONTEXTO_NEGOCIO_NO_DEFINIDO_EXCEDE")
     return material_doc
+
+
+DEFERRED_NOTE = ("No implementar en este pedido: la ficha deja esto para después (decisión del owner "
+                 "del 14/12/2026). Ni a medias ni con un valor inventado, y tampoco lo que depende de "
+                 "ello (errores, respuestas, elementos, estados, textos). Volverá en un pedido "
+                 "`modifica` con la ficha actualizada. No se examina.")
+
+
+def deferred_material(package: dict, slug: str, area: str) -> dict | None:
+    """Owner decision 14/12/2026: the lot's "no implementar en este pedido"
+    list, only when the request's A9 package defers something (older
+    registrations stay byte-identical)."""
+    items = package.get("deferred_items")
+    if not items:
+        return None
+    if not isinstance(items, list):
+        _fail("CONTEXTO_NEGOCIO_DIFERIDO_INVALIDO")
+    from analysis.host import deferred_items
+    rows = [{k: row[k] for k in ("code", "topic", "defined_by", "owner_decision_date", "leaves_out")}
+            for row in deferred_items.summary(items)]
+    if not rows:
+        _fail("CONTEXTO_NEGOCIO_DIFERIDO_INVALIDO")
+    return {"schema_version": "LF_LOT_DEFERRED_V1", "note": DEFERRED_NOTE,
+            "run": slug, "area": area, "no_implementar_en_este_pedido": rows}

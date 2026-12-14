@@ -76,6 +76,8 @@ class FixtureHost:
         self.root = Path(root) if root is not None else default_fixtures()
         self.provenance = {}
         self.target = None
+        self.raw = None
+        self.deferred = None
         self.source_prefix = "fixture://" + self.root.name + "/"
 
     def read_all(self, request_text: str | None = None):
@@ -98,7 +100,7 @@ class FixtureHost:
                 block("ANALISIS_FUENTE_NO_COMPATIBLE")
             self.target = target
             self.provenance = evidence
-            return self._from_request(data, request_text)
+            return self._from_request(self._deferred(data), request_text)
         entries = manifest.get("files")
         target = manifest.get("fixture_id")
         names = [x.get("file") for x in entries if isinstance(x, dict)] if isinstance(entries, list) else None
@@ -134,6 +136,7 @@ class FixtureHost:
                 block("SBX_FIXTURE_SOURCE_IDENTITY_INVALID:" + name)
             data[name] = obj
             self.provenance[name] = self.source_prefix + name + "@" + digest
+        data = self._deferred(data)
         if request_text is not None:
             legacy = data.get("semantic_signals.json", {})
             if legacy.get("request_text") != request_text:
@@ -141,6 +144,25 @@ class FixtureHost:
         elif "semantic_signals.json" not in data:
             block("ANALISIS_SENALES_NO_DERIVABLES")
         return data
+
+    def _deferred(self, data: dict) -> dict:
+        """Owner decision 14/12/2026: what the pinned ficha defers
+        (``decision_asof.json`` ``deferred``) leaves the readback, so no
+        stage sees it. Without the mark the readback is the same object
+        (byte for byte as before); the report keeps what was deferred and
+        what the coherence check found (BLOQUEA for a new request)."""
+        from analysis.host import deferred_items
+        self.raw = data
+        filtered, self.deferred = deferred_items.apply(data, self.target)
+        if self.deferred is not None and "semantic_signals.json" in filtered:
+            # A normalized source carries its rules' obligations as signals.
+            rules = deferred_items.excluded_rules(self.deferred["items"])
+            signals = filtered["semantic_signals.json"]
+            if isinstance(signals.get("source_obligations"), list) and rules:
+                signals["source_obligations"] = [
+                    o for o in signals["source_obligations"]
+                    if not (isinstance(o, dict) and o.get("source_requirement_id") in rules)]
+        return filtered
 
     def _from_request(self, data: dict, request: str) -> dict:
         from analysis.host.request_trace import signals, RequestTraceBlocked
