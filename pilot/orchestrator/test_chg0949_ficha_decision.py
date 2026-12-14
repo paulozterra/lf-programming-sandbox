@@ -12,10 +12,17 @@ from pathlib import Path
 
 import pytest
 
+from analysis.host import req1323_ficha
 from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import t7_entry
 
 LOCKOUT = "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts"
+
+
+def pin_req1323_fichas(root: Path) -> Path:
+    """Rule 8 (CHG-0956): the real blocked case is the ficha req-1323 pinned;
+    the live ficha moved on (v6). Returns that sbx_saly_login under root."""
+    return req1323_ficha.pin_into(root) / "sbx_saly_login"
 
 
 def _folder(tmp_path: Path, text: str, slug="req-990049") -> Path:
@@ -26,6 +33,7 @@ def _folder(tmp_path: Path, text: str, slug="req-990049") -> Path:
 
 
 def test_saly_login_stops_and_leaves_the_request_unadmitted(tmp_path, capsys):
+    pin_req1323_fichas(tmp_path)
     folder = _folder(tmp_path, "modifica SBX-SALY-LOGIN")
     package = run_f4(tmp_path, slug=folder.name, decision_gate=True)["package"]
     assert (folder / "analysis.json").is_file() and (folder / "state.json").is_file()

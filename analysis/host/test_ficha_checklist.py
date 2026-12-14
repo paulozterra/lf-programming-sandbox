@@ -14,6 +14,7 @@ import pytest
 
 from analysis.host import ficha_readiness as fr
 from analysis.host import ficha_request_readiness as rr
+from analysis.host import req1323_ficha
 from analysis.host.run_a1_a9_fixture import run_f4
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,8 +22,14 @@ FIX = ROOT / "analysis/fixtures"
 SPEC = fr.checklist()
 
 
-def _gaps(name):
-    folder = FIX / name
+def _real(name):
+    """The real case of each ficha: sbx_saly_login is the ficha req-1323 pinned
+    (rule 8, CHG-0956: the live ficha is v6, without pending values)."""
+    return req1323_ficha.fixtures() / name if name == "sbx_saly_login" else FIX / name
+
+
+def _gaps(name, folder=None):
+    folder = folder or _real(name)
     contract, rules, general = fr.from_fixture(folder)
     return fr.gaps(contract, rules, error_rule_codes=general,
                    service_rules=rr.fixture_rules_from_folder(folder),
@@ -35,7 +42,7 @@ def _blocking(name):
 
 def test_every_gap_has_a_known_severity():
     for folder in sorted(FIX.glob("sbx_*")):
-        for gap in _gaps(folder.name):
+        for gap in _gaps(folder.name, folder):
             assert gap["severity"] in SPEC["severities"], gap
 
 
@@ -124,6 +131,8 @@ def test_analysis_decisions_equal_the_document_blocking_gaps(tmp_path, screen, r
     folder = tmp_path / "pilot/runs/req-990050"
     folder.mkdir(parents=True)
     (folder / "request.md").write_text(f"modifica {screen}\n", "utf-8")
+    if screen == "SBX-SALY-LOGIN":   # the ficha req-1323 pinned (rule 8, CHG-0956)
+        req1323_ficha.pin_into(tmp_path)
     package = run_f4(tmp_path, slug="req-990050", decision_gate=True)["package"]
     doc = fr.document("req-990050", package, with_checklist=True)
     blocking = [g for g in doc["gaps"] if g["severity"] == "BLOQUEA"]

@@ -890,7 +890,10 @@ def test_ficha_decision_cases_are_real_requests():
         assert (root / "pilot/runs" / case["source_request"] / "request.md").is_file()
         assert not (root / "pilot/runs" / case["slug"]).exists()
     assert spec["blocked"]["source_request"] == "req-1323"
-    policies = json.loads((root / spec["blocked"]["fixture"] / spec["resolve"]["file"]).read_text("utf-8"))
+    # The ficha req-1323 pinned (rule 8, CHG-0956), never the live one (v6).
+    from analysis.host import req1323_ficha
+    pinned = req1323_ficha.fixtures().parents[1]
+    policies = json.loads((pinned / spec["blocked"]["fixture"] / spec["resolve"]["file"]).read_text("utf-8"))
     row = [p for p in policies["policy_objects"] if p.get("policy_code") == spec["resolve"]["policy_code"]]
     assert row and str(row[0]["parameters"][spec["resolve"]["key"]]).startswith("PENDIENTE")
 
@@ -1021,8 +1024,37 @@ def test_ficha_deferred_cases_are_real_requests_and_never_touch_the_repository_f
         assert (root / "pilot/runs" / request / "request.md").is_file()
     for slug in spec["slugs"].values():
         assert not (root / "pilot/runs" / slug).exists()
-    asof = json.loads((root / spec["fixture"] / "decision_asof.json").read_text("utf-8"))
+    # The ficha req-1323 pinned (rule 8, CHG-0956) has no deferral: it exists
+    # only in the fixture.
+    from analysis.host import req1323_ficha
+    pinned = req1323_ficha.fixtures().parents[1]
+    asof = json.loads((pinned / spec["fixture"] / "decision_asof.json").read_text("utf-8"))
     assert "deferred" not in asof
     assert rr.SHA40.fullmatch(spec["main"])
     from analysis.host import deferred_items
     assert deferred_items._entry_problems(spec["deferral"], spec["deferral"]["code"].split(":")[1]) == []
+
+
+def test_ficha_deferred_never_touches_the_repository_ficha(tmp_path):
+    """What the rehearsal does (defer and resolve) changes only the clone it is
+    given: here a disposable repository with the ficha req-1323 pinned."""
+    import hashlib
+    import shutil
+    from analysis.host import req1323_ficha
+    import ficha_deferred as fdef
+
+    def digest(folder):
+        return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(folder.iterdir())}
+
+    live = ROOT / fdef.SPEC["fixture"]
+    before = digest(live)
+    repo = tmp_path / "clone"
+    shutil.copytree(req1323_ficha.fixtures().parents[1] / fdef.SPEC["fixture"], repo / fdef.SPEC["fixture"])
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    fdef.commit(repo, "ficha fijada por req-1323")
+    fdef.defer(repo)
+    fdef.resolve(repo)
+    asof = json.loads((repo / fdef.SPEC["fixture"] / "decision_asof.json").read_text("utf-8"))
+    assert [d["code"] for d in asof["deferred"]] == [fdef.SPEC["deferral"]["code"]]
+    assert fdef.git(repo, "rev-list", "--count", "HEAD") == "3"
+    assert digest(live) == before
