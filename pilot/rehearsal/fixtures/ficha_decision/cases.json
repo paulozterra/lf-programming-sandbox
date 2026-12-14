@@ -1,0 +1,13 @@
+{
+  "schema_version": "LF_REHEARSAL_FICHA_DECISION_V1",
+  "note": "CHG-0952: real cases of the brake (owner decision 13/12/2026). The texts are read from the real requests through the side's storage layout; the resolved value exists only in the disposable clone (synthetic, never committed to the repository).",
+  "blocked": {"source_request": "req-1323", "slug": "req-990061", "fixture": "analysis/fixtures/sbx_saly_login"},
+  "clear": {"source_request": "req-1201", "slug": "req-990062"},
+  "resolve": {
+    "file": "policies.json",
+    "policy_code": "SBX-SALY-LOGIN-P-LOCKOUT",
+    "key": "lock_seconds",
+    "synthetic_value": 900,
+    "decision_code": "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds"
+  }
+}
