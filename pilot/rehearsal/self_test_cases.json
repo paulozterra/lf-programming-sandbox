@@ -152,7 +152,7 @@
                 {"side": "ref", "fact": "t40_legacy_v2", "equals": "LEGACY"},
                 {"side": "ref", "fact": "t40_legacy_note", "equals": "derivation=LEGADO_SIN_DERIVACION"},
                 {"side": "ref", "fact": "tree_clean", "equals": true}]},
-    {"id": "t7-remark-login", "kind": "t7-remark", "base": "ca345b93ec9d103864d276ea8187a6411af0e0e4", "ref": "b8c46422b235f55c9fcd29366a56a534c460b9bf", "request": "modifica SBX-B2B-LOGIN", "notes": "CHG-0922: a new login request through T7 after re-marking the registry with each side code; main stops on the two AUTH-OUTCOMES BACKEND entries",
+    {"id": "t7-remark-login", "kind": "t7-remark", "base": "ca345b93ec9d103864d276ea8187a6411af0e0e4", "ref": "b8c46422b235f55c9fcd29366a56a534c460b9bf", "main": "ca345b93ec9d103864d276ea8187a6411af0e0e4", "request": "modifica SBX-B2B-LOGIN", "notes": "CHG-0922: a new login request through T7 after re-marking the registry with each side code; main stops on the two AUTH-OUTCOMES BACKEND entries. CHG-0953: main pinned to the main of 10/12 the result was recorded on",
      "expect": [{"side": "base", "fact": "blocked", "equals": "REUTILIZACION_INDETERMINADA"},
                 {"side": "base", "fact": "remark_marks_added", "equals": []},
                 {"side": "base", "fact": "remark_other_changes", "equals": false},

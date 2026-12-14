@@ -893,3 +893,50 @@ def test_ficha_decision_cases_are_real_requests():
     policies = json.loads((root / spec["blocked"]["fixture"] / spec["resolve"]["file"]).read_text("utf-8"))
     row = [p for p in policies["policy_objects"] if p.get("policy_code") == spec["resolve"]["policy_code"]]
     assert row and str(row[0]["parameters"][spec["resolve"]["key"]]).startswith("PENDIENTE")
+
+
+# ------------------------------------------------- CHG-0953: pinned main for T7
+
+def test_t7_case_may_pin_its_main_to_a_commit_on_main(repo):
+    case = rr.build_case(repo["path"], {"kind": "t7-remark", "ref": "lf/feature",
+                                        "request": "modifica SBX-X", "main": repo["main1"]})
+    assert case["main_sha"] == repo["main1"]
+    assert rr.build_case(repo["path"], {"kind": "t7-dry", "ref": "lf/feature",
+                                        "request": "modifica SBX-X"})["main_sha"] == ""
+    with pytest.raises(rr.Rejected, match="REHEARSAL_BASE_NOT_ON_MAIN"):
+        rr.build_case(repo["path"], {"kind": "t7-dry", "ref": "lf/feature",
+                                     "request": "modifica SBX-X", "main": repo["feature"]})
+    with pytest.raises(rr.Rejected, match="REHEARSAL_MAIN_NOT_APPLICABLE"):
+        _case(repo, main=repo["main1"])
+
+
+def test_side_t7_sees_the_pinned_main_and_it_is_put_back(repo, tmp_path, monkeypatch):
+    clone = repo["path"]
+    live = _git(clone, "rev-parse", rr.MAIN_REF)
+    seen = []
+
+    def fake_t7(tree, case, sha):
+        seen.append(_git(tree, "rev-parse", rr.MAIN_REF))
+        return {"status": "T7_DONE", "facts": {"status": "T7_DONE"}}
+
+    monkeypatch.setattr(rr, "t7_side", fake_t7)
+    for main, expected in ((repo["main1"], repo["main1"]), ("", live)):
+        case = {"id": "c", "kind": "t7-dry", "base_sha": repo["main1"], "ref_sha": repo["feature"],
+                "request": "modifica SBX-X", "main_sha": main}
+        monkeypatch.setenv("REHEARSAL_CASE", json.dumps(case))
+        out = tmp_path / f"side-{bool(main)}.json"
+        args = type("A", (), {"tree": str(clone), "out": str(out), "label": "ref"})()
+        assert rr.cmd_side(args) == 0
+        assert seen[-1] == expected
+        assert json.loads(out.read_text())["facts"]["main"] == (main or "LIVE")
+        assert _git(clone, "rev-parse", rr.MAIN_REF) == live   # put back
+
+
+def test_remark_login_case_is_pinned_to_the_main_it_was_recorded_on():
+    """CHG-0953: the known result of 10/12 was recorded on main ca345b9 (the
+    case's base, just before the ref merged); later main changed a declared
+    dependency of SBX-B2B-LOGIN and the live attestation drifted."""
+    rows = json.loads(rr.SELF_TEST.read_text("utf-8"))["cases"]
+    case = next(r for r in rows if r["id"] == "t7-remark-login")
+    assert case["main"] == case["base"]
+    assert {r["id"] for r in rows if r.get("main")} == {"t7-remark-login"}
