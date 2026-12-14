@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0953",
+  "title": "Ensayo de ruta: el main que ve la T7 de un caso del self-test se puede fijar (t7-remark-login, hermético)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador 14/12/2026: investigar por qué t7-remark-login dejó de dar su resultado conocido y hacerlo hermético"
+  },
+  "reason": "Causa: t7-remark-login corre sobre dos commits fijos (ca345b9 y b8c4642), pero la T7 lee refs/remotes/origin/main en vivo: la atestación de dependencias de A4 (analysis/host/dependency_attestation.py) compara el sha256 de cada archivo declarado en el registro y el índice del árbol con el blob de ese archivo en main, y la evaluación de reutilización (reuse_assessment.py) usa origin/main para ancestría y merge-base. El 11/12 main integró el parche nativo de req1226frontend5 (0eaaf1f, CHG-0935), que cambió frontend/src/app/sbx-rem-list/page.tsx, dependencia declarada de SBX-B2B-LOGIN: la atestación quedó UNVERIFIED, el paquete A9 NEED_MORE_EVIDENCE y la T7 del lado ref se detuvo en LOTES_ANALISIS_NO_LISTO en vez de LOTS_PLANNED. Comprobado en local sobre b8c4642: con main en vivo NEED_MORE_EVIDENCE; con main fijado en b8c4642 o ca345b9 (mismo blob), READY_CANDIDATE. Arreglo: un caso de los tipos T7 (t7-dry, t7-remark) puede declarar \"main\" (un commit de main, validado como la base); el lado apunta refs/remotes/origin/main a ese commit solo mientras corre la T7 (y el re-marcado) y lo devuelve después; el hecho main dice qué main vio (LIVE sin fijar). Se fija solo t7-remark-login, en ca345b9: el main sobre el que se registró su resultado (b8c4642 entró a main justo después). No cambia ninguna expectativa. Los demás casos y el uso por workflow_dispatch siguen viendo main en vivo como hoy (regla 8); propuesta: fijar igual los casos t7-dry del self-test si un día derivan por la misma causa. Pruebas en pilot/rehearsal/test_route_rehearsal.py (ya en el CI); no cambia ci.yml ni standards/tools (EDITORIAL para C9). Independiente de CHG-0950, 0951 y 0952; #1332 (CHG-0952) se integra cuando este caso vuelva a verde.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1333"
+  }
+}
