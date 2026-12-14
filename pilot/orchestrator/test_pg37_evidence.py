@@ -760,7 +760,10 @@ def test_t7_pre_target_arguments_and_independent_capture(tmp_path,monkeypatch,mo
     def offline_a9(root,slug,fixtures,**_optional):  # CHG-0949: decision_gate
         folder=root/prefix
         (folder/"analysis.json").write_bytes(intake.canonical(package))
-        return {"package":copy.deepcopy(package),"state":intake.accept(root,slug),"source":{"a7":copy.deepcopy(original)}}
+        # CHG-0954: a new request's analysis carries the technical profile pin.
+        from analysis.host import technical_profile
+        return {"package":copy.deepcopy(package),"state":intake.accept(root,slug),
+                "source":{"a7":copy.deepcopy(original),"technical_profile":technical_profile.check()[0]}}
     monkeypatch.setattr(t7_entry,"run_f4",offline_a9)
     # The readback adapter receives the same offline external package bytes;
     # it still replays real reuse, atomize and the complete PG02-PG05 chain.

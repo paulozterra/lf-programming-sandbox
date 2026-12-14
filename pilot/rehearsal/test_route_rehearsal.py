@@ -940,3 +940,45 @@ def test_remark_login_case_is_pinned_to_the_main_it_was_recorded_on():
     case = next(r for r in rows if r["id"] == "t7-remark-login")
     assert case["main"] == case["base"]
     assert {r["id"] for r in rows if r.get("main")} == {"t7-remark-login"}
+
+
+def test_technical_profile_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0954: D15 with real cases; the side's code decides, no token."""
+    assert "technical-profile" in rr.KINDS
+    assert "technical-profile" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+    assert (rr.runs_side({"kind": "technical-profile"}, "base")
+            and rr.runs_side({"kind": "technical-profile"}, "ref"))
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_TECHNICAL_PROFILE_DONE",
+                                             "facts": {"status": "REHEARSAL_TECHNICAL_PROFILE_DONE",
+                                                       "absent_decision_stop": True}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.technical_profile_side(tmp_path, tmp_path)
+    assert value["facts"]["absent_decision_stop"] is True
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("technical_profile.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.TECHNICAL_PROFILE_TIMEOUT
+    diff = rr.diff_sides("technical-profile", {"facts": {"absent_decision_stop": False}}, value)
+    assert diff["changed"] == ["absent_decision_stop"]
+
+
+def test_technical_profile_cases_are_real_requests():
+    """CHG-0954: req-1201 is a real request admitted before D15 (no pin in its
+    receipt); the new requests reuse its text; main is a pinned commit."""
+    spec = json.loads((Path(rr.__file__).with_name("fixtures") / "technical_profile" / "cases.json")
+                      .read_text("utf-8"))
+    root = Path(rr.__file__).resolve().parents[2]
+    folder = root / "pilot/runs" / spec["historical"]["request"]
+    assert (folder / "analysis.json").is_file()
+    assert "technical_profile" not in json.loads((folder / "reuse_assessment.json").read_text("utf-8"))
+    for case in (spec["new"], spec["absent"]):
+        assert case["source_request"] == spec["historical"]["request"]
+        assert not (root / "pilot/runs" / case["slug"]).exists()
+    assert rr.SHA40.fullmatch(spec["main"])
+    assert spec["profile"] == "analysis/profile/sandbox_technical_profile_v1.json"

@@ -1,0 +1,415 @@
+{
+  "schema_version": "SBX_TECHNICAL_PROFILE_V1",
+  "profile": "sandbox_technical_profile_v1",
+  "version": 1,
+  "status": "APROBADO",
+  "approved_by": "OWNER",
+  "approved_at": "2026-12-13T22:10:00-05:00",
+  "approved_text": {
+    "document": "perfil-tecnico-sandbox-v1-aprobado-20261213.md",
+    "sha256": "3324946f303d861737e284a7ce814ca5a8fe27895c19f06c304d094319e58845",
+    "bytes": 8169
+  },
+  "view": "analysis/profile/sandbox_technical_profile_v1.md",
+  "title": "Perfil técnico del sandbox v1 · APROBADO por el owner (13/12/2026, 22:10 Lima)",
+  "preamble": "**Estado:** aprobado completo por el owner el 13/12/2026.\n- P1.14 se resolvió como en el B2B.\n- Los bloques P1, P2 y P3 se aprobaron tal cual.\n- Este texto reemplaza al borrador `perfil-tecnico-sandbox-v1-borrador-20261213.md`.\n\n**Qué es.** Las decisiones técnicas que valen para **toda** ficha del sandbox, para que nadie las improvise pedido a pedido: ni el armador de la ficha, ni GPT, ni el examinador.\n- Es el \"perfil técnico del proyecto\" de la precedencia del catálogo: está por encima de los valores por defecto de los STD y por debajo de la ficha.\n- La decisión D15 dice que, sin perfil vigente, la respuesta es `REQUIRES_DECISION`.\n\n**De dónde sale cada punto:**\n- **B2B:** precedente del contrato `contracts/sbx-b2b-login.openapi.yaml` y del código del login B2B, que ya funcionan;\n- **STD:** los estándares del repo;\n- **REV:** la revisión del 13/12 de la ficha del login de Saly;\n- **OWNER:** decisión del owner.\n\n**Regla general:**\n- La ficha decide lo de negocio.\n- El perfil decide cómo se escribe y cómo se implementa.\n- Lo que no decide ninguno de los dos, nadie lo inventa: es `REQUIRES_DECISION`.\n\n",
+  "sections": [
+    {
+      "id": "P1",
+      "heading": "P1. Contratos (OpenAPI)",
+      "kind": "TABLE",
+      "columns": [
+        "#",
+        "Decisión",
+        "Origen"
+      ]
+    },
+    {
+      "id": "P2",
+      "heading": "P2. Backend (Spring, `apps/time-service`)",
+      "kind": "TABLE",
+      "columns": [
+        "#",
+        "Decisión",
+        "Origen"
+      ]
+    },
+    {
+      "id": "P3",
+      "heading": "P3. Frontend (Next.js, `frontend/`)",
+      "kind": "TABLE",
+      "columns": [
+        "#",
+        "Decisión",
+        "Origen"
+      ]
+    },
+    {
+      "id": "P4",
+      "heading": "P4. Lo que la ficha debe definir siempre (si falta, `REQUIRES_DECISION`)",
+      "kind": "TEXT"
+    }
+  ],
+  "points": [
+    {
+      "id": "P1.1",
+      "section": "P1",
+      "text": "OpenAPI 3.0.3, en `contracts/<slug>.openapi.yaml`, con `operationId` en camelCase y `x-requirement-ids` en cada operación",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.2",
+      "section": "P1",
+      "text": "Rutas: las de la ficha. Solo si la ficha no las define se usa `/api/v1/…`",
+      "origin": "Precedencia y STD-API-01",
+      "origin_classes": [
+        "STD",
+        "PRECEDENCIA"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.3",
+      "section": "P1",
+      "text": "**Petición:** son `required` exactamente los campos de `schema_required` o `query_required` de la ficha. Formatos, longitudes y `additionalProperties` solo se declaran si la ficha los define; si no, no se declaran y no se examinan",
+      "origin": "REV y ficha",
+      "origin_classes": [
+        "REV",
+        "FICHA"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.4",
+      "section": "P1",
+      "text": "**Petición inválida:** se responde con lo que diga `invalid_request_handling` de la ficha. No se declaran 400 ni 422 salvo que la ficha los defina",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.5",
+      "section": "P1",
+      "text": "**Respuesta:** todos los campos que la ficha lista en un cuerpo son `required`, y el cuerpo es cerrado (`additionalProperties: false`)",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.6",
+      "section": "P1",
+      "text": "**Varias formas para un mismo código HTTP** (por ejemplo AUTHENTICATED y MFA_REQUIRED en 200): un `oneOf` con un esquema cerrado por forma y `outcome` fijo en cada una. Un campo marcado `DENY` no aparece en esa forma",
+      "origin": "REV y B2B",
+      "origin_classes": [
+        "B2B",
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.7",
+      "section": "P1",
+      "text": "**Tipos:** un token, identificador o código es `string` sin formato ni longitud, salvo que la ficha defina su formato **de contrato**. Lo que la ficha dice de cómo se *genera* es del backend, no del esquema",
+      "origin": "B2B (`token: string`)",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.8",
+      "section": "P1",
+      "text": "Fecha y hora: `string`, `format: date-time`, en UTC",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.9",
+      "section": "P1",
+      "text": "**Errores:** el cuerpo de la ficha en `application/json`. ProblemDetail solo si la ficha no define cuerpo de error. Cada respuesta de error lleva `x-error-codes: [<código>]`",
+      "origin": "Precedencia, B2B y STD-API-04",
+      "origin_classes": [
+        "B2B",
+        "STD",
+        "PRECEDENCIA"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.10",
+      "section": "P1",
+      "text": "`trace_code`: patrón `^SBX-[0-9]{8}-[A-Z0-9]{8}$` (SBX-AAAAMMDD-XXXXXXXX)",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.11",
+      "section": "P1",
+      "text": "429: encabezado `Retry-After` obligatorio, entero ≥ 0, en segundos",
+      "origin": "STD-API-05 y B2B",
+      "origin_classes": [
+        "B2B",
+        "STD"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.12",
+      "section": "P1",
+      "text": "**Seguridad:** el esquema `bearerAuth` (`http`, `bearer`). Las operaciones protegidas declaran **solo** `bearerAuth`; las públicas, `security: []`. Si una operación protegida responde igual sin token, se dice en la descripción, **nunca** con una alternativa anónima `{}`",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.13",
+      "section": "P1",
+      "text": "Un contrato declara **solo** las operaciones de su ficha. Las que la ficha nombra como de otra pantalla (`consumers`) no se declaran",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P1.14",
+      "section": "P1",
+      "text": "**Encabezados de rastreo:** v1 **no exige ni examina** `X-Request-Id` ni `X-Correlation-Id`. El `correlation_id` va en el cuerpo de las respuestas que la ficha indique, como en el B2B. Es una excepción documentada a esa parte de STD-API-05; el resto de STD-API-05 (por ejemplo `Retry-After`, P1.11) sigue vigente",
+      "origin": "OWNER (13/12/2026), por precedente B2B",
+      "origin_classes": [
+        "B2B",
+        "OWNER"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.1",
+      "section": "P2",
+      "text": "**Parámetros** (tiempos, umbrales, límites): propiedades `app.<producto>.<área>.*` en `application.properties`, sin literales en el código. Las pruebas las fijan con `@SpringBootTest(properties=…)`",
+      "origin": "B2B y STD",
+      "origin_classes": [
+        "B2B",
+        "STD"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.2",
+      "section": "P2",
+      "text": "**Cuentas de prueba:** la migración las siembra con un hash de arranque. Al iniciar, el servicio reemplaza el hash de las cuentas ficticias que aún lo tienen por el valor de `app.<producto>.auth.default-password-bcrypt`. Las pruebas fijan esa propiedad con un bcrypt conocido",
+      "origin": "B2B (`app.auth.default-password-bcrypt`) y REV",
+      "origin_classes": [
+        "B2B",
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.3",
+      "section": "P2",
+      "text": "**Correo:** se recortan los espacios y se pasa a minúsculas. La contraseña nunca se recorta ni se normaliza",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.4",
+      "section": "P2",
+      "text": "**Tiempo uniforme:** siempre se verifica con bcrypt, contra un hash ficticio si la cuenta no existe. El tiempo no se mide en las pruebas",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.5",
+      "section": "P2",
+      "text": "**Bloqueo:** se cuenta desde los intentos guardados dentro de la ventana. Estando bloqueado se responde 429 sin verificar la contraseña. **Los valores los define la ficha;** si faltan, `REQUIRES_DECISION`",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.6",
+      "section": "P2",
+      "text": "**Token de sesión:** 32 bytes aleatorios en base64url sin relleno. Se guarda solo su SHA-256 en hexadecimal",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.7",
+      "section": "P2",
+      "text": "**Vencimiento de la sesión:** `expires_at` = creación + duración absoluta. Se rechaza por inactividad si pasa más que la inactividad desde `last_seen_at`. Cada llamada protegida válida actualiza `last_seen_at`. No hay renovación salvo que la ficha la defina. Al detectar el vencimiento se marca `EXPIRED`",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.8",
+      "section": "P2",
+      "text": "`correlation_id`: lo genera el servidor en cada petición (UUID). Va en el cuerpo de las respuestas que la ficha indique y en los logs (ver P1.14)",
+      "origin": "STD D9",
+      "origin_classes": [
+        "STD"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.9",
+      "section": "P2",
+      "text": "`trace_code`: uno por cada error ocurrido, con el formato de P1.10, en el log junto con el `correlation_id`",
+      "origin": "B2B y STD D2",
+      "origin_classes": [
+        "B2B",
+        "STD"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.10",
+      "section": "P2",
+      "text": "**Auditoría:** una línea de log estructurada por evento de seguridad, con `correlation_id`. Solo se usa una tabla si la ficha la define",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.11",
+      "section": "P2",
+      "text": "**503:** si la base de datos no está disponible. Cualquier otra excepción no controlada da 500",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P2.12",
+      "section": "P2",
+      "text": "**Proveedores externos** (CAPTCHA, correo, SMS, IdP): no se implementan en el sandbox. Sus reglas quedan fuera de alcance y no se examinan, salvo que la ficha defina un simulador",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.1",
+      "section": "P3",
+      "text": "**Token:** en `sessionStorage`, con la clave que diga la ficha. Se envía como `Authorization: Bearer`",
+      "origin": "Ficha y B2B",
+      "origin_classes": [
+        "B2B",
+        "FICHA"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.2",
+      "section": "P3",
+      "text": "**Volver a la ruta pedida:** `?next=<ruta interna del producto>`. Si no es interna, se ignora y se va a la ruta por defecto",
+      "origin": "B2B",
+      "origin_classes": [
+        "B2B"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.3",
+      "section": "P3",
+      "text": "Un usuario con sesión válida que entra al login va a la ruta por defecto",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.4",
+      "section": "P3",
+      "text": "Una ruta de destino que aún no existe muestra una página \"Vista de referencia\" con un enlace a la ruta por defecto",
+      "origin": "REV y Saly L20",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.5",
+      "section": "P3",
+      "text": "**Error de red o tiempo agotado en el cliente:** el error de red de la ficha, **sin** código de referencia, porque no llegó del servidor",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.6",
+      "section": "P3",
+      "text": "Resultado o código desconocido: el `unknown_code_error` de la ficha",
+      "origin": "Ficha",
+      "origin_classes": [
+        "FICHA"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.7",
+      "section": "P3",
+      "text": "Preferencia de tema: en `localStorage`, clave `sbx-<producto>-theme`",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P3.8",
+      "section": "P3",
+      "text": "**Validación del correo en el cliente:** texto, una `@` y un dominio con al menos un punto, salvo que la ficha defina otra regla",
+      "origin": "REV",
+      "origin_classes": [
+        "REV"
+      ],
+      "approved_on": "2026-12-13"
+    },
+    {
+      "id": "P4",
+      "section": "P4",
+      "text": "- **Negocio:** valores concretos de umbrales, duraciones y límites. No se aceptan `PENDIENTE`, `null` ni \"por decidir\".\n- **Pantalla:** textos, campos y validaciones, cada botón con su conducta, estados visibles, destinos y rutas.\n- **Servicios:** ruta, método, petición completa (P1.3 y P1.4), respuesta de cada caso con su código HTTP, y códigos de error.\n- **Datos:** tablas y columnas, cuentas de prueba y cómo obtienen su contraseña (P2.2).\n- **Integración:** qué otras pantallas consumen lo que esta emite (sesión, datos).\n\nCada punto de una ficha lleva su **origen**: `FUENTE` (material de Análisis o Supabase), `PERFIL` (este documento), `ESTANDAR`, `DECISION_OWNER` o `PENDIENTE`. Una ficha con algún `PENDIENTE` no pasa el análisis.\n",
+      "origin": null,
+      "origin_classes": [],
+      "approved_on": "2026-12-13"
+    }
+  ],
+  "content_sha256": "178582be0b807e025521f89fbfad49de13313a0c828e861d675b2936276432ec"
+}

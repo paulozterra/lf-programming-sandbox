@@ -25,7 +25,8 @@ from pilot.orchestrator import atomize, plan_lots, generate_chain, intake
 from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_finding_policy, collect_findings, finding_areas, finding_policy,
     accepted_risk_notes,
-    stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION)
+    stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
+    stored_technical_profile)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
 SAFE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
@@ -118,9 +119,19 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         print("T7_SCHEMA_INDEX:LEGACY_RECEIPT_WITHOUT_SCHEMA_INDEX", file=sys.stderr)
     else:
         _registry_notice(root)
+    # D15 (point 1): a new request pins the technical profile it was analysed
+    # with (path and sha256) in its reuse receipt, which the gate-less replays
+    # (PG-06, the auto-integration content check) do not regenerate. A stored
+    # receipt keeps what it pinned; a legacy one (no pin) is replayed as is.
+    profile_present, profile = stored_technical_profile(root, slug)
+    if not profile_present and decision_gate:
+        profile = generated["source"].get("technical_profile")
+        if profile is None:
+            raise EntryBlocked("ANALISIS_DECISION_INCONSISTENTE")
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
-                             finding_policy=policy, schema_index=schema)
+                             finding_policy=policy, schema_index=schema,
+                             technical_profile=profile)
     decisions = reuse["obligations"]
     if not decisions or len(decisions) != len(package.get("requirements", [])):
         raise EntryBlocked("REUTILIZACION_INDETERMINADA")
@@ -210,8 +221,10 @@ DECISION_BLOCKED = "ANALISIS_REQUIERE_DECISION"
 # package stays byte for byte what the gate-less replays (PG-06
 # reproduce_sources, the auto-integration content check) regenerate.
 _DECISION_GATED: set[str] = set()
-# Point 2 (pending values) and point 3 (checklist BLOQUEA gaps).
-FICHA_DECISION_CLASSES = ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA")
+# Point 2 (pending values), point 3 (checklist BLOQUEA gaps) and point 1
+# (D15: no current technical profile).
+FICHA_DECISION_CLASSES = ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA",
+                          "PERFIL_TECNICO_AUSENTE")
 
 
 def ficha_decisions(package: dict) -> list[dict]:

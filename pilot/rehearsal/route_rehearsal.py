@@ -41,7 +41,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
-         "ficha-decision")
+         "ficha-decision", "technical-profile")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -108,6 +108,10 @@ JSX_KINDS = ("std-baseline",)
 # (req-1323's ficha stops with the PG-10 packet, req-1201's does not) and R1's
 # resume after a synthetic ficha PR, in a disposable clone, offline.
 FICHA_DECISION_TIMEOUT = 15 * 60
+# technical-profile (CHG-0954): D15 with real cases through the side's code
+# (req-1201 regenerated at its admission commit, its text as a new request
+# with and without the profile, R1's resume), in a disposable clone, offline.
+TECHNICAL_PROFILE_TIMEOUT = 15 * 60
 # audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
 # through the side's T7 finding policy and report validator (throwaway repo).
 AUDIT_FICHA_TIMEOUT = 10 * 60
@@ -587,6 +591,18 @@ def ficha_decision_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def technical_profile_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0954: the side's D15 (profile pinned by new requests, stop without it)."""
+    report = out_dir / "technical_profile.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("technical_profile.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=TECHNICAL_PROFILE_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_TECHNICAL_PROFILE_NO_REPORT",
+        "facts": {"status": "REHEARSAL_TECHNICAL_PROFILE_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def contract_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0931: the side's exam-vs-contract control (publish and T40)."""
     report = out_dir / "contract.json"
@@ -831,6 +847,8 @@ def cmd_side(args) -> int:
         value = std_baseline_side(tree, case, out.parent)
     elif kind == "ficha-decision":
         value = ficha_decision_side(tree, out.parent)
+    elif kind == "technical-profile":
+        value = technical_profile_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -903,7 +921,8 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
-                "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision"):
+                "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
+                "technical-profile"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

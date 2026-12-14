@@ -1,0 +1,9 @@
+{
+  "schema_version": "LF_REHEARSAL_TECHNICAL_PROFILE_V1",
+  "note": "CHG-0954: real cases of D15 (point 1, owner decision 13/12/2026). req-1201 was admitted before the technical profile existed (historical); its text is also sent as a NEW request, with the profile and without it. The profile is removed only in the disposable clone, never in the repository.",
+  "main": "0cac1dd77ce822d121b50670bfaf9b553b4672c1",
+  "profile": "analysis/profile/sandbox_technical_profile_v1.json",
+  "historical": {"request": "req-1201"},
+  "new": {"source_request": "req-1201", "slug": "req-990071"},
+  "absent": {"source_request": "req-1201", "slug": "req-990072"}
+}

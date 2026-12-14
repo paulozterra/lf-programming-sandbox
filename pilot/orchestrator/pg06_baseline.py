@@ -996,6 +996,17 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                           declared_dependencies=original["inventory.json"]["dependencies"],
                           **({"finding_policy":policy} if policy is not None else {}),
                           **({"schema_index":schema} if schema is not None else {}))
+            # CHG-0954 (D15): a new request's receipt pins the technical
+            # profile its analysis checked: it must be that very file at the
+            # source commit. A legacy receipt has none and replays as before.
+            pinned=ledger.get("technical_profile") if isinstance(ledger,dict) else None
+            if pinned is not None:
+                from pilot.orchestrator.reuse_assessment import _technical_profile_valid
+                profile=(tree_blob(root,source_sha,pinned["path"],optional=True)
+                         if _technical_profile_valid(pinned) else None)
+                if profile is None or hashlib.sha256(profile).hexdigest()!=pinned["sha256"]:
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
+                replay={**replay,"technical_profile":pinned}
             if replay!=ledger:
                 fail("REUSE_SOURCE_REPLAY_DRIFT")
             (folder/"reuse_assessment.json").write_bytes(reuse)

@@ -18,7 +18,11 @@ the request goes on.
 Resume (``t7_pending_reconcile.decision_resume``): when a PR that corrects the
 ficha reaches main (its ``SOURCE_PIN.json`` changes), the scheduled T7 (R1,
 T33.2) analyses the request again with the new ficha. The packet's marker
-carries the ficha pin it was computed with. Nothing here decides for the owner.
+carries the ficha pin it was computed with. Point 1 (D15): a request stopped
+because there is no current technical profile resumes when the profile is
+corrected on main; its marker then carries a pin of the ficha AND the
+profile's state (``resume_pin``), the ficha pin alone while the profile is
+current. Nothing here decides for the owner.
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -51,7 +55,10 @@ RISK = {
                             "contra qué medirlo: el lote perdería intentos por un hueco de la ficha."),
     "FICHA_CHECKLIST_BLOQUEA": ("Sin definirlo en la ficha, esa parte técnica se improvisa y el examen no "
                                 "tiene contra qué medirla: el lote perdería intentos por un hueco de la ficha."),
+    "PERFIL_TECNICO_AUSENTE": ("Sin perfil técnico vigente, la parte técnica de toda ficha se improvisaría "
+                               "pedido a pedido (D15): ni el constructor ni el examen tendrían contra qué medirla."),
 }
+PROFILE_CLASS = "PERFIL_TECNICO_AUSENTE"
 
 
 def pin_sha256(fixture: Path) -> str:
@@ -59,11 +66,33 @@ def pin_sha256(fixture: Path) -> str:
     return hashlib.sha256((fixture / "SOURCE_PIN.json").read_bytes()).hexdigest()
 
 
+def resume_pin(fixture: Path) -> str:
+    """What a resume waits on: the ficha pin while the technical profile is
+    current; with no current profile, a pin of the ficha and the profile's
+    state, so correcting either one resumes the request (D15). The profile is
+    the installed one, the same the analysis checks (trusted checkout)."""
+    ficha = pin_sha256(fixture)
+    from analysis.host import technical_profile
+    pin, reason = technical_profile.check()
+    if pin is not None:
+        return ficha
+    path = Path(technical_profile.ROOT) / technical_profile.PATH
+    try:
+        raw = hashlib.sha256(path.read_bytes()).hexdigest() if not path.is_symlink() else "-"
+    except OSError:
+        raw = "-"
+    return hashlib.sha256(f"{ficha}:{technical_profile.CODE}:{reason}:{raw}".encode()).hexdigest()
+
+
 def marker(slug: str, pin: str) -> str:
     return f"<!-- {SCHEMA}:{slug}:{pin} -->"
 
 
-def _resume(fixture_rel: str, path: str) -> str:
+def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == PROFILE_CLASS:
+        return (f"Un PR que publique o corrija el perfil técnico `{path.removeprefix('perfil:')}` "
+                "(aprobado por el owner) entra a main. La T7 programada vuelve a analizar el pedido; "
+                "no hay lotes, así que no se gasta ningún intento.")
     return (f"Un PR que defina `{path}` en `{fixture_rel}` entra a main (cambia su `SOURCE_PIN.json`). "
             "La T7 programada vuelve a analizar el pedido con la ficha nueva; no hay lotes, así que no se "
             "gasta ningún intento.")
@@ -86,7 +115,7 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
             "risk": RISK.get(d.get("classification"), RISK["FICHA_CHECKLIST_BLOQUEA"]),
             "reference": path,
             "source_refs": list((d.get("origin") or {}).get("source_refs") or []),
-            "resume_condition": _resume(rel, path),
+            "resume_condition": _resume(rel, path, d.get("classification")),
         })
     stop = package.get("research_stop") or {}
     return {
@@ -97,6 +126,7 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
         "package_readiness_candidate": package.get("package_readiness_candidate"),
         "ficha": {"fixture": rel, "source_pin_sha256": pin_sha256(fixture),
                   "source_snapshot_sha256": package.get("source_snapshot_sha256")},
+        "resume_pin": resume_pin(fixture),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
     }
@@ -115,12 +145,20 @@ def write_report(doc: dict) -> None:
         json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n", "utf-8")
 
 
+def identity(doc: dict) -> str:
+    """The pin the packet's marker carries (packets before D15: the ficha's)."""
+    return doc.get("resume_pin") or doc["ficha"]["source_pin_sha256"]
+
+
 def body(doc: dict) -> str:
-    lines = [marker(doc["request"], doc["ficha"]["source_pin_sha256"]),
+    lines = [marker(doc["request"], identity(doc)),
              f"**Paquete de decisión humana** (`{SCHEMA}`, PG-10)", "",
              f"El análisis de este pedido se detuvo con `REQUIRES_DECISION` (`{doc.get('blocking_code')}`): "
              f"la ficha `{doc['ficha']['fixture']}` tiene {len(doc['decisions'])} huecos que no pueden llegar "
              "a programación. No se planificó ningún lote ni se gastó ningún intento.", ""]
+    if any(d.get("classification") == PROFILE_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Además, no hay perfil técnico vigente (D15): sin él, ninguna ficha nueva llega "
+                      "a programación.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",
@@ -200,9 +238,10 @@ def notify(root: Path, report_file: Path, repo: str, gh=_gh) -> str:
         gh(["-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{LABEL}"])
         return "DECISION_PACKET_LABEL_REMOVED"
     if doc.get("status") != "REQUIRES_DECISION" or not doc.get("decisions") \
-            or not PIN.fullmatch(str((doc.get("ficha") or {}).get("source_pin_sha256"))):
+            or not PIN.fullmatch(str((doc.get("ficha") or {}).get("source_pin_sha256"))) \
+            or ("resume_pin" in doc and not PIN.fullmatch(str(doc["resume_pin"]))):
         return "DECISION_PACKET_REPORT_INVALID"
-    sign = marker(slug, doc["ficha"]["source_pin_sha256"])
+    sign = marker(slug, identity(doc))
     if any(sign in str(c.get("body", "")) and (c.get("user") or {}).get("login") == BOT
            for c in _comments(repo, number, gh)):
         outcome = "DECISION_PACKET_ALREADY_POSTED"
