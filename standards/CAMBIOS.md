@@ -477,4 +477,4 @@
 | CHG-0955 | ADDITIVE | Huecos diferidos: una ficha puede dejar ítems para después; la ruta no los construye, no los examina y bloquea si la marca es incoherente |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1335 |
 | CHG-0956 | ADDITIVE | Ficha sbx_saly_login v6: decisiones del owner del 14/12/2026 y perfil técnico v1; el segundo factor queda diferido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1336 |
 | CHG-0957 | EDITORIAL | req-1323: BLOQUEADO por decisión del owner; lote CONTRATO perdido sin tercer intento |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1337 |
-| CHG-0958 | ADDITIVE | CP3.6: encadenamiento gobernado req-1338 |  | paulozterra |  |
+| CHG-0958 | EDITORIAL | CP3.6: encadenamiento gobernado req-1338 |  | paulozterra |  |
