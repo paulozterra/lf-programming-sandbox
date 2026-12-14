@@ -1,0 +1,35 @@
+{
+  "affected": {
+    "paths": [
+      "pilot/runs/req-1323/state.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0957.json"
+    ],
+    "rule_ids": [],
+    "term_ids": []
+  },
+  "approved_by": "paulozterra",
+  "artifacts": [],
+  "change_class": "EDITORIAL",
+  "change_id": "CHG-0957",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1337"
+  },
+  "existing_code_impact": {
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING",
+    "mode": "NEW_OR_MODIFIED_ONLY"
+  },
+  "reason": "Decisión del owner (14/12/2026 11:44): req-1323 se cierra como bloqueado y el lote CONTRATO req1323contrato1 (SOL-Cc30c7784b9bd) se da por perdido con 2 de 3 intentos, sin gastar el tercero. Opción 2 elegida por el owner: solo la transición a BLOCKED, con la forma de CHG-0943 (#1318) y el código OWNER_DECISION_BLOCKED, distinto de CP36_MAX_VERIFIED_ATTEMPTS_EXCEEDED porque el presupuesto de intentos no se agotó. Solo cambia pilot/runs/req-1323/state.json (stage, reason_code, blocked_lot_ids); lots_sha256 y el resto quedan iguales. CP3.6 lo deja en ALREADY_BLOCKED. Riesgo aceptado: el Worker todavía no lee el BLOQUEADO; un tercer intento solo se evita porque nadie envía propuestas de req-1323. Sin cambios de ruta, suspensión D22, issues ni otros pedidos.",
+  "requested_by": "owner",
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "security_pin_invalidation": {
+    "affected_artifacts": [],
+    "invalidates": false
+  },
+  "title": "req-1323: BLOQUEADO por decisión del owner; lote CONTRATO perdido sin tercer intento",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 14/12/2026 11:44: cierre de req-1323 como bloqueado"
+  }
+}
