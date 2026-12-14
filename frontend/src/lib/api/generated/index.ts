@@ -2,3 +2,4 @@
 export * as sbxB2bLogin from "./sbx-b2b-login";
 export * as sbxColabList from "./sbx-colab-list";
 export * as sbxRemList from "./sbx-rem-list";
+export * as sbxSalyLogin from "./sbx-saly-login";
