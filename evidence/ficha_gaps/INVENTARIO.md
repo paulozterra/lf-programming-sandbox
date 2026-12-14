@@ -2,7 +2,7 @@
 
 Generado con `python3 pilot/metrics/ficha_gaps_inventory.py --write` (control "ficha lista para programar", CHG-0915, vocabulario `SBX_FICHA_READINESS_VOCAB_V1`, lista de chequeo `SBX_FICHA_CHECKLIST_V1`), en seco y sin corregir nada. Es para que el owner decida qué debe definir cada ficha. Una brecha **BLOQUEA** detiene el análisis de un pedido nuevo con un paquete de decisión (decisión del owner del 13/12/2026); una brecha **AVISA** no bloquea y viaja como "no definido" al constructor y al examinador.
 
-Total: **90** brechas, **10** BLOQUEA.
+Total: **87** brechas, **6** BLOQUEA.
 
 | Ficha | Pantalla | Brechas | BLOQUEA |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Total: **90** brechas, **10** BLOQUEA.
 | `analysis/fixtures/sbx_colab_list` | SBX-COLAB-LIST | 15 | 0 |
 | `analysis/fixtures/sbx_rem_list` | SBX-REM-LIST | 14 | 0 |
 | `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 13 | 0 |
-| `analysis/fixtures/sbx_saly_login` | SBX-SALY-LOGIN | 5 | 4 |
+| `analysis/fixtures/sbx_saly_login` | SBX-SALY-LOGIN | 2 | 0 |
 
 ## Lo que BLOQUEA, por ficha
 
@@ -26,11 +26,7 @@ Total: **90** brechas, **10** BLOQUEA.
 - `analysis/fixtures/sbx_colab_list` (SBX-COLAB-LIST): ninguna
 - `analysis/fixtures/sbx_rem_list` (SBX-REM-LIST): ninguna
 - `analysis/fixtures/sbx_saly_home` (SBX-SALY-HOME): ninguna
-- `analysis/fixtures/sbx_saly_login` (SBX-SALY-LOGIN):
-  - `SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds`: el valor de negocio (la ficha lo deja pendiente) (`ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/lock_seconds`)
-  - `SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts`: el valor de negocio (la ficha lo deja pendiente) (`ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/max_failed_attempts`)
-  - `SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy`: el valor de negocio (la ficha lo deja pendiente) (`ficha:rules/SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION/config/sandbox_policy`)
-  - `SBX-SALY-LOGIN-R-DATA-ACCOUNTS#seed.3`: cómo obtiene su contraseña la cuenta de prueba (P2.2) (`ficha:rules/SBX-SALY-LOGIN-R-DATA-ACCOUNTS/config/schema/seed/3`)
+- `analysis/fixtures/sbx_saly_login` (SBX-SALY-LOGIN): ninguna
 
 ## `analysis/fixtures/sbx_auth_login` (SBX-AUTH-LOGIN)
 
@@ -147,7 +143,4 @@ Total: **90** brechas, **10** BLOQUEA.
 | Elemento | Qué es | Falta | Ruta | Reglas relacionadas | Severidad |
 |---|---|---|---|---|---|
 | `SBX-SALY-LOGIN-EL-THEME-SELECTOR` | THEME_SELECTOR Apariencia | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-LOGIN-EL-THEME-SELECTOR/role` | — | AVISA |
-| `SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds` | — | el valor de negocio (la ficha lo deja pendiente) | `ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/lock_seconds` | — | BLOQUEA |
-| `SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts` | — | el valor de negocio (la ficha lo deja pendiente) | `ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/max_failed_attempts` | — | BLOQUEA |
-| `SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy` | — | el valor de negocio (la ficha lo deja pendiente) | `ficha:rules/SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION/config/sandbox_policy` | SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION | BLOQUEA |
-| `SBX-SALY-LOGIN-R-DATA-ACCOUNTS#seed.3` | — | cómo obtiene su contraseña la cuenta de prueba (P2.2) | `ficha:rules/SBX-SALY-LOGIN-R-DATA-ACCOUNTS/config/schema/seed/3` | SBX-SALY-LOGIN-R-DATA-ACCOUNTS | BLOQUEA |
+| `SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy` | — | el valor de negocio (la ficha lo deja pendiente) | `ficha:rules/SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION/config/sandbox_policy` | SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION | DIFERIDO |

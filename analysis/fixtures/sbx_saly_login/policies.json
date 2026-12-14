@@ -41,9 +41,11 @@
       "policy_code": "SBX-SALY-LOGIN-P-LOCKOUT",
       "status": "VIGENTE",
       "parameters": {
-        "max_failed_attempts": "PENDIENTE_FICHA",
-        "lock_seconds": "PENDIENTE_FICHA",
-        "escalation": "PROGRESSIVE"
+        "max_failed_attempts": 5,
+        "window_seconds": 900,
+        "lock_seconds": 900,
+        "escalation": "NONE",
+        "origin": "DECISION_OWNER_PROVISIONAL_20261214"
       },
       "source_ref": "supabase://lf_ops.politicas_seguridad/9612",
       "read_origin": "DIRECT_CANONICAL_POLICY_LOOKUP",

@@ -2,8 +2,8 @@
   "schema_version": "LF_FICHA_GAPS_INVENTORY_V2",
   "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
   "checklist": "SBX_FICHA_CHECKLIST_V1",
-  "total_gaps": 90,
-  "total_blocking": 10,
+  "total_gaps": 87,
+  "total_blocking": 6,
   "fichas": [
     {
       "fixture": "analysis/fixtures/sbx_auth_login",
@@ -955,8 +955,8 @@
     {
       "fixture": "analysis/fixtures/sbx_saly_login",
       "screen": "SBX-SALY-LOGIN",
-      "gaps": 5,
-      "blocking": 4,
+      "gaps": 2,
+      "blocking": 0,
       "rows": [
         {
           "element": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
@@ -968,24 +968,6 @@
           "severity": "AVISA"
         },
         {
-          "element": "SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds",
-          "label": "",
-          "missing": "valor_pendiente",
-          "what": "el valor de negocio (la ficha lo deja pendiente)",
-          "path": "ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/lock_seconds",
-          "rule_refs": [],
-          "severity": "BLOQUEA"
-        },
-        {
-          "element": "SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts",
-          "label": "",
-          "missing": "valor_pendiente",
-          "what": "el valor de negocio (la ficha lo deja pendiente)",
-          "path": "ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/max_failed_attempts",
-          "rule_refs": [],
-          "severity": "BLOQUEA"
-        },
-        {
           "element": "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy",
           "label": "",
           "missing": "valor_pendiente",
@@ -994,20 +976,10 @@
           "rule_refs": [
             "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION"
           ],
-          "severity": "BLOQUEA"
-        },
-        {
-          "element": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS#seed.3",
-          "label": "",
-          "missing": "cuenta_sin_contrasena",
-          "what": "cómo obtiene su contraseña la cuenta de prueba (P2.2)",
-          "path": "ficha:rules/SBX-SALY-LOGIN-R-DATA-ACCOUNTS/config/schema/seed/3",
-          "rule_refs": [
-            "SBX-SALY-LOGIN-R-DATA-ACCOUNTS"
-          ],
-          "severity": "BLOQUEA"
+          "severity": "DIFERIDO"
         }
-      ]
+      ],
+      "deferred": 1
     }
   ]
 }

@@ -32,7 +32,10 @@
             "code": "SBX-SALY-LOGIN-V-EMAIL-FORMAT",
             "type": "EMAIL",
             "blocking": true,
-            "message": "Ingresa un correo electrónico válido."
+            "message": "Ingresa un correo electrónico válido.",
+            "config": {
+              "rule": "texto, una @ y un dominio con al menos un punto (P3.8)"
+            }
           }
         ],
         "rule_refs": [
@@ -931,7 +934,8 @@
         "rule_refs": [
           "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
           "SBX-SALY-LOGIN-R-ERROR-TRACE"
-        ]
+        ],
+        "client_network_error": "SBX-SALY-LOGIN-E-NETWORK sin código de referencia, porque no llegó del servidor (P3.5)"
       },
       "session_parameters": {
         "idle_timeout_seconds": 900,
@@ -943,7 +947,7 @@
     },
     "metadata": {
       "screen_code": "SBX-SALY-LOGIN",
-      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login"
+      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login; v6 (14/12/2026): perfil técnico del sandbox v1 y decisiones del owner"
     },
     "profiles": [],
     "analytics": [],
@@ -1087,7 +1091,7 @@
       },
       {
         "code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
-        "title": "Bloqueo temporal escalonado",
+        "title": "Bloqueo temporal por intentos fallidos",
         "status": "VIGENTE",
         "pending_decision": false,
         "source_ref": "supabase://lf_ops.reglas/9417",
