@@ -132,7 +132,8 @@ def run(tree: Path) -> dict:
         # historical: req-1338 as admitted, through the side's T7 today
         hist = fd.requests_root(repo) / SPEC["historical"]["request"]
         run_h = t7(repo, SPEC["historical"]["request"], packets, gaps)
-        facts.update({"historical_rc": run_h["rc"], "historical_decision_stop": run_h["decision_stop"],
+        facts.update({"historical_rc": run_h["rc"], "historical_blocked": run_h["blocked"],
+                      "historical_decision_stop": run_h["decision_stop"],
                       "historical_scope_lines": run_h["scope"],
                       "historical_files_changed": changed(repo, hist)})
         git(repo, "checkout", "-q", "--", ".")
