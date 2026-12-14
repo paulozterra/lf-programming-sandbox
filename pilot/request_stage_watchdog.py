@@ -81,25 +81,55 @@ def expected_title(stage: str, number: int, slug: str) -> str:
     return f"T7 {slug}" if stage == "REQUEST_MERGED" else f"CP3.6 {slug} PR {number}"
 
 
+def _stage_file(stage: str) -> str:
+    return "t7-request.yml" if stage == "REQUEST_MERGED" else "chain-lots.yml"
+
+
+def _ours(row: dict, file: str, expected: str) -> bool:
+    return ((str(row.get("path") or "").split("@")[0] == ".github/workflows/" + file)
+            or (not row.get("path") and row.get("name") == expected))
+
+
+def _executed(row: dict) -> bool:
+    # A pending run displaced by GitHub concurrency never executed.
+    # Only genuinely running/queued or completed success/failure count.
+    return (row.get("status") in ("queued", "in_progress")
+            or (row.get("status") == "completed"
+                and row.get("conclusion") in ("success", "failure")))
+
+
 def next_run_seen(api: Github, stage: str, number: int,
                   slug: str, merged_at: str, config: dict) -> bool:
     expected = config[stage]["expected_workflow"]
-    file = "t7-request.yml" if stage == "REQUEST_MERGED" else "chain-lots.yml"
+    file = _stage_file(stage)
     result = api.api("GET", f"/actions/workflows/{file}/runs?per_page=100")
     title = expected_title(stage, number, slug)
     historical = f"CP3.6 PR {number}"
+    titles = (title, historical) if stage != "REQUEST_MERGED" else (title,)
     return any(
-        ((str(row.get("path") or "").split("@")[0] == ".github/workflows/" + file)
-         or (not row.get("path") and row.get("name") == expected))
-        and row.get("display_title") in
-            ((title, historical) if stage != "REQUEST_MERGED" else (title,))
+        _ours(row, file, expected)
+        and (row.get("display_title") in titles
+             # CHG-0965: the request-specific CP3.6 run is often displaced by
+             # GitHub concurrency for the global sweep dispatched right after
+             # it (req-1338: "CP3.6 req-1338 PR 1340" cancelled, "CP3.6 sweep"
+             # ran a second later). A sweep resumes every active request, so
+             # a sweep run after the merge is the expected next run too.
+             or (stage != "REQUEST_MERGED"
+                 and str(row.get("display_title") or "").startswith("CP3.6 sweep ")))
         and row.get("created_at", "") >= merged_at
-        # A pending run displaced by GitHub concurrency never executed.
-        # Only genuinely running/queued or completed success/failure count.
-        and (row.get("status") in ("queued", "in_progress")
-             or (row.get("status") == "completed"
-                 and row.get("conclusion") in ("success", "failure")))
+        and _executed(row)
         for row in result.get("workflow_runs", []))
+
+
+def step_in_progress(api: Github, stage: str, config: dict) -> bool:
+    """CHG-0965: a run of the stage's expected workflow is queued or running
+    now (whatever its title): the expected step is in course, so the request
+    is not stalled yet. Never notifies; the watch keeps its budget."""
+    expected = config[stage]["expected_workflow"]
+    file = _stage_file(stage)
+    result = api.api("GET", f"/actions/workflows/{file}/runs?per_page=100")
+    return any(_ours(row, file, expected) and row.get("status") in ("queued", "in_progress")
+               for row in result.get("workflow_runs", []))
 
 
 def evaluate(api: Github, number: int, sha: str, train_run_id: int,
@@ -128,7 +158,7 @@ def evaluate(api: Github, number: int, sha: str, train_run_id: int,
         raise StageBlocked("STAGE_MERGE_TIMESTAMP_INVALID")
     merged = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     age_minutes = (now - merged).total_seconds() / 60
-    waiting, notifications = 0, 0
+    waiting, notifications, in_course = 0, 0, 0
     for slug in slugs:
         issue_number = int(slug[4:])
         issue = api.api("GET", f"/issues/{issue_number}")
@@ -138,6 +168,9 @@ def evaluate(api: Github, number: int, sha: str, train_run_id: int,
             continue
         waiting += 1
         if age_minutes < config[stage]["minutes"]:
+            continue
+        if step_in_progress(api, stage, config):
+            in_course += 1
             continue
         synthetic = {
             "id": train_run_id, "name": "ci", "conclusion": "failure",
@@ -153,7 +186,9 @@ def evaluate(api: Github, number: int, sha: str, train_run_id: int,
     if notifications:
         return "STAGE_STALLED_NOTIFIED", 0
     if waiting:
-        return "STAGE_AWAITING_NEXT_RUN", max(0, int(config[stage]["minutes"] - age_minutes + 1))
+        # A step in course past the threshold is polled once a minute.
+        return "STAGE_AWAITING_NEXT_RUN", max(1 if in_course else 0,
+                                              int(config[stage]["minutes"] - age_minutes + 1))
     return "STAGE_NEXT_RUN_FOUND", 0
 
 

@@ -1,0 +1,45 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0965",
+  "title": "Un registro de lote con el ensayo T40 fallido abre el retiro E2 sin intervención manual (barrido CP3.6 despachado al terminar el ensayo, aviso si a los 20 minutos no hay retiro) y el vigilante de etapas no avisa estancado mientras el paso esperado corre o ya corrió como barrido",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (14/12/2026 17:05): arreglar la ruta de raíz; encargo prompt-constructor-verificador-unico-20261214.md, punto 3"
+  },
+  "reason": "Decisión del owner (14/12/2026 17:05), punto 3 del encargo prompt-constructor-verificador-unico-20261214.md. Hechos (req-1338, 14/12): el registro #1349 de req1338backend2 falló su ensayo 'rehearse' a las 19:55:16 y ningún barrido CP3.6 corrió hasta que el owner lo despachó a mano (20:14); el retiro #1350 se abrió a las 20:20. El barrido solo lo despiertan Train, ci y el Worker nativo (workflow_run de CP3.6 y R1) y el horario de R1, que GitHub entrega cada 8 a 12 horas: el workflow del ensayo no despierta nada. Además el vigilante T9.2 avisó PEDIDO_ESTANCADO a las 18:26 (#1340, ANALYSIS_MERGED) y a las 19:48 (#1344, INTEGRATION_MERGED) aunque un 'CP3.6 sweep' corrió justo después de cada fusión: la corrida propia del pedido ('CP3.6 req-1338 PR N') la canceló la concurrencia de GitHub al llegar el barrido un segundo después. Cambio: (1) nuevo .github/workflows/exam-rehearsal-retire.yml (workflow_run del ensayo T40, solo conclusión failure de un pull_request del propio repo en lf/native-registration/, código de main) que corre el nuevo pilot/orchestrator/rehearsal_retire_trigger.py: lee la corrida desde la API, comprueba con la regla del propio barrido (stale_exam.rehearsal_failure) que es el último registro de la tarea con ese head, despacha un barrido CP3.6 sobre main (sweep=true, base_sha de main; si ya hay uno en cola no despacha otro) y vigila, acotado, el retiro: un PR lf/exam-retire/<tarea>- abierto después del fallo, el aviso de parada del bucle del barrido, el fallo superado o el pedido ya no abierto. Si a los 20 minutos no hay nada de eso avisa una vez en la issue del pedido con PEDIDO_ESTANCADO:REGISTRO_SIN_RETIRO (notificador existente, marcador idempotente por corrida). El barrido conserva todas sus reglas (presupuesto de retiros, parada del bucle, pedido abierto); este paso no abre el retiro ni lee exámenes. (2) pilot/request_stage_watchdog.py: para ANALYSIS_MERGED e INTEGRATION_MERGED, un 'CP3.6 sweep' ejecutado después de la fusión cuenta como la corrida esperada (un barrido reanuda todos los pedidos activos); y pasado el umbral, si hay una corrida del workflow esperado en cola o en curso, no avisa y vuelve a mirar al minuto (dentro del presupuesto de --watch). REQUEST_MERGED sigue exigiendo el título exacto de T7; una corrida cancelada, omitida o anterior a la fusión sigue sin contar. Regla 8: no se retira nada; chain-lots, r1-reconcile y el ensayo T40 no cambian; el aviso del vigilante sigue igual cuando de verdad no corrió nada. vendor/ no se toca. Pruebas: pilot/orchestrator/test_chg0965_rehearsal_retire.py (14), en la lista T16 del CI; test_t9_2_stages sigue verde; test_route_rehearsal suma dos. Ensayo con casos reales: route-rehearsal, tipo nuevo retire-trigger (pilot/rehearsal/retire_trigger_rehearsal.py), con el token de solo lectura del job y GitHub reproducido tal como estaba en un momento del pasado, sin enviar ninguna escritura: el fallo real de #1349 (corrida 49376779513) despacha el barrido a las 19:55:16 y sin retiro avisa a las 20:15:16; con 40 minutos ve el retiro #1350; las alarmas reales de #1340 y #1344, evaluadas un segundo antes de publicarse, se reproducen en main (STAGE_STALLED_NOTIFIED) y no con este cambio (STAGE_NEXT_RUN_FOUND). Fuera de alcance: puntos 4 a 6 del encargo. PR apilado sobre #1355 (CHG-0964).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/exam-rehearsal-retire.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/rehearsal_retire_trigger.py",
+      "pilot/orchestrator/test_chg0965_rehearsal_retire.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/retire_trigger_rehearsal.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/request_stage_watchdog.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0965.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/PENDING"
+  }
+}
