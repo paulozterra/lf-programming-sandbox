@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0961",
+  "title": "El examen se prueba con los controles de GPT antes de publicarse: T7/T8 (y la derivación del T40) sobre la referencia en publish_exam con el registro que escribirá la ruta, y el T40 de la rama del examen ya no se omite",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (14/12/2026 15:15): primera parte de la opción A del 10/12 (revision-diseno-entorno-unico-examinador-20261210.md); encargo prompt-constructor-examen-controles-antes-de-publicar-20261214.md"
+  },
+  "reason": "Decisión del owner (14/12/2026 15:15), primera parte de la opción A del diseño del 10/12: antes de publicar un examen, la solución de referencia del examinador pasa por los mismos controles que el Worker le aplica a GPT. Hechos: el examen de req1338backend2 (#1347) se publicó y su T40 en la rama exam/req1338backend2 dio success con rehearse_task omitido (la tarea aún no estaba registrada); al registrar el lote (#1349, corrida 49376779513) el T40 dio REHEARSAL_FAIL:REFERENCE_T7 (native_run._reuse_gate vía exam_rehearsal.reference_gate_failure); el coordinador verificó que el mismo control pasa con un parche trivial sobre la rama del registro: el defecto estaba en la referencia. Así el examinador se enteraba una hora después, el examen se retiraba y se reescribía a ciegas, con riesgo de agotar MAX_REHEARSAL_RETIRES (antes: frontend5 y los contratos de req-1306 y req-1323). Cambio: (1) pilot/orchestrator/exam_reference_gate.py (nuevo) reúne, sin duplicar lógica, la especificación de tarea que la ruta registrará (native_lot_registration.lot_context_registration con persist=False, sin commit, sin EKB y sin memoria del pedido, que nunca alimentan un control, sobre la plantilla templates/<tarea>.task.json que publish_exam ya lee, con sus context_path_patterns, write_path_patterns, el reuse_assessment.json del pedido y el recibo lf_rules generado) y los controles de exam_rehearsal. (2) exam_rehearsal.reference_gate_detail devuelve el código y el motivo público que recibe una propuesta (T7: el reason de reuse-component-guard; T8: <regla>:<código> por violación); reference_gate_failure lo envuelve y el T40 sigue imprimiendo solo el código. (3) publish_exam.py, para todo examen nuevo (nunca con --add-reference): justo después del alcance de la referencia y antes del doctor y de cualquier construcción, corre T7 y T8 sobre la referencia con ese registro simulado en una copia desechable de los archivos versionados del worktree; bloquea con EXAM_REFERENCE_GATE:REFERENCE_T7:<motivo> o EXAM_REFERENCE_GATE:REFERENCE_T8:<regla>:<código>,... (el mismo texto que vería GPT); tras el ensayo, corre el control de derivación del T40 (exam_rehearsal.derivation_failure, con su control de valores del contrato) sobre el paquete de referencia exacto que se va a cifrar: EXAM_REFERENCE_GATE:<código del T40>; si el registro no se puede simular: EXAM_REFERENCE_GATE:SPEC_UNRESOLVED:<código del registro>. Nunca imprime texto del examen, la referencia ni los mutantes. El canario del examinador (exam_canary, que llama a rehearse sin control de referencia) no cambia. (4) T40 (exam_rehearsal.py): la selección incluye además una tarea sin registrar cuyo examen está publicado en HEAD (oráculo y referencia cifrados y exactamente una claude_meta/<tarea>.json que los liga, en el pedido que el plan de cadena asigna), es decir la rama exam/<tarea>; se ensaya igual que el registro: worktree del commit de main del que parte la rama (merge-base con origin/main), registro simulado desde la plantilla escrito y confirmado en ese worktree desechable como lo confirma CP3.4 y la tarea fijada a ese commit con su snapshot como su sellado; luego los mismos pasos (T7/T8, derivación, notas del contrato, Worker original, tiempo) y la nota registration=simulada. Ya no se omite rehearse_task en la rama del examen. Una tarea registrada sigue exactamente el camino anterior (mismas llamadas, sin argumentos nuevos). derivation_failure y contract_notes aceptan el pedido cuando la tarea aún no está registrada. Regla 8, lo que hacía lo anterior y se conserva: publish_exam conserva lint, oráculo y cargador del vendor (antes de tocar la referencia), traza, señal S2, derivación CHG-0916, contrato CHG-0931, alcance, doctor, preflight visible, mutantes, sonda de timeout, presupuesto, cifrado y metadata, en el mismo orden; --add-reference (exámenes ya publicados) no pasa por el control nuevo; el T40 de registros, re-anclajes (CHG-0928) y retiros E2 (CHG-0927) no cambia; los exámenes ya publicados y los pedidos históricos no cambian. El examen actual de req1338backend2 y su retiro no se tocan (los maneja la ruta). Pruebas: pilot/worker_v08/test_chg0961_exam_reference_gate.py (motivos T7/T8 y código del T40, bloqueo de publish_exam con código y motivo, SPEC_UNRESOLVED, derivación del T40 sobre el paquete exacto sin dejar el texto plano, orden alcance → control → doctor y canario sin control, plantilla real de req1338backend2, selección de la rama del examen, examen incompleto, metadata que no liga, tarea sin plan, tarea registrada, retiro E2, camino de rehearse() en la rama del examen y commit del registro simulado); test_s2_exam_convention registra que un examen nuevo pasa por el control y --add-reference no. Ensayo de punta a punta: route-rehearsal, tipo nuevo reference-gate, en un clon desechable y con lotes reales de req-1338: falla T7 con una referencia sintética de req1338backend2 que duplica POST /api/auth/login de AuthController (publish_exam: EXAM_REFERENCE_GATE:REFERENCE_T7:DUPLICA_COMPONENTE_EXISTENTE:endpoint:...; T40: REFERENCE_T7); pasa con la propuesta verificada de req1338contrato1 (a26067f, corrida 49367511158) sobre la base de su registro; el registro simulado coincide con el real (d113604) en contexto (sin EKB), rutas de escritura, recibo lf_rules y comandos; la selección histórica del registro de req1338contrato1 y del retiro E2 de req1226frontend5 no cambia, y las ramas de examen de req1338contrato1 y req1338backend2 ahora se seleccionan. La referencia real de req1338contrato1 no se lee ni se descifra: solo se cita su resultado en el T40 de su registro (49358455488: REHEARSAL_PASS). Ningún examen, referencia ni holdout real. Fuera de alcance: la parte de las máquinas (PostgreSQL 17, Java, Chromium y entorno único), fichas, auto_integrate, protecciones, secretos y Supabase.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_reference_gate.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_s2_exam_convention.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/reference_gate.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg0961_exam_reference_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0961.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/PENDING"
+  }
+}

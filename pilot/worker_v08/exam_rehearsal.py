@@ -76,25 +76,77 @@ def changed_tasks(data: Path, base_ref: str) -> list[str]:
         if m:
             tasks.add(m.group(1) or m.group(2))
     # only tasks that still exist as exam-backed registrations at HEAD, and
-    # never the task whose exam an E2 retire PR deletes (CHG-0927)
+    # never the task whose exam an E2 retire PR deletes (CHG-0927); CHG-0961:
+    # also a task whose exam is published at HEAD and is not registered yet
+    # (the exam branch), rehearsed with the registration of its template.
     return sorted(t for t in tasks
-                  if (storage_path("registrations_root", root=data) / (t + ".json")).is_file()
-                  and not exam_withdrawn(data, base_ref, t))
+                  if ((storage_path("registrations_root", root=data) / (t + ".json")).is_file()
+                      and not exam_withdrawn(data, base_ref, t))
+                  or pending_exam(data, t) is not None)
+
+
+SHA64 = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def pending_exam(data: Path, task: str) -> dict | None:
+    """CHG-0961: the exam of a task that is not registered yet, as an exam
+    branch publishes it: its oracle and reference ciphertexts and exactly one
+    public metadata claude_meta/<task>.json (holdout_ref, holdout_sha256), in
+    the request the chain plan binds the task to. None otherwise (a registered
+    task, a deleted or incomplete exam): never a reason to read the exam."""
+    from pilot.orchestrator.request_lifecycle import request_for_task
+    try:
+        if not TASK.fullmatch(task):
+            return None
+        if storage_path("registrations_root", task + ".json", root=data).exists():
+            return None
+        holdouts = data / "pilot/holdouts"
+        for name in (f"{task}.oracle.json.age", f"{task}.reference.json.age"):
+            if holdouts.is_symlink() or (holdouts / name).is_symlink() or not (holdouts / name).is_file():
+                return None
+        metas = sorted(storage_path("requests_root", root=data).glob(f"*/claude_meta/{task}.json"))
+        if len(metas) != 1 or metas[0].is_symlink():
+            return None
+        meta = json.loads(metas[0].read_text("utf-8"))
+        request = metas[0].parent.parent.name
+        ref, sha = meta.get("holdout_ref"), meta.get("holdout_sha256")
+        if (ref != f"pilot/holdouts/{task}.oracle.json.age" or not isinstance(sha, str)
+                or not SHA64.fullmatch(sha)
+                or request_for_task(task, root=data, registered=False) != request):
+            return None
+        project = meta.get("project_ref") if isinstance(meta.get("project_ref"), str) else "lf_java"
+        return {"request": request, "holdout_ref": ref, "holdout_sha256": sha, "project_ref": project}
+    except Exception:
+        return None
+
+
+def reference_gate_detail(control: Path, source: Path, raw_task: dict, task: str,
+                          patch: str) -> tuple[str, str] | None:
+    """None if the reference passes T7/T8 (or they do not apply), else
+    (REFERENCE_T7 | REFERENCE_T8, public motive). Same trusted gate code as
+    the Worker run. The motive is exactly what a proposal's feedback gets
+    (CHG-0961): T7 the reuse-component-guard reason, T8 "<rule_id>:<code>"
+    per violation. The T40 prints only the code (reference_gate_failure);
+    publish_exam shows the motive to the examiner."""
+    from native_run import _reuse_gate, _rule_gate, _rule_receipts
+    applies, failure = _reuse_gate(source, raw_task, patch)
+    if applies and failure is not None:
+        return "REFERENCE_T7", failure
+    if _rule_receipts(raw_task, task):
+        gate, _ = _rule_gate(source, control, raw_task, task, patch)
+        if gate.get("status") != "PASS":
+            motive = ",".join(f"{v.get('rule_id')}:{v.get('code')}"
+                              for v in gate.get("violations") or [] if isinstance(v, dict))
+            return "REFERENCE_T8", motive or "LF_RULE_GATE_FAILED"
+    return None
 
 
 def reference_gate_failure(control: Path, source: Path, raw_task: dict, task: str,
                            patch: str) -> str | None:
     """None if the reference passes T7/T8 (or they do not apply), else
-    REFERENCE_T7 or REFERENCE_T8. Same trusted gate code as the Worker run."""
-    from native_run import _reuse_gate, _rule_gate, _rule_receipts
-    applies, failure = _reuse_gate(source, raw_task, patch)
-    if applies and failure is not None:
-        return "REFERENCE_T7"
-    if _rule_receipts(raw_task, task):
-        gate, _ = _rule_gate(source, control, raw_task, task, patch)
-        if gate.get("status") != "PASS":
-            return "REFERENCE_T8"
-    return None
+    REFERENCE_T7 or REFERENCE_T8 (the fixed code only: T40 output is public)."""
+    found = reference_gate_detail(control, source, raw_task, task, patch)
+    return None if found is None else found[0]
 
 
 # CHG-0916: a legacy exam (no per-case derivation) stays valid; it is only noted.
@@ -102,7 +154,8 @@ LEGACY_NOTE = " derivation=LEGADO_SIN_DERIVACION"
 
 
 def derivation_failure(control: Path, data: Path, task: str, private: Path, holdout_sha: str,
-                       raw_task: dict, source: Path, patch: str) -> tuple[str | None, bool]:
+                       raw_task: dict, source: Path, patch: str, *,
+                       request: str | None = None) -> tuple[str | None, bool]:
     """CHG-0916 (part B): the per-case derivation of a V3 reference, checked
     again here, independently of publish_exam, with main's code against the
     request's ficha and gaps in the data tree. Returns (failure, legacy):
@@ -113,7 +166,11 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
     CHG-0929: raw_task is the task_spec as rehearse() gets it from
     load_registration (native_tasks/<task>.json -> its task_spec). A whole
     template or registration ({"task_spec": {...}, ...}) is still accepted;
-    a task_spec never carries a "task_spec" key of its own."""
+    a task_spec never carries a "task_spec" key of its own.
+
+    CHG-0961: ``request`` is given when the task is not registered yet (the
+    exam branch's T40 and publish_exam, which resolve it from the chain plan);
+    otherwise it is resolved from the registration, as before."""
     from native_exam_control import load_reference_derivation, changed_paths
     import exam_derivation as ed
     from pilot.orchestrator.request_lifecycle import request_for_task
@@ -121,7 +178,8 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
     if loaded is None:
         return None, True
     try:
-        request = request_for_task(task, root=data)
+        if request is None:
+            request = request_for_task(task, root=data)
         nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
         task_spec = nested if isinstance(nested, dict) else raw_task
         lot = ed.lot_for_task(data, request, task_spec)
@@ -173,7 +231,7 @@ API_OUTCOMES = ("SIN_SIMULACION", "NO_EXTRAIBLE", "CONFORME", "EXAM_CONTRACT_UNR
 
 
 def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_task: dict,
-                   source: Path) -> str:
+                   source: Path, *, request: str | None = None) -> str:
     """CHG-0931, first step (notes only, never a failure): the exam-vs-contract
     control on a V3 reference, independently of publish_exam, with main's
     code on the decrypted oracle and the lot's contract in the base.
@@ -193,7 +251,8 @@ def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_t
         loaded = load_reference_derivation(private, task, holdout_sha)
         if loaded is None:
             return ""
-        request = request_for_task(task, root=data)
+        if request is None:   # CHG-0961: given for a task not registered yet
+            request = request_for_task(task, root=data)
         nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
         lot = ed.lot_for_task(data, request, nested if isinstance(nested, dict) else raw_task)
     except Exception:
@@ -216,6 +275,43 @@ def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_t
 
 
 REANCHOR_NOTE = " reanchor=simulado"
+# CHG-0961: rehearsed with the registration its template will produce.
+TEMPLATE_NOTE = " registration=simulada"
+
+
+def exam_branch_task(control: Path, data: Path, pending: dict, task: str, source: Path) -> dict:
+    """CHG-0961: the task_spec of an exam branch whose task is not registered
+    yet. ``source`` is a disposable worktree of the main commit the branch
+    starts from (merge-base with origin/main). The route's own registration
+    of the lot template (exam_reference_gate.simulated_registration, the code
+    publish_exam runs before publishing) is written there and committed, as
+    CP3.4 commits it, and the task is pinned to that commit, as its seal
+    does. Raises GateSpecUnresolved with the registration's code."""
+    from pilot.orchestrator import exam_reference_gate as gate
+    from programming_agent_runner.hashutil import source_snapshot_sha256
+    base = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+    spec, artifacts = gate.simulated_registration(control, data, pending["request"], task, source,
+                                                  base, project=pending["project_ref"])
+    gate.write_artifacts(source, artifacts)
+    git = ["git", "-C", str(source), "-c", "user.name=lf-exam-rehearsal",
+           "-c", "user.email=lf-exam-rehearsal@invalid.local"]
+    subprocess.run(git + ["add", "--", *sorted(artifacts)], check=True, capture_output=True)
+    subprocess.run(git + ["commit", "-q", "--no-verify", "--no-gpg-sign", "-m",
+                          f"T40 simulated registration {task}"], check=True, capture_output=True)
+    head = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+    return dict(spec, base_head_sha=head, source_snapshot_sha256=source_snapshot_sha256(source))
+
+
+def exam_branch_base(data: Path) -> str:
+    """CHG-0961: the main commit an exam branch starts from."""
+    for main in ("refs/remotes/origin/main", "refs/heads/main"):
+        done = subprocess.run(["git", "-C", str(data), "merge-base", "HEAD", main],
+                              capture_output=True, text=True)
+        if done.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", done.stdout.strip()):
+            return done.stdout.strip()
+    raise ValueError("REHEARSAL_EXAM_BRANCH_BASE_UNRESOLVED")
 
 
 def replacement_registration(control: Path, data: Path, task: str) -> bytes | None:
@@ -235,22 +331,35 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     from programming_agent_runner.worker_spec import parse_worker_task
     from programming_agent_runner.worker_oracle import load_hidden_oracle
 
-    raw_task, holdout_sha = load_registration(data, task)
-    reg = json.loads((storage_path("registrations_root", root=data) / (task + ".json")).read_text("utf-8"))
-    # CHG-0928: the PR that publishes the new exam of a registered lot is
-    # rehearsed with the registration its re-anchor draft will write, only
-    # when trusted main (control, never this PR's tree) authorizes replacing
-    # the exam the registration binds. Otherwise the registration is used as
-    # it is, and any other hash difference fails as NATIVE_HOLDOUT_SHA_DRIFT.
-    simulated = replacement_registration(control, data, task)
-    if simulated is not None:
-        reg = json.loads(simulated)
-        holdout_sha = reg["holdout_sha256"]
-        if reg.get("task_spec") != raw_task:
-            return "REHEARSAL_FAIL:EXAM_REPLACEMENT_UNVERIFIED"
-    if "holdout_ref" not in reg:
-        return "REHEARSAL_SKIPPED_LEGACY"
-    spec = replace(parse_worker_task(raw_task), max_attempts=1)
+    # CHG-0961: an exam branch publishes the exam of a task that is not
+    # registered yet. It is rehearsed like the registration PR will be, with
+    # the registration its template produces (exam_branch_task), instead of
+    # being skipped. A registered task follows the path it always had.
+    pending = None
+    simulated = None
+    if not storage_path("registrations_root", task + ".json", root=data).is_file():
+        pending = pending_exam(data, task)
+        if pending is None:
+            return "REHEARSAL_FAIL:EXAM_TASK_NOT_REGISTERED_OR_PUBLISHED"
+        raw_task, spec, holdout_sha = None, None, pending["holdout_sha256"]
+        reg = {"holdout_ref": pending["holdout_ref"]}
+    else:
+        raw_task, holdout_sha = load_registration(data, task)
+        reg = json.loads((storage_path("registrations_root", root=data) / (task + ".json")).read_text("utf-8"))
+        # CHG-0928: the PR that publishes the new exam of a registered lot is
+        # rehearsed with the registration its re-anchor draft will write, only
+        # when trusted main (control, never this PR's tree) authorizes replacing
+        # the exam the registration binds. Otherwise the registration is used as
+        # it is, and any other hash difference fails as NATIVE_HOLDOUT_SHA_DRIFT.
+        simulated = replacement_registration(control, data, task)
+        if simulated is not None:
+            reg = json.loads(simulated)
+            holdout_sha = reg["holdout_sha256"]
+            if reg.get("task_spec") != raw_task:
+                return "REHEARSAL_FAIL:EXAM_REPLACEMENT_UNVERIFIED"
+        if "holdout_ref" not in reg:
+            return "REHEARSAL_SKIPPED_LEGACY"
+        spec = replace(parse_worker_task(raw_task), max_attempts=1)
     private.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         decrypt_private(data, task, reg["holdout_ref"], holdout_sha, key, private, age_bin)
@@ -263,9 +372,19 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     except (ValueError, UnicodeError) as exc:
         return "REHEARSAL_FAIL:" + str(exc).split(":", 1)[0]
     source = private / "source"
-    subprocess.run(["git", "-C", str(data), "worktree", "add", "-q", "--detach",
-                    str(source), spec.base_head_sha], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(data), "worktree", "add", "-q", "--detach", str(source),
+                    exam_branch_base(data) if pending is not None else spec.base_head_sha],
+                   check=True, capture_output=True)
+    # A registered task calls the checks exactly as before (no new argument).
+    request = {"request": pending["request"]} if pending is not None else {}
     try:
+        if pending is not None:
+            from pilot.orchestrator.exam_reference_gate import GateSpecUnresolved, PREFIX, SPEC_UNRESOLVED
+            try:
+                raw_task = exam_branch_task(control, data, pending, task, source)
+            except GateSpecUnresolved as exc:
+                return f"REHEARSAL_FAIL:{PREFIX}:{SPEC_UNRESOLVED}:{exc}"
+            spec = replace(parse_worker_task(raw_task), max_attempts=1)
         # S1 (CHG-0705): the reference must also pass the deterministic
         # pre-acceptance gates (T7 reuse, T8 LF rules) a proposal faces. Only
         # the fixed code is reported, never the component, rule or path.
@@ -273,10 +392,12 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         if gate_failure is not None:
             return "REHEARSAL_FAIL:" + gate_failure
         underivable, legacy = derivation_failure(control, data, task, private, holdout_sha,
-                                                 raw_task, source, patch)
+                                                 raw_task, source, patch, **request)
         if underivable is not None:
             return "REHEARSAL_FAIL:" + underivable
-        notes = "" if legacy else contract_notes(data, task, private, holdout_sha, raw_task, source)
+        notes = "" if legacy else contract_notes(data, task, private, holdout_sha, raw_task, source,
+                                                 **request)
+        notes = (TEMPLATE_NOTE if pending is not None else "") + notes
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
         convention_v2 = load_reference_signal(private, task, holdout_sha) is not None
         started = time.monotonic()

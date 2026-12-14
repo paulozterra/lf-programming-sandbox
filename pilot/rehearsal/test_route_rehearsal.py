@@ -721,6 +721,32 @@ def test_exam_contract_runs_both_sides_in_the_side_jobs_without_secrets(monkeypa
     assert diff["changed"] == ["publish", "publish_api_conforming"]
 
 
+def test_reference_gate_runs_both_sides_in_the_side_jobs_without_secrets(monkeypatch, tmp_path):
+    """CHG-0961: the side's code decides; the tool runs isolated, no token."""
+    assert "reference-gate" in rr.KINDS
+    assert "reference-gate" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+    assert rr.runs_side({"kind": "reference-gate"}, "base") and rr.runs_side({"kind": "reference-gate"}, "ref")
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_REFERENCE_GATE_DONE",
+                                             "facts": {"status": "REHEARSAL_REFERENCE_GATE_DONE",
+                                                       "pass_publish": "PASS"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.reference_gate_side(tmp_path, tmp_path)
+    assert value["facts"]["pass_publish"] == "PASS"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("reference_gate.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.REFERENCE_GATE_TIMEOUT
+    diff = rr.diff_sides("reference-gate", {"facts": {"publish_gate": "ABSENT"}},
+                         {"facts": {"publish_gate": "PRESENT"}})
+    assert diff["changed"] == ["publish_gate"]
+
+
 def test_t7_remark_validates_like_t7_dry_and_diffs_the_same(repo):
     # CHG-0922: t7-remark is t7-dry after the side's own registry re-mark.
     for raw, code in (({"kind": "t7-remark"}, "REHEARSAL_REQUEST_MISSING"),

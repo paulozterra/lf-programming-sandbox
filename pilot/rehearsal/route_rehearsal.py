@@ -41,7 +41,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
-         "ficha-decision", "technical-profile", "ficha-deferred")
+         "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -99,6 +99,11 @@ DERIVATION_TIMEOUT = 10 * 60
 # exam-contract (CHG-0931): synthetic exams against a real sandbox contract
 # through publish_exam's and T40's exam-vs-contract control (read-only).
 CONTRACT_TIMEOUT = 10 * 60
+# reference-gate (CHG-0961): publish_exam's reference gates (T7/T8 with the
+# registration the route will write) and the T40's, on req-1338's real lots
+# with a synthetic failing reference and a verified public proposal, plus the
+# T40 selection on historical ranges, in a disposable clone, offline.
+REFERENCE_GATE_TIMEOUT = 15 * 60
 # std-baseline (CHG-0936): the C9 baseline step on a given commit (the
 # "request" field: a commit of this repository) with the side's standards
 # tools; its pinned JSX parser is installed by the side job (jsx output).
@@ -632,6 +637,18 @@ def contract_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def reference_gate_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0961: the side's reference gates before publishing and its T40 selection."""
+    report = out_dir / "reference_gate.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("reference_gate.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=REFERENCE_GATE_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_REFERENCE_GATE_NO_REPORT",
+        "facts": {"status": "REHEARSAL_REFERENCE_GATE_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def std_baseline_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0936: baseline-check on the case's target commit with the side's
     standards tools (and its pinned JSX parser, when it has one)."""
@@ -869,6 +886,8 @@ def cmd_side(args) -> int:
         value = technical_profile_side(tree, out.parent)
     elif kind == "ficha-deferred":
         value = ficha_deferred_side(tree, out.parent)
+    elif kind == "reference-gate":
+        value = reference_gate_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -942,7 +961,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
-                "technical-profile", "ficha-deferred"):
+                "technical-profile", "ficha-deferred", "reference-gate"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

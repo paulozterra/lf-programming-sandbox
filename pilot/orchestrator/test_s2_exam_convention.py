@@ -226,6 +226,19 @@ def _stub_pipeline(tmp_path, monkeypatch, written):
         "results": {"reference": ("PASS", "COMMAND_SUCCEEDED", 0), "m": ("FAIL", "EXIT_NONZERO", 65)},
         "reference_seconds": 60.0})
     monkeypatch.setattr(pe, "reference_patch", lambda *a: "--- a/x\n+++ b/x\n")
+    # CHG-0961: the reference gates have their own tests
+    # (test_chg0961_exam_reference_gate); here they pass and are recorded.
+    import contextlib
+
+    @contextlib.contextmanager
+    def gate_source(root, a):
+        written.setdefault("_gates", []).append("source")
+        yield {}, tmp_path, tmp_path
+    monkeypatch.setattr(pe, "gate_source", gate_source)
+    monkeypatch.setattr(pe, "check_reference_gates",
+                        lambda *a: written.setdefault("_gates", []).append("T7/T8"))
+    monkeypatch.setattr(pe, "check_reference_package",
+                        lambda *a: written.setdefault("_gates", []).append("derivation"))
     (tmp_path / "pilot/holdouts").mkdir(parents=True)
 
     def encrypt(raw, recipient, identity, out):
@@ -250,6 +263,8 @@ def test_main_publishes_v2_reference_and_public_convention_marker(tmp_path, monk
     assert set(meta) == {"holdout_ref", "holdout_sha256", "project_ref", "written_by",
                          "derived_from", "exam_convention"}   # never the signal map
     assert "EXAM_READY_TO_PUBLISH" in capsys.readouterr().out
+    # CHG-0961: a new exam passes the reference gates, then the T40 derivation.
+    assert written["_gates"] == ["source", "T7/T8", "derivation"]
 
 
 def test_main_budget_overrun_blocks_before_encrypting(tmp_path, monkeypatch, capsys):
@@ -258,7 +273,8 @@ def test_main_budget_overrun_blocks_before_encrypting(tmp_path, monkeypatch, cap
     monkeypatch.setattr(pe, "visible_preflight", lambda *a: 1000.0)
     monkeypatch.setattr(sys, "argv", _main_args(tmp_path))
     assert pe.main() == 1
-    assert "EXAM_TIME_BUDGET_EXCEEDED" in capsys.readouterr().out and written == {}
+    assert "EXAM_TIME_BUDGET_EXCEEDED" in capsys.readouterr().out
+    assert written == {"_gates": ["source", "T7/T8"]}   # nothing encrypted
 
 
 def test_v1_convention_only_adds_a_reference_to_a_legacy_exam(tmp_path, monkeypatch, capsys):
@@ -281,6 +297,7 @@ def test_v1_convention_only_adds_a_reference_to_a_legacy_exam(tmp_path, monkeypa
     reference = json.loads(written[f"{TASK}.reference.json.age"])
     assert reference["schema_version"] == "LF_EXAM_REFERENCE_V1" and "signal" not in reference
     assert (tmp_path / "pilot/holdouts" / f"{TASK}.oracle.json.age").read_bytes() == b"old cipher"
+    assert "_gates" not in written   # CHG-0961: an exam already published keeps its controls
 
 
 # --- T40 rehearsal: reference PASS on the original Worker within 35 min -------------
