@@ -43,7 +43,17 @@ from types import SimpleNamespace
 
 REQUEST = "req-1338"
 FAIL_TASK = "req1338backend2"
-FAIL_FILE = "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java"
+FAIL_TEMPLATE = f"pilot/runs/{REQUEST}/templates/{FAIL_TASK}.task.json"
+
+
+def fail_file(repo: Path) -> str:
+    """The controller the task writes, from its own template (no path literal)."""
+    spec = json.loads((repo / FAIL_TEMPLATE).read_text("utf-8"))
+    spec = spec.get("task_spec", spec)
+    return next(p for p in spec["write_path_patterns"]
+                if p.endswith("Controller.java") and "*" not in p)
+
+
 # Synthetic: a controller that maps an endpoint the sandbox already serves.
 FAIL_REFERENCE = """package lf.sandbox.time.sbxsalylogin;
 
@@ -164,8 +174,9 @@ def run(tree: Path) -> dict:
         if side["gate"]:
             git(repo, "checkout", "-q", "--detach", main)
             reference = work / "ref-fail"
-            (reference / FAIL_FILE).parent.mkdir(parents=True)
-            (reference / FAIL_FILE).write_text(FAIL_REFERENCE, "utf-8")
+            target = reference / fail_file(repo)
+            target.parent.mkdir(parents=True)
+            target.write_text(FAIL_REFERENCE, "utf-8")
             facts["fail_t7_publish"], facts["fail_t7_t40"] = publish_gate(side, repo, FAIL_TASK, reference)
             git(repo, "checkout", "-q", "--detach", PASS_BASE)
             reference = work / "ref-pass"
