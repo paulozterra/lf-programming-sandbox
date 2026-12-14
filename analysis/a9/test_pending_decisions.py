@@ -13,11 +13,14 @@ from pathlib import Path
 import pytest
 
 from analysis.a9 import pending_decisions as pd
+from analysis.host import req1323_ficha
 from analysis.host.fixture_readback_host import FixtureHost
 from analysis.host.run_a1_a9_fixture import run_f4
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "analysis/fixtures"
+# The ficha req-1323 pinned (rule 8, CHG-0956): the live sbx_saly_login is v6.
+SALY = req1323_ficha.fixtures() / "sbx_saly_login"
 LOCKOUT = "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts"
 
 
@@ -47,7 +50,7 @@ def test_markers_are_whole_values_never_prose():
 
 
 def test_saly_login_pending_values_are_decisions():
-    pinned = FixtureHost(FIXTURES / "sbx_saly_login").read_all("modifica SBX-SALY-LOGIN")
+    pinned = FixtureHost(SALY).read_all("modifica SBX-SALY-LOGIN")
     applicable = [r["code"] for r in pinned["effective_rules.json"]["rules"]]
     rows = pd.detect(pinned, applicable, "SBX-SALY-LOGIN")
     codes = [r["code"] for r in rows]
@@ -93,6 +96,7 @@ def test_null_counts_only_in_mandatory_keys():
 
 
 def test_gate_stops_saly_login_with_requires_decision(tmp_path):
+    req1323_ficha.pin_into(tmp_path)
     _request(tmp_path, "modifica SBX-SALY-LOGIN")
     package = _package(tmp_path, "modifica SBX-SALY-LOGIN", decision_gate=True)
     codes = [d["code"] for d in package["decisions_pending"]]
@@ -134,6 +138,7 @@ def test_gate_does_not_change_fichas_without_pending_values(tmp_path, text):
 def test_without_gate_the_package_is_unchanged(tmp_path):
     """Historical receipts (T7 passes the gate only to new requests) keep the
     analysis they had: without the gate the pending values do not change it."""
+    req1323_ficha.pin_into(tmp_path)
     _request(tmp_path, "modifica SBX-SALY-LOGIN")
     package = _package(tmp_path, "modifica SBX-SALY-LOGIN")
     assert package["package_readiness_candidate"] == "READY_CANDIDATE"

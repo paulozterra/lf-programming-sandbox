@@ -2,5 +2,29 @@
   "imitates": "public.fn_lf_decision_context_asof_resolve_v1",
   "schema_version": "LF_DECISION_CONTEXT_ASOF_RESOLUTION_V1",
   "state": "UNKNOWN",
-  "subject_ref": "SBX-SALY-LOGIN"
+  "subject_ref": "SBX-SALY-LOGIN",
+  "deferred": [
+    {
+      "code": "DIFERIDO:SBX-SALY-LOGIN:MFA",
+      "topic": "Segundo factor (MFA) antes de la sesión",
+      "defined_by": "ANALISIS",
+      "owner_decision_date": "2026-12-14",
+      "reason": "Análisis define después la pantalla, el mensaje y la verificación del segundo factor; este pedido construye el login sin segundo factor.",
+      "leaves_out": {
+        "rules": [
+          "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION"
+        ],
+        "states": [
+          "SBX-SALY-LOGIN-ST-MFA-REQUIRED"
+        ],
+        "responses": [
+          {
+            "operation": "POST /api/saly/auth/login",
+            "http_status": 200,
+            "outcome": "MFA_REQUIRED"
+          }
+        ]
+      }
+    }
+  ]
 }
