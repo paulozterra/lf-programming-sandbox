@@ -469,4 +469,5 @@
 | CHG-0946 | ADDITIVE | Ficha lista: peticiones de servicios sin ambigüedad (aviso) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1321 |
 | CHG-0948 | EDITORIAL | CP3.6: encadenamiento gobernado req-1323 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1328 |
 | CHG-0949 | ADDITIVE | El análisis detiene con REQUIRES_DECISION una ficha con valores pendientes (pedidos nuevos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1329 |
+| CHG-0950 | ADDITIVE | Ficha lista: lista de chequeo con severidad; lo que BLOQUEA detiene el análisis (pedidos nuevos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1330 |
 | CHG-0953 | EDITORIAL | Ensayo de ruta: el main que ve la T7 de un caso del self-test se puede fijar (t7-remark-login, hermético) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1333 |

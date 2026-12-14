@@ -65,6 +65,8 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     # the analysis (REQUIRES_DECISION). A request with a stored analysis is a
     # historical receipt and is replayed byte for byte (rule 8).
     decision_gate = not (folder / "analysis.json").exists()
+    if decision_gate:
+        _DECISION_GATED.add(slug)
     try:
         # Only passed when there is an open DEFECT; A9 is identical without it.
         areas = finding_areas(collected)
@@ -199,12 +201,19 @@ def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: d
 
 
 DECISION_BLOCKED = "ANALISIS_REQUIERE_DECISION"
+# Requests this T7 process analysed with the decision gate (new requests).
+# Kept out of the A9 package on purpose: for a ficha without decisions the
+# package stays byte for byte what the gate-less replays (PG-06
+# reproduce_sources, the auto-integration content check) regenerate.
+_DECISION_GATED: set[str] = set()
+# Point 2 (pending values) and point 3 (checklist BLOQUEA gaps).
+FICHA_DECISION_CLASSES = ("FICHA_PENDING_VALUE", "FICHA_CHECKLIST_BLOQUEA")
 
 
 def ficha_decisions(package: dict) -> list[dict]:
     """The pending ficha decisions of an A9 package (owner decision 13/12/2026)."""
     return [d for d in package.get("decisions_pending") or []
-            if isinstance(d, dict) and d.get("classification") == "FICHA_PENDING_VALUE"]
+            if isinstance(d, dict) and d.get("classification") in FICHA_DECISION_CLASSES]
 
 
 def _decision_stop(folder: Path, slug: str, package: dict) -> None:
@@ -246,16 +255,28 @@ def _ficha_readiness(folder: Path, slug: str, package: dict, base_sha: str) -> N
     report = {"request": slug, "base_sha": base_sha}
     try:
         from analysis.host import ficha_readiness
-        doc = ficha_readiness.document(slug, package)
+        # The committed list stays the CHG-0915 projection (the one the
+        # auto-integration content check recomputes). Point 3: a request
+        # analysed with the decision gate (new request) gets the checklist
+        # severity in the notice report and the T7 lines; an admitted request
+        # never has BLOQUEA gaps (they stop it in the analysis).
+        stored = ficha_readiness.document(slug, package)
+        doc = (ficha_readiness.document(slug, package, with_checklist=True)
+               if slug in _DECISION_GATED else stored)
         target = folder / "ficha_gaps.json"
         if target.is_symlink():
             raise ValueError("FICHA_GAPS_SYMLINK")
-        content = ficha_readiness.serialize(doc)
+        content = ficha_readiness.serialize(stored)
         if not target.exists() or target.read_bytes() != content:
             target.write_bytes(content)
         report.update(status="OK", screen=doc["screen"], mode=doc["mode"],
                       gaps=[g["code"] for g in doc["gaps"]])
-        lines = ["T7_FICHA:" + g["code"] for g in doc["gaps"]]
+        if "blocking" in doc:
+            report["blocking"] = list(doc["blocking"])
+            report["severity"] = {g["code"]: g["severity"] for g in doc["gaps"]}
+            report["checklist_sha256"] = doc["checklist_sha256"]
+        lines = ["T7_FICHA:" + g["code"] + (":" + g["severity"] if "severity" in g else "")
+                 for g in doc["gaps"]]
     except Exception as exc:  # warning mode: the admission goes on, never silently
         report.update(status=FICHA_UNAVAILABLE, reason=type(exc).__name__)
         lines = ["T7_FICHA:" + FICHA_UNAVAILABLE + ":" + type(exc).__name__]
