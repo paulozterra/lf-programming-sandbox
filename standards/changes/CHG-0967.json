@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0967",
+  "title": "La ficha y el perfil técnico se comprueban contra lo que los lotes pueden escribir: una obligación que exige un archivo fuera del alcance de escritura de todos los lotes del plan detiene el análisis de un pedido nuevo (BLOQUEA, paquete PG-10); nombres de clave reservados con aviso",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (14/12/2026 17:05): arreglar la ruta de raíz; encargo prompt-constructor-verificador-unico-20261214.md, punto 5"
+  },
+  "reason": "Decisión del owner (14/12/2026 17:05), punto 5 del encargo prompt-constructor-verificador-unico-20261214.md. Hecho: el perfil técnico v1 (P2.1) pedía `application.properties`, un archivo fuera del alcance de escritura del lote del backend de req-1338 (sus write_paths son solo el controlador y el servicio; apps/time-service/src/main/resources/** está protegido), y la regla SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES de la ficha lo repite; el análisis no lo detectaba y el lote perdía intentos. Cambio: nuevo pilot/orchestrator/write_scope.py con su vocabulario write_scope_v1.json (qué archivos puede exigir el perfil o la ficha, su ruta en el sandbox y las áreas de lote que podrían escribirlo; una prueba exige que todo archivo que nombre el perfil entre comillas invertidas esté en él). En la T7, solo para un pedido nuevo (decision gate) y justo después de calcular los lotes (antes del contrato visible, las plantillas, el examen o cualquier intento): una obligación del perfil (un archivo citado en el texto de un punto; P2.1 solo cuando el análisis tiene parámetros de política aprobados) o de la ficha (un archivo citado en la configuración de una regla aplicable) que aplica a un área con lote en el plan y que ningún lote puede escribir (el comparador de rutas del Worker, solo importado) es una decisión BLOQUEA OBLIGACION_FUERA_DE_ALCANCE: mismo freno y paquete PG-10 que CHG-0949 a CHG-0951, se borran los archivos que escribió esta corrida (análisis, recibo, plan) y el pedido queda sin admitir. decision_packet: riesgo, condición de reanudación y un resume_pin de la ficha, el perfil y el vocabulario; R1 (t7_pending_reconcile.decision_resume) espera mientras no cambie ninguno y reanuda cuando cambia uno. Nombres reservados: el vocabulario lista las claves que leen los controles de la ficha (operations y protected_operations como lista de 'MÉTODO /ruta', requires_session booleano, seed como filas junto a columns, consumers lista no vacía); una ficha que las use con otra forma recibe un aviso T7_RESERVED_KEY en el registro y el resumen del paso (no bloquea). Regla 8: los pedidos ya admitidos (con analysis.json) y sus planes guardados no se comprueban ni cambian; los paquetes de ficha anteriores conservan su reanudación. vendor/ no se toca. Pruebas: pilot/orchestrator/test_chg0967_write_scope.py (19), en la lista T16 del CI; test_route_rehearsal suma dos. Ensayo con casos reales: route-rehearsal, tipo nuevo write-scope (pilot/rehearsal/write_scope_rehearsal.py, selector desechable, sin red): el texto de req-1338 como pedido nuevo se planifica en main con la contradicción y con este cambio se detiene con las dos decisiones (PERFIL-P2.1 y la regla de parámetros), sin admitir ni plantillas; R1 espera y reanuda al cambiar el perfil; req-1201 no se frena; la clave operations mal usada (solo en el clon) da el aviso; req-1338 por la T7 de hoy no cambia. Consecuencia esperada: hasta que el perfil v1.1 (punto 6) y la ficha de Saly dejen de exigir application.properties, un pedido nuevo con lote de backend y parámetros se detiene en el análisis con su paquete. Fuera de alcance: punto 6. PR apilado sobre #1357 (CHG-0966).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/decision_packet.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/orchestrator/test_chg0967_write_scope.py",
+      "pilot/orchestrator/write_scope.py",
+      "pilot/orchestrator/write_scope_v1.json",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/fixtures/write_scope/cases.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/rehearsal/write_scope_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0967.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/PENDING"
+  }
+}

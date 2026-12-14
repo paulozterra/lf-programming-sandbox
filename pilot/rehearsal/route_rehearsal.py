@@ -42,7 +42,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
-         "native-precheck", "retire-trigger", "blocked-lot")
+         "native-precheck", "retire-trigger", "blocked-lot", "write-scope")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -60,7 +60,7 @@ WORKER_PYTHON = "/tmp/lf-worker-control/bin/python"
 LF_PYTHON = "/usr/local/bin/lf-python"
 CANARY_TIMEOUT = 16 * 60
 API_KINDS = ("registry-diff", "sweep-dry")
-SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark", "ficha-deferred")
+SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark", "ficha-deferred", "write-scope")
 # CHG-0922: t7-dry after re-marking the side's registry with its own code.
 T7_KINDS = ("t7-dry", "t7-remark")
 # CHG-0953: T7 reads refs/remotes/origin/main live (A4's dependency
@@ -120,6 +120,11 @@ RETIRE_TRIGGER_TIMEOUT = 10 * 60
 # the real lots of BLOCKED requests (req-1323, req-1306) and an open one
 # (req-1338), with the job's read-only token; notice and dispatch recorded.
 BLOCKED_LOT_TIMEOUT = 10 * 60
+# write-scope (CHG-0967): the side's T7 on real requests (req-1338's text as a
+# new request, req-1201's, a reserved key misused in the clone only), the
+# PG-10 packet and R1's resume probe. Lot planning needs the disposable
+# selector (SELECTOR_KINDS).
+WRITE_SCOPE_TIMEOUT = 20 * 60
 # std-baseline (CHG-0936): the C9 baseline step on a given commit (the
 # "request" field: a commit of this repository) with the side's standards
 # tools; its pinned JSX parser is installed by the side job (jsx output).
@@ -711,6 +716,19 @@ def blocked_lot_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
     return value
 
 
+def write_scope_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0967: the ficha and the profile against what the lots may write;
+    reserved key names (the side's T7, offline, in a disposable clone)."""
+    report = out_dir / "write_scope.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("write_scope_rehearsal.py")),
+                   str(tree), str(report)], tree, clean_env(), timeout=WRITE_SCOPE_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_WRITE_SCOPE_NO_REPORT",
+        "facts": {"status": "REHEARSAL_WRITE_SCOPE_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def std_baseline_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0936: baseline-check on the case's target commit with the side's
     standards tools (and its pinned JSX parser, when it has one)."""
@@ -956,6 +974,8 @@ def cmd_side(args) -> int:
         value = retire_trigger_side(tree, out.parent, read_token)
     elif kind == "blocked-lot":
         value = blocked_lot_side(tree, out.parent, read_token)
+    elif kind == "write-scope":
+        value = write_scope_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -1030,7 +1050,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
-                "retire-trigger", "blocked-lot"):
+                "retire-trigger", "blocked-lot", "write-scope"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

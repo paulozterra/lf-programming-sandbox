@@ -1238,3 +1238,38 @@ def test_blocked_lot_rehearsal_never_sends_a_dispatch(tmp_path):
     runner = source.split("    def run(*args):", 1)[1].split("\n    def api", 1)[0]
     assert 'dispatched.append(' in runner and 'raise RuntimeError("REHEARSAL_UNEXPECTED_COMMAND")' in runner
     assert "subprocess" not in runner and "gh" not in runner.replace('"gh", "workflow", "run"', "")
+
+
+def test_write_scope_runs_on_the_sides_with_the_selector(monkeypatch, tmp_path):
+    """CHG-0967: the side's T7 plans lots (disposable selector), offline."""
+    assert "write-scope" in rr.KINDS and "write-scope" in rr.SELECTOR_KINDS
+    assert "write-scope" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.PRECHECK_KINDS
+    assert rr.runs_side({"kind": "write-scope"}, "base") and rr.runs_side({"kind": "write-scope"}, "ref")
+    assert "write-scope" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_WRITE_SCOPE_DONE",
+                                             "facts": {"status": "REHEARSAL_WRITE_SCOPE_DONE",
+                                                       "saly_decision_stop": True}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.write_scope_side(tmp_path, tmp_path)
+    assert value["facts"]["saly_decision_stop"] is True
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("write_scope_rehearsal.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.WRITE_SCOPE_TIMEOUT
+    diff = rr.diff_sides("write-scope", {"facts": {"saly_decision_stop": False}},
+                         {"facts": {"saly_decision_stop": True}})
+    assert diff["changed"] == ["saly_decision_stop"]
+
+
+def test_write_scope_rehearsal_changes_fichas_and_profile_only_in_the_clone():
+    source = (ROOT / "pilot/rehearsal/write_scope_rehearsal.py").read_text("utf-8")
+    assert "repo = clone(tree, work)" in source and "tree_clean" in source
+    for write in ("profile.write_bytes(", "write_json(folder / name"):
+        assert write in source
+    assert "GH_TOKEN" not in source and "api.github.com" not in source
