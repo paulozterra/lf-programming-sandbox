@@ -995,8 +995,63 @@
         "SBX-SALY-LOGIN-R-DATA-SESSIONS"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "CONTRATO",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "contracts/sbx-saly-login.openapi.yaml",
+          "sha256": "45dcf73b9a0dddf4ac212634d2905773cf2795a42019c10e25517f02d1496fd0"
+        }
+      ],
+      "lot": "SOL-Cc30c7784b9bd",
+      "merge_sha": "0341ae48297d102af825081a8868f06bc2b2554c",
+      "reasons": [],
+      "request": "req-1338",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+        "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+        "REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND",
+        "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS-BACKEND",
+        "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND",
+        "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+        "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING",
+        "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+        "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+        "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+        "REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+        "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION"
+      ],
+      "rule_codes": [],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "54a34c8ecfe1f2868990f51eac4a50eaca48d330"
+  "source_main_sha": "0341ae48297d102af825081a8868f06bc2b2554c"
 }
