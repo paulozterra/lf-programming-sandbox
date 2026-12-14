@@ -204,7 +204,7 @@ def decision_resume(root: Path, request: str, request_file: Path, runs: list[dic
         return None
     try:
         _, fixture = resolve(root, request_file.read_bytes())
-        current = decision_packet.pin_sha256(fixture)
+        current = decision_packet.resume_pin(fixture)
     except (CatalogueBlocked, OSError, ValueError):
         return "WAIT"   # the catalogue no longer resolves: a human looks at it
     if current == pinned:

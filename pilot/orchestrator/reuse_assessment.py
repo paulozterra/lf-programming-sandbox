@@ -963,6 +963,36 @@ def stored_schema_index(root: Path, slug: str):
     return True, dict(stored)
 
 
+TECHNICAL_PROFILE_PIN_KEYS = {"schema_version", "path", "sha256", "profile", "version"}
+
+
+def _technical_profile_valid(pin) -> bool:
+    return (isinstance(pin, dict) and set(pin) == TECHNICAL_PROFILE_PIN_KEYS
+            and pin["schema_version"] == "SBX_TECHNICAL_PROFILE_PIN_V1"
+            and isinstance(pin["path"], str) and pin["path"].startswith("analysis/profile/")
+            and isinstance(pin["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", pin["sha256"]) is not None
+            and isinstance(pin["profile"], str) and isinstance(pin["version"], int))
+
+
+def stored_technical_profile(root: Path, slug: str):
+    """(present, pin) of an existing receipt: legacy receipts have no pin (D15)."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get("technical_profile") if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not _technical_profile_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:PERFIL_TECNICO")
+    return True, dict(stored)
+
+
 def pending_data_registry(root: Path, registry: dict) -> list[str]:
     """CHG-0795 (informative only): integrated migrations that no registry
     entry covers yet (req-619: T7 ran before CP3.6 registered req-391's V1)."""
@@ -1136,7 +1166,8 @@ def stored_finding_policy(root: Path, slug: str):
 def write_assessment(root: Path, slug: str, package: dict, *,
                      declared_dependencies: list[dict] | None = None,
                      finding_policy: dict | None = None,
-                     schema_index: dict | None = None) -> dict:
+                     schema_index: dict | None = None,
+                     technical_profile: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1152,6 +1183,12 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                     declared_dependencies=declared_dependencies,
                     finding_policy=finding_policy,
                     **({"schema_index": schema_index} if schema_index is not None else {}))
+    if technical_profile is not None:
+        # D15 (point 1): the technical profile a new request was analysed
+        # with. A receipt without it (legacy) is replayed without it.
+        if not _technical_profile_valid(technical_profile):
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:PERFIL_TECNICO")
+        report = {**report, "technical_profile": dict(technical_profile)}
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):

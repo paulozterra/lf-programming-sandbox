@@ -95,8 +95,8 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
                   .get("metadata", {}).get("screen_code"))
         applicable = [row["rule_code"] for row in
                       result["stages"]["A3"].get("policy_scope_clear_rule_candidates", [])]
-        pending = pending_decisions.detect(pinned, applicable, screen if isinstance(screen, str)
-                                           else result["stages"]["A3"].get("target_ref"))
+        screen = screen if isinstance(screen, str) else result["stages"]["A3"].get("target_ref")
+        pending = pending_decisions.detect(pinned, applicable, screen)
         # Point 3: what the "ficha lista" checklist marks BLOQUEA enters
         # decisions_pending too (same pinned inputs as T7's ficha_gaps.json).
         from analysis.host import ficha_readiness
@@ -104,8 +104,16 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         spec = ficha_readiness.checklist()
         rows = ficha_readiness.gaps(contract, rules_by_ref, error_rule_codes=general,
                                     service_rules=service, checklist_spec=spec, pending=pending)
-        pending = sorted(pending + ficha_readiness.blocking_decisions(rows, spec),
-                         key=lambda d: d["code"])
+        pending = pending + ficha_readiness.blocking_decisions(rows, spec)
+        # D15 (point 1): without a current technical profile, REQUIRES_DECISION.
+        # A current one is pinned by the new request (T7 records it in the
+        # request's reuse receipt; the A9 package does not change).
+        from analysis.host import technical_profile
+        profile_pin, profile_reason = technical_profile.check()
+        if profile_pin is None:
+            pending.append(technical_profile.decision(profile_reason, screen))
+        result["technical_profile"] = profile_pin
+        pending = sorted(pending, key=lambda d: d["code"])
         result["ficha_decisions_pending"] = pending
         result["ficha_decision_gate"] = {
             "vocabulary": pending_decisions.vocabulary()["schema_version"],
@@ -114,7 +122,7 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
             "checklist_sha256": ficha_readiness.checklist_sha256(),
         }
         if pending:
-            a8.update(pending_decisions.stop_fields(pending))
+            a8.update(technical_profile.stop_fields(pending, pending_decisions.stop_fields(pending)))
     from analysis.host.simulated_admission_gate import digest
     a8["stop_rule_fingerprint_sha256"] = digest({
         key: value for key, value in a8.items()

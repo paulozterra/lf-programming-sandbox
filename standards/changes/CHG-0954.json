@@ -1,0 +1,52 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0954",
+  "title": "D15: perfil técnico del sandbox v1 versionado; el pedido nuevo lo fija y sin él se detiene con REQUIRES_DECISION",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 13/12/2026: encender el freno, punto 1 (perfil técnico del sandbox, D15); perfil técnico v1 aprobado por el owner el 13/12/2026 22:10"
+  },
+  "reason": "Versiona el perfil técnico v1 que aprobó el owner (texto perfil-tecnico-sandbox-v1-aprobado-20261213.md, sin cambios) en analysis/profile/sandbox_technical_profile_v1.json, con su esquema propio (sandbox_technical_profile_v1.schema.json), un registro por punto (P1.1…P4: texto aprobado tal cual, origen tal cual, clases de origen leídas literalmente de ese texto y fecha de aprobación), su content_sha256 y la vista .md generada desde el JSON, que reproduce byte por byte el texto aprobado (sha256 3324946f…, guardado en approved_text). P4 no trae origen en el texto aprobado: queda null. analysis/host/technical_profile.py lo verifica (existe, no es enlace, se lee, cumple el esquema, su content_sha256 y el sha256 de su vista coinciden) y da el pin (ruta y sha256 de los bytes del archivo). Fijación solo en pedidos nuevos (regla 8): con el freno de CHG-0949 (pedido sin analysis.json), el análisis comprueba el perfil; vigente, la T7 lo fija en el recibo de reutilización del pedido (reuse_assessment.json, clave technical_profile), como CHG-0795 hizo con schema_index. El paquete A9 (analysis.json) y ficha_gaps.json no cambian, así que la revisión de contenido de auto_integrate.py (fijada por hash) sigue igual y no se toca. PG-06 (pg06_baseline.reproduce_sources) sí reproduce el recibo: ahora exige que el pin sea el archivo del perfil en el commit de origen y lo reproduce; un recibo sin pin (todos los históricos) se reproduce como antes. Una repetición de T7 sobre un pedido admitido usa el pin guardado o ninguno. D15: si el perfil no existe, no se lee, no cumple el esquema o su sha256 no coincide, el pedido nuevo se detiene con REQUIRES_DECISION:PERFIL_TECNICO_AUSENTE por el mismo freno y el mismo paquete PG-10 (CHG-0949 a CHG-0951): sin lotes ni intentos, carpeta sin admitir, research_stop.blocking_code con ese código. El paquete trae riesgo y condición de reanudación propios, y un resume_pin que combina la ficha y el estado del perfil (con el perfil vigente es el pin de la ficha, así que los paquetes anteriores no cambian): R1 reanuda cuando el perfil se corrige en main. Fuera de alcance: nadie lee todavía el contenido del perfil (GPT, examinador, armador: otro PR); el catálogo de estándares no cambia (la excepción de P1.14 vive en el perfil). Pruebas: analysis/host/test_technical_profile.py (suite de análisis) y pilot/orchestrator/test_chg0954_technical_profile.py, que se agrega a la lista de pytest de T7 en ci.yml (por eso ADDITIVE); test_pg37_evidence.py ajusta su run_f4 falso para traer el pin, como lo hace el real. Ensayo technical-profile en route-rehearsal.yml con casos reales: req-1201 se regenera byte por byte en su commit de admisión con el código de cada lado y la T7 no cambia ningún archivo suyo; su texto como pedido nuevo fija el perfil con su sha256; sin el perfil (solo en el clon) se detiene con REQUIRES_DECISION:PERFIL_TECNICO_AUSENTE, sin lotes ni intentos, y R1 reanuda al volver el perfil.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "analysis/host/run_a1_a8_fixture.py",
+      "analysis/host/technical_profile.py",
+      "analysis/host/test_technical_profile.py",
+      "analysis/profile/sandbox_technical_profile_v1.json",
+      "analysis/profile/sandbox_technical_profile_v1.md",
+      "analysis/profile/sandbox_technical_profile_v1.schema.json",
+      "pilot/orchestrator/decision_packet.py",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/orchestrator/test_chg0954_technical_profile.py",
+      "pilot/orchestrator/test_pg37_evidence.py",
+      "pilot/rehearsal/fixtures/technical_profile/cases.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/technical_profile.py",
+      "pilot/rehearsal/test_route_rehearsal.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

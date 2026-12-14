@@ -473,3 +473,4 @@
 | CHG-0951 | ADDITIVE | PG-10: paquete de decisión humana del pedido detenido en el análisis y reanudación con la ficha corregida |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1331 |
 | CHG-0952 | EDITORIAL | Ensayo ficha-decision: el freno de punta a punta con casos reales (req-1323 se detiene, req-1201 no) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1332 |
 | CHG-0953 | EDITORIAL | Ensayo de ruta: el main que ve la T7 de un caso del self-test se puede fijar (t7-remark-login, hermético) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1333 |
+| CHG-0954 | ADDITIVE | D15: perfil técnico del sandbox v1 versionado; el pedido nuevo lo fija y sin él se detiene con REQUIRES_DECISION |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
