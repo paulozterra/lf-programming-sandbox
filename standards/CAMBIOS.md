@@ -479,4 +479,5 @@
 | CHG-0957 | EDITORIAL | req-1323: BLOQUEADO por decisión del owner; lote CONTRATO perdido sin tercer intento |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1337 |
 | CHG-0958 | EDITORIAL | CP3.6: encadenamiento gobernado req-1338 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1343 |
 | CHG-0959 | EDITORIAL | CP3.5: integración verificada nativa req1338contrato1 (run 49367511158) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1344 |
+| CHG-0961 | ADDITIVE | El examen se prueba con los controles de GPT antes de publicarse: T7/T8 (y la derivación del T40) sobre la referencia en publish_exam con el registro que escribirá la ruta, y el T40 de la rama del examen ya no se omite |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1351 |
 | CHG-0962 | EDITORIAL | CP3.6: encadenamiento gobernado req-1338 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1353 |

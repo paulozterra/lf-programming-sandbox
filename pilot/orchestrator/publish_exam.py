@@ -35,6 +35,7 @@ from pilot.orchestrator.examiner_brief import BriefBlocked, require_lot_rules, r
 
 import argparse
 import ast
+import contextlib
 import hashlib
 import json
 import os
@@ -1061,6 +1062,77 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
     return module.by_exit(cases, trace, exits)
 
 
+def _reference_gate():
+    """CHG-0961: the shared control of the reference before publishing."""
+    _derivation()   # pilot/worker_v08 on sys.path (exam_rehearsal, native_run)
+    from pilot.orchestrator import exam_reference_gate
+    return exam_reference_gate
+
+
+@contextlib.contextmanager
+def gate_source(root: Path, a):
+    """CHG-0961: (task_spec, source, scratch) for the reference controls.
+
+    task_spec is the registration the route will write for this task: its
+    lot template (templates/<task>.task.json, with context_path_patterns,
+    write_path_patterns and the request's reuse_assessment.json) registered by
+    the route's own code (exam_reference_gate.simulated_registration) on the
+    worktree's commit, without committing anything. source is a disposable
+    copy of the worktree's git-tracked files (what the Worker's checkout of
+    the base holds) with the generated context laid over it."""
+    gate = _reference_gate()
+    try:
+        base = subprocess.run(["git", "-C", str(a.worktree), "rev-parse", "HEAD"], check=True,
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, "BASE")) from None
+    try:
+        spec, artifacts = gate.simulated_registration(
+            ROOT, root, a.request, a.task, a.worktree, base,
+            project=getattr(a, "project_ref", None) or "lf_java")
+    except gate.GateSpecUnresolved as exc:
+        raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
+    with tempfile.TemporaryDirectory(prefix="lf-exam-gate-") as tmp:
+        source = clean_copy(a.worktree, Path(tmp) / "source")
+        try:
+            gate.write_artifacts(source, artifacts)
+        except gate.GateSpecUnresolved as exc:
+            raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
+        yield spec, source, Path(tmp)
+
+
+def check_reference_gates(a, spec: dict, source: Path, patch: str) -> None:
+    """CHG-0961: the reference must pass the pre-acceptance gates a proposal
+    faces in the Worker (T7 reuse, T8 LF rules), with the same trusted code
+    (exam_rehearsal.reference_gate_detail, also the T40's). Blocks with
+    EXAM_REFERENCE_GATE:REFERENCE_T7|REFERENCE_T8:<the motive a proposal gets>."""
+    gate = _reference_gate()
+    found = gate.gate_detail(ROOT, source, spec, a.task, patch)
+    if found is not None:
+        raise ExamBlocked(gate.blocked(*found))
+
+
+def check_reference_package(root: Path, a, spec: dict, source: Path, scratch: Path,
+                            package: bytes, holdout_sha: str) -> None:
+    """CHG-0961: the T40's own per-case derivation check
+    (exam_rehearsal.derivation_failure, with its contract value check) on the
+    exact reference package about to be encrypted. A legacy package (V1/V2)
+    passes, as in the T40. Blocks with EXAM_REFERENCE_GATE:<the T40 code>."""
+    gate = _reference_gate()
+    import exam_rehearsal
+    private = scratch / "private"
+    private.mkdir(mode=0o700)
+    (private / "reference.json").write_bytes(package)
+    try:
+        failure, _legacy = exam_rehearsal.derivation_failure(
+            ROOT, root, a.task, private, holdout_sha, spec, source,
+            json.loads(package)["patch"], request=a.request)
+    finally:
+        shutil.rmtree(private, ignore_errors=True)
+    if failure is not None:
+        raise ExamBlocked(gate.blocked(failure))
+
+
 def lint_script(script: str) -> None:
     """Reject untraceable exam failures without running any build."""
     if not FAIL_CODE.findall(script):
@@ -1173,8 +1245,10 @@ def encrypt_roundtrip(raw: bytes, recipient: Path, identity: Path | None, out: P
 def rehearse(root: Path, a, v2: bool):
     """Everything publish_exam checks and runs before publishing, in this
     order: oracle (lint, wrap, vendor loader), trace and signal, overlay
-    scope, environment doctor, visible preflight, then the exam with
-    reference, mutants and the timeout probe, and the time budget.
+    scope, the reference gates when main() gives them (CHG-0961), environment
+    doctor, visible preflight, then the exam with reference, mutants and the
+    timeout probe, and the time budget. After it, main() checks the T40's
+    derivation on the reference package (CHG-0961) and encrypts.
     CHG-0755: one function shared by main() and the examiner canary
     (exam_canary.py), so the canary exercises exactly this sequence.
     ``root`` is the data root of the request (ROOT in main()).
@@ -1226,6 +1300,12 @@ def rehearse(root: Path, a, v2: bool):
             raise ExamBlocked("EXAM_SIGNAL_DIGEST_MISMATCH")
     mutants = sorted(d for d in a.mutants.iterdir() if d.is_dir())
     lint_overlay_scope(root, a.request, a.task, a.reference, mutants)
+    # CHG-0961: main() passes the reference gates (T7/T8 with the registration
+    # the route will write); the canary, whose reference is main itself in a
+    # synthetic request, has none.
+    reference_gate = getattr(a, "reference_gate", None)
+    if reference_gate is not None:
+        reference_gate()
     environment_doctor(root, a.request, a.task, a.python)   # CHG-0755: before any case
     # The reference must also pass the lot's VISIBLE commands, exactly as
     # the T40 rehearsal will run them (req-652: a BACKEND reference without
@@ -1292,9 +1372,26 @@ def main() -> int:
         v2 = a.convention == "v2"
         if not v2 and not a.add_reference:
             raise ExamBlocked("EXAM_CONVENTION_V1_ONLY_FOR_LEGACY_REFERENCE")
-        raw, results, signal = rehearse(ROOT, a, v2)
-        package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal,
-                                    getattr(a, "derivation", None))
+        with contextlib.ExitStack() as stack:
+            gated = []
+            if not a.add_reference:
+                # CHG-0961: the reference faces the gates a proposal faces in
+                # the Worker, with the task specification the route will
+                # register; rehearse() calls this right after the overlay
+                # scope, before the environment doctor and any build. An exam
+                # already published (--add-reference) keeps the controls it was
+                # published with.
+                def reference_gate():
+                    patch = reference_patch(a.worktree, a.reference)
+                    gated.extend(stack.enter_context(gate_source(ROOT, a)))
+                    check_reference_gates(a, gated[0], gated[1], patch)
+                a.reference_gate = reference_gate
+            raw, results, signal = rehearse(ROOT, a, v2)
+            package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal,
+                                        getattr(a, "derivation", None))
+            if gated:
+                check_reference_package(ROOT, a, gated[0], gated[1], gated[2], package,
+                                        hashlib.sha256(raw).hexdigest())
         cipher = ROOT / "pilot/holdouts" / f"{a.task}.oracle.json.age"
         ref_cipher = ROOT / "pilot/holdouts" / f"{a.task}.reference.json.age"
         recipient = ROOT / "pilot/holdouts/recipient.txt"
