@@ -1,0 +1,232 @@
+openapi: 3.0.3
+info:
+  title: Saly Empresas Login
+  version: '1.0.0'
+  description: >-
+    Identidad única, sesión y permisos propios de SALY_EMPRESAS, sin SSO entre portales.
+    El login B2B permanece intacto. GET /api/saly/context y GET /api/saly/home
+    pertenecen a Inicio (SBX-SALY-HOME), no a este contrato; usan el mismo servicio
+    y almacén de sesiones. El token solo se devuelve con AUTHENTICATED, se guarda
+    en sessionStorage con clave sbx-saly-session-token y viaja únicamente en
+    Authorization: Bearer <session_token>, nunca en cookies, URL, query ni logs.
+    El servidor genera 32 bytes aleatorios en base64url sin relleno y guarda solo
+    su SHA-256 hexadecimal. Cada petición genera correlation_id UUID en el servidor;
+    cada error genera trace_code y ambos se registran juntos, sin PII ni secretos.
+    No se usan X-Request-Id ni X-Correlation-Id.
+paths:
+  /api/saly/auth/login:
+    post:
+      operationId: salyLogin
+      security: []
+      description: >-
+        Recorta y convierte a minúsculas el correo; no recorta ni normaliza la contraseña.
+        El cuerpo ausente, JSON inválido, campos ausentes, vacíos, mal formados o de tipo
+        distinto de string se tratan como INVALID_CREDENTIALS (401), igual que credenciales
+        incorrectas, cuenta inexistente, inactiva, restringida o sin permiso. Nunca 400 ni 422
+        por validación de esquema. Verifica bcrypt con hash ficticio si no existe la cuenta;
+        no revela qué dato falló. El servidor decide el acceso y falla cerrado. La BD no
+        disponible devuelve 503; otras excepciones no controladas devuelven 500.
+        La política SBX-SALY-LOGIN-P-LOCKOUT cuenta fallos INVALID_CREDENTIALS del correo
+        normalizado dentro de window_seconds y posteriores al último ingreso exitoso.
+        Al quinto fallo en 15 minutos bloquea 15 minutos; los valores son provisionales y
+        provienen de parámetros centrales app.saly., no del código. Durante el bloqueo
+        devuelve 429 LOCKED sin verificar contraseña y registra LOCKED sin sumar al conteo;
+        al expirar reinicia el conteo. El Retry-After es el tiempo restante en segundos,
+        redondeado hacia arriba, mínimo 1. El éxito reemplaza atómicamente la sesión activa
+        de la misma cuenta y portal; un fallo no la revoca. Registra intentos fallidos
+        INVALID_CREDENTIALS y LOCKED en sbx_saly_login_attempts, sin contraseña; el éxito
+        se reconoce por sbx_saly_sessions.created_at. Las cuentas usan sbx_saly_accounts.
+        El ingreso exitoso, fallo de credenciales, bloqueo, reemplazo y cierre de sesión
+        generan una línea de log estructurado por evento con correlation_id, sin tabla
+        de auditoría ni correo, contraseña o token en telemetría. El cliente no registra
+        ocurrencias, no reintenta automáticamente y ante timeout o red muestra
+        SBX-SALY-LOGIN-E-NETWORK. Limpia la contraseña tras cualquier resultado no exitoso.
+      x-requirement-ids:
+        - REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION
+        - REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY
+        - REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS
+        - REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK
+        - REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION
+        - REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE
+        - REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL
+        - REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS
+        - REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY
+        - REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE
+        - REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY
+        - REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT
+        - REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT
+        - REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND
+        - REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS-BACKEND
+        - REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND
+        - REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS
+        - REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE
+        - REQ-SBX-SALY-LOGIN-R-ERROR-TRACE
+        - REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API
+        - REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND
+        - REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE
+        - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE
+        - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND
+        - REQ-SBX-SALY-LOGIN-R-LINKS-PENDING
+        - REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES
+        - REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII
+        - REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY
+        - REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS
+        - REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT
+        - REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT
+        - REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL
+        - REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string}
+                password: {type: string}
+      responses:
+        '200':
+          description: AUTHENTICATED; vencimiento absoluto en UTC.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcome, session_token, expires_at, correlation_id]
+                properties:
+                  outcome: {type: string, enum: [AUTHENTICATED]}
+                  session_token: {type: string}
+                  expires_at: {type: string, format: date-time}
+                  correlation_id: {type: string}
+        '401':
+          description: INVALID_CREDENTIALS; incluye peticiones inválidas o ausentes.
+          x-error-codes: [SBX-SALY-LOGIN-E-CREDENTIALS]
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcome, error_code, trace_code, correlation_id]
+                properties:
+                  outcome: {type: string, enum: [INVALID_CREDENTIALS]}
+                  error_code: {type: string, enum: [SBX-SALY-LOGIN-E-CREDENTIALS]}
+                  trace_code: {type: string, pattern: '^SBX-[0-9]{8}-[A-Z0-9]{8}$'}
+                  correlation_id: {type: string}
+        '429':
+          description: LOCKED; bloqueo temporal según la política vigente.
+          x-error-codes: [SBX-SALY-LOGIN-E-LOCKED]
+          headers:
+            Retry-After:
+              description: Segundos restantes del bloqueo, redondeados hacia arriba, mínimo 1 en ejecución.
+              required: true
+              schema: {type: integer, minimum: 0}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcome, error_code, trace_code, correlation_id]
+                properties:
+                  outcome: {type: string, enum: [LOCKED]}
+                  error_code: {type: string, enum: [SBX-SALY-LOGIN-E-LOCKED]}
+                  trace_code: {type: string, pattern: '^SBX-[0-9]{8}-[A-Z0-9]{8}$'}
+                  correlation_id: {type: string}
+        '503':
+          description: SERVICE_UNAVAILABLE; base de datos no disponible.
+          x-error-codes: [SBX-SALY-LOGIN-E-NETWORK]
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcome, error_code, trace_code, correlation_id]
+                properties:
+                  outcome: {type: string, enum: [SERVICE_UNAVAILABLE]}
+                  error_code: {type: string, enum: [SBX-SALY-LOGIN-E-NETWORK]}
+                  trace_code: {type: string, pattern: '^SBX-[0-9]{8}-[A-Z0-9]{8}$'}
+                  correlation_id: {type: string}
+        '500':
+          description: UNEXPECTED; otra excepción no controlada.
+          x-error-codes: [SBX-SALY-LOGIN-E-UNEXPECTED]
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcome, error_code, trace_code, correlation_id]
+                properties:
+                  outcome: {type: string, enum: [UNEXPECTED]}
+                  error_code: {type: string, enum: [SBX-SALY-LOGIN-E-UNEXPECTED]}
+                  trace_code: {type: string, pattern: '^SBX-[0-9]{8}-[A-Z0-9]{8}$'}
+                  correlation_id: {type: string}
+  /api/saly/auth/session:
+    get:
+      operationId: salySession
+      security:
+        - bearerAuth: []
+      description: >-
+        Valida la sesión de SALY_EMPRESAS mediante Authorization: Bearer y actualiza
+        last_seen_at en cada llamada protegida válida. Sin body ni query. Vence por
+        inactividad superior a idle_timeout_seconds (900 s) o por expires_at, que es
+        creación más absolute_timeout_seconds (28800 s), según parámetros centrales.
+        No hay segundo token ni renovación; al detectar expiración marca EXPIRED.
+        MISSING indica ausencia de token, INVALID token desconocido, EXPIRED vencimiento
+        absoluto o inactividad, REPLACED revocación por reemplazo y LOGGED_OUT por LOGOUT.
+        Ante 401 el cliente borra sbx-saly-session-token y va a /saly-login; si ya tenía
+        token y obtiene 200 al entrar al login, va directamente a /saly-inicio.
+        Otros errores siguen P2.11 en backend y no se declaran en este contrato.
+      x-requirement-ids:
+        - REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND
+        - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE
+        - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND
+        - REQ-SBX-SALY-LOGIN-R-ERROR-TRACE
+        - REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE
+      responses:
+        '200':
+          description: Sesión válida del portal Empresas; expires_at en UTC.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [expires_at, portal, profile, user_display_name]
+                properties:
+                  expires_at: {type: string, format: date-time}
+                  portal: {type: string, enum: [SALY_EMPRESAS]}
+                  profile: {type: string}
+                  user_display_name: {type: string}
+        '401':
+          description: Sesión rechazada; el cliente elimina el token y vuelve al login.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [session_rejected, trace_code, correlation_id]
+                properties:
+                  session_rejected: {type: string, enum: [MISSING, INVALID, EXPIRED, REPLACED, LOGGED_OUT]}
+                  trace_code: {type: string, pattern: '^SBX-[0-9]{8}-[A-Z0-9]{8}$'}
+                  correlation_id: {type: string}
+  /api/saly/auth/logout:
+    post:
+      operationId: salyLogout
+      security:
+        - bearerAuth: []
+      description: >-
+        Sin body ni query. Revoca únicamente la sesión del token con revoked_reason LOGOUT.
+        Operación idempotente: responde 204 sin cuerpo incluso si el token ya está revocado,
+        vencido o ausente. La declaración de seguridad sigue siendo solo bearerAuth.
+      x-requirement-ids:
+        - REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND
+        - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE
+        - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND
+        - REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS
+      responses:
+        '204':
+          description: Cierre de sesión idempotente, sin cuerpo.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
