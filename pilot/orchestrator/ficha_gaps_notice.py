@@ -50,6 +50,18 @@ def body(report: dict) -> str:
     if not gaps:
         lines.append("La ficha define todo lo que el control pide para lo que el usuario ve o toca y las peticiones de servicios.")
         return "\n".join(lines)
+    blocking = [g for g in report.get("blocking") or [] if isinstance(g, str) and g in gaps]
+    if blocking:
+        # Owner decision 13/12/2026 (point 3): checklist severity.
+        lines.append(f"La ficha tiene {len(blocking)} brechas que **BLOQUEAN**: el pedido se detiene en "
+                     "el análisis con un paquete de decisión y no llega a programación.")
+        lines.append("")
+        lines += [f"- `{g}`" for g in blocking]
+        lines.append("")
+        gaps = [g for g in gaps if g not in blocking]
+        if not gaps:
+            text = "\n".join(lines)
+            return text if len(text) <= LIMIT else text[:LIMIT] + "\n…(recortado)"
     lines.append(f"La ficha no define {len(gaps)} aspectos de interacción o peticiones de servicios. **No bloquea.**")
     lines.append("")
     lines += [f"- `{g}`" for g in gaps]

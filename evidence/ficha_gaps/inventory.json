@@ -1,12 +1,15 @@
 {
-  "schema_version": "LF_FICHA_GAPS_INVENTORY_V1",
+  "schema_version": "LF_FICHA_GAPS_INVENTORY_V2",
   "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
-  "total_gaps": 82,
+  "checklist": "SBX_FICHA_CHECKLIST_V1",
+  "total_gaps": 90,
+  "total_blocking": 10,
   "fichas": [
     {
       "fixture": "analysis/fixtures/sbx_auth_login",
       "screen": "SBX-AUTH-LOGIN",
       "gaps": 14,
+      "blocking": 0,
       "rows": [
         {
           "element": "estados_visibles",
@@ -14,7 +17,8 @@
           "missing": "EMPTY",
           "what": "qué se ve y qué se anuncia en el estado EMPTY",
           "path": "ficha:visible_states/EMPTY",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -22,7 +26,8 @@
           "missing": "FIELD_ERROR",
           "what": "qué se ve y qué se anuncia en el estado FIELD_ERROR",
           "path": "ficha:visible_states/FIELD_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -30,7 +35,8 @@
           "missing": "GENERAL_ERROR",
           "what": "qué se ve y qué se anuncia en el estado GENERAL_ERROR",
           "path": "ficha:visible_states/GENERAL_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -38,7 +44,8 @@
           "missing": "LOCKED",
           "what": "qué se ve y qué se anuncia en el estado LOCKED",
           "path": "ficha:visible_states/LOCKED",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -46,7 +53,8 @@
           "missing": "PROCESSING",
           "what": "qué se ve y qué se anuncia en el estado PROCESSING",
           "path": "ficha:visible_states/PROCESSING",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -54,7 +62,8 @@
           "missing": "SUCCESS",
           "what": "qué se ve y qué se anuncia en el estado SUCCESS",
           "path": "ficha:visible_states/SUCCESS",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "pantalla",
@@ -62,7 +71,8 @@
           "missing": "inventario_elementos",
           "what": "la lista de elementos que el usuario ve o toca",
           "path": "ficha:elements",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -72,7 +82,8 @@
           "path": "ficha:error_presentation/grouping",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -82,7 +93,8 @@
           "path": "ficha:error_presentation/announce",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -92,7 +104,8 @@
           "path": "ficha:error_presentation/unknown_code_error",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -102,7 +115,8 @@
           "path": "ficha:error_presentation/focus",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -112,7 +126,8 @@
           "path": "ficha:error_presentation/persistence",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -122,7 +137,8 @@
           "path": "ficha:error_presentation/position",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -132,14 +148,16 @@
           "path": "ficha:error_presentation/reference_source",
           "rule_refs": [
             "SBX-R-ERR"
-          ]
+          ],
+          "severity": "AVISA"
         }
       ]
     },
     {
       "fixture": "analysis/fixtures/sbx_b2b_login",
       "screen": "SBX-B2B-LOGIN",
-      "gaps": 25,
+      "gaps": 29,
+      "blocking": 6,
       "rows": [
         {
           "element": "SBX-B2B-E-CREDENTIALS",
@@ -153,7 +171,8 @@
             "SBX-B2B-R-ERROR-CODE",
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-E-NETWORK",
@@ -167,7 +186,8 @@
             "SBX-B2B-R-ERROR-CODE",
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-E-RATE",
@@ -181,7 +201,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-E-UNEXPECTED",
@@ -193,7 +214,8 @@
             "SBX-B2B-R-ERROR-CODE",
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-EL-PASSWORD-VISIBILITY",
@@ -201,7 +223,8 @@
           "missing": "interaccion",
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-PASSWORD-VISIBILITY/interaction",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "BLOQUEA"
         },
         {
           "element": "SBX-B2B-EL-PRIVACY",
@@ -209,7 +232,8 @@
           "missing": "interaccion",
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-PRIVACY/interaction",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-EL-RECOVERY-LINK",
@@ -217,7 +241,8 @@
           "missing": "interaccion",
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-RECOVERY-LINK/interaction",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-EL-SUBMIT",
@@ -225,7 +250,8 @@
           "missing": "interaccion",
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-SUBMIT/interaction",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "BLOQUEA"
         },
         {
           "element": "SBX-B2B-EL-SUPPORT",
@@ -233,7 +259,8 @@
           "missing": "interaccion",
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-SUPPORT/interaction",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-EL-TERMS",
@@ -241,7 +268,8 @@
           "missing": "interaccion",
           "what": "qué es (botón o enlace) y qué hace",
           "path": "ficha:elements/SBX-B2B-EL-TERMS/interaction",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-B2B-R-DATA-SESSIONS#logout_endpoint",
@@ -251,7 +279,19 @@
           "path": "ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/logout_endpoint/request",
           "rule_refs": [
             "SBX-B2B-R-DATA-SESSIONS"
-          ]
+          ],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-B2B-R-DATA-SESSIONS#logout_endpoint",
+          "label": "",
+          "missing": "servicio_sin_respuesta",
+          "what": "qué responde el servicio en cada caso",
+          "path": "ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/logout_endpoint/responses",
+          "rule_refs": [
+            "SBX-B2B-R-DATA-SESSIONS"
+          ],
+          "severity": "BLOQUEA"
         },
         {
           "element": "SBX-B2B-R-DATA-SESSIONS#session_endpoint",
@@ -261,7 +301,30 @@
           "path": "ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/session_endpoint/request",
           "rule_refs": [
             "SBX-B2B-R-DATA-SESSIONS"
-          ]
+          ],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-B2B-R-DATA-SESSIONS#session_endpoint",
+          "label": "",
+          "missing": "servicio_sin_respuesta",
+          "what": "qué responde el servicio en cada caso",
+          "path": "ficha:rules/SBX-B2B-R-DATA-SESSIONS/config/session_endpoint/responses",
+          "rule_refs": [
+            "SBX-B2B-R-DATA-SESSIONS"
+          ],
+          "severity": "BLOQUEA"
+        },
+        {
+          "element": "SBX-B2B-R-DATA-USER-STORE#seed.1",
+          "label": "",
+          "missing": "cuenta_sin_contrasena",
+          "what": "cómo obtiene su contraseña la cuenta de prueba (P2.2)",
+          "path": "ficha:rules/SBX-B2B-R-DATA-USER-STORE/config/schema/seed/1",
+          "rule_refs": [
+            "SBX-B2B-R-DATA-USER-STORE"
+          ],
+          "severity": "BLOQUEA"
         },
         {
           "element": "SBX-B2B-R-INT-EMAIL-LOGIN#root",
@@ -271,7 +334,19 @@
           "path": "ficha:rules/SBX-B2B-R-INT-EMAIL-LOGIN/config/request",
           "rule_refs": [
             "SBX-B2B-R-INT-EMAIL-LOGIN"
-          ]
+          ],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-B2B-R-INT-EMAIL-LOGIN#root",
+          "label": "",
+          "missing": "servicio_sin_respuesta",
+          "what": "qué responde el servicio en cada caso",
+          "path": "ficha:rules/SBX-B2B-R-INT-EMAIL-LOGIN/config/responses",
+          "rule_refs": [
+            "SBX-B2B-R-INT-EMAIL-LOGIN"
+          ],
+          "severity": "BLOQUEA"
         },
         {
           "element": "estados_visibles",
@@ -279,7 +354,8 @@
           "missing": "EMPTY",
           "what": "qué se ve y qué se anuncia en el estado EMPTY",
           "path": "ficha:visible_states/EMPTY",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -287,7 +363,8 @@
           "missing": "FIELD_ERROR",
           "what": "qué se ve y qué se anuncia en el estado FIELD_ERROR",
           "path": "ficha:visible_states/FIELD_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -295,7 +372,8 @@
           "missing": "GENERAL_ERROR",
           "what": "qué se ve y qué se anuncia en el estado GENERAL_ERROR",
           "path": "ficha:visible_states/GENERAL_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -303,7 +381,8 @@
           "missing": "LOCKED",
           "what": "qué se ve y qué se anuncia en el estado LOCKED",
           "path": "ficha:visible_states/LOCKED",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -311,7 +390,8 @@
           "missing": "PROCESSING",
           "what": "qué se ve y qué se anuncia en el estado PROCESSING",
           "path": "ficha:visible_states/PROCESSING",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -319,7 +399,8 @@
           "missing": "SUCCESS",
           "what": "qué se ve y qué se anuncia en el estado SUCCESS",
           "path": "ficha:visible_states/SUCCESS",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -335,7 +416,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -351,7 +433,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -367,7 +450,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -383,7 +467,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -399,7 +484,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -415,7 +501,8 @@
             "SBX-B2B-R-ERROR-SAFE-MESSAGE",
             "SBX-B2B-R-ERROR-TRACE",
             "SBX-B2B-R-RATE-LIMIT"
-          ]
+          ],
+          "severity": "AVISA"
         }
       ]
     },
@@ -423,6 +510,7 @@
       "fixture": "analysis/fixtures/sbx_colab_list",
       "screen": "SBX-COLAB-LIST",
       "gaps": 15,
+      "blocking": 0,
       "rows": [
         {
           "element": "SBX-COLAB-R-LIST-OWN-COMPANY#root",
@@ -432,7 +520,8 @@
           "path": "ficha:rules/SBX-COLAB-R-LIST-OWN-COMPANY/config/request",
           "rule_refs": [
             "SBX-COLAB-R-LIST-OWN-COMPANY"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -440,7 +529,8 @@
           "missing": "EMPTY",
           "what": "qué se ve y qué se anuncia en el estado EMPTY",
           "path": "ficha:visible_states/EMPTY",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -448,7 +538,8 @@
           "missing": "FIELD_ERROR",
           "what": "qué se ve y qué se anuncia en el estado FIELD_ERROR",
           "path": "ficha:visible_states/FIELD_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -456,7 +547,8 @@
           "missing": "GENERAL_ERROR",
           "what": "qué se ve y qué se anuncia en el estado GENERAL_ERROR",
           "path": "ficha:visible_states/GENERAL_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -464,7 +556,8 @@
           "missing": "LOCKED",
           "what": "qué se ve y qué se anuncia en el estado LOCKED",
           "path": "ficha:visible_states/LOCKED",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -472,7 +565,8 @@
           "missing": "PROCESSING",
           "what": "qué se ve y qué se anuncia en el estado PROCESSING",
           "path": "ficha:visible_states/PROCESSING",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -480,7 +574,8 @@
           "missing": "SUCCESS",
           "what": "qué se ve y qué se anuncia en el estado SUCCESS",
           "path": "ficha:visible_states/SUCCESS",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "pantalla",
@@ -488,7 +583,8 @@
           "missing": "inventario_elementos",
           "what": "la lista de elementos que el usuario ve o toca",
           "path": "ficha:elements",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -499,7 +595,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -510,7 +607,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -521,7 +619,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -532,7 +631,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -543,7 +643,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -554,7 +655,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -565,7 +667,8 @@
           "rule_refs": [
             "SBX-COLAB-R-ISOLATION",
             "SBX-COLAB-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         }
       ]
     },
@@ -573,6 +676,7 @@
       "fixture": "analysis/fixtures/sbx_rem_list",
       "screen": "SBX-REM-LIST",
       "gaps": 14,
+      "blocking": 0,
       "rows": [
         {
           "element": "estados_visibles",
@@ -580,7 +684,8 @@
           "missing": "EMPTY",
           "what": "qué se ve y qué se anuncia en el estado EMPTY",
           "path": "ficha:visible_states/EMPTY",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -588,7 +693,8 @@
           "missing": "FIELD_ERROR",
           "what": "qué se ve y qué se anuncia en el estado FIELD_ERROR",
           "path": "ficha:visible_states/FIELD_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -596,7 +702,8 @@
           "missing": "GENERAL_ERROR",
           "what": "qué se ve y qué se anuncia en el estado GENERAL_ERROR",
           "path": "ficha:visible_states/GENERAL_ERROR",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -604,7 +711,8 @@
           "missing": "LOCKED",
           "what": "qué se ve y qué se anuncia en el estado LOCKED",
           "path": "ficha:visible_states/LOCKED",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -612,7 +720,8 @@
           "missing": "PROCESSING",
           "what": "qué se ve y qué se anuncia en el estado PROCESSING",
           "path": "ficha:visible_states/PROCESSING",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "estados_visibles",
@@ -620,7 +729,8 @@
           "missing": "SUCCESS",
           "what": "qué se ve y qué se anuncia en el estado SUCCESS",
           "path": "ficha:visible_states/SUCCESS",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "pantalla",
@@ -628,7 +738,8 @@
           "missing": "inventario_elementos",
           "what": "la lista de elementos que el usuario ve o toca",
           "path": "ficha:elements",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -639,7 +750,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -650,7 +762,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -661,7 +774,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -672,7 +786,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -683,7 +798,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -694,7 +810,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         },
         {
           "element": "presentacion_error",
@@ -705,7 +822,8 @@
           "rule_refs": [
             "SBX-R-ERR",
             "SBX-R-SESSION-REQUIRED"
-          ]
+          ],
+          "severity": "AVISA"
         }
       ]
     },
@@ -713,6 +831,7 @@
       "fixture": "analysis/fixtures/sbx_saly_home",
       "screen": "SBX-SALY-HOME",
       "gaps": 13,
+      "blocking": 0,
       "rows": [
         {
           "element": "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
@@ -720,7 +839,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
@@ -728,7 +848,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-CORPORATION-SELECTOR/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-LAYOUT",
@@ -736,7 +857,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-LAYOUT/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-NAV-ADVANCES",
@@ -744,7 +866,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-ADVANCES/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-NAV-APPROVALS",
@@ -752,7 +875,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-APPROVALS/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-NAV-HOME",
@@ -760,7 +884,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-HOME/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-NAV-PAYMENTS",
@@ -768,7 +893,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PAYMENTS/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-NAV-PEOPLE",
@@ -776,7 +902,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PEOPLE/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-NAV-REPORTS",
@@ -784,7 +911,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-REPORTS/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
@@ -792,7 +920,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-RECENT-TABLE",
@@ -800,7 +929,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-SIDEBAR",
@@ -808,7 +938,8 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         },
         {
           "element": "SBX-SALY-HOME-EL-THEME-SELECTOR",
@@ -816,14 +947,16 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
         }
       ]
     },
     {
       "fixture": "analysis/fixtures/sbx_saly_login",
       "screen": "SBX-SALY-LOGIN",
-      "gaps": 1,
+      "gaps": 5,
+      "blocking": 4,
       "rows": [
         {
           "element": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
@@ -831,7 +964,48 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-LOGIN-EL-THEME-SELECTOR/role",
-          "rule_refs": []
+          "rule_refs": [],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-SALY-LOGIN-P-LOCKOUT#lock_seconds",
+          "label": "",
+          "missing": "valor_pendiente",
+          "what": "el valor de negocio (la ficha lo deja pendiente)",
+          "path": "ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/lock_seconds",
+          "rule_refs": [],
+          "severity": "BLOQUEA"
+        },
+        {
+          "element": "SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts",
+          "label": "",
+          "missing": "valor_pendiente",
+          "what": "el valor de negocio (la ficha lo deja pendiente)",
+          "path": "ficha:policies/SBX-SALY-LOGIN-P-LOCKOUT/parameters/max_failed_attempts",
+          "rule_refs": [],
+          "severity": "BLOQUEA"
+        },
+        {
+          "element": "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy",
+          "label": "",
+          "missing": "valor_pendiente",
+          "what": "el valor de negocio (la ficha lo deja pendiente)",
+          "path": "ficha:rules/SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION/config/sandbox_policy",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION"
+          ],
+          "severity": "BLOQUEA"
+        },
+        {
+          "element": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS#seed.3",
+          "label": "",
+          "missing": "cuenta_sin_contrasena",
+          "what": "cómo obtiene su contraseña la cuenta de prueba (P2.2)",
+          "path": "ficha:rules/SBX-SALY-LOGIN-R-DATA-ACCOUNTS/config/schema/seed/3",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-DATA-ACCOUNTS"
+          ],
+          "severity": "BLOQUEA"
         }
       ]
     }
