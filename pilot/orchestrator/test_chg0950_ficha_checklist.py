@@ -9,6 +9,7 @@ from pathlib import Path
 from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import ficha_gaps_notice as notice
 from pilot.orchestrator import t7_entry
+from pilot.orchestrator.test_chg0949_ficha_decision import pin_req1323_fichas
 
 SHA = "a" * 40
 BLOCK = "FICHA_INCOMPLETA:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts:valor_pendiente"
@@ -19,6 +20,8 @@ def _package(tmp_path, screen, gate):
     folder = tmp_path / "pilot/runs/req-990051"
     folder.mkdir(parents=True)
     (folder / "request.md").write_text(f"modifica {screen}\n", "utf-8")
+    if screen == "SBX-SALY-LOGIN":   # the ficha req-1323 pinned (rule 8, CHG-0956)
+        pin_req1323_fichas(tmp_path)
     return folder, run_f4(tmp_path, slug=folder.name, decision_gate=gate)["package"]
 
 

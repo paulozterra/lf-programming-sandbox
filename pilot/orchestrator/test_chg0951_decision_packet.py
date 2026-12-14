@@ -19,6 +19,7 @@ from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import decision_packet as dp
 from pilot.orchestrator import t7_entry
 from pilot.orchestrator import t7_pending_reconcile as r1
+from pilot.orchestrator.test_chg0949_ficha_decision import pin_req1323_fichas
 
 ROOT = Path(__file__).resolve().parents[2]
 SALY = ROOT / "analysis/fixtures/sbx_saly_login"
@@ -37,18 +38,19 @@ def _folder(tmp_path: Path, text: str, slug="req-990051") -> Path:
 @pytest.fixture(scope="module")
 def saly(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("saly")
+    source = pin_req1323_fichas(tmp)   # the ficha req-1323 pinned (rule 8, CHG-0956)
     folder = _folder(tmp, "modifica SBX-SALY-LOGIN")
     package = run_f4(tmp, slug=folder.name, decision_gate=True)["package"]
-    return package, dp.packet(folder.name, SHA, package, t7_entry.ficha_decisions(package), SALY, ROOT)
+    return package, dp.packet(folder.name, SHA, package, t7_entry.ficha_decisions(package), source, tmp), source
 
 
 def test_saly_login_packet_has_one_block_per_decision(saly):
-    package, doc = saly
+    package, doc, source = saly
     assert doc["schema_version"] == dp.SCHEMA and doc["status"] == "REQUIRES_DECISION"
     assert doc["screen"] == "SBX-SALY-LOGIN"
     assert doc["blocking_code"] == package["research_stop"]["blocking_code"]
     assert doc["ficha"]["fixture"] == "analysis/fixtures/sbx_saly_login"
-    assert doc["ficha"]["source_pin_sha256"] == dp.pin_sha256(SALY)
+    assert doc["ficha"]["source_pin_sha256"] == dp.pin_sha256(source)
     assert doc["lots_planned"] == 0 and doc["attempts_spent"] == 0
     codes = [d["code"] for d in doc["decisions"]]
     assert LOCKOUT in codes and codes == sorted(codes)
@@ -60,7 +62,7 @@ def test_saly_login_packet_has_one_block_per_decision(saly):
 
 
 def test_body_carries_the_marker_and_every_block(saly):
-    _, doc = saly
+    _, doc, _ = saly
     text = dp.body(doc)
     assert text.startswith(dp.marker(doc["request"], doc["ficha"]["source_pin_sha256"]))
     for block in doc["decisions"]:
@@ -112,7 +114,7 @@ def _report(tmp_path, doc, monkeypatch):
 
 
 def test_notify_posts_once_adds_the_label_and_clear_removes_it(tmp_path, monkeypatch, saly):
-    _, doc = saly
+    _, doc, _ = saly
     report = _report(tmp_path, doc, monkeypatch)
     gh = FakeGH()
     assert dp.notify(tmp_path, report, "o/r", gh) == "DECISION_PACKET_POSTED"
@@ -129,7 +131,7 @@ def test_notify_posts_once_adds_the_label_and_clear_removes_it(tmp_path, monkeyp
 
 
 def test_notify_never_writes_on_a_closed_or_foreign_issue(tmp_path, monkeypatch, saly):
-    _, doc = saly
+    _, doc, _ = saly
     report = _report(tmp_path, doc, monkeypatch)
     for gh in (FakeGH(state="closed"), FakeGH(labels=())):
         assert dp.notify(tmp_path, report, "o/r", gh) == "DECISION_PACKET_ISSUE_NOT_OPEN"
@@ -150,11 +152,12 @@ def test_main_is_never_silent(tmp_path, monkeypatch, capsys):
 def test_decision_stop_hands_the_packet_and_leaves_the_folder_as_found(tmp_path, monkeypatch):
     out = tmp_path / "reports"
     monkeypatch.setenv(dp.REPORT_DIR_ENV, str(out))
+    source = pin_req1323_fichas(tmp_path)   # the ficha req-1323 pinned (rule 8, CHG-0956)
     folder = _folder(tmp_path, "modifica SBX-SALY-LOGIN")
     package = run_f4(tmp_path, slug=folder.name, decision_gate=True)["package"]
     (folder / "ficha_gaps.json").write_text("{}", "utf-8")
     with pytest.raises(t7_entry.EntryBlocked, match=t7_entry.DECISION_BLOCKED):
-        t7_entry._decision_stop(folder, folder.name, package, source=SALY, root=ROOT,
+        t7_entry._decision_stop(folder, folder.name, package, source=source, root=ROOT,
                                 base_sha=SHA, preexisting=frozenset())
     assert sorted(p.name for p in folder.iterdir()) == ["request.md", "request_meta.json"]
     doc = json.loads((out / f"{folder.name}.json").read_text("utf-8"))

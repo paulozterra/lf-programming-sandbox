@@ -19,13 +19,15 @@ from pathlib import Path
 
 import pytest
 
+from analysis.host import req1323_ficha
 from analysis.host import technical_profile as tp
 from analysis.host.run_a1_a8_fixture import run_f3
 from analysis.a9.package import build
 
 ROOT = Path(__file__).resolve().parents[2]
 COLAB = ROOT / "analysis/fixtures/sbx_colab_list"
-SALY = ROOT / "analysis/fixtures/sbx_saly_login"
+# The ficha req-1323 pinned, with pending values (rule 8, CHG-0956: the live one is v6).
+SALY = req1323_ficha.fixtures() / "sbx_saly_login"
 # sha256 of the owner-approved text (perfil-tecnico-sandbox-v1-aprobado-20261213.md).
 APPROVED_SHA256 = "3324946f303d861737e284a7ce814ca5a8fe27895c19f06c304d094319e58845"
 

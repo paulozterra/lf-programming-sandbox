@@ -4,8 +4,9 @@ The mark lives in the pinned ficha (decision_asof.json ``deferred``). What it
 defers leaves the readback, so no stage sees it; the gaps it absorbed are
 DIFERIDO, never BLOQUEA; an incoherent mark BLOQUEA a new request. A ficha
 without the mark reads, analyses and packages exactly as before. The variants
-below are built in tmp_path from a copy of the real ficha; the repository's
-fichas are never changed.
+below are built in tmp_path from a copy of the real ficha req-1323 pinned
+(rule 8, CHG-0956: the live ficha is v6); the repository's fichas are never
+changed.
 """
 from __future__ import annotations
 
@@ -17,11 +18,13 @@ from pathlib import Path
 import pytest
 
 from analysis.host import deferred_items as di
+from analysis.host import req1323_ficha
 from analysis.host.fixture_readback_host import FixtureHost
 from analysis.host.run_a1_a8_fixture import run_f3
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "analysis/fixtures"
+LIVE = ROOT / "analysis/fixtures"
+FIXTURES = req1323_ficha.fixtures()   # the fichas as req-1323 pinned them (rule 8, CHG-0956)
 SALY = FIXTURES / "sbx_saly_login"
 REQUEST = "modifica SBX-SALY-LOGIN"
 MFA_RULE = "SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION"
@@ -77,10 +80,23 @@ def problems(folder: Path) -> list[tuple[str, str]]:
 @pytest.mark.parametrize("folder", sorted(p for p in FIXTURES.iterdir() if (p / "SOURCE_PIN.json").is_file()),
                          ids=lambda p: p.name)
 def test_no_current_ficha_defers_anything(folder):
-    """Rule 8: no ficha of the repository has the mark, so nothing changes."""
+    """Rule 8: no ficha a historical request pinned has the mark, so nothing
+    changes (the fichas as of req-1323's pin; v6 is the first with the mark)."""
     data = {di.FILE: json.loads((folder / di.FILE).read_text("utf-8"))} if (folder / di.FILE).is_file() else {}
     assert di.declared(data) == []
     assert di.apply(data, folder.name) == (data, None)
+
+
+def test_saly_login_v6_defers_only_the_second_factor_coherently():
+    """CHG-0956: the live ficha v6 (owner decision 14/12/2026) carries the mark;
+    it is coherent and leaves only the second factor out."""
+    host = FixtureHost(LIVE / "sbx_saly_login")
+    data = host.read_all(REQUEST)
+    assert host.deferred["problems"] == []
+    assert [d["code"] for d in host.deferred["items"]] == ["DIFERIDO:SBX-SALY-LOGIN:MFA"]
+    kept = {k: v for k, v in data.items() if k not in (di.FILE, "semantic_signals.json")}
+    text = json.dumps(kept, ensure_ascii=False)
+    assert MFA_RULE not in text and MFA_STATE not in text and "MFA_REQUIRED" not in text
 
 
 def test_without_the_mark_the_readback_is_the_same_object():
