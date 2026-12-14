@@ -179,6 +179,52 @@ def duplicate_push(listing: Path, *, root: Path = ROOT) -> list[str] | None:
     return notices
 
 
+# CHG-0951 (PG-10, owner decision 13/12/2026): a NEW request whose ficha has
+# gaps stops in the analysis with a successful T7 run, no analysis on main, the
+# label below and a decision packet whose marker carries the ficha pin
+# (SOURCE_PIN.json sha256) it was computed with. When a PR that corrects the
+# ficha reaches main, the pin changes and this sweep selects the request again
+# (only that request: its own ficha changed). Same ficha: it keeps waiting.
+DECISION_LABEL = "lf-request-decision"
+ACTIVE = ("queued", "in_progress", "waiting", "pending", "requested")
+
+
+def decision_resume(root: Path, request: str, request_file: Path, runs: list[dict]) -> str | None:
+    """RESUME, WAIT or None (no decision packet: the existing R1 logic decides)."""
+    from analysis.host.request_catalog import resolve, CatalogueBlocked
+    from pilot.orchestrator import decision_packet
+    number = int(request[4:])
+    issue = chain_lots.api(f"issues/{number}")
+    labels = {x.get("name") for x in (issue.get("labels") or []) if isinstance(x, dict)}
+    if DECISION_LABEL not in labels:
+        return None
+    comments = chain_lots.api_list(f"issues/{number}/comments")
+    pinned = decision_packet.latest_packet_pin(comments, request)
+    if pinned is None:
+        return None
+    try:
+        _, fixture = resolve(root, request_file.read_bytes())
+        current = decision_packet.pin_sha256(fixture)
+    except (CatalogueBlocked, OSError, ValueError):
+        return "WAIT"   # the catalogue no longer resolves: a human looks at it
+    if current == pinned:
+        return "WAIT"
+    # Scheduled runs are titled with main's SHA, not the request: count every
+    # T7 run after the latest packet. One active run: wait for it. A resume
+    # that keeps failing is bounded (the route watchdog already woke).
+    posted = max((str(c.get("created_at") or "") for c in comments
+                  if (c.get("user") or {}).get("login") == decision_packet.BOT
+                  and decision_packet.marker(request, pinned) in str(c.get("body") or "")),
+                 default="")
+    later = [r for r in runs if str(r.get("created_at") or "") > posted]
+    if any(r.get("status") in ACTIVE for r in later):
+        return "WAIT"
+    if sum(1 for r in later if r.get("status") == "completed"
+           and r.get("conclusion") == "failure") >= MAX_T7_FAILURES:
+        return "WAIT"
+    return "RESUME"
+
+
 def select(*, root: Path = ROOT) -> str | None:
     request_root = storage_path("requests_root", root=root)
     if not request_root.is_dir():
@@ -209,6 +255,11 @@ def select(*, root: Path = ROOT) -> str | None:
         # A candidate PR is already durable work; do not regenerate it.
         pending = generated_pr_touching(prs, request_file.parent.relative_to(root).as_posix())
         if pending is not None:
+            continue
+        resume = decision_resume(root, request, request_file, runs)
+        if resume == "RESUME":
+            return request_file.relative_to(root).as_posix()
+        if resume == "WAIT":
             continue
         pending = False
         matches = [row for row in runs if

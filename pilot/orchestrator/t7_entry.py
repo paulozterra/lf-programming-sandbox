@@ -67,6 +67,9 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     decision_gate = not (folder / "analysis.json").exists()
     if decision_gate:
         _DECISION_GATED.add(slug)
+    # CHG-0951: a decision stop leaves the request folder as it found it.
+    preexisting = {name for name in ("analysis.json", "state.json", "ficha_gaps.json")
+                   if (folder / name).exists()}
     try:
         # Only passed when there is an open DEFECT; A9 is identical without it.
         areas = finding_areas(collected)
@@ -85,7 +88,8 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     if not present:
         _ficha_readiness(folder, slug, package, base_sha)
     if decision_gate:
-        _decision_stop(folder, slug, package)
+        _decision_stop(folder, slug, package, source=source, root=root, base_sha=base_sha,
+                       preexisting=preexisting)
     # Use the SHA-pinned screen inventory, not inferred request prose.
     from analysis.host.fixture_readback_host import FixtureHost
     pinned = FixtureHost(source).read_all(raw.decode("utf-8").strip())
@@ -216,17 +220,29 @@ def ficha_decisions(package: dict) -> list[dict]:
             if isinstance(d, dict) and d.get("classification") in FICHA_DECISION_CLASSES]
 
 
-def _decision_stop(folder: Path, slug: str, package: dict) -> None:
+def _decision_stop(folder: Path, slug: str, package: dict, *, source: Path | None = None,
+                   root: Path | None = None, base_sha: str | None = None,
+                   preexisting=frozenset()) -> None:
     """A new request whose ficha has pending values stops here, before any
     reuse receipt, lot or exam exists: no attempt is spent. The analysis and
     intake state this run wrote are removed, so the request stays unadmitted
-    and is analysed again, with the corrected ficha, by a later T7."""
+    and is analysed again, with the corrected ficha, by a later T7.
+    CHG-0951: the decision packet (PG-10) is handed to the publishing step;
+    a request without decisions hands a CLEAR report (removes the label)."""
+    from pilot.orchestrator import decision_packet
     decisions = ficha_decisions(package)
     if not decisions:
+        if base_sha is not None:
+            decision_packet.write_report(decision_packet.clear(slug, base_sha))
         return
     if package.get("package_readiness_candidate") == "READY_CANDIDATE":
         raise EntryBlocked("ANALISIS_DECISION_INCONSISTENTE")
-    for name in ("analysis.json", "state.json"):
+    if source is not None and base_sha is not None:
+        decision_packet.write_report(decision_packet.packet(
+            slug, base_sha, package, decisions, source, root or folder.parents[2]))
+    for name in ("analysis.json", "state.json", "ficha_gaps.json"):
+        if name in preexisting or (name == "ficha_gaps.json" and source is None):
+            continue
         target = folder / name
         if target.is_file() and not target.is_symlink():
             target.unlink()
@@ -337,7 +353,17 @@ def main() -> int:
     args = parser.parse_args()
     try:
         value = process(args.root.resolve(), args.request_id, args.base_head_sha)
-    except (EntryBlocked, CatalogueBlocked, ReuseBlocked, ReportBlocked, ValueError,
+    except EntryBlocked as exc:
+        if str(exc) != DECISION_BLOCKED:
+            print("T7_BLOCKED:" + str(exc).split(":", 1)[0], file=sys.stderr)
+            return 2
+        # CHG-0951: a clean stop, not a failure. The packet step publishes the
+        # decisions; nothing is planned or committed for this request.
+        print("T7_DECISION_STOP:" + DECISION_BLOCKED, file=sys.stderr)
+        print(json.dumps({"request": args.request_id, "status": "REQUIRES_DECISION", "lots": 0},
+                         sort_keys=True))
+        return 0
+    except (CatalogueBlocked, ReuseBlocked, ReportBlocked, ValueError,
             KeyError, TypeError, OSError) as exc:
         text = str(exc).split(":", 1)[0]
         print("T7_BLOCKED:" + text, file=sys.stderr)

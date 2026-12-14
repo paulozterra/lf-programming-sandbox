@@ -1,0 +1,243 @@
+"""PG-10: the human decision packet of a request stopped in the analysis.
+
+Owner decision 13/12/2026 (point 4). When T7 stops a NEW request because its
+ficha has pending values or BLOQUEA checklist gaps (REQUIRES_DECISION), no lot
+is planned and no attempt is spent. T7 writes one report per request to a
+folder outside the repository (``LF_DECISION_PACKET_DIR``); this step:
+
+* publishes, once, a ``PROGRAMMING_HUMAN_DECISION_PACKET_V1`` comment on the
+  request's issue: one block per decision (question, options when the source
+  suggests them, risk of not deciding, ``ficha:`` reference and resume
+  condition), plus the machine-readable packet;
+* adds the label ``lf-request-decision``.
+
+A report with status ``CLEAR`` (a new request analysed without decisions)
+removes that label if the issue still has it: the decision was resolved and
+the request goes on.
+
+Resume (``t7_pending_reconcile.decision_resume``): when a PR that corrects the
+ficha reaches main (its ``SOURCE_PIN.json`` changes), the scheduled T7 (R1,
+T33.2) analyses the request again with the new ficha. The packet's marker
+carries the ficha pin it was computed with. Nothing here decides for the owner.
+"""
+from __future__ import annotations
+# Resolve the trusted repository package for direct script execution.
+import sys as _project_sys
+from pathlib import Path as _project_Path
+_project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SCHEMA = "PROGRAMMING_HUMAN_DECISION_PACKET_V1"
+REPORT_DIR_ENV = "LF_DECISION_PACKET_DIR"
+LABEL = "lf-request-decision"
+LABEL_COLOR = "D93F0B"
+LABEL_DESCRIPTION = "La ficha tiene huecos: el pedido espera una decisión antes de programación (PG-10)"
+BOT = "github-actions[bot]"
+SLUG = re.compile(r"req-([1-9][0-9]*)\Z")
+SHA = re.compile(r"[0-9a-f]{40}\Z")
+PIN = re.compile(r"[0-9a-f]{64}\Z")
+MARKER = re.compile(r"<!-- " + SCHEMA + r":(req-[1-9][0-9]*):([0-9a-f]{64}) -->")
+LIMIT = 60_000
+RISK = {
+    "FICHA_PENDING_VALUE": ("Sin este valor el constructor tendría que inventarlo y el examen no tendría "
+                            "contra qué medirlo: el lote perdería intentos por un hueco de la ficha."),
+    "FICHA_CHECKLIST_BLOQUEA": ("Sin definirlo en la ficha, esa parte técnica se improvisa y el examen no "
+                                "tiene contra qué medirla: el lote perdería intentos por un hueco de la ficha."),
+}
+
+
+def pin_sha256(fixture: Path) -> str:
+    """Identity of the ficha the analysis used: its SOURCE_PIN.json bytes."""
+    return hashlib.sha256((fixture / "SOURCE_PIN.json").read_bytes()).hexdigest()
+
+
+def marker(slug: str, pin: str) -> str:
+    return f"<!-- {SCHEMA}:{slug}:{pin} -->"
+
+
+def _resume(fixture_rel: str, path: str) -> str:
+    return (f"Un PR que defina `{path}` en `{fixture_rel}` entra a main (cambia su `SOURCE_PIN.json`). "
+            "La T7 programada vuelve a analizar el pedido con la ficha nueva; no hay lotes, así que no se "
+            "gasta ningún intento.")
+
+
+def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixture: Path,
+           root: Path) -> dict:
+    """The packet of one stopped request (pure function of the analysis)."""
+    try:
+        rel = fixture.resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        rel = fixture.name
+    blocks = []
+    for d in sorted(decisions, key=lambda x: x["code"]):
+        path = (d.get("origin") or {}).get("ficha_path") or "ficha:"
+        blocks.append({
+            "code": d["code"], "classification": d.get("classification"),
+            "question": d.get("question"),
+            "options": list(d.get("options") or []),
+            "risk": RISK.get(d.get("classification"), RISK["FICHA_CHECKLIST_BLOQUEA"]),
+            "reference": path,
+            "source_refs": list((d.get("origin") or {}).get("source_refs") or []),
+            "resume_condition": _resume(rel, path),
+        })
+    stop = package.get("research_stop") or {}
+    return {
+        "schema_version": SCHEMA, "request": slug, "base_sha": base_sha,
+        "status": "REQUIRES_DECISION",
+        "screen": (package.get("request_context") or {}).get("target_ref"),
+        "blocking_code": stop.get("blocking_code"),
+        "package_readiness_candidate": package.get("package_readiness_candidate"),
+        "ficha": {"fixture": rel, "source_pin_sha256": pin_sha256(fixture),
+                  "source_snapshot_sha256": package.get("source_snapshot_sha256")},
+        "decisions": blocks,
+        "lots_planned": 0, "attempts_spent": 0,
+    }
+
+
+def clear(slug: str, base_sha: str) -> dict:
+    return {"schema_version": SCHEMA, "request": slug, "base_sha": base_sha, "status": "CLEAR"}
+
+
+def write_report(doc: dict) -> None:
+    out = os.environ.get(REPORT_DIR_ENV)
+    if not out:
+        return
+    Path(out).mkdir(parents=True, exist_ok=True)
+    (Path(out) / (doc["request"] + ".json")).write_text(
+        json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n", "utf-8")
+
+
+def body(doc: dict) -> str:
+    lines = [marker(doc["request"], doc["ficha"]["source_pin_sha256"]),
+             f"**Paquete de decisión humana** (`{SCHEMA}`, PG-10)", "",
+             f"El análisis de este pedido se detuvo con `REQUIRES_DECISION` (`{doc.get('blocking_code')}`): "
+             f"la ficha `{doc['ficha']['fixture']}` tiene {len(doc['decisions'])} huecos que no pueden llegar "
+             "a programación. No se planificó ningún lote ni se gastó ningún intento.", ""]
+    for i, d in enumerate(doc["decisions"], 1):
+        lines += [f"### {i}. `{d['code']}`", "",
+                  f"- **Pregunta:** {d['question']}",
+                  "- **Opciones:** " + (", ".join(f"`{o}`" for o in d["options"]) if d["options"]
+                                        else "la regla no sugiere opciones."),
+                  f"- **Riesgo de no decidir:** {d['risk']}",
+                  f"- **Referencia:** `{d['reference']}`"
+                  + (" (" + ", ".join(f"`{r}`" for r in d["source_refs"]) + ")" if d["source_refs"] else ""),
+                  f"- **Reanudación:** {d['resume_condition']}", ""]
+    lines += ["La etiqueta `lf-request-decision` se quita sola cuando el pedido vuelve a analizarse sin "
+              "decisiones pendientes.", "", "<details><summary>Paquete (JSON)</summary>", "", "```json",
+              json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True), "```", "</details>"]
+    text = "\n".join(lines)
+    return text if len(text) <= LIMIT else text[:LIMIT] + "\n…(recortado)"
+
+
+def _gh(args: list[str], payload: dict | None = None):
+    done = subprocess.run(["gh", "api", *args] + (["--input", "-"] if payload is not None else []),
+                          input=json.dumps(payload) if payload is not None else None,
+                          capture_output=True, text=True, timeout=60)
+    if done.returncode != 0:
+        raise RuntimeError("DECISION_PACKET_GITHUB_FAILED")
+    return json.loads(done.stdout or "null")
+
+
+def _add_label(repo: str, number: int, gh) -> None:
+    try:
+        gh(["-X", "POST", f"repos/{repo}/issues/{number}/labels"], {"labels": [LABEL]})
+    except RuntimeError:
+        try:  # first use in the repository: create the label, then retry once
+            gh(["-X", "POST", f"repos/{repo}/labels"],
+               {"name": LABEL, "color": LABEL_COLOR, "description": LABEL_DESCRIPTION})
+        except RuntimeError:
+            pass
+        gh(["-X", "POST", f"repos/{repo}/issues/{number}/labels"], {"labels": [LABEL]})
+
+
+def _comments(repo: str, number: int, gh) -> list[dict]:
+    pages = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"])
+    return [c for page in pages or [] for c in (page if isinstance(page, list) else [page])
+            if isinstance(c, dict)]
+
+
+def latest_packet_pin(comments: list[dict], slug: str) -> str | None:
+    """The ficha pin of the latest packet the bot published for ``slug``."""
+    found = None
+    for c in comments:
+        if (c.get("user") or {}).get("login") != BOT:
+            continue
+        for m in MARKER.finditer(str(c.get("body") or "")):
+            if m.group(1) == slug:
+                found = m.group(2)
+    return found
+
+
+def notify(root: Path, report_file: Path, repo: str, gh=_gh) -> str:
+    doc = json.loads(report_file.read_text("utf-8"))
+    slug = doc.get("request")
+    match = SLUG.fullmatch(slug) if isinstance(slug, str) else None
+    if (doc.get("schema_version") != SCHEMA or match is None
+            or not SHA.fullmatch(str(doc.get("base_sha"))) or report_file.name != slug + ".json"):
+        return "DECISION_PACKET_REPORT_INVALID"
+    number = int(match.group(1))
+    from pilot.config.project_config import storage_path
+    meta = json.loads((storage_path("requests_root", root=root) / slug
+                       / "request_meta.json").read_text("utf-8"))
+    if meta.get("issue") != number:
+        return "DECISION_PACKET_ISSUE_INVALID"
+    issue = gh([f"repos/{repo}/issues/{number}"])
+    labels = {x.get("name") for x in (issue or {}).get("labels", []) if isinstance(x, dict)}
+    if (not isinstance(issue, dict) or issue.get("pull_request") or issue.get("state") != "open"
+            or "lf-request" not in labels):
+        return "DECISION_PACKET_ISSUE_NOT_OPEN"
+    if doc.get("status") == "CLEAR":
+        if LABEL not in labels:
+            return "DECISION_PACKET_CLEAR"
+        gh(["-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{LABEL}"])
+        return "DECISION_PACKET_LABEL_REMOVED"
+    if doc.get("status") != "REQUIRES_DECISION" or not doc.get("decisions") \
+            or not PIN.fullmatch(str((doc.get("ficha") or {}).get("source_pin_sha256"))):
+        return "DECISION_PACKET_REPORT_INVALID"
+    sign = marker(slug, doc["ficha"]["source_pin_sha256"])
+    if any(sign in str(c.get("body", "")) and (c.get("user") or {}).get("login") == BOT
+           for c in _comments(repo, number, gh)):
+        outcome = "DECISION_PACKET_ALREADY_POSTED"
+    else:
+        gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(doc)})
+        outcome = "DECISION_PACKET_POSTED"
+    if LABEL not in labels:
+        _add_label(repo, number, gh)
+    return outcome
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--reports", type=Path, required=True)
+    args = parser.parse_args(argv)
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        print("DECISION_PACKET_REPO_INVALID", file=sys.stderr)
+        return 1
+    if not args.reports.is_dir():
+        print("DECISION_PACKET_NONE")
+        return 0
+    failed = False
+    for report_file in sorted(args.reports.glob("req-*.json")):
+        try:
+            outcome = notify(args.root.resolve(), report_file, repo)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError,
+                subprocess.SubprocessError) as exc:
+            outcome, failed = "DECISION_PACKET_FAILED:" + type(exc).__name__, True
+        if outcome == "DECISION_PACKET_REPORT_INVALID":
+            failed = True   # never silent: the job fails and the route watchdog wakes
+        print(report_file.stem + ":" + outcome)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

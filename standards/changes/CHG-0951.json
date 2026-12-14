@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0951",
+  "title": "PG-10: paquete de decisión humana del pedido detenido en el análisis y reanudación con la ficha corregida",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 13/12/2026: encender el freno, punto 4 (paquete de decisión PG-10)"
+  },
+  "reason": "Cuando T7 detiene un pedido NUEVO con REQUIRES_DECISION (CHG-0949/0950), no planifica lotes ni gasta intentos y deja, en una carpeta fuera del repo (LF_DECISION_PACKET_DIR), el informe PROGRAMMING_HUMAN_DECISION_PACKET_V1: un bloque por decisión con pregunta, opciones si la ficha las sugiere, riesgo de no decidir, referencia ficha:… y condición de reanudación, más el pin de la ficha (sha256 de su SOURCE_PIN.json). Un paso nuevo de t7-request.yml (pilot/orchestrator/decision_packet.py, if: always(), sin continue-on-error: si falla, falla el job y despierta al watchdog) publica el paquete una sola vez por pin como comentario en el issue del pedido y agrega la etiqueta lf-request-decision (la crea si no existe); un pedido nuevo analizado sin decisiones deja un informe CLEAR que quita la etiqueta. T7 sale con 0 y T7_DECISION_STOP (antes de este cambio, CHG-0949 salía con 2): es una parada limpia y deja la carpeta del pedido como la encontró (sin analysis.json, state.json ni ficha_gaps.json nuevos), así que el pedido sigue sin admitir. Reanudación: el barrido programado de T7 (R1, t7_pending_reconcile.select, el mismo mecanismo de nuevo T7 de T33.2) vuelve a elegir un pedido abierto, sin análisis, con la etiqueta y con un paquete del bot cuyo pin difiere del de la ficha actual del catálogo: es decir, cuando un PR que corrige la ficha entró a main. Solo ese pedido; misma ficha: espera; una corrida de T7 activa: espera; tres corridas fallidas después del paquete: espera (watchdog). Sin etiqueta o sin paquete, R1 sigue igual que hoy. No hace falta volver a fijar la ficha en un pedido admitido: un pedido detenido nunca se admitió. Regla 8: los pedidos con análisis guardado (req-1306, req-1323 y todos los históricos) no pasan por el freno ni por este paso. Pruebas: pilot/orchestrator/test_chg0951_decision_packet.py (caso real sbx_saly_login, la ficha que fijó req-1323, y sbx_colab_list), que se agrega a la lista de pytest de T7 en ci.yml (por eso ADDITIVE). Depende de CHG-0949 y CHG-0950.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/t7-request.yml",
+      "pilot/orchestrator/decision_packet.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/orchestrator/test_chg0951_decision_packet.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1331"
+  }
+}
