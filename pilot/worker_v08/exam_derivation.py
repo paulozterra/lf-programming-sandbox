@@ -59,6 +59,7 @@ BRECHA_ANOTADA = "BRECHA_ANOTADA"          # cites a part annotated as a gap
 REGLA_CON_BRECHA = "REGLA_CON_BRECHA"      # only rules, and one of them rests on a gap
 SIN_EXPECTS = "SIN_EXPECTS_SIN_DESTINO"    # cites a NO_FUNCTIONAL_DESTINATION without expects
 SOLO_REGLA = "SOLO_REGLA"                  # CHG-0931: FRONTEND case citing only rules/request
+DIFERIDO = "DIFERIDO"                      # cites what the ficha defers (owner decision 14/12/2026)
 
 
 class DerivationError(ValueError):
@@ -119,6 +120,13 @@ def solo_regla(case, trace_kind: str) -> bool:
     return all(isinstance(i, str) and _kind(i)[0] in ("rule", "request") for i in items)
 
 
+def _deferred_hit(text: str, deferred) -> bool:
+    for token in deferred:
+        if re.search(r"(?<![A-Za-z0-9_-])" + re.escape(token) + r"(?![A-Za-z0-9_-])", text):
+            return True
+    return False
+
+
 def _no_contract_part(ref: str) -> str:
     return RUTA_INEXISTENTE
 
@@ -126,7 +134,7 @@ def _no_contract_part(ref: str) -> str:
 def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, rule_codes: set,
                lot_rules: set, request: str, public_path, gaps: list[dict],
                check_solo_regla: bool = False, contract_citation=None,
-               contract_expect=None) -> tuple[str, str] | None:
+               contract_expect=None, deferred=()) -> tuple[str, str] | None:
     """None when the case is derivable, else (prefix, motive): prefix is
     UNDERIVABLE, CONTRADICTS or CONTRADICTS_CONTRACT (CHG-0931, motive: the
     contract part). ``contract_citation(ref)`` and ``contract_expect(ref,
@@ -145,6 +153,11 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
                        and (k.startswith("ficha:") or k.startswith("contract:") and "#" in k)
                        for k in expects)):
         return UNDERIVABLE, CITA_INVALIDA
+    # Owner decision 14/12/2026: what the ficha defers is not built in this
+    # request, so no case may cite or expect it (``deferred``: its codes and
+    # response outcomes, from the request's A9 package).
+    if deferred and any(_deferred_hit(text, deferred) for text in list(items) + list(expects)):
+        return UNDERIVABLE, DIFERIDO
     gap_paths = [g["path"] for g in gaps if isinstance(g.get("path"), str)]
     gap_rules = {r for g in gaps for r in (g.get("rule_refs") or []) if isinstance(r, str)}
     kinds, cited_rules, cited_paths = set(), set(), []
@@ -268,16 +281,22 @@ def request_context(root: Path, request: str, area: str | None, code_root: Path 
     from pilot.config.project_config import storage_path
     folder = storage_path("requests_root", root=Path(root)) / request
     analysis = folder / "analysis.json"
-    contract, rules = None, set()
+    contract, rules, deferred = None, set(), []
     if analysis.is_file() and not analysis.is_symlink():
         package = json.loads(analysis.read_text("utf-8"))
         contract = fr.contract_sections(package)
         rules = {r.get("rule_code") for r in package.get("applicable_rules") or []
                  if isinstance(r, dict) and isinstance(r.get("rule_code"), str)}
+        if package.get("deferred_items"):   # owner decision 14/12/2026
+            from analysis.host import deferred_items
+            deferred = deferred_items.tokens(package["deferred_items"])
     doc = fr.request_gaps(folder)
     gaps = [] if doc is None else [g for g in doc.get("gaps") or []
                                    if isinstance(g, dict) and (area is None or area in (g.get("areas") or []))]
-    return {"contract": contract, "resolve": fr.resolve, "rule_codes": rules, "gaps": gaps}
+    context = {"contract": contract, "resolve": fr.resolve, "rule_codes": rules, "gaps": gaps}
+    if deferred:
+        context["deferred"] = deferred
+    return context
 
 
 def lot_for_task(root: Path, request: str, task_spec: dict) -> dict:

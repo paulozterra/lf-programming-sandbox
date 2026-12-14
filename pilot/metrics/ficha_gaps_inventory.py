@@ -71,6 +71,8 @@ def inventory(root: Path = ROOT) -> dict:
         if not folder.is_dir():
             continue
         contract, rules, general = fr.from_fixture(folder)
+        # Owner decision 14/12/2026: gaps a deferral absorbs are DIFERIDO.
+        deferred = fr.fixture_deferred(folder) if hasattr(fr, "fixture_deferred") else None
         rows = []
         for gap in fr.gaps(contract, rules, vocab, error_rule_codes=general,
                            service_rules=fr.rr.fixture_rules_from_folder(folder),
@@ -80,10 +82,12 @@ def inventory(root: Path = ROOT) -> dict:
                     if gap["path"].startswith("ficha:visible_states/") else WHAT.get(base, ""))
             rows.append({"element": gap["element"], "label": _label(contract, gap["element"]),
                          "missing": gap["missing"], "what": what, "path": gap["path"],
-                         "rule_refs": gap["rule_refs"], "severity": gap["severity"]})
+                         "rule_refs": gap["rule_refs"],
+                         "severity": "DIFERIDO" if deferred and gap["code"] in deferred else gap["severity"]})
         blocking = [r for r in rows if r["severity"] == "BLOQUEA"]
         fichas.append({"fixture": folder.relative_to(root).as_posix(), "screen": fr._screen(contract),
-                       "gaps": len(rows), "blocking": len(blocking), "rows": rows})
+                       "gaps": len(rows), "blocking": len(blocking), "rows": rows,
+                       **({"deferred": sum(r["severity"] == "DIFERIDO" for r in rows)} if deferred else {})})
     return {"schema_version": SCHEMA, "vocabulary": vocab.get("schema_version"),
             "checklist": spec.get("schema_version"),
             "total_gaps": sum(f["gaps"] for f in fichas),

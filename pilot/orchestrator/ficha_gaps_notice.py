@@ -37,6 +37,16 @@ def marker(slug: str, sha: str) -> str:
     return f"<!-- LF_FICHA_GAPS:{slug}:{sha} -->"
 
 
+def deferred_lines(report: dict) -> list[str]:
+    """Owner decision 14/12/2026: what the ficha defers (DIFERIDO, no bloquea)."""
+    from analysis.host import deferred_items
+    return deferred_items.markdown(
+        report.get("deferred"),
+        "**DIFERIDO** (no bloquea): la ficha deja esto para después. No se construye en este pedido, "
+        "GPT no lo programa y el examinador no lo examina; vuelve en un pedido `modifica` con la ficha "
+        "actualizada.")
+
+
 def body(report: dict) -> str:
     slug, sha = report["request"], report["base_sha"]
     lines = [marker(slug, sha), "**Ficha lista para programar** (T7, CHG-0915, modo aviso)"]
@@ -47,6 +57,7 @@ def body(report: dict) -> str:
                      "sigue sin brechas anotadas; revisar el run de T7.")
         return "\n".join(lines)
     gaps = [g for g in report.get("gaps") or [] if isinstance(g, str) and GAP.fullmatch(g)]
+    lines += deferred_lines(report)
     if not gaps:
         lines.append("La ficha define todo lo que el control pide para lo que el usuario ve o toca y las peticiones de servicios.")
         return "\n".join(lines)

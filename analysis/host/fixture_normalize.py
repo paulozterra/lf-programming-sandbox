@@ -224,7 +224,10 @@ def normalize(root: Path, request: str) -> tuple[str, dict, dict]:
             "records": []},
         "decision_asof.json": {"imitates": "public.fn_lf_decision_context_asof_resolve_v1",
             "schema_version": "LF_DECISION_CONTEXT_ASOF_RESOLUTION_V1",
-            "state": "UNKNOWN", "subject_ref": target},
+            "state": "UNKNOWN", "subject_ref": target,
+            # Owner decision 14/12/2026: the deferred items of the source, only
+            # when it declares them (a source without the key is unchanged).
+            **({"deferred": deepcopy(source["deferred"])} if "deferred" in source else {})},
         "semantic_signals.json": {"imitates": "external semantic producer for A1 / typed classification signals for A2",
             "simulation": True, "request_text": request,
             "a1_structured": a1, "a2_signals": a2,

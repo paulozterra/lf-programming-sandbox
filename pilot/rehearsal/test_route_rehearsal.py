@@ -982,3 +982,47 @@ def test_technical_profile_cases_are_real_requests():
         assert not (root / "pilot/runs" / case["slug"]).exists()
     assert rr.SHA40.fullmatch(spec["main"])
     assert spec["profile"] == "analysis/profile/sandbox_technical_profile_v1.json"
+
+
+def test_ficha_deferred_runs_both_sides_with_the_selector_without_secrets(monkeypatch, tmp_path):
+    """Owner decision 14/12/2026: deferred ficha items with real cases; the
+    side's code decides, no token; lot planning needs the disposable selector."""
+    assert "ficha-deferred" in rr.KINDS and "ficha-deferred" in rr.SELECTOR_KINDS
+    assert "ficha-deferred" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS
+    assert (rr.runs_side({"kind": "ficha-deferred"}, "base")
+            and rr.runs_side({"kind": "ficha-deferred"}, "ref"))
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_FICHA_DEFERRED_DONE",
+                                             "facts": {"status": "REHEARSAL_FICHA_DEFERRED_DONE",
+                                                       "deferred_mfa_decisions": []}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.ficha_deferred_side(tmp_path, tmp_path)
+    assert value["facts"]["deferred_mfa_decisions"] == []
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("ficha_deferred.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.FICHA_DEFERRED_TIMEOUT
+    diff = rr.diff_sides("ficha-deferred", {"facts": {"deferred_mfa_decisions": ["X"]}}, value)
+    assert diff["changed"] == ["deferred_mfa_decisions"]
+
+
+def test_ficha_deferred_cases_are_real_requests_and_never_touch_the_repository_ficha():
+    """The ficha of req-1323 and req-1201 are real; the deferral exists only in
+    the fixture (applied in the disposable clone); the new slugs are unused."""
+    spec = json.loads((Path(rr.__file__).with_name("fixtures") / "ficha_deferred" / "cases.json")
+                      .read_text("utf-8"))
+    root = Path(rr.__file__).resolve().parents[2]
+    for request in (spec["source_request"], spec["clear"]["source_request"], spec["historical"]["request"]):
+        assert (root / "pilot/runs" / request / "request.md").is_file()
+    for slug in spec["slugs"].values():
+        assert not (root / "pilot/runs" / slug).exists()
+    asof = json.loads((root / spec["fixture"] / "decision_asof.json").read_text("utf-8"))
+    assert "deferred" not in asof
+    assert rr.SHA40.fullmatch(spec["main"])
+    from analysis.host import deferred_items
+    assert deferred_items._entry_problems(spec["deferral"], spec["deferral"]["code"].split(":")[1]) == []

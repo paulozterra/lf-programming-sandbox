@@ -41,7 +41,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
-         "ficha-decision", "technical-profile")
+         "ficha-decision", "technical-profile", "ficha-deferred")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -56,7 +56,7 @@ WORKER_PYTHON = "/tmp/lf-worker-control/bin/python"
 LF_PYTHON = "/usr/local/bin/lf-python"
 CANARY_TIMEOUT = 16 * 60
 API_KINDS = ("registry-diff", "sweep-dry")
-SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark")
+SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark", "ficha-deferred")
 # CHG-0922: t7-dry after re-marking the side's registry with its own code.
 T7_KINDS = ("t7-dry", "t7-remark")
 # CHG-0953: T7 reads refs/remotes/origin/main live (A4's dependency
@@ -112,6 +112,12 @@ FICHA_DECISION_TIMEOUT = 15 * 60
 # (req-1201 regenerated at its admission commit, its text as a new request
 # with and without the profile, R1's resume), in a disposable clone, offline.
 TECHNICAL_PROFILE_TIMEOUT = 15 * 60
+# ficha-deferred (owner decision 14/12/2026): deferred ficha items with real
+# cases through the side's T7 (req-1323's ficha deferring MFA in a disposable
+# clone: incoherent, still stopped by the lockout, resolved with lots; req-1201
+# unchanged and regenerated at its admission commit). Lot planning needs the
+# disposable selector (SELECTOR_KINDS).
+FICHA_DEFERRED_TIMEOUT = 20 * 60
 # audit-ficha-brecha (CHG-0917): synthetic audit findings and owner closures
 # through the side's T7 finding policy and report validator (throwaway repo).
 AUDIT_FICHA_TIMEOUT = 10 * 60
@@ -603,6 +609,18 @@ def technical_profile_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def ficha_deferred_side(tree: Path, out_dir: Path) -> dict:
+    """Owner decision 14/12/2026: the side's handling of deferred ficha items."""
+    report = out_dir / "ficha_deferred.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("ficha_deferred.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=FICHA_DEFERRED_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_FICHA_DEFERRED_NO_REPORT",
+        "facts": {"status": "REHEARSAL_FICHA_DEFERRED_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def contract_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0931: the side's exam-vs-contract control (publish and T40)."""
     report = out_dir / "contract.json"
@@ -849,6 +867,8 @@ def cmd_side(args) -> int:
         value = ficha_decision_side(tree, out.parent)
     elif kind == "technical-profile":
         value = technical_profile_side(tree, out.parent)
+    elif kind == "ficha-deferred":
+        value = ficha_deferred_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -922,7 +942,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
-                "technical-profile"):
+                "technical-profile", "ficha-deferred"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

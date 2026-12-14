@@ -362,6 +362,11 @@ def document(request: str, package: dict, *, include_service_requests: bool = Tr
            "gaps": gaps(contract, rule_index(package), error_rule_codes=error_rules(package),
                         service_rules=package.get("applicable_rules", []) if include_service_requests else (),
                         checklist_spec=spec, pending=package.get("decisions_pending") or ())}
+    if package.get("deferred_items"):
+        # Owner decision 14/12/2026: what the ficha defers, with the gaps it
+        # absorbed (DIFERIDO, never BLOQUEA). Absent without a mark.
+        from analysis.host import deferred_items
+        doc["deferred"] = deferred_items.summary(package["deferred_items"])
     if spec is not None:
         doc["checklist"] = spec["schema_version"]
         doc["checklist_sha256"] = checklist_sha256()
@@ -481,6 +486,35 @@ def fixture_pending(folder: Path) -> list[dict]:
     effective = [r.get("code") for r in _list(pinned["effective_rules.json"].get("rules"))
                  if isinstance(r, dict)]
     return pending_decisions.detect(pinned, set(linked) | set(effective), screen)
+
+
+def fixture_deferred(folder: Path) -> set | None:
+    """Owner decision 14/12/2026, dry run: the gap codes of a fixture folder
+    that its deferred items absorb (severity DIFERIDO), or None when the
+    ficha defers nothing. Like from_fixture, a direct read."""
+    from analysis.a9 import pending_decisions
+    from analysis.host import deferred_items
+    names = deferred_items.SCANNED + (deferred_items.FILE,)
+    raw = {name: json.loads((folder / name).read_text("utf-8"))
+           for name in names if (folder / name).is_file()}
+    if not deferred_items.declared(raw):
+        return None
+    pin = folder / "SOURCE_PIN.json"
+    target = json.loads(pin.read_text("utf-8")).get("fixture_id") if pin.is_file() else None
+    screen = _screen(_dict(raw["screen_contract.json"].get("contract")))
+    filtered, _ = deferred_items.apply(raw, target or screen)
+
+    def codes(pinned: dict) -> set:
+        direct, effective = pinned["direct_rules.json"], pinned["effective_rules.json"]
+        rules = {r.get("code") for r in _list(direct.get("linked_rules")) + _list(effective.get("rules"))
+                 if isinstance(r, dict)}
+        contract, by_ref, general = from_fixture_texts(json.dumps(pinned["screen_contract.json"]),
+                                                       json.dumps(direct))
+        return {row["code"] for row in gaps(
+            contract, by_ref, error_rule_codes=general,
+            service_rules=rr.fixture_rules(json.dumps(direct), json.dumps(effective)),
+            checklist_spec=checklist(), pending=pending_decisions.detect(pinned, rules, screen))}
+    return codes(raw) - codes(filtered)
 
 
 def main(argv=None) -> int:

@@ -399,6 +399,9 @@ def build(result, request_raw):
         "material_unknowns": deepcopy(a6.get("unresolved_material_items", [])),
         "decisions_pending": (deepcopy(a5.get("pending_owner_decisions", []))
                               + deepcopy(result.get("ficha_decisions_pending", []))),
+        # Owner decision 14/12/2026: only when the ficha defers something.
+        **({"deferred_items": deepcopy(result["deferred_items"])}
+           if result.get("deferred_items") else {}),
         "programming_context_snapshot": snapshot,
         "applicable_rules": deepcopy(snapshot["applicable_rules"]),
         "applicable_invariants": deepcopy(snapshot["applicable_invariants"]),

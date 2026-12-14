@@ -1070,6 +1070,11 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         "lots":lots,"topological_order":[lot["id"] for lot in lots],
         "production_authority":False,"handoff_allowed":False,
         "worker_invoked":False,"pg07_projection_status":"PENDING_ROLE_AND_SKILL_BINDING_CP3_4"}
+    # Owner decision 14/12/2026: the plan lists what the ficha defers (no lot
+    # carries it). Absent without a mark: historical plans replay unchanged.
+    if package_original.get("deferred_items"):
+        from analysis.host import deferred_items
+        document["deferred"]=deferred_items.summary(package_original["deferred_items"])
     # Preserve the exact already-produced PG05 exit, rather than only its
     # digest, in the existing plan. This does not rebind its target to the
     # historical intake predecessor or create a second planning registry.

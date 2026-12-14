@@ -276,6 +276,22 @@ def undefined_for(folder: Path, area) -> dict:
     return {"status": "OK", "screen": doc.get("screen"), "gaps": rows}
 
 
+def deferred_for(folder: Path) -> list[dict]:
+    """Owner decision 14/12/2026: what the request's ficha defers (from its
+    pinned A9 package). Empty when nothing is deferred."""
+    analysis = folder / "analysis.json"
+    if analysis.is_symlink() or not analysis.is_file():
+        return []
+    try:
+        package = json.loads(analysis.read_text("utf-8"))
+    except (OSError, ValueError):
+        raise BriefBlocked("EXAMINER_BRIEF_ANALYSIS_INVALID") from None
+    if not isinstance(package, dict) or not package.get("deferred_items"):
+        return []
+    from analysis.host import deferred_items
+    return deferred_items.summary(package["deferred_items"])
+
+
 def build_brief(root: Path, request: str, task: str, write_paths: list[str],
                 requirement_ids: list[str], issue: int | None = None) -> dict:
     if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
@@ -309,6 +325,7 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
                 context[rel] = text
     existing = {rel: _read_small(root, rel) for rel in write_paths
                 if _read_small(root, rel) is not None}
+    deferred = deferred_for(folder)
     return {
         "schema_version": "LF_EXAMINER_BRIEF_V1",
         "issue": issue, "request": request, "task": task,
@@ -335,6 +352,8 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         "rules": rules,
         # CHG-0915: what the ficha does not define is not examinable.
         "undefined": undefined_for(folder, lot.get("area")),
+        # Owner decision 14/12/2026: out of scope (deferred), never examined.
+        **({"deferred": deferred} if deferred else {}),
         "rules_without_text": missing,
         "rule_resolution": rule_resolution,
         "context_files": context,
@@ -394,6 +413,13 @@ def render_md(brief: dict) -> str:
         lines.append("Estas rutas de la ficha no están definidas: el constructor decide y no se "
                      "examinan. Ningún caso puede exigirlas ni derivarse de ellas.")
         lines += [f"- `{g['path']}` ({g['code']})" for g in undefined["gaps"]]
+    if brief.get("deferred"):
+        from analysis.host import deferred_items
+        lines += ["", "## Fuera de alcance (diferido): no se examina", ""]
+        lines += deferred_items.markdown(
+            brief["deferred"], "La ficha deja esto para después: no se construye en este pedido. Ningún "
+            "caso puede exigirlo, citarlo ni derivarse de ello; `publish_exam.py` bloquea el caso "
+            "(`EXAM_CASE_UNDERIVABLE:<caso>:DIFERIDO`).")
     lines += ["", "## Pruebas visibles del lote", "```json",
               json.dumps(brief["visible_acceptance_commands"], ensure_ascii=False, indent=1),
               "```", "", "## Archivos de contexto"]
