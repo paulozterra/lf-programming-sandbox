@@ -61,10 +61,14 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         collected = collect_findings(root, stored_policy["cutoff_commit"], slug)
     else:
         print("T7_FINDING_POLICY:LEGACY_RECEIPT_WITHOUT_POLICY", file=sys.stderr)
+    # Owner decision 13/12/2026: pending ficha values stop a NEW request in
+    # the analysis (REQUIRES_DECISION). A request with a stored analysis is a
+    # historical receipt and is replayed byte for byte (rule 8).
+    decision_gate = not (folder / "analysis.json").exists()
     try:
         # Only passed when there is an open DEFECT; A9 is identical without it.
         areas = finding_areas(collected)
-        generated = run_f4(root, slug=slug, fixtures=source,
+        generated = run_f4(root, slug=slug, fixtures=source, decision_gate=decision_gate,
                            **({"finding_areas": areas} if areas else {}))
     except ValueError as exc:
         # A1/A2's typed semantic signals are pinned to their original text.
@@ -78,6 +82,8 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     # untouched.
     if not present:
         _ficha_readiness(folder, slug, package, base_sha)
+    if decision_gate:
+        _decision_stop(folder, slug, package)
     # Use the SHA-pinned screen inventory, not inferred request prose.
     from analysis.host.fixture_readback_host import FixtureHost
     pinned = FixtureHost(source).read_all(raw.decode("utf-8").strip())
@@ -190,6 +196,43 @@ def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: d
     code = visible_contract.blocking_code(report)
     if code:
         raise EntryBlocked(code)
+
+
+DECISION_BLOCKED = "ANALISIS_REQUIERE_DECISION"
+
+
+def ficha_decisions(package: dict) -> list[dict]:
+    """The pending ficha decisions of an A9 package (owner decision 13/12/2026)."""
+    return [d for d in package.get("decisions_pending") or []
+            if isinstance(d, dict) and d.get("classification") == "FICHA_PENDING_VALUE"]
+
+
+def _decision_stop(folder: Path, slug: str, package: dict) -> None:
+    """A new request whose ficha has pending values stops here, before any
+    reuse receipt, lot or exam exists: no attempt is spent. The analysis and
+    intake state this run wrote are removed, so the request stays unadmitted
+    and is analysed again, with the corrected ficha, by a later T7."""
+    decisions = ficha_decisions(package)
+    if not decisions:
+        return
+    if package.get("package_readiness_candidate") == "READY_CANDIDATE":
+        raise EntryBlocked("ANALISIS_DECISION_INCONSISTENTE")
+    for name in ("analysis.json", "state.json"):
+        target = folder / name
+        if target.is_file() and not target.is_symlink():
+            target.unlink()
+    lines = ["T7_DECISION:" + d["code"] for d in decisions]
+    lines.append("T7_DECISION_BLOCKING:" + str(package["research_stop"].get("blocking_code")))
+    for line in lines:
+        print(line, file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write("\n".join("- `" + line + "`" for line in lines) + "\n")
+        except OSError:
+            pass
+    raise EntryBlocked(DECISION_BLOCKED)
 
 
 FICHA_REPORT_DIR_ENV = "LF_FICHA_GAPS_REPORT_DIR"

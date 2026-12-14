@@ -397,7 +397,8 @@ def build(result, request_raw):
         "package_readiness_candidate": _readiness(scopes),
         # Still unresolved as an *authority* fact despite simulated A8 STOP.
         "material_unknowns": deepcopy(a6.get("unresolved_material_items", [])),
-        "decisions_pending": deepcopy(a5.get("pending_owner_decisions", [])),
+        "decisions_pending": (deepcopy(a5.get("pending_owner_decisions", []))
+                              + deepcopy(result.get("ficha_decisions_pending", []))),
         "programming_context_snapshot": snapshot,
         "applicable_rules": deepcopy(snapshot["applicable_rules"]),
         "applicable_invariants": deepcopy(snapshot["applicable_invariants"]),

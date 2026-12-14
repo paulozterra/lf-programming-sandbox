@@ -1,0 +1,17 @@
+{
+  "schema_version": "SBX_FICHA_PENDING_DECISIONS_V1",
+  "note": "Qué cuenta como valor pendiente en una ficha (decisión del owner del 13/12/2026). Un pendiente detiene el análisis con REQUIRES_DECISION; nunca llega a programación. Los marcadores se comparan con el valor completo (sin espacios a los lados), no con texto en prosa: una etiqueta de datos como 'Pendiente' no es un marcador. null solo cuenta en las claves obligatorias que lista mandatory_null.",
+  "markers": {
+    "uppercase_prefix": ["PENDIENTE"],
+    "whole_value_case_insensitive": ["TBD", "por decidir", "por definir"]
+  },
+  "mandatory_null": {
+    "policy_parameters": true,
+    "rule_config_root": true
+  },
+  "contract_sections_excluded": ["rules", "policies"],
+  "blocking_code": "REQUIRES_DECISION:FICHA_CON_PENDIENTES",
+  "code_prefix": "REQUIRES_DECISION",
+  "contract_slot": "CONTRATO",
+  "options_keys": ["options", "opciones"]
+}
