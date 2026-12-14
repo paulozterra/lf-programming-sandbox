@@ -41,10 +41,14 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "exam-parity", "backend-demo-login", "chromium-pin", "reuse-attested",
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
-         "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate")
+         "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
+         "native-precheck")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
+# CHG-0963: the uncharged precheck on a real envelope runs the lot's visible
+# commands (Maven, Spring, PostgreSQL): same examiner job, facts compared.
+PRECHECK_KINDS = ("native-precheck",)
 # CHG-0912: the examiner's Chromium with Playwright's hosts blocked (own job:
 # the side's examiner_env.sh, the Worker's install as control, the FRONTEND
 # canary). What the workflow's steps leave in the out folder is read here.
@@ -104,6 +108,10 @@ CONTRACT_TIMEOUT = 10 * 60
 # with a synthetic failing reference and a verified public proposal, plus the
 # T40 selection on historical ranges, in a disposable clone, offline.
 REFERENCE_GATE_TIMEOUT = 15 * 60
+# native-precheck (CHG-0963): the side's native_precheck.py with the public
+# envelope of req1338backend2's attempt 2 against its registered base, in a
+# disposable clone, with the examiner's environment; no exam is ever loaded.
+PRECHECK_TIMEOUT = 22 * 60
 # std-baseline (CHG-0936): the C9 baseline step on a given commit (the
 # "request" field: a commit of this repository) with the side's standards
 # tools; its pinned JSX parser is installed by the side job (jsx output).
@@ -312,9 +320,9 @@ def cmd_plan(_args) -> int:
         print(json.dumps({"status": "REHEARSAL_REJECTED", "code": exc.code}))
         return 2
     sides = [c for c in cases if c["kind"] != "data-flyway" and c["kind"] not in EXAMINER_KINDS
-             and c["kind"] not in CHROMIUM_KINDS]
+             and c["kind"] not in CHROMIUM_KINDS and c["kind"] not in PRECHECK_KINDS]
     flyway = [c for c in cases if c["kind"] == "data-flyway"]
-    examiner = [c for c in cases if c["kind"] in EXAMINER_KINDS]
+    examiner = [c for c in cases if c["kind"] in EXAMINER_KINDS + PRECHECK_KINDS]
     chromium = [c for c in cases if c["kind"] in CHROMIUM_KINDS]
     write_outputs({"side_cases": json.dumps(sides, separators=(",", ":")),
                    "flyway_cases": json.dumps(flyway, separators=(",", ":")),
@@ -649,6 +657,18 @@ def reference_gate_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def precheck_side(tree: Path, out_dir: Path) -> dict:
+    """CHG-0963: the side's uncharged precheck on a real envelope."""
+    report = out_dir / "precheck.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("precheck_rehearsal.py")), str(tree),
+                   str(report)], tree, clean_env(), timeout=PRECHECK_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_NATIVE_PRECHECK_NO_REPORT",
+        "facts": {"status": "REHEARSAL_NATIVE_PRECHECK_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def std_baseline_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0936: baseline-check on the case's target commit with the side's
     standards tools (and its pinned JSX parser, when it has one)."""
@@ -888,6 +908,8 @@ def cmd_side(args) -> int:
         value = ficha_deferred_side(tree, out.parent)
     elif kind == "reference-gate":
         value = reference_gate_side(tree, out.parent)
+    elif kind == "native-precheck":
+        value = precheck_side(tree, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -961,7 +983,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
-                "technical-profile", "ficha-deferred", "reference-gate"):
+                "technical-profile", "ficha-deferred", "reference-gate", "native-precheck"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

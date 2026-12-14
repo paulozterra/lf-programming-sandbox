@@ -1084,3 +1084,43 @@ def test_ficha_deferred_never_touches_the_repository_ficha(tmp_path):
     assert [d["code"] for d in asof["deferred"]] == [fdef.SPEC["deferral"]["code"]]
     assert fdef.git(repo, "rev-list", "--count", "HEAD") == "3"
     assert digest(live) == before
+
+
+def test_native_precheck_runs_in_the_examiner_job_without_secrets(monkeypatch, tmp_path):
+    """CHG-0963: the side's precheck runs the lot's visible commands, so it
+    needs the examiner's environment; isolated, no token."""
+    assert "native-precheck" in rr.KINDS and "native-precheck" in rr.PRECHECK_KINDS
+    assert "native-precheck" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+    assert rr.runs_side({"kind": "native-precheck"}, "base")
+    assert "native-precheck" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_NATIVE_PRECHECK_DONE",
+                                             "facts": {"status": "REHEARSAL_NATIVE_PRECHECK_DONE",
+                                                       "spotless_status": "FAIL"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.precheck_side(tmp_path, tmp_path)
+    assert value["facts"]["spotless_status"] == "FAIL"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("precheck_rehearsal.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.PRECHECK_TIMEOUT
+    diff = rr.diff_sides("native-precheck", {"facts": {"precheck": "ABSENT"}},
+                         {"facts": {"precheck": "PRESENT"}})
+    assert diff["changed"] == ["precheck"]
+
+
+def test_plan_sends_native_precheck_to_the_examiner_job_only(monkeypatch, tmp_path):
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    case = {"id": "dispatch", "kind": "native-precheck", "base_sha": "a" * 40, "ref_sha": "b" * 40}
+    monkeypatch.setattr(rr, "plan", lambda root, env: [case])
+    assert rr.cmd_plan(None) == 0
+    text = out.read_text()
+    outputs = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    assert json.loads(outputs["examiner_cases"]) == [case]
+    assert json.loads(outputs["side_cases"]) == [] and json.loads(outputs["chromium_cases"]) == []

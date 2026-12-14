@@ -1,0 +1,5 @@
+{
+  "schema_version": "LF_NATIVE_PRECHECK_LIMIT_V1",
+  "max_runs_per_task": 5,
+  "window_minutes": 60
+}

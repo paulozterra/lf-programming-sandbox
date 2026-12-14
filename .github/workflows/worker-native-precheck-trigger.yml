@@ -1,0 +1,41 @@
+name: LF Native precheck trigger
+run-name: lf-native-precheck-trigger
+
+# CHG-0963: the constructor pushes the same envelope it would send to
+# lf/native-proposal/<task> to lf/native-precheck/<task>. This job only runs
+# the trusted push guard from main; the precheck itself runs in
+# worker-native-precheck.yml (workflow_run, main's definition). Nothing here
+# is an attempt: worker-native.yml never lists this workflow.
+on:
+  push:
+    branches:
+      - 'lf/native-precheck/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-native-precheck:
+    name: Validate single registered envelope for the precheck (no secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted main for validation code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/heads/main
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate event branch, commit and single envelope JSON
+        shell: bash
+        env:
+          PRECHECK_SHA: ${{ github.sha }}
+          PRECHECK_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$PRECHECK_BRANCH" == lf/native-precheck/* ]]
+          # Checkout and validation code come exclusively from trusted main.
+          git -C control fetch --no-tags origin "$PRECHECK_SHA"
+          python3 control/pilot/worker_v08/native_precheck.py guard \
+            --control control --sha "$PRECHECK_SHA" --branch "$PRECHECK_BRANCH"
