@@ -993,6 +993,27 @@ def _data_visible_lots(folder: Path, lots: list, root: Path) -> list:
     return out
 
 
+def lots_deferred(items) -> list[dict]:
+    """The deferred items as the lot plan lists them: identifiers only, ASCII.
+
+    lots.json is hashed by two canonical forms (generate_chain writes UTF-8,
+    CP3.6 escapes to ASCII), so it may carry no non-ASCII text: the topic and
+    the reason stay in analysis.json, the decision packet, the brief and the
+    builder's material. A non-ASCII identifier is left out here, never altered."""
+    from analysis.host import deferred_items
+    out = []
+    for row in deferred_items.summary(items):
+        if not row["code"].isascii():
+            continue
+        out.append({"code": row["code"],
+                    "defined_by": row["defined_by"] if str(row["defined_by"]).isascii() else None,
+                    "owner_decision_date": (row["owner_decision_date"]
+                                            if str(row["owner_decision_date"]).isascii() else None),
+                    "leaves_out": [x for x in row["leaves_out"] if x.isascii()],
+                    "covers": [x for x in row["covers"] if isinstance(x, str) and x.isascii()]})
+    return out
+
+
 def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> dict:
     from intake import SLUG, normalized_request_bytes
     if not isinstance(run,str) or not SLUG.fullmatch(run):
@@ -1073,8 +1094,7 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
     # Owner decision 14/12/2026: the plan lists what the ficha defers (no lot
     # carries it). Absent without a mark: historical plans replay unchanged.
     if package_original.get("deferred_items"):
-        from analysis.host import deferred_items
-        document["deferred"]=deferred_items.summary(package_original["deferred_items"])
+        document["deferred"]=lots_deferred(package_original["deferred_items"])
     # Preserve the exact already-produced PG05 exit, rather than only its
     # digest, in the existing plan. This does not rebind its target to the
     # historical intake predecessor or create a second planning registry.

@@ -138,3 +138,24 @@ def test_request_context_reads_the_deferred_items_of_the_package(tmp_path):
     assert "deferred" not in ed.request_context(tmp_path, "req-1", None, code_root=ROOT)
     (folder / "analysis.json").write_text(json.dumps(_package(True)), "utf-8")
     assert ed.request_context(tmp_path, "req-1", None, code_root=ROOT)["deferred"] == sorted([RULE, STATE, OUTCOME])
+
+
+def test_the_lot_plan_lists_them_in_ascii_so_cp36_sees_no_drift():
+    """lots.json is hashed by generate_chain (UTF-8) and by CP3.6 (ASCII): the
+    deferred list there carries identifiers only (the rehearsal's
+    CP36_CHAIN_PLAN_DRIFT with the reason's accents)."""
+    sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
+    import chain_contract
+    import generate_chain
+    import plan_lots
+    rows = plan_lots.lots_deferred([copy.deepcopy(ITEM)])
+    assert [r["code"] for r in rows] == [ITEM["code"]]
+    assert "reason" not in rows[0] and "topic" not in rows[0]
+    assert set(rows[0]["leaves_out"]) == set(di.excluded_refs([ITEM]))
+    assert rows[0]["covers"] == [ITEM["covers"][0]["code"]]
+    lots = {"lots": [], "deferred": rows}
+    assert generate_chain.canonical(lots).isascii()
+    # The digest CP3.6 checks (chain_contract.validate_plan) is the one generate_chain wrote.
+    assert chain_contract.canonical(lots) == generate_chain.canonical(lots)
+    accented = dict(copy.deepcopy(ITEM), code="DIFERIDO:SBX-X:AUTENTICACIÓN")
+    assert plan_lots.lots_deferred([accented]) == []
