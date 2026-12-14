@@ -471,3 +471,4 @@
 | CHG-0949 | ADDITIVE | El análisis detiene con REQUIRES_DECISION una ficha con valores pendientes (pedidos nuevos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1329 |
 | CHG-0950 | ADDITIVE | Ficha lista: lista de chequeo con severidad; lo que BLOQUEA detiene el análisis (pedidos nuevos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1330 |
 | CHG-0951 | ADDITIVE | PG-10: paquete de decisión humana del pedido detenido en el análisis y reanudación con la ficha corregida |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1331 |
+| CHG-0953 | EDITORIAL | Ensayo de ruta: el main que ve la T7 de un caso del self-test se puede fijar (t7-remark-login, hermético) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1333 |
