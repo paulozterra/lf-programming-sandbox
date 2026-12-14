@@ -478,4 +478,4 @@
 | CHG-0956 | ADDITIVE | Ficha sbx_saly_login v6: decisiones del owner del 14/12/2026 y perfil técnico v1; el segundo factor queda diferido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1336 |
 | CHG-0957 | EDITORIAL | req-1323: BLOQUEADO por decisión del owner; lote CONTRATO perdido sin tercer intento |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1337 |
 | CHG-0958 | EDITORIAL | CP3.6: encadenamiento gobernado req-1338 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1343 |
-| CHG-0959 | EDITORIAL | CP3.5: integración verificada nativa req1338contrato1 (run 49367511158) |  | paulozterra |  |
+| CHG-0959 | EDITORIAL | CP3.5: integración verificada nativa req1338contrato1 (run 49367511158) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1344 |
