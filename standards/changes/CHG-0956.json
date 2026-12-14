@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0956",
+  "title": "Ficha sbx_saly_login v6: decisiones del owner del 14/12/2026 y perfil técnico v1; el segundo factor queda diferido",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 14/12/2026: huecos diferidos y ficha v6 del login de Saly (prompt-constructor-ficha-saly-login-v6-20261214.md)"
+  },
+  "reason": "Ficha sbx_saly_login v6 armada por el coordinador con las decisiones del owner del 14/12/2026 y el perfil técnico v1 (CHG-0954); se sube tal cual, sin editar (sha256 de cada archivo verificado contra su SOURCE_PIN.json; sha256 del zip 7fa9b7fc3d34fd71...). Cambian decision_asof.json, direct_rules.json, effective_rules.json, policies.json, screen_contract.json y SOURCE_PIN.json; adr, ekb, elements, inventory, relations, states y variants quedan iguales. Bloqueo con valor provisional del owner (5 fallos en 15 minutos bloquean 15 minutos, 429 LOCKED); segundo factor diferido con la marca de CHG-0955 (DIFERIDO:SBX-SALY-LOGIN:MFA, lo define Análisis: regla R-AUTH-MFA-BEFORE-SESSION, estado ST-MFA-REQUIRED y respuesta 200 MFA_REQUIRED del login); contraseña de las cuentas de prueba según P2.2; el resto de los puntos técnicos del perfil en la config de cada regla. La ficha del Inicio (sbx_saly_home) no cambia. Control de ficha lista sobre el análisis de un pedido nuevo modifica SBX-SALY-LOGIN: READY_CANDIDATE, decisions_pending vacío, el segundo factor DIFERIDO y un único aviso (EL-THEME-SELECTOR:rol_no_clasificado). El inventario de brechas (evidence/ficha_gaps) se regenera: saly_login pasa de 5 brechas y 4 BLOQUEA a 2 y 0, con el segundo factor DIFERIDO. Regla 8: los pedidos y recibos históricos no cambian (req-1323 fijó la v5 por commit). Las pruebas del freno (CHG-0949 a CHG-0951, CHG-0954 y CHG-0955) que usaban la ficha en vivo como caso real con pendientes leen ahora la ficha que fijó req-1323 (analysis/fixtures del commit 7da5b63 que cita su análisis, por analysis/host/req1323_ficha.py), sin cambiar ninguna expectativa; una prueba nueva comprueba que la marca de la v6 es coherente y difiere solo el segundo factor. ci.yml no cambia. Fuera de alcance: la ficha del Inicio, los exámenes, publish_exam.py, T40, auto_integrate, protecciones, secretos, Supabase, req-1306 y req-1323 y sus registros (el pedido nuevo lo hace GPT después de que esta ficha entre a main).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "analysis/a9/test_pending_decisions.py",
+      "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_login/decision_asof.json",
+      "analysis/fixtures/sbx_saly_login/direct_rules.json",
+      "analysis/fixtures/sbx_saly_login/effective_rules.json",
+      "analysis/fixtures/sbx_saly_login/policies.json",
+      "analysis/fixtures/sbx_saly_login/screen_contract.json",
+      "analysis/host/req1323_ficha.py",
+      "analysis/host/test_deferred_items.py",
+      "analysis/host/test_ficha_checklist.py",
+      "analysis/host/test_technical_profile.py",
+      "evidence/ficha_gaps/INVENTARIO.md",
+      "evidence/ficha_gaps/inventory.json",
+      "pilot/orchestrator/test_chg0949_ficha_decision.py",
+      "pilot/orchestrator/test_chg0950_ficha_checklist.py",
+      "pilot/orchestrator/test_chg0951_decision_packet.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1336"
+  }
+}
