@@ -1,0 +1,39 @@
+{
+  "deferred": [
+    {
+      "code": "DIFERIDO:SBX-SALY-LOGIN:MFA",
+      "covers": [
+        "FICHA_INCOMPLETA:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy:valor_pendiente"
+      ],
+      "defined_by": "ANALISIS",
+      "leaves_out": [
+        "ficha:states/SBX-SALY-LOGIN-ST-MFA-REQUIRED",
+        "response:POST /api/saly/auth/login 200 MFA_REQUIRED",
+        "rule:SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION"
+      ],
+      "owner_decision_date": "2026-12-14",
+      "reason": "Análisis define después la pantalla, el mensaje y la verificación del segundo factor; este pedido construye el login sin segundo factor.",
+      "topic": "Segundo factor (MFA) antes de la sesión"
+    }
+  ],
+  "gaps": [
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-LOGIN:SBX-SALY-LOGIN-EL-THEME-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-LOGIN-EL-THEME-SELECTOR/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-LOGIN"
+    }
+  ],
+  "mode": "AVISO",
+  "request": "req-1364",
+  "schema_version": "LF_FICHA_GAPS_V1",
+  "screen": "SBX-SALY-LOGIN",
+  "source_snapshot_sha256": "6a41d57f67321e9c5407ead74f17ac1a57991b4bdfce720a9925c2b0ebd22942",
+  "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
+  "vocabulary_sha256": "b6a34f2f7ba6bdaeba255540f15a401ff71c579f1ff7412806dd36c7d84fd33a"
+}
