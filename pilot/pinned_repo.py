@@ -34,10 +34,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # and req-1306 BLOCKED, req-1338 LOTS_PLANNED, profile v1.1, ficha v6.2.
 MAIN_7E5C611 = "7e5c61114d33841e95c14d4d903762373b889ca7"
 
-# Where the route keeps request data (pilot/config storage roots plus the lot
-# recovery ledger); a pinned checkout holds only these.
-REQUEST_PATHS = ("pilot/runs", "pilot/worker_v08/native_tasks",
-                 "pilot/orchestrator/chain_plans", "pilot/orchestrator/lot_recovery.json")
+
+
+def storage_roots() -> tuple[str, ...]:
+    """The request storage roots declared in pilot/config (T54: never literals)."""
+    from pilot.config.project_config import repo_storage
+    storage = repo_storage(None)
+    return tuple(storage[kind] for kind in ("requests_root", "registrations_root", "chain_plans_root"))
+
+
+# Where the route keeps request data (the storage roots plus the lot recovery
+# ledger); a pinned checkout holds only these.
+REQUEST_PATHS = (*storage_roots(), "pilot/orchestrator/lot_recovery.json")
 
 _SHA = re.compile(r"[0-9a-f]{40}")
 

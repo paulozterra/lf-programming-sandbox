@@ -32,10 +32,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXEMPTIONS = ROOT / "pilot/live_request_reads_exemptions.json"
-DATA_PREFIXES = ("pilot/runs", "pilot/worker_v08/native_tasks", "pilot/orchestrator/chain_plans")
 LIVE_ROOTS = frozenset({"ROOT", "REPO", "REPO_ROOT"})
 STORAGE_MARKERS = re.compile(r"requests_root|registrations_root|chain_plans_root|pilot/runs|state\.json"
                              r"|blocked_lot|request_blocked|request_for_task|lot_of_task")
+
+
+def _roots() -> tuple[str, str, str]:
+    """requests, registrations and chain plans roots, from pilot/config (T54)."""
+    from pilot.pinned_repo import storage_roots
+    return storage_roots()
 
 
 def _tracked(root: Path, *patterns: str) -> list[str]:
@@ -46,14 +51,16 @@ def _tracked(root: Path, *patterns: str) -> list[str]:
 
 def real_names(root: Path = ROOT) -> frozenset[str]:
     """Request folders and task names tracked at HEAD."""
+    requests, registrations, _ = _roots()
     names = set()
-    for path in _tracked(root, "pilot/runs", "pilot/worker_v08/native_tasks"):
-        parts = path.split("/")
-        if parts[1] == "runs" and len(parts) > 3:
-            names.add(parts[2])
-            if parts[3] == "templates" and path.endswith(".task.json"):
-                names.add(parts[-1][:-len(".task.json")])
-        elif path.startswith("pilot/worker_v08/native_tasks/") and path.endswith(".json"):
+    for path in _tracked(root, requests, registrations):
+        if path.startswith(requests + "/"):
+            parts = path[len(requests) + 1:].split("/")
+            if len(parts) > 1:
+                names.add(parts[0])
+                if parts[1] == "templates" and path.endswith(".task.json"):
+                    names.add(parts[-1][:-len(".task.json")])
+        elif path.endswith(".json"):
             names.add(Path(path).stem)
     return frozenset(names)
 
@@ -92,6 +99,7 @@ def _name(func: ast.AST) -> str | None:
 
 
 def scan_source(path: str, source: str, real: frozenset[str], api: frozenset[str]) -> list[str]:
+    prefixes = _roots()
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -100,7 +108,7 @@ def scan_source(path: str, source: str, real: frozenset[str], api: frozenset[str
     for node in ast.walk(tree):
         if (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)
                 and isinstance(node.right, ast.Constant) and isinstance(node.right.value, str)
-                and node.right.value.startswith(DATA_PREFIXES) and _live(node.left)):
+                and node.right.value.startswith(prefixes) and _live(node.left)):
             keys.append(f"{path}::F1::{node.right.value}")
         elif isinstance(node, ast.Call):
             values = [*node.args, *(k.value for k in node.keywords)]
@@ -134,5 +142,6 @@ def exemptions(path: Path = EXEMPTIONS) -> dict[str, dict]:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))   # run as a script: import pilot.* from the repository
     json.dump(dict(sorted(scan().items())), sys.stdout, ensure_ascii=False, indent=1)
     print()
