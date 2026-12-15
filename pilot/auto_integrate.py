@@ -919,6 +919,24 @@ def labeled_train_recovery(api, number):
     return "TRAIN_REDISPATCHED_CANCELLED" if runs else "TRAIN_REDISPATCHED_MISSING"
 
 
+PLAN_PREFIX = "lf/native-registration/plan-"
+
+
+def registered_plan_needs_owner(branch):
+    """CHG-0979 (owner, 15/12/2026): a T26 plan PR (plan-<task>-<sha>) for a
+    task already registered on main re-plans a lot GPT may already have
+    (CP3.6 re-derives the pages of a registered FRONTEND lot that never ran).
+    The owner labels it; Policy C never does. A T26 plan PR of a task not yet
+    registered (the refresh before its registration) keeps Policy C."""
+    from native_registration_family import registration_family
+    family, task = registration_family(branch)
+    if family != "auxiliary" or not branch.startswith(PLAN_PREFIX):
+        return
+    record = storage_path("registrations_root", task + ".json")
+    if record.exists() or record.is_symlink():
+        block("REGISTERED_PLAN_REQUIRES_OWNER")
+
+
 def labeled_bot_pr(api, number, kind, branch):
     """A Policy C family bot PR that already carries ready-to-merge.
     T42: an owner's label on an integration PR dispatches the Train once.
@@ -959,6 +977,8 @@ def evaluate_one(api, number):
         # gets no pull_request Train while the PR has conflicts, so dispatch
         # the Train once unless one already runs or merged for this label.
         return labeled_bot_pr(api, number, kind, pr["head"].get("ref"))
+    if kind == "registration":
+        registered_plan_needs_owner(pr["head"].get("ref", ""))
     if kind in ("generated-t7", "implemented-registry"):
         verify_generated_content(api, pr, paths, kind)
     if kind == "exam-retire":

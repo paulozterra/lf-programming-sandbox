@@ -538,7 +538,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # checks a re-anchor draft (registration + T32 record) against trusted main.
     # CHG-0928 (design approved by the coordinator 2026-12-11): it also checks the
     # real attempt proofs of the runs the T32 record gives back (H3).
-    "pilot/auto_integrate.py": "ec89a6fceec8bfefd0a08fc22ceaa56c6eb44943008c2a7e886c96a7a546acba",
+    # CHG-0979 (owner, 15/12/2026 11:11: the T26 plan PR of a registered lot "no se
+    # etiqueta solo: lo etiqueta el owner"): registered_plan_needs_owner refuses to
+    # label a plan-<task> PR whose task is registered on main; the owner's label path
+    # and every other PR are unchanged (test_chg0979_registered_pages).
+    "pilot/auto_integrate.py": "643a6f4ab03802e8a4d5adbcc86a6268ed5bf5421709c218a3255322e40594b5",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

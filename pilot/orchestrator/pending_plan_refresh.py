@@ -21,6 +21,7 @@ from pilot.config.project_config import ProjectConfigError, storage_path, storag
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -42,8 +43,72 @@ def _read(path: Path) -> dict:
     return json.loads(path.read_text("utf-8"))
 
 
-def refresh(root: Path, request: str, completed: dict) -> list[str]:
-    """Return the repository paths rewritten (empty when already current)."""
+def registered_pages(root: Path, request: str, lot_id: str) -> tuple[list[str], list[str]] | None:
+    """CHG-0979: the write paths of the FRONTEND lot ``lot_id`` re-derived from
+    the routes its ficha declares (CHG-0977, ``frontend_routes.lot_pages``)
+    on the checkout ``root``: ``(current, derived)``, or None when the lot is
+    not a FRONTEND lot of one functional module. Read-only."""
+    root = Path(root)
+    folder = storage_path("requests_root", root=root) / request
+    # A plan without its A9 package (legacy plans) keeps its pages.
+    if not all((folder / name).is_file() and not (folder / name).is_symlink()
+               for name in ("lots.json", "analysis.json")):
+        return None
+    lots = _read(folder / "lots.json")
+    lot = next((row for row in lots.get("lots", []) if isinstance(row, dict)
+                and row.get("id") == lot_id), None)
+    if lot is None:
+        raise PlanRefreshBlocked("PLAN_REFRESH_LOT_UNKNOWN")
+    current = lot.get("write_paths")
+    if (lot.get("area") != "FRONTEND" or not isinstance(current, list)
+            or any(not isinstance(path, str) for path in current)):
+        return None
+    from pilot.orchestrator import frontend_routes
+    rules = json.loads(frontend_routes.RULES.read_text("utf-8"))["routes"]
+    # The functional module T1 planned the lot for: contract_module when the
+    # lot reuses a contract, else the one module whose area files (T1's
+    # FRONTEND templates, e.g. the lib file) the lot writes.
+    module = lot.get("contract_module")
+    if not isinstance(module, str) or not module:
+        found = set()
+        for template in rules["FRONTEND"][1:]:
+            head, _, tail = template.partition("{module}")
+            pattern = re.compile(re.escape(head) + r"([a-z0-9][a-z0-9-]{0,62})" + re.escape(tail))
+            found |= {m.group(1) for path in current if (m := pattern.fullmatch(path))}
+        if len(found) != 1:
+            return None
+        module = found.pop()
+    try:
+        derived = frontend_routes.lot_pages(
+            _read(folder / "analysis.json"), lot.get("requirement_ids") or [],
+            rules["FRONTEND"][0].format(module=module), current, root=root)
+    except frontend_routes.RouteBlocked as exc:
+        raise PlanRefreshBlocked("PLAN_REFRESH_ROUTE_BLOCKED:"
+                                 + str(exc).split(":", 1)[0]) from exc
+    return sorted(current), derived
+
+
+def refresh_registered_pages(root: Path, request: str, completed: dict,
+                             lot_id: str) -> list[str]:
+    """CHG-0979: T26 for a lot that is already registered. Only its FRONTEND
+    pages are re-derived from the ficha routes; when they change, the whole
+    T26 refresh follows (same task identity, every pending template
+    regenerated). Empty when the pages are already the ones the ficha
+    declares. The caller proves the lot never ran (CP3.6)."""
+    if lot_id in completed:
+        raise PlanRefreshBlocked("PLAN_REFRESH_COMPLETED_LOT_CHANGED")
+    pages = registered_pages(root, request, lot_id)
+    if pages is None or pages[0] == pages[1]:
+        return []
+    return refresh(root, request, completed, pages={lot_id: pages[1]})
+
+
+def refresh(root: Path, request: str, completed: dict, *,
+            pages: dict[str, list[str]] | None = None) -> list[str]:
+    """Return the repository paths rewritten (empty when already current).
+
+    ``pages`` (CHG-0979) replaces the write paths of those pending lots
+    before the affected-test step."""
     root = Path(root)
     folder = storage_path("requests_root", root=root) / request
     lots = _read(folder / "lots.json")
@@ -52,7 +117,11 @@ def refresh(root: Path, request: str, completed: dict) -> list[str]:
         raise PlanRefreshBlocked("PLAN_REFRESH_LOTS_SHA_DRIFT")
     done = set(completed)
     pending = {lot["id"] for lot in lots["lots"]} - done
-    refreshed = dict(lots, lots=with_affected_tests(root, request, lots["lots"],
+    if set(pages or {}) - pending:
+        raise PlanRefreshBlocked("PLAN_REFRESH_COMPLETED_LOT_CHANGED")
+    planned = [dict(lot, write_paths=list(pages[lot["id"]]))
+               if lot["id"] in (pages or {}) else lot for lot in lots["lots"]]
+    refreshed = dict(lots, lots=with_affected_tests(root, request, planned,
                                                     only_ids=pending))
     for before, after in zip(lots["lots"], refreshed["lots"]):
         if before["id"] in done and before != after:
