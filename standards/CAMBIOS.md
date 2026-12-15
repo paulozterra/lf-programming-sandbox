@@ -493,3 +493,4 @@
 | CHG-0973 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1369 |
 | CHG-0974 | EDITORIAL | CP3.5: integración verificada nativa req1364backend1 (run 49560608578) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1370 |
 | CHG-0976 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1375 |
+| CHG-0977 | ADDITIVE | Las páginas del lote FRONTEND salen de las rutas de la ficha; control de rutas en el análisis |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |

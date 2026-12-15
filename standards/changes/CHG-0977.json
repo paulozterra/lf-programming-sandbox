@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0977",
+  "title": "Las páginas del lote FRONTEND salen de las rutas de la ficha; control de rutas en el análisis",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (15/12/2026, 10:28): arreglo de raíz, no un parche para Saly; /saly-inicio como página provisional con la Vista de referencia de P3.4. req-1364 (ficha sbx_saly_login v6.2): el FRONTEND req1364frontend2 (#1375) se registró con frontend/src/app/sbx-saly-login/page.tsx y GPT paró con 0 de 3 intentos; prompt-constructor páginas del FRONTEND desde las rutas de la ficha (15/12/2026)."
+  },
+  "reason": "Causa, confirmada en el código: T1 (pilot/orchestrator/atomize.py, _route) nombra la página del lote FRONTEND con la plantilla frontend/src/app/{module}/page.tsx de atomize_rules_v1.json, donde module sale del código de pantalla (SBX-SALY-LOGIN → sbx-saly-login). Con la exportación estática (frontend/next.config.ts, output: export) eso publica /sbx-saly-login, mientras la ficha exige /saly-login (context.route del contrato de pantalla), el destino /saly-inicio con su Vista de referencia (SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE, default_route y missing_destination, P3.4) y /saly-recuperar. /saly-recuperar salió bien porque su regla declara route (CHG-0261). En el login B2B no se notó porque su ficha declara page_route /sbx-b2b-login, igual al nombre derivado. (1) Arreglo de raíz: pilot/orchestrator/frontend_routes.py es la única función que lee las rutas que la ficha exige publicar a un lote FRONTEND: SCREEN (context.route del contrato A3 que A9 retiene, o page_route de una regla del lote), ENTRY (route de una regla del lote, como CHG-0261) y PROVISIONAL (default_route de una regla que también declara missing_destination, solo mientras esa página no exista en el checkout). Una ruta que no es un solo segmento (/api/...) no es página y se ignora; dos rutas de pantalla distintas para un lote frenan la planificación (FRONTEND_SCREEN_ROUTE_AMBIGUOUS). T1 reemplaza la página nombrada por el código de pantalla por la de la ruta de la pantalla y agrega las de entrada y las provisionales; frontend/src/lib/{module}.ts no cambia. No hizo falta una clave nueva en la ficha: v6.2 ya declara default_route y missing_destination. PG-06 cuenta frontend_routes.py entre los productores que compara (pg06_baseline.reproduce_sources). Re-derivación de todo pedido con átomos sellados, en su vista sellada como PG-06, con el código de main y con el de esta rama: solo cambian los cuatro pedidos Saly. req-1306 y req-1323 (ficha sin missing_destination) pasan a saly-login; req-1338 y req-1364 pasan a saly-login y saly-inicio provisional; el resto de sus átomos no cambia. El login B2B (req-1005, req-1226 frontend5, req-619, req-652, req-973), la lista de colaboradores (req-1095 frontend4), req-825 y req-1201 quedan idénticos; req-186, req-275, req-286 y req-391 ya difieren en main de la misma forma (cambios anteriores del productor) y req-175 y req-180 se frenan igual en los dos lados. (2) Control: write_scope.routes, dentro del control de alcance de escritura de CHG-0967 (t7_entry._write_scope, antes de cualquier plantilla, examen o intento), exige que cada ruta que la ficha pide publicar a los lotes FRONTEND del plan y cuya página aún no existe esté en el alcance de escritura de un lote FRONTEND. Si no, decisión BLOQUEA RUTA_FUERA_DE_ALCANCE (REQUIRES_DECISION:<pantalla>:RUTA#<ruta>), mismo freno y mismo paquete PG-10; T7 informa cada ruta con T7_ROUTE. El paquete explica el riesgo y la reanudación, y su huella agrega la del armado del lote (frontend_routes.py, atomize.py, atomize_rules_v1.json), así que R1 lo vuelve a analizar cuando cambian la ficha o el armado (t7_pending_reconcile). Con req-1364 tal como está en main (24a180c) el control frena con /saly-inicio y /saly-login fuera de alcance y /saly-recuperar en SOL-001; con las páginas derivadas pasa; req-1226 en su base no tiene ninguna ruta fuera de alcance. (3) req-1364: no se tocó. El mecanismo de variante existente (t4_admission.registration_variant) registra una tarea nueva (req1364frontend22) cuando la plantilla del lote cambia en main, con el examen del lote, su ensayo T40 y el control de CHG-0961, y el retiro E2 de CHG-0965 si no calza; ensayado en un clon: con las páginas derivadas la plantilla cambia solo en write_path_patterns (4 rutas) y max_changed_files (3 → 4), la identidad de la tarea se conserva y registration_variant devuelve req1364frontend22. Falta un paso gobernado que lleve a main el plan corregido de un lote YA registrado: T26 (pending_plan_refresh) solo corre al preparar un registro y solo agrega pruebas afectadas. Se propone aparte, sin construir, hasta el sí del owner. (4) Ensayo: pilot/orchestrator/test_chg0977_frontend_routes.py (18 pruebas, lecturas fijadas a commits, CHG-0972) y el ensayo write-scope (route-rehearsal.yml) ampliado: líneas T7_ROUTE y páginas del lote FRONTEND planificado, el control sobre req-1364 tal como está en main y la re-derivación de req-1364, req-1005, req-1226 y req-1095 con el código de cada lado; su caso de autoprueba frontend-routes compara main con esta rama.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/atomize.py",
+      "pilot/orchestrator/decision_packet.py",
+      "pilot/orchestrator/frontend_routes.py",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/orchestrator/test_chg0967_write_scope.py",
+      "pilot/orchestrator/test_chg0977_frontend_routes.py",
+      "pilot/orchestrator/test_pg37_evidence.py",
+      "pilot/orchestrator/write_scope.py",
+      "pilot/rehearsal/fixtures/write_scope/cases.json",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/write_scope_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0977.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
