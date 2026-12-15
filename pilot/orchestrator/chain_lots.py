@@ -1634,7 +1634,9 @@ def publish_registered_page_refresh(request: str, lot_id: str, binding: dict,
         return {"status": "PAGE_REFRESH_SKIPPED", "task": task, "reason_code": reason,
                 "current": pages[0], "derived": pages[1]}
     branch = f"lf/native-registration/plan-{task}-{head[:12]}"
-    close_stale_drafts(f"lf/native-registration/plan-{task}-", head[:12], request)
+    # The owner labels this PR (Policy C refuses it: REGISTERED_PLAN_REQUIRES_OWNER).
+    # An open one is kept while main moves, never closed and reopened under a
+    # new CHG; once merged, the next sweep re-derives on the new main.
     if (pending_draft(f"lf/native-registration/plan-{task}-")
             or run("git", "ls-remote", "--heads", "origin", branch)):
         return {"status": "PLAN_REFRESH_PENDING", "task": task, "branch": branch}
@@ -1648,8 +1650,9 @@ def publish_registered_page_refresh(request: str, lot_id: str, binding: dict,
         review = draft(root, branch, request, changed,
                        f"T26/CHG-0979: re-derive the FRONTEND pages of registered lot {lot_id} "
                        f"({task}) from the routes its ficha declares; the task never ran "
-                       "(no attempt, no run in progress, no open integration). The next "
-                       "sweep registers a variant with its own exam.",
+                       "(no attempt, no run in progress, no open integration). The owner "
+                       "labels this PR (Policy C does not). The next sweep registers a "
+                       "variant with its own exam.",
                        f"page refresh of registered lot {task}")
         return {"status": "PAGE_REFRESH_DRAFT", "task": task, "paths": changed,
                 "derived": pages[1], **review}

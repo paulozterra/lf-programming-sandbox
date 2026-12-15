@@ -260,3 +260,85 @@ def test_publish_checks_the_task_before_any_draft(tmp_path):
          patch.object(chain_lots, "task_activity") as activity:
         assert chain_lots.publish_registered_page_refresh("req-1", LOT, BINDINGS[LOT], {}, "c" * 40) is None
     activity.assert_not_called()
+
+
+def test_an_open_page_refresh_draft_is_kept_while_main_moves(tmp_path):
+    """The owner labels it: it is never closed and reopened under a new CHG."""
+    pages = (SALY_BEFORE, SALY_PAGES)
+    with patch.object(ppr, "registered_pages", return_value=pages), \
+         patch.object(chain_lots, "task_activity", return_value=None), \
+         patch.object(chain_lots, "pending_draft", return_value=True) as pending, \
+         patch.object(chain_lots, "close_stale_drafts") as close, \
+         patch.object(chain_lots, "worktree") as worktree:
+        result = chain_lots.publish_registered_page_refresh("req-1", LOT, BINDINGS[LOT], {}, "d" * 40)
+    assert result["status"] == "PLAN_REFRESH_PENDING"
+    pending.assert_called_once_with(f"lf/native-registration/plan-{TASK}-")
+    close.assert_not_called(); worktree.assert_not_called()
+
+
+# ---------------------------------------------------------------- Policy C
+
+def test_policy_c_never_labels_the_plan_pr_of_a_registered_task(tmp_path):
+    from pilot import auto_integrate as ai
+    registrations = tmp_path / "registrations"
+    registrations.mkdir()
+    plan = f"lf/native-registration/plan-{TASK}-0123456789ab"
+    with patch.object(ai, "storage_path",
+                      side_effect=lambda _kind, *parts, **_: registrations.joinpath(*parts)):
+        ai.registered_plan_needs_owner(plan)                 # task not registered: Policy C as before
+        (registrations / (TASK + ".json")).write_text("{}")
+        with pytest.raises(ai.PolicyBlocked, match="REGISTERED_PLAN_REQUIRES_OWNER"):
+            ai.registered_plan_needs_owner(plan)
+        # Other registration-family PRs of the same task keep Policy C.
+        ai.registered_plan_needs_owner(f"lf/native-registration/{TASK}-0123456789ab")
+        ai.registered_plan_needs_owner(f"lf/native-registration/pack-{TASK}-0123456789ab")
+
+
+def test_the_owner_label_on_that_plan_pr_still_reaches_the_train():
+    from pilot import auto_integrate as ai
+    from pilot.orchestrator import request_lifecycle
+    pr = {"head": {"ref": f"lf/native-registration/plan-{TASK}-0123456789ab", "sha": "e" * 40},
+          "labels": [{"name": ai.READY_LABEL}]}
+
+    class Api:
+        def request(self, method, path, body=None):
+            assert method == "GET"
+            return pr
+
+    with patch.object(ai, "pr_files", return_value=["x"]), \
+         patch.object(ai, "eligible_pr", return_value="registration"), \
+         patch.object(request_lifecycle, "require_pr_open", return_value=None), \
+         patch.object(ai, "registered_plan_needs_owner",
+                      side_effect=ai.PolicyBlocked("REGISTERED_PLAN_REQUIRES_OWNER")), \
+         patch.object(ai, "labeled_bot_pr", return_value="OWNER_LABEL_SEEN") as labeled:
+        assert ai.evaluate_one(Api(), 7) == "OWNER_LABEL_SEEN"
+    labeled.assert_called_once()
+
+
+def test_without_the_owner_label_policy_c_stops_before_any_check_or_label(tmp_path):
+    from pilot import auto_integrate as ai
+    from pilot.orchestrator import request_lifecycle
+    registrations = tmp_path / "registrations"
+    registrations.mkdir()
+    (registrations / (TASK + ".json")).write_text("{}")
+    pr = {"head": {"ref": f"lf/native-registration/plan-{TASK}-0123456789ab", "sha": "e" * 40},
+          "labels": []}
+    calls = []
+
+    class Api:
+        def request(self, method, path, body=None):
+            calls.append((method, path))
+            return pr
+
+        def pages(self, *args):
+            calls.append(("PAGES",) + args)
+            return []
+
+    with patch.object(ai, "pr_files", return_value=["x"]), \
+         patch.object(ai, "eligible_pr", return_value="registration"), \
+         patch.object(request_lifecycle, "require_pr_open", return_value=None), \
+         patch.object(ai, "storage_path",
+                      side_effect=lambda _kind, *parts, **_: registrations.joinpath(*parts)):
+        with pytest.raises(ai.PolicyBlocked, match="REGISTERED_PLAN_REQUIRES_OWNER"):
+            ai.evaluate_one(Api(), 7)
+    assert calls == [("GET", "/pulls/7")]
