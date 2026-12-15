@@ -3268,33 +3268,37 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         # the automatic examiner rewrites it on current main.
         from stale_exam import is_stale
         dependency_tasks = [bindings[d]["task_name"] for d in lot["depends_on"] if d in bindings]
-        if candidate == task and is_stale(ROOT, task, dependency_tasks):
+        # CHG-0983: E2 governs the candidate's own exam, for the lot task and
+        # for the registration variant that replaced its plan. A recovery
+        # successor (owner-authorized) stays out of E2, as before.
+        own_exam = lot_id not in recoveries
+        if own_exam and is_stale(ROOT, candidate, dependency_tasks):
             outcomes.append({"request": request, "lot_id": lot_id,
-                             **retire_stale_exam(request, task, head)})
+                             **retire_stale_exam(request, candidate, head)})
             continue
         # E2: a fresh exam whose reference fails its T40 rehearsal is retired
         # too (at most MAX_REHEARSAL_RETIRES per task); the examiner is told
         # which public visible command failed.
-        if candidate == task and pending_draft(f"lf/native-registration/{candidate}-"):
-            step = rehearsal_retire_step(request, task, head, dependency_tasks)
+        if own_exam and pending_draft(f"lf/native-registration/{candidate}-"):
+            step = rehearsal_retire_step(request, candidate, head, dependency_tasks)
             if step is not None:
                 outcomes.append({"request": request, "lot_id": lot_id, **step})
                 continue
         if pending_draft(f"lf/native-registration/{candidate}-"):
             from stale_exam import exam_retired
-            if candidate == task and exam_retired(ROOT, task):
+            if own_exam and exam_retired(ROOT, candidate):
                 # Its exam was retired (E2): the draft points to a removed
                 # holdout. Close it so admission requests and binds the new exam.
                 outcomes.append({"request": request, "lot_id": lot_id,
                                  "status": "REGISTRATION_WITHOUT_EXAM_CLOSED",
                                  "closed_prs": close_registration_drafts(
-                                     task, "El examen de esta tarea fue retirado (E2); "
-                                           "se registrará con el examen nuevo.", request)})
+                                     candidate, "El examen de esta tarea fue retirado (E2); "
+                                                "se registrará con el examen nuevo.", request)})
                 continue
             outcomes.append({"request": request, "lot_id": lot_id,
                              "status": "ALREADY_PREPARED"})
             continue
-        if candidate == task and pending_draft(f"lf/exam-retire/{task}-"):
+        if own_exam and pending_draft(f"lf/exam-retire/{candidate}-"):
             # Never prepare a registration on an exam whose retire is pending.
             outcomes.append({"request": request, "lot_id": lot_id,
                              "status": "EXAM_STALE_RETIRING"})
@@ -3302,8 +3306,8 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
         admission = admit_registration(request, chosen, lot, head)
         if admission is not None:
             from stale_exam import exam_retired
-            if candidate == task and exam_retired(ROOT, task):
-                admission = {**admission, "exam_retry": signal_exam_retry(task, request)}
+            if own_exam and exam_retired(ROOT, candidate):
+                admission = {**admission, "exam_retry": signal_exam_retry(candidate, request)}
             outcomes.append({"request": request, "lot_id": lot_id, **admission})
             continue
         outcomes.append({"request": request, "lot_id": lot_id,

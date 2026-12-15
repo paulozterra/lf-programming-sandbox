@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CHG-0984: rehearse, end to end and on the real request, the whole path of a
+"""CHG-0984 and CHG-0983: rehearse, end to end and on the real request, the whole path of a
 registration variant (req1364frontend22, the lot req1364frontend2 of req-1364
 re-planned by CHG-0979), with the side's own code.
 
@@ -41,10 +41,27 @@ step that fails (``stopped_at``) and says how far it got (``reached``):
   10_retiro_E2      Policy C on an E2 retire of the variant's exam: the lot is
                     resolved (the verdict is the retire's own rule)
 
-Notes (not part of the path): ``nota_t40_fallido_variante`` is what CP3.6 does
-today when the variant's registration draft fails its T40 (proposal of
-CHG-0984, not built). ``light`` runs skip the environment-bound parts of step
-3 (local iteration only; the rehearsal job never sets it).
+CHG-0983, from main with the exam and before the registration (step 5), the
+variant's registration draft fails its T40 (synthetic PR, checks and verdict
+line; the real rules read them):
+
+  11_T40_fallido    CP3.6: the real rehearsal_retire_step on the variant and
+                    retire_stale_exam (branch, commit with its cause, draft
+                    closed, comment on #1380, CI dispatch; all recorded)
+  12_vigilante      the CHG-0965 watcher (exam-rehearsal-retire.yml's handler)
+                    dispatches the sweep and resolves on the retire PR
+  13_politica_C     Policy C accepts the retire on trusted main
+  14_retiro_integrado the Train's request scope; merged, the exam is retired
+                    and the variant (not the lot task) spent one retire
+  15_examen_pedido_de_nuevo the next sweep: EXAMEN_PENDIENTE on #1380 and the
+                    real exam-retry signal (recorded)
+  16_cola_reintento the examiner queue takes #1380 with exam-retry
+  17_presupuesto    the same cause stops the loop; another cause retires
+  18_registro_con_examen_nuevo the new exam on main: the variant's
+                    registration is prepared on it (its holdout sha)
+
+``light`` runs skip the environment-bound parts of step 3 (local iteration
+only; the rehearsal job never sets it).
 """
 from __future__ import annotations
 
@@ -92,6 +109,28 @@ SUMMARY = {
     "playwright_lot": ("9_playwright", "lot_of_task"),
     "playwright_case_when_variant_runs": ("9_playwright", "case_of_lot_task_when_variant_runs"),
     "retiro_policy_c": ("10_retiro_E2", "policy_c"),
+    # CHG-0983: the variant's registration draft fails its T40
+    "t40_fallido_sweep": ("11_T40_fallido", "sweep"),
+    "t40_fallido_retire_step": ("11_T40_fallido", "retire_step_task"),
+    "t40_fallido_deleted": ("11_T40_fallido", "deleted"),
+    "t40_fallido_trailer": ("11_T40_fallido", "trailer"),
+    "t40_fallido_closed_draft": ("11_T40_fallido", "closed_draft"),
+    "t40_fallido_comment": ("11_T40_fallido", "commented_issue"),
+    "t40_fallido_ci": ("11_T40_fallido", "ci_dispatch"),
+    "vigilante_status": ("12_vigilante", "status"),
+    "vigilante_resolution": ("12_vigilante", "resolution"),
+    "retiro_variante_policy_c": ("13_politica_C", "policy_c"),
+    "retiro_train_scope": ("14_retiro_integrado", "train_scope"),
+    "retiro_count_variant": ("14_retiro_integrado", "variant_retire_count"),
+    "retiro_count_lot": ("14_retiro_integrado", "lot_task_retire_count"),
+    "pedido_de_nuevo_sweep": ("15_examen_pedido_de_nuevo", "sweep"),
+    "pedido_de_nuevo_exam_retry": ("15_examen_pedido_de_nuevo", "exam_retry"),
+    "pedido_de_nuevo_label": ("15_examen_pedido_de_nuevo", "labelled"),
+    "cola_reintento": ("16_cola_reintento", "exam_retry"),
+    "presupuesto_misma_causa": ("17_presupuesto", "same_cause"),
+    "presupuesto_otra_causa": ("17_presupuesto", "other_cause"),
+    "registro_nuevo_sweep": ("18_registro_con_examen_nuevo", "sweep"),
+    "registro_nuevo_ligado": ("18_registro_con_examen_nuevo", "bound_to_new_exam"),
 }
 
 
@@ -186,6 +225,7 @@ def step_queue(p: Path_, work: Path, ctx: dict) -> None:
         return [name for name in ("pending", "blocked", "in_flight", "stale")
                 if any(row["task"] == VARIANT for row in queue[name])]
 
+    ctx["issue"] = lambda labels: issue(key, lot, labels)
     retry = bucket(["exam-request", "exam-retry"])
     working = bucket(["exam-request", "examiner-working"])
     p.done("1_cola", retry == ["pending"], key_version=key.rsplit(":", 1)[1][:12], exam_retry=retry,
@@ -280,20 +320,37 @@ def step_exam_on_main(p: Path_, work: Path, ctx: dict) -> None:
     p.done("4_examen_en_main", scope == [REQUEST], train_scope=scope, paths=paths)
 
 
-def sweep(work: Path, ctx: dict, *, pending=False, extra=()):
+def sweep(work: Path, ctx: dict, *, pending=False, extra=(), reads=None, open_prs=None,
+          real=(), values=None):
+    """One CP3.6 sweep on the clone. GitHub is read for real except the paths
+    in ``reads`` (synthetic ``gh api`` answers) and ``open_prs`` (the open PR
+    list); every write is recorded, never sent (a push too). ``real`` names
+    functions run for real instead of stubbed; ``values`` overrides stubs."""
     from pilot.orchestrator import chain_lots as cl
     calls, drafted = [], {}
     real_run = cl.run
+    reads = reads or {}
+    prefix = f"repos/{REPO}/"
 
     def fake_run(*argv, **kw):
         if argv[:2] == ("gh", "api") and len(argv) == 3:
+            path = argv[2][len(prefix):] if argv[2].startswith(prefix) else None
+            if path in reads:
+                return reads[path]                # synthetic public metadata
             return real_run(*argv, **kw)          # a read (the job's read-only token)
+        if argv[:3] == ("gh", "pr", "list") and open_prs is not None and "--head" not in argv:
+            return json.dumps(open_prs)
         if argv and argv[0] == "gh":
             calls.append(list(argv))
             return "[]" if "list" in argv else ""
         if argv[:2] == ("git", "ls-remote"):
+            if "refs/heads/main" in argv:          # the retire's "main did not move"
+                return git(work, "rev-parse", "HEAD") + "\trefs/heads/main"
             return ""
-        if argv[:2] in (("git", "push"), ("git", "fetch")):
+        if argv[:2] == ("git", "push"):
+            calls.append(list(argv))              # recorded, never sent
+            return ""
+        if argv[:2] == ("git", "fetch"):
             raise RuntimeError("REHEARSAL_NO_REMOTE")
         return real_run(*argv, **kw)
 
@@ -308,8 +365,10 @@ def sweep(work: Path, ctx: dict, *, pending=False, extra=()):
              "failed_lots": {}, "open_integration_branches": [], "pending_draft": pending,
              "close_failed_old_registration_drafts": [], "listed_exam_requests": [],
              "exam_notice": None, "signal_exam_retry": "RECORDED", "require_green_base": None,
-             "publish_registered_page_refresh": None}
-    ps = [patch.object(cl, k, return_value=v) for k, v in stubs.items() if hasattr(cl, k)]
+             "publish_registered_page_refresh": None, **(values or {})}
+    overridden = {e.attribute for e in extra if hasattr(e, "attribute")}
+    ps = [patch.object(cl, k, return_value=v) for k, v in stubs.items()
+          if hasattr(cl, k) and k not in real and k not in overridden]
     ps += [patch.object(cl, "run", side_effect=fake_run),
            patch.object(cl, "draft", side_effect=fake_draft), *extra]
     for s in ps:
@@ -321,7 +380,7 @@ def sweep(work: Path, ctx: dict, *, pending=False, extra=()):
         res = cl.process_one_plan(REQUEST, lots, state, bindings, head, "TRAIN", True, None, None,
                                   history)
     finally:
-        for s in ps:
+        for s in reversed(ps):
             s.stop()
     rows = [o for o in res if o.get("lot_id") == LOT or o.get("task") in (LOT_TASK, VARIANT)]
     ctx["sweep_all"] = [{k: o.get(k) for k in ("lot_id", "task", "status", "reason_code") if o.get(k)}
@@ -340,12 +399,10 @@ def step_registration(p: Path_, work: Path, ctx: dict) -> None:
     files = sorted(drafted.get("files", {}))
     ok = statuses == ["DRAFT_PREPARED"] and tasks == [VARIANT] and registration in files
     if ok:
-        # Note (proposal of CHG-0984, not built): the same sweep while that
-        # draft is open and its T40 failed, before it reaches main.
-        try:
-            ctx["note"] = note_failed_t40(work, ctx)
-        except Exception as exc:
-            ctx["note"] = "ERROR:" + code(exc)
+        # Main with the variant's exam and before its registration: where
+        # steps 11-19 (the draft's T40 fails) start.
+        ctx["exam_head"] = git(work, "rev-parse", "HEAD")
+        ctx["registration_path"] = registration
         for rel, raw in drafted["files"].items():
             (work / rel).parent.mkdir(parents=True, exist_ok=True)
             (work / rel).write_bytes(raw)
@@ -509,16 +566,231 @@ def step_retire(p: Path_, work: Path) -> None:
     p.done("10_retiro_E2", verdict != "EXAM_RETIRE_LOT_UNRESOLVED", policy_c=verdict)
 
 
-def note_failed_t40(work: Path, ctx: dict) -> str:
-    """What CP3.6 does today when the variant's registration draft is open and
-    failed its T40: the E2 retire step only runs for candidate == lot task."""
+# ------------------------------------------- CHG-0983: the draft's T40 fails
+
+# Synthetic public metadata of the failed registration draft (never sent):
+# the PR, its "rehearse" checks and the verdict line of its own job.
+DRAFT_PR, RETIRE_PR, DRAFT_SHA = 990001, 990002, "e" * 40
+FAILED_AT, RETIRE_AT = "2026-12-15T19:10:00Z", "2026-12-15T19:12:00Z"
+CAUSE = "REHEARSAL_FAIL:ENSAYO_SINTETICO_CHG0983"
+REHEARSE_JOB, TASK_JOB = 5000001, 5000002
+
+
+def failed_draft(ctx: dict) -> dict:
+    branch = f"lf/native-registration/{VARIANT}-{ctx['exam_head'][:12]}"
+    pr = {"number": DRAFT_PR, "state": "open", "draft": True, "created_at": FAILED_AT,
+          "user": {"login": "github-actions[bot]"}, "head": {"ref": branch, "sha": DRAFT_SHA}}
+    checks = [{"name": "rehearse", "status": "completed", "conclusion": "failure",
+               "id": REHEARSE_JOB, "started_at": FAILED_AT},
+              {"name": f"rehearse_task ({VARIANT})", "status": "completed", "conclusion": "failure",
+               "id": TASK_JOB, "started_at": FAILED_AT}]
+    listed = [{"number": DRAFT_PR, "headRefName": branch, "headRefOid": DRAFT_SHA, "isDraft": True,
+               "author": {"login": "github-actions[bot]"}}]
+    reads = {"pulls?state=all&sort=created&direction=desc&per_page=100": json.dumps([pr]),
+             f"commits/{DRAFT_SHA}/check-runs?per_page=100": json.dumps({"total_count": 2,
+                                                                          "check_runs": checks}),
+             f"actions/jobs/{TASK_JOB}/logs": f"{VARIANT}: {CAUSE}\n"}
+    return {"branch": branch, "pr": pr, "checks": checks, "listed": listed, "reads": reads}
+
+
+def at_exam_head(work: Path, ctx: dict) -> None:
+    """Main as it is when the draft's T40 fails: the exam, no registration."""
+    git(work, "checkout", "-q", "--detach", ctx["exam_head"])
+    git(work, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+def step_failed_t40(p: Path_, work: Path, ctx: dict) -> None:
+    """CP3.6 on main with the variant's draft open and its T40 failed: the
+    real rehearsal_retire_step (budget, cause) and retire_stale_exam (branch,
+    commit, PR, comment, CI dispatch; all recorded)."""
     from pilot.orchestrator import chain_lots as cl
+    at_exam_head(work, ctx)
+    draft = ctx["failed"] = failed_draft(ctx)
     seen = []
-    extra = [patch.object(cl, "rehearsal_retire_step",
-                          side_effect=lambda *a, **k: seen.append(a[1]) or {"status": "RETIRE_RECORDED"})]
-    rows, _, _ = sweep(work, ctx, pending=True, extra=extra)
-    return ",".join(str(o.get("reason_code") or o.get("status")) for o in rows) + (
-        ";retire_step_called" if seen else ";retire_step_not_called")
+    real_step = cl.rehearsal_retire_step
+    extra = [patch.object(cl, "pending_draft",
+                          side_effect=lambda prefix: prefix == f"lf/native-registration/{VARIANT}-"),
+             patch.object(cl, "listed_exam_requests", return_value=[ctx["issue"](["exam-request"])]),
+             patch.object(cl, "rehearsal_retire_step",
+                          side_effect=lambda *a: seen.append(a[1]) or real_step(*a))]
+    rows, _, calls = sweep(work, ctx, extra=extra, reads=draft["reads"], open_prs=draft["listed"])
+    statuses = [str(o.get("reason_code") or o.get("status")) for o in rows]
+    branch = f"lf/exam-retire/{VARIANT}-{ctx['exam_head'][:12]}"
+    facts = {"sweep": statuses, "retire_step_task": seen, "sweep_all": ctx.get("sweep_all")}
+    retire = git(work, "rev-parse", "--verify", "-q", branch + "^{commit}") if statuses == [
+        "EXAM_STALE_RETIRE_PROPOSED"] else ""
+    if retire:
+        deleted = sorted(git(work, "diff", "--name-only", "--diff-filter=D", ctx["exam_head"], retire)
+                         .splitlines())
+        changed = sorted(git(work, "diff", "--name-only", ctx["exam_head"], retire).splitlines())
+        message = git(work, "log", "-1", "--format=%B", retire)
+        ctx["retire"] = {"branch": branch, "sha": retire, "deleted": deleted, "message": message}
+        facts.update(retire_branch=branch, deleted=deleted, only_deletions=deleted == changed,
+                     trailer=[x for x in message.splitlines() if x.startswith("LF-E2-Reason:")],
+                     closed_draft=[c[3] for c in calls if c[:3] == ["gh", "pr", "close"]],
+                     pushed=[c[-1] for c in calls if c[:2] == ["git", "push"]],
+                     pr_created=any(c[:3] == ["gh", "pr", "create"] for c in calls),
+                     commented_issue=[c[3] for c in calls if c[:3] == ["gh", "issue", "comment"]],
+                     ci_dispatch=[c[-1] for c in calls if c[:3] == ["gh", "workflow", "run"]])
+    ok = (statuses == ["EXAM_STALE_RETIRE_PROPOSED"] and seen == [VARIANT] and bool(retire)
+          and facts.get("only_deletions") and facts.get("trailer") == ["LF-E2-Reason: " + CAUSE])
+    p.done("11_T40_fallido", ok, **facts)
+
+
+class TriggerAPI:
+    """The CHG-0965 watcher's GitHub: real reads, synthetic draft/retire PRs,
+    writes recorded."""
+
+    def __init__(self, token: str, ctx: dict, *, with_retire: bool):
+        from request_failure_notify import Github
+        self.real, self.ctx, self.posts = Github(token), ctx, []
+        self.with_retire = with_retire
+
+    def api(self, method, path, body=None):
+        draft = self.ctx["failed"]
+        if method != "GET":
+            self.posts.append(path)
+            return {}
+        if path == "/pulls?state=all&sort=created&direction=desc&per_page=100":
+            rows = [draft["pr"]]
+            if self.with_retire:
+                rows.insert(0, {"number": RETIRE_PR, "state": "open", "created_at": RETIRE_AT,
+                                "head": {"ref": self.ctx["retire"]["branch"], "sha": "d" * 40}})
+            return rows
+        if path == f"/commits/{DRAFT_SHA}/check-runs?per_page=100":
+            return {"total_count": 2, "check_runs": draft["checks"]}
+        if path.startswith("/actions/workflows/chain-lots.yml/runs?status=queued"):
+            return {"total_count": 0, "workflow_runs": []}
+        if path == "/git/ref/heads/main":
+            return {"object": {"sha": self.ctx["exam_head"]}}
+        return self.real.api(method, path)
+
+    def pages(self, path, *args):
+        return self.real.pages(path, *args)
+
+
+def step_watcher(p: Path_, work: Path, ctx: dict, token: str) -> None:
+    """exam-rehearsal-retire.yml's handler on the failed rehearsal run of the
+    variant's draft: it dispatches the sweep and sees the retire PR."""
+    import rehearsal_retire_trigger as rrt
+    from datetime import datetime, timezone
+    run = {"id": 777000001, "path": rrt.REHEARSAL_PATH, "repository": {"full_name": REPO},
+           "head_repository": {"full_name": REPO}, "event": "pull_request", "status": "completed",
+           "conclusion": "failure", "head_sha": DRAFT_SHA, "head_branch": ctx["failed"]["branch"],
+           "updated_at": FAILED_AT}
+    api = TriggerAPI(token, ctx, with_retire=True)
+
+    def no_wait(_seconds):
+        raise RuntimeError("REHEARSAL_WATCHER_WOULD_WAIT")
+    try:
+        result = rrt.handle(api, run, now=lambda: datetime(2026, 12, 15, 19, 13, tzinfo=timezone.utc),
+                            sleep=no_wait)
+    except Exception as exc:
+        result = {"status": code(exc)}
+    p.done("12_vigilante", result.get("status") == "RETIRE_TRIGGER_RESOLVED"
+           and result.get("resolution") == f"RETIRE_OPENED:{RETIRE_PR}" and result.get("request") == REQUEST,
+           status=result.get("status"), resolution=result.get("resolution"), request=result.get("request"),
+           sweep=result.get("sweep"), writes_recorded=api.posts)
+
+
+def step_policy_c(p: Path_, work: Path, ctx: dict) -> None:
+    """Policy C on the retire PR, on trusted main (before it merges)."""
+    import auto_integrate as ai
+    retire, draft = ctx["retire"], ctx["failed"]
+
+    class API:
+        def pages(self, path, field):
+            if path == f"/pulls/{RETIRE_PR}/files":
+                return [{"filename": f, "status": "removed"} for f in retire["deleted"]]
+            if path == f"/pulls/{RETIRE_PR}/commits":
+                return [{"commit": {"message": retire["message"]}}]
+            if path == f"/commits/{DRAFT_SHA}/check-runs":
+                return draft["checks"]
+            return []
+
+        def request(self, method, path):
+            return [draft["pr"]] if path.startswith("/pulls?state=all") else []
+
+    pr = {"head": {"ref": retire["branch"]}}
+    try:
+        with patch.object(ai, "__file__", str(work / "pilot/auto_integrate.py")), \
+                patch.object(sys, "path", list(sys.path)):
+            ai.verify_exam_retire(API(), RETIRE_PR, pr, retire["deleted"])
+        verdict = "ACCEPTED"
+    except BaseException as exc:
+        verdict = code(exc)
+    p.done("13_politica_C", verdict == "ACCEPTED", policy_c=verdict)
+
+
+def step_retire_train(p: Path_, work: Path, ctx: dict) -> None:
+    """The Train's request scope of the retire PR, then its merge into main."""
+    from pilot.orchestrator.request_lifecycle import request_ids_for_pr
+    from pilot.orchestrator import stale_exam
+    retire = ctx["retire"]
+    try:
+        scope = sorted(request_ids_for_pr(retire["branch"], retire["deleted"], root=work))
+    except Exception as exc:
+        scope = code(exc)
+    git(work, "-c", "user.name=R", "-c", "user.email=r@example.invalid", "merge", "-q", "--no-ff",
+        "-m", f"Merge PR #{RETIRE_PR} via sandbox-train (ensayo CHG-0983)", retire["sha"])
+    git(work, "update-ref", "refs/remotes/origin/main", "HEAD")
+    retired = stale_exam.exam_retired(work, VARIANT)
+    count = stale_exam.retire_count(work, VARIANT, ["req1364backend1"])
+    lot_count = stale_exam.retire_count(work, LOT_TASK, ["req1364backend1"])
+    p.done("14_retiro_integrado", scope == [REQUEST] and retired and count == 1,
+           train_scope=scope, exam_retired=retired, variant_retire_count=count,
+           lot_task_retire_count=lot_count)
+
+
+def step_requested_again(p: Path_, work: Path, ctx: dict) -> None:
+    """The next sweep: no exam, #1380 still open -> EXAMEN_PENDIENTE, and the
+    real signal_exam_retry labels it exam-retry (recorded)."""
+    from pilot.orchestrator import chain_lots as cl
+    extra = [patch.object(cl, "listed_exam_requests", return_value=[ctx["issue"](["exam-request"])])]
+    rows, drafted, calls = sweep(work, ctx, extra=extra, real=("signal_exam_retry",))
+    statuses = [str(o.get("reason_code") or o.get("status")) for o in rows]
+    retry = [o.get("exam_retry") for o in rows]
+    labelled = [c[3] for c in calls if c[:3] == ["gh", "issue", "edit"] and "exam-retry" in c]
+    p.done("15_examen_pedido_de_nuevo", statuses == ["EXAMEN_PENDIENTE"]
+           and retry == ["EXAM_RETRY_SIGNALED"] and labelled == ["1380"] and not drafted,
+           sweep=statuses, exam_retry=retry, labelled=labelled, issues_created=sum(
+               c[:3] == ["gh", "issue", "create"] for c in calls))
+
+
+def step_queue_again(p: Path_, work: Path, ctx: dict) -> None:
+    from pilot.orchestrator import examiner_queue as eq
+    queue = eq.build_queue([ctx["issue"](["exam-request", "exam-retry"])], [], root=work)
+    buckets = [name for name in ("pending", "blocked", "in_flight", "stale")
+               if any(row["task"] == VARIANT for row in queue[name])]
+    p.done("16_cola_reintento", buckets == ["pending"], exam_retry=buckets)
+
+
+def step_budget(p: Path_, work: Path) -> None:
+    """Same budget and loop rule as a lot task, on the variant's own exam."""
+    from pilot.orchestrator import stale_exam
+    deps = ["req1364backend1"]
+    same = stale_exam.retire_decision(work, VARIANT, deps, CAUSE)
+    other = stale_exam.retire_decision(work, VARIANT, deps, CAUSE + "_OTRA")
+    p.done("17_presupuesto", same == stale_exam.LOOP_STOPPED and other == "RETIRE",
+           same_cause=same, other_cause=other, max_retires=stale_exam.MAX_REHEARSAL_RETIRES)
+
+
+def step_new_exam_registered(p: Path_, work: Path, ctx: dict) -> None:
+    """The examiner's new exam reaches main (the synthetic one again, as a new
+    publication) and the next sweep prepares the variant's registration on it."""
+    exam = ctx["retire"]["deleted"]
+    git(work, "checkout", ctx["exam_head"], "--", *exam)
+    commit(work, f"exam({VARIANT}): examen nuevo sintético tras el retiro (ensayo CHG-0983)")
+    rows, drafted, _ = sweep(work, ctx)
+    statuses = [str(o.get("reason_code") or o.get("status")) for o in rows]
+    record = json.loads(drafted["files"][ctx["registration_path"]]) if ctx["registration_path"] in drafted.get(
+        "files", {}) else {}
+    oracle = f"pilot/holdouts/{VARIANT}.oracle.json.age"
+    bound = record.get("holdout_ref") == oracle and record.get("holdout_sha256") == hashlib.sha256(
+        (work / oracle).read_bytes()).hexdigest()
+    p.done("18_registro_con_examen_nuevo", statuses == ["DRAFT_PREPARED"] and bound,
+           sweep=statuses, branch=drafted.get("branch"), bound_to_new_exam=bound,
+           holdout_ref=record.get("holdout_ref"))
 
 
 def main(argv: list[str]) -> int:
@@ -552,10 +824,17 @@ def main(argv: list[str]) -> int:
             step_worker_start(path, work, tmp, token)
             step_playwright(path, work)
             step_retire(path, work)
+            # CHG-0983: the variant's registration draft fails its T40.
+            step_failed_t40(path, work, ctx)
+            step_watcher(path, work, ctx, token)
+            step_policy_c(path, work, ctx)
+            step_retire_train(path, work, ctx)
+            step_requested_again(path, work, ctx)
+            step_queue_again(path, work, ctx)
+            step_budget(path, work)
+            step_new_exam_registered(path, work, ctx)
         except Stop:
             pass
-        if "note" in ctx:
-            facts["nota_t40_fallido_variante"] = ctx["note"]
     except Exception as exc:
         status = "REHEARSAL_VARIANT_PATH_ERROR"
         facts["error"] = f"{type(exc).__name__}:{exc}"[:300]
