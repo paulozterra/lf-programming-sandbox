@@ -1,0 +1,15 @@
+{
+  "VARIANT_EMAIL_LABEL": {
+    "trace": "rule:SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+    "derived_from": ["ficha:fields/SBX-SALY-LOGIN-F-EMAIL/label", "rule:SBX-SALY-LOGIN-R-A11Y-INTERACTION"],
+    "expects": {"ficha:fields/SBX-SALY-LOGIN-F-EMAIL/label": "Correo electrónico"}
+  },
+  "VARIANT_ENV_BROWSER": {
+    "trace": "env:Worker browser gate (backend, next dev, Chromium)",
+    "derived_from": ["env:Worker browser gate (backend, next dev, Chromium)"]
+  },
+  "VARIANT_ENV_NODE": {
+    "trace": "env:node and npm on the Worker fixed PATH",
+    "derived_from": ["env:node and npm on the Worker fixed PATH"]
+  }
+}

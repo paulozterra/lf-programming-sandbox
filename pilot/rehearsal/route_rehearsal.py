@@ -42,13 +42,19 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
-         "native-precheck", "retire-trigger", "blocked-lot", "write-scope")
+         "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
 # CHG-0963: the uncharged precheck on a real envelope runs the lot's visible
 # commands (Maven, Spring, PostgreSQL): same examiner job, facts compared.
 PRECHECK_KINDS = ("native-precheck",)
+# CHG-0984: the whole path of a registration variant (req1364frontend22) on
+# the real request: queue, brief, publish_exam with a synthetic exam (needs the
+# examiner's environment), registration, its T40, the Worker's gates. Same
+# examiner job, with only the job's read-only token; facts compared.
+VARIANT_PATH_KINDS = ("variant-path",)
+VARIANT_PATH_TIMEOUT = 22 * 60
 # CHG-0912: the examiner's Chromium with Playwright's hosts blocked (own job:
 # the side's examiner_env.sh, the Worker's install as control, the FRONTEND
 # canary). What the workflow's steps leave in the out folder is read here.
@@ -333,9 +339,10 @@ def cmd_plan(_args) -> int:
         print(json.dumps({"status": "REHEARSAL_REJECTED", "code": exc.code}))
         return 2
     sides = [c for c in cases if c["kind"] != "data-flyway" and c["kind"] not in EXAMINER_KINDS
-             and c["kind"] not in CHROMIUM_KINDS and c["kind"] not in PRECHECK_KINDS]
+             and c["kind"] not in CHROMIUM_KINDS and c["kind"] not in PRECHECK_KINDS
+             and c["kind"] not in VARIANT_PATH_KINDS]
     flyway = [c for c in cases if c["kind"] == "data-flyway"]
-    examiner = [c for c in cases if c["kind"] in EXAMINER_KINDS + PRECHECK_KINDS]
+    examiner = [c for c in cases if c["kind"] in EXAMINER_KINDS + PRECHECK_KINDS + VARIANT_PATH_KINDS]
     chromium = [c for c in cases if c["kind"] in CHROMIUM_KINDS]
     write_outputs({"side_cases": json.dumps(sides, separators=(",", ":")),
                    "flyway_cases": json.dumps(flyway, separators=(",", ":")),
@@ -716,6 +723,23 @@ def blocked_lot_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
     return value
 
 
+def variant_path_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
+    """CHG-0984: the path of a registration variant, end to end, on the real
+    request (variant_path_rehearsal.py). Only the job's read-only GITHUB_TOKEN
+    goes in (as GH_TOKEN); every write is recorded, none is sent."""
+    report = out_dir / "variant-path.json"
+    env = clean_env()
+    if read_token:
+        env["GH_TOKEN"] = read_token
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("variant_path_rehearsal.py")),
+                   str(tree), str(report)], tree, env, timeout=VARIANT_PATH_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_VARIANT_PATH_NO_REPORT",
+        "facts": {"status": "REHEARSAL_VARIANT_PATH_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def write_scope_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0967: the ficha and the profile against what the lots may write;
     reserved key names (the side's T7, offline, in a disposable clone)."""
@@ -976,6 +1000,8 @@ def cmd_side(args) -> int:
         value = blocked_lot_side(tree, out.parent, read_token)
     elif kind == "write-scope":
         value = write_scope_side(tree, out.parent)
+    elif kind == "variant-path":
+        value = variant_path_side(tree, out.parent, read_token)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -1050,7 +1076,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
-                "retire-trigger", "blocked-lot", "write-scope"):
+                "retire-trigger", "blocked-lot", "write-scope", "variant-path"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

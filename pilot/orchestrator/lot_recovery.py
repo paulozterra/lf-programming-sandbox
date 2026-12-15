@@ -156,19 +156,32 @@ def variant_original(root, request, task, *, lot=None):
     name while the public template is the lot's. Resolved only when main
     authorizes it exactly as CP3.6 would: the chain plan binds the lot task
     (not ``task``) to that template; no owner lot recovery replaces the lot
-    (a successor is resolved by public_task first); the lot is not
-    integrated (pilot/registry/implemented.json); the lot task is registered;
-    and ``task`` is either the next suffix CP3.6 allocates
-    (t4_admission.incremental_task over the registered family) or an already
-    registered variant of the same template. Anything else, unreadable files
-    included, is not a variant: None, and the caller behaves as before."""
+    (a successor is resolved by public_task first); the lot task is
+    registered; and ``task`` is either an already registered variant of the
+    same template, or the next suffix CP3.6 allocates
+    (t4_admission.incremental_task over the registered family) for a lot not
+    yet integrated (pilot/registry/implemented.json). Anything else,
+    unreadable files included, is not a variant: None, and the caller behaves
+    as before.
+
+    CHG-0984: a registered variant stays resolved after its lot is integrated
+    (its integration, its exam retire and the Worker's visible suite still
+    name it); only a variant still to be allocated needs a live lot."""
+    binding = variant_binding(root, request, task, lot=lot)
+    return binding["task_name"] if binding is not None else None
+
+
+def variant_binding(root, request, task, *, lot=None):
+    """CHG-0984: the chain-plan binding (lot task, lot_id, template_path) of
+    the registration variant ``task``, with exactly variant_original's
+    guarantee, or None. For callers that need the lot, not only its task."""
     try:
-        return _variant_original(root, request, task, lot)
-    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return _variant_binding(root, request, task, lot)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError):
         return None
 
 
-def _variant_original(root, request, task, lot):
+def _variant_binding(root, request, task, lot):
     from pilot.config.project_config import storage_path
     if not (isinstance(task, str) and TASK.fullmatch(task)
             and isinstance(request, str) and REQUEST.fullmatch(request)):
@@ -194,16 +207,6 @@ def _variant_original(root, request, task, lot):
     if (binding.get("template_path") != expected or (lot is not None and binding.get("lot_id") != lot)
             or (request, binding.get("lot_id")) in load(root)):
         return None
-    # An integrated lot never gets a variant (CP3.6 stops at its receipt).
-    implemented = root / IMPLEMENTED
-    if implemented.is_symlink():
-        return None
-    if implemented.is_file():
-        entries = json.loads(implemented.read_text("utf-8")).get("entries")
-        if not isinstance(entries, list) or any(
-                isinstance(e, dict) and e.get("request") == request
-                and e.get("lot") == binding.get("lot_id") for e in entries):
-            return None
     registrations = storage_path("registrations_root", root=root)
     if registrations.is_symlink() or not registrations.is_dir():
         return None
@@ -214,10 +217,20 @@ def _variant_original(root, request, task, lot):
         return None
     if task in family:
         record = json.loads((registrations / (task + ".json")).read_text("utf-8"))
-        return original if (isinstance(record, dict)
-                            and record.get("template_path") == expected) else None
+        return binding if (isinstance(record, dict)
+                           and record.get("template_path") == expected) else None
+    # An integrated lot never gets a new variant (CP3.6 stops at its receipt).
+    implemented = root / IMPLEMENTED
+    if implemented.is_symlink():
+        return None
+    if implemented.is_file():
+        entries = json.loads(implemented.read_text("utf-8")).get("entries")
+        if not isinstance(entries, list) or any(
+                isinstance(e, dict) and e.get("request") == request
+                and e.get("lot") == binding.get("lot_id") for e in entries):
+            return None
     following = next(original + str(n) for n in range(2, 1000) if original + str(n) not in family)
-    return original if task == following else None
+    return binding if task == following else None
 
 
 def public_task(root, request, task, *, lot=None):

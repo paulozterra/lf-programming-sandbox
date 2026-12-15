@@ -58,7 +58,7 @@ def _json(path: Path):
 def lot_of_task(task: str, *, root: Path = ROOT) -> tuple[str, str]:
     """(request, lot_id) of a task, from the trusted chain plan bindings."""
     from pilot.config.project_config import storage_path
-    from pilot.orchestrator.lot_recovery import for_successor
+    from pilot.orchestrator.lot_recovery import for_successor, variant_binding
     from pilot.orchestrator.request_lifecycle import request_for_task
     request = request_for_task(task, root=root)
     continuation = for_successor(root, task)
@@ -66,6 +66,13 @@ def lot_of_task(task: str, *, root: Path = ROOT) -> tuple[str, str]:
         if continuation.get("request_id") != request or not isinstance(continuation.get("lot_id"), str):
             raise BlockedLotError("BLOCKED_LOT_TASK_UNRESOLVED")
         return request, continuation["lot_id"]
+    # CHG-0984: a registration variant belongs to its lot, so a BLOCKED lot
+    # closes its variants too.
+    variant = variant_binding(root, request, task)
+    if variant is not None:
+        if not isinstance(variant.get("lot_id"), str):
+            raise BlockedLotError("BLOCKED_LOT_TASK_UNRESOLVED")
+        return request, variant["lot_id"]
     for path in (storage_path("requests_root", request, "chain_plan.json", root=root),
                  storage_path("chain_plans_root", request + ".json", root=root)):
         plan = _json(path)

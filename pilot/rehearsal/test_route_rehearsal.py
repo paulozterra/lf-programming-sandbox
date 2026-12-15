@@ -1273,3 +1273,53 @@ def test_write_scope_rehearsal_changes_fichas_and_profile_only_in_the_clone():
     for write in ("profile.write_bytes(", "write_json(folder / name"):
         assert write in source
     assert "GH_TOKEN" not in source and "api.github.com" not in source
+
+
+def test_variant_path_runs_in_the_examiner_job_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-0984: the whole path of a registration variant needs the examiner's
+    environment (publish_exam with a synthetic exam) and reads GitHub with the
+    job's read-only token only (examiner job, this kind alone)."""
+    assert "variant-path" in rr.KINDS and "variant-path" in rr.VARIANT_PATH_KINDS
+    assert "variant-path" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                  + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "variant-path"}, "base") and rr.runs_side({"kind": "variant-path"}, "ref")
+    workflow = _workflow()
+    assert "variant-path" in workflow[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    step = next(s for s in workflow["jobs"]["examiner"]["steps"] if "route_rehearsal.py side" in s.get("run", ""))
+    assert step["env"]["GH_TOKEN"] == "${{ matrix.case.kind == 'variant-path' && github.token || '' }}"
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_VARIANT_PATH_DONE",
+                                             "facts": {"status": "REHEARSAL_VARIANT_PATH_DONE",
+                                                       "reached": "10_retiro_E2"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.variant_path_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["reached"] == "10_retiro_E2"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("variant_path_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.VARIANT_PATH_TIMEOUT
+    diff = rr.diff_sides("variant-path", {"facts": {"reached": "2_brief"}}, {"facts": {"reached": "10_retiro_E2"}})
+    assert diff["changed"] == ["reached"]
+    case = {"id": "dispatch", "kind": "variant-path", "base_sha": "a" * 40, "ref_sha": "b" * 40}
+    monkeypatch.setattr(rr, "plan", lambda root, env: [case])
+    out = tmp_path / "gh_out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    rr.cmd_plan(None)
+    outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
+    assert json.loads(outputs["examiner_cases"]) == [case] and json.loads(outputs["side_cases"]) == []
+
+
+def test_variant_path_rehearsal_never_sends_a_write():
+    """The CP3.6 runner of the driver lets only GETs through (gh api <path>)
+    and records every other gh command; no push, no fetch."""
+    source = (ROOT / "pilot/rehearsal/variant_path_rehearsal.py").read_text("utf-8")
+    runner = source.split("    def fake_run(*argv, **kw):", 1)[1].split("\n    def fake_draft", 1)[0]
+    assert 'if argv[:2] == ("gh", "api") and len(argv) == 3:' in runner
+    assert "calls.append(list(argv))" in runner and 'raise RuntimeError("REHEARSAL_NO_REMOTE")' in runner
+    assert '"git", "push"' in runner
