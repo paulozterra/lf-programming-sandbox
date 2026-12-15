@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0963",
+  "title": "Prueba previa sin cobro para GPT: el mismo sobre en lf/native-precheck/<tarea> pasa por el guard, el sobre, T7/T8 y los comandos visibles del Worker, con la salida entera, sin examen ni intento",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (14/12/2026 17:05): arreglar la ruta de raíz; encargo prompt-constructor-verificador-unico-20261214.md, punto 1"
+  },
+  "reason": "Decisión del owner (14/12/2026 17:05): arreglar la ruta de raíz; punto 1 del encargo prompt-constructor-verificador-unico-20261214.md: quien tiene que cumplir una exigencia debe poder comprobarla antes de que le cueste y con la misma herramienta que lo juzga. Hechos (req-1338): GPT no tiene Maven ni red en su entorno; el intento 1 de req1338backend2 falló en T7 y el intento 2 (sobre 0e1e1e43, corrida 49400772641) solo en std-be-05-spotless-check; el lote quedó en 2/3 y el intento 3 espera este punto. El aviso visible se arma con el extracto del ejecutor de vendor (result.stdout[-4000:]): en el intento 2, backend-start-openapi llegó recortado a 4.000 caracteres; la salida de Spotless (3.542) llegó entera pero Spotless mismo recorta su diferencia (\"40 more lines that didn't fit\"), lo que resuelve el punto 2. Cambio: (1) pilot/worker_v08/native_precheck.py (nuevo): prueba previa sin cobro. GPT hace push del mismo sobre a lf/native-precheck/<tarea>; la ruta corre, con el código de confianza de main y el mismo entorno del Worker, el guard de push del Worker (validate_proposal_only; acepta un main anterior porque no se cobra ni se integra), la validación del sobre (read_proposal_envelope, parse_patch_proposal, inspect_patch y el sha del paquete en NativeProposalClient), T7 (native_run._reuse_gate) y T8 (native_run._rule_gate) sobre el mismo parche, y los comandos visibles con el run_worker original del vendor (nunca run_verified_worker: el examen oculto no se descifra, no se carga ni se corre). La ruta guarda el AcceptanceResult completo de cada comando antes del extracto del vendor (vendor/ no cambia); el vendor sigue recibiendo la suite como en el Worker (hasta el primer fallo) y la prueba previa corre también los comandos siguientes, marcados 'el Worker no lo corre', para mostrar todos los fallos en una sola prueba. Mismo enmascarado que el feedback visible (secretos como el vendor, ruta del espacio privado neutra, patrones de examen fuera). (2) .github/workflows/worker-native-precheck-trigger.yml (push a lf/native-precheck/**, solo contents: read, corre el guard) y worker-native-precheck.yml (workflow_run desde main): los pasos de entorno de worker-native.yml copiados tal cual (Python fijo, Java 21, espejo Maven, PATH fijo, Node 22, psql, Chromium, integridad de vendor), el mismo servicio PostgreSQL desechable, el mismo preflight, ancestro de la base y puerta de ciclo de vida; el paso de la prueba no tiene token ni secretos; ningún secreto, age, holdout ni referencia en el archivo. No escribe prueba de intento ni marca NO_ATTEMPT ni ningún artefacto que lea el historial (native_run_history solo lee worker-native.yml) y ningún workflow se encadena a ella (no integra, no barre). (3) Resultado: artefacto native-precheck-report (informe JSON y la salida entera de cada comando en logs/) y un comentario en el Issue original del pedido con el marcador <!-- LF_NATIVE_PRECHECK:<tarea> -->, uno por tarea: cada prueba publica el nuevo y borra el anterior, para no llenar el Issue (la entrega del feedback del Worker deja de publicar con 100 comentarios); si la salida no cabe en un comentario (65.000 caracteres) se muestran el principio y el final y cuántos caracteres quedan solo en el artefacto. (4) Límite por tarea como parámetro: pilot/worker_v08/native_precheck_limit.json (5 por 60 minutos), contado en el historial de este workflow (solo corridas cuyo paso de prueba concluyó); al alcanzarlo, el comentario dice desde qué hora se puede volver a probar. Un rechazo del guard o del preflight se publica con su código; un fallo de la ruta, como ERROR de la ruta (no de la propuesta). (5) MODO_CONTINUO.md: antes de cada intento GPT usa la prueba previa hasta que el sobre, T7, T8 y los comandos visibles pasen. Regla 8: worker-native.yml, worker-native-trigger.yml, el Worker, el historial de intentos, la entrega del feedback, el barrido y vendor/ no cambian; los pedidos y recibos históricos no cambian (el protocolo nuevo entra solo en los registros nuevos). Pruebas: pilot/worker_v08/test_chg0963_native_precheck.py (entorno igual al del Worker, sin examen ni libro de intentos, límite, guard, run_worker con salida entera y sin cobro, PASS, sha del paquete, sobre alterado, T7/T8 del Worker, deriva de base, enmascarado, comentario, reemplazo del comentario, pedido inactivo, protocolo). Ensayo de punta a punta: route-rehearsal, tipo nuevo native-precheck, en el entorno del examinador y en un clon desechable, con el sobre público del intento 2 de req1338backend2 sobre su base registrada. Fuera de alcance: el formato completo (punto 2), el retiro E2 automático (punto 3), los pedidos BLOQUEADOS (punto 4), ficha/perfil (puntos 5 y 6), protecciones y secretos. Que GPT pueda hacer push a lf/native-precheck/** depende de los permisos del repositorio, que este cambio no toca.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      ".github/workflows/worker-native-precheck-trigger.yml",
+      ".github/workflows/worker-native-precheck.yml",
+      "pilot/orchestrator/MODO_CONTINUO.md",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/precheck_rehearsal.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/worker_v08/native_precheck.py",
+      "pilot/worker_v08/native_precheck_limit.json",
+      "pilot/worker_v08/test_chg0963_native_precheck.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0963.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1354"
+  }
+}
