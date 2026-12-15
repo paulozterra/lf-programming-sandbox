@@ -849,11 +849,14 @@ def conflicted_request(row: dict, all_plans: list) -> str | None:
                 if row["kind"] == "registration" else
                 re.sub(r"-run-[1-9][0-9]*$", "",
                        branch.removeprefix("lf/native-integration/")))
+        from pilot.orchestrator.lot_recovery import variant_original
         matches = {request for request, _lots, _state, bindings in all_plans
                    if any(binding.get("task_name") == task
                           for binding in bindings.values())
                    or any(row["successor_task"] == task
-                          for row in lot_recoveries(ROOT, request, bindings).values())}
+                          for row in lot_recoveries(ROOT, request, bindings).values())
+                   # CHG-0984: a registration variant of one of its lots
+                   or variant_original(ROOT, request, task) is not None}
         return next(iter(matches)) if len(matches) == 1 else None
     return None
 

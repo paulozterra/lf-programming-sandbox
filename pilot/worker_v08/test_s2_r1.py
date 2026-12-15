@@ -542,7 +542,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # etiqueta solo: lo etiqueta el owner"): registered_plan_needs_owner refuses to
     # label a plan-<task> PR whose task is registered on main; the owner's label path
     # and every other PR are unchanged (test_chg0979_registered_pages).
-    "pilot/auto_integrate.py": "643a6f4ab03802e8a4d5adbcc86a6268ed5bf5421709c218a3255322e40594b5",
+    # CHG-0984 (coordinator's brief by owner decision, 15/12/2026: callers that resolve
+    # successors also resolve registration variants): verify_exam_retire binds the
+    # retired exam of a successor or variant to its lot via lot_recovery.public_task
+    # (test_chg0984_variant_callers).
+    "pilot/auto_integrate.py": "4582fe696723f44b25214344749a68332408b267dde00543409b38fa0a507cea",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

@@ -669,13 +669,15 @@ def request_for_task(task: str, *, root: Path = ROOT, registered: bool = True) -
 
     Both historical and per-request plans are supported. Duplicate copies for
     the same request must match byte-for-byte. Zero or multiple owners deny.
+    An owner successor (lot_recovery.json) and, CHG-0984, a registration
+    variant (lot_recovery.variant_original) resolve to their lot's request.
     """
     if not isinstance(task, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", task):
         unresolved()
     registration = storage_path("registrations_root", task + ".json", root=root)
     if registration.is_symlink() or (registered and not registration.is_file()):
         unresolved()
-    from pilot.orchestrator.lot_recovery import for_successor
+    from pilot.orchestrator.lot_recovery import for_successor, variant_original
     sources: dict[str, Path] = {}
     try:
         folders = [
@@ -700,8 +702,11 @@ def request_for_task(task: str, *, root: Path = ROOT, registered: bool = True) -
             if (not isinstance(obj, dict) or obj.get("request_id") != request
                     or not isinstance(bindings, list)):
                 unresolved()
+            # CHG-0984: a registration variant is bound by its lot's task, with
+            # the guarantee of lot_recovery.variant_original (CHG-0982).
             bound_task = (continuation["original_task"] if continuation and
-                          continuation["request_id"] == request else task)
+                          continuation["request_id"] == request else
+                          task if continuation else variant_original(root, request, task) or task)
             hits = [entry for entry in bindings if isinstance(entry, dict)
                     and entry.get("task_name") == bound_task]
             if continuation and hits:

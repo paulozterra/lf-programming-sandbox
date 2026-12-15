@@ -172,9 +172,11 @@ def _json_file(root: Path, rel: str):
 
 
 def lot_of_task(root: Path, task: str) -> tuple[str, str] | None:
-    """(request, lot) of a native task: a chain-plan binding or an enrolled
-    recovery successor. None if no trusted file names it yet."""
+    """(request, lot) of a native task: a chain-plan binding, an enrolled
+    recovery successor or (CHG-0984) a registration variant of a bound lot
+    (lot_recovery.variant_binding). None if no trusted file names it yet."""
     from pilot.config.project_config import storage_path
+    from pilot.orchestrator.lot_recovery import variant_binding
     found = set()
     policy = _json_file(root, RECOVERY_POLICY)
     if policy is not None:
@@ -187,6 +189,9 @@ def lot_of_task(root: Path, task: str) -> tuple[str, str] | None:
         for binding in plan.get("bindings", []):
             if binding.get("task_name") == task:
                 found.add((plan["request_id"], binding["lot_id"]))
+        variant = variant_binding(root, plan["request_id"], task)
+        if variant is not None:
+            found.add((plan["request_id"], variant["lot_id"]))
     if len(found) > 1:
         raise ValueError("PENDING_LOT_AMBIGUOUS")
     return next(iter(found), None)
@@ -206,6 +211,19 @@ def lot_integrated(root: Path, task: str) -> bool | None:
         return None
 
 
+def variant_of(root: Path, task: str, lot: str) -> bool:
+    """CHG-0984: whether the running task is a registration variant of the
+    marked lot task (lot_recovery.variant_original, the rule of CHG-0982): the
+    variant replaces its lot task, so the lot's case is its case. Anything
+    else, or unverifiable: False (the case follows the rules of before)."""
+    from pilot.orchestrator.lot_recovery import variant_original
+    try:
+        found = lot_of_task(Path(root), lot)
+        return found is not None and variant_original(Path(root), found[0], task) == lot
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def pending_reason(case: dict, context: tuple[str, str | None], root: Path) -> str | None:
     """None: the case is required. Otherwise why it is postponed."""
     lot = case.get("pending_lot")
@@ -214,7 +232,7 @@ def pending_reason(case: dict, context: tuple[str, str | None], root: Path) -> s
     if not isinstance(lot, str) or not TASK_ID.fullmatch(lot):
         return None                                   # malformed mark: required
     kind, task = context
-    if kind == "unknown" or (kind == "task" and task == lot):
+    if kind == "unknown" or (kind == "task" and (task == lot or variant_of(root, task, lot))):
         return None
     if lot_integrated(root, lot) is not False:
         return None                                   # integrated or unverifiable: required

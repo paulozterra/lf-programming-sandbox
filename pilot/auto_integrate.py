@@ -418,11 +418,15 @@ def verify_exam_retire(api, number, pr, paths):
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     from pilot.orchestrator.stale_exam import is_stale
+    from pilot.orchestrator.lot_recovery import public_task
     try:
         plan = json.loads((root / f"pilot/runs/{request}/chain_plan.json").read_text("utf-8"))
         lots = json.loads((root / f"pilot/runs/{request}/lots.json").read_text("utf-8"))["lots"]
         by_lot = {b["lot_id"]: b["task_name"] for b in plan["bindings"]}
-        lot_id = next(b["lot_id"] for b in plan["bindings"] if b["task_name"] == task)
+        # CHG-0984: the exam of a successor or registration variant belongs to
+        # its lot task (lot_recovery.public_task), as in CP3.6 and the examiner.
+        bound = public_task(root, request, task)
+        lot_id = next(b["lot_id"] for b in plan["bindings"] if b["task_name"] == bound)
         lot = next(x for x in lots if x["id"] == lot_id)
         deps = [by_lot[d] for d in lot.get("depends_on", []) if d in by_lot]
     except (OSError, ValueError, KeyError, StopIteration, TypeError):
