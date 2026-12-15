@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pilot/worker_v08"))
 sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 
+from pilot import pinned_repo  # noqa: E402
 from pilot.orchestrator import request_lifecycle as rl  # noqa: E402
 
 TOKEN = "ghs_SYNTHETIC_TOKEN_DO_NOT_LOG_123"
@@ -659,8 +660,10 @@ def _t22_root(tmp_path):
     (requests / "request_meta.json").write_text('{"issue":901,"author":"test"}')
     (requests / "proposal_requests" / (TASK22 + ".proposal-request.json")).write_text(
         json.dumps({"branch": "lf/native-proposal/" + TASK22}))
+    # CHG-0972: req-619's state as on main at 7e5c611 (LOTS_PLANNED), not the live one.
     (requests / "state.json").write_text(
-        (ROOT / "pilot/runs/req-619/state.json").read_text("utf-8").replace("req-619", "req-901"))
+        pinned_repo.show("pilot/runs/req-619/state.json", pinned_repo.MAIN_7E5C611)
+        .decode("utf-8").replace("req-619", "req-901"))
     return tmp_path
 
 

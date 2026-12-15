@@ -10,9 +10,19 @@ from pathlib import Path
 
 import pytest
 
+from pilot import pinned_repo
 from pilot.orchestrator import rule_coverage, t7_entry
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="module")
+def pinned(tmp_path_factory):
+    """CHG-0972: the whole repository as on main at 7e5c611. req-286 is still
+    LOTS_PLANNED there (a plan refresh rewrites its lots.json legitimately);
+    the coverage reads the request, its git history and the owner registries."""
+    return pinned_repo.checkout(tmp_path_factory.mktemp("pinned") / "main",
+                                pinned_repo.MAIN_7E5C611, paths=None)
 OPEN = "SIN_COBERTURA:REUSO_CON_HALLAZGO_ABIERTO"
 UNVERIFIED = "SIN_COBERTURA:REUSO_SIN_VERIFICACION"
 EXCEPTION = "C_EXCEPCION_APROBADA"
@@ -22,14 +32,14 @@ def _by_rule(report):
     return {row["rule_code"]: row for row in report["rules"]}
 
 
-def test_req_1005_shows_the_31_rules_without_lot():
-    report = rule_coverage.check(ROOT, "req-1005")
+def test_req_1005_shows_the_31_rules_without_lot(pinned):
+    report = rule_coverage.check(pinned, "req-1005")
     assert report["cutoff_commit"].startswith("0cc9d0fa")
     assert report["summary"] == {"A_LOTE": 7, EXCEPTION: 3, OPEN: 6, UNVERIFIED: 22}
     assert len(report["without_lot"]) == 31
     rows = _by_rule(report)
     # No false positive: every rule reported without lot is in no implementing lot.
-    lots = json.loads((ROOT / "pilot/runs/req-1005/lots.json").read_text("utf-8"))["lots"]
+    lots = json.loads((pinned / "pilot/runs/req-1005/lots.json").read_text("utf-8"))["lots"]
     lotted = {rid for lot in lots for rid in lot["requirement_ids"]}
     for code in report["without_lot"]:
         assert not any(rid == "REQ-" + code or rid.startswith("REQ-" + code + "-") for rid in lotted)
@@ -45,8 +55,8 @@ def test_req_1005_shows_the_31_rules_without_lot():
         "REQUISITO_HERMANO_REUTILIZADO:REQ-SBX-B2B-R-DATA-ATTEMPTS"]
 
 
-def test_req_286_only_the_declared_dependencies_lack_a_lot():
-    report = rule_coverage.check(ROOT, "req-286")
+def test_req_286_only_the_declared_dependencies_lack_a_lot(pinned):
+    report = rule_coverage.check(pinned, "req-286")
     assert report["without_lot"] == [
         "SBX-B2B-R-AUTH-GENERIC", "SBX-B2B-R-RATE-LIMIT",
         "SBX-B2B-R-SESSION-CONCURRENCY", "SBX-B2B-R-SESSION-IDLE"]
@@ -129,10 +139,10 @@ def test_data_sibling_note_and_finding_lot_note(monkeypatch, tmp_path):
     assert rows["SBX-X-R-SAFE"]["informed_findings_do_not_reopen"] == ["req-1:F-GAP:GOVERNANCE_GAP"]
 
 
-def test_shadow_report_goes_to_log_and_step_summary_only(monkeypatch, tmp_path, capsys):
+def test_shadow_report_goes_to_log_and_step_summary_only(monkeypatch, tmp_path, capsys, pinned):
     summary = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    report = rule_coverage.shadow_report(ROOT, "req-286")
+    report = rule_coverage.shadow_report(pinned, "req-286")
     assert "RULE_COVERAGE_SHADOW:req-286:SBX-B2B-R-RATE-LIMIT:" + EXCEPTION in capsys.readouterr().err
     text = summary.read_text("utf-8")
     assert text.startswith("### Cobertura de reglas (sombra) — req-286")
