@@ -1,0 +1,19 @@
+{
+  "area": "FRONTEND",
+  "no_implementar_en_este_pedido": [
+    {
+      "code": "DIFERIDO:SBX-SALY-LOGIN:MFA",
+      "defined_by": "ANALISIS",
+      "leaves_out": [
+        "ficha:states/SBX-SALY-LOGIN-ST-MFA-REQUIRED",
+        "response:POST /api/saly/auth/login 200 MFA_REQUIRED",
+        "rule:SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION"
+      ],
+      "owner_decision_date": "2026-12-14",
+      "topic": "Segundo factor (MFA) antes de la sesión"
+    }
+  ],
+  "note": "No implementar en este pedido: la ficha deja esto para después (decisión del owner del 14/12/2026). Ni a medias ni con un valor inventado, y tampoco lo que depende de ello (errores, respuestas, elementos, estados, textos). Volverá en un pedido `modifica` con la ficha actualizada. No se examina.",
+  "run": "req-1364",
+  "schema_version": "LF_LOT_DEFERRED_V1"
+}
