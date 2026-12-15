@@ -256,7 +256,8 @@ def test_workflow_wakes_on_the_rehearsal_and_runs_trusted_main_only():
 def test_the_sweep_it_dispatches_is_the_one_that_opens_the_retire():
     chain = (ROOT / "pilot/orchestrator/chain_lots.py").read_text("utf-8")
     assert "def rehearsal_retire_step(" in chain
-    assert "step = rehearsal_retire_step(request, task, head, dependency_tasks)" in chain
+    # CHG-0983: on the candidate's own exam (lot task or its registration variant)
+    assert "step = rehearsal_retire_step(request, candidate, head, dependency_tasks)" in chain
     workflow = _workflow("chain-lots.yml")
     on = workflow.get(True) or workflow.get("on")
     assert {"sweep", "base_sha"} <= set(on["workflow_dispatch"]["inputs"])
