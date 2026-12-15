@@ -1200,3 +1200,41 @@ def test_retire_trigger_replay_hides_the_future_and_never_writes():
     before = len(calls)
     replay.api("GET", "/pulls?state=all&per_page=100")
     assert len(calls) == before          # cached: the replay reads each path once
+
+
+def test_blocked_lot_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-0966: the Worker gates and the sweep's R1 recovery for the real lots
+    of BLOCKED requests; the generic side jobs, only the job's read-only token."""
+    assert "blocked-lot" in rr.KINDS
+    assert "blocked-lot" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                 + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "blocked-lot"}, "base")
+    assert "blocked-lot" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_BLOCKED_LOT_DONE",
+                                             "facts": {"status": "REHEARSAL_BLOCKED_LOT_DONE",
+                                                       "lot_gate": "PRESENT"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.blocked_lot_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["lot_gate"] == "PRESENT"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("blocked_lot_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.BLOCKED_LOT_TIMEOUT
+    diff = rr.diff_sides("blocked-lot", {"facts": {"lot_gate": "ABSENT"}}, {"facts": {"lot_gate": "PRESENT"}})
+    assert diff["changed"] == ["lot_gate"]
+
+
+def test_blocked_lot_rehearsal_never_sends_a_dispatch(tmp_path):
+    """The R1 command runner of the driver records the Worker dispatch and
+    refuses any command it does not know."""
+    source = (ROOT / "pilot/rehearsal/blocked_lot_rehearsal.py").read_text("utf-8")
+    runner = source.split("    def run(*args):", 1)[1].split("\n    def api", 1)[0]
+    assert 'dispatched.append(' in runner and 'raise RuntimeError("REHEARSAL_UNEXPECTED_COMMAND")' in runner
+    assert "subprocess" not in runner and "gh" not in runner.replace('"gh", "workflow", "run"', "")

@@ -305,6 +305,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NATIVE_TASK: ${{ steps.source.outputs.task }}
         run: python3 control/pilot/worker_v08/request_lifecycle_gate.py --control control --task "$NATIVE_TASK"
+      - name: Refuse a blocked lot of a BLOCKED request before attempt accounting (CHG-0966)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+          PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
+        run: >-
+          python3 control/pilot/orchestrator/blocked_lot.py --control control
+          --task "$NATIVE_TASK" --sha "$PROPOSAL_SHA" --notify worker
       - name: Determine and gate attempt from trusted GitHub history
         id: history
         env:
@@ -501,6 +510,15 @@ jobs:
             --control control --task "$NATIVE_TASK" \
             --private "$RUNNER_TEMP/native-private" \
             --age-bin "$RUNNER_TEMP/age-bin/age"
+      - name: Recheck that the lot is not blocked by a BLOCKED request (CHG-0966)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+          PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
+        run: >-
+          python3 control/pilot/orchestrator/blocked_lot.py --control control
+          --task "$NATIVE_TASK" --sha "$PROPOSAL_SHA" --notify worker
       - name: Recheck request lifecycle (trusted control only; no proposal execution)
         id: lifecycle
         env:
