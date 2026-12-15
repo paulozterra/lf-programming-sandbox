@@ -83,8 +83,11 @@ def test_v1_stays_in_the_repository_and_verifiable():
 
 def test_v1_1_changes_only_p21_and_p22():
     v1, v11 = json.loads((ROOT / V1).read_text("utf-8")), _doc()
-    for key in ("schema_version", "status", "approved_by", "title", "preamble", "sections"):
+    for key in ("schema_version", "status", "approved_by", "preamble", "sections"):
         assert v11[key] == v1[key], key
+    # The title the owner approved for v1.1 (14/12/2026).
+    assert v11["title"] == ("Perfil técnico del sandbox v1.1 · APROBADO por el owner "
+                            "(13/12/2026; P2.1 y P2.2 corregidos el 14/12/2026)")
     old, new = {p["id"]: p for p in v1["points"]}, {p["id"]: p for p in v11["points"]}
     assert list(old) == list(new)
     assert sorted(k for k in old if old[k] != new[k]) == ["P2.1", "P2.2"]
@@ -94,7 +97,8 @@ def test_v1_1_changes_only_p21_and_p22():
     lines_new = (ROOT / tp.VIEW_PATH).read_bytes().splitlines()
     assert len(lines_old) == len(lines_new)
     changed = [b for a, b in zip(lines_old, lines_new) if a != b]
-    assert [x.split(b" | ", 1)[0] for x in changed] == [b"| P2.1", b"| P2.2"]
+    assert changed[0] == ("# " + v11["title"]).encode("utf-8")
+    assert [x.split(b" | ", 1)[0] for x in changed[1:]] == [b"| P2.1", b"| P2.2"]
     # P2.1 no longer requires the Spring properties file (CHG-0967 reads backticked names).
     assert "application.properties" not in new["P2.1"]["text"]
     assert "@Value(" in new["P2.1"]["text"] and "@Value(" in new["P2.2"]["text"]

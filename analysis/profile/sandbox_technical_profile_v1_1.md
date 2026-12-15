@@ -1,4 +1,4 @@
-# Perfil técnico del sandbox v1 · APROBADO por el owner (13/12/2026, 22:10 Lima)
+# Perfil técnico del sandbox v1.1 · APROBADO por el owner (13/12/2026; P2.1 y P2.2 corregidos el 14/12/2026)
 
 **Estado:** aprobado completo por el owner el 13/12/2026.
 - P1.14 se resolvió como en el B2B.

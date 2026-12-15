@@ -10,10 +10,10 @@
     "sha256": "83a5982314fb101321d18b3f9c7f2bf46fb19f65fb6bb6fec7296e90e12e00cd",
     "bytes": 2432,
     "base": "perfil-tecnico-sandbox-v1-aprobado-20261213.md",
-    "view_sha256": "1e3029f6956824b1991433808d31ed42080714e42d07f4ab1acf74051d301104"
+    "view_sha256": "afd086b81d6970bd707716320b19b0376ca7a6e465385078303f1e12949cbf49"
   },
   "view": "analysis/profile/sandbox_technical_profile_v1_1.md",
-  "title": "Perfil técnico del sandbox v1 · APROBADO por el owner (13/12/2026, 22:10 Lima)",
+  "title": "Perfil técnico del sandbox v1.1 · APROBADO por el owner (13/12/2026; P2.1 y P2.2 corregidos el 14/12/2026)",
   "preamble": "**Estado:** aprobado completo por el owner el 13/12/2026.\n- P1.14 se resolvió como en el B2B.\n- Los bloques P1, P2 y P3 se aprobaron tal cual.\n- Este texto reemplaza al borrador `perfil-tecnico-sandbox-v1-borrador-20261213.md`.\n\n**Qué es.** Las decisiones técnicas que valen para **toda** ficha del sandbox, para que nadie las improvise pedido a pedido: ni el armador de la ficha, ni GPT, ni el examinador.\n- Es el \"perfil técnico del proyecto\" de la precedencia del catálogo: está por encima de los valores por defecto de los STD y por debajo de la ficha.\n- La decisión D15 dice que, sin perfil vigente, la respuesta es `REQUIRES_DECISION`.\n\n**De dónde sale cada punto:**\n- **B2B:** precedente del contrato `contracts/sbx-b2b-login.openapi.yaml` y del código del login B2B, que ya funcionan;\n- **STD:** los estándares del repo;\n- **REV:** la revisión del 13/12 de la ficha del login de Saly;\n- **OWNER:** decisión del owner.\n\n**Regla general:**\n- La ficha decide lo de negocio.\n- El perfil decide cómo se escribe y cómo se implementa.\n- Lo que no decide ninguno de los dos, nadie lo inventa: es `REQUIRES_DECISION`.\n\n",
   "sections": [
     {
@@ -412,5 +412,5 @@
       "approved_on": "2026-12-13"
     }
   ],
-  "content_sha256": "1dab904b93ceaa906690154651b171d276ced512c1aa5cedba47268910534234"
+  "content_sha256": "26ca02fda615724136c4e80db373c8a6f105b7e1e2392012af0ca5078fe49586"
 }
