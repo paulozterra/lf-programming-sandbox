@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0969",
+  "title": "Ficha sbx_saly_login v6.2: bloqueo según el precedente B2B y parámetros P2.1 (perfil técnico v1.1)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Camino B del owner para req-1338 (14/12/2026): corregir la ficha y abrir un pedido nuevo; ficha v6.2 del login de Saly (sbx_saly_login_v6_2.zip, prompt-constructor ficha login Saly v6.2 y cierre de la pila), tras el perfil técnico v1.1 (CHG-0968)"
+  },
+  "reason": "Ficha sbx_saly_login v6.2 entregada en la carpeta LF; se sube tal cual, sin editar (sha256 del zip 8cb434847e51c542163f6536d8d8d5d5cd5be3b7de439749eed9b6cfccbe9670, verificado; sha256 de cada archivo verificado contra su SOURCE_PIN.json). Reemplaza la v6.1 del mismo PR. Frente a la v6 de main cambian solo SOURCE_PIN.json, direct_rules.json, effective_rules.json y screen_contract.json; los demás archivos y la ficha del Inicio (sbx_saly_home) quedan iguales. (1) Parámetros (lo que traía la v6.1): la regla SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES lee los parámetros con @Value y el valor de la ficha como respaldo; el archivo de propiedades de Spring solo se modifica si el lote lo tiene como escribible (P2.1 del perfil v1.1). (2) Bloqueo: la v6 lo describía de forma ambigua (al quinto fallo queda bloqueado) y no decía qué responde el fallo que completa el umbral; la regla SBX-SALY-LOGIN-R-SECURITY-LOCKOUT (valor_config y descripción) lleva ahora el orden de evaluación (antes de verificar la contraseña se cuentan los fallos ya guardados desde el último ingreso exitoso), la respuesta del fallo que completa el umbral (401 INVALID_CREDENTIALS, se guarda, y el bloqueo rige desde el intento siguiente), cuándo termina el bloqueo (lock_until: momento de ese fallo + lock_seconds; Retry-After sigue P1.11) y la referencia al precedente B2B ya integrado (servicio sbxb2blogin). screen_contract.json: derived_from dice v6.2. Controles: el análisis A1–A9 con la v6.2 y el texto de req-1338 como pedido nuevo (T7 completa en un clon desechable con el selector desechable) da READY_CANDIDATE, decisions_pending vacío, paquete CLEAR, LOTS_PLANNED, sin obligaciones fuera del alcance de escritura ni avisos de claves reservadas (CHG-0967), recibo fijado al perfil v1.1 y el segundo factor DIFERIDO; el control de ficha lista (CHG-0915) da lo mismo que con la v6 (un único aviso, EL-THEME-SELECTOR:rol_no_clasificado) y el inventario de brechas (CHG-0920) no cambia. Regla 8: los pedidos y recibos históricos no cambian; req-1338 conserva en su análisis los pines de la v6. Pruebas nuevas en pilot/orchestrator/test_chg0969_ficha_v6_2.py (en la lista T16 del CI) y caso write-scope-v6-2 en la autoprueba del ensayo. Fuera de alcance: los exámenes, protecciones, secretos, Supabase, vendor/, los cuerpos de los issues y los registros de req-1338 (su cierre va en otro PR).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_login/direct_rules.json",
+      "analysis/fixtures/sbx_saly_login/effective_rules.json",
+      "analysis/fixtures/sbx_saly_login/screen_contract.json",
+      "pilot/orchestrator/test_chg0969_ficha_v6_2.py",
+      "pilot/rehearsal/self_test_cases.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1360"
+  }
+}
