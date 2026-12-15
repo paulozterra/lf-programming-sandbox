@@ -1,11 +1,13 @@
-"""CHG-0969: the ficha sbx_saly_login v6.1, uploaded as delivered.
+"""CHG-0969: the ficha sbx_saly_login v6.2, uploaded as delivered.
 
-Only the rule SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES changes: parameters
-are read with ``@Value`` and the ficha's value as fallback, and the Spring
-properties file is changed only if the lot may write it (profile v1.1). A NEW
-request of the Saly login therefore has no obligation out of the lots' write
-scope (CHG-0967). req-1338 is historical: its analysis keeps the v6 pins
-(rule 8).
+It carries the v6.1 change (the rule SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES
+follows the profile v1.1: parameters are read with ``@Value`` and the ficha's
+value as fallback; the Spring properties file is changed only if the lot may
+write it), so a NEW request of the Saly login has no obligation out of the
+lots' write scope (CHG-0967). The v6.2 also states the lockout as the B2B
+precedent does: the failures already stored are counted before the password is
+checked, and the failure that completes the threshold still answers 401.
+req-1338 is historical: its analysis keeps the v6 pins (rule 8).
 """
 from __future__ import annotations
 
@@ -78,3 +80,26 @@ def test_req1338_keeps_the_v6_it_pinned():
     text = (ROOT / "pilot/runs/req-1338/analysis.json").read_text("utf-8")
     assert all(sha in text for sha in V6.values())
     assert json.dumps(V6_WHERE, ensure_ascii=False)[1:-1] in text
+
+
+LOCKOUT = "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+
+
+def test_v6_2_lockout_follows_the_b2b_precedent_in_both_rule_files():
+    effective = [r for r in _json(SALY / "effective_rules.json")["rules"] if r.get("code") == LOCKOUT]
+    direct = [r for r in _json(SALY / "direct_rules.json")["valor_config"] if r.get("code") == LOCKOUT]
+    assert len(effective) == len(direct) == 1
+    config = effective[0]["config"]
+    assert config == direct[0]["valor_config"]
+    assert config["evaluation_order"].startswith("primero el bloqueo")
+    assert "401 INVALID_CREDENTIALS" in config["threshold_failure_response"]
+    assert "lock_seconds" in config["lock_until"] and config["retry_after"]
+    assert "sbxb2blogin" in config["precedent"]
+    linked = [r for r in _json(SALY / "direct_rules.json")["linked_rules"] if r.get("code") == LOCKOUT]
+    assert len(linked) == 1 and linked[0]["descripcion"] == effective[0]["descripcion"]
+    assert "el quinto fallo todavía responde 401" in effective[0]["descripcion"]
+
+
+def test_v6_2_is_named_in_the_contract():
+    derived = _json(SALY / "screen_contract.json")["contract"]["metadata"]["derived_from"]
+    assert "v6.2 (14/12/2026)" in derived and "perfil técnico del sandbox v1.1" in derived
