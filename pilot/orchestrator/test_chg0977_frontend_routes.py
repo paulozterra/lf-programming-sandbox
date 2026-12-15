@@ -199,7 +199,7 @@ def _route_decision():
 def test_the_packet_of_a_route_stop_explains_and_pins_the_lot_planner(tmp_path):
     fixture = ROOT / "analysis/fixtures/sbx_saly_login"
     package = _read("req-1364", "analysis.json")
-    doc = decision_packet.packet("req-1364", MAIN_24A180C, package, [_route_decision()], fixture, ROOT)
+    doc = decision_packet.packet("req-990977", MAIN_24A180C, package, [_route_decision()], fixture, ROOT)
     block = doc["decisions"][0]
     assert block["risk"] == decision_packet.RISK[decision_packet.ROUTE_CLASS]
     assert "frontend_routes.py" in block["resume_condition"]
