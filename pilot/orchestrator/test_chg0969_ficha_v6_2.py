@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 
 from analysis.host import technical_profile as tp
+from pilot import pinned_repo
 from pilot.orchestrator import write_scope as ws
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,11 +57,13 @@ def test_the_rule_names_no_file_in_both_rule_files():
 
 def _req1338_as_new():
     """req-1338's package with the rule as the live ficha now states it."""
-    folder = ROOT / "pilot/runs/req-1338"
-    text = (folder / "analysis.json").read_text("utf-8")
+    # CHG-0972: req-1338 as on main at 7e5c611, never the live tree.
+    folder = "pilot/runs/req-1338"
+    text = pinned_repo.show(f"{folder}/analysis.json", pinned_repo.MAIN_7E5C611).decode("utf-8")
     old, new = (json.dumps(x, ensure_ascii=False)[1:-1] for x in (V6_WHERE, _live_where()))
     assert text.count(old) >= 1
-    return json.loads(text.replace(old, new)), _json(folder / "lots.json")
+    return (json.loads(text.replace(old, new)),
+            pinned_repo.read_json(f"{folder}/lots.json", pinned_repo.MAIN_7E5C611))
 
 
 def test_a_new_saly_request_has_no_obligation_out_of_scope():
@@ -77,7 +80,7 @@ def test_with_the_profile_v1_only_its_p21_remains():
 
 
 def test_req1338_keeps_the_v6_it_pinned():
-    text = (ROOT / "pilot/runs/req-1338/analysis.json").read_text("utf-8")
+    text = pinned_repo.show("pilot/runs/req-1338/analysis.json", pinned_repo.MAIN_7E5C611).decode("utf-8")
     assert all(sha in text for sha in V6.values())
     assert json.dumps(V6_WHERE, ensure_ascii=False)[1:-1] in text
 

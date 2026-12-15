@@ -12,9 +12,18 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pilot"))
 sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 
+from pilot import pinned_repo  # noqa: E402
 from pilot.orchestrator import blocked_lot as bl  # noqa: E402
 
 SHA = "a" * 40
+
+
+@pytest.fixture(scope="module")
+def pinned(tmp_path_factory):
+    """CHG-0972: the real requests as they were on main at 7e5c611 (req-1323 and
+    req-1306 BLOCKED, req-1338 LOTS_PLANNED), never the live tree: closing a
+    request legitimately (req-1338, #1361) must not break these tests."""
+    return pinned_repo.checkout(tmp_path_factory.mktemp("pinned") / "main", pinned_repo.MAIN_7E5C611)
 
 
 def _write(path: Path, value) -> None:
@@ -37,16 +46,16 @@ def synthetic(tmp_path: Path, state: dict | None) -> Path:
     return tmp_path
 
 
-def test_real_requests_on_main():
+def test_real_requests_on_main(pinned):
     """req-1323 (owner decision) and req-1306 (attempts exhausted) are BLOCKED on
-    main with their contract lot; req-1338 is LOTS_PLANNED."""
-    owner = bl.blocked_lot("req1323contrato1")
+    main at 7e5c611 with their contract lot; req-1338 is LOTS_PLANNED there."""
+    owner = bl.blocked_lot("req1323contrato1", root=pinned)
     assert owner["code"] == "REQUEST_LOT_BLOCKED:OWNER_DECISION_BLOCKED"
     assert owner["request"] == "req-1323" and owner["lot_id"] == "SOL-Cc30c7784b9bd"
-    spent = bl.blocked_lot("req1306contrato2")
+    spent = bl.blocked_lot("req1306contrato2", root=pinned)
     assert spent["code"] == "REQUEST_LOT_BLOCKED:CP36_MAX_VERIFIED_ATTEMPTS_EXCEEDED"
     for task in ("req1338backend2", "req1338contrato1"):
-        assert bl.blocked_lot(task) is None
+        assert bl.blocked_lot(task, root=pinned) is None
 
 
 @pytest.mark.parametrize("state, lot1, lot2", [
@@ -177,21 +186,22 @@ def test_precheck_refuses_before_running_anything():
     assert "--notify precheck" in steps[gate]["run"]
 
 
-def test_sweep_recoveries_that_start_attempts_treat_blocked_lots_as_closed():
+def test_sweep_recoveries_that_start_attempts_treat_blocked_lots_as_closed(pinned):
     """R1 pending, T20 infra and T23 route start a new Worker attempt: they use
     attempt_task_live; feedback, verdicts and integration replay keep task_live."""
     source = (ROOT / "pilot/orchestrator/chain_lots.py").read_text("utf-8")
     body = source.split("def attempt_task_live(task: str) -> bool:", 1)[1].split("\n    def ", 1)[0]
     assert "return attempt_live(task, task_live, request=" in body
     import chain_lots
-    assert chain_lots.attempt_live("req1323contrato1", lambda t: True) is False
-    assert chain_lots.attempt_live("req1306contrato2", lambda t: True) is False
-    assert chain_lots.attempt_live("req1338backend2", lambda t: True) is True
-    assert chain_lots.attempt_live("req1338backend2", lambda t: False) is False
-    assert chain_lots.attempt_live("nosuchtask", lambda t: True) is False
+    # CHG-0972: the real requests as on main at 7e5c611 (fixture ``pinned``)
+    assert chain_lots.attempt_live("req1323contrato1", lambda t: True, root=pinned) is False
+    assert chain_lots.attempt_live("req1306contrato2", lambda t: True, root=pinned) is False
+    assert chain_lots.attempt_live("req1338backend2", lambda t: True, root=pinned) is True
+    assert chain_lots.attempt_live("req1338backend2", lambda t: False, root=pinned) is False
+    assert chain_lots.attempt_live("nosuchtask", lambda t: True, root=pinned) is False
     # a request that is not BLOCKED resolves no lot (synthetic tasks stay live)
-    assert chain_lots.attempt_live("req901backend1", lambda t: True, request="req-901") is True
-    assert chain_lots.attempt_live("req1323contrato1", lambda t: True, request="req-1323") is False
+    assert chain_lots.attempt_live("req901backend1", lambda t: True, request="req-901", root=pinned) is True
+    assert chain_lots.attempt_live("req1323contrato1", lambda t: True, request="req-1323", root=pinned) is False
     pending = source.split("def pending_task_live(task: str) -> bool:", 1)[1].split("\n    def ", 1)[0]
     assert pending.rstrip().endswith("return attempt_task_live(task)")
     for phase, call in (("T20_NATIVE_INFRA", "retry_native_infra("), ("T23_ROUTE", "recover_route_defects(")):

@@ -15,13 +15,13 @@ from pathlib import Path
 import pytest
 
 from analysis.host import technical_profile as tp
+from pilot import pinned_repo
 from pilot.orchestrator import decision_packet as dp
 from pilot.orchestrator import t7_entry
 from pilot.orchestrator import t7_pending_reconcile as r1
 from pilot.orchestrator import write_scope as ws
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNS = ROOT / "pilot/runs"
 SALY = ROOT / "analysis/fixtures/sbx_saly_login"
 # The case of this change is the profile v1 (P2.1 required application.properties).
 # CHG-0968 moved new requests to v1.1, which no longer does.
@@ -33,9 +33,11 @@ SHA = "a" * 40
 
 
 def _real(request: str):
-    folder = RUNS / request
-    return (json.loads((folder / "analysis.json").read_text("utf-8")),
-            json.loads((folder / "lots.json").read_text("utf-8")))
+    """CHG-0972: the real request as it was on main at 7e5c611, never the live
+    tree (a replan or a closure changes its files legitimately)."""
+    folder = f"pilot/runs/{request}"
+    return (pinned_repo.read_json(f"{folder}/analysis.json", pinned_repo.MAIN_7E5C611),
+            pinned_repo.read_json(f"{folder}/lots.json", pinned_repo.MAIN_7E5C611))
 
 
 def test_every_file_the_profile_names_is_in_the_vocabulary():

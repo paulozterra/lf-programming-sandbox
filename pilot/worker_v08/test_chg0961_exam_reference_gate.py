@@ -22,6 +22,7 @@ for _sub in ("vendor/programming-agent/src", "pilot/worker_v08", "pilot/orchestr
     if str(ROOT / _sub) not in sys.path:
         sys.path.insert(0, str(ROOT / _sub))
 
+from pilot import pinned_repo                                  # noqa: E402
 from pilot.orchestrator import exam_reference_gate as gate   # noqa: E402
 from pilot.orchestrator import publish_exam as pe            # noqa: E402
 from pilot.worker_v08 import exam_rehearsal as er            # noqa: E402
@@ -141,17 +142,24 @@ def test_rehearse_calls_the_gate_after_the_overlay_scope_and_before_the_doctor(m
 
 # --- the template binding the route registers --------------------------------------
 
-def test_the_template_binding_of_a_real_lot_is_the_one_the_route_registers():
-    folder, lot, template = gate.template_binding(ROOT, "req-1338", "req1338backend2")
-    assert folder == ROOT / "pilot/runs/req-1338"
+@pytest.fixture(scope="module")
+def pinned(tmp_path_factory):
+    """CHG-0972: req-1338 as on main at 7e5c611, never the live tree (a plan
+    refresh or a closure changes its files legitimately)."""
+    return pinned_repo.checkout(tmp_path_factory.mktemp("pinned") / "main", pinned_repo.MAIN_7E5C611)
+
+
+def test_the_template_binding_of_a_real_lot_is_the_one_the_route_registers(pinned):
+    folder, lot, template = gate.template_binding(pinned, "req-1338", "req1338backend2")
+    assert folder == pinned / "pilot/runs/req-1338"
     assert lot["id"] == "SOL-002" and lot["area"] == "BACKEND"
     assert sorted(template["task_spec"]["write_path_patterns"]) == sorted(lot["write_paths"])
     assert "pilot/runs/req-1338/reuse_assessment.json" in template["task_spec"]["context_path_patterns"]
 
 
-def test_an_unbound_task_has_no_template():
+def test_an_unbound_task_has_no_template(pinned):
     with pytest.raises(gate.GateSpecUnresolved, match="TEMPLATE_BINDING"):
-        gate.template_binding(ROOT, "req-1338", "req1338backend9")
+        gate.template_binding(pinned, "req-1338", "req1338backend9")
 
 
 def test_generated_context_is_only_written_under_the_worker_context(tmp_path):
