@@ -1124,8 +1124,71 @@
         "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL"
       ],
       "status": "ATTESTED"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5",
+      "projected_rule_codes": [
+        "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE"
+      ],
+      "reasons": [],
+      "request": "req-1364",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+        "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+        "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+        "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+        "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING",
+        "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+        "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+        "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+        "SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+        "SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+        "SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+        "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+        "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "SBX-SALY-LOGIN-R-LINKS-PENDING",
+        "SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+        "SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+        "SBX-SALY-LOGIN-R-THEME-RESOLUTION"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+  "source_main_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
 }
