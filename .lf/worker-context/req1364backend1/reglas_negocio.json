@@ -1,0 +1,892 @@
+{
+  "area": "BACKEND",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "Ingresos exitosos, fallos, bloqueos, reemplazo de sesión y cierre de sesión se auditan en el servidor con identificador de correlación."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9422"
+      ],
+      "outcome": "Ingresos exitosos, fallos, bloqueos, reemplazo de sesión y cierre de sesión se auditan en el servidor con identificador de correlación.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+      "rule_code": "SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+          "source_ref": "supabase://lf_ops.reglas/9422",
+          "source_status": "VIGENTE",
+          "titulo": "Auditoría del acceso",
+          "valor_config": {
+            "events": [
+              "ingreso exitoso",
+              "fallo de credenciales",
+              "bloqueo",
+              "reemplazo de sesión",
+              "cierre de sesión"
+            ],
+            "never_logged": [
+              "password",
+              "session_token"
+            ],
+            "storage": "una línea de log estructurada por evento, con correlation_id; sin tabla de auditoría (P2.10)"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Mientras se escribe la contraseña con Bloq Mayús activo aparece una nota bajo el campo; desaparece al salir del campo."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9412"
+      ],
+      "outcome": "Mientras se escribe la contraseña con Bloq Mayús activo aparece una nota bajo el campo; desaparece al salir del campo.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+          "source_ref": "supabase://lf_ops.reglas/9412",
+          "source_status": "VIGENTE",
+          "titulo": "Aviso de mayúsculas activadas",
+          "valor_config": {
+            "message": "Tienes activado Bloq Mayús."
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Cada campo se valida al salir de él y al enviar. Si hay errores no se envía nada y el foco va al primer campo con error."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9409"
+      ],
+      "outcome": "Cada campo se valida al salir de él y al enviar. Si hay errores no se envía nada y el foco va al primer campo con error.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+          "source_ref": "supabase://lf_ops.reglas/9409",
+          "source_status": "VIGENTE",
+          "titulo": "Validación de campos",
+          "valor_config": {
+            "focus_first_invalid": true,
+            "on": [
+              "blur",
+              "submit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Ante credenciales inválidas, cuenta inexistente, inactiva o sin permiso en el portal, se muestra el mismo mensaje y se tarda lo mismo; nunca se dice qué dato falló."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9404"
+      ],
+      "outcome": "Ante credenciales inválidas, cuenta inexistente, inactiva o sin permiso en el portal, se muestra el mismo mensaje y se tarda lo mismo; nunca se dice qué dato falló.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+          "source_ref": "supabase://lf_ops.reglas/9404",
+          "source_status": "VIGENTE",
+          "titulo": "Fallo genérico sin revelar la cuenta",
+          "valor_config": {
+            "do_not_reveal": [
+              "email_exists",
+              "user_status",
+              "portal_permission",
+              "which_credential_failed"
+            ],
+            "uniform_timing": true,
+            "uniform_timing_how": "siempre se verifica con bcrypt, contra un hash ficticio si la cuenta no existe; el tiempo no se mide en las pruebas (P2.4)"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "El usuario usa el mismo correo y contraseña en todos los portales de Saly, pero cada portal tiene su propia sesión y sus propios permisos; entrar a uno no da acceso a otro."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9414"
+      ],
+      "outcome": "El usuario usa el mismo correo y contraseña en todos los portales de Saly, pero cada portal tiene su propia sesión y sus propios permisos; entrar a uno no da acceso a otro.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+          "source_ref": "supabase://lf_ops.reglas/9414",
+          "source_status": "VIGENTE",
+          "titulo": "Una identidad, sesiones por portal",
+          "valor_config": {
+            "cross_portal_sso": false,
+            "identity": "SINGLE",
+            "session_scope": "PORTAL"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Se permite pegar y autocompletar: el correo usa autocomplete=username y la contraseña autocomplete=current-password."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9411"
+      ],
+      "outcome": "Se permite pegar y autocompletar: el correo usa autocomplete=username y la contraseña autocomplete=current-password.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+          "source_ref": "supabase://lf_ops.reglas/9411",
+          "source_status": "VIGENTE",
+          "titulo": "Compatible con gestores de contraseñas",
+          "valor_config": {
+            "email_autocomplete": "username",
+            "password_autocomplete": "current-password"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "La contraseña no se guarda en el navegador, registros, analítica ni grabaciones. Tras un intento fallido el campo se vacía."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9405"
+      ],
+      "outcome": "La contraseña no se guarda en el navegador, registros, analítica ni grabaciones. Tras un intento fallido el campo se vacía.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+          "source_ref": "supabase://lf_ops.reglas/9405",
+          "source_status": "VIGENTE",
+          "titulo": "Contraseña solo durante el intento",
+          "valor_config": {
+            "clear_after": "todo resultado distinto de AUTHENTICATED, incluido el error de red",
+            "clear_after_failure": true
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "El navegador nunca valida credenciales por sí mismo; ante cualquier falla del servicio no se concede acceso."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9406"
+      ],
+      "outcome": "El navegador nunca valida credenciales por sí mismo; ante cualquier falla del servicio no se concede acceso.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+          "source_ref": "supabase://lf_ops.reglas/9406",
+          "source_status": "VIGENTE",
+          "titulo": "Autenticación en el servidor, cerrada ante fallos",
+          "valor_config": {
+            "fail_closed": true,
+            "profile_ref": "P2.11",
+            "status_mapping": {
+              "500 UNEXPECTED": "cualquier otra excepción no controlada",
+              "503 SERVICE_UNAVAILABLE": "la base de datos no está disponible"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Si el servicio no responde en el tiempo de la política, se muestra el error de conexión y no se reintenta solo."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9407"
+      ],
+      "outcome": "Si el servicio no responde en el tiempo de la política, se muestra el error de conexión y no se reintenta solo.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+          "source_ref": "supabase://lf_ops.reglas/9407",
+          "source_status": "VIGENTE",
+          "titulo": "Tiempo máximo del intento",
+          "valor_config": {
+            "policy": "SBX-SALY-LOGIN-P-TIMEOUT"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Las cuentas que pueden entrar al portal viven en la base del sandbox (migraciones Flyway del mismo servicio). Cada cuenta guarda correo, perfil, estado y si tiene acceso al portal Empresas; la contraseña solo como hash. El correo es único sin distinguir mayúsculas. Cuentas inactivas, restringidas o sin acceso al portal se tratan como credenciales inválidas hacia afuera. No se toca el login B2B existente."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9425"
+      ],
+      "outcome": "Las cuentas que pueden entrar al portal viven en la base del sandbox (migraciones Flyway del mismo servicio). Cada cuenta guarda correo, perfil, estado y si tiene acceso al portal Empresas; la contraseña solo como hash. El correo es único sin distinguir mayúsculas. Cuentas inactivas, restringidas o sin acceso al portal se tratan como credenciales inválidas hacia afuera. No se toca el login B2B existente.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND",
+      "rule_code": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+          "source_ref": "supabase://lf_ops.reglas/9425",
+          "source_status": "VIGENTE",
+          "titulo": "Cuentas de Saly Empresas",
+          "valor_config": {
+            "email_normalization": "se recortan los espacios y se pasa a minúsculas (P2.3)",
+            "email_uniqueness": "NORMALIZED_CASE_INSENSITIVE",
+            "engine": "postgres",
+            "existing_b2b_login": "UNCHANGED",
+            "migrations_dir": "apps/time-service/src/main/resources/db/migration",
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "password_bootstrap": "la migración siembra un hash de arranque; al iniciar, el servicio reemplaza el hash de las cuentas ficticias que aún lo tienen por el valor de app.saly.auth.default-password-bcrypt; las pruebas fijan esa propiedad con un bcrypt conocido (P2.2)",
+            "password_storage": "HASH_ONLY",
+            "plaintext_password_in_seed": "DENY",
+            "rollback_dir": "apps/time-service/src/main/resources/db/rollback (fuera de la ubicación de Flyway)",
+            "schema": {
+              "allowed_profiles": [
+                "SBX-SALY-PROFILE-CHECKER",
+                "SBX-SALY-PROFILE-MAKER",
+                "SBX-SALY-PROFILE-LIMITED"
+              ],
+              "allowed_status": [
+                "ACTIVE",
+                "INACTIVE",
+                "RESTRICTED"
+              ],
+              "columns": {
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "display_name": "varchar(80) NOT NULL",
+                "email": "varchar(254) NOT NULL",
+                "id": "bigint identidad, PK",
+                "password_hash": "text NOT NULL, bcrypt",
+                "portal_empresas": "boolean NOT NULL DEFAULT true",
+                "profile": "varchar(40) NOT NULL, CHECK con allowed_profiles",
+                "status": "varchar(12) NOT NULL DEFAULT 'ACTIVE', CHECK con allowed_status",
+                "updated_at": "timestamptz NOT NULL DEFAULT now(), trigger"
+              },
+              "seed": [
+                {
+                  "display_name": "Operador demo",
+                  "email": "checker@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-CHECKER",
+                  "status": "ACTIVE"
+                },
+                {
+                  "display_name": "Preparador demo",
+                  "email": "maker@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-MAKER",
+                  "status": "ACTIVE"
+                },
+                {
+                  "display_name": "Consulta demo",
+                  "email": "limitado@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-LIMITED",
+                  "status": "ACTIVE"
+                },
+                {
+                  "display_name": "Inactivo demo",
+                  "email": "inactivo@saly.test",
+                  "password_hash_source": "app.saly.auth.default-password-bcrypt",
+                  "profile": "SBX-SALY-PROFILE-LIMITED",
+                  "status": "INACTIVE"
+                }
+              ],
+              "table": "sbx_saly_accounts",
+              "unique": "lower(email)"
+            },
+            "seed": "FICTITIOUS_ONLY",
+            "standards": [
+              "STD-DB-01..09: plural snake_case, PK bigint identidad, created_at/updated_at, RLS activo sin privilegios a PUBLIC, migración V<n> con rollback U<n> que conserva datos"
+            ],
+            "store": "SANDBOX_RELATIONAL_DB"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Cada intento fallido se registra con la cuenta o el correo normalizado, la hora, el resultado y el correlation id; nunca la contraseña. El bloqueo temporal se calcula desde ese registro y sobrevive a reinicios."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9426"
+      ],
+      "outcome": "Cada intento fallido se registra con la cuenta o el correo normalizado, la hora, el resultado y el correlation id; nunca la contraseña. El bloqueo temporal se calcula desde ese registro y sobrevive a reinicios.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS-BACKEND",
+      "rule_code": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+          "source_ref": "supabase://lf_ops.reglas/9426",
+          "source_status": "VIGENTE",
+          "titulo": "Registro de intentos fallidos",
+          "valor_config": {
+            "lockout_source": "PERSISTED_ATTEMPTS",
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "password_in_record": "DENY",
+            "recorded_outcomes": [
+              "INVALID_CREDENTIALS",
+              "LOCKED"
+            ],
+            "schema": {
+              "columns": {
+                "account_id": "bigint NULL, FK a sbx_saly_accounts(id)",
+                "correlation_id": "varchar(64) NOT NULL",
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "id": "bigint identidad, PK",
+                "normalized_email": "varchar(254) NOT NULL",
+                "occurred_at": "timestamptz NOT NULL DEFAULT now()",
+                "outcome": "varchar(24) NOT NULL"
+              },
+              "table": "sbx_saly_login_attempts"
+            },
+            "store": "SANDBOX_RELATIONAL_DB",
+            "success": "no se registra aquí; el conteo del bloqueo solo considera fallos posteriores a la sesión más reciente de la cuenta (sbx_saly_sessions.created_at)"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "La sesión emitida se registra (solo el hash del token, la cuenta, el portal, creación, último uso, vencimiento y revocación). Al autenticar se revoca la sesión activa anterior de la misma cuenta y portal en la misma transacción. Cerrar sesión revoca el registro; un token revocado o vencido se rechaza."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9427"
+      ],
+      "outcome": "La sesión emitida se registra (solo el hash del token, la cuenta, el portal, creación, último uso, vencimiento y revocación). Al autenticar se revoca la sesión activa anterior de la misma cuenta y portal en la misma transacción. Cerrar sesión revoca el registro; un token revocado o vencido se rechaza.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND",
+      "rule_code": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+          "source_ref": "supabase://lf_ops.reglas/9427",
+          "source_status": "VIGENTE",
+          "titulo": "Sesiones por portal",
+          "valor_config": {
+            "client_storage": {
+              "key": "sbx-saly-session-token",
+              "password_storage": "DENY",
+              "storage": "sessionStorage"
+            },
+            "expiry": {
+              "access_token_ttl_seconds": "igual a la inactividad; no hay un segundo token",
+              "expires_at": "creación + absolute_timeout_seconds (28800 s)",
+              "idle": "se rechaza como EXPIRED si pasan más de idle_timeout_seconds (900 s) desde last_seen_at o si ya pasó expires_at",
+              "last_seen_at": "cada llamada protegida válida lo actualiza",
+              "on_detect": "se marca revoked_reason EXPIRED",
+              "profile_ref": "P2.7",
+              "renewal": "no hay renovación",
+              "warning_before_timeout": "lo muestran las pantallas protegidas, no el login"
+            },
+            "logout_endpoint": {
+              "auth": "Authorization: Bearer",
+              "idempotent": "token ya revocado, vencido o ausente también responde 204",
+              "operation": "POST /api/saly/auth/logout",
+              "request": {
+                "body": null,
+                "query": null
+              },
+              "response": {
+                "http_status": 204
+              },
+              "responses_declared": [
+                204
+              ],
+              "revokes": "solo la sesión del token, revoked_reason LOGOUT",
+              "security": "declara solo bearerAuth; que sin token responde 204 igual se dice en la descripción, nunca con una alternativa anónima (P1.12)"
+            },
+            "max_active_per_account_portal": 1,
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "portal": "SALY_EMPRESAS",
+            "rejection_reason_mapping": {
+              "revoked_reason LOGOUT": "LOGGED_OUT",
+              "revoked_reason REPLACED": "REPLACED",
+              "sin token": "MISSING",
+              "token desconocido": "INVALID",
+              "vencida o inactiva": "EXPIRED"
+            },
+            "replace_previous": "ATOMIC_REVOKE",
+            "revoked_reason_values": [
+              "LOGOUT",
+              "REPLACED",
+              "EXPIRED"
+            ],
+            "schema": {
+              "check": "expires_at > created_at",
+              "columns": {
+                "account_id": "bigint NOT NULL, FK a sbx_saly_accounts(id)",
+                "created_at": "timestamptz NOT NULL DEFAULT now()",
+                "expires_at": "timestamptz NOT NULL",
+                "id": "bigint identidad, PK",
+                "last_seen_at": "timestamptz NOT NULL DEFAULT now()",
+                "portal": "varchar(24) NOT NULL DEFAULT 'SALY_EMPRESAS'",
+                "revoked_at": "timestamptz NULL",
+                "revoked_reason": "varchar(12) NULL",
+                "token_hash": "char(64) NOT NULL UNIQUE, SHA-256 hex",
+                "updated_at": "timestamptz NOT NULL DEFAULT now(), trigger"
+              },
+              "table": "sbx_saly_sessions",
+              "unique_active": "una fila con revoked_at NULL por (account_id, portal)"
+            },
+            "session_endpoint": {
+              "auth": "Authorization: Bearer",
+              "operation": "GET /api/saly/auth/session",
+              "other_errors": "no se declaran en el contrato; el backend aplica P2.11 y no se examinan",
+              "rejection": "SESSION_TRANSPORT.rejection (401 con session_rejected)",
+              "request": {
+                "body": null,
+                "query": null
+              },
+              "response": {
+                "body": {
+                  "expires_at": "ISO-8601 UTC",
+                  "portal": "SALY_EMPRESAS",
+                  "profile": "string",
+                  "user_display_name": "string"
+                },
+                "http_status": 200
+              },
+              "responses_declared": [
+                200,
+                401
+              ],
+              "updates": "last_seen_at"
+            },
+            "store": "SANDBOX_RELATIONAL_DB",
+            "token_storage": "HASH_ONLY"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Cada error muestra título, mensaje y botón, más un código de referencia; nunca detalles técnicos."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9419"
+      ],
+      "outcome": "Cada error muestra título, mensaje y botón, más un código de referencia; nunca detalles técnicos.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+      "rule_code": "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+      "rules": [
+        {
+          "categoria": "ERROR",
+          "rule_code": "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+          "source_ref": "supabase://lf_ops.reglas/9419",
+          "source_status": "VIGENTE",
+          "titulo": "Mensaje de error seguro",
+          "valor_config": {
+            "hide": [
+              "stack_trace",
+              "sql",
+              "token",
+              "technical_payload",
+              "pii"
+            ],
+            "show": [
+              "title",
+              "message",
+              "action_label",
+              "trace_code"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "El servidor registra cada error y genera un trace_code y un correlation_id; el cliente no registra ocurrencias."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9420"
+      ],
+      "outcome": "El servidor registra cada error y genera un trace_code y un correlation_id; el cliente no registra ocurrencias.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE",
+      "rule_code": "SBX-SALY-LOGIN-R-ERROR-TRACE",
+      "rules": [
+        {
+          "categoria": "ERROR",
+          "rule_code": "SBX-SALY-LOGIN-R-ERROR-TRACE",
+          "source_ref": "supabase://lf_ops.reglas/9420",
+          "source_status": "VIGENTE",
+          "titulo": "Trazabilidad del error",
+          "valor_config": {
+            "correlation_id": "UUID que genera el servidor en cada petición; va en el cuerpo de las respuestas que lo listan y en los logs (P2.8)",
+            "generates": [
+              "trace_code",
+              "correlation_id"
+            ],
+            "trace_code": "uno por cada error, con el patrón ^SBX-[0-9]{8}-[A-Z0-9]{8}$, en el log junto con el correlation_id (P1.10, P2.9)",
+            "tracking_headers": "no se usan X-Request-Id ni X-Correlation-Id (P1.14)"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "El formulario envía correo y contraseña a POST /api/saly/auth/login. En el contrato, email y password son obligatorios (schema_required); toda petición que no cumpla el esquema la responde el servidor como credenciales inválidas (401), nunca con un error de esquema (400 o 422). Con AUTHENTICATED la respuesta trae el session_token y su vencimiento; en los demás casos, el resultado, el identificador de correlación y, si falla, el código de error de la ficha y su trace_code. Campos vacíos o mal formados se tratan como credenciales inválidas."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9401"
+      ],
+      "outcome": "El formulario envía correo y contraseña a POST /api/saly/auth/login. En el contrato, email y password son obligatorios (schema_required); toda petición que no cumpla el esquema la responde el servidor como credenciales inválidas (401), nunca con un error de esquema (400 o 422). Con AUTHENTICATED la respuesta trae el session_token y su vencimiento; en los demás casos, el resultado, el identificador de correlación y, si falla, el código de error de la ficha y su trace_code. Campos vacíos o mal formados se tratan como credenciales inválidas.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API",
+      "rule_code": "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+      "rules": [
+        {
+          "categoria": "api",
+          "rule_code": "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+          "source_ref": "supabase://lf_ops.reglas/9401",
+          "source_status": "VIGENTE",
+          "titulo": "Servicio de inicio de sesión del sandbox",
+          "valor_config": {
+            "client_timeout_or_network_failure": "se muestra SBX-SALY-LOGIN-E-NETWORK",
+            "contract": {
+              "error_bodies": "el cuerpo de la ficha en application/json; cada respuesta de error declara x-error-codes con su código (P1.9)",
+              "expires_at": "string, format date-time, en UTC (P1.8)",
+              "file": "contracts/sbx-saly-login.openapi.yaml",
+              "login_security": "security: [] (operación pública, P1.12)",
+              "not_in_this_contract": [
+                "GET /api/saly/context",
+                "GET /api/saly/home"
+              ],
+              "not_in_this_contract_reason": "son de la pantalla de Inicio (P1.13)",
+              "openapi": "3.0.3 (P1.1)",
+              "paths_in_contract": [
+                "POST /api/saly/auth/login",
+                "GET /api/saly/auth/session",
+                "POST /api/saly/auth/logout"
+              ],
+              "response_bodies": "todos los campos listados son required y el cuerpo es cerrado, additionalProperties: false (P1.5)",
+              "status_429_headers": {
+                "Retry-After": "obligatorio, entero >= 0, en segundos (P1.11)"
+              },
+              "trace_code_pattern": "^SBX-[0-9]{8}-[A-Z0-9]{8}$ (P1.10)",
+              "tracking_headers": "no se exigen ni se examinan X-Request-Id ni X-Correlation-Id; correlation_id va en el cuerpo (P1.14)"
+            },
+            "email_normalization": "se recortan los espacios y se pasa a minúsculas; la contraseña no se recorta ni se normaliza (P2.3)",
+            "malformed_request": "INVALID_CREDENTIALS",
+            "method": "POST",
+            "obligation_areas": [
+              "BACKEND",
+              "FRONTEND"
+            ],
+            "origin": "SANDBOX_PROPOSAL",
+            "request": {
+              "body": {
+                "email": "string",
+                "password": "string"
+              },
+              "content_type": "application/json",
+              "invalid_request_handling": {
+                "cases": [
+                  "falta email o password",
+                  "campo vacío",
+                  "tipo distinto de string",
+                  "cuerpo ausente o JSON inválido"
+                ],
+                "schema_validation_error_responses": "DENY: el contrato no declara 400 ni 422 y el servidor nunca responde con un error de esquema",
+                "server_response": "INVALID_CREDENTIALS (401, SBX-SALY-LOGIN-E-CREDENTIALS), igual que credenciales incorrectas"
+              },
+              "not_defined": [
+                "formato o longitud de email y password en el esquema",
+                "additionalProperties"
+              ],
+              "schema_required": [
+                "email",
+                "password"
+              ]
+            },
+            "responses": [
+              {
+                "body": {
+                  "correlation_id": "string",
+                  "expires_at": "ISO-8601 UTC",
+                  "outcome": "AUTHENTICATED",
+                  "session_token": "string"
+                },
+                "http_status": 200,
+                "outcome": "AUTHENTICATED"
+              },
+              {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+                  "outcome": "INVALID_CREDENTIALS",
+                  "trace_code": "string"
+                },
+                "http_status": 401,
+                "outcome": "INVALID_CREDENTIALS"
+              },
+              {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-LOGIN-E-LOCKED",
+                  "outcome": "LOCKED",
+                  "trace_code": "string"
+                },
+                "http_status": 429,
+                "outcome": "LOCKED"
+              },
+              {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-LOGIN-E-NETWORK",
+                  "outcome": "SERVICE_UNAVAILABLE",
+                  "trace_code": "string"
+                },
+                "http_status": 503,
+                "outcome": "SERVICE_UNAVAILABLE"
+              },
+              {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+                  "outcome": "UNEXPECTED",
+                  "trace_code": "string"
+                },
+                "http_status": 500,
+                "outcome": "UNEXPECTED"
+              }
+            ],
+            "route": "/api/saly/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Con AUTHENTICATED el servidor emite la sesión del portal Empresas y devuelve su session_token. El navegador lo guarda en sessionStorage (clave sbx-saly-session-token) y lo envía en cada llamada protegida como Authorization: Bearer <token>; nunca en cookies, URL ni registros. Todas las pantallas protegidas de Saly aceptan esa misma sesión y la validan con el mismo servicio; si la rechazan, responden 401 con el motivo y el navegador borra el token y va a /saly-login."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9402"
+      ],
+      "outcome": "Con AUTHENTICATED el servidor emite la sesión del portal Empresas y devuelve su session_token. El navegador lo guarda en sessionStorage (clave sbx-saly-session-token) y lo envía en cada llamada protegida como Authorization: Bearer <token>; nunca en cookies, URL ni registros. Todas las pantallas protegidas de Saly aceptan esa misma sesión y la validan con el mismo servicio; si la rechazan, responden 401 con el motivo y el navegador borra el token y va a /saly-login.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+      "rule_code": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+      "rules": [
+        {
+          "categoria": "api",
+          "rule_code": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+          "source_ref": "supabase://lf_ops.reglas/9402",
+          "source_status": "VIGENTE",
+          "titulo": "Sesión emitida para todo el portal y cómo viaja",
+          "valor_config": {
+            "consumers": [
+              "SBX-SALY-HOME"
+            ],
+            "obligation_areas": [
+              "BACKEND",
+              "FRONTEND"
+            ],
+            "origin": "SANDBOX_PROPOSAL",
+            "portal": "SALY_EMPRESAS",
+            "single_session_store": true,
+            "transport": {
+              "client_storage": {
+                "key": "sbx-saly-session-token",
+                "storage": "sessionStorage"
+              },
+              "contract_schema": "en el contrato session_token es string, sin formato ni longitud (P1.7)",
+              "cookies": "DENY",
+              "login_returns": "session_token (solo con outcome AUTHENTICATED)",
+              "protected_operations": [
+                "GET /api/saly/auth/session",
+                "POST /api/saly/auth/logout",
+                "GET /api/saly/context",
+                "GET /api/saly/home"
+              ],
+              "rejection": {
+                "body": {
+                  "correlation_id": "string",
+                  "session_rejected": "MISSING | INVALID | EXPIRED | REPLACED | LOGGED_OUT",
+                  "trace_code": "string"
+                },
+                "client_on_rejection": "borra el token guardado y va a /saly-login",
+                "http_status": 401
+              },
+              "request_header": "Authorization: Bearer <session_token>",
+              "security": "las operaciones protegidas declaran solo bearerAuth (P1.12)",
+              "token": "32 bytes aleatorios en base64url sin relleno; el servidor guarda solo su SHA-256 en hexadecimal (P2.6)",
+              "token_in_logs": "DENY",
+              "token_in_url_or_query": "DENY"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Duraciones, esperas, bloqueos y vencimientos se leen de parámetros centrales con unidad y valor seguro si faltan."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9418"
+      ],
+      "outcome": "Duraciones, esperas, bloqueos y vencimientos se leen de parámetros centrales con unidad y valor seguro si faltan.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+      "rule_code": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+      "rules": [
+        {
+          "categoria": "RESILIENCE",
+          "rule_code": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+          "source_ref": "supabase://lf_ops.reglas/9418",
+          "source_status": "VIGENTE",
+          "titulo": "Ningún tiempo fijo en el código",
+          "valor_config": {
+            "properties_prefix": "app.saly.",
+            "source": "CENTRAL_PARAMETERS",
+            "where": "se leen con @Value(\"${app.saly.<área>.<parámetro>:<valor de la ficha>}\"), con el valor de la ficha como respaldo y sin otros números en la lógica; el archivo de propiedades de Spring solo se modifica si el lote lo tiene como escribible; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1, perfil v1.1)"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Analítica, registros y errores no reciben el correo ni la contraseña."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9421"
+      ],
+      "outcome": "Analítica, registros y errores no reciben el correo ni la contraseña.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+      "rule_code": "SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+      "rules": [
+        {
+          "categoria": "PRIVACY",
+          "rule_code": "SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+          "source_ref": "supabase://lf_ops.reglas/9421",
+          "source_status": "VIGENTE",
+          "titulo": "Sin datos personales en telemetría",
+          "valor_config": {}
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Se aplica primero una verificación anti-bot invisible; solo ante riesgo se muestra un desafío."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9416"
+      ],
+      "outcome": "Se aplica primero una verificación anti-bot invisible; solo ante riesgo se muestra un desafío.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+      "rule_code": "SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+          "source_ref": "supabase://lf_ops.reglas/9416",
+          "source_status": "VIGENTE",
+          "titulo": "Protección anti-bot",
+          "valor_config": {
+            "in_scope": false,
+            "provider": "CAPTCHA_PROVIDER",
+            "sandbox": "FUERA_DE_ALCANCE: el proveedor externo no se implementa en el sandbox y la regla no se examina (P2.12)"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Antes de verificar la contraseña, el servidor revisa los fallos de credenciales ya guardados del correo, dentro de los últimos 15 minutos y posteriores al último ingreso exitoso. Si ya son 5, el correo está bloqueado: responde 429 LOCKED, sin verificar la contraseña, con el aviso de acceso limitado, hasta 15 minutos después del quinto fallo. Si no, verifica la contraseña y un fallo responde 401 y se guarda. Así, el quinto fallo todavía responde 401 y el bloqueo rige desde el intento siguiente, igual que en el login B2B. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9417"
+      ],
+      "outcome": "Antes de verificar la contraseña, el servidor revisa los fallos de credenciales ya guardados del correo, dentro de los últimos 15 minutos y posteriores al último ingreso exitoso. Si ya son 5, el correo está bloqueado: responde 429 LOCKED, sin verificar la contraseña, con el aviso de acceso limitado, hasta 15 minutos después del quinto fallo. Si no, verifica la contraseña y un fallo responde 401 y se guarda. Así, el quinto fallo todavía responde 401 y el bloqueo rige desde el intento siguiente, igual que en el login B2B. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+          "source_ref": "supabase://lf_ops.reglas/9417",
+          "source_status": "VIGENTE",
+          "titulo": "Bloqueo temporal por intentos fallidos",
+          "valor_config": {
+            "after_lock": "al terminar el bloqueo el conteo vuelve a cero",
+            "counts": "fallos INVALID_CREDENTIALS del correo normalizado dentro de window_seconds y posteriores al último ingreso exitoso",
+            "evaluation_order": "primero el bloqueo, con los fallos ya guardados antes de este intento; después la contraseña",
+            "lock_until": "momento del fallo que completó el umbral + lock_seconds",
+            "origin": "DECISION_OWNER_PROVISIONAL_20261214",
+            "policy": "SBX-SALY-LOGIN-P-LOCKOUT",
+            "precedent": "login B2B del sandbox (servicio sbxb2blogin): el bloqueo se calcula con los fallos anteriores antes de verificar la contraseña",
+            "profile_ref": "P2.5",
+            "retry_after": "segundos que faltan para terminar el bloqueo, redondeados hacia arriba, mínimo 1 (P1.11)",
+            "threshold_failure_response": "el fallo que completa el umbral responde 401 INVALID_CREDENTIALS y se guarda; el bloqueo rige desde el intento siguiente",
+            "while_locked": "429 LOCKED sin verificar la contraseña; el intento se registra con outcome LOCKED y no suma al conteo"
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Un login exitoso reemplaza, sin preguntar, la sesión anterior del mismo usuario en el mismo portal. Un intento fallido no la reemplaza."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9415"
+      ],
+      "outcome": "Un login exitoso reemplaza, sin preguntar, la sesión anterior del mismo usuario en el mismo portal. Un intento fallido no la reemplaza.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+      "rule_code": "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+          "source_ref": "supabase://lf_ops.reglas/9415",
+          "source_status": "VIGENTE",
+          "titulo": "Una sesión activa por usuario y portal",
+          "valor_config": {
+            "failed_revokes": false,
+            "max_sessions_per_portal": 1,
+            "replace_on_success": true
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1364",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
