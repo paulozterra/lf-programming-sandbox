@@ -490,4 +490,4 @@
 | CHG-0969 | ADDITIVE | Ficha sbx_saly_login v6.2: bloqueo según el precedente B2B y parámetros P2.1 (perfil técnico v1.1) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1360 |
 | CHG-0970 | EDITORIAL | CP3.6: encadenamiento gobernado req-1338 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1361 |
 | CHG-0972 | ADDITIVE | Las pruebas sobre pedidos reales los leen fijados a un commit; control contra lecturas vivas (TEST_BOUND_TO_REPO_STATE) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1363 |
-| CHG-0973 | ADDITIVE | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra |  |
+| CHG-0973 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra |  |
