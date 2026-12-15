@@ -80,14 +80,22 @@ def test_req1364_refresh_keeps_the_task_and_gives_a_variant_with_four_pages(tmp_
     assert ppr.refresh_registered_pages(root, "req-1364", _completed(root, "req-1364"), "SOL-001") == []
 
 
-@pytest.mark.parametrize("request_id", ["req-1226", "req-1095", "req-1005"])
-def test_earlier_frontend_lots_keep_their_pages(main_tree, request_id):
-    lots = json.loads((main_tree / REQUESTS / request_id / "lots.json").read_text("utf-8"))
-    frontends = [lot["id"] for lot in lots["lots"] if lot["area"] == "FRONTEND"]
-    assert frontends
-    for lot_id in frontends:
-        pages = ppr.registered_pages(main_tree, request_id, lot_id)
-        assert pages is None or pages[0] == pages[1], (request_id, lot_id, pages)
+@pytest.mark.parametrize("request_id,lot_id", [
+    ("req-1226", "SOL-001"), ("req-1095", "SOL-001"), ("req-1005", "SOL-001"), ("req-973", "SOL-001")])
+def test_earlier_frontend_lots_keep_their_pages(main_tree, request_id, lot_id):
+    """B2B login (req-1005, req-973, req-1226 frontend5) and the collaborator
+    list (req-1095 frontend4): re-derived on main, their pages do not change."""
+    current, derived = ppr.registered_pages(main_tree, request_id, lot_id)
+    assert current == derived
+
+
+def test_the_module_comes_from_the_lib_file_when_no_contract_is_reused(main_tree):
+    """req-1338 (BLOCKED, so never swept) has no contract_module: T1's lib file
+    names the module, and the pages are the ficha's as for req-1364."""
+    current, derived = ppr.registered_pages(main_tree, "req-1338", "SOL-001")
+    assert current == SALY_BEFORE and derived == SALY_PAGES
+    # A FRONTEND lot without a module of its own (a visible-test lot) keeps its paths.
+    assert ppr.registered_pages(main_tree, "req-1226", "SOL-Kd368f2f0c27f") is None
 
 
 def test_a_completed_or_non_frontend_lot_is_never_refreshed(main_tree):

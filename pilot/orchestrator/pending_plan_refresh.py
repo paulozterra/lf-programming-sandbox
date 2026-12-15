@@ -21,6 +21,7 @@ from pilot.config.project_config import ProjectConfigError, storage_path, storag
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -58,14 +59,25 @@ def registered_pages(root: Path, request: str, lot_id: str) -> tuple[list[str], 
                 and row.get("id") == lot_id), None)
     if lot is None:
         raise PlanRefreshBlocked("PLAN_REFRESH_LOT_UNKNOWN")
-    module = lot.get("contract_module")
     current = lot.get("write_paths")
-    if (lot.get("area") != "FRONTEND" or not isinstance(module, str) or not module
-            or not isinstance(current, list)
+    if (lot.get("area") != "FRONTEND" or not isinstance(current, list)
             or any(not isinstance(path, str) for path in current)):
         return None
     from pilot.orchestrator import frontend_routes
     rules = json.loads(frontend_routes.RULES.read_text("utf-8"))["routes"]
+    # The functional module T1 planned the lot for: contract_module when the
+    # lot reuses a contract, else the one module whose area files (T1's
+    # FRONTEND templates, e.g. the lib file) the lot writes.
+    module = lot.get("contract_module")
+    if not isinstance(module, str) or not module:
+        found = set()
+        for template in rules["FRONTEND"][1:]:
+            head, _, tail = template.partition("{module}")
+            pattern = re.compile(re.escape(head) + r"([a-z0-9][a-z0-9-]{0,62})" + re.escape(tail))
+            found |= {m.group(1) for path in current if (m := pattern.fullmatch(path))}
+        if len(found) != 1:
+            return None
+        module = found.pop()
     try:
         derived = frontend_routes.lot_pages(
             _read(folder / "analysis.json"), lot.get("requirement_ids") or [],

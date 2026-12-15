@@ -1577,8 +1577,6 @@ def task_activity(task: str) -> str | None:
     precheck still running leaves the plan as it is. Read-only: never touches
     lf/native-proposal/* or lf/native-precheck/*. Any doubt answers a reason."""
     try:
-        if run("git", "ls-remote", "--heads", "origin", "lf/native-proposal/" + task):
-            return "PROPOSAL_BRANCH_EXISTS"
         worker = _workflow_runs("actions/workflows/worker-native.yml/runs")
         if worker is None:
             return "WORKER_RUN_HISTORY_UNREADABLE"
@@ -1601,6 +1599,8 @@ def task_activity(task: str) -> str | None:
         if any(isinstance(row, dict) and row.get("status") != "completed"
                and row.get("head_branch") == "lf/native-precheck/" + task for row in trigger):
             return "PRECHECK_IN_PROGRESS"
+        if run("git", "ls-remote", "--heads", "origin", "lf/native-proposal/" + task):
+            return "PROPOSAL_BRANCH_EXISTS"
     except (ChainBlocked, OSError, ValueError, KeyError, TypeError):
         return "TASK_ACTIVITY_UNRESOLVED"
     return None
