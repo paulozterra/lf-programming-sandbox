@@ -498,4 +498,4 @@
 | CHG-0980 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1379 |
 | CHG-0982 | ADDITIVE | El examinador resuelve la plantilla de una variante de registro con la misma garantía que la de un sucesor (req1364frontend22, #1380) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1382 |
 | CHG-0984 | ADDITIVE | Los llamadores que resuelven sucesores resuelven también una variante de registro (publish_exam de req1364frontend22, #1380) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1383 |
-| CHG-0985 | ADDITIVE | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra |  |
+| CHG-0985 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra |  |
