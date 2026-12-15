@@ -946,7 +946,8 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
     from analysis.host.fixture_readback_host import FixtureHost
     trusted=Path(__file__).resolve().parents[2] if source_root is None else Path(source_root)
     for name in ("analysis","pilot/lf_producers_pinned","pilot/orchestrator/plan_lots.py",
-                 "pilot/orchestrator/atomize.py","pilot/orchestrator/atomize_rules_v1.json","pilot/orchestrator/intake.py",
+                 "pilot/orchestrator/atomize.py","pilot/orchestrator/atomize_rules_v1.json",
+                 "pilot/orchestrator/frontend_routes.py","pilot/orchestrator/intake.py",
                  "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/schema_index.py","pilot/config",
                  "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts"):
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)

@@ -169,6 +169,13 @@ def test_write_scope_stop_leaves_the_folder_and_hands_the_packet(tmp_path, monke
                                                                   profile, decisions):
     monkeypatch.setattr(tp, "PATH", profile)
     package, lots = _real("req-1338")
+    # CHG-0977: the FRONTEND lot with the pages the planner derives today from
+    # the ficha's routes (req-1338's stored plan named its page after the
+    # screen code); this test is about the CHG-0967 obligations only.
+    from pilot.orchestrator import frontend_routes
+    lots = {**lots, "lots": [dict(lot, write_paths=frontend_routes.lot_pages(
+        package, lot["requirement_ids"], "frontend/src/app/sbx-saly-login/page.tsx", lot["write_paths"],
+        root=ROOT)) if lot["area"] == "FRONTEND" else lot for lot in lots["lots"]]}
     folder = tmp_path / "pilot/runs/req-990090"
     folder.mkdir(parents=True)
     (folder / "request.md").write_text("crea SBX-SALY-LOGIN\n", "utf-8")

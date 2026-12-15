@@ -207,7 +207,10 @@ def decision_resume(root: Path, request: str, request_file: Path, runs: list[dic
         current = {decision_packet.resume_pin(fixture),
                    # CHG-0967: a write-scope stop pins the ficha, the profile and
                    # the vocabulary; it waits while none of them changed.
-                   decision_packet.resume_pin(fixture, scope=True)}
+                   decision_packet.resume_pin(fixture, scope=True),
+                   # CHG-0977: a route stop also pins the FRONTEND lot planner.
+                   decision_packet.resume_pin(fixture, route=True),
+                   decision_packet.resume_pin(fixture, scope=True, route=True)}
     except (CatalogueBlocked, OSError, ValueError):
         return "WAIT"   # the catalogue no longer resolves: a human looks at it
     if pinned in current:

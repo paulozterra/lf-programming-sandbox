@@ -310,7 +310,8 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
                  source: Path, root: Path, base_sha: str, entries_before: set) -> None:
     """CHG-0967 (owner decision 14/12/2026, point 5): a file the technical
     profile or the ficha requires that no lot of the plan may write is a
-    BLOQUEA decision. Same brake and packet as CHG-0949 to CHG-0951; the files
+    BLOQUEA decision; CHG-0977: so is a route the ficha requires a FRONTEND
+    lot to publish that no FRONTEND lot may write. Same brake and packet as CHG-0949 to CHG-0951; the files
     this run wrote (analysis, receipt, plan) are removed, so R1 analyses the
     request again once the ficha, the profile or the vocabulary changes."""
     import shutil
@@ -321,13 +322,20 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
         profile = (json.loads(profile_file.read_text("utf-8"))
                    if profile_file.is_file() and not profile_file.is_symlink() else {})
         found = write_scope.obligations(profile, technical_profile.PATH, package, lots)
+        # CHG-0977: the routes the ficha requires the FRONTEND lot to publish.
+        pages = write_scope.routes(package, lots, root=root)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise EntryBlocked("ALCANCE_ESCRITURA_INDETERMINADO") from exc
     for row in found:
         print("T7_WRITE_SCOPE:" + ("OK" if row["lots"] else "FUERA_DE_ALCANCE") + ":"
               + row["reference"] + ":" + row["path"]
               + (":" + ",".join(row["lots"]) if row["lots"] else ""), file=sys.stderr)
-    decisions = write_scope.decisions(screen, found)
+    for row in pages:
+        print("T7_ROUTE:" + ("OK" if row["lots"] else "FUERA_DE_ALCANCE") + ":" + row["kind"]
+              + ":" + row["route"] + ":" + row["path"]
+              + (":" + ",".join(row["lots"]) if row["lots"] else ""), file=sys.stderr)
+    decisions = sorted(write_scope.decisions(screen, found) + write_scope.route_decisions(screen, pages),
+                       key=lambda d: d["code"])
     if not decisions:
         return
     decision_packet.write_report(decision_packet.packet(slug, base_sha, package, decisions, source, root))
@@ -339,7 +347,7 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
         elif entry.is_dir():
             shutil.rmtree(entry)
     lines = ["T7_DECISION:" + d["code"] for d in decisions]
-    lines.append("T7_DECISION_BLOCKING:" + write_scope.CLASSIFICATION)
+    lines += ["T7_DECISION_BLOCKING:" + c for c in sorted({d["classification"] for d in decisions})]
     for line in lines:
         print(line, file=sys.stderr)
     _summary(lines)

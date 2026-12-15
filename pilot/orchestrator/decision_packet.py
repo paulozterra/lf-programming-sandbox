@@ -25,7 +25,9 @@ profile's state (``resume_pin``), the ficha pin alone while the profile is
 current. CHG-0967 (point 5): a request stopped because the ficha or the
 profile requires a file no lot may write resumes when the ficha, the profile
 or the write-scope vocabulary changes on main (its marker carries a pin of
-the three). Nothing here decides for the owner.
+the three). CHG-0977: a request stopped because no FRONTEND lot may publish a
+route the ficha requires resumes when the ficha or the lot planner (the page
+derivation) changes on main. Nothing here decides for the owner.
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -70,6 +72,13 @@ RISK = {
 }
 PROFILE_CLASS = "PERFIL_TECNICO_AUSENTE"
 SCOPE_CLASS = "OBLIGACION_FUERA_DE_ALCANCE"
+ROUTE_CLASS = "RUTA_FUERA_DE_ALCANCE"
+RISK[ROUTE_CLASS] = ("El lote FRONTEND no puede escribir la página de una ruta que la ficha le exige "
+                     "publicar: el constructor no podría cumplir la ficha y el lote perdería intentos "
+                     "por un defecto del armado del lote (decisión del owner del 15/12/2026).")
+# CHG-0977: what plans a FRONTEND lot's pages; a change here resumes a route stop.
+PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/atomize.py",
+                 "pilot/orchestrator/atomize_rules_v1.json")
 
 
 def pin_sha256(fixture: Path) -> str:
@@ -77,7 +86,27 @@ def pin_sha256(fixture: Path) -> str:
     return hashlib.sha256((fixture / "SOURCE_PIN.json").read_bytes()).hexdigest()
 
 
-def resume_pin(fixture: Path, scope: bool = False) -> str:
+def planner_sha256() -> str:
+    """CHG-0977: identity of the lot planner that derives the FRONTEND pages."""
+    root = Path(__file__).resolve().parents[2]
+    parts = []
+    for rel in PLANNER_FILES:
+        try:
+            parts.append(hashlib.sha256((root / rel).read_bytes()).hexdigest())
+        except OSError:
+            parts.append("-")
+    return hashlib.sha256(":".join(parts).encode()).hexdigest()
+
+
+def resume_pin(fixture: Path, scope: bool = False, route: bool = False) -> str:
+    """CHG-0977: ``route`` adds the lot planner to the pin (``scope`` or not)."""
+    if route:
+        base = _resume_pin(fixture, scope)
+        return hashlib.sha256(f"{base}:{ROUTE_CLASS}:{planner_sha256()}".encode()).hexdigest()
+    return _resume_pin(fixture, scope)
+
+
+def _resume_pin(fixture: Path, scope: bool = False) -> str:
     """What a resume waits on: the ficha pin while the technical profile is
     current; with no current profile, a pin of the ficha and the profile's
     state, so correcting either one resumes the request (D15). The profile is
@@ -115,6 +144,11 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == ROUTE_CLASS:
+        return ("Un PR que corrija la ruta (`" + path + "` en `" + fixture_rel + "`) o el armado del lote "
+                "FRONTEND (`pilot/orchestrator/frontend_routes.py`, `atomize.py` o "
+                "`atomize_rules_v1.json`) entra a main. La T7 programada vuelve a analizar el pedido; "
+                "no hay lotes abiertos, así que no se gasta ningún intento.")
     if classification == SCOPE_CLASS:
         return ("Un PR que corrija la obligación (" + (f"el perfil técnico `{path.removeprefix('perfil:').split('#')[0]}`"
                 if path.startswith("perfil:") else f"`{path}` en `{fixture_rel}`")
@@ -159,7 +193,8 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
         "ficha": {"fixture": rel, "source_pin_sha256": pin_sha256(fixture),
                   "source_snapshot_sha256": package.get("source_snapshot_sha256")},
         "resume_pin": resume_pin(fixture, scope=any(
-            d.get("classification") == SCOPE_CLASS for d in decisions)),
+            d.get("classification") == SCOPE_CLASS for d in decisions), route=any(
+            d.get("classification") == ROUTE_CLASS for d in decisions)),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
         # Owner decision 14/12/2026: deferred items do not stop the request.
@@ -204,6 +239,10 @@ def body(doc: dict) -> str:
         lines[-1:] = ["", "Hay obligaciones de la ficha o del perfil técnico que exigen un archivo que ningún "
                       "lote del plan puede escribir (CHG-0967): el plan de lotes se calculó para comprobarlo "
                       "y se descartó; no se abrió ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == ROUTE_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Hay rutas que la ficha exige publicar y cuya página ningún lote FRONTEND del plan "
+                      "puede escribir (CHG-0977): el plan de lotes se calculó para comprobarlo y se descartó; "
+                      "no se abrió ningún lote ni se generó examen.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",

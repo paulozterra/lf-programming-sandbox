@@ -24,6 +24,13 @@ colab       req-1201's text (``sbx_colab_list``, no parameters) as a NEW
 reserved    the colab ficha with ``operations`` used as a map (IN THE CLONE
             ONLY, re-pinned and committed there): a warning, not a stop.
 historical  req-1338 through the side's T7 today: no file of it changes.
+routes      CHG-0977: the T7 lines of the routes the ficha requires the
+            FRONTEND lot to publish and the pages of the planned FRONTEND lot
+            (saly, colab); the side's route control over req-1364 as it is
+            on main (its FRONTEND lot named its page after the screen code);
+            and the side's lot planner replaying the sealed atoms of real
+            requests (req-1364, the B2B login req-1005 and req-1226, the
+            collaborators list req-1095) in their sealed view, as PG-06 does.
 """
 from __future__ import annotations
 
@@ -74,6 +81,7 @@ def t7(repo: Path, slug: str, packets: Path, gaps: Path) -> dict:
             "decision_stop": any("T7_DECISION_STOP:" in x for x in lines),
             "scope": [x.split("T7_WRITE_SCOPE:", 1)[1] for x in lines if "T7_WRITE_SCOPE:" in x],
             "reserved": [x.split("T7_RESERVED_KEY:", 1)[1] for x in lines if "T7_RESERVED_KEY:" in x],
+            "routes": [x.split("T7_ROUTE:", 1)[1] for x in lines if "T7_ROUTE:" in x],
             "tail": [x[-200:] for x in lines[-3:]] if done.returncode else []}
 
 
@@ -93,9 +101,77 @@ def new_request(repo: Path, key: str, packets: Path, gaps: Path) -> dict:
         f"{key}_decision_classes": sorted({str(d.get("classification")) for d in blocks}),
         f"{key}_lots_planned": doc.get("lots_planned") if doc and "lots_planned" in doc else None,
         f"{key}_scope_lines": run["scope"], f"{key}_reserved_warnings": run["reserved"],
+        f"{key}_route_lines": run["routes"],
+        f"{key}_frontend_paths": frontend_paths(folder),
         f"{key}_receipt_profile": receipt_profile(folder),
         f"{key}_error_tail": run["tail"],
     }
+
+
+def frontend_paths(folder: Path):
+    """The write paths of the planned FRONTEND lots (None: no plan kept)."""
+    lots = folder / "lots.json"
+    if not lots.is_file():
+        return None
+    return sorted(p for lot in json.loads(lots.read_text("utf-8"))["lots"]
+                  if lot.get("area") == "FRONTEND" for p in lot.get("write_paths") or [])
+
+
+# Runs inside the clone with the side's own code (CHG-0977).
+ROUTE_PROBE = r"""
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1]); request = sys.argv[2]
+sys.path.insert(0, str(root))
+from pilot.orchestrator import write_scope
+from pilot.config.project_config import storage_path
+if not hasattr(write_scope, "routes"):
+    print(json.dumps("NO_CONTROL")); raise SystemExit(0)
+folder = storage_path("requests_root", root=root) / request
+package = json.loads((folder / "analysis.json").read_text("utf-8"))
+lots = json.loads((folder / "lots.json").read_text("utf-8"))
+rows = write_scope.routes(package, lots, root=root)
+print(json.dumps({"routes": [[r["kind"], r["route"], r["lots"]] for r in rows],
+                  "decisions": [d["code"] for d in write_scope.route_decisions(sys.argv[3], rows)]}))
+"""
+REDERIVE_PROBE = r"""
+import json, subprocess, sys, tempfile
+from pathlib import Path
+root = Path(sys.argv[1]); request = sys.argv[2]
+sys.path.insert(0, str(root))
+from pilot.orchestrator import pg06_baseline
+from pilot.config.project_config import repo_storage
+def git(*a):
+    return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, check=True).stdout
+prefix = repo_storage(None)["requests_root"] + "/" + request + "/"
+rel = prefix + "atomized_inputs.json"
+seal = git("log", "--first-parent", "--diff-filter=A", "--format=%H", "--reverse", "--", rel).split()[0]
+fixture = json.loads(git("show", f"{seal}:{rel}"))
+package = json.loads(git("show", f"{seal}:{prefix}analysis.json"))
+try:
+    ledger = json.loads(git("show", f"{seal}:{prefix}reuse_assessment.json"))
+except subprocess.CalledProcessError:
+    ledger = None
+source = fixture["target_binding"]["base_head_sha"]
+with tempfile.TemporaryDirectory() as tmp:
+    view = Path(tmp) / "view"
+    pg06_baseline._historical_source_view(root, source, view)
+    replay = pg06_baseline.replay_atomize(root, source, view, package, request, ledger)
+fe = lambda d: sorted(p for a in d["atoms"] if a["area"] == "FRONTEND" for p in a["paths"])
+others = lambda d: [a for a in d["atoms"] if a["area"] != "FRONTEND"]
+print(json.dumps({"sealed_frontend": fe(fixture), "frontend": fe(replay),
+                  "other_atoms_unchanged": others(replay) == others(fixture)}))
+"""
+
+
+def probe(repo: Path, script: str, request: str, *extra: str):
+    done = subprocess.run([sys.executable, "-c", script, str(repo), request, *extra], cwd=repo,
+                          env=fd.clean_env(), capture_output=True, text=True, timeout=300,
+                          stdin=subprocess.DEVNULL)
+    try:
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"error": (done.stderr.strip().splitlines() or ["?"])[-1][-200:]}
 
 
 def receipt_profile(folder: Path):
@@ -181,6 +257,14 @@ def run(tree: Path) -> dict:
         # reserved: a key the controls read, used with another shape
         reserved_variant(repo)
         facts.update(new_request(repo, "reserved", packets, gaps))
+        # routes (CHG-0977): the side's control on req-1364 as on main, and
+        # its lot planner replaying the sealed atoms of real requests
+        routes = SPEC.get("routes") or {}
+        if routes:
+            facts["route_control_" + routes["control"].replace("-", "")] = probe(
+                repo, ROUTE_PROBE, routes["control"], routes["screen"])
+            for request in routes["rederive"]:
+                facts["rederive_" + request.replace("-", "")] = probe(repo, REDERIVE_PROBE, request)
         shutil.rmtree(repo, ignore_errors=True)
     facts["tree_clean"] = git(tree, "status", "--porcelain") == before
     facts["status"] = "REHEARSAL_WRITE_SCOPE_DONE"

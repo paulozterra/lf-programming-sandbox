@@ -622,7 +622,8 @@ def test_t7_pre_target_arguments_and_independent_capture(tmp_path,monkeypatch,mo
     # Only versioned public producer/configuration data, no private paths.
     public=("analysis","pilot/lf_producers_pinned","pilot/config",
             "pilot/orchestrator/plan_lots.py","pilot/orchestrator/atomize.py",
-            "pilot/orchestrator/atomize_rules_v1.json","pilot/orchestrator/intake.py",
+            "pilot/orchestrator/atomize_rules_v1.json","pilot/orchestrator/frontend_routes.py",
+            "pilot/orchestrator/intake.py",
             "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/pg06_baseline.py",
             "pilot/orchestrator/schema_index.py",".github/workflows/ci.yml",
             "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts")

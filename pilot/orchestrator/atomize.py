@@ -303,6 +303,19 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
                     paths = sorted(set(existing + (paths if builds else [])))
             if area == "FRONTEND":
                 paths = sorted(set(paths) | set(_rule_pages(related, business_rules, rules)))
+                # CHG-0977: the pages come from the routes the ficha declares
+                # (screen route, entries, provisional destinations), not from
+                # the screen code; the static export publishes app/<route>.
+                template = rules["routes"].get("FRONTEND_RULE_PAGE")
+                if template:
+                    from pilot.orchestrator import frontend_routes
+                    try:
+                        paths = frontend_routes.lot_pages(
+                            package, [r["requirement_id"] for r in related],
+                            rules["routes"]["FRONTEND"][0].format(module=module), paths,
+                            root=root, template=template)
+                    except frontend_routes.RouteBlocked as exc:
+                        raise AtomBlocked(str(exc)) from exc
             if area == "DATA":
                 data_ordinal += 1
             groups = [paths[i:i + rules["max_paths"]] for i in range(0, len(paths), rules["max_paths"])]
