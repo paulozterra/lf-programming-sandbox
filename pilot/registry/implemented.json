@@ -1050,8 +1050,82 @@
       ],
       "rule_codes": [],
       "status": "ATTESTED"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+      "projected_rule_codes": [
+        "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "SBX-SALY-LOGIN-R-DATA-SESSIONS"
+      ],
+      "reasons": [],
+      "request": "req-1364",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND",
+        "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS-BACKEND",
+        "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+        "REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+        "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+        "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+        "SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+        "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+        "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL"
+      ],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "0341ae48297d102af825081a8868f06bc2b2554c"
+  "source_main_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
 }
