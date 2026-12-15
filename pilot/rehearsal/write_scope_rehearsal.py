@@ -145,10 +145,13 @@ def run(tree: Path) -> dict:
         if facts["saly_packet_status"] == "REQUIRES_DECISION":
             facts["resume_same_inputs"] = fd.resume_probe(repo, SPEC["saly"]["slug"], report)
             profile = repo / PROFILE
-            profile.write_bytes(profile.read_bytes() + b"\n")
+            original = profile.read_bytes()
+            profile.write_bytes(original + b"\n")
             commit(repo, "ensayo CHG-0967: PR que corrige el perfil técnico (solo en el clon)")
             facts["resume_after_profile_change"] = fd.resume_probe(repo, SPEC["saly"]["slug"], report)
-            git(repo, "revert", "--no-edit", "HEAD")
+            # back to the real profile (commit() sets its own identity: CI has none)
+            profile.write_bytes(original)
+            commit(repo, "ensayo CHG-0967: el perfil vuelve a su versión real (solo en el clon)")
         else:
             facts["resume_same_inputs"] = facts["resume_after_profile_change"] = "NO_PACKET"
         # colab: no parameters, nothing applies
