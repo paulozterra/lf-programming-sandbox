@@ -1,0 +1,15 @@
+{
+  "area": "FRONTEND",
+  "note": "Esto no lo define la ficha: lo decides tú; no se examina. Elige una solución razonable, coherente con la ficha y con los estándares, y no la presentes como requisito.",
+  "run": "req-1364",
+  "schema_version": "LF_LOT_UNDEFINED_V1",
+  "screen": "SBX-SALY-LOGIN",
+  "undefined": [
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-LOGIN:SBX-SALY-LOGIN-EL-THEME-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-LOGIN-EL-THEME-SELECTOR/role"
+    }
+  ]
+}
