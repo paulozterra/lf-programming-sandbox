@@ -500,3 +500,4 @@
 | CHG-0983 | ADDITIVE | CP3.6 retira el examen de una variante cuyo borrador de registro falla el T40 y pide uno nuevo (req1364frontend22) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1384 |
 | CHG-0984 | ADDITIVE | Los llamadores que resuelven sucesores resuelven también una variante de registro (publish_exam de req1364frontend22, #1380) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1383 |
 | CHG-0985 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1386 |
+| CHG-0986 | EDITORIAL | CP3.5: integración verificada nativa req1364frontend22 (run 49657199178) |  | paulozterra |  |
