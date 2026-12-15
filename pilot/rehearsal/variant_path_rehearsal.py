@@ -118,6 +118,10 @@ def clone(tree: Path, dest: Path) -> Path:
     git(dest, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach",
         git(tree, "rev-parse", "HEAD"))
     git(dest, "remote", "set-url", "origin", f"https://github.com/{REPO}.git")
+    # The identity chain-lots.yml configures before CP3.6 commits a registration
+    # (the clone's own config: the runner has no global one).
+    git(dest, "config", "user.name", "github-actions[bot]")
+    git(dest, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
     # CP3.6 diffs registrations against origin/main: the clone's main is the side.
     git(dest, "update-ref", "refs/remotes/origin/main", "HEAD")
     return dest
