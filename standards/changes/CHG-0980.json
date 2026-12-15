@@ -1,0 +1,38 @@
+{
+  "affected": {
+    "paths": [
+      "pilot/runs/req-1364/chain_plan.json",
+      "pilot/runs/req-1364/lots.json",
+      "pilot/runs/req-1364/state.json",
+      "pilot/runs/req-1364/templates/req1364frontend2.task.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0980.json"
+    ],
+    "rule_ids": [],
+    "term_ids": []
+  },
+  "approved_by": "paulozterra",
+  "artifacts": [],
+  "change_class": "ADDITIVE",
+  "change_id": "CHG-0980",
+  "evidence": {
+    "pr_url": ""
+  },
+  "existing_code_impact": {
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING",
+    "mode": "NEW_OR_MODIFIED_ONLY"
+  },
+  "reason": "T26/CHG-0979: re-derive the FRONTEND pages of registered lot SOL-001 (req1364frontend2) from the routes its ficha declares; the task never ran (no attempt, no run in progress, no open integration). The owner labels this PR (Policy C does not). The next sweep registers a variant with its own exam.",
+  "requested_by": "agent:gpt",
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "security_pin_invalidation": {
+    "affected_artifacts": [],
+    "invalidates": false
+  },
+  "title": "CP3.6: encadenamiento gobernado req-1364",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Paulo 2026-11-11 CP3.6 encadenamiento automático"
+  }
+}
