@@ -43,7 +43,15 @@ _FD = importlib.util.spec_from_file_location("_lf_ficha_decision", Path(__file__
 fd = importlib.util.module_from_spec(_FD)
 _FD.loader.exec_module(fd)   # same clone, commit, T7 and probe helpers as CHG-0952
 git, commit, clone, t7, packet = fd.git, fd.commit, fd.clone, fd.t7, fd.packet
-PROFILE = SPEC["profile"]
+PROFILE = SPEC["profile"]   # v1; each side checks its own (side_profile)
+
+def side_profile(repo: Path, default: str) -> str:
+    """The profile the side's analysis checks and pins (its own
+    technical_profile.PATH; CHG-0968 moved new requests to v1.1)."""
+    source = repo / "analysis/host/technical_profile.py"
+    found = (re.findall(r'^PATH = "(analysis/profile/[A-Za-z0-9_.-]+\.json)"$',
+                        source.read_text("utf-8"), re.M) if source.is_file() else [])
+    return found[-1] if found else default
 
 REPLAY = r"""
 import json, sys, tempfile
@@ -133,7 +141,8 @@ def run(tree: Path) -> dict:
         git(repo, "update-ref", "refs/remotes/origin/main", SPEC["main"])
         packets, gaps = work / "packets", work / "gaps"
         root = fd.requests_root(repo)
-        profile = repo / PROFILE
+        profile_path = side_profile(repo, PROFILE)
+        profile = repo / profile_path
         facts["profile_check"] = profile_check(repo)
         facts["profile_sha256"] = (hashlib.sha256(profile.read_bytes()).hexdigest()
                                    if profile.is_file() else "ABSENT")
@@ -188,7 +197,7 @@ def run(tree: Path) -> dict:
             "new_rc": run_n["rc"], "new_blocked": run_n["blocked"],
             "new_decision_stop": run_n["decision_stop"],
             "new_receipt_pin": pin,
-            "new_pin_is_the_profile_file": (isinstance(pin, dict) and pin.get("path") == PROFILE
+            "new_pin_is_the_profile_file": (isinstance(pin, dict) and pin.get("path") == profile_path
                                             and pin.get("sha256") == facts["profile_sha256"]),
             "new_a9_replay_identical": (regenerated == analysis.read_bytes()
                                         if isinstance(regenerated, bytes) else regenerated),

@@ -44,6 +44,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+import native_format_fix
+
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "paulozterra/lf-programming-sandbox"
 SCHEMA = "LF_NATIVE_PRECHECK_V1"
@@ -57,6 +59,8 @@ SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 CODE = re.compile(r"[A-Z][A-Z0-9_]*(?::[A-Za-z0-9_./-]+)*\Z")
 TITLE = re.compile(r"lf-native-precheck-lf/native-precheck/([a-z][a-z0-9_-]{0,31})-([0-9a-f]{40})\Z")
 BODY_BUDGET = 60_000
+# CHG-0964: room for the formatter's diff; the command outputs get the rest.
+FORMAT_BUDGET = 30_000
 STATUSES = ("PASS", "FAIL", "ERROR", "REFUSED", "LIMIT")
 
 
@@ -201,6 +205,7 @@ def run(control: Path, source: Path, proposal_checkout: Path, private: Path,
         "envelope": _check("NOT_RUN"), "reuse_gate": _check("NOT_RUN"),
         "rule_gate": _check("NOT_RUN", violations=[]),
         "worker_visible": _check("NOT_RUN"), "commands": [],
+        "format_fix": native_format_fix.empty(),
     }
     try:
         _run(control, source, proposal_checkout, private, task, report)
@@ -315,6 +320,11 @@ def _run(control: Path, source: Path, proposal_checkout: Path, private: Path,
             "stdout_chars": len(result.stdout), "stderr_chars": len(result.stderr),
             "stdout": stdout, "stderr": stderr})
         failed = failed or result.status != "PASS"
+    # CHG-0964: a failed format check comes back with the formatter's whole
+    # diff on the constructor's own patch (never decides the precheck).
+    report["format_fix"] = native_format_fix.build(
+        source, spec, proposal, facts,
+        native_format_fix.violation_names(report["commands"]), private)
     passed = (report["envelope"]["status"] == "PASS"
               and report["reuse_gate"]["status"] in ("PASS", "NOT_APPLICABLE")
               and report["rule_gate"]["status"] in ("PASS", "NOT_APPLICABLE")
@@ -332,6 +342,7 @@ def write_report(public: Path, report: dict) -> None:
         stem = f"{index:02d}-" + re.sub(r"[^A-Za-z0-9._-]", "_", command["name"])[:60]
         for stream in ("stdout", "stderr"):
             (logs / f"{stem}.{stream}.txt").write_text(command[stream], "utf-8")
+    native_format_fix.write(public, report.get("format_fix") or native_format_fix.empty())
     (public / "precheck-report.json").write_text(
         json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n", "utf-8")
 
@@ -398,7 +409,9 @@ def comment_body(report: dict, repo: str = REPO) -> str:
     row("Comandos visibles (Worker original)", report["worker_visible"])
     lines.append("")
     hint = f"el artefacto `native-precheck-report` de la corrida {url}"
-    head = "\n".join(lines) + "\n### Comandos visibles\n"
+    # CHG-0964: the formatter's diff goes first: it is the actionable part.
+    fix = native_format_fix.section(report.get("format_fix"), FORMAT_BUDGET, hint)
+    head = "\n".join(lines) + fix + "\n### Comandos visibles\n"
     budget = BODY_BUDGET - len(head) - 400
     entries = []
     for command in report.get("commands", []):

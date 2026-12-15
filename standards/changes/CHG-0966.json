@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0966",
+  "title": "Un pedido BLOQUEADO no recibe intentos: el Worker (y la prueba previa) rechaza sin cobrar, con REQUEST_LOT_BLOCKED:<causa>, la propuesta para un lote bloqueado de un pedido con stage BLOCKED, y las recuperaciones del barrido que lanzan intentos (R1, T20, T23) lo tratan como cerrado",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (14/12/2026 17:05): arreglar la ruta de raíz; encargo prompt-constructor-verificador-unico-20261214.md, punto 4"
+  },
+  "reason": "Decisión del owner (14/12/2026 17:05), punto 4 del encargo prompt-constructor-verificador-unico-20261214.md. Hechos: un BLOQUEADO por decisión del owner (req-1323, OWNER_DECISION_BLOCKED, CHG-0957) no impide que el Worker acepte intentos: require_task_open solo mira el issue y el control D22, nunca el state.json del pedido; y ninguna recuperación global del barrido (R1 pendiente, T20 infraestructura, T23 ruta) mira stage: BLOCKED: solo process_one_plan lo hace (ALREADY_BLOCKED), después de ellas. Cambio: nuevo pilot/orchestrator/blocked_lot.py: con archivos de main (nunca datos de la propuesta) resuelve el lote de la tarea (binding del plan; un sucesor de lot_recovery es el lote de su tarea original) y dice si es uno de los blocked_lot_ids de un pedido con stage: BLOCKED (un BLOCKED sin lista válida cierra todos sus lotes; un state.json enlazado o una tarea sin resolver fallan cerrados). worker-native.yml lo corre justo después de la puerta de pedido y antes del historial de intentos (el rechazo deja el paso del Worker sin correr: no hay prueba de intento ni NO_ATTEMPT, así que no se cobra, no se descifra el examen ni se corre la propuesta), y de nuevo justo antes de la recomprobación del pedido adyacente al Worker (T49.1 intacto); worker-native-precheck.yml, después de su puerta de pedido. El rechazo imprime REQUEST_LOT_BLOCKED:<causa> y publica una vez por (worker|precheck, tarea, sha) un comentario con el marcador <!-- LF_NATIVE_LOT_BLOCKED:<tipo>:<tarea>:<sha> -->; un problema del aviso nunca abre el lote. chain_lots.attempt_live: R1, T20 y T23 (las recuperaciones que lanzan un intento) tratan como cerrado un lote bloqueado; un pedido que no está BLOCKED no resuelve lotes; feedback, veredictos S2 y la reintegración de corridas ya hechas siguen con task_live. MODO_CONTINUO.md lo explica. Regla 8: solo dos pedidos llegaron a main con stage BLOCKED (req-1306 y req-1323), ambos siguen bloqueados y ninguno debía recibir intentos; las recuperaciones de lote (lot_recovery) de req-652 y req-1005 corrieron con el BLOCKED sin integrar, así que no cambian; nada más cambia para pedidos no bloqueados. vendor/ no se toca. Pruebas: pilot/orchestrator/test_chg0966_blocked_lot.py (15), en la lista T16 del CI; test_route_rehearsal suma dos. Ensayo con casos reales: route-rehearsal, tipo nuevo blocked-lot (pilot/rehearsal/blocked_lot_rehearsal.py), con el token de solo lectura del job: req1323contrato1 (owner), req1306contrato2 (intentos agotados) y req1338backend2 (abierto). En main el Worker llegaría a contar intento en los tres y R1, con sus ramas de propuesta reales y un historial sin corrida entregada, despacharía los tres; con este cambio los dos bloqueados se rechazan con REQUEST_LOT_BLOCKED:<causa> sin cobro, R1 solo despacha req1338backend2 y ese lote sigue igual. Fuera de alcance: puntos 5 y 6. PR apilado sobre #1356 (CHG-0965).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      ".github/workflows/worker-native-precheck.yml",
+      ".github/workflows/worker-native.yml",
+      "pilot/orchestrator/MODO_CONTINUO.md",
+      "pilot/orchestrator/blocked_lot.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/test_chg0966_blocked_lot.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/blocked_lot_rehearsal.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0966.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1357"
+  }
+}

@@ -44,7 +44,15 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # historical ranges, offline, in a throwaway clone; CHG-0963 adds
 # native-precheck: the uncharged precheck with the public envelope of
 # req1338backend2's attempt 2 against its registered base, in the examiner's
-# environment (Maven, Spring, PostgreSQL), never an exam.
+# environment (Maven, Spring, PostgreSQL), never an exam; CHG-0965 adds
+# retire-trigger: the E2 retire trigger of a failed registration rehearsal and
+# the stage watchdog replayed on req-1338's real events (read-only token,
+# GitHub as of a past moment, every write recorded and none sent); CHG-0966
+# adds blocked-lot: the Worker gates and the sweep's R1 recovery for the real
+# lots of BLOCKED requests (read-only token, notice and dispatch recorded);
+# CHG-0967 adds write-scope: the side's T7 on real requests checks the ficha
+# and the profile against what the lots may write (disposable selector,
+# offline clone, no exam).
 # A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
@@ -65,7 +73,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope]
       request:
         description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure"
         required: false

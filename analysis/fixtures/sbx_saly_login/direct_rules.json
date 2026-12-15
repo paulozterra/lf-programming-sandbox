@@ -170,7 +170,7 @@
       "source_ref": "supabase://lf_ops.reglas/9417",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9917",
       "categoria": "SECURITY",
-      "descripcion": "Al quinto fallo de credenciales dentro de 15 minutos, contados desde el último ingreso exitoso, el correo queda bloqueado 15 minutos y se muestra el aviso de acceso limitado. Mientras dura, el servidor responde 429 LOCKED sin verificar la contraseña. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después."
+      "descripcion": "Antes de verificar la contraseña, el servidor revisa los fallos de credenciales ya guardados del correo, dentro de los últimos 15 minutos y posteriores al último ingreso exitoso. Si ya son 5, el correo está bloqueado: responde 429 LOCKED, sin verificar la contraseña, con el aviso de acceso limitado, hasta 15 minutos después del quinto fallo. Si no, verifica la contraseña y un fallo responde 401 y se guarda. Así, el quinto fallo todavía responde 401 y el bloqueo rige desde el intento siguiente, igual que en el login B2B. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después."
     },
     {
       "code": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
@@ -626,6 +626,10 @@
         "counts": "fallos INVALID_CREDENTIALS del correo normalizado dentro de window_seconds y posteriores al último ingreso exitoso",
         "while_locked": "429 LOCKED sin verificar la contraseña; el intento se registra con outcome LOCKED y no suma al conteo",
         "after_lock": "al terminar el bloqueo el conteo vuelve a cero",
+        "evaluation_order": "primero el bloqueo, con los fallos ya guardados antes de este intento; después la contraseña",
+        "threshold_failure_response": "el fallo que completa el umbral responde 401 INVALID_CREDENTIALS y se guarda; el bloqueo rige desde el intento siguiente",
+        "lock_until": "momento del fallo que completó el umbral + lock_seconds",
+        "precedent": "login B2B del sandbox (servicio sbxb2blogin): el bloqueo se calcula con los fallos anteriores antes de verificar la contraseña",
         "retry_after": "segundos que faltan para terminar el bloqueo, redondeados hacia arriba, mínimo 1 (P1.11)",
         "origin": "DECISION_OWNER_PROVISIONAL_20261214",
         "profile_ref": "P2.5"
@@ -636,7 +640,7 @@
       "valor_config": {
         "source": "CENTRAL_PARAMETERS",
         "properties_prefix": "app.saly.",
-        "where": "application.properties, sin literales en el código; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1)"
+        "where": "se leen con @Value(\"${app.saly.<área>.<parámetro>:<valor de la ficha>}\"), con el valor de la ficha como respaldo y sin otros números en la lógica; el archivo de propiedades de Spring solo se modifica si el lote lo tiene como escribible; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1, perfil v1.1)"
       }
     },
     {

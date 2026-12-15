@@ -288,6 +288,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NATIVE_TASK: ${{ steps.source.outputs.task }}
         run: python3 control/pilot/worker_v08/request_lifecycle_gate.py --control control --task "$NATIVE_TASK"
+      - name: Refuse a blocked lot of a BLOCKED request (same gate as the Worker, CHG-0966)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+          PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
+        run: >-
+          python3 control/pilot/orchestrator/blocked_lot.py --control control
+          --task "$NATIVE_TASK" --sha "$PROPOSAL_SHA" --notify precheck
       - name: Checkout task baseline commit from main
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

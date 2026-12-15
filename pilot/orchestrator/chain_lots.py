@@ -31,6 +31,7 @@ import pilot.orchestrator.sweep_api_budget as budget
 
 from pilot.orchestrator.request_lifecycle import request_state, require_open, RequestStateError, OPEN, inactive_reason
 from pilot.orchestrator.lot_recovery import for_request as lot_recoveries, schedule_recovery
+from pilot.orchestrator.blocked_lot import blocked_lot, request_blocked
 from pilot.orchestrator.request_finalize import (
     TERMINAL, DECIDED, TERMINAL_SCHEMA, LocalView, lot_registry,
     verified_report, validate_exhaustion, request_path, terminal_intent,
@@ -882,6 +883,23 @@ def comment_unrecoverable_conflict(row: dict, all_plans: list, reason: str) -> N
         marker + "\nT17.4 watchdog: PR generado #" + str(row["number"])
         + " retirado por conflicto con main. Regeneración no automática ("
         + reason + "); requiere revisión del pedido. Sin etiquetas.")
+
+
+def attempt_live(task: str, task_live, *, request: str | None = None, root: Path = ROOT) -> bool:
+    """CHG-0966: a blocked lot of a request whose state.json says stage: BLOCKED
+    is closed for every sweep recovery that starts a new Worker attempt (R1
+    pending, T20 infra, T23 route); the Worker's own gate refuses it too.
+    Feedback, verdicts and integration replay of runs already done are not
+    attempts and keep task_live."""
+    if not task_live(task):
+        return False
+    try:
+        # A request that is not BLOCKED closes nothing: no lot resolution.
+        if request is not None and request_blocked(request, root=root) is None:
+            return True
+        return blocked_lot(task, root=root) is None
+    except Exception:
+        return False  # the Worker gate fails closed on the same doubt
 
 
 def notify_failed_conflict_replay(row: dict, all_plans: list,
@@ -2499,7 +2517,11 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             return task_live(task)  # preserve fail-closed ambiguous ownership
         if task in complete_tasks:
             return False
-        return task_live(task)
+        return attempt_task_live(task)
+
+    def attempt_task_live(task: str) -> bool:
+        owner = owners.get(task, set())
+        return attempt_live(task, task_live, request=next(iter(owner)) if len(owner) == 1 else None)
 
     def task_live(task: str) -> bool:
         candidates = owners.get(task, set())
@@ -2615,7 +2637,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
              if owners else []),
             ("T20_NATIVE_INFRA",
              lambda: retry_native_infra(
-                 head, run, api, REPO, ROOT, allowed_task=task_live,
+                 head, run, api, REPO, ROOT, allowed_task=attempt_task_live,
                  format_decision=format_recovery.decision)),
             # CHG-0877: native_history_api gives T22 only the runs of live
             # requests whose feedback marker is not yet on the issue.
@@ -2635,7 +2657,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             ("T23_ROUTE",
              lambda: recover_route_defects(
                  head, run, api, REPO, ROOT, worktree, draft, pending_draft,
-                 api_list=api_list, allowed_task=task_live,
+                 api_list=api_list, allowed_task=attempt_task_live,
                  format_decision=format_recovery.decision)),
         )
         for phase, action in recoveries:

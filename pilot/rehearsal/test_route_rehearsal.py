@@ -1124,3 +1124,152 @@ def test_plan_sends_native_precheck_to_the_examiner_job_only(monkeypatch, tmp_pa
     outputs = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
     assert json.loads(outputs["examiner_cases"]) == [case]
     assert json.loads(outputs["side_cases"]) == [] and json.loads(outputs["chromium_cases"]) == []
+
+
+def test_retire_trigger_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-0965: the E2 retire trigger and the stage watchdog on req-1338's
+    real events; the generic side jobs, only the job's read-only token."""
+    assert "retire-trigger" in rr.KINDS
+    assert "retire-trigger" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                    + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "retire-trigger"}, "base")
+    assert "retire-trigger" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_RETIRE_TRIGGER_DONE",
+                                             "facts": {"status": "REHEARSAL_RETIRE_TRIGGER_DONE",
+                                                       "trigger": "PRESENT"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.retire_trigger_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["trigger"] == "PRESENT"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("retire_trigger_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.RETIRE_TRIGGER_TIMEOUT
+    diff = rr.diff_sides("retire-trigger", {"facts": {"trigger": "ABSENT"}},
+                         {"facts": {"trigger": "PRESENT"}})
+    assert diff["changed"] == ["trigger"]
+
+
+def test_retire_trigger_replay_hides_the_future_and_never_writes():
+    """CHG-0965: the replay shows GitHub as of a past moment and records writes."""
+    import retire_trigger_rehearsal as rt
+    from datetime import datetime, timezone
+
+    calls = []
+
+    class Real:
+        def api(self, method, path, body=None):
+            calls.append((method, path))
+            assert method == "GET"
+            if path.startswith("/actions/workflows/chain-lots.yml/runs"):
+                return {"workflow_runs": [
+                    {"id": 1, "created_at": "2026-12-14T19:00:00Z", "run_started_at": "2026-12-14T19:00:01Z",
+                     "updated_at": "2026-12-14T19:30:00Z", "status": "completed", "conclusion": "success"},
+                    {"id": 2, "created_at": "2026-12-14T19:40:00Z", "run_started_at": "2026-12-14T19:40:01Z",
+                     "updated_at": "2026-12-14T19:41:00Z", "status": "completed", "conclusion": "success"}]}
+            if path.startswith("/pulls?"):
+                assert "page=1" in path and "direction=desc" in path
+                return [{"number": 7, "created_at": "2026-12-14T18:00:00Z", "closed_at": "2026-12-14T19:50:00Z",
+                         "state": "closed", "merged_at": None},
+                        {"number": 8, "created_at": "2026-12-14T19:45:00Z", "state": "open"}]
+            if "/check-runs" in path:
+                return {"check_runs": [{"id": 3, "name": "rehearse", "started_at": "2026-12-14T19:10:00Z",
+                                        "completed_at": "2026-12-14T19:25:00Z", "status": "completed",
+                                        "conclusion": "failure"}]}
+            return {}
+
+    upper = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc)
+    replay = rt.Replay(Real(), upper)
+    replay.as_of = datetime(2026, 12, 14, 19, 20, tzinfo=timezone.utc)
+    runs = replay.api("GET", "/actions/workflows/chain-lots.yml/runs?status=in_progress&per_page=1")
+    assert [(r["id"], r["status"], r["conclusion"]) for r in runs["workflow_runs"]] == [(1, "in_progress", None)]
+    assert "status=" not in calls[-1][1] and "created=%3C%3D2026-12-14T19:35:00Z" in calls[-1][1]
+    pulls = replay.api("GET", "/pulls?state=all&per_page=100")
+    assert [(p["number"], p["state"]) for p in pulls] == [(7, "open")]
+    checks = replay.api("GET", "/commits/" + "a" * 40 + "/check-runs?per_page=100")["check_runs"]
+    assert checks[0]["status"] == "in_progress" and checks[0]["conclusion"] is None
+    assert replay.api("POST", "/issues/1/comments", {"body": "x"}) == {}
+    assert replay.writes == [{"method": "POST", "path": "/issues/1/comments", "body": {"body": "x"}}]
+    assert all(method == "GET" for method, _ in calls)
+    before = len(calls)
+    replay.api("GET", "/pulls?state=all&per_page=100")
+    assert len(calls) == before          # cached: the replay reads each path once
+
+
+def test_blocked_lot_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-0966: the Worker gates and the sweep's R1 recovery for the real lots
+    of BLOCKED requests; the generic side jobs, only the job's read-only token."""
+    assert "blocked-lot" in rr.KINDS
+    assert "blocked-lot" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                 + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "blocked-lot"}, "base")
+    assert "blocked-lot" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_BLOCKED_LOT_DONE",
+                                             "facts": {"status": "REHEARSAL_BLOCKED_LOT_DONE",
+                                                       "lot_gate": "PRESENT"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.blocked_lot_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["lot_gate"] == "PRESENT"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("blocked_lot_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.BLOCKED_LOT_TIMEOUT
+    diff = rr.diff_sides("blocked-lot", {"facts": {"lot_gate": "ABSENT"}}, {"facts": {"lot_gate": "PRESENT"}})
+    assert diff["changed"] == ["lot_gate"]
+
+
+def test_blocked_lot_rehearsal_never_sends_a_dispatch(tmp_path):
+    """The R1 command runner of the driver records the Worker dispatch and
+    refuses any command it does not know."""
+    source = (ROOT / "pilot/rehearsal/blocked_lot_rehearsal.py").read_text("utf-8")
+    runner = source.split("    def run(*args):", 1)[1].split("\n    def api", 1)[0]
+    assert 'dispatched.append(' in runner and 'raise RuntimeError("REHEARSAL_UNEXPECTED_COMMAND")' in runner
+    assert "subprocess" not in runner and "gh" not in runner.replace('"gh", "workflow", "run"', "")
+
+
+def test_write_scope_runs_on_the_sides_with_the_selector(monkeypatch, tmp_path):
+    """CHG-0967: the side's T7 plans lots (disposable selector), offline."""
+    assert "write-scope" in rr.KINDS and "write-scope" in rr.SELECTOR_KINDS
+    assert "write-scope" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.PRECHECK_KINDS
+    assert rr.runs_side({"kind": "write-scope"}, "base") and rr.runs_side({"kind": "write-scope"}, "ref")
+    assert "write-scope" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_WRITE_SCOPE_DONE",
+                                             "facts": {"status": "REHEARSAL_WRITE_SCOPE_DONE",
+                                                       "saly_decision_stop": True}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.write_scope_side(tmp_path, tmp_path)
+    assert value["facts"]["saly_decision_stop"] is True
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("write_scope_rehearsal.py")
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.WRITE_SCOPE_TIMEOUT
+    diff = rr.diff_sides("write-scope", {"facts": {"saly_decision_stop": False}},
+                         {"facts": {"saly_decision_stop": True}})
+    assert diff["changed"] == ["saly_decision_stop"]
+
+
+def test_write_scope_rehearsal_changes_fichas_and_profile_only_in_the_clone():
+    source = (ROOT / "pilot/rehearsal/write_scope_rehearsal.py").read_text("utf-8")
+    assert "repo = clone(tree, work)" in source and "tree_clean" in source
+    for write in ("profile.write_bytes(", "write_json(folder / name"):
+        assert write in source
+    assert "GH_TOKEN" not in source and "api.github.com" not in source

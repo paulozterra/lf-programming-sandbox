@@ -971,7 +971,11 @@ def _technical_profile_valid(pin) -> bool:
             and pin["schema_version"] == "SBX_TECHNICAL_PROFILE_PIN_V1"
             and isinstance(pin["path"], str) and pin["path"].startswith("analysis/profile/")
             and isinstance(pin["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", pin["sha256"]) is not None
-            and isinstance(pin["profile"], str) and isinstance(pin["version"], int))
+            # v1 pins an integer version; v1.1 (CHG-0968) its label "1.1".
+            and isinstance(pin["profile"], str)
+            and (isinstance(pin["version"], int) or (isinstance(pin["version"], str)
+                                                     and re.fullmatch(r"[0-9]+(\.[0-9]+)*", pin["version"])
+                                                     is not None)))
 
 
 def stored_technical_profile(root: Path, slug: str):

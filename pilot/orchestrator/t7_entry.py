@@ -71,6 +71,9 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     # CHG-0951: a decision stop leaves the request folder as it found it.
     preexisting = {name for name in ("analysis.json", "state.json", "ficha_gaps.json")
                    if (folder / name).exists()}
+    # CHG-0967: what the folder held before this run, so a write-scope stop
+    # (after the lots are computed) leaves it as it found it.
+    entries_before = {p.name for p in folder.iterdir()}
     try:
         # Only passed when there is an open DEFECT; A9 is identical without it.
         areas = finding_areas(collected)
@@ -88,6 +91,7 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     # untouched.
     if not present:
         _ficha_readiness(folder, slug, package, base_sha)
+        _reserved_keys(package)
     if decision_gate:
         _decision_stop(folder, slug, package, source=source, root=root, base_sha=base_sha,
                        preexisting=preexisting)
@@ -169,6 +173,12 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     planned_before = (folder / "lots.json").exists()
     lots = plan_lots.plan(root, slug, a7_original=generated["source"]["a7"],
                           baseline_context=baseline_context)
+    if not planned_before and decision_gate:
+        # CHG-0967: an obligation of the ficha or the profile that no lot may
+        # write stops a NEW request here, with the PG-10 packet, before any
+        # template, exam or attempt exists. A stored plan is replayed as is.
+        _write_scope(folder, slug, code, package, lots, source=source, root=root,
+                     base_sha=base_sha, entries_before=entries_before)
     if not planned_before:
         # CHG-0889: before any lot opens (and in T7 dry runs); a stored plan
         # is replayed as before.
@@ -270,6 +280,69 @@ def _decision_stop(folder: Path, slug: str, package: dict, *, source: Path | Non
                 handle.write("\n".join("- `" + line + "`" for line in lines) + "\n")
         except OSError:
             pass
+    raise EntryBlocked(DECISION_BLOCKED)
+
+
+def _summary(lines: list[str]) -> None:
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if lines and summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write("\n".join("- `" + line + "`" for line in lines) + "\n")
+        except OSError:
+            pass
+
+
+def _reserved_keys(package: dict) -> None:
+    """CHG-0967: a warning (never a stop) when the ficha uses a key name the
+    controls read with another shape: the control would ignore it."""
+    from pilot.orchestrator import write_scope
+    try:
+        lines = ["T7_RESERVED_KEY:" + w for w in write_scope.reserved_key_warnings(package)]
+    except (OSError, ValueError, KeyError, TypeError):
+        lines = ["T7_RESERVED_KEY:VOCABULARIO_NO_DISPONIBLE"]
+    for line in lines:
+        print(line, file=sys.stderr)
+    _summary(lines)
+
+
+def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict, *,
+                 source: Path, root: Path, base_sha: str, entries_before: set) -> None:
+    """CHG-0967 (owner decision 14/12/2026, point 5): a file the technical
+    profile or the ficha requires that no lot of the plan may write is a
+    BLOQUEA decision. Same brake and packet as CHG-0949 to CHG-0951; the files
+    this run wrote (analysis, receipt, plan) are removed, so R1 analyses the
+    request again once the ficha, the profile or the vocabulary changes."""
+    import shutil
+    from analysis.host import technical_profile
+    from pilot.orchestrator import decision_packet, write_scope
+    profile_file = Path(technical_profile.ROOT) / technical_profile.PATH
+    try:
+        profile = (json.loads(profile_file.read_text("utf-8"))
+                   if profile_file.is_file() and not profile_file.is_symlink() else {})
+        found = write_scope.obligations(profile, technical_profile.PATH, package, lots)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise EntryBlocked("ALCANCE_ESCRITURA_INDETERMINADO") from exc
+    for row in found:
+        print("T7_WRITE_SCOPE:" + ("OK" if row["lots"] else "FUERA_DE_ALCANCE") + ":"
+              + row["reference"] + ":" + row["path"]
+              + (":" + ",".join(row["lots"]) if row["lots"] else ""), file=sys.stderr)
+    decisions = write_scope.decisions(screen, found)
+    if not decisions:
+        return
+    decision_packet.write_report(decision_packet.packet(slug, base_sha, package, decisions, source, root))
+    for entry in sorted(folder.iterdir()):
+        if entry.name in entries_before:
+            continue
+        if entry.is_symlink() or entry.is_file():
+            entry.unlink()
+        elif entry.is_dir():
+            shutil.rmtree(entry)
+    lines = ["T7_DECISION:" + d["code"] for d in decisions]
+    lines.append("T7_DECISION_BLOCKING:" + write_scope.CLASSIFICATION)
+    for line in lines:
+        print(line, file=sys.stderr)
+    _summary(lines)
     raise EntryBlocked(DECISION_BLOCKED)
 
 

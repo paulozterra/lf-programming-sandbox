@@ -1,0 +1,59 @@
+"""CHG-0968 (owner decision 14/12/2026, point 6): the technical profile v1.1.
+
+Only P2.1 and P2.2 change (approved by the owner on 14/12/2026, 19:27 Lima):
+parameters are read with ``@Value("${app.<producto>.<área>.<parámetro>:<valor>}")``
+and the Spring properties file is not required. New requests pin v1.1; the
+requests already admitted keep their v1 pin and the v1 file stays, unchanged,
+where PG-06 reads it (rule 8).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from analysis.host import technical_profile as tp
+from pilot.orchestrator import reuse_assessment as ra
+
+ROOT = Path(__file__).resolve().parents[2]
+V1 = "analysis/profile/sandbox_technical_profile_v1.json"
+V1_SHA256 = "a610710a198ba103ea690c7c778c846ad8ff5765da1a8384ca9c8420dd67b147"
+
+
+def test_new_requests_pin_v1_1():
+    pin, reason = tp.check(ROOT)
+    assert reason is None and pin["path"] == tp.PATH != V1
+    assert pin["profile"] == "sandbox_technical_profile_v1_1" and pin["version"] == "1.1"
+    assert ra._technical_profile_valid(pin)
+    assert list(tp.VERSIONS)[-1] == tp.PATH and V1 in tp.VERSIONS
+
+
+def test_admitted_receipts_keep_their_v1_pin_and_the_file_is_unchanged():
+    receipts = {}
+    for receipt in sorted((ROOT / "pilot/runs").glob("req-*/reuse_assessment.json")):
+        pin = json.loads(receipt.read_text("utf-8")).get("technical_profile")
+        if pin is not None:
+            receipts[receipt.parent.name] = pin
+    assert "req-1338" in receipts
+    for request, pin in receipts.items():
+        assert ra._technical_profile_valid(pin), request
+        assert pin["path"] == V1 and pin["sha256"] == V1_SHA256, request
+    assert hashlib.sha256((ROOT / V1).read_bytes()).hexdigest() == V1_SHA256
+    assert tp.check(ROOT, path=V1)[0]["sha256"] == V1_SHA256
+
+
+def test_pin_validation_accepts_both_versions_only():
+    pin = tp.check(ROOT)[0]
+    for version in (1, "1.1", "2"):
+        assert ra._technical_profile_valid({**pin, "version": version})
+    for version in ("v1.1", "1.", "", None, 1.1):
+        assert not ra._technical_profile_valid({**pin, "version": version})
+
+
+def test_a_receipt_with_the_v1_1_pin_reads_back(tmp_path):
+    """stored_technical_profile (T7 replays) accepts a v1.1 pin as recorded."""
+    folder = tmp_path / "pilot/runs/req-990098"
+    folder.mkdir(parents=True)
+    pin = tp.check(ROOT)[0]
+    (folder / "reuse_assessment.json").write_text(json.dumps({"technical_profile": pin}), "utf-8")
+    assert ra.stored_technical_profile(tmp_path, "req-990098") == (True, pin)
