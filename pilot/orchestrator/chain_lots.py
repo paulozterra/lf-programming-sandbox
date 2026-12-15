@@ -1541,6 +1541,121 @@ def publish_pending_plan_refresh(request: str, binding: dict, completed: dict,
     return worktree(head, branch, create)
 
 
+# CHG-0979: Worker run titles that name a task (worker-native.yml run-name),
+# read regardless of event, branch or rerun: any run of the task counts.
+_TASK_RUN_TITLES = (
+    re.compile(r"lf-native-(?:req-[1-9][0-9]*-)?([a-z][a-z0-9_-]{0,31})-a[1-3](?:-[0-9a-f]{40})?"),
+    re.compile(r"lf-native-(?:infra|route|pending)-retry-([a-z][a-z0-9_-]{0,31})-[0-9a-f]{40}"),
+    re.compile(r"lf-native-auto-lf/native-proposal/([a-z][a-z0-9_-]{0,31})-[0-9a-f]{40}"),
+)
+_PRECHECK_TITLE = re.compile(
+    r"lf-native-precheck-lf/native-precheck/([a-z][a-z0-9_-]{0,31})-[0-9a-f]{40}")
+
+
+def _workflow_runs(route: str) -> list[dict] | None:
+    """Every run of a workflow listing (paged); None when it cannot be read whole."""
+    runs = []
+    for page in range(1, 11):
+        response = api(f"{route}{'&' if '?' in route else '?'}per_page=100&page={page}")
+        rows = response.get("workflow_runs") if isinstance(response, dict) else None
+        total = response.get("total_count") if isinstance(response, dict) else None
+        if not isinstance(rows, list) or type(total) is not int or total > 1000:
+            return None
+        runs.extend(rows)
+        if len(runs) >= total or not rows:
+            return runs if len(runs) >= total else None
+    return None
+
+
+def task_activity(task: str) -> str | None:
+    """CHG-0979: why the plan of a registered task may not change, or None.
+
+    The owner's conditions (15/12/2026): no charged attempt, no run in
+    progress, no open integration (the caller checks the last one with
+    pending_lot_integrations). Stricter on purpose: ANY Worker run of the task
+    (charged or not, finished or not), a proposal branch of the task, or a
+    precheck still running leaves the plan as it is. Read-only: never touches
+    lf/native-proposal/* or lf/native-precheck/*. Any doubt answers a reason."""
+    try:
+        if run("git", "ls-remote", "--heads", "origin", "lf/native-proposal/" + task):
+            return "PROPOSAL_BRANCH_EXISTS"
+        worker = _workflow_runs("actions/workflows/worker-native.yml/runs")
+        if worker is None:
+            return "WORKER_RUN_HISTORY_UNREADABLE"
+        for row in worker:
+            title = str(row.get("display_title") or "") if isinstance(row, dict) else ""
+            if any((m := pattern.fullmatch(title)) and m.group(1) == task
+                   for pattern in _TASK_RUN_TITLES):
+                return ("WORKER_RUN_IN_PROGRESS" if row.get("status") != "completed"
+                        else "WORKER_RUN_EXISTS")
+        precheck = _workflow_runs("actions/workflows/worker-native-precheck.yml/runs")
+        trigger = _workflow_runs("actions/workflows/worker-native-precheck-trigger.yml/runs"
+                                 "?branch=lf/native-precheck/" + task)
+        if precheck is None or trigger is None:
+            return "PRECHECK_HISTORY_UNREADABLE"
+        for row in precheck:
+            title = str(row.get("display_title") or "") if isinstance(row, dict) else ""
+            m = _PRECHECK_TITLE.fullmatch(title)
+            if m and m.group(1) == task and row.get("status") != "completed":
+                return "PRECHECK_IN_PROGRESS"
+        if any(isinstance(row, dict) and row.get("status") != "completed"
+               and row.get("head_branch") == "lf/native-precheck/" + task for row in trigger):
+            return "PRECHECK_IN_PROGRESS"
+    except (ChainBlocked, OSError, ValueError, KeyError, TypeError):
+        return "TASK_ACTIVITY_UNRESOLVED"
+    return None
+
+
+def publish_registered_page_refresh(request: str, lot_id: str, binding: dict,
+                                    completed: dict, head: str) -> dict | None:
+    """CHG-0979 (owner, 15/12/2026): T26 for a lot that is already registered.
+
+    A FRONTEND lot registered before CHG-0977 may publish pages named after
+    the screen code instead of the routes its ficha declares (req-1364). When
+    re-deriving its pages on current main changes them, and the task never
+    ran (task_activity), the refreshed plan is published as the existing T26
+    auxiliary bot PR (lf/native-registration/plan-<task>-<sha>, owner labels
+    it). Once main carries it, registration_variant sees the new template and
+    the lot is registered as a variant with its own exam, through the normal
+    path (registration, T40, CHG-0961 gate, E2). None: nothing to change,
+    the lot keeps its normal flow."""
+    from pilot.orchestrator.pending_plan_refresh import (
+        registered_pages, refresh_registered_pages, PlanRefreshBlocked)
+    task = binding["task_name"]
+    try:
+        pages = registered_pages(ROOT, request, lot_id)
+    except PlanRefreshBlocked as exc:
+        return {"status": "PAGE_REFRESH_BLOCKED", "task": task, "reason_code": str(exc)}
+    if pages is None or pages[0] == pages[1]:
+        return None
+    reason = task_activity(task)
+    if reason is not None:
+        # The lot is not touched: it keeps the flow it had before CHG-0979.
+        return {"status": "PAGE_REFRESH_SKIPPED", "task": task, "reason_code": reason,
+                "current": pages[0], "derived": pages[1]}
+    branch = f"lf/native-registration/plan-{task}-{head[:12]}"
+    close_stale_drafts(f"lf/native-registration/plan-{task}-", head[:12], request)
+    if (pending_draft(f"lf/native-registration/plan-{task}-")
+            or run("git", "ls-remote", "--heads", "origin", branch)):
+        return {"status": "PLAN_REFRESH_PENDING", "task": task, "branch": branch}
+    def create(root: Path):
+        try:
+            changed = refresh_registered_pages(root, request, completed, lot_id)
+        except PlanRefreshBlocked as exc:
+            deny(str(exc))
+        if not changed:
+            return None
+        review = draft(root, branch, request, changed,
+                       f"T26/CHG-0979: re-derive the FRONTEND pages of registered lot {lot_id} "
+                       f"({task}) from the routes its ficha declares; the task never ran "
+                       "(no attempt, no run in progress, no open integration). The next "
+                       "sweep registers a variant with its own exam.",
+                       f"page refresh of registered lot {task}")
+        return {"status": "PAGE_REFRESH_DRAFT", "task": task, "paths": changed,
+                "derived": pages[1], **review}
+    return worktree(head, branch, create)
+
+
 def open_heads_with(prefix: str) -> list[str]:
     """Open PR head branches starting with prefix (same listing as pending_draft)."""
     rows = json.loads(run("gh", "pr", "list", "--repo", REPO,
@@ -3116,6 +3231,17 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             if owner is not None:
                 outcomes.append(owner)
                 continue
+        # CHG-0979: a registered FRONTEND lot whose pages are not the routes its
+        # ficha declares is re-planned (T26 auxiliary PR) before any variant,
+        # only if its task never ran and no integration of it is open (above).
+        if (lot_id not in recoveries and lot.get("area") == "FRONTEND"
+                and (registered.exists() or registered.is_symlink())):
+            refreshed = publish_registered_page_refresh(
+                request, lot_id, bindings[lot_id], completed, head)
+            if refreshed is not None:
+                outcomes.append({"request": request, "lot_id": lot_id, **refreshed})
+                if refreshed["status"] in ("PAGE_REFRESH_DRAFT", "PLAN_REFRESH_PENDING"):
+                    continue
         if candidate is None:
             continue
         chosen = dict(bindings[lot_id], task_name=candidate,
