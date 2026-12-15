@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 POLICY = "pilot/orchestrator/lot_recovery.json"
+IMPLEMENTED = "pilot/registry/implemented.json"
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 REQUEST = re.compile(r"req-[1-9][0-9]*\Z")
 LOT = re.compile(r"SOL-[A-Za-z0-9]+\Z")
@@ -133,11 +134,98 @@ def require_unused(prior):
         raise ValueError("LOT_RECOVERY_ATTEMPT_EXHAUSTED")
 
 
+VARIANT_SUFFIX = r"(?:[2-9]|[1-9][0-9]+)"
+
+
+def template_spec_sha256(spec) -> str:
+    """The template version CP3.6 stamps in an exam request key
+    (chain_lots.exam_key: sha256 of the canonical task_spec)."""
+    import hashlib
+    return hashlib.sha256((json.dumps(spec, sort_keys=True, separators=(",", ":"),
+                                      ensure_ascii=True) + "\n").encode("utf-8")).hexdigest()
+
+
+def variant_original(root, request, task, *, lot=None):
+    """CHG-0982: the lot task a registration variant belongs to, or None.
+
+    CP3.6 registers a lot whose template or relevant base changed after its
+    registration as a variant <task><N> (t4_admission.registration_variant,
+    e.g. req1364frontend22 after CHG-0979). The variant has no template of its
+    own: the lot template on main (templates/<task>.task.json) is the only
+    one, so the exam, its metadata and the registration keep the variant's
+    name while the public template is the lot's. Resolved only when main
+    authorizes it exactly as CP3.6 would: the chain plan binds the lot task
+    (not ``task``) to that template; no owner lot recovery replaces the lot
+    (a successor is resolved by public_task first); the lot is not
+    integrated (pilot/registry/implemented.json); the lot task is registered;
+    and ``task`` is either the next suffix CP3.6 allocates
+    (t4_admission.incremental_task over the registered family) or an already
+    registered variant of the same template. Anything else, unreadable files
+    included, is not a variant: None, and the caller behaves as before."""
+    try:
+        return _variant_original(root, request, task, lot)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return None
+
+
+def _variant_original(root, request, task, lot):
+    from pilot.config.project_config import storage_path
+    if not (isinstance(task, str) and TASK.fullmatch(task)
+            and isinstance(request, str) and REQUEST.fullmatch(request)):
+        return None
+    folder = storage_path("requests_root", root=root) / request
+    path = folder / "chain_plan.json"
+    if folder.is_symlink() or path.is_symlink() or not path.is_file():
+        return None
+    plan = json.loads(path.read_text("utf-8"))
+    rows = plan.get("bindings") if isinstance(plan, dict) else None
+    if plan.get("request_id") != request or not isinstance(rows, list):
+        return None
+    if any(isinstance(b, dict) and b.get("task_name") == task for b in rows):
+        return None
+    found = [b for b in rows if isinstance(b, dict) and isinstance(b.get("task_name"), str)
+             and TASK.fullmatch(b["task_name"])
+             and re.fullmatch(re.escape(b["task_name"]) + VARIANT_SUFFIX, task)]
+    if len(found) != 1:
+        return None
+    binding = found[0]
+    original = binding["task_name"]
+    expected = (folder / "templates" / f"{original}.task.json").relative_to(root).as_posix()
+    if (binding.get("template_path") != expected or (lot is not None and binding.get("lot_id") != lot)
+            or (request, binding.get("lot_id")) in load(root)):
+        return None
+    # An integrated lot never gets a variant (CP3.6 stops at its receipt).
+    implemented = root / IMPLEMENTED
+    if implemented.is_symlink():
+        return None
+    if implemented.is_file():
+        entries = json.loads(implemented.read_text("utf-8")).get("entries")
+        if not isinstance(entries, list) or any(
+                isinstance(e, dict) and e.get("request") == request
+                and e.get("lot") == binding.get("lot_id") for e in entries):
+            return None
+    registrations = storage_path("registrations_root", root=root)
+    if registrations.is_symlink() or not registrations.is_dir():
+        return None
+    family = {p.stem for p in registrations.glob("*.json")
+              if p.is_file() and not p.is_symlink()
+              and (p.stem == original or re.fullmatch(re.escape(original) + VARIANT_SUFFIX, p.stem))}
+    if original not in family:
+        return None
+    if task in family:
+        record = json.loads((registrations / (task + ".json")).read_text("utf-8"))
+        return original if (isinstance(record, dict)
+                            and record.get("template_path") == expected) else None
+    following = next(original + str(n) for n in range(2, 1000) if original + str(n) not in family)
+    return original if task == following else None
+
+
 def public_task(root, request, task, *, lot=None):
-    """Resolve only an owner-enrolled successor to its immutable public template."""
+    """Resolve an owner-enrolled successor, or a registration variant
+    (CHG-0982), to its immutable public template."""
     row = for_successor(root, task)
     if row is None:
-        return task
+        return variant_original(root, request, task, lot=lot) or task
     require(row["request_id"] == request and (lot is None or row["lot_id"] == lot))
     from pilot.config.project_config import storage_path
     folder = storage_path("requests_root", root=root) / request

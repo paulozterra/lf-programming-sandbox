@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0982",
+  "title": "El examinador resuelve la plantilla de una variante de registro con la misma garantía que la de un sucesor (req1364frontend22, #1380)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Prompt del coordinador del 15/12/2026, por decisión del owner: el examinador no encuentra la plantilla de una variante. #1380 (EXAM_REQUEST: req1364frontend22) quedó examiner-blocked con EXAMINER_BRIEF_MISSING:req1364frontend22.task.json."
+  },
+  "reason": "Hueco que dejó CHG-0979: su ensayo llegó hasta que CP3.6 pide el examen de la variante, sin ensayar el examinador. Una variante de registro (t4_admission.registration_variant: la plantilla o la base de un lote ya registrado cambió, p. ej. req1364frontend22 tras CHG-0979/#1379) no tiene plantilla propia: la del lote, templates/req1364frontend2.task.json, es la única, y el binding de CP3.6 la conserva. lot_recovery.public_task, el resolvedor que comparten el brief del examinador, publish_exam (lot_row, comandos visibles, trazas), el control de CHG-0961 (exam_reference_gate.template_binding) y la cola del examinador, solo resolvía sucesores del owner (lot_recovery.json, CHG-0634); con una variante todos buscaban templates/<variante>.task.json y fallaban (EXAMINER_BRIEF_MISSING, EXAM_TRACE_LOT_UNRESOLVED, TEMPLATE_MISSING). (1) lot_recovery.variant_original resuelve una variante a la tarea del lote solo si main la autoriza como lo haría CP3.6: el chain_plan del pedido liga exactamente una tarea de lote cuyo nombre más un sufijo (2.., el de registration_variant) da la variante, con template_path = templates/<tarea del lote>.task.json y el lote pedido si se indica; la variante no es un binding propio; el lote no tiene sucesor del owner (los sucesores siguen por su camino, sin cambios); el lote no está integrado (pilot/registry/implemented.json); la tarea del lote está registrada; y la variante es el sufijo siguiente que asignaría CP3.6 (incremental_task sobre la familia registrada) o una variante ya registrada cuyo registro conserva esa misma template_path. Cualquier otra cosa, o un archivo ilegible, da None y el llamador se comporta como antes. public_task la usa cuando no hay sucesor. (2) La garantía de la versión: la cola del examinador (examiner_queue.template_matches) exige, para una variante, que la clave LF_EXAM_REQUEST_KEY del pedido lleve el sha256 canónico de la plantilla vigente del lote (el mismo que pone chain_lots.exam_key); si el plan cambia después, el pedido queda stale y no se examina. En #1380 la clave (aeebce95…) coincide con la plantilla de main 3e9295b. (3) La identidad sigue siendo la de la variante: el brief, la rama exam/<variante>, pilot/holdouts/<variante>.oracle/.reference y claude_meta/<variante>.json. El examinador no copia, cambia ni descifra ningún examen anterior (regla 4: no se leyó el examen de req1364frontend2). (4) El mismo hueco en el cierre del pedido de examen: exam_issue_lifecycle.close_registered buscaba la tarea entre los bindings del plan; al integrarse el registro de la variante habría dado EXAM_REQUEST_SCOPE_UNRESOLVED (no bloqueante) y dejado el issue abierto. Ahora la encuentra por variant_original. Por qué el resolvedor y no una copia: escribir templates/<variante>.task.json en CP3.6 crearía una segunda fuente de verdad de la misma plantilla, que el refresco de T26 (CHG-0979), registration_variant, exam_key y el control de CHG-0961 tendrían que mantener sincronizada; con el resolvedor la plantilla del lote sigue siendo la única y se arregla en un solo lugar para todos los llamadores. Ensayo de la regla 8 con el caso real (main 3e9295b, examiner_brief.py por CLI, código de main frente al de esta rama): req1364frontend22 con las rutas y REQ de SOL-001 (las de #1380): main EXAMINER_BRIEF_BLOCKED/EXAMINER_BRIEF_MISSING:req1364frontend22.task.json; esta rama EXAMINER_BRIEF_READY con frontend/src/app/saly-inicio, saly-login, saly-recuperar (page.tsx) y frontend/src/lib/sbx-saly-login.ts, 12 reglas sin faltantes, task/branch/rutas con el nombre de la variante e idéntico en lo demás al brief de req1364frontend2. Byte a byte iguales en main y en esta rama: req1005frontend22 (sucesor), req1364frontend2 y req1364backend1 (tareas normales). La cola con el issue real #1380: pending con su clave; sin clave o con otra versión, stale. publish_exam.lot_row y exam_reference_gate.template_binding ligan la variante a SOL-001 y a la plantilla del lote. Para destrabar #1380 cuando esto esté en main: quitar examiner-blocked y poner exam-retry (EXAMINADOR_AUTOMATICO.md §1); la rutina de evento lo toma con el etiquetado exam-retry. Pruebas: pilot/orchestrator/test_chg0982_variant_template.py (lecturas fijadas a 3e9295b, CHG-0972), en el paso T16 del job de estándares.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/exam_issue_lifecycle.py",
+      "pilot/orchestrator/CP3_6.md",
+      "pilot/orchestrator/examiner_queue.py",
+      "pilot/orchestrator/lot_recovery.py",
+      "pilot/orchestrator/test_chg0982_variant_template.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0982.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1382"
+  }
+}
