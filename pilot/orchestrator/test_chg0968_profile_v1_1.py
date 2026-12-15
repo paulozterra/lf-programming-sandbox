@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from analysis.host import technical_profile as tp
+from pilot import pinned_repo
 from pilot.orchestrator import reuse_assessment as ra
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,11 +31,16 @@ def test_new_requests_pin_v1_1():
 
 
 def test_admitted_receipts_keep_their_v1_pin_and_the_file_is_unchanged():
+    """The receipts admitted before v1.1, as they were on main at 7e5c611
+    (CHG-0972: a request admitted later legitimately pins v1.1); the v1 file
+    itself must stay unchanged on the live tree (rule 8)."""
     receipts = {}
-    for receipt in sorted((ROOT / "pilot/runs").glob("req-*/reuse_assessment.json")):
-        pin = json.loads(receipt.read_text("utf-8")).get("technical_profile")
+    for receipt in pinned_repo.files("pilot/runs", pinned_repo.MAIN_7E5C611):
+        if not re.fullmatch(r"pilot/runs/req-[0-9]+/reuse_assessment\.json", receipt):
+            continue
+        pin = pinned_repo.read_json(receipt, pinned_repo.MAIN_7E5C611).get("technical_profile")
         if pin is not None:
-            receipts[receipt.parent.name] = pin
+            receipts[receipt.split("/")[2]] = pin
     assert "req-1338" in receipts
     for request, pin in receipts.items():
         assert ra._technical_profile_valid(pin), request

@@ -1,0 +1,106 @@
+{
+  "schema_version": "LF_LIVE_REQUEST_READS_EXEMPTIONS_V1",
+  "note": "CHG-0972: lecturas de pedidos reales desde la raíz viva que se revisaron y no pueden romperse con un cambio legítimo de estado de un pedido. Toda lectura nueva usa pilot/pinned_repo.py; agregar una fila aquí exige el mismo motivo revisado (lo comprueba pilot/test_chg0972_live_request_reads.py).",
+  "exemptions": [
+    {
+      "key": "analysis/host/test_ficha_checklist.py::F1::pilot/runs/req-1323/ficha_gaps.json",
+      "reason": "Documento histórico ya generado del pedido (auditoría o lista de brechas); ningún cambio legítimo de estado lo reescribe: un hallazgo nuevo o un cierre agregan otros archivos."
+    },
+    {
+      "key": "pilot/audit/test_a4_report_scaffold.py::F1::pilot/runs/req-286/audit",
+      "reason": "Documento histórico ya generado del pedido (auditoría o lista de brechas); ningún cambio legítimo de estado lo reescribe: un hallazgo nuevo o un cierre agregan otros archivos."
+    },
+    {
+      "key": "pilot/orchestrator/test_atomize.py::F1::pilot/runs",
+      "reason": "Carpeta de muestra del sandbox (sample-*, f5-login), no un pedido de la ruta: solo copia request.md/analysis.json (y la decisión de área) a un directorio temporal; esos archivos no cambian con el estado."
+    },
+    {
+      "key": "pilot/orchestrator/test_chg0915_ficha_readiness.py::F1::pilot/runs/req-1226/analysis.json",
+      "reason": "Lee el analysis.json admitido del pedido: la admisión lo fija y no lo cambia ningún cambio legítimo de estado (BLOCKED, CHAIN_COMPLETE_CANDIDATE, refresco del plan, cierre); un pedido nuevo es otra carpeta."
+    },
+    {
+      "key": "pilot/orchestrator/test_chg0917_ficha_brecha.py::F1::pilot/runs/req-1005/audit/report.json",
+      "reason": "Documento histórico ya generado del pedido (auditoría o lista de brechas); ningún cambio legítimo de estado lo reescribe: un hallazgo nuevo o un cierre agregan otros archivos."
+    },
+    {
+      "key": "pilot/orchestrator/test_f43_request_memory.py::F1::pilot/runs/req-1005",
+      "reason": "No lee: pasa la ruta de la carpeta a _lot_request_memory con la memoria de pedidos desactivada, que devuelve REQUEST_MEMORY_DISABLED sin abrir nada."
+    },
+    {
+      "key": "pilot/orchestrator/test_intake.py::F1::pilot/runs",
+      "reason": "Carpeta de muestra del sandbox (sample-*, f5-login), no un pedido de la ruta: solo copia request.md/analysis.json (y la decisión de área) a un directorio temporal; esos archivos no cambian con el estado."
+    },
+    {
+      "key": "pilot/orchestrator/test_pg06_migration_replay.py::F2::replay_atomize(req-1095)",
+      "reason": "Ya fijado: el caso sale de git show en el commit sellado del pedido y replay_atomize lee las migraciones con git ls-tree en source_sha; ROOT solo da acceso al historial."
+    },
+    {
+      "key": "pilot/orchestrator/test_plan_lots.py::F1::pilot/runs",
+      "reason": "Carpeta de muestra del sandbox (sample-*, f5-login), no un pedido de la ruta: solo copia request.md/analysis.json (y la decisión de área) a un directorio temporal; esos archivos no cambian con el estado. Compara además los lots.json de la muestra sample-three-area-notes, que la ruta no refresca."
+    },
+    {
+      "key": "pilot/orchestrator/test_rule_coverage.py::F2::_shadow_rule_coverage(req-286)",
+      "reason": "No lee: shadow_report está reemplazado por uno que falla; la prueba comprueba que el error no cambia la T7."
+    },
+    {
+      "key": "pilot/orchestrator/test_t19_native_submission.py::F1::pilot/worker_v08/native_tasks/req186contrato1.json",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/orchestrator/test_t26_affected_tests.py::F1::pilot/runs",
+      "reason": "Ya fijado (T29/T33.1): solo son candidatos los pedidos presentes en REAL_CASE_SNAPSHOT, y el pedido elegido y el código del producto se copian desde ese commit con git archive."
+    },
+    {
+      "key": "pilot/orchestrator/test_t47_template_fingerprint.py::F1::pilot/worker_v08/native_tasks",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/orchestrator/test_visible_contract.py::F1::pilot/runs/req-1005/analysis.json",
+      "reason": "Lee el analysis.json admitido del pedido: la admisión lo fija y no lo cambia ningún cambio legítimo de estado (BLOCKED, CHAIN_COMPLETE_CANDIDATE, refresco del plan, cierre); un pedido nuevo es otra carpeta."
+    },
+    {
+      "key": "pilot/worker_v08/test_chg0963_native_precheck.py::F1::pilot/worker_v08/native_tasks/req186contrato1.json",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/worker_v08/test_chg0964_format_fix.py::F1::pilot/worker_v08/native_tasks/req186contrato1.json",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/worker_v08/test_native_format_activation.py::F2::for_successor(req1005frontend22)",
+      "reason": "Lee el libro de recuperaciones de lotes (lot_recovery.json), que es solo de agregado (append-only, verificado contra su historial): la fila de req1005frontend22 no puede cambiar."
+    },
+    {
+      "key": "pilot/worker_v08/test_native_format_activation.py::F2::format_prevalidable(req1005frontend22)",
+      "reason": "Lee el registro nativo de la tarea (inmutable) y la política de activación de formato, que es solo de agregado; no lee el estado del pedido."
+    },
+    {
+      "key": "pilot/worker_v08/test_native_format_activation.py::F2::format_prevalidable(req652backend22)",
+      "reason": "Lee el registro nativo de la tarea (inmutable) y la política de activación de formato, que es solo de agregado; no lee el estado del pedido."
+    },
+    {
+      "key": "pilot/worker_v08/test_native_format_activation.py::F2::format_prevalidable(req825backend1)",
+      "reason": "Lee el registro nativo de la tarea (inmutable) y la política de activación de formato, que es solo de agregado; no lee el estado del pedido."
+    },
+    {
+      "key": "pilot/worker_v08/test_register_task_context.py::F1::pilot/worker_v08/native_tasks",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/worker_v08/test_register_task_context.py::F1::pilot/worker_v08/native_tasks/ex6.json",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/worker_v08/test_register_task_context.py::F1::pilot/worker_v08/native_tasks/ex7.json",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/worker_v08/test_register_task_context.py::F1::pilot/worker_v08/native_tasks/ex8.json",
+      "reason": "Registro nativo ya registrado: inmutable una vez registrado (T47/T49); la prueba lo usa como molde o comprueba justamente que sus bytes no cambian."
+    },
+    {
+      "key": "pilot/worker_v08/test_register_task_context.py::F2::dict(ex8)",
+      "reason": "No es una lectura: arma los parámetros de una registración con persist=False (task_name ex8, root=ROOT para el código); el registro histórico ex8 solo se compara byte a byte."
+    }
+  ]
+}

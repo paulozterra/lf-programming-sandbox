@@ -23,6 +23,7 @@ import business_context as bc  # noqa: E402
 import exam_derivation as ed  # noqa: E402
 from analysis.host import deferred_items as di  # noqa: E402
 from analysis.host import ficha_readiness as fr  # noqa: E402
+from pilot import pinned_repo
 from pilot.orchestrator import decision_packet as dp  # noqa: E402
 from pilot.orchestrator import examiner_brief as eb  # noqa: E402
 from pilot.orchestrator import ficha_gaps_notice as notice  # noqa: E402
@@ -36,11 +37,13 @@ ITEM = {"code": "DIFERIDO:SBX-X:MFA", "topic": "Segundo factor", "defined_by": "
                                       "outcome": OUTCOME}]},
         "covers": [{"code": "FICHA_INCOMPLETA:SBX-X:SBX-X-R-MFA#policy:valor_pendiente",
                     "severity_without_deferral": "BLOQUEA"}]}
-RUN = sorted((ROOT / "pilot/runs").glob("req-*/analysis.json"))[-1]
+# CHG-0972: the last real package as it was on main at 7e5c611 (req-973, the
+# one the live glob picked then), never the live tree.
+RUN = "pilot/runs/req-973/analysis.json"
 
 
 def _package(deferred: bool) -> dict:
-    package = json.loads(RUN.read_text("utf-8"))
+    package = pinned_repo.read_json(RUN, pinned_repo.MAIN_7E5C611)
     package.pop("deferred_items", None)
     if deferred:
         package["deferred_items"] = [copy.deepcopy(ITEM)]
