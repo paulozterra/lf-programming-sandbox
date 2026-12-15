@@ -15,8 +15,14 @@ exists:
   (``operations``, ``protected_operations``…) used with another shape. A
   warning only: the control would silently ignore them.
 
-Pure functions of (profile, vocabulary, analysis package, lot plan): nothing is
-read from GitHub, no exam, no oracle.
+* ``routes`` (CHG-0977, owner decision 15/12/2026): every route the ficha
+  requires a FRONTEND lot to publish (the screen's own route, its entries and
+  the provisional destinations of P3.4; ``frontend_routes.declared``) whose
+  page does not exist yet must be in the write scope of a FRONTEND lot of the
+  plan. Otherwise a BLOQUEA decision (``RUTA_FUERA_DE_ALCANCE``), same brake.
+
+Pure functions of (profile, vocabulary, analysis package, lot plan, checkout):
+nothing is read from GitHub, no exam, no oracle.
 """
 from __future__ import annotations
 
@@ -35,6 +41,9 @@ VOCABULARY = HERE / "write_scope_v1.json"
 SCHEMA = "LF_WRITE_SCOPE_OBLIGATIONS_V1"
 CLASSIFICATION = "OBLIGACION_FUERA_DE_ALCANCE"
 WARNING = "NOMBRE_RESERVADO_OTRO_SENTIDO"
+ROUTE_CLASSIFICATION = "RUTA_FUERA_DE_ALCANCE"
+ROUTE_KIND_TEXT = {"SCREEN": "la ruta de la pantalla", "ENTRY": "una ruta de entrada propia",
+                   "PROVISIONAL": "un destino que debe existir con su vista provisional (P3.4)"}
 BACKTICK = re.compile(r"`([^`]+)`")
 PLACEHOLDER = re.compile(r"<[^<>/]+>")
 SHAPES = ("OPERATION_LIST", "BOOLEAN", "ROW_LIST", "NON_EMPTY_LIST")
@@ -196,6 +205,56 @@ def decisions(screen: str, found: list[dict]) -> list[dict]:
                          "¿Se corrige la obligación o se amplía el alcance de un lote?"),
             "options": ["CORREGIR_" + row["origin"], "AMPLIAR_ALCANCE_DE_UN_LOTE"],
             "origin": {"ficha_path": ref, "source_refs": row["source_refs"]},
+            "file": row["path"],
+        })
+    return sorted(result, key=lambda d: d["code"])
+
+
+def _frontend_requirements(package: dict, lots: dict) -> set[str]:
+    """The requirement ids of the plan's FRONTEND lots, with the source ids
+    their area-projected requirements derive from."""
+    ids = {rid for lot in (lots or {}).get("lots") or [] if isinstance(lot, dict)
+           and lot.get("area") == "FRONTEND" for rid in lot.get("requirement_ids") or []
+           if isinstance(rid, str)}
+    for row in package.get("requirements") or []:
+        if isinstance(row, dict) and row.get("requirement_id") in ids \
+                and isinstance(row.get("derived_from_requirement_id"), str):
+            ids.add(row["derived_from_requirement_id"])
+    return ids
+
+
+def routes(package: dict, lots: dict, *, root: Path | None = None) -> list[dict]:
+    """CHG-0977: the routes the ficha requires the plan's FRONTEND lots to
+    publish, the page of each and the FRONTEND lots that may write it (empty:
+    out of scope). A page that already exists in ``root`` is not required."""
+    from pilot.orchestrator import frontend_routes
+    from programming_agent_runner.worker_spec import path_matches_pattern
+    writes = [(lot, path) for lot, area, path in lot_writes(lots) if area == "FRONTEND"]
+    if not writes:
+        return []
+    out = []
+    for row in frontend_routes.declared(package, _frontend_requirements(package, lots), root=root):
+        if root is not None and (Path(root) / row["path"]).exists():
+            continue
+        out.append({**row, "lots": sorted({lot for lot, path in writes
+                                           if path_matches_pattern(row["path"], path)})})
+    return out
+
+
+def route_decisions(screen: str, found: list[dict]) -> list[dict]:
+    """The BLOQUEA decisions of the routes no FRONTEND lot may publish."""
+    result = []
+    for row in found:
+        if row["lots"]:
+            continue
+        result.append({
+            "code": f"REQUIRES_DECISION:{screen}:RUTA#{row['route']}",
+            "classification": ROUTE_CLASSIFICATION,
+            "question": (f"La ficha exige que el lote FRONTEND publique `{row['route']}` "
+                         f"({ROUTE_KIND_TEXT[row['kind']]}), pero ningún lote FRONTEND del plan puede "
+                         f"escribir `{row['path']}`. ¿Se corrige la ficha o el armado del lote?"),
+            "options": ["CORREGIR_FICHA", "CORREGIR_ARMADO_DEL_LOTE"],
+            "origin": {"ficha_path": row["reference"], "source_refs": []},
             "file": row["path"],
         })
     return sorted(result, key=lambda d: d["code"])

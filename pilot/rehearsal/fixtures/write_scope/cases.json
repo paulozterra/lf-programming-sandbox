@@ -9,6 +9,8 @@
                "rule": "SBX-COLAB-R-SESSION-REQUIRED",
                "key": "operations", "value": {"listar": "consulta la lista de colaboradores"}},
   "historical": {"request": "req-1338"},
+  "routes": {"note": "CHG-0977 (decisión del owner del 15/12/2026): las páginas del lote FRONTEND salen de las rutas de la ficha. El control de rutas sobre req-1364 tal como está en main y la re-derivación de req-1364, req-1005, req-1226 y req-1095 en su vista sellada, con el código de cada lado.",
+             "control": "req-1364", "screen": "SBX-SALY-LOGIN", "rederive": ["req-1364", "req-1005", "req-1226", "req-1095"]},
   "expected_decisions": [
     "REQUIRES_DECISION:SBX-SALY-LOGIN:PERFIL-P2.1#application.properties",
     "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES#where#application.properties"
