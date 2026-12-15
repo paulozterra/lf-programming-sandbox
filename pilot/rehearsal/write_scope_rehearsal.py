@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,15 @@ _FD.loader.exec_module(fd)   # clone, commit, request, packet and probe helpers 
 git, commit, clone, packet = fd.git, fd.commit, fd.clone, fd.packet
 ADMITTED = ("analysis.json", "state.json", "lots.json", "reuse_assessment.json",
             "atomized_inputs.json")
-PROFILE = "analysis/profile/sandbox_technical_profile_v1.json"
+PROFILE = "analysis/profile/sandbox_technical_profile_v1.json"   # before CHG-0968
+
+def side_profile(repo: Path, default: str) -> str:
+    """The profile the side's analysis checks and pins (its own
+    technical_profile.PATH; CHG-0968 moved new requests to v1.1)."""
+    source = repo / "analysis/host/technical_profile.py"
+    found = (re.findall(r'^PATH = "(analysis/profile/[A-Za-z0-9_.-]+\.json)"$',
+                        source.read_text("utf-8"), re.M) if source.is_file() else [])
+    return found[-1] if found else default
 
 
 def t7(repo: Path, slug: str, packets: Path, gaps: Path) -> dict:
@@ -84,8 +93,18 @@ def new_request(repo: Path, key: str, packets: Path, gaps: Path) -> dict:
         f"{key}_decision_classes": sorted({str(d.get("classification")) for d in blocks}),
         f"{key}_lots_planned": doc.get("lots_planned") if doc and "lots_planned" in doc else None,
         f"{key}_scope_lines": run["scope"], f"{key}_reserved_warnings": run["reserved"],
+        f"{key}_receipt_profile": receipt_profile(folder),
         f"{key}_error_tail": run["tail"],
     }
+
+
+def receipt_profile(folder: Path):
+    """The profile path a reuse receipt pinned (None: no receipt or no pin)."""
+    receipt = folder / "reuse_assessment.json"
+    if not receipt.is_file():
+        return None
+    pin = json.loads(receipt.read_text("utf-8")).get("technical_profile")
+    return pin.get("path") if isinstance(pin, dict) else None
 
 
 def write_json(path: Path, data) -> None:
@@ -127,15 +146,18 @@ def run(tree: Path) -> dict:
         git(repo, "update-ref", "refs/remotes/origin/main", SPEC["main"])   # hermetic (CHG-0953)
         packets, gaps = work / "packets", work / "gaps"
         facts["module_present"] = (repo / "pilot/orchestrator/write_scope.py").is_file()
+        profile_path = side_profile(repo, PROFILE)
+        facts["profile_path"] = profile_path
         facts["profile_p21_names_application_properties"] = "`application.properties`" in next(
-            p["text"] for p in json.loads((repo / PROFILE).read_text("utf-8"))["points"] if p["id"] == "P2.1")
+            p["text"] for p in json.loads((repo / profile_path).read_text("utf-8"))["points"] if p["id"] == "P2.1")
         # historical: req-1338 as admitted, through the side's T7 today
         hist = fd.requests_root(repo) / SPEC["historical"]["request"]
         run_h = t7(repo, SPEC["historical"]["request"], packets, gaps)
         facts.update({"historical_rc": run_h["rc"], "historical_blocked": run_h["blocked"],
                       "historical_decision_stop": run_h["decision_stop"],
                       "historical_scope_lines": run_h["scope"],
-                      "historical_files_changed": changed(repo, hist)})
+                      "historical_files_changed": changed(repo, hist),
+                      "historical_receipt_profile": receipt_profile(hist)})
         git(repo, "checkout", "-q", "--", ".")
         git(repo, "clean", "-qfd", "--", str(hist))
         # saly: the real contradiction, as a new request
@@ -144,7 +166,7 @@ def run(tree: Path) -> dict:
         report = packets / f"{SPEC['saly']['slug']}.json"
         if facts["saly_packet_status"] == "REQUIRES_DECISION":
             facts["resume_same_inputs"] = fd.resume_probe(repo, SPEC["saly"]["slug"], report)
-            profile = repo / PROFILE
+            profile = repo / profile_path
             original = profile.read_bytes()
             profile.write_bytes(original + b"\n")
             commit(repo, "ensayo CHG-0967: PR que corrige el perfil técnico (solo en el clon)")

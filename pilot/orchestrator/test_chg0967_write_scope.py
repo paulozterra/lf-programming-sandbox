@@ -23,7 +23,11 @@ from pilot.orchestrator import write_scope as ws
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "pilot/runs"
 SALY = ROOT / "analysis/fixtures/sbx_saly_login"
-PROFILE = json.loads((ROOT / tp.PATH).read_text("utf-8"))
+# The case of this change is the profile v1 (P2.1 required application.properties).
+# CHG-0968 moved new requests to v1.1, which no longer does.
+V1 = "analysis/profile/sandbox_technical_profile_v1.json"
+PROFILE = json.loads((ROOT / V1).read_text("utf-8"))
+CURRENT = json.loads((ROOT / tp.PATH).read_text("utf-8"))
 PROPS = "apps/time-service/src/main/resources/application.properties"
 SHA = "a" * 40
 
@@ -37,11 +41,13 @@ def _real(request: str):
 def test_every_file_the_profile_names_is_in_the_vocabulary():
     """A new file name in the profile cannot be silently ignored."""
     vocab = ws.vocabulary()
-    named = {t for p in PROFILE["points"] for t in ws.file_tokens(p["text"])}
-    assert named, "the profile names no file: the token rule is broken"
-    assert named <= set(vocab["files"]), sorted(named - set(vocab["files"]))
-    for point in vocab["profile_points"]:
-        assert point in {p["id"] for p in PROFILE["points"]}
+    for path in tp.VERSIONS:
+        doc = json.loads((ROOT / path).read_text("utf-8"))
+        named = {t for p in doc["points"] for t in ws.file_tokens(p["text"])}
+        assert named, "the profile names no file: the token rule is broken"
+        assert named <= set(vocab["files"]), sorted(named - set(vocab["files"]))
+        for point in vocab["profile_points"]:
+            assert point in {p["id"] for p in doc["points"]}
 
 
 def test_reserved_keys_cover_what_the_ficha_controls_read():
@@ -56,12 +62,12 @@ def test_reserved_keys_cover_what_the_ficha_controls_read():
 
 def test_req1338_profile_and_ficha_require_a_file_no_lot_may_write():
     package, lots = _real("req-1338")
-    found = ws.obligations(PROFILE, tp.PATH, package, lots)
+    found = ws.obligations(PROFILE, V1, package, lots)
     out = {(r["reference"], r["path"]): r["lots"] for r in found}
-    assert out[(f"perfil:{tp.PATH}#P2.1", PROPS)] == []
+    assert out[(f"perfil:{V1}#P2.1", PROPS)] == []
     assert out[("ficha:rules/SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES/config/where", PROPS)] == []
     # The contract the profile names (P1.1) is the CONTRATO lot's own file.
-    assert out[(f"perfil:{tp.PATH}#P1.1", "contracts/<slug>.openapi.yaml")]
+    assert out[(f"perfil:{V1}#P1.1", "contracts/<slug>.openapi.yaml")]
     codes = [d["code"] for d in ws.decisions("SBX-SALY-LOGIN", found)]
     assert codes == [
         "REQUIRES_DECISION:SBX-SALY-LOGIN:PERFIL-P2.1#application.properties",
@@ -76,7 +82,7 @@ def test_req1338_profile_and_ficha_require_a_file_no_lot_may_write():
 def test_req1201_without_parameters_has_no_obligation():
     package, lots = _real("req-1201")
     assert ws.has_parameters(package) is False
-    assert ws.obligations(PROFILE, tp.PATH, package, lots) == []
+    assert ws.obligations(PROFILE, V1, package, lots) == []
 
 
 def test_a_lot_that_may_write_the_file_satisfies_it():
@@ -85,7 +91,7 @@ def test_a_lot_that_may_write_the_file_satisfies_it():
         widened = copy.deepcopy(lots)
         backend = next(l for l in widened["lots"] if l["area"] == "BACKEND")
         backend["write_paths"] = backend["write_paths"] + [extra]
-        found = ws.obligations(PROFILE, tp.PATH, package, widened)
+        found = ws.obligations(PROFILE, V1, package, widened)
         assert ws.decisions("S", found) == []
         assert all(r["lots"] == [backend["id"]] for r in found if r["path"] == PROPS)
 
@@ -93,15 +99,15 @@ def test_a_lot_that_may_write_the_file_satisfies_it():
 def test_no_lot_of_the_area_no_obligation():
     package, lots = _real("req-1338")
     only_front = {"lots": [l for l in lots["lots"] if l["area"] == "FRONTEND"]}
-    assert ws.obligations(PROFILE, tp.PATH, package, only_front) == []
+    assert ws.obligations(PROFILE, V1, package, only_front) == []
 
 
 def test_profile_point_with_parameters_condition():
     package, lots = _real("req-1338")
     bare = json.loads(json.dumps(package).replace('"approved_policy_objects"', '"x_policy_objects"'))
     assert ws.has_parameters(bare) is False
-    refs = {r["reference"] for r in ws.obligations(PROFILE, tp.PATH, bare, lots)}
-    assert f"perfil:{tp.PATH}#P2.1" not in refs          # P2.1 is about parameters
+    refs = {r["reference"] for r in ws.obligations(PROFILE, V1, bare, lots)}
+    assert f"perfil:{V1}#P2.1" not in refs          # P2.1 is about parameters
     assert "ficha:rules/SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES/config/where" in refs
 
 
@@ -113,8 +119,8 @@ def test_a_profile_without_the_file_drops_the_obligation():
     for p in edited["points"]:
         if p["id"] == "P2.1":
             p["text"] = p["text"].replace("`application.properties`", "@Value")
-    refs = {r["reference"] for r in ws.obligations(edited, tp.PATH, package, lots)}
-    assert f"perfil:{tp.PATH}#P2.1" not in refs
+    refs = {r["reference"] for r in ws.obligations(edited, V1, package, lots)}
+    assert f"perfil:{V1}#P2.1" not in refs
 
 
 def test_file_tokens():
@@ -150,7 +156,16 @@ def test_real_fichas_use_reserved_keys_as_the_controls_read_them(request_id):
     assert ws.reserved_key_warnings(package) == []
 
 
-def test_write_scope_stop_leaves_the_folder_and_hands_the_packet(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("profile,decisions", [
+    (V1, ["PERFIL-P2.1#application.properties",
+          "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES#where#application.properties"]),
+    # CHG-0968: with v1.1 only the ficha's rule still requires it (ficha v6.1 fixes it).
+    ("analysis/profile/sandbox_technical_profile_v1_1.json",
+     ["SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES#where#application.properties"]),
+])
+def test_write_scope_stop_leaves_the_folder_and_hands_the_packet(tmp_path, monkeypatch, capsys,
+                                                                  profile, decisions):
+    monkeypatch.setattr(tp, "PATH", profile)
     package, lots = _real("req-1338")
     folder = tmp_path / "pilot/runs/req-990090"
     folder.mkdir(parents=True)
@@ -170,13 +185,25 @@ def test_write_scope_stop_leaves_the_folder_and_hands_the_packet(tmp_path, monke
     assert {p.name for p in folder.iterdir()} == before
     doc = json.loads((packets / "req-990090.json").read_text("utf-8"))
     assert doc["status"] == "REQUIRES_DECISION" and doc["lots_planned"] == 0
-    assert [d["classification"] for d in doc["decisions"]] == [ws.CLASSIFICATION] * 2
+    assert [d["code"] for d in doc["decisions"]] == [
+        "REQUIRES_DECISION:SBX-SALY-LOGIN:" + d for d in decisions]
+    assert [d["classification"] for d in doc["decisions"]] == [ws.CLASSIFICATION] * len(decisions)
     assert doc["resume_pin"] == dp.resume_pin(SALY, scope=True) != dp.pin_sha256(SALY)
     text = dp.body(doc)
     assert "CHG-0967" in text and "write_scope_v1.json" in text
     err = capsys.readouterr().err
-    assert "T7_WRITE_SCOPE:FUERA_DE_ALCANCE:perfil:" in err
+    assert ("T7_WRITE_SCOPE:FUERA_DE_ALCANCE:perfil:" in err) == (profile == V1)
     assert "T7_DECISION_BLOCKING:" + ws.CLASSIFICATION in err
+
+
+def test_profile_v1_1_requires_no_file_out_of_scope():
+    """CHG-0968: P2.1 reads parameters with @Value and its fallback; it names no
+    file, so req-1338's plan has no profile obligation out of scope."""
+    package, lots = _real("req-1338")
+    found = ws.obligations(CURRENT, tp.PATH, package, lots)
+    assert not [r for r in found if r["origin"] == "PERFIL" and not r["lots"]]
+    assert [d["code"] for d in ws.decisions("SBX-SALY-LOGIN", found)] == [
+        "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES#where#application.properties"]
 
 
 def test_write_scope_passes_when_satisfied(tmp_path, monkeypatch):
