@@ -204,10 +204,13 @@ def decision_resume(root: Path, request: str, request_file: Path, runs: list[dic
         return None
     try:
         _, fixture = resolve(root, request_file.read_bytes())
-        current = decision_packet.resume_pin(fixture)
+        current = {decision_packet.resume_pin(fixture),
+                   # CHG-0967: a write-scope stop pins the ficha, the profile and
+                   # the vocabulary; it waits while none of them changed.
+                   decision_packet.resume_pin(fixture, scope=True)}
     except (CatalogueBlocked, OSError, ValueError):
         return "WAIT"   # the catalogue no longer resolves: a human looks at it
-    if current == pinned:
+    if pinned in current:
         return "WAIT"
     # Scheduled runs are titled with main's SHA, not the request: count every
     # T7 run after the latest packet. One active run: wait for it. A resume

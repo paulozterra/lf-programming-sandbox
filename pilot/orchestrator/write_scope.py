@@ -1,0 +1,243 @@
+"""CHG-0967: the ficha and the technical profile against what the lots may write.
+
+Owner decision 14/12/2026 (point 5). Two mechanical checks of a NEW request's
+analysis, after its lots are planned and before any template, exam or attempt
+exists:
+
+* ``obligations``: a file or location that the technical profile (a file name
+  between backticks in a point's text) or a ficha rule (any text of its
+  configuration) requires, which no lot of the plan may write, is a BLOQUEA
+  decision (``OBLIGACION_FUERA_DE_ALCANCE``). T7 stops the request with the
+  same brake and PG-10 packet as CHG-0949 to CHG-0951. Which files exist,
+  where they live and which areas could write them is the vocabulary
+  ``write_scope_v1.json``; a profile file name it does not know fails its test.
+* ``reserved_key_warnings``: the key names the ficha controls read
+  (``operations``, ``protected_operations``…) used with another shape. A
+  warning only: the control would silently ignore them.
+
+Pure functions of (profile, vocabulary, analysis package, lot plan): nothing is
+read from GitHub, no exam, no oracle.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+# The Worker's own path matcher (read only; vendor/ is never changed).
+_VENDOR = str(HERE.parents[1] / "vendor/programming-agent/src")
+if _VENDOR not in sys.path:
+    sys.path.insert(0, _VENDOR)
+VOCABULARY = HERE / "write_scope_v1.json"
+SCHEMA = "LF_WRITE_SCOPE_OBLIGATIONS_V1"
+CLASSIFICATION = "OBLIGACION_FUERA_DE_ALCANCE"
+WARNING = "NOMBRE_RESERVADO_OTRO_SENTIDO"
+BACKTICK = re.compile(r"`([^`]+)`")
+PLACEHOLDER = re.compile(r"<[^<>/]+>")
+SHAPES = ("OPERATION_LIST", "BOOLEAN", "ROW_LIST", "NON_EMPTY_LIST")
+
+
+class WriteScopeError(ValueError):
+    pass
+
+
+def vocabulary(path: Path = VOCABULARY) -> dict:
+    if path.is_symlink():
+        raise WriteScopeError("WRITE_SCOPE_VOCABULARY_INVALID")
+    doc = json.loads(path.read_text("utf-8"))
+    if doc.get("schema_version") != SCHEMA or not isinstance(doc.get("files"), dict) \
+            or not isinstance(doc.get("reserved_keys"), dict):
+        raise WriteScopeError("WRITE_SCOPE_VOCABULARY_INVALID")
+    for name, entry in doc["files"].items():
+        if (not isinstance(entry, dict) or not isinstance(entry.get("path"), str)
+                or not isinstance(entry.get("areas"), list) or not entry["areas"]):
+            raise WriteScopeError("WRITE_SCOPE_VOCABULARY_INVALID")
+    for key, entry in doc["reserved_keys"].items():
+        if (not isinstance(entry, dict) or entry.get("shape") not in SHAPES
+                or not isinstance(entry.get("read_with", ""), str)):
+            raise WriteScopeError("WRITE_SCOPE_VOCABULARY_INVALID")
+    return doc
+
+
+def vocabulary_sha256(path: Path = VOCABULARY) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def glob(path: str) -> str:
+    """A vocabulary path as a write pattern: ``<…>`` is any one segment."""
+    return PLACEHOLDER.sub("*", path)
+
+
+def _name_pattern(name: str) -> re.Pattern:
+    parts = PLACEHOLDER.split(name)
+    body = r"[A-Za-z0-9_.-]+".join(re.escape(p) for p in parts)
+    return re.compile(r"(?<![A-Za-z0-9_./-])" + body + r"(?![A-Za-z0-9_/-]|\.[A-Za-z0-9])")
+
+
+def file_tokens(text: str) -> list[str]:
+    """What a profile point names between backticks that looks like a file."""
+    return [t for t in BACKTICK.findall(text or "")
+            if re.fullmatch(r"[A-Za-z0-9_<>./-]*[A-Za-z0-9_>-]\.[A-Za-z]{2,10}", t)
+            and not t.startswith(("@", "."))]
+
+
+def lot_writes(lots: dict) -> list[tuple[str, str, str]]:
+    """(lot id, area, write path or pattern) of every lot of the plan."""
+    rows = []
+    for lot in (lots or {}).get("lots") or []:
+        if not isinstance(lot, dict):
+            continue
+        for path in lot.get("write_paths") or lot.get("write_path_patterns") or []:
+            if isinstance(path, str):
+                rows.append((str(lot.get("id")), str(lot.get("area")), path))
+    return rows
+
+
+def writable(target: str, writes: list[tuple[str, str, str]]) -> list[str]:
+    """The lots whose write scope covers ``target`` (a vocabulary path)."""
+    from programming_agent_runner.worker_spec import path_matches_pattern
+    pattern = glob(target)
+    return sorted({lot for lot, _, path in writes
+                   if path_matches_pattern(path, pattern) or path_matches_pattern(pattern, path)})
+
+
+def has_parameters(package: dict) -> bool:
+    """The analysis carries approved policy parameters (A3)."""
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "approved_policy_objects" and isinstance(value, list) and any(
+                        isinstance(o, dict) and o.get("parameter_values") for o in value):
+                    return True
+                if isinstance(value, (dict, list)) and walk(value):
+                    return True
+        elif isinstance(node, list):
+            return any(walk(v) for v in node if isinstance(v, (dict, list)))
+        return False
+    return walk(package)
+
+
+def _strings(node, path=()):
+    if isinstance(node, dict):
+        for key in sorted(node, key=str):
+            yield from _strings(node[key], path + (str(key),))
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from _strings(value, path + (str(i),))
+    elif isinstance(node, str):
+        yield path, node
+
+
+def _rules(package: dict):
+    for row in package.get("applicable_rules") or []:
+        if isinstance(row, dict) and isinstance(row.get("rule_code"), str):
+            yield row["rule_code"], row.get("valor_config"), row.get("source_ref")
+
+
+def obligations(profile: dict, profile_path: str, package: dict, lots: dict,
+                vocab: dict | None = None) -> list[dict]:
+    """Every obligation that applies to this plan: who requires it, the path,
+    and the lots that may write it (empty: out of scope)."""
+    vocab = vocab or vocabulary()
+    files = vocab["files"]
+    writes = lot_writes(lots)
+    areas = {area for _, area, _ in writes}
+    params = has_parameters(package)
+    found = {}
+
+    def add(origin, ref, name, source_refs=()):
+        entry = files[name]
+        if not areas & set(entry["areas"]):
+            return   # no lot of an area that could write it: not this plan's file
+        key = (ref, name)
+        found[key] = {"origin": origin, "reference": ref, "file": name, "path": entry["path"],
+                      "areas": sorted(entry["areas"]), "lots": writable(entry["path"], writes),
+                      "source_refs": sorted(set(source_refs))}
+
+    for point in (profile or {}).get("points") or []:
+        if not isinstance(point, dict):
+            continue
+        when = (vocab.get("profile_points") or {}).get(point.get("id"), {}).get("applies_when")
+        if when == "PARAMETERS" and not params:
+            continue
+        for token in file_tokens(point.get("text")):
+            if token in files:
+                add("PERFIL", f"perfil:{profile_path}#{point['id']}", token)
+    patterns = {name: _name_pattern(name) for name in files}
+    for code, config, source_ref in _rules(package):
+        for path, text in _strings(config):
+            for name, pattern in patterns.items():
+                if pattern.search(text):
+                    add("FICHA", f"ficha:rules/{code}/config/" + "/".join(path), name,
+                        [source_ref] if isinstance(source_ref, str) else ())
+    return [found[k] for k in sorted(found)]
+
+
+def decisions(screen: str, found: list[dict]) -> list[dict]:
+    """The BLOQUEA decisions (A9 ``decisions_pending`` shape) of the
+    obligations no lot may write."""
+    result = []
+    for row in found:
+        if row["lots"]:
+            continue
+        ref = row["reference"]
+        where = ref.split(":", 1)[1]
+        anchor = ("PERFIL-" + where.rsplit("#", 1)[1] if row["origin"] == "PERFIL"
+                  else where.removeprefix("rules/").replace("/config/", "#", 1))
+        result.append({
+            "code": f"REQUIRES_DECISION:{screen}:{anchor}#{row['file']}",
+            "classification": CLASSIFICATION,
+            "question": (f"{'El perfil técnico' if row['origin'] == 'PERFIL' else 'La ficha'} exige "
+                         f"`{row['path']}`, pero ningún lote del plan puede escribirlo "
+                         f"(lotes de {', '.join(row['areas'])} sin esa ruta en su alcance). "
+                         "¿Se corrige la obligación o se amplía el alcance de un lote?"),
+            "options": ["CORREGIR_" + row["origin"], "AMPLIAR_ALCANCE_DE_UN_LOTE"],
+            "origin": {"ficha_path": ref, "source_refs": row["source_refs"]},
+            "file": row["path"],
+        })
+    return sorted(result, key=lambda d: d["code"])
+
+
+def _shape_ok(shape: str, value) -> bool:
+    if shape == "OPERATION_LIST":
+        from analysis.host.ficha_request_readiness import OPERATION
+        return isinstance(value, list) and all(isinstance(i, str) and OPERATION.fullmatch(i)
+                                               for i in value)
+    if shape == "BOOLEAN":
+        return isinstance(value, bool)
+    if shape == "ROW_LIST":
+        return isinstance(value, list) and all(isinstance(i, dict) for i in value)
+    return isinstance(value, list) and bool(value)
+
+
+def _keys(node, keys, path=()):
+    if isinstance(node, dict):
+        for key in sorted(node, key=str):
+            value = node[key]
+            if key in keys:
+                yield path + (str(key),), key, value, node
+            if isinstance(value, (dict, list)):
+                yield from _keys(value, keys, path + (str(key),))
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            if isinstance(value, (dict, list)):
+                yield from _keys(value, keys, path + (str(i),))
+
+
+def reserved_key_warnings(package: dict, vocab: dict | None = None) -> list[str]:
+    """``NOMBRE_RESERVADO_OTRO_SENTIDO:<rule>:<path>:<expected shape>``, sorted."""
+    vocab = vocab or vocabulary()
+    reserved = vocab["reserved_keys"]
+    out = set()
+    for code, config, _ in _rules(package):
+        for path, key, value, parent in _keys(config, set(reserved)):
+            sibling = reserved[key].get("read_with")
+            if sibling and sibling not in parent:
+                continue   # the control does not read it there
+            shape = reserved[key]["shape"]
+            if not _shape_ok(shape, value):
+                out.add(f"{WARNING}:{code}:ficha:rules/{code}/config/{'/'.join(path)}:{shape}")
+    return sorted(out)

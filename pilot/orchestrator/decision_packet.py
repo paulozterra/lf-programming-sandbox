@@ -22,7 +22,10 @@ carries the ficha pin it was computed with. Point 1 (D15): a request stopped
 because there is no current technical profile resumes when the profile is
 corrected on main; its marker then carries a pin of the ficha AND the
 profile's state (``resume_pin``), the ficha pin alone while the profile is
-current. Nothing here decides for the owner.
+current. CHG-0967 (point 5): a request stopped because the ficha or the
+profile requires a file no lot may write resumes when the ficha, the profile
+or the write-scope vocabulary changes on main (its marker carries a pin of
+the three). Nothing here decides for the owner.
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -60,8 +63,13 @@ RISK = {
                                    "exigiría lo que no se construye (decisión del owner del 14/12/2026)."),
     "PERFIL_TECNICO_AUSENTE": ("Sin perfil técnico vigente, la parte técnica de toda ficha se improvisaría "
                                "pedido a pedido (D15): ni el constructor ni el examen tendrían contra qué medirla."),
+    "OBLIGACION_FUERA_DE_ALCANCE": ("El lote no puede escribir el archivo que se le exige: el constructor "
+                                    "fallaría el control de alcance o la obligación en cada intento, y el "
+                                    "lote perdería intentos por una contradicción de la ficha o del perfil "
+                                    "(decisión del owner del 14/12/2026, punto 5)."),
 }
 PROFILE_CLASS = "PERFIL_TECNICO_AUSENTE"
+SCOPE_CLASS = "OBLIGACION_FUERA_DE_ALCANCE"
 
 
 def pin_sha256(fixture: Path) -> str:
@@ -69,13 +77,28 @@ def pin_sha256(fixture: Path) -> str:
     return hashlib.sha256((fixture / "SOURCE_PIN.json").read_bytes()).hexdigest()
 
 
-def resume_pin(fixture: Path) -> str:
+def resume_pin(fixture: Path, scope: bool = False) -> str:
     """What a resume waits on: the ficha pin while the technical profile is
     current; with no current profile, a pin of the ficha and the profile's
     state, so correcting either one resumes the request (D15). The profile is
-    the installed one, the same the analysis checks (trusted checkout)."""
+    the installed one, the same the analysis checks (trusted checkout).
+    ``scope`` (CHG-0967): a pin of the ficha, the profile file and the
+    write-scope vocabulary, so correcting any of them resumes the request."""
     ficha = pin_sha256(fixture)
     from analysis.host import technical_profile
+    if scope:
+        from pilot.orchestrator import write_scope
+        path = Path(technical_profile.ROOT) / technical_profile.PATH
+        try:
+            raw = hashlib.sha256(path.read_bytes()).hexdigest() if not path.is_symlink() else "-"
+        except OSError:
+            raw = "-"
+        try:
+            vocab = write_scope.vocabulary_sha256()
+        except OSError:
+            vocab = "-"
+        return hashlib.sha256(f"{ficha}:{SCOPE_CLASS}:{technical_profile.PATH}:{raw}:{vocab}"
+                              .encode()).hexdigest()
     pin, reason = technical_profile.check()
     if pin is not None:
         return ficha
@@ -92,6 +115,12 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == SCOPE_CLASS:
+        return ("Un PR que corrija la obligación (" + (f"el perfil técnico `{path.removeprefix('perfil:').split('#')[0]}`"
+                if path.startswith("perfil:") else f"`{path}` en `{fixture_rel}`")
+                + ") o el vocabulario de alcance `pilot/orchestrator/write_scope_v1.json` entra a main. "
+                "La T7 programada vuelve a analizar el pedido; no hay lotes abiertos, así que no se gasta "
+                "ningún intento.")
     if classification == PROFILE_CLASS:
         return (f"Un PR que publique o corrija el perfil técnico `{path.removeprefix('perfil:')}` "
                 "(aprobado por el owner) entra a main. La T7 programada vuelve a analizar el pedido; "
@@ -129,7 +158,8 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
         "package_readiness_candidate": package.get("package_readiness_candidate"),
         "ficha": {"fixture": rel, "source_pin_sha256": pin_sha256(fixture),
                   "source_snapshot_sha256": package.get("source_snapshot_sha256")},
-        "resume_pin": resume_pin(fixture),
+        "resume_pin": resume_pin(fixture, scope=any(
+            d.get("classification") == SCOPE_CLASS for d in decisions)),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
         # Owner decision 14/12/2026: deferred items do not stop the request.
@@ -170,6 +200,10 @@ def body(doc: dict) -> str:
     if any(d.get("classification") == PROFILE_CLASS for d in doc["decisions"]):
         lines[-1:] = ["", "Además, no hay perfil técnico vigente (D15): sin él, ninguna ficha nueva llega "
                       "a programación.", ""]
+    if any(d.get("classification") == SCOPE_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Hay obligaciones de la ficha o del perfil técnico que exigen un archivo que ningún "
+                      "lote del plan puede escribir (CHG-0967): el plan de lotes se calculó para comprobarlo "
+                      "y se descartó; no se abrió ningún lote ni se generó examen.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",

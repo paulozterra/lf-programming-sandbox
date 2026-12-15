@@ -1,0 +1,24 @@
+{
+  "schema_version": "LF_WRITE_SCOPE_OBLIGATIONS_V1",
+  "note": "CHG-0967 (decisión del owner del 14/12/2026, punto 5). files: cada archivo que el perfil técnico (entre comillas invertidas en el texto de un punto) o la configuración de una regla de la ficha puede exigir, con la ruta que ocupa en el sandbox (<…> es un segmento cualquiera) y las áreas de lote que podrían escribirlo. Si una obligación aplica y ningún lote del plan puede escribir esa ruta, el análisis de un pedido nuevo se detiene con BLOQUEA (mismo freno y paquete que CHG-0949 a CHG-0951). profile_points: cuándo aplica la obligación de un punto (por omisión, cuando el plan tiene un lote de esas áreas; PARAMETERS: además, el análisis tiene parámetros de política aprobados). reserved_keys: los nombres de clave que leen los controles de la ficha, con la forma que esperan; una ficha que los use con otra forma recibe un aviso (no bloquea); read_with: el control solo lee la clave junto a esa otra clave, y solo entonces se juzga.",
+  "files": {
+    "application.properties": {
+      "path": "apps/time-service/src/main/resources/application.properties",
+      "areas": ["BACKEND"]
+    },
+    "contracts/<slug>.openapi.yaml": {
+      "path": "contracts/<slug>.openapi.yaml",
+      "areas": ["CONTRATO"]
+    }
+  },
+  "profile_points": {
+    "P2.1": {"applies_when": "PARAMETERS"}
+  },
+  "reserved_keys": {
+    "operations": {"shape": "OPERATION_LIST", "read_by": "ficha_request_readiness (operation_lists del checklist)"},
+    "protected_operations": {"shape": "OPERATION_LIST", "read_by": "ficha_request_readiness (operation_lists del checklist)"},
+    "requires_session": {"shape": "BOOLEAN", "read_by": "ficha_request_readiness (session_flags del checklist)"},
+    "seed": {"shape": "ROW_LIST", "read_with": "columns", "read_by": "ficha_request_readiness (cuentas de prueba; solo junto a columns)"},
+    "consumers": {"shape": "NON_EMPTY_LIST", "read_by": "ficha_request_readiness (integraciones)"}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": "LF_REHEARSAL_WRITE_SCOPE_V1",
+  "note": "CHG-0967 (decisión del owner del 14/12/2026, punto 5): casos reales. req-1338 (sbx_saly_login, perfil técnico v1): su texto como pedido NUEVO; P2.1 y la regla de parámetros de la ficha exigen application.properties y ningún lote del plan puede escribirlo. req-1201 (sbx_colab_list): sin parámetros, nada aplica. Solo en el clon desechable, la ficha de colab usa la clave reservada operations con otro sentido (aviso), y el perfil se corrige para el sondeo de reanudación. Ninguna ficha ni el perfil del repositorio cambian.",
+  "main": "e560912ef9fdba989af95403ae1899cf431d524b",
+  "saly": {"source_request": "req-1338", "slug": "req-990095"},
+  "colab": {"source_request": "req-1201", "slug": "req-990096"},
+  "reserved": {"source_request": "req-1201", "slug": "req-990097",
+               "fixture": "analysis/fixtures/sbx_colab_list",
+               "rule": "SBX-COLAB-R-SESSION-REQUIRED",
+               "key": "operations", "value": {"listar": "consulta la lista de colaboradores"}},
+  "historical": {"request": "req-1338"},
+  "expected_decisions": [
+    "REQUIRES_DECISION:SBX-SALY-LOGIN:PERFIL-P2.1#application.properties",
+    "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES#where#application.properties"
+  ]
+}
