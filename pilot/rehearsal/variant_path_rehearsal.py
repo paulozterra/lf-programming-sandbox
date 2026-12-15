@@ -141,8 +141,14 @@ def code(exc: BaseException) -> str:
     return (str(exc).splitlines() or [type(exc).__name__])[0][:160] or type(exc).__name__
 
 
+def folder(work: Path) -> Path:
+    """The request's folder on the clone (the project's storage, T54)."""
+    from pilot.config.project_config import storage_path
+    return storage_path("requests_root", root=work) / REQUEST
+
+
 def lot_row(work: Path) -> dict:
-    lots = json.loads((work / "pilot/runs" / REQUEST / "lots.json").read_text("utf-8"))["lots"]
+    lots = json.loads((folder(work) / "lots.json").read_text("utf-8"))["lots"]
     return next(lot for lot in lots if lot["id"] == LOT)
 
 
@@ -161,7 +167,7 @@ def issue(key: str, lot: dict, labels: list[str]) -> dict:
 
 def step_queue(p: Path_, work: Path, ctx: dict) -> None:
     from pilot.orchestrator import chain_lots as cl, examiner_queue as eq
-    plan = json.loads((work / "pilot/runs" / REQUEST / "chain_plan.json").read_text("utf-8"))
+    plan = json.loads((folder(work) / "chain_plan.json").read_text("utf-8"))
     binding = next(b for b in plan["bindings"] if b["task_name"] == LOT_TASK)
     chosen = dict(binding, task_name=VARIANT, original_task_name=LOT_TASK, lot_id=LOT, area="FRONTEND")
     metadata = Path(chosen["holdout_metadata_path"])
@@ -210,7 +216,7 @@ def step_publish(p: Path_, work: Path, scratch: Path, tmp: Path, ctx: dict) -> N
     python = LF_PYTHON if Path(LF_PYTHON).exists() else sys.executable
     argv = ["publish_exam.py", "--task", VARIANT, "--request", REQUEST,
             "--script", str(FIXTURES / "exam.py"), "--trace", str(FIXTURES / "trace.json"),
-            "--family", "frontend", "--version", "v1", "--timeout", "600",
+            "--family", ctx["lot"]["area"].lower(), "--version", "v1", "--timeout", "600",
             "--worktree", str(scratch), "--reference", str(reference),
             "--mutants", str(FIXTURES / "mut"), "--python", python,
             "--derived-from", "ensayo sintético CHG-0984 (no es un examen)"]
@@ -325,7 +331,8 @@ def step_registration(p: Path_, work: Path, ctx: dict) -> None:
     rows, drafted, calls = sweep(work, ctx)
     statuses = [str(o.get("reason_code") or o.get("status")) for o in rows]
     tasks = [o.get("task") for o in rows]
-    registration = f"pilot/worker_v08/native_tasks/{VARIANT}.json"
+    from pilot.config.project_config import storage_path
+    registration = (storage_path("registrations_root", root=work) / f"{VARIANT}.json").relative_to(work).as_posix()
     files = sorted(drafted.get("files", {}))
     ok = statuses == ["DRAFT_PREPARED"] and tasks == [VARIANT] and registration in files
     if ok:
@@ -410,7 +417,7 @@ def lot_gate(work: Path) -> tuple[str, int]:
 
 def step_blocked_lot(p: Path_, work: Path) -> None:
     open_gate, _ = lot_gate(work)
-    state_path = work / "pilot/runs" / REQUEST / "state.json"
+    state_path = folder(work) / "state.json"
     before = state_path.read_bytes()
     state = json.loads(before)
     state.update(stage="BLOCKED", reason_code="OWNER_DECISION_BLOCKED", blocked_lot_ids=[LOT])
@@ -486,7 +493,7 @@ def step_retire(p: Path_, work: Path) -> None:
             return []
 
     paths = [f"pilot/holdouts/{VARIANT}.oracle.json.age", f"pilot/holdouts/{VARIANT}.reference.json.age",
-             f"pilot/runs/{REQUEST}/claude_meta/{VARIANT}.json"]
+             (folder(work) / "claude_meta" / f"{VARIANT}.json").relative_to(work).as_posix()]
     pr = {"head": {"ref": f"lf/exam-retire/{VARIANT}-" + "a" * 12}}
     try:
         with patch.object(ai, "__file__", str(work / "pilot/auto_integrate.py")), \

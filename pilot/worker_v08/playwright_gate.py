@@ -211,15 +211,17 @@ def lot_integrated(root: Path, task: str) -> bool | None:
         return None
 
 
-def same_lot(root: Path, task: str, lot: str) -> bool:
-    """CHG-0984: whether the running task and the marked task are the same
-    lot (e.g. a registration variant and its lot task). Unverifiable: True,
-    so the case stays required."""
+def variant_of(root: Path, task: str, lot: str) -> bool:
+    """CHG-0984: whether the running task is a registration variant of the
+    marked lot task (lot_recovery.variant_original, the rule of CHG-0982): the
+    variant replaces its lot task, so the lot's case is its case. Anything
+    else, or unverifiable: False (the case follows the rules of before)."""
+    from pilot.orchestrator.lot_recovery import variant_original
     try:
-        found = lot_of_task(Path(root), task)
-        return found is not None and found == lot_of_task(Path(root), lot)
+        found = lot_of_task(Path(root), lot)
+        return found is not None and variant_original(Path(root), found[0], task) == lot
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return True
+        return False
 
 
 def pending_reason(case: dict, context: tuple[str, str | None], root: Path) -> str | None:
@@ -230,7 +232,7 @@ def pending_reason(case: dict, context: tuple[str, str | None], root: Path) -> s
     if not isinstance(lot, str) or not TASK_ID.fullmatch(lot):
         return None                                   # malformed mark: required
     kind, task = context
-    if kind == "unknown" or (kind == "task" and (task == lot or same_lot(root, task, lot))):
+    if kind == "unknown" or (kind == "task" and (task == lot or variant_of(root, task, lot))):
         return None
     if lot_integrated(root, lot) is not False:
         return None                                   # integrated or unverifiable: required

@@ -176,8 +176,10 @@ def test_blocked_lot_closes_the_variant_with_its_lot(own_tree):
 def test_playwright_gate_treats_the_variant_as_its_lot(main_tree):
     assert pg.lot_of_task(main_tree, VARIANT) == (REQUEST, LOT)
     assert pg.lot_of_task(main_tree, LOT_TASK) == (REQUEST, LOT)
-    assert pg.same_lot(main_tree, VARIANT, LOT_TASK)
-    assert not pg.same_lot(main_tree, VARIANT, "req1364backend1")
+    assert pg.variant_of(main_tree, VARIANT, LOT_TASK)
+    assert not pg.variant_of(main_tree, LOT_TASK, VARIANT)            # never the other way round
+    assert not pg.variant_of(main_tree, VARIANT, "req1364backend1")
+    assert not pg.variant_of(main_tree, "req1005frontend22", "req1005frontend2")  # a successor: as before
     case = {"id": "lot-case", "pending_lot": LOT_TASK}
     assert pg.pending_reason(case, ("task", VARIANT), main_tree) is None
     assert pg.pending_reason(case, ("task", LOT_TASK), main_tree) is None
