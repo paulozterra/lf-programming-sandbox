@@ -636,7 +636,7 @@
       "valor_config": {
         "source": "CENTRAL_PARAMETERS",
         "properties_prefix": "app.saly.",
-        "where": "application.properties, sin literales en el código; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1)"
+        "where": "se leen con @Value(\"${app.saly.<área>.<parámetro>:<valor de la ficha>}\"), con el valor de la ficha como respaldo y sin otros números en la lógica; el archivo de propiedades de Spring solo se modifica si el lote lo tiene como escribible; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1, perfil v1.1)"
       }
     },
     {
