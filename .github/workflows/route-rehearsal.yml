@@ -52,7 +52,8 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # lots of BLOCKED requests (read-only token, notice and dispatch recorded);
 # CHG-0967 adds write-scope: the side's T7 on real requests checks the ficha
 # and the profile against what the lots may write (disposable selector,
-# offline clone, no exam); CHG-0984 adds variant-path: the whole path of a
+# offline clone, no exam); CHG-0984 adds variant-path (CHG-0983: through a failed T40
+# of the variant's draft to its new exam): the whole path of a
 # registration variant (req1364frontend22) on the real request, from the
 # examiner's queue to the Worker's start, with a synthetic exam in the
 # examiner's environment (read-only token, every write recorded, none sent).
