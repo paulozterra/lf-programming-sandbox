@@ -492,4 +492,4 @@
 | CHG-0972 | ADDITIVE | Las pruebas sobre pedidos reales los leen fijados a un commit; control contra lecturas vivas (TEST_BOUND_TO_REPO_STATE) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1363 |
 | CHG-0973 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1369 |
 | CHG-0974 | EDITORIAL | CP3.5: integración verificada nativa req1364backend1 (run 49560608578) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1370 |
-| CHG-0976 | ADDITIVE | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra |  |
+| CHG-0976 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra |  |
