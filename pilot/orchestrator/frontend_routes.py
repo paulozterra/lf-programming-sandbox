@@ -27,11 +27,13 @@ Pure functions of (analysis package, requirement ids, checkout); no network.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 ROUTE = re.compile(r"/[a-z][a-z0-9-]{0,62}")
-PAGE_TEMPLATE = "frontend/src/app/{route}/page.tsx"
+# The page template is T1's own (atomize_rules_v1.json, FRONTEND_RULE_PAGE).
+RULES = Path(__file__).resolve().parent / "atomize_rules_v1.json"
 KINDS = ("SCREEN", "ENTRY", "PROVISIONAL")
 
 
@@ -39,11 +41,18 @@ class RouteBlocked(ValueError):
     pass
 
 
-def page_path(route: str, template: str = PAGE_TEMPLATE) -> str:
+def page_template() -> str:
+    template = json.loads(RULES.read_text("utf-8"))["routes"].get("FRONTEND_RULE_PAGE")
+    if not isinstance(template, str) or "{route}" not in template:
+        raise RouteBlocked("FRONTEND_PAGE_TEMPLATE_INVALID")
+    return template
+
+
+def page_path(route: str, template: str | None = None) -> str:
     """The page file of the static export that publishes ``route``."""
     if not isinstance(route, str) or not ROUTE.fullmatch(route):
         raise RouteBlocked("FRONTEND_ROUTE_INVALID:" + str(route))
-    return template.format(route=route[1:])
+    return (template or page_template()).format(route=route[1:])
 
 
 def screen_context_route(package: dict):
@@ -63,13 +72,14 @@ def screen_context_route(package: dict):
 
 
 def declared(package: dict, requirement_ids, *, root: Path | None = None,
-             template: str = PAGE_TEMPLATE) -> list[dict]:
+             template: str | None = None) -> list[dict]:
     """The routes the ficha requires a FRONTEND lot with these requirements to
     publish: ``{"route", "kind", "path", "reference"}``, sorted by path.
 
     ``root`` is the checkout the lot is planned on: a ``PROVISIONAL`` page that
     already exists there is not required (the destination exists)."""
     ids = set(requirement_ids or ())
+    template = template or page_template()
     found: dict[tuple, dict] = {}
 
     def add(route, kind, reference):
@@ -106,7 +116,7 @@ def declared(package: dict, requirement_ids, *, root: Path | None = None,
 
 
 def lot_pages(package: dict, requirement_ids, module_page: str, paths, *,
-              root: Path | None = None, template: str = PAGE_TEMPLATE) -> list[str]:
+              root: Path | None = None, template: str | None = None) -> list[str]:
     """The write paths of a FRONTEND atom: ``paths`` (from the area template)
     with the page named after the screen code replaced by the screen's own
     route, plus the entry and provisional pages the ficha declares."""

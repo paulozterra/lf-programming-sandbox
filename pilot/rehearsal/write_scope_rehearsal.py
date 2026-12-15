@@ -159,7 +159,7 @@ with tempfile.TemporaryDirectory() as tmp:
     replay = pg06_baseline.replay_atomize(root, source, view, package, request, ledger)
 fe = lambda d: sorted(p for a in d["atoms"] if a["area"] == "FRONTEND" for p in a["paths"])
 others = lambda d: [a for a in d["atoms"] if a["area"] != "FRONTEND"]
-print(json.dumps({"sealed_frontend": fe(fixture), "frontend": fe(replay),
+print(json.dumps({"sealed_pages": fe(fixture), "pages": fe(replay),
                   "other_atoms_unchanged": others(replay) == others(fixture)}))
 """
 
