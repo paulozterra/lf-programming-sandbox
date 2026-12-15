@@ -30,6 +30,9 @@ COLAB = ROOT / "analysis/fixtures/sbx_colab_list"
 SALY = req1323_ficha.fixtures() / "sbx_saly_login"
 # sha256 of the owner-approved text (perfil-tecnico-sandbox-v1-aprobado-20261213.md).
 APPROVED_SHA256 = "3324946f303d861737e284a7ce814ca5a8fe27895c19f06c304d094319e58845"
+V1 = "analysis/profile/sandbox_technical_profile_v1.json"
+# CHG-0968: sha256 of the owner-approved changes (perfil-tecnico-sandbox-v1.1-aprobado-20261214.md).
+APPROVED_V1_1_SHA256 = "83a5982314fb101321d18b3f9c7f2bf46fb19f65fb6bb6fec7296e90e12e00cd"
 
 
 def _doc() -> dict:
@@ -54,13 +57,47 @@ def test_profile_is_current_and_its_view_is_the_approved_text():
     raw = (ROOT / tp.PATH).read_bytes()
     assert pin == {"schema_version": tp.PIN_VERSION, "path": tp.PATH,
                    "sha256": hashlib.sha256(raw).hexdigest(),
-                   "profile": "sandbox_technical_profile_v1", "version": 1}
+                   "profile": "sandbox_technical_profile_v1_1", "version": "1.1"}
     doc = _doc()
     view = (ROOT / tp.VIEW_PATH).read_bytes()
     assert view == tp.render(doc)
-    assert hashlib.sha256(view).hexdigest() == doc["approved_text"]["sha256"] == APPROVED_SHA256
+    assert hashlib.sha256(view).hexdigest() == doc["approved_text"]["view_sha256"]
+    assert doc["approved_text"]["sha256"] == APPROVED_V1_1_SHA256
+    assert doc["approved_text"]["base"] == "perfil-tecnico-sandbox-v1-aprobado-20261213.md"
     assert doc["content_sha256"] == tp.content_sha256(doc)
     assert tp.main(["--check"]) == 0
+
+
+def test_v1_stays_in_the_repository_and_verifiable():
+    """Admitted requests keep their v1 pin (rule 8): the file is unchanged."""
+    pin, reason = tp.check(ROOT, path=V1)
+    assert reason is None
+    assert pin == {"schema_version": tp.PIN_VERSION, "path": V1,
+                   "sha256": "a610710a198ba103ea690c7c778c846ad8ff5765da1a8384ca9c8420dd67b147",
+                   "profile": "sandbox_technical_profile_v1", "version": 1}
+    v1 = json.loads((ROOT / V1).read_text("utf-8"))
+    view = (ROOT / tp.VERSIONS[V1][1]).read_bytes()
+    assert view == tp.render(v1) and hashlib.sha256(view).hexdigest() == APPROVED_SHA256
+    assert tp.check(ROOT, path="analysis/profile/otro.json") == (None, tp.ABSENT)
+
+
+def test_v1_1_changes_only_p21_and_p22():
+    v1, v11 = json.loads((ROOT / V1).read_text("utf-8")), _doc()
+    for key in ("schema_version", "status", "approved_by", "title", "preamble", "sections"):
+        assert v11[key] == v1[key], key
+    old, new = {p["id"]: p for p in v1["points"]}, {p["id"]: p for p in v11["points"]}
+    assert list(old) == list(new)
+    assert sorted(k for k in old if old[k] != new[k]) == ["P2.1", "P2.2"]
+    for key in ("P2.1", "P2.2"):
+        assert new[key]["approved_on"] == "2026-12-14"
+    lines_old = (ROOT / tp.VERSIONS[V1][1]).read_bytes().splitlines()
+    lines_new = (ROOT / tp.VIEW_PATH).read_bytes().splitlines()
+    assert len(lines_old) == len(lines_new)
+    changed = [b for a, b in zip(lines_old, lines_new) if a != b]
+    assert [x.split(b" | ", 1)[0] for x in changed] == [b"| P2.1", b"| P2.2"]
+    # P2.1 no longer requires the Spring properties file (CHG-0967 reads backticked names).
+    assert "application.properties" not in new["P2.1"]["text"]
+    assert "@Value(" in new["P2.1"]["text"] and "@Value(" in new["P2.2"]["text"]
 
 
 def test_one_record_per_point_with_text_origin_and_approval_date():
@@ -68,7 +105,7 @@ def test_one_record_per_point_with_text_origin_and_approval_date():
     ids = [p["id"] for p in doc["points"]]
     assert ids == ([f"P1.{i}" for i in range(1, 15)] + [f"P2.{i}" for i in range(1, 13)]
                    + [f"P3.{i}" for i in range(1, 9)] + ["P4"])
-    assert {p["approved_on"] for p in doc["points"]} == {"2026-12-13"}
+    assert {p["id"] for p in doc["points"] if p["approved_on"] != "2026-12-13"} == {"P2.1", "P2.2"}
     assert doc["approved_by"] == "OWNER" and doc["status"] == "APROBADO"
     for point in doc["points"]:
         assert point["section"] == point["id"].split(".")[0]

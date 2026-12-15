@@ -5,6 +5,9 @@ Owner decision (13/12/2026): the technical profile v1 the owner approved is
 versioned in ``analysis/profile/sandbox_technical_profile_v1.json`` (schema
 ``sandbox_technical_profile_v1.schema.json`` next to it). Its Markdown view is
 generated from the JSON and reproduces the approved text byte for byte.
+CHG-0968: v1.1 (``sandbox_technical_profile_v1_1.json``) changes only P2.1 and
+P2.2, as the owner approved them on 14/12/2026; new requests pin it, admitted
+ones keep their v1 pin (VERSIONS).
 
 ``check(root)`` is what the analysis uses. The profile is valid when the file
 exists, is not a link, parses, follows its schema, its ``content_sha256``
@@ -30,9 +33,21 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PATH = "analysis/profile/sandbox_technical_profile_v1.json"
-SCHEMA_PATH = "analysis/profile/sandbox_technical_profile_v1.schema.json"
-VIEW_PATH = "analysis/profile/sandbox_technical_profile_v1.md"
+# Every approved version, with its schema and its view. The last one is what
+# NEW requests check and pin (CHG-0968: v1.1, P2.1 and P2.2 approved by the
+# owner on 14/12/2026). Earlier versions stay in the repository, unchanged and
+# still verifiable: admitted requests keep the pin they recorded (rule 8) and
+# PG-06 reads that very file at their source commit.
+VERSIONS = {
+    "analysis/profile/sandbox_technical_profile_v1.json": (
+        "analysis/profile/sandbox_technical_profile_v1.schema.json",
+        "analysis/profile/sandbox_technical_profile_v1.md"),
+    "analysis/profile/sandbox_technical_profile_v1_1.json": (
+        "analysis/profile/sandbox_technical_profile_v1_1.schema.json",
+        "analysis/profile/sandbox_technical_profile_v1_1.md"),
+}
+PATH = "analysis/profile/sandbox_technical_profile_v1_1.json"
+SCHEMA_PATH, VIEW_PATH = VERSIONS[PATH]
 SCHEMA_VERSION = "SBX_TECHNICAL_PROFILE_V1"
 PIN_VERSION = "SBX_TECHNICAL_PROFILE_PIN_V1"
 CODE = "REQUIRES_DECISION:PERFIL_TECNICO_AUSENTE"
@@ -84,17 +99,30 @@ def render(doc: dict) -> bytes:
     return "".join(out).encode("utf-8")
 
 
-def _schema_errors(doc, root: Path) -> list[str]:
+def _schema_errors(doc, root: Path, schema_path: str | None = None) -> list[str]:
     import jsonschema
-    schema = json.loads((root / SCHEMA_PATH).read_text("utf-8"))
+    schema = json.loads((root / (schema_path or SCHEMA_PATH)).read_text("utf-8"))
     validator = jsonschema.Draft202012Validator(schema)
     return sorted(e.message for e in validator.iter_errors(doc))
 
 
-def load(root: Path | None = None) -> tuple[dict, bytes]:
-    """The verified profile and its file bytes, or ProfileUnavailable(reason)."""
+def view_sha256(doc: dict) -> str:
+    """The sha256 the rendered view must have: v1's approved text was the whole
+    view; from v1.1 the approved document lists the changes, and the profile
+    records the whole view's sha256 apart (``view_sha256``)."""
+    approved = doc["approved_text"]
+    return approved.get("view_sha256", approved["sha256"])
+
+
+def load(root: Path | None = None, path: str | None = None) -> tuple[dict, bytes]:
+    """The verified profile and its file bytes, or ProfileUnavailable(reason).
+    ``path``: an approved version other than the current one (VERSIONS)."""
     root = Path(root or ROOT)
-    path = root / PATH
+    rel = path or PATH
+    if rel not in VERSIONS:
+        raise ProfileUnavailable(ABSENT)
+    schema_path = VERSIONS[rel][0] if path else SCHEMA_PATH
+    path = root / rel
     if path.is_symlink() or not path.is_file():
         raise ProfileUnavailable(ABSENT)
     try:
@@ -103,27 +131,28 @@ def load(root: Path | None = None) -> tuple[dict, bytes]:
     except (OSError, UnicodeError, ValueError) as exc:
         raise ProfileUnavailable(UNREADABLE) from exc
     try:
-        errors = _schema_errors(doc, root)
+        errors = _schema_errors(doc, root, schema_path)
     except (OSError, UnicodeError, ValueError, ImportError) as exc:
         raise ProfileUnavailable(UNREADABLE) from exc
     if errors:
         raise ProfileUnavailable(INVALID)
     if doc["content_sha256"] != content_sha256(doc):
         raise ProfileUnavailable(SHA_MISMATCH)
-    if hashlib.sha256(render(doc)).hexdigest() != doc["approved_text"]["sha256"]:
+    if hashlib.sha256(render(doc)).hexdigest() != view_sha256(doc):
         raise ProfileUnavailable(SHA_MISMATCH)
     if any(p["origin_classes"] != origin_classes(p["origin"]) for p in doc["points"]):
         raise ProfileUnavailable(INVALID)
     return doc, raw
 
 
-def check(root: Path | None = None) -> tuple[dict | None, str | None]:
-    """(pin, None) for a current profile, (None, reason) otherwise."""
+def check(root: Path | None = None, path: str | None = None) -> tuple[dict | None, str | None]:
+    """(pin, None) for a current profile, (None, reason) otherwise. ``path``
+    checks an earlier approved version instead (VERSIONS)."""
     try:
-        doc, raw = load(root)
+        doc, raw = load(root, path)
     except ProfileUnavailable as exc:
         return None, str(exc)
-    return {"schema_version": PIN_VERSION, "path": PATH,
+    return {"schema_version": PIN_VERSION, "path": path or PATH,
             "sha256": hashlib.sha256(raw).hexdigest(),
             "profile": doc["profile"], "version": doc["version"]}, None
 
