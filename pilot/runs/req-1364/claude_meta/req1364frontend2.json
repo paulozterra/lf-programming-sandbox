@@ -1,0 +1,8 @@
+{
+  "holdout_ref": "pilot/holdouts/req1364frontend2.oracle.json.age",
+  "holdout_sha256": "e0b81ca54171e0cd9eeb6e059828218c6cd6bd7069591cc036ca7ce81945825e",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_login (A11Y-INTERACTION, A11Y-NOT-COLOR-ONLY, AUTH-PASSWORD-TOGGLE, AUTH-SINGLE-FLIGHT, INT-LOGIN-API-FRONTEND, INT-POST-LOGIN-ROUTE, INT-SESSION-ISSUE-FRONTEND, LINKS-PENDING, RECOVERY-ENTRY, RESP-VIEWPORTS, THEME-RESOLUTION)",
+  "exam_convention": "LF_S2_V2"
+}
