@@ -42,7 +42,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
-         "native-precheck")
+         "native-precheck", "retire-trigger")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -112,6 +112,10 @@ REFERENCE_GATE_TIMEOUT = 15 * 60
 # envelope of req1338backend2's attempt 2 against its registered base, in a
 # disposable clone, with the examiner's environment; no exam is ever loaded.
 PRECHECK_TIMEOUT = 22 * 60
+# retire-trigger (CHG-0965): the side's E2 retire trigger and stage watchdog
+# replayed on req-1338's real events (GitHub read with the job's read-only
+# token as of a past moment; every write recorded, none sent).
+RETIRE_TRIGGER_TIMEOUT = 10 * 60
 # std-baseline (CHG-0936): the C9 baseline step on a given commit (the
 # "request" field: a commit of this repository) with the side's standards
 # tools; its pinned JSX parser is installed by the side job (jsx output).
@@ -669,6 +673,23 @@ def precheck_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def retire_trigger_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
+    """CHG-0965: the side's E2 retire trigger (failed registration rehearsal)
+    and stage watchdog on req-1338's real events. Only the job's read-only
+    GITHUB_TOKEN goes in (as GH_TOKEN); the driver never sends a write."""
+    report = out_dir / "retire-trigger.json"
+    env = clean_env()
+    if read_token:
+        env["GH_TOKEN"] = read_token
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("retire_trigger_rehearsal.py")),
+                   str(tree), str(report)], tree, env, timeout=RETIRE_TRIGGER_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_RETIRE_TRIGGER_NO_REPORT",
+        "facts": {"status": "REHEARSAL_RETIRE_TRIGGER_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def std_baseline_side(tree: Path, case: dict, out_dir: Path) -> dict:
     """CHG-0936: baseline-check on the case's target commit with the side's
     standards tools (and its pinned JSX parser, when it has one)."""
@@ -910,6 +931,8 @@ def cmd_side(args) -> int:
         value = reference_gate_side(tree, out.parent)
     elif kind == "native-precheck":
         value = precheck_side(tree, out.parent)
+    elif kind == "retire-trigger":
+        value = retire_trigger_side(tree, out.parent, read_token)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -983,7 +1006,8 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
         return {k: [b.get(k), r.get(k)] for k in keys}
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
-                "technical-profile", "ficha-deferred", "reference-gate", "native-precheck"):
+                "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
+                "retire-trigger"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

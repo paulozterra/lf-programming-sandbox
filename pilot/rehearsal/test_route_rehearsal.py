@@ -1124,3 +1124,79 @@ def test_plan_sends_native_precheck_to_the_examiner_job_only(monkeypatch, tmp_pa
     outputs = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
     assert json.loads(outputs["examiner_cases"]) == [case]
     assert json.loads(outputs["side_cases"]) == [] and json.loads(outputs["chromium_cases"]) == []
+
+
+def test_retire_trigger_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-0965: the E2 retire trigger and the stage watchdog on req-1338's
+    real events; the generic side jobs, only the job's read-only token."""
+    assert "retire-trigger" in rr.KINDS
+    assert "retire-trigger" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                    + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "retire-trigger"}, "base")
+    assert "retire-trigger" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_RETIRE_TRIGGER_DONE",
+                                             "facts": {"status": "REHEARSAL_RETIRE_TRIGGER_DONE",
+                                                       "trigger": "PRESENT"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.retire_trigger_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["trigger"] == "PRESENT"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("retire_trigger_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.RETIRE_TRIGGER_TIMEOUT
+    diff = rr.diff_sides("retire-trigger", {"facts": {"trigger": "ABSENT"}},
+                         {"facts": {"trigger": "PRESENT"}})
+    assert diff["changed"] == ["trigger"]
+
+
+def test_retire_trigger_replay_hides_the_future_and_never_writes():
+    """CHG-0965: the replay shows GitHub as of a past moment and records writes."""
+    import retire_trigger_rehearsal as rt
+    from datetime import datetime, timezone
+
+    calls = []
+
+    class Real:
+        def api(self, method, path, body=None):
+            calls.append((method, path))
+            assert method == "GET"
+            if path.startswith("/actions/workflows/chain-lots.yml/runs"):
+                return {"workflow_runs": [
+                    {"id": 1, "created_at": "2026-12-14T19:00:00Z", "run_started_at": "2026-12-14T19:00:01Z",
+                     "updated_at": "2026-12-14T19:30:00Z", "status": "completed", "conclusion": "success"},
+                    {"id": 2, "created_at": "2026-12-14T19:40:00Z", "run_started_at": "2026-12-14T19:40:01Z",
+                     "updated_at": "2026-12-14T19:41:00Z", "status": "completed", "conclusion": "success"}]}
+            if path.startswith("/pulls?"):
+                assert "page=1" in path and "direction=desc" in path
+                return [{"number": 7, "created_at": "2026-12-14T18:00:00Z", "closed_at": "2026-12-14T19:50:00Z",
+                         "state": "closed", "merged_at": None},
+                        {"number": 8, "created_at": "2026-12-14T19:45:00Z", "state": "open"}]
+            if "/check-runs" in path:
+                return {"check_runs": [{"id": 3, "name": "rehearse", "started_at": "2026-12-14T19:10:00Z",
+                                        "completed_at": "2026-12-14T19:25:00Z", "status": "completed",
+                                        "conclusion": "failure"}]}
+            return {}
+
+    upper = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc)
+    replay = rt.Replay(Real(), upper)
+    replay.as_of = datetime(2026, 12, 14, 19, 20, tzinfo=timezone.utc)
+    runs = replay.api("GET", "/actions/workflows/chain-lots.yml/runs?status=in_progress&per_page=1")
+    assert [(r["id"], r["status"], r["conclusion"]) for r in runs["workflow_runs"]] == [(1, "in_progress", None)]
+    assert "status=" not in calls[-1][1] and "created=%3C%3D2026-12-14T19:35:00Z" in calls[-1][1]
+    pulls = replay.api("GET", "/pulls?state=all&per_page=100")
+    assert [(p["number"], p["state"]) for p in pulls] == [(7, "open")]
+    checks = replay.api("GET", "/commits/" + "a" * 40 + "/check-runs?per_page=100")["check_runs"]
+    assert checks[0]["status"] == "in_progress" and checks[0]["conclusion"] is None
+    assert replay.api("POST", "/issues/1/comments", {"body": "x"}) == {}
+    assert replay.writes == [{"method": "POST", "path": "/issues/1/comments", "body": {"body": "x"}}]
+    assert all(method == "GET" for method, _ in calls)
+    before = len(calls)
+    replay.api("GET", "/pulls?state=all&per_page=100")
+    assert len(calls) == before          # cached: the replay reads each path once
