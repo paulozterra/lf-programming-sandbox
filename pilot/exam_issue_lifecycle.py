@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 
 from pilot.native_registration_family import registration_family
-from pilot.orchestrator.lot_recovery import for_successor, public_task
+from pilot.orchestrator.lot_recovery import for_successor, public_task, variant_original
 
 
 class LifecycleBlocked(ValueError):
@@ -62,6 +62,9 @@ def close_registered(api, sha: str, branch: str, git, root: Path) -> str:
             public_task(root, plan.parent.name, task)
             scopes.append(plan.parent.name)
         elif any(item.get("task_name") == task for item in obj.get("bindings", [])):
+            scopes.append(plan.parent.name)
+        elif variant_original(root, plan.parent.name, task) is not None:
+            # CHG-0982: a registration variant keeps its lot's binding name.
             scopes.append(plan.parent.name)
     if len(scopes) != 1:
         raise LifecycleBlocked("EXAM_REQUEST_SCOPE_UNRESOLVED")

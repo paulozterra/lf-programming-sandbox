@@ -16,7 +16,7 @@ import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
-from pilot.orchestrator.lot_recovery import public_task
+from pilot.orchestrator.lot_recovery import public_task, template_spec_sha256, variant_original
 
 import argparse
 import json
@@ -33,6 +33,7 @@ WORKING_LABEL = "examiner-working"
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 SLUG = re.compile(r"req-[1-9][0-9]*")
 MARKER = re.compile(r"<!-- LF_EXAM_REQUEST_TASK:([a-z][a-z0-9_-]{0,31}) -->")
+KEY = re.compile(r"<!-- (LF_EXAM_REQUEST_KEY:[^<>\s]+) -->")
 
 
 class QueueBlocked(ValueError):
@@ -90,15 +91,30 @@ def pr_in_flight(open_prs: list, task: str) -> bool:
     return any(pattern.fullmatch(head) for head in heads)
 
 
-def template_matches(root: Path, row: dict) -> bool:
+def issue_key(issue: dict) -> str | None:
+    """The exam request key CP3.6 stamps in the issue body (chain_lots.exam_key)."""
+    keys = KEY.findall(str(issue.get("body") or "")) if isinstance(issue, dict) else []
+    return keys[0] if len(keys) == 1 else None
+
+
+def template_matches(root: Path, row: dict, key: str | None = None) -> bool:
     """The task must still be planned: its lot template exists on main with the
-    same write paths. Requests re-planned or abandoned leave stale issues."""
+    same write paths. Requests re-planned or abandoned leave stale issues.
+
+    CHG-0982: a registration variant reads its lot's template, and only the
+    exact template that produced it: the issue key must carry that template's
+    version (a later re-plan leaves the request stale)."""
     try:
         task = public_task(root, row["request"], row["task"], lot=row.get("lot"))
         path = root / "pilot" / "runs" / row["request"] / "templates" / f"{task}.task.json"
         if path.is_symlink() or not path.is_file():
             return False
         spec = json.loads(path.read_text("utf-8")).get("task_spec", {})
+        if task != row["task"] and variant_original(
+                root, row["request"], row["task"], lot=row.get("lot")) == task:
+            wanted = f"LF_EXAM_REQUEST_KEY:{row['request']}:{row['task']}:{template_spec_sha256(spec)}"
+            if key != wanted:
+                return False
     except (OSError, ValueError, KeyError, TypeError):
         return False
     return sorted(spec.get("write_path_patterns") or []) == sorted(row["write_paths"])
@@ -130,7 +146,7 @@ def build_queue(issues: list, open_prs: list, root: Path = ROOT,
             row.pop("blocked"), row.pop("working")
             suspended.append(row)
             continue
-        if (not template_matches(root, row)
+        if (not template_matches(root, row, issue_key(issue))
                 or (open_requests is not None
                     and request_number(row["request"]) not in open_requests)):
             row.pop("blocked"), row.pop("working")
