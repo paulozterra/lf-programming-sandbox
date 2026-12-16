@@ -65,6 +65,9 @@ BRANCH_RULES = (
     ("implemented-registry", "lf/implemented-registry/", r"lf/implemented-registry/[0-9a-f]{12}"),
     ("exam-retire", "lf/exam-retire/", r"lf/exam-retire/[a-z][a-z0-9_-]{0,31}-[0-9a-f]{12}"),
     ("request", "lf/request/", r"lf/request/req-[1-9][0-9]*"),
+    # CHG-1008 (owner-approved 16/12/2026): the UX routine's visual spec PR
+    # (pilot/ux/ux_policy.py), like exam with exam_policy.
+    ("ux", "lf/ux/", r"lf/ux/[a-z][a-z0-9_]{0,63}"),
 )
 BOT_BRANCH_PREFIXES = tuple(item[1] for item in BRANCH_RULES)
 
@@ -114,7 +117,7 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
     branch = pr["head"].get("ref", "")
     generated = branch.startswith(("lf/generated-t7/", "lf/implemented-registry/"))
     kind = accepted_branch_kind(branch)
-    examiner = kind == "exam"
+    examiner = kind in ("exam", "ux")
     if pr.get("user", {}).get("login") != BOT and not examiner:
         block("PR_AUTHOR_NOT_BOT" if generated else "PR_UNTRUSTED")
     if kind is None:
@@ -131,6 +134,10 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
             verify_issue(api, branch, paths, pr.get("user", {}).get("login"))
         except (ExamBlocked, KeyError, TypeError, AttributeError):
             block("EXAM_REQUEST_UNVERIFIED")
+    elif kind == "ux":
+        if any(is_prohibited(p) for p in paths):
+            block("PR_PATH_PROHIBITED")
+        verify_ux_request(api, pr, paths)
     elif kind == "generated-t7":
         # Only generated per-request evidence, never request.md or code.
         allow = re.compile(
@@ -165,6 +172,99 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
     if pr.get("changed_files") != len(paths):
         block("PR_FILES_INCOMPLETE")
     return kind
+
+
+UX_REQUEST_IN_BODY = re.compile(r"^- Pedido: `(req-[1-9][0-9]{0,6})`$", re.MULTILINE)
+
+
+def _repository_root_on_path():
+    # Invoked as a script (python3 pilot/...), so sys.path[0] is pilot/, not
+    # the repository root that owns the `pilot` and `analysis` packages.
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    return root
+
+
+def verify_ux_request(api, pr, paths):
+    """CHG-1008: the UX routine's PR (lf/ux/<fixture>) answers exactly one open
+    bot ux-request issue for the request named in its body, and only touches
+    that ficha's visual spec, its visual suite and its SOURCE_PIN entry
+    (ux_policy.identity). Its author is the bot or a writer of the repository,
+    as for exam PRs. Returns the fixture."""
+    _repository_root_on_path()
+    from pilot.ux.ux_policy import UxPolicyBlocked, identity
+    from pilot.ux.ux_request import UxBlocked, verify_issue
+    if api is None:
+        block("UX_REQUEST_UNVERIFIED")
+    branch = pr["head"].get("ref", "")
+    try:
+        fixture = identity(branch, paths)
+    except UxPolicyBlocked:
+        block("PR_PATH_NOT_ALLOWED")
+    author = pr.get("user", {}).get("login")
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,39}|github-actions\[bot\]", str(author)):
+        block("UX_AUTHOR_UNTRUSTED")
+    if author != BOT:
+        perm = api.request("GET", f"/collaborators/{author}/permission")
+        if not isinstance(perm, dict) or perm.get("permission") not in ("admin", "maintain", "write"):
+            block("UX_AUTHOR_UNTRUSTED")
+    slugs = set(UX_REQUEST_IN_BODY.findall(pr.get("body") or ""))
+    if len(slugs) != 1:
+        block("UX_REQUEST_UNVERIFIED")
+    try:
+        verify_issue(api, slugs.pop(), fixture)
+    except (UxBlocked, KeyError, TypeError, AttributeError):
+        block("UX_REQUEST_UNVERIFIED")
+    return fixture
+
+
+def verify_ux_content(api, pr, paths):
+    """CHG-1008: classify the UX PR with TRUSTED main tooling and main's ficha
+    (contract, previous spec, SOURCE_PIN); the PR's files are read as blobs at
+    its exact head, never executed. Blocking problems raise UX_PR_*; returns
+    ux_policy.classify's {"integration": AUTO | OWNER_REQUIRED, ...}."""
+    root = _repository_root_on_path()
+    from pilot.ux.ux_policy import UxPolicyBlocked, classify, identity
+    try:
+        fixture = identity(pr["head"].get("ref", ""), paths)
+    except UxPolicyBlocked:
+        block("PR_PATH_NOT_ALLOWED")
+    head = pr["head"]["sha"]
+    folder = f"analysis/fixtures/{fixture}"
+
+    def local(name):
+        path = root / folder / name
+        if path.is_symlink():
+            block("UX_PR_FICHA_INVALID")
+        if not path.is_file():
+            return None
+        try:
+            return json.loads(path.read_text("utf-8"))
+        except (OSError, ValueError):
+            block("UX_PR_FICHA_INVALID")
+
+    document = local("screen_contract.json")
+    contract = document.get("contract") if isinstance(document, dict) else None
+    if not isinstance(contract, dict):
+        block("UX_PR_FICHA_UNKNOWN")
+    base_pin = local("SOURCE_PIN.json")
+    pin = f"{folder}/SOURCE_PIN.json"
+    head_pin = base_pin
+    if pin in paths:
+        try:
+            head_pin = json.loads(_content(api, pin, head).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            block("UX_PR_PIN_INVALID")
+    try:
+        return classify(fixture=fixture, contract=contract,
+                        head_spec_bytes=_content(api, f"{folder}/visual_spec.json", head),
+                        base_spec=local("visual_spec.json"),
+                        base_pin=base_pin if isinstance(base_pin, dict) else None,
+                        head_pin=head_pin if isinstance(head_pin, dict) else None,
+                        head_suite_bytes=_content(api, f"{folder}/visual_tests.json", head))
+    except UxPolicyBlocked as exc:
+        block(str(exc)[:300])
 
 
 def validate_checks(checks, head, required=REQUIRED):
@@ -979,6 +1079,7 @@ def evaluate_one(api, number):
         recovery = recover_stale_generated(api, pr, paths)
         if recovery:
             return recovery
+    ux = verify_ux_content(api, pr, paths) if kind == "ux" else None
     if READY_LABEL in {x.get("name") for x in pr.get("labels", [])}:
         # T42: an owner's label on a bot PR (e.g. the attempt-3 human gate)
         # gets no pull_request Train while the PR has conflicts, so dispatch
@@ -988,6 +1089,9 @@ def evaluate_one(api, number):
         registered_plan_needs_owner(pr["head"].get("ref", ""))
     if kind in ("generated-t7", "implemented-registry"):
         verify_generated_content(api, pr, paths, kind)
+    if ux is not None and ux.get("integration") != "AUTO":
+        # Rule 3: a new image or font enters only with the owner's label.
+        block("UX_PR_OWNER_REQUIRED:" + ",".join(ux.get("owner_reasons") or [])[:200])
     if kind == "exam-retire":
         verify_exam_retire(api, number, pr, paths)
     if kind == "registration" and pr["head"].get("ref", "").startswith(REANCHOR_PREFIX):
@@ -1063,7 +1167,7 @@ def run(api, trigger, *, numbers=None, scheduled=False):
                       if isinstance(row, dict) and type(row.get("number")) is int
                       and row.get("head", {}).get("repo", {}).get("full_name") == REPOSITORY
                       and (row.get("user", {}).get("login") == BOT
-                           or row.get("head", {}).get("ref", "").startswith("lf/exam/"))
+                           or row.get("head", {}).get("ref", "").startswith(("lf/exam/", "lf/ux/")))
                       and accepted_branch_kind(
                           row.get("head", {}).get("ref", "")) is not None]
         # CHG-0834: human PRs with ready-to-merge (only the sweep lists them).
