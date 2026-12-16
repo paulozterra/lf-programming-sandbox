@@ -518,3 +518,4 @@
 | CHG-1005 | ADDITIVE | Etapa UX: clave post-cuántica de prototipos (age1pq1, bech32), age fijado v1.3.2 con versión mínima en register y decrypt |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1407 |
 | CHG-1006 | ADDITIVE | Etapa UX: pruebas visuales de la pantalla en sus lotes FRONTEND (suite en la ficha, solo con ENFORCED) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1409 |
 | CHG-1007 | ADDITIVE | Etapa UX: libro visual al cierre, sección Revisión UX del H_REPORT, issue de revisión desde T48 y reparto con el auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1410 |
+| CHG-1012 | EDITORIAL | Presupuesto de API de la etapa UX: el vigilante no vuelve a leer lo que ya avisó, T48 mira solo los pedidos del push y las tres piezas dejan API_CALLS |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1415 |

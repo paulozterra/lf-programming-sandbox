@@ -65,3 +65,51 @@ def test_the_threshold_is_the_configured_one():
     cfg = ux_request.config()
     assert ux_watchdog.silent(_issue(3008, 5.9), set(), NOW, cfg) is None
     assert ux_watchdog.silent(_issue(3008, 6.1), set(), NOW, cfg) == "sbx_saly_login"
+
+
+class Counting(FakeGitHub):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.reads: list[str] = []
+
+    def __call__(self, args, payload=None):
+        if args[:2] != ["-X", "POST"]:
+            self.reads.append(args[-1])
+        return super().__call__(args, payload)
+
+
+def test_chg1012_a_sealed_alert_is_one_comment_page_per_run():
+    gh = Counting([_issue(3009, 7, requests=("req-2010", "req-2011"))])
+    ux_watchdog.sweep("o/r", NOW, gh)
+    assert sorted(gh.comments) == [2010, 2011, 3009]
+    first = list(gh.reads)
+    gh.reads.clear()
+    assert ux_watchdog.sweep("o/r", NOW, gh) == ["3009:UX_RUTINA_SIN_RESPUESTA"]
+    # Issue list, open PRs and the UX issue's own comments: no request is read again.
+    assert len(gh.reads) == 3 and len(first) == 7
+    assert all(len(rows) == 1 for rows in gh.comments.values())
+    assert "_COVERED:3009:2010,2011" in gh.comments[3009][0]["body"]
+
+
+def test_chg1012_a_request_named_after_the_alert_still_gets_it():
+    issue = _issue(3010, 7)
+    gh = FakeGitHub([issue])
+    ux_watchdog.sweep("o/r", NOW, gh)
+    issue["body"] += "\n- Pedido: `req-2012`"
+    ux_watchdog.sweep("o/r", NOW, gh)
+    assert sorted(gh.comments) == [2010, 2012, 3010]
+    assert all(len(rows) == 1 for rows in gh.comments.values())
+
+
+def test_chg1012_no_candidate_no_pr_listing():
+    gh = Counting([_issue(3011, 2), _issue(3012, 9, labels=("ux-working",))])
+    ux_watchdog.sweep("o/r", NOW, gh)
+    assert not any("pulls?state=open" in r for r in gh.reads)
+
+
+def test_chg1012_main_prints_api_calls(monkeypatch, capsys):
+    gh = FakeGitHub([_issue(3013, 7)])
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setattr(ux_watchdog, "_gh", gh)
+    assert ux_watchdog.main(["--sweep"]) == 0
+    assert "API_CALLS:UX_WATCHDOG:" in capsys.readouterr().out

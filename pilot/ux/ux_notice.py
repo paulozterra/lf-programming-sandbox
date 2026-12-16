@@ -183,13 +183,22 @@ def main(argv=None) -> int:
         print("UX_NOTICE_NONE")
         return 0
     failed = False
+    calls = [0]
+
+    def counted(args, payload=None):
+        # CHG-1012: API_CALLS:UX_NOTICE (once per NEW request; the UX list is
+        # read again per report on purpose: a report may have just created it).
+        calls[0] += 1
+        return _gh(args, payload)
+
     for report_file in sorted(args.reports.glob("req-*.json")):
         try:
-            outcome = notify(args.root.resolve(), report_file, repo)
+            outcome = notify(args.root.resolve(), report_file, repo, gh=counted)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError,
                 subprocess.SubprocessError) as exc:
             outcome, failed = "UX_NOTICE_FAILED:" + type(exc).__name__, True
         print(report_file.stem + ":" + outcome)
+    print(f"API_CALLS:UX_NOTICE:{calls[0]}")
     return 1 if failed else 0
 
 

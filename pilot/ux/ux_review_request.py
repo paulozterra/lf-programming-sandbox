@@ -9,6 +9,12 @@ measures the integrated page, compares it with the prototype privately and
 publishes there only the report of differences. Nothing is opened for any
 other request (today: none). Division with the auditor: the audit request
 covers rules and behaviour (RULE:<code>); this one only REQ-<screen>-VR-*.
+
+CHG-1012 (API budget, owner 16/12/2026): a push only looks at the requests
+whose state.json that push changed, and a dispatch with ``REQUEST`` only at
+that request; with none of them, no API call. A dispatched sweep (no
+``REQUEST``) and any push whose range cannot be read look at every closed
+request, as before: that is still the retry path. ``API_CALLS:UX_REVIEW:<n>``.
 """
 from __future__ import annotations
 
@@ -28,13 +34,39 @@ REVIEW_LABEL = "ux-review"
 CLOSED_STAGES = frozenset({"CHAIN_COMPLETE_CANDIDATE", "CHAIN_COMPLETE_VERIFIED", "CLOSED_FINALIZED"})
 
 
-def pending(root: Path) -> list[dict]:
+def scope(root: Path, env=None) -> set[str] | None:
+    """CHG-1012: the requests this run must look at; None means all of them."""
+    env = os.environ if env is None else env
+    forced = str(env.get("REQUEST") or "")
+    if env.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        return {forced} if SLUG.fullmatch(forced) else None
+    if env.get("GITHUB_EVENT_NAME") != "push":
+        return None
+    try:
+        event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text("utf-8"))
+        before, after = event["before"], event["after"]
+        if not all(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{40}", x) and set(x) != {"0"}
+                   for x in (before, after)):
+            return None
+        done = subprocess.run(["git", "-C", str(root), "diff", "--name-only", before, after,
+                               "--", "pilot/runs/"], capture_output=True, text=True, timeout=60)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return {m.group(1) for m in re.finditer(r"^pilot/runs/(req-[1-9][0-9]*)/state\.json$",
+                                            done.stdout, re.M)}
+
+
+def pending(root: Path, only: set[str] | None = None) -> list[dict]:
     """The closure visual ledgers of closed requests, oldest request first."""
     from pilot.config.project_config import storage_path
     out = []
     base = storage_path("requests_root", root=Path(root))
     for state_file in sorted(base.glob("req-*/state.json"), key=lambda p: int(p.parent.name[4:])):
         if state_file.is_symlink() or not SLUG.fullmatch(state_file.parent.name):
+            continue
+        if only is not None and state_file.parent.name not in only:
             continue
         try:
             state = json.loads(state_file.read_text("utf-8"))
@@ -75,8 +107,9 @@ def _flat(pages) -> list[dict]:
             if isinstance(x, dict)]
 
 
-def open_reviews(root: Path, repo: str, gh=_gh, dry_run: bool = False) -> list[str]:
-    ledgers = pending(root)
+def open_reviews(root: Path, repo: str, gh=_gh, dry_run: bool = False,
+                 only: set[str] | None = None) -> list[str]:
+    ledgers = pending(root, only)
     if not ledgers:
         return ["UX_REVIEW_NONE"]
     # Open and closed: a review the routine already finished is never reopened.
@@ -109,12 +142,21 @@ def main(argv=None) -> int:
         print("UX_REVIEW_REPO_INVALID", file=sys.stderr)
         return 1
     ux_request.config()
+    calls = [0]
+
+    def counted(args, payload=None):
+        calls[0] += 1
+        return _gh(args, payload)
+
+    root = args.root.resolve()
     try:
-        for line in open_reviews(args.root.resolve(), repo, dry_run=args.dry_run):
+        for line in open_reviews(root, repo, gh=counted, dry_run=args.dry_run, only=scope(root)):
             print(line)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         print("UX_REVIEW_FAILED:" + type(exc).__name__)
+        print(f"API_CALLS:UX_REVIEW:{calls[0]}")
         return 1
+    print(f"API_CALLS:UX_REVIEW:{calls[0]}")
     return 0
 
 
