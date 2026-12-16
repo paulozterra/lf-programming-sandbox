@@ -515,4 +515,4 @@
 | CHG-1002 | ADDITIVE | Etapa UX conectada a T7 en sombra: entra solo con lote FRONTEND en el plan, pausa PG-10 ESPERANDO_ESPECIFICACION_VISUAL y solicitud para la rutina UX |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1405 |
 | CHG-1003 | ADDITIVE | Etapa UX: aviso UX_RUTINA_SIN_RESPUESTA cuando la rutina UX no toma su solicitud |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1406 |
 | CHG-1005 | ADDITIVE | Etapa UX: clave post-cuántica de prototipos (age1pq1, bech32), age fijado v1.3.2 con versión mínima en register y decrypt |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1407 |
-| CHG-1010 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-1010 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
