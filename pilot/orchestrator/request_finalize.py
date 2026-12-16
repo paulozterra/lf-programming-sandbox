@@ -262,6 +262,16 @@ def closure_ledger(view, slug):
     return ledger
 
 
+def closure_visual(view, slug):
+    """CHG-1007: the closure visual ledger CHAIN_COMPLETE stored in state.json,
+    or None. A malformed one is never rendered."""
+    from pilot.ux.visual_closure import from_state
+    try:
+        return from_state(read_state(view, slug))
+    except ValueError:
+        deny()
+
+
 def new_request(view, slug):
     """CHG-0911: planned with content fingerprints (CHG-0978), so the rule
     ledger's cut 3 applies. Requests closed before, and #1390, are not."""
@@ -276,7 +286,7 @@ def new_request(view, slug):
 def verified_report(view, slug, ids, merged):
     from pilot.orchestrator.pg37_evidence import render
     expected = render(slug, evidence_records(view, slug, ids, merged),
-                      closure_ledger(view, slug)).encode("utf-8")
+                      closure_ledger(view, slug), closure_visual(view, slug)).encode("utf-8")
     if view.read(request_path(slug) + "/H_REPORT.md") != expected:
         deny()
     return hashlib.sha256(expected).hexdigest()

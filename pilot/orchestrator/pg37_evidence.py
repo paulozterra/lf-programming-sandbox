@@ -213,7 +213,7 @@ def render_ledger(ledger):
   lines.append(f"| {r['rule_code']} | {r['state']} | {', '.join(r['lots']) or '-'} | {exams} | {'; '.join(r['pending']) or '-'} |")
  lines+=["","Reglas no examinables (foco de la auditoría): "+("; ".join(f"`{f['requirement_id']}` ({f['reason']}, {f['lot']})" for f in ledger["audit_focus"]) or "ninguna")+".",""]
  return lines
-def render(request,rows,ledger=None):
+def render(request,rows,ledger=None,visual=None):
  lines=[f"# H_REPORT — {request}","","Evidencia candidata sin autoridad productiva ni admisión real de Testing.","","| Lote | Merge | Etapas | Estado |","|---|---|---|---|"]
  for r in rows:
   blocked=sum(x["status"]=="BLOCKED" for x in r["stages"].values())
@@ -239,5 +239,9 @@ def render(request,rows,ledger=None):
   lines.append("")
  if ledger is not None:
   lines+=render_ledger(ledger)
+ if visual is not None:
+  # CHG-1007: the closure visual ledger (screens with a prototype only).
+  from pilot.ux.visual_closure import render_lines
+  lines+=render_lines(visual)
  lines+=["## Límites","", "No se ejecutan oráculos ocultos, Supabase productivo ni Testing real. La ausencia de entradas originales permanece BLOCKED.", ""]
  return "\n".join(lines)
