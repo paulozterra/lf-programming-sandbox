@@ -294,7 +294,7 @@ def step_t40(p, work: Path, tmp: Path, ctx: dict) -> None:
     altered_verdict = t40(work, control, tmp, "private-t40-altered")
     p.done("4_T40", str(verdict).startswith("REHEARSAL_PASS")
            and altered_verdict == "REHEARSAL_FAIL:EXAM_RULE_COVERAGE_PUBLIC_MISMATCH",
-           t40=str(verdict).split(":", 1)[0], t40_altered_meta=altered_verdict, reference_run="STUB")
+           t40=(str(verdict).split() or [""])[0], t40_altered_meta=altered_verdict, reference_run="STUB")
 
 
 def step_published(p, work: Path) -> None:
