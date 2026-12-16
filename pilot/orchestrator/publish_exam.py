@@ -1062,6 +1062,41 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
     return module.by_exit(cases, trace, exits)
 
 
+def _rule_coverage():
+    """Rule ledger cut 2: the shared declaration code (pilot/worker_v08)."""
+    _derivation()   # pilot/worker_v08 on sys.path
+    import exam_rule_coverage
+    return exam_rule_coverage
+
+
+def check_rule_coverage(root: Path, a, signal: dict | None, derivation: dict | None,
+                        v2: bool) -> dict | None:
+    """Rule ledger cut 2 (owner decision 16/12/2026): every rule of the lot is
+    named by a case of the exam (its signal obligation or a ``rule:``
+    citation of its derivation) or declared NOT EXAMINABLE by the examiner
+    with a catalogue reason (``--not-examinable``). Otherwise the exam is not
+    published (EXAM_RULE_WITHOUT_CASE:<REQ,...>) and goes back to the
+    examiner. Returns the sealed declaration for a new exam; None for an exam
+    already published (--add-reference keeps the controls it had)."""
+    path = getattr(a, "not_examinable", None)
+    if not _new_exam(a, v2):
+        if path is not None:
+            raise ExamBlocked("EXAM_RULE_COVERAGE_ONLY_FOR_NEW_EXAM")
+        return None
+    erc = _rule_coverage()
+    try:
+        raw = None if path is None else json.loads(Path(path).read_text("utf-8"))
+    except (OSError, ValueError):
+        raise ExamBlocked(erc.INVALID) from None
+    lot = lot_row(root, a.request, a.task)
+    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
+             else lot.get("requirement_ids")) or []
+    try:
+        return erc.build(bound, erc.covered(signal, derivation, bound), erc.declaration(raw))
+    except erc.CoverageError as exc:
+        raise ExamBlocked(str(exc)) from None
+
+
 def _reference_gate():
     """CHG-0961: the shared control of the reference before publishing."""
     _derivation()   # pilot/worker_v08 on sys.path (exam_rehearsal, native_run)
@@ -1219,13 +1254,15 @@ def reference_patch(worktree: Path, reference: Path) -> str:
 
 
 def reference_package(task: str, raw: bytes, patch: str, signal: dict | None = None,
-                      derivation: dict | None = None) -> bytes:
+                      derivation: dict | None = None, rule_coverage: dict | None = None) -> bytes:
     value = {"schema_version": "LF_EXAM_REFERENCE_V1", "task": task,
              "holdout_sha256": hashlib.sha256(raw).hexdigest(), "patch": patch}
     if signal is not None:  # S2 convention v2
         value.update(schema_version="LF_EXAM_REFERENCE_V2", signal=signal)
         if derivation is not None:  # CHG-0916: per-case derivation, private
             value.update(schema_version="LF_EXAM_REFERENCE_V3", derivation=derivation)
+            if rule_coverage is not None:  # rule ledger cut 2: sealed declaration
+                value.update(schema_version="LF_EXAM_REFERENCE_V4", rule_coverage=rule_coverage)
     return (json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
 
 
@@ -1286,6 +1323,9 @@ def rehearse(root: Path, a, v2: bool):
     signal = exam_signal(root, a.request, a.task, script, trace, a.worktree) if v2 else None
     a.derivation = check_derivation(root, a, script, trace, cases, v2)
     check_api_contract(root, a, script, v2)   # CHG-0931: right after the derivation
+    # Rule ledger cut 2: before any build, every lot rule has a case or a
+    # declaration; the declaration is sealed with the reference.
+    a.rule_coverage = check_rule_coverage(root, a, signal, a.derivation, v2)
     if v2:
         # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
         # (immutable once registered) therefore pins it: another trace is
@@ -1354,6 +1394,10 @@ def main() -> int:
                         "CHG-0916: or {trace, derived_from, expects} per case (required for a new exam)")
     p.add_argument("--add-reference", action="store_true",
                    help="T40: exam already published unchanged; only add its reference")
+    p.add_argument("--not-examinable", type=Path, default=None,
+                   help="rule ledger cut 2: JSON {schema_version: LF_EXAM_NOT_EXAMINABLE_V1, rules: "
+                        "{REQ-<code>: {reason: <catalogue>, note: <optional, private>}}}; every other "
+                        "lot rule needs a case of the exam")
     p.add_argument("--convention", choices=("v2", "v1"), default="v2",
                    help="S2: v2 (default) for every new exam; v1 only with --add-reference "
                         "for a legacy exam already published")
@@ -1388,7 +1432,7 @@ def main() -> int:
                 a.reference_gate = reference_gate
             raw, results, signal = rehearse(ROOT, a, v2)
             package = reference_package(a.task, raw, reference_patch(a.worktree, a.reference), signal,
-                                        getattr(a, "derivation", None))
+                                        getattr(a, "derivation", None), getattr(a, "rule_coverage", None))
             if gated:
                 check_reference_package(ROOT, a, gated[0], gated[1], gated[2], package,
                                         hashlib.sha256(raw).hexdigest())
@@ -1423,7 +1467,11 @@ def main() -> int:
             "project_ref": a.project_ref, "written_by": "claude",
             "derived_from": a.derived_from,
             # S2: public marker of the convention (never the signal map).
-            "exam_convention": "LF_S2_V2"}, indent=2, ensure_ascii=False) + "\n", "utf-8")
+            "exam_convention": "LF_S2_V2",
+            # Rule ledger cut 2: the fingerprint of the sealed declaration and
+            # the rules declared not examinable with their reason (no case).
+            **(_rule_coverage().public(a.rule_coverage) if getattr(a, "rule_coverage", None) is not None
+               else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
         print(str(exc))
         return 1

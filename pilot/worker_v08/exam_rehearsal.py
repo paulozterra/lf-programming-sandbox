@@ -153,6 +153,50 @@ def reference_gate_failure(control: Path, source: Path, raw_task: dict, task: st
 LEGACY_NOTE = " derivation=LEGADO_SIN_DERIVACION"
 
 
+def public_meta(data: Path, task: str) -> dict | None:
+    """The exam's public metadata claude_meta/<task>.json (exactly one), or None."""
+    metas = sorted(storage_path("requests_root", root=data).glob(f"*/claude_meta/{task}.json"))
+    if len(metas) != 1 or metas[0].is_symlink():
+        return None
+    try:
+        value = json.loads(metas[0].read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def rule_coverage_failure(data: Path, task: str, private: Path, holdout_sha: str,
+                          raw_task: dict, *, request: str | None = None) -> str | None:
+    """Rule ledger cut 2 (owner decision 16/12/2026), checked again here with
+    main's code. A V4 reference seals the examiner's per-rule declaration:
+    its fingerprint and its not-examinable list must be the ones claude_meta
+    publishes, and the cases each rule names are recomputed from the sealed
+    signal and derivation against the lot. An exam published before (V1-V3,
+    no declaration in claude_meta) passes as before; a declaration published
+    without its sealed copy fails. Only a fixed code is reported."""
+    from native_exam_control import load_reference_rule_coverage
+    import exam_derivation as ed
+    import exam_rule_coverage as erc
+    from pilot.orchestrator.request_lifecycle import request_for_task
+    meta = public_meta(data, task)
+    try:
+        loaded = load_reference_rule_coverage(private, task, holdout_sha)
+    except (OSError, ValueError, UnicodeError):
+        return erc.INVALID
+    if loaded is None:
+        return erc.UNSEALED if erc.declared_in_meta(meta) else None
+    try:
+        if request is None:
+            request = request_for_task(task, root=data)
+        nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
+        lot = ed.lot_for_task(data, request, nested if isinstance(nested, dict) else raw_task)
+    except Exception:
+        return "EXAM_DERIVATION_CONTEXT_UNRESOLVED"
+    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
+             else lot.get("requirement_ids"))
+    return erc.verify(loaded["rule_coverage"], loaded["signal"], loaded["derivation"], bound or [], meta)
+
+
 def derivation_failure(control: Path, data: Path, task: str, private: Path, holdout_sha: str,
                        raw_task: dict, source: Path, patch: str, *,
                        request: str | None = None) -> tuple[str | None, bool]:
@@ -395,6 +439,9 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
                                                  raw_task, source, patch, **request)
         if underivable is not None:
             return "REHEARSAL_FAIL:" + underivable
+        uncovered = rule_coverage_failure(data, task, private, holdout_sha, raw_task, **request)
+        if uncovered is not None:
+            return "REHEARSAL_FAIL:" + uncovered
         notes = "" if legacy else contract_notes(data, task, private, holdout_sha, raw_task, source,
                                                  **request)
         notes = (TEMPLATE_NOTE if pending is not None else "") + notes
