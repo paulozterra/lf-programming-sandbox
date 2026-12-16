@@ -456,6 +456,7 @@ jobs:
           age --version
           python3 -m pytest -q pilot/ux/test_chg1000_ux_stage.py pilot/ux/test_chg1003_ux_watchdog.py -p no:cacheprovider
           python3 -m pilot.workflow_entrypoint pilot/ux/prototype_store.py verify
+          python3 -m pytest -q pilot/ux/test_chg1004_visual_ledger.py -p no:cacheprovider
       - name: T20 runner labels pinned across all 26 workflows (offline)
         run: python3 -m pilot.workflow_entrypoint pilot/test_t20_runner_pin.py
       - name: T25.1 GitHub typed paginated list and complete CP3.6 sweep isolation (offline)

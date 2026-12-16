@@ -18,10 +18,13 @@ enters only when the plan has a FRONTEND lot (owner, 16/12/2026, answer 3).
 A request with a stored analysis (admitted before) never reaches here: its
 receipts replay byte for byte (rule 8, PG-06).
 
-Until the visual requirements carry their own content fingerprints into the
-plan (CHG-1004), a ``modifica`` request whose plan has a FRONTEND lot counts
-as changing something visual: the FRONTEND lot rewrites the screen's page. It
-only waits when the screen's visual spec is missing, incomplete or stale.
+CHG-1004: with a valid spec, the report carries the visual ledger
+(``visual_ledger.plan``: one REQ-<screen>-VR-* FRONTEND requirement per visual
+requirement code, its content fingerprint against the implemented registry,
+and its coverage in the plan). A ``modifica`` request changes something
+visual when its plan has a FRONTEND lot and a visual requirement is not
+reused as is (its fingerprint differs from the registry's, or the registry
+has none yet), or when the spec is missing, invalid or stale.
 """
 from __future__ import annotations
 
@@ -29,7 +32,7 @@ import json
 import os
 from pathlib import Path
 
-from pilot.ux import ux_request, visual_spec
+from pilot.ux import ux_request, visual_ledger, visual_spec
 
 REPORT_DIR_ENV = "LF_UX_REPORT_DIR"
 SCHEMA = "SBX_UX_T7_REPORT_V1"
@@ -67,14 +70,18 @@ def ficha_inputs(source: Path) -> tuple[dict, dict | None]:
 
 
 def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
-             cfg: dict | None = None) -> dict:
+             cfg: dict | None = None, registry: dict | None = None) -> dict:
     cfg = cfg or ux_request.config()
     contract, spec = ficha_inputs(source)
     areas = plan_areas(lots)
     kind = request_kind(raw)
-    decision = ux_request.decide(request_kind=kind, areas=areas, contract=contract, spec=spec,
-                                 touches_visual="FRONTEND" in areas, cfg=cfg)
     proto = visual_spec.ficha_prototype(contract.get("visual"))
+    ledger = None
+    if proto is not None and isinstance(spec, dict) and not visual_spec.validate(spec):
+        ledger = visual_ledger.plan(spec, lots, visual_ledger.registry_fingerprints(registry))
+    touches = "FRONTEND" in areas and (ledger is None or bool(ledger["changed"]))
+    decision = ux_request.decide(request_kind=kind, areas=areas, contract=contract, spec=spec,
+                                 touches_visual=touches, cfg=cfg)
     report = {
         "schema_version": SCHEMA, "status": "OK", "request": slug, "fixture": source.name,
         "screen": (contract.get("metadata") or {}).get("screen_code"),
@@ -84,6 +91,8 @@ def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
         "visual_spec_sha256": visual_spec.spec_sha256(spec) if isinstance(spec, dict) else None,
         **decision,
     }
+    if ledger is not None:
+        report["visual_ledger"] = ledger
     if decision["outcome"] == "REQUIRED":
         report["issue"] = ux_request.issue(slug, source.name, contract, decision, cfg=cfg)
     return report
@@ -105,6 +114,8 @@ def log_lines(report: dict) -> list[str]:
     lines += [f"T7_UX_GAP:{gap}" for gap in report.get("gaps") or []]
     if report.get("notice"):
         lines.append(f"T7_UX_AVISO:{report['notice']}")
+    if report.get("visual_ledger"):
+        lines += visual_ledger.log_lines(report["visual_ledger"])
     if report.get("pauses"):
         lines.append(f"T7_UX_PAUSA:{VISUAL_CLASS}")
     return lines
