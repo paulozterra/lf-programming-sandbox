@@ -208,6 +208,39 @@ def issue(key: str, lot: dict, labels: list[str]) -> dict:
 
 # --------------------------------------------------------------------- steps
 
+def freeze_request_state(today: list) -> None:
+    """The case stands for 15/12/2026, before the variant's exam, when req-1364
+    was open; the request closed afterwards (15/12, 23:06Z, #1390). Every
+    lifecycle read of req-1364 still runs for real and its answer today is
+    recorded (``request_state_today``), but the rehearsal answers OPEN, as it
+    was then. Patched in the clone's request_lifecycle (package and flat
+    module) before anything imports request_state by name; any other request
+    is answered for real."""
+    import importlib
+    for name in ("pilot.orchestrator.request_lifecycle", "request_lifecycle"):
+        module = importlib.import_module(name)
+        real = module.request_state
+
+        def frozen(request, api, *args, _real=real, _module=module, **kwargs):
+            if request != REQUEST:
+                return _real(request, api, *args, **kwargs)
+            try:
+                today.append(_real(request, api, *args, **kwargs))
+            except Exception as exc:
+                today.append(code(exc))
+            return _module.OPEN
+
+        module.request_state = frozen
+
+
+def case_moment(tree: Path) -> str:
+    """The commit time of the side (UTC, GitHub's format): the moment the case
+    stands for. Worker runs created later are not history yet."""
+    stamp = int(git(tree, "show", "-s", "--format=%ct", "HEAD").strip())
+    import datetime as dt
+    return dt.datetime.fromtimestamp(stamp, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def step_queue(p: Path_, work: Path, ctx: dict) -> None:
     from pilot.orchestrator import chain_lots as cl, examiner_queue as eq
     plan = json.loads((folder(work) / "chain_plan.json").read_text("utf-8"))
@@ -492,7 +525,7 @@ def step_blocked_lot(p: Path_, work: Path) -> None:
            open=open_gate, blocked=blocked_gate, notices_recorded=notices)
 
 
-def step_worker_start(p: Path_, work: Path, tmp: Path, token: str) -> None:
+def step_worker_start(p: Path_, work: Path, tmp: Path, token: str, moment: str) -> None:
     import native_run_history as h
     import request_lifecycle_gate
     try:
@@ -507,6 +540,9 @@ def step_worker_start(p: Path_, work: Path, tmp: Path, token: str) -> None:
         runs.extend(obj.get("workflow_runs", []))
         if len(runs) >= total:
             break
+    # The real variant ran after this case's moment (15/12): history then.
+    later = [r for r in runs if str(r.get("created_at", "")) > moment]
+    runs = [r for r in runs if r not in later]
     current = {"id": 99999999999, "event": "workflow_run", "head_branch": "main", "run_attempt": 1,
                "status": "in_progress", "conclusion": None, "name": "x",
                "display_title": f"lf-native-auto-lf/native-proposal/{VARIANT}-" + "f" * 40}
@@ -527,7 +563,8 @@ def step_worker_start(p: Path_, work: Path, tmp: Path, token: str) -> None:
         except Exception as exc:
             attempt = code(exc)
     p.done("8_arranque_worker", gate == "REQUEST_OPEN_VERIFIED" and attempt == 1,
-           request_gate=gate, attempt=attempt, worker_runs_read=len(runs))
+           request_gate=gate, attempt=attempt, worker_runs_read=len(runs),
+           worker_runs_after_the_case=len(later))
 
 
 def step_playwright(p: Path_, work: Path) -> None:
@@ -812,6 +849,11 @@ def main(argv: list[str]) -> int:
             sys.path.insert(0, str(work / sub) if sub else str(work))
         facts["variant_resolver"] = "PRESENT" if "def variant_binding" in (
             work / "pilot/orchestrator/lot_recovery.py").read_text("utf-8") else "ABSENT"
+        today: list = []
+        facts["request_state_today"] = today
+        freeze_request_state(today)
+        moment = case_moment(work)
+        facts["case_moment"] = moment
         ctx: dict = {}
         try:
             step_queue(path, work, ctx)
@@ -821,7 +863,7 @@ def main(argv: list[str]) -> int:
             step_registration(path, work, ctx)
             step_registration_t40(path, work, tmp)
             step_blocked_lot(path, work)
-            step_worker_start(path, work, tmp, token)
+            step_worker_start(path, work, tmp, token, moment)
             step_playwright(path, work)
             step_retire(path, work)
             # CHG-0983: the variant's registration draft fails its T40.
@@ -841,6 +883,8 @@ def main(argv: list[str]) -> int:
         facts["traceback"] = traceback.format_exc()[-3000:]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    if isinstance(facts.get("request_state_today"), list):
+        facts["request_state_today"] = sorted(set(facts["request_state_today"]))
     facts.update(reached=path.reached, stopped_at=path.stopped_at)
     for name, row in path.steps.items():
         facts[name] = row
