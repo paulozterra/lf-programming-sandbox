@@ -42,9 +42,9 @@
       "status": "VIGENTE",
       "parameters": {
         "max_failed_attempts": 5,
-        "window_seconds": 900,
         "lock_seconds": 900,
         "escalation": "NONE",
+        "counting": "SINCE_LAST_SUCCESS_NO_WINDOW",
         "origin": "DECISION_OWNER_PROVISIONAL_20261214"
       },
       "source_ref": "supabase://lf_ops.politicas_seguridad/9612",

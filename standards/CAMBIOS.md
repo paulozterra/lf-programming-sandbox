@@ -500,6 +500,7 @@
 | CHG-0978 | ADDITIVE | La reutilización compara el contenido de la regla, no solo su código: una regla cambiada se vuelve a programar y se examina |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1396 |
 | CHG-0979 | ADDITIVE | T26 vuelve a derivar las páginas de un lote FRONTEND ya registrado que nunca corrió (req-1364) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1378 |
 | CHG-0980 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1379 |
+| CHG-0981 | EDITORIAL | Ficha sbx_saly_login v6.3: áreas declaradas, bloqueo idéntico al B2B, tiempo límite en el navegador, coste del hash ficticio y 503 ante fallas de la base |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1398 |
 | CHG-0982 | ADDITIVE | El examinador resuelve la plantilla de una variante de registro con la misma garantía que la de un sucesor (req1364frontend22, #1380) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1382 |
 | CHG-0983 | ADDITIVE | CP3.6 retira el examen de una variante cuyo borrador de registro falla el T40 y pide uno nuevo (req1364frontend22) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1384 |
 | CHG-0984 | ADDITIVE | Los llamadores que resuelven sucesores resuelven también una variante de registro (publish_exam de req1364frontend22, #1380) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1383 |

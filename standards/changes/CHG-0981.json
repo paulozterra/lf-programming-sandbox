@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-0981",
+  "title": "Ficha sbx_saly_login v6.3: áreas declaradas, bloqueo idéntico al B2B, tiempo límite en el navegador, coste del hash ficticio y 503 ante fallas de la base",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Sí del owner del 16/12/2026 al PR de la ficha sbx_saly_login v6.3 del coordinador (auditoría de req-1364)."
+  },
+  "reason": "Ficha sbx_saly_login v6.3 entregada por el coordinador en la carpeta LF (sbx_saly_login_v6_3.zip); se sube tal cual, sin editar (sha256 del zip d3b787578ddf166cea213342591354d830d3402a5bde242659d0584281c1c8c3, verificado; sha256 de cada archivo verificado contra su SOURCE_PIN.json). El owner dio el sí al PR de la ficha el 16/12/2026; los encargos de caracterización del BACKEND y libro de cumplimiento van en PR aparte, sin apilar.\n\nQUÉ CAMBIA FRENTE A LA v6.2: SOURCE_PIN.json, direct_rules.json, effective_rules.json, policies.json y screen_contract.json; los demás archivos y la ficha del Inicio (sbx_saly_home) quedan iguales. (1) obligation_areas en las reglas de pantalla (AUTH-CAPS-LOCK, AUTH-FIELD-VALIDATION, AUTH-PASSWORD-MANAGERS y AUTH-TIMEOUT solo FRONTEND; las de ambos lados, BACKEND y FRONTEND), que CHG-0971 respeta como única fuente del área. (2) Bloqueo idéntico al precedente B2B (servicio sbxb2blogin, replayLock): se recorren en orden los fallos posteriores al último ingreso exitoso, sin ventana de tiempo (policies.json: window_seconds pasa a counting SINCE_LAST_SUCCESS_NO_WINDOW). (3) Tiempo límite en el navegador (AbortSignal a timeout_seconds, error E-NETWORK). (4) El hash ficticio tiene el mismo coste que el configurado para las cuentas. (5) 503 SERVICE_UNAVAILABLE también ante errores de conexión o de transacción de la base. screen_contract.json: derived_from dice v6.3 (15/12/2026).\n\nPRUEBA AJUSTADA: pilot/orchestrator/test_chg0969_ficha_v6_2.py leía la ficha viva para comprobar el contenido propio de la v6.2 (bloqueo y derived_from) y se rompía con cualquier versión nueva (TEST_BOUND_TO_REPO_STATE). Sus aserciones de la v6.2 leen ahora la ficha fijada a main 7e5c611, donde está la v6.2 (CHG-0972); la comprobación de SOURCE_PIN sigue leyendo la ficha viva.\n\nCONTROLES: el control de ficha lista (CHG-0915, --fixture --severity) da exactamente lo mismo que con la v6.2 (FICHA_GAPS:2: EL-THEME-SELECTOR rol_no_clasificado AVISA; AUTH-MFA-BEFORE-SESSION sandbox_policy valor_pendiente, que el análisis resuelve como DIFERIDO). El inventario de brechas (CHG-0920) da FICHA_GAPS_INVENTORY_CURRENT. La suite de análisis del CI pasa completa en local, y las pruebas de la ruta que leen la ficha pasan.\n\nENSAYO (T7 real, texto de req-1364 como pedido nuevo con la v6.3, clon desechable y selector local; el código es el de main con CHG-0971, CHG-0975 y CHG-0978): plan con DATA (DATA-ACCOUNTS, migración V4/U4), CONTRATO, BACKEND (AUTH-GENERIC-FAILURE, AUTH-SERVER-BOUNDARY, SECURITY-LOCKOUT), caracterización FRONTEND y FRONTEND (las reglas de pantalla); el control de reglas de pantalla pasa. Después T7 se frena con REUTILIZACION_INDETERMINADA en generate_chain._existing_behavior_tests (el backend Saly no tiene pruebas visibles): lo resuelve el encargo de caracterización del BACKEND, en otro PR. Ningún intento se gasta.\n\nREGLA 8: los pedidos admitidos fijan los hashes de su ficha en su análisis (req-1364 y req-1338 conservan la v6.2 o la v6); sus planes, recibos y exámenes no cambian. Los pedidos nuevos de Saly login planifican con la v6.3; ninguno arranca sin el sí del owner. Fuera de alcance: exámenes, protecciones, secretos, Supabase, vendor/ y los cuerpos de los issues.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_login/direct_rules.json",
+      "analysis/fixtures/sbx_saly_login/effective_rules.json",
+      "analysis/fixtures/sbx_saly_login/policies.json",
+      "analysis/fixtures/sbx_saly_login/screen_contract.json",
+      "pilot/orchestrator/test_chg0969_ficha_v6_2.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-0981.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1398"
+  }
+}
