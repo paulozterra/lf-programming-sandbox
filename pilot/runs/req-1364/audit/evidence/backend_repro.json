@@ -1,0 +1,190 @@
+{
+  "phase": "main",
+  "base_commit": "5a83900adae1003b963c5949258d390e6c2d3cc5",
+  "results": [
+    {
+      "case": "session_lifecycle",
+      "kind": "check",
+      "data": {
+        "login": {
+          "status": 200,
+          "ms": 324.2,
+          "body": {
+            "outcome": "AUTHENTICATED",
+            "session_token": "<redactado len=43>",
+            "expires_at": "2026-12-16T08:13:08.683748979Z",
+            "correlation_id": "34a6f0c3-b4f9-4db4-bee8-4149d9215a11"
+          },
+          "headers": {}
+        },
+        "session": 200,
+        "failed_login": 401,
+        "session_after_failed_login": 200,
+        "login_variant_email": 200,
+        "old_token": [
+          401,
+          "REPLACED"
+        ],
+        "new_token": 200,
+        "logout": 204,
+        "after_logout": [
+          401,
+          "LOGGED_OUT"
+        ],
+        "db_active_replaced_logout": "0|2|2"
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "no_plain_token_or_password_columns",
+      "kind": "check",
+      "data": {
+        "columns_matching": "0"
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "generic_failure_same_response",
+      "kind": "check",
+      "data": {
+        "missing": {
+          "status": 401,
+          "keys": [
+            "correlation_id",
+            "error_code",
+            "outcome",
+            "trace_code"
+          ],
+          "outcome": "INVALID_CREDENTIALS",
+          "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS"
+        },
+        "wrong_password": {
+          "status": 401,
+          "keys": [
+            "correlation_id",
+            "error_code",
+            "outcome",
+            "trace_code"
+          ],
+          "outcome": "INVALID_CREDENTIALS",
+          "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS"
+        },
+        "inactive": {
+          "status": 401,
+          "keys": [
+            "correlation_id",
+            "error_code",
+            "outcome",
+            "trace_code"
+          ],
+          "outcome": "INVALID_CREDENTIALS",
+          "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS"
+        },
+        "no_portal": {
+          "status": 401,
+          "keys": [
+            "correlation_id",
+            "error_code",
+            "outcome",
+            "trace_code"
+          ],
+          "outcome": "INVALID_CREDENTIALS",
+          "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS"
+        }
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "lockout_threshold",
+      "kind": "check",
+      "data": {
+        "statuses": [
+          401,
+          401,
+          401,
+          401,
+          401,
+          429
+        ],
+        "retry_after": "900",
+        "correct_password_while_locked": 429,
+        "attempt_outcomes": "INVALID_CREDENTIALS,INVALID_CREDENTIALS,INVALID_CREDENTIALS,INVALID_CREDENTIALS,INVALID_CREDENTIALS,LOCKED,LOCKED"
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "POSITIVE_lock_released_before_lock_until",
+      "kind": "positive",
+      "data": {
+        "failure_offsets_min": [
+          17,
+          14,
+          13,
+          12,
+          3
+        ],
+        "expected_lock_until": "5.º fallo + 900 s = dentro de 12 min",
+        "status": 200,
+        "outcome": "AUTHENTICATED"
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_lock_holds_when_all_failures_in_window",
+      "kind": "negative",
+      "data": {
+        "failure_offsets_min": [
+          10,
+          9,
+          8,
+          7,
+          3
+        ],
+        "status": 429,
+        "retry_after": "720"
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "error_envelope_and_attempt_row",
+      "kind": "check",
+      "data": {
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "trace_ok": true,
+        "attempt_row": "INVALID_CREDENTIALS|4d1c6f0c-2507-42a6-979c-7a8bb1a6fedf",
+        "correlation_matches": true
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "schema_and_hostile_inputs",
+      "kind": "observed",
+      "data": {
+        "empty_body": 401,
+        "broken_json": 401,
+        "missing_password": 401,
+        "number_password": 401,
+        "array_body": 401,
+        "malformed_email": 401,
+        "text_plain_content_type": 415,
+        "sqli_email": 401,
+        "accounts_after_sqli": "5"
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "cors_foreign_origin",
+      "kind": "check",
+      "data": {
+        "status": 200,
+        "headers": {}
+      },
+      "verdict": "OK"
+    }
+  ]
+}

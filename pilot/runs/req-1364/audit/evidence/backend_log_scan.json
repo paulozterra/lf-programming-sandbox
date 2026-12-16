@@ -1,0 +1,29 @@
+{
+  "purpose": "Escaneo de los logs del servicio local en las corridas del reproductor",
+  "results": {
+    "svc12.log": {
+      "emails_in_log": 0,
+      "password_in_log": 0,
+      "events": {
+        "AUTHENTICATED": 7,
+        "INVALID_CREDENTIALS": 60,
+        "LOCKED": 5,
+        "LOGOUT": 2,
+        "SESSION_REPLACED": 3
+      },
+      "events_all_with_correlation_id": true,
+      "sample_event_line": "{{\"event\":\"AUTHENTICATED\",\"correlation_id\":\"3c8b81fd-6f05-4c23-acf6-a0697114fe37\"}}",
+      "trace_lines": 82
+    },
+    "svc04.log": {
+      "emails_in_log": 0,
+      "password_in_log": 0,
+      "events": {
+        "INVALID_CREDENTIALS": 36
+      },
+      "events_all_with_correlation_id": true,
+      "sample_event_line": "{{\"event\":\"INVALID_CREDENTIALS\",\"correlation_id\":\"4cd6474d-a2e8-4639-a018-c2d310b1694a\"}}",
+      "trace_lines": 37
+    }
+  }
+}

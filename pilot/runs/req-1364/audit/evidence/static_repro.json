@@ -1,0 +1,104 @@
+{
+  "base_commit": "5a83900adae1003b963c5949258d390e6c2d3cc5",
+  "results": [
+    {
+      "case": "POSITIVE_browser_rules_only_in_backend_lot",
+      "kind": "positive",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK": [
+          {
+            "lot": "SOL-002",
+            "area": "BACKEND",
+            "writes_frontend": false
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": [
+          {
+            "lot": "SOL-002",
+            "area": "BACKEND",
+            "writes_frontend": false
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS": [
+          {
+            "lot": "SOL-002",
+            "area": "BACKEND",
+            "writes_frontend": false
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY": [
+          {
+            "lot": "SOL-002",
+            "area": "BACKEND",
+            "writes_frontend": false
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT": [
+          {
+            "lot": "SOL-002",
+            "area": "BACKEND",
+            "writes_frontend": false
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE": [
+          {
+            "lot": "SOL-002",
+            "area": "BACKEND",
+            "writes_frontend": false
+          }
+        ]
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_browser_rules_in_frontend_lot",
+      "kind": "negative",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT": [
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE": [
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ]
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "frontend_markers",
+      "kind": "observed",
+      "data": {
+        "frontend/src/app/saly-login/page.tsx": {
+          "timeout_markers": {
+            "AbortController": 0,
+            "AbortSignal": 0,
+            "signal:": 0,
+            "setTimeout": 0,
+            "timeout": 0
+          },
+          "blur_markers": [
+            "onBlur={() => setCapsLock(false)}"
+          ]
+        },
+        "frontend/src/lib/sbx-saly-login.ts": {
+          "timeout_markers": {
+            "AbortController": 0,
+            "AbortSignal": 0,
+            "signal:": 0,
+            "setTimeout": 0,
+            "timeout": 0
+          },
+          "blur_markers": []
+        }
+      },
+      "verdict": "OBSERVED"
+    }
+  ]
+}
