@@ -524,7 +524,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         try:
             slug = run_slug(spec.get("context_path_patterns", []))
             if slug is not None:
-                business = business_material(root, slug, list(requirement_ids), area)
+                # CHG-1009: the template lets a gated FRONTEND lot carry its visual spec.
+                business = business_material(root, slug, list(requirement_ids), area, task_spec=spec)
         except BusinessContextBlocked as exc:
             block(str(exc))
     names = ["profile.md", "skills.md", "protocolo.md"]
