@@ -6,22 +6,22 @@
   "files": [
     {
       "file": "screen_contract.json",
-      "sha256": "50009cf62eb715c8a3e87e29517ba679019cb0fc93cc44d948a290b33712d4b0",
+      "sha256": "f9e4c756e365609a702d62f7b012d7166bfb719db17660c0a576ec5f335a56df",
       "imitates": "lf_ops.fn_screen_contract_v1"
     },
     {
       "file": "direct_rules.json",
-      "sha256": "ec59607f2af6b06529fc3d7764807665fc89d08a29299899736a89cfc10cb522",
+      "sha256": "e737df9e5bd5873ec473a6eda4a4bd5c846cd89999eb757f6618de20ff39f436",
       "imitates": "lf_ops.pantallas + lf_ops.reglas_pantallas + lf_ops.reglas"
     },
     {
       "file": "effective_rules.json",
-      "sha256": "e407c43056e2b3b2ca1327d5894eded23cac03221149ce321d7379cdfca85361",
+      "sha256": "b2d95bac39f3815bc7b1eb3daee3b9ea97fa72a6292b77dbc04382ed1ccb280a",
       "imitates": "programacion.fn_input_effective_rule_links_v1"
     },
     {
       "file": "policies.json",
-      "sha256": "0a1da09b3ddbf00529cd78250908100dabb228bcd11a81ad9d4440da15cfe26c",
+      "sha256": "a7c8b071a49cd1dcac47ce035c1de191baefc285d2c782f21224582f579eee3e",
       "imitates": "lf_ops.pantallas_politicas + lf_ops.politicas_*"
     },
     {

@@ -226,7 +226,11 @@
           "which_credential_failed"
         ],
         "uniform_timing": true,
-        "uniform_timing_how": "siempre se verifica con bcrypt, contra un hash ficticio si la cuenta no existe; el tiempo no se mide en las pruebas (P2.4)"
+        "uniform_timing_how": "siempre se verifica con bcrypt, contra un hash ficticio si la cuenta no existe; el hash ficticio tiene el mismo coste que el hash configurado para las cuentas (si hay uno configurado, se usa ese mismo hash como ficticio), de modo que el tiempo no cambia con la configuración; el tiempo no se mide en las pruebas (P2.4)",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
       },
       "categoria": "SECURITY",
       "descripcion": "Ante credenciales inválidas, cuenta inexistente, inactiva o sin permiso en el portal, se muestra el mismo mensaje y se tarda lo mismo; nunca se dice qué dato falló."
@@ -240,7 +244,11 @@
       "source_ref": "supabase://lf_ops.reglas/9405",
       "config": {
         "clear_after_failure": true,
-        "clear_after": "todo resultado distinto de AUTHENTICATED, incluido el error de red"
+        "clear_after": "todo resultado distinto de AUTHENTICATED, incluido el error de red",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
       },
       "categoria": "SECURITY",
       "descripcion": "La contraseña no se guarda en el navegador, registros, analítica ni grabaciones. Tras un intento fallido el campo se vacía."
@@ -255,10 +263,14 @@
       "config": {
         "fail_closed": true,
         "status_mapping": {
-          "503 SERVICE_UNAVAILABLE": "la base de datos no está disponible",
+          "503 SERVICE_UNAVAILABLE": "la base de datos no está disponible, también cuando la falla llega como error de conexión o de transacción (por ejemplo, la excepción del rollback de una transacción que falló por la base)",
           "500 UNEXPECTED": "cualquier otra excepción no controlada"
         },
-        "profile_ref": "P2.11"
+        "profile_ref": "P2.11",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
       },
       "categoria": "SECURITY",
       "descripcion": "El navegador nunca valida credenciales por sí mismo; ante cualquier falla del servicio no se concede acceso."
@@ -271,7 +283,12 @@
       "binding_source": "LEGACY_EXPLICIT",
       "source_ref": "supabase://lf_ops.reglas/9407",
       "config": {
-        "policy": "SBX-SALY-LOGIN-P-TIMEOUT"
+        "policy": "SBX-SALY-LOGIN-P-TIMEOUT",
+        "client": "el navegador corta la espera de POST /api/saly/auth/login a los timeout_seconds de la política (15 s), con AbortSignal; al cortar muestra el error de conexión E-NETWORK, deja el formulario habilitado y no reintenta",
+        "where": "el valor se declara una sola vez como constante con nombre en el cliente del login (no hay parámetros centrales en el navegador del sandbox); no hay otros números de tiempo en la lógica",
+        "obligation_areas": [
+          "FRONTEND"
+        ]
       },
       "categoria": "SECURITY",
       "descripcion": "Si el servicio no responde en el tiempo de la política, se muestra el error de conexión y no se reintenta solo."
@@ -301,7 +318,10 @@
           "blur",
           "submit"
         ],
-        "focus_first_invalid": true
+        "focus_first_invalid": true,
+        "obligation_areas": [
+          "FRONTEND"
+        ]
       },
       "categoria": "UX",
       "descripcion": "Cada campo se valida al salir de él y al enviar. Si hay errores no se envía nada y el foco va al primer campo con error."
@@ -331,7 +351,10 @@
       "source_ref": "supabase://lf_ops.reglas/9411",
       "config": {
         "email_autocomplete": "username",
-        "password_autocomplete": "current-password"
+        "password_autocomplete": "current-password",
+        "obligation_areas": [
+          "FRONTEND"
+        ]
       },
       "categoria": "UX",
       "descripcion": "Se permite pegar y autocompletar: el correo usa autocomplete=username y la contraseña autocomplete=current-password."
@@ -344,7 +367,10 @@
       "binding_source": "LEGACY_EXPLICIT",
       "source_ref": "supabase://lf_ops.reglas/9412",
       "config": {
-        "message": "Tienes activado Bloq Mayús."
+        "message": "Tienes activado Bloq Mayús.",
+        "obligation_areas": [
+          "FRONTEND"
+        ]
       },
       "categoria": "UX",
       "descripcion": "Mientras se escribe la contraseña con Bloq Mayús activo aparece una nota bajo el campo; desaparece al salir del campo."
@@ -420,19 +446,21 @@
       "source_ref": "supabase://lf_ops.reglas/9417",
       "config": {
         "policy": "SBX-SALY-LOGIN-P-LOCKOUT",
-        "counts": "fallos INVALID_CREDENTIALS del correo normalizado dentro de window_seconds y posteriores al último ingreso exitoso",
+        "counts": "fallos INVALID_CREDENTIALS del correo normalizado posteriores al último ingreso exitoso, en orden y sin ventana de tiempo",
+        "replay": "se recorren en orden: cada max_failed_attempts fallos seguidos fijan lock_until = ese fallo + lock_seconds; los fallos anteriores a lock_until no cuentan; un fallo posterior a lock_until empieza la cuenta desde cero; si el último lock_until es posterior a ahora, el correo está bloqueado",
+        "no_window": "no hay ventana móvil: el bloqueo vigente no se libera porque un fallo antiguo quede fuera de un periodo (precedente B2B, replayLock)",
         "while_locked": "429 LOCKED sin verificar la contraseña; el intento se registra con outcome LOCKED y no suma al conteo",
         "after_lock": "al terminar el bloqueo el conteo vuelve a cero",
         "evaluation_order": "primero el bloqueo, con los fallos ya guardados antes de este intento; después la contraseña",
         "threshold_failure_response": "el fallo que completa el umbral responde 401 INVALID_CREDENTIALS y se guarda; el bloqueo rige desde el intento siguiente",
         "lock_until": "momento del fallo que completó el umbral + lock_seconds",
-        "precedent": "login B2B del sandbox (servicio sbxb2blogin): el bloqueo se calcula con los fallos anteriores antes de verificar la contraseña",
+        "precedent": "login B2B del sandbox (servicio sbxb2blogin, método replayLock): mismo recorrido de los fallos posteriores a la última sesión y mismo cálculo del fin del bloqueo",
         "retry_after": "segundos que faltan para terminar el bloqueo, redondeados hacia arriba, mínimo 1 (P1.11)",
         "origin": "DECISION_OWNER_PROVISIONAL_20261214",
         "profile_ref": "P2.5"
       },
       "categoria": "SECURITY",
-      "descripcion": "Antes de verificar la contraseña, el servidor revisa los fallos de credenciales ya guardados del correo, dentro de los últimos 15 minutos y posteriores al último ingreso exitoso. Si ya son 5, el correo está bloqueado: responde 429 LOCKED, sin verificar la contraseña, con el aviso de acceso limitado, hasta 15 minutos después del quinto fallo. Si no, verifica la contraseña y un fallo responde 401 y se guarda. Así, el quinto fallo todavía responde 401 y el bloqueo rige desde el intento siguiente, igual que en el login B2B. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después."
+      "descripcion": "Igual que en el login B2B: antes de verificar la contraseña, el servidor recorre en orden los fallos de credenciales ya guardados del correo posteriores al último ingreso exitoso, sin ventana de tiempo. Cada 5 fallos seguidos fijan un bloqueo hasta 15 minutos después del quinto; los fallos ocurridos durante un bloqueo no cuentan, y al terminar el bloqueo la cuenta vuelve a cero. Si en este momento hay un bloqueo vigente, responde 429 LOCKED sin verificar la contraseña, con el aviso de acceso limitado. Si no, verifica la contraseña y un fallo responde 401 y se guarda. Así, el quinto fallo todavía responde 401 y el bloqueo rige desde el intento siguiente. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después."
     },
     {
       "code": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
@@ -444,7 +472,11 @@
       "config": {
         "source": "CENTRAL_PARAMETERS",
         "properties_prefix": "app.saly.",
-        "where": "se leen con @Value(\"${app.saly.<área>.<parámetro>:<valor de la ficha>}\"), con el valor de la ficha como respaldo y sin otros números en la lógica; el archivo de propiedades de Spring solo se modifica si el lote lo tiene como escribible; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1, perfil v1.1)"
+        "where": "se leen con @Value(\"${app.saly.<área>.<parámetro>:<valor de la ficha>}\"), con el valor de la ficha como respaldo y sin otros números en la lógica; el archivo de propiedades de Spring solo se modifica si el lote lo tiene como escribible; las pruebas los fijan con @SpringBootTest(properties=...) (P2.1, perfil v1.1)",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
       },
       "categoria": "RESILIENCE",
       "descripcion": "Duraciones, esperas, bloqueos y vencimientos se leen de parámetros centrales con unidad y valor seguro si faltan."
@@ -469,6 +501,10 @@
           "token",
           "technical_payload",
           "pii"
+        ],
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
         ]
       },
       "categoria": "ERROR",
@@ -488,7 +524,11 @@
         ],
         "correlation_id": "UUID que genera el servidor en cada petición; va en el cuerpo de las respuestas que lo listan y en los logs (P2.8)",
         "trace_code": "uno por cada error, con el patrón ^SBX-[0-9]{8}-[A-Z0-9]{8}$, en el log junto con el correlation_id (P1.10, P2.9)",
-        "tracking_headers": "no se usan X-Request-Id ni X-Correlation-Id (P1.14)"
+        "tracking_headers": "no se usan X-Request-Id ni X-Correlation-Id (P1.14)",
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
       },
       "categoria": "ERROR",
       "descripcion": "El servidor registra cada error y genera un trace_code y un correlation_id; el cliente no registra ocurrencias."
@@ -500,7 +540,12 @@
       "pending_decision": false,
       "binding_source": "LEGACY_EXPLICIT",
       "source_ref": "supabase://lf_ops.reglas/9421",
-      "config": {},
+      "config": {
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
+        ]
+      },
       "categoria": "PRIVACY",
       "descripcion": "Analítica, registros y errores no reciben el correo ni la contraseña."
     },

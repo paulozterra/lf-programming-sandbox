@@ -947,7 +947,7 @@
     },
     "metadata": {
       "screen_code": "SBX-SALY-LOGIN",
-      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login; v6.2 (14/12/2026): perfil técnico del sandbox v1.1, decisiones del owner y bloqueo según el precedente B2B"
+      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login; v6.3 (15/12/2026): bloqueo idéntico al precedente B2B, tiempo límite en el navegador, coste del hash ficticio y 503 ante fallas de la base (auditoría de req-1364)"
     },
     "profiles": [],
     "analytics": [],
