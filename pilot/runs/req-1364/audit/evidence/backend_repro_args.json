@@ -1,0 +1,48 @@
+{
+  "base_url": "http://127.0.0.1:18080",
+  "base_commit": "5a83900adae1003b963c5949258d390e6c2d3cc5",
+  "psql": [
+    "psql",
+    "-h",
+    "127.0.0.1",
+    "-p",
+    "55432",
+    "-U",
+    "pilot",
+    "-d",
+    "pilot",
+    "-At",
+    "-c"
+  ],
+  "active_email": "checker@saly.test",
+  "active_email_variant": "  CHECKER@Saly.Test ",
+  "second_email": "maker@saly.test",
+  "inactive_email": "inactivo@saly.test",
+  "missing_email": "no-existe@saly.test",
+  "lock_email": "bloqueo-ficticio@saly.test",
+  "drift_email": "maker@saly.test",
+  "no_portal_email": "sin-portal@saly.test",
+  "wrong_password": "Clave-Errada-9",
+  "sqli_email": "x'or'1'='1@saly.test",
+  "malformed_email": "sin-arroba",
+  "evil_origin": "https://evil.example",
+  "timing_rounds": 12,
+  "max_failures": 5,
+  "trace_pattern": "^SBX-[0-9]{8}-[A-Z0-9]{8}$",
+  "drift_offsets_min_positive": [
+    17,
+    14,
+    13,
+    12,
+    3
+  ],
+  "drift_offsets_min_negative": [
+    10,
+    9,
+    8,
+    7,
+    3
+  ],
+  "lock_seconds": 900,
+  "no_portal_profile": "SBX-SALY-PROFILE-LIMITED"
+}

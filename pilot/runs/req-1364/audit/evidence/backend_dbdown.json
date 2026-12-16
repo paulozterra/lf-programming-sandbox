@@ -1,0 +1,59 @@
+{
+  "base_commit": "5a83900adae1003b963c5949258d390e6c2d3cc5",
+  "results": [
+    {
+      "case": "NEGATIVE_db_up",
+      "kind": "negative",
+      "data": {
+        "login": {
+          "status": 401,
+          "ms": 367,
+          "body": {
+            "outcome": "INVALID_CREDENTIALS",
+            "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+            "trace_code": "SBX-20261216-D4A1EE3A",
+            "correlation_id": "3290ab48-b796-4e16-8a4a-10496c286ae7"
+          }
+        },
+        "login_has_token": false,
+        "session": {
+          "status": 401,
+          "ms": 6,
+          "body": {
+            "session_rejected": "INVALID",
+            "trace_code": "SBX-20261216-CF07279B",
+            "correlation_id": "fb0b3fe0-c43d-4256-9824-bb45d94139e2"
+          }
+        }
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "POSITIVE_db_down",
+      "kind": "positive",
+      "data": {
+        "login": {
+          "status": 500,
+          "ms": 30,
+          "body": {
+            "outcome": "UNEXPECTED",
+            "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+            "trace_code": "SBX-20261216-0D2EBEA6",
+            "correlation_id": "4eb8cf26-5288-432a-9923-f5d4d6bb359f"
+          }
+        },
+        "login_has_token": false,
+        "session": {
+          "status": 401,
+          "ms": 30016,
+          "body": {
+            "session_rejected": "INVALID",
+            "trace_code": "SBX-20261216-B0A5B26F",
+            "correlation_id": "fba7d1af-fafd-4bc7-860c-35edc073b696"
+          }
+        }
+      },
+      "verdict": "DEFECT"
+    }
+  ]
+}

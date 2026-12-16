@@ -1,0 +1,49 @@
+{
+  "phase": "timing",
+  "base_commit": "5a83900adae1003b963c5949258d390e6c2d3cc5",
+  "results": [
+    {
+      "case": "timing_missing_vs_wrong_password",
+      "kind": "measure",
+      "data": {
+        "account_hash_prefix": "$2a$04$",
+        "median_ms": {
+          "missing": 296.1,
+          "wrong_password": 9.35
+        },
+        "samples_ms": {
+          "missing": [
+            289.9,
+            305.4,
+            292.8,
+            294.7,
+            237.2,
+            313.9,
+            299.7,
+            294.9,
+            243.4,
+            306.5,
+            297.3,
+            303.3
+          ],
+          "wrong_password": [
+            11.8,
+            17.0,
+            9.6,
+            9.1,
+            8.8,
+            9.1,
+            12.6,
+            13.0,
+            10.8,
+            9.1,
+            7.2,
+            8.9
+          ]
+        },
+        "gap_ms": 286.8
+      },
+      "verdict": "TIMING_GAP"
+    }
+  ]
+}
