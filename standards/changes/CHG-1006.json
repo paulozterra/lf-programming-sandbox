@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1006",
+  "title": "Etapa UX: pruebas visuales de la pantalla en sus lotes FRONTEND (suite en la ficha, solo con ENFORCED)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 (revisor UX como etapa de la ruta): los criterios medibles se generan como pruebas visibles que el navegador mide en la página real; GPT las ve desde el primer intento."
+  },
+  "reason": "Cuarta pieza de la conexión de la etapa UX (prompt del owner del 16/12/2026, fila 11 del mapa): los criterios medibles se generan como pruebas visibles que el navegador mide en la página real, y GPT las ve desde el primer intento.\n\nDÓNDE VIVE LA SUITE: en la ficha, analysis/fixtures/<ficha>/visual_tests.json, junto a visual_spec.json. La escribe el PR de la rutina UX (lf/ux/<ficha>), generada con visual_tests desde la especificación; el CI exige que sea exactamente lo que la especificación genera (visual_tests --check-fichas) y ux_policy rechaza el PR sin ella o con otra (UX_PR_VISUAL_TESTS_MISSING, UX_PR_VISUAL_TESTS_STALE). Se descartaron dos lugares: frontend/visible-tests/, porque sus casos corren en todo lote FRONTEND de cualquier pedido (frenaría todo a la vez, también en sombra), y pilot/runs/<pedido>/, porque Política C solo deja al PR generado de T7 escribir su análisis, sus lotes y sus plantillas (auto_integrate.py está fijado).\n\nQUÉ CAMBIA:\n- pilot/ux/visual_lot.py (nuevo): binding(root, run) da {fixture, path, cases} solo con la etapa ENFORCED, una fecha de corte (applies_to_requests_created_after) y un pedido creado después; resuelve la ficha con el mismo catálogo de T7 (request_catalog.resolve) y frena con VISUAL_TESTS_STALE si la suite no es la que genera la especificación.\n- generate_chain: un lote FRONTEND (no de caracterización) de esa pantalla suma la suite a su contexto, una nota en el objetivo y el comando frontend-visual-suite (playwright_gate.py --suite-file <ficha>/visual_tests.json --mutation-check, 420 s). El precheck nativo y el feedback visible corren los mismos comandos; el id de cada caso dice el tamaño de pantalla y el tema.\n- playwright_gate.py: opción --suite-file, que acepta solo analysis/fixtures/<ficha>/visual_tests.json, con las mismas comprobaciones que una carpeta de suite. Sigue siendo una herramienta de la ruta (ROUTE_TOOLS): un navegador ausente se perdona igual.\n- visual_tests: suite_text, ficha_suite_path, check_fichas y --check-fichas. ux_policy: el PR de la rutina lleva la suite (identity y classify). RUTINA_UX.md 2.6: el PR lleva tres archivos.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| PR de la rutina UX (ux_policy, RUTINA_UX 2.6) | especificación | Política C (rama ux, pendiente del owner), CI | suma visual_tests.json, igual a lo que genera la especificación | la rutina genera la suite con el mismo comando que ya corría para comprobarla | test_ux_pr_paths, test_ux_pr_integration_class |\n| visual_tests --check-fichas (CI) | fichas | CI | paso nuevo | hoy ninguna ficha tiene especificación: VISUAL_TESTS_FICHAS_OK | test_check_fichas |\n| visual_lot.binding (nueva) | ux_stage_v1.json, request.md, request_meta.json, ficha | generate_chain | pieza nueva | None en SHADOW, sin corte o antes del corte | test_shadow_and_old_requests_change_nothing, test_enforced_binding_reads_the_ficha_suite |\n| generate_chain (plantillas FRONTEND) | lotes, análisis, binding | T7, CP3.6 (regeneración), registro de tareas, precheck, feedback | contexto, objetivo y comando nuevos solo con binding | CP3.6 regenera con la misma respuesta; las plantillas guardadas no cambian | test_enforced_lot_gets_the_suite_in_context_and_as_a_command; paso T7 y T16 del CI |\n| playwright_gate.py (Worker, ROUTE_TOOLS) | Chromium fijado | lotes FRONTEND, examinador, precheck | --suite-file | --suite y los casos sueltos no cambian | test_gate_suite_file_is_only_a_ficha_visual_suite, test_playwright_gate |\n| examiner_brief, publish_exam, T40 | plantillas | examinador | ninguno en SHADOW; con ENFORCED el examinador ve un comando visible más y su referencia también debe cumplir lo visual | — | — |\n| visible_contract (CHG-0889), chromium_pin, task_pack_publication | frontend/visible-tests, plantillas | T7, Worker | ninguno | — | sus pruebas sin cambios |\n\nREGLA 8: (1) el lote FRONTEND corría su suite visible (frontend/visible-tests) y su prueba de navegador; (2) se conservan igual y lo visual se suma solo con ENFORCED y corte; (3) en SHADOW (hoy) las plantillas son byte a byte las mismas: el generador da para req-1364 (login de Saly) las plantillas guardadas, y la nueva derivación de los 18 pedidos va al final de la cadena. Pasar a ENFORCED sigue necesitando el sí del owner después del ensayo real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/test_chg1006_visual_lot.py",
+      "pilot/ux/README.md",
+      "pilot/ux/RUTINA_UX.md",
+      "pilot/ux/test_chg1000_ux_stage.py",
+      "pilot/ux/ux_policy.py",
+      "pilot/ux/visual_lot.py",
+      "pilot/ux/visual_tests.py",
+      "pilot/worker_v08/playwright_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1006.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

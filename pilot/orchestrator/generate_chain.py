@@ -140,7 +140,7 @@ def lot_data_migration(lot):
 
 
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
-               data_chain=None, data_flyway=False, data_migration=None):
+               data_chain=None, data_flyway=False, data_migration=None, visual_suite=None):
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -189,6 +189,10 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         if len(suites)==1:
             result.append(item("frontend-visible-suite",["python3","pilot/worker_v08/playwright_gate.py",
                                                        "--suite",suites[0].rstrip("/"),"--mutation-check"],420))
+        if visual_suite is not None:
+            # CHG-1006: the screen's visual suite (ENFORCED stage only).
+            from pilot.ux import visual_lot
+            result.append(item(visual_lot.COMMAND,visual_lot.command(visual_suite),420))
         if has_contract:
             if client is None:
                 raise ValueError("T2_GENERATED_CLIENT_NOT_CONFIGURED")
@@ -594,6 +598,12 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
     # chains. No report means no claim of reuse, never an implicit BUILD_NEW.
     rows=[]
     output={}
+    # CHG-1006: None in SHADOW and for requests created before the UX stage's
+    # cutoff, so their templates stay byte for byte as they were.
+    visual=None
+    if any(lot["area"]=="FRONTEND" and lot.get("lot_kind")!="CHARACTERIZATION" for lot in lots["lots"]):
+        from pilot.ux import visual_lot
+        visual=visual_lot.binding(Path(root),run)
     for pos,lot in enumerate(lots["lots"],1):
         task=f"{run.replace('-','')[:16]}{lot['area'].lower()}{pos}"
         if len(task)>32 or not task[0].isalpha():
@@ -723,6 +733,10 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         # real Worker rejects empty context_path_patterns.
         # T26.3: only as a last resort. analysis.json is large; adding it to a
         # task that already has real context can exceed max_context_bytes.
+        visual_suite=(visual["path"] if visual is not None and lot["area"]=="FRONTEND"
+                      and lot.get("lot_kind")!="CHARACTERIZATION" else None)
+        if visual_suite is not None:
+            context_paths.append(visual_suite)
         if not context_paths:
             context_paths.append("pilot/runs/" + run + "/analysis.json")
         context_paths=sorted(set(context_paths))
@@ -769,6 +783,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                 if [t for t in row["protected_tests"] if t not in affected_tests]
                                 else "")
                              for row in retained_behavior)) if retained_behavior else ""
+        if visual_suite is not None:
+            behavior_note += ("; criterios visuales medibles de la pantalla: " + visual_suite
+                              + " (cada caso dice tamaño de pantalla y tema)")
         if affected_tests:
             behavior_note += ("; pruebas afectadas (editables): "
                               + ", ".join(sorted(affected_tests))
@@ -802,6 +819,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                 if characterization else
                 acceptance(lot["area"],paths,run=run,module=module,
                                              has_contract=bool(dependency_contract),
+                                             **({"visual_suite":visual_suite} if visual_suite else {}),
                                              skeleton_path=(skeleton_template.format(module=module)
                                                             if module and skeleton_template else None),
                                              infra_dependencies=lot.get("infra_missing_dependencies"),

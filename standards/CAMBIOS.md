@@ -513,3 +513,4 @@
 | CHG-1000 | ADDITIVE | Etapa UX de la ruta, primera parte: mapa de piezas, especificación visual SBX_VISUAL_SPEC_V1, prototipo cifrado, rutina UX y pruebas visuales (en sombra, sin conectar a T7) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1403 |
 | CHG-1002 | ADDITIVE | Etapa UX conectada a T7 en sombra: entra solo con lote FRONTEND en el plan, pausa PG-10 ESPERANDO_ESPECIFICACION_VISUAL y solicitud para la rutina UX |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1405 |
 | CHG-1004 | ADDITIVE | Etapa UX: requisitos visuales con huella de contenido y libro visual (SBX_VISUAL_LEDGER_V1) en la etapa de T7 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1408 |
+| CHG-1006 | ADDITIVE | Etapa UX: pruebas visuales de la pantalla en sus lotes FRONTEND (suite en la ficha, solo con ENFORCED) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
