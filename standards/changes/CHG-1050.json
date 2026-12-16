@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_STANDARD_CHANGE_V1",
-  "change_id": "CHG-1010",
+  "change_id": "CHG-1050",
   "title": "Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype)",
   "change_class": "EDITORIAL",
   "trigger": {
@@ -20,7 +20,7 @@
       "pilot/prototypes/sbx_saly_home.prototype.tar.age",
       "pilot/prototypes/sbx_saly_login.prototype.tar.age",
       "standards/CAMBIOS.md",
-      "standards/changes/CHG-1010.json"
+      "standards/changes/CHG-1050.json"
     ]
   },
   "existing_code_impact": {

@@ -520,4 +520,4 @@
 | CHG-1007 | ADDITIVE | Etapa UX: libro visual al cierre, sección Revisión UX del H_REPORT, issue de revisión desde T48 y reparto con el auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1410 |
 | CHG-1008 | ADDITIVE | Política C acepta el PR de la rutina UX (lf/ux/<ficha>) con ux_policy y ux_request.verify_issue |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1411 |
 | CHG-1009 | ADDITIVE | El lote FRONTEND con la suite visual recibe la especificación visual derivada en su contexto (especificacion_visual.json, junto a pantalla.json) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1412 |
-| CHG-1010 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
+| CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
