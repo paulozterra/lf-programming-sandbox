@@ -158,8 +158,10 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
    estado.
 4. `python3 -m pilot.ux.ux_review --spec … --measurements … --captures … --request <req> --task <task>
    --merge-sha <sha> --out /tmp/ux/review.json`.
-5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue. Lo que falte va al H_REPORT
-   y entra como insumo de la siguiente versión de la ficha (eso se conecta en un cambio posterior).
+5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue
+   `UX_REVIEW: <fixture> (<req>)`, que abre T48 (`audit-request.yml`, CHG-1007) cuando el pedido cierra con libro
+   visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente; lo que falte entra como
+   insumo de la siguiente versión de la ficha (una nueva solicitud `ux-request`).
 6. Reparto con el auditor:
    - **El auditor** mira reglas, comportamiento y seguridad (`RULE:<código>`).
    - **La revisión UX** mira solo los requisitos visuales (`REQ-<pantalla>-VR-*`).

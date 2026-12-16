@@ -85,3 +85,33 @@ def plan(spec: dict, lots: dict | None, recorded: dict[str, str]) -> dict:
 def log_lines(ledger: dict) -> list[str]:
     return [f"T7_VISUAL_LEDGER:{r['requirement_code']}:{r['state']}:{r['decision']}"
             for r in ledger["requirements"]]
+
+
+# --- CHG-1007: what an integrated FRONTEND lot recorded --------------------------------
+
+GATE_COMMAND = "frontend-visual-suite"
+
+
+def gated_suite(task_spec: dict | None) -> str | None:
+    """The ficha suite a registered task ran (``frontend-visual-suite``,
+    CHG-1006), or None: a lot that never ran the visual gate records nothing,
+    so a later request never reuses what was not measured."""
+    from pilot.worker_v08.playwright_gate import VISUAL_SUITE_FILE
+    for cmd in (task_spec or {}).get("acceptance_commands") or []:
+        argv = cmd.get("argv") if isinstance(cmd, dict) else None
+        if cmd.get("name") != GATE_COMMAND or not isinstance(argv, list) or "--suite-file" not in argv:
+            continue
+        at = argv.index("--suite-file") + 1
+        path = argv[at] if at < len(argv) else None
+        if isinstance(path, str) and VISUAL_SUITE_FILE.fullmatch(path):
+            return path
+    return None
+
+
+def recorded_fingerprints(spec: dict | None) -> dict[str, str] | None:
+    """{requirement code: content sha256} of a valid spec (what the registry
+    keeps as ``visual_fingerprints``), or None."""
+    if not isinstance(spec, dict) or visual_spec.validate(spec):
+        return None
+    return {r["requirement_code"]: r["content_sha256"] for r in visual_spec.requirements(spec)}
+

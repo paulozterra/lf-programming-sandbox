@@ -2259,7 +2259,7 @@ def comment_task_pack_mismatch(request: str, task: str) -> None:
 
 
 def complete_candidate_state(state: dict, completed: dict, lots: dict,
-                             rule_ledger: dict | None = None) -> dict:
+                             rule_ledger: dict | None = None, visual_ledger: dict | None = None) -> dict:
     """Persist source-verified completion, never a T9 terminal close by itself.
     CHG-0911: a new request also keeps its closure rule ledger (snapshot)."""
     expected = {lot["id"] for lot in lots["lots"]}
@@ -2279,7 +2279,21 @@ def complete_candidate_state(state: dict, completed: dict, lots: dict,
     value.pop("reason_code", None)
     if rule_ledger is not None:
         value["rule_ledger"] = rule_ledger
+    # CHG-1007: the closure visual ledger (screens with a prototype, new requests).
+    if visual_ledger is not None:
+        value["visual_ledger"] = visual_ledger
     return value
+
+
+def closure_visual_ledger(request: str, lots: dict, completed: dict, *, root: Path | None = None) -> dict | None:
+    """CHG-1007: the visual ledger of a request whose screen has a prototype
+    (requests created after the UX stage's closure date); None otherwise."""
+    from pilot.ux import visual_closure
+    root = ROOT if root is None else root
+    try:
+        return visual_closure.closing(root, request, lots, completed)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        deny("CHAIN_COMPLETE_VISUAL_LEDGER_UNRESOLVED:" + str(exc)[:80])
 
 
 def closure_rule_ledger(request: str, completed: dict, *, root: Path | None = None) -> dict | None:
@@ -2303,7 +2317,8 @@ def closure_rule_ledger(request: str, completed: dict, *, root: Path | None = No
         deny("CHAIN_COMPLETE_LEDGER_UNRESOLVED:" + str(exc)[:80])
 
 
-def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger: dict) -> list[str]:
+def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger: dict | None,
+                   visual: dict | None = None) -> list[str]:
     """CHG-0911: the H_REPORT with the closure ledger, when the report exists
     (CP3.7 regenerates it the same way from state.json afterwards)."""
     from pilot.orchestrator.pg37_evidence import render, validate_record
@@ -2321,7 +2336,7 @@ def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger
             continue
         known.append(validate_record(json.loads(path.read_text("utf-8")), request, lot["id"],
                                      receipt["merge_sha"]))
-    target.write_text(render(request, known, ledger), encoding="utf-8")
+    target.write_text(render(request, known, ledger, visual), encoding="utf-8")
     return [target.relative_to(root).as_posix()]
 
 
@@ -2346,15 +2361,16 @@ def reconcile_complete_chain(request: str, state: dict, lots: dict,
     if ledger is not None and ledger["closure_pending"]:
         return {"status": "CHAIN_COMPLETE_LEDGER_PENDING", "pending_rules": ledger["closure_pending"],
                 "retired_blocked_prs": retired}
+    visual = closure_visual_ledger(request, lots, completed)
     branch = prefix + head[:12]
     def prepare(root: Path):
         from pilot.orchestrator import rule_ledger
         snap = rule_ledger.snapshot(ledger) if ledger is not None else None
         target = storage_path("requests_root", root=root) / request / "state.json"
-        target.write_bytes(canonical(complete_candidate_state(state, completed, lots, snap)))
+        target.write_bytes(canonical(complete_candidate_state(state, completed, lots, snap, visual)))
         paths = [target.relative_to(root).as_posix()]
-        if snap is not None:
-            paths += closure_report(root, request, lots, completed, snap)
+        if snap is not None or visual is not None:
+            paths += closure_report(root, request, lots, completed, snap, visual)
         review = draft(root, branch, request, paths,
                        "First-parent Train history verifies every lot integrated; "
                        "candidate only until H_REPORT and registry on main",

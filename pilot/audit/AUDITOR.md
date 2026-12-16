@@ -134,6 +134,15 @@ brief y `pilot/runs/<pedido>/ficha_gaps.json` listan lo que la ficha no define.
   de corte del pedido; cuando la ficha la define, el hallazgo vuelve a contar (`HALLAZGO_FICHA_DEFINIDA_REABRE`).
   El auditor no edita ese registro.
 
+## 3.4 Reparto con la revisión UX (CHG-1007)
+Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revisión después de integrar el FRONTEND
+(issue `UX_REVIEW: <ficha> (<pedido>)`, sección "Revisión UX" del H_REPORT). El reparto es este:
+- **El auditor** mira reglas, comportamiento y seguridad: los criterios `RULE:<código>` de su entrada.
+- **La revisión UX** mira solo los requisitos visuales `<pantalla>-VR-*` (tamaños, estilos, composición, temas).
+- El auditor no informa diferencias visuales contra el prototipo (no lo tiene ni lo ve), y la revisión UX no repite
+  hallazgos de reglas. Si el auditor ve un problema visual que rompe una regla (por ejemplo, un botón que no se ve
+  y por eso no se puede usar), lo informa como hallazgo de la regla.
+
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
 (`LF_ROUTE_AUDIT_DRAFT_V1`; ver `report_scaffold.py` y el ejemplo de `req-286`), más

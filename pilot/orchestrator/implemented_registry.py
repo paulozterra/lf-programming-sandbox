@@ -178,6 +178,22 @@ def _fingerprints(package: dict, rules: list[str], area) -> dict:
     return rule_fingerprint.fingerprints(package, rules, area)
 
 
+def _visual_fingerprints(root: Path, merge_sha: str, reg: dict | None, lot: dict) -> dict | None:
+    """CHG-1007: a FRONTEND lot whose registered task ran its screen's visual
+    suite (CHG-1006) records the content fingerprints of the visual
+    requirements, read from the spec beside that suite at the merge. Lots that
+    never ran it (every lot so far) record nothing: the reconstruction of the
+    historical registry is unchanged."""
+    if lot.get("area") != "FRONTEND" or lot.get("lot_kind") == "CHARACTERIZATION":
+        return None
+    from pilot.ux import visual_ledger
+    suite = visual_ledger.gated_suite((reg or {}).get("task_spec"))
+    if suite is None:
+        return None
+    spec = json_at(root, merge_sha, suite.rsplit("/", 1)[0] + "/visual_spec.json")
+    return visual_ledger.recorded_fingerprints(spec)
+
+
 NON_IMPLEMENTING_AREAS = frozenset({"INFRA", "CONTRATO"})
 NO_API_AREAS = frozenset({"INFRA", "DATA"})
 
@@ -268,6 +284,9 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
             # CHG-0978: the content each rule had when this lot implemented it
             # (rule_fingerprint over the request's analysis at this merge).
             **({"rule_fingerprints": _fingerprints(package, rule_codes, area)} if rule_codes else {}),
+            # CHG-1007: the visual requirements this lot passed (visual gate only).
+            **({"visual_fingerprints": visual} if (visual := _visual_fingerprints(
+                root, merge_sha, reg, lot)) else {}),
             "endpoints": endpoints or [], "files": files,
             "merge_sha": merge_sha,
             "status": "NO_DERIVABLE" if reasons else "ATTESTED",
