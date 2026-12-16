@@ -1,0 +1,10 @@
+{
+ "schema": "SBX_AGE_PIN_V1",
+ "chg": "CHG-1005",
+ "version": "v1.3.2",
+ "minimum": "1.3.0",
+ "url": "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz",
+ "sha256": "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10",
+ "binaries": ["age", "age-keygen"],
+ "note": "age for the UX routine and for prototype_store register/decrypt. Post-quantum recipients (age1pq1..., ML-KEM-768 + X25519) need age >= 1.3.0. v1.3.2 is the same tarball and sha256 already pinned in ci.yml, worker-native.yml, worker-pilot.yml and exam-rehearsal.yml; it encrypts to and decrypts keys made by age 1.4.0 (checked 16/12/2026). The exams keep their own key; this file does not change how they are encrypted."
+}

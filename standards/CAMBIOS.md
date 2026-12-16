@@ -511,3 +511,4 @@
 | CHG-0986 | EDITORIAL | CP3.5: integración verificada nativa req1364frontend22 (run 49657199178) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1387 |
 | CHG-0988 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1391 |
 | CHG-1000 | ADDITIVE | Etapa UX de la ruta, primera parte: mapa de piezas, especificación visual SBX_VISUAL_SPEC_V1, prototipo cifrado, rutina UX y pruebas visuales (en sombra, sin conectar a T7) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1403 |
+| CHG-1005 | ADDITIVE | Etapa UX: clave post-cuántica de prototipos (age1pq1, bech32), age fijado v1.3.2 con versión mínima en register y decrypt |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |

@@ -18,8 +18,27 @@ Nunca hay nada en claro en esta carpeta: el CI (`pilot/ux/prototype_store.py ver
 La rutina UX tiene que descifrar prototipos y **no** debe poder leer exámenes (regla 4); el Worker y el examinador
 tienen la de los exámenes y no deben ver el prototipo. Por eso es otro par de claves. Lo configura **solo el owner**:
 
-1. `age-keygen -o prototipos.key` en una máquina propia; guarda la clave privada fuera de este repo.
-2. PR con la línea `age1…` pública en `pilot/prototypes/recipient.txt` (ver `recipient.txt.example`).
+1. `age-keygen -o prototipos.key` (age 1.4 genera por defecto la clave post-cuántica) en una máquina propia; guarda la
+   clave privada fuera de este repo.
+2. PR con la línea `age1pq1…` pública en `pilot/prototypes/recipient.txt` (hecho en CHG-1005).
 3. La clave privada, solo en el entorno privado de la rutina UX (variable `PILOT_PROTOTYPE_AGE_KEY`). No va como
    secreto de GitHub Actions.
 4. Protección de rama o regla del repo que exija revisión del owner en `pilot/prototypes/**`.
+
+## Clave post-cuántica y `age` fijado (CHG-1005, decisión del owner del 16/12/2026)
+- **Destinatario:** `recipient.txt` tiene una sola línea `age1pq1…`, una clave híbrida ML-KEM-768 + X25519.
+  `prototype_store.py` la valida por su prefijo y por su codificación bech32 (alfabeto y suma de control), sin longitud
+  fija.
+- **Las claves clásicas `age1…` (X25519) se rechazan.** Los prototipos cifrados quedan para siempre en un repo
+  público: cualquiera puede guardarlos hoy e intentar descifrarlos más adelante, y ese es el caso para el que existe
+  la clave híbrida. Además, `age` 1.4 ya trata a las clásicas como heredadas. `verify` exige que cada prototipo
+  guardado lleve solo estrofas `mlkem768x25519`.
+- **`age` fijado:** **v1.3.2**, tarball
+  `https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz`, sha256
+  `cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10` (`pilot/ux/age_pin.json`). Es el mismo que ya
+  fijan los workflows del CI y del Worker, y es compatible con las claves de `age` 1.4.0 en los dos sentidos
+  (comprobado el 16/12/2026).
+- **Versión mínima:** las claves `age1pq1…` necesitan `age` 1.3.0 o más nuevo. `register` y `decrypt` se detienen
+  con `PROTOTYPE_AGE_TOO_OLD`, que dice la versión encontrada, la mínima y el tarball fijado con su sha256, antes de
+  cifrar o descifrar. `python3 -m pilot.ux.prototype_store age-check` lo comprueba sin tocar nada.
+- **La clave de los exámenes no cambia** (`pilot/holdouts/recipient.txt`, `PILOT_HOLDOUT_AGE_KEY`).
