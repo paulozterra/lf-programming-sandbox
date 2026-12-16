@@ -94,6 +94,11 @@ def affected_for_lot(root: Path, lot: dict, reuse_rows: list, scope_by_requireme
     """Affected tests for one lot from its own EXTEND obligations."""
     if not isinstance(reuse_rows, list):
         _blocked()
+    # CHG-0960: project tests are the maven component's; only a BACKEND lot
+    # may write them (CP3.4 native_lot_binding._existing_affected_test). A
+    # FRONTEND lot extending a client of the same routes never adopts them.
+    if lot.get("area") != "BACKEND":
+        return set()
     paths = set(lot.get("write_paths", []))
     scopes = {scope_by_requirement[r] for r in lot.get("requirement_ids", [])
               if r in scope_by_requirement}
@@ -133,6 +138,15 @@ def with_affected_tests(root: Path, run: str, lots: list, *, only_ids=None) -> l
             result.append(lot)
             continue
         affected = affected_for_lot(root, lot, rows, scopes)
+        # CHG-0960: the BACKEND characterization test planned for THIS lot
+        # protects the behavior it retains (as the FRONTEND suite does); once
+        # integrated it names the reused routes, yet it never becomes an
+        # editable "prueba afectada" of the lot it characterizes. For any
+        # later request it is an ordinary existing test.
+        affected -= {path for other in lots
+                     if other.get("lot_kind") == "CHARACTERIZATION"
+                     and other.get("characterizes_lot") == lot["id"]
+                     for path in other.get("write_paths", [])}
         if affected - set(lot["write_paths"]):
             lot = dict(lot, write_paths=sorted(set(lot["write_paths"]) | affected),
                        affected_tests=sorted(affected))

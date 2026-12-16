@@ -576,13 +576,15 @@ def _characterization_lots(package, folder, lots, root=ROOT):
     carries a characterization_ref to that protected suite."""
     scope=modify_scope_paths(package)
     report=folder/"reuse_assessment.json"
-    if not scope or not report.is_file():
+    if not report.is_file():
         return lots
     rows=json.loads(report.read_text("utf-8")).get("obligations",[])
     out=copy.deepcopy(lots)
     added=[]
     reused=False
     for lot in out:
+        if not scope:
+            break
         if lot.get("area")!="FRONTEND" or lot.get("lot_kind"):
             continue
         # Every non-Java file this lot rewrites that carries reused behavior
@@ -619,9 +621,111 @@ def _characterization_lots(package, folder, lots, root=ROOT):
                       "producer_route":"T7_CHARACTERIZATION_NOT_PG04_PG05"})
         lot["depends_on"]=sorted(set(lot["depends_on"]+[char_id]))
         lot["characterized_by"]=char_id
+    # CHG-0960: the BACKEND twin, planned only where the template generator
+    # would otherwise stop with REUTILIZACION_INDETERMINADA.
+    _backend_characterization_lots(folder,rows,out,added,root)
     if added:
         return topo(out+added)
     return out if reused else lots
+
+
+def _backend_unprotected(package, rows, modify_scope, lot, root):
+    """CHG-0960: the (source, requirement, endpoints) triples of a BACKEND lot
+    whose reused behavior no visible test protects. Mirrors exactly the check
+    generate_chain.generate applies to the same lot, so a plan gets a BACKEND
+    characterization lot if and only if its template would otherwise stop
+    with REUTILIZACION_INDETERMINADA for want of an existing test. Pairs that
+    the generator rejects for another reason (not REUSE_AS_IS, no matching
+    EXTEND, no MODIFY_SCOPE pin, a missing source or no reused endpoint) are
+    left out: they keep stopping exactly as before."""
+    import generate_chain
+    scope_by_requirement={r["requirement_id"]:r["scope_id"]
+                          for r in package.get("requirements",[])
+                          if isinstance(r,dict) and "requirement_id" in r and "scope_id" in r}
+    paths=set(lot.get("write_paths",[]))
+    active={scope_by_requirement[r] for r in lot.get("requirement_ids",[])
+            if r in scope_by_requirement}
+    selected=[r for r in rows if isinstance(r,dict)
+              and scope_by_requirement.get(r.get("requirement_id")) in active]
+    extended={(r.get("path"),r.get("sha256")) for r in selected
+              if r.get("decision")=="EXTEND"
+              and r.get("requirement_id") in lot.get("requirement_ids",[])
+              and isinstance(r.get("write_paths"),list)
+              and r.get("path") in r["write_paths"]}
+    result=[]
+    for row in selected:
+        if row.get("decision")!="REUSE_AS_IS":
+            continue
+        endpoints=row.get("reused_endpoints",[])
+        if (not isinstance(endpoints,list) or not endpoints
+                or not all(isinstance(e,str) and " " in e for e in endpoints)):
+            continue
+        for ref in row.get("reuse_context",[]):
+            if not isinstance(ref,dict):
+                continue
+            src,sha=ref.get("path"),ref.get("sha256")
+            if (not isinstance(src,str) or src not in paths or not src.endswith(".java")
+                    or not (Path(root)/src).is_file()
+                    or not ((src,sha) in extended or modify_scope.get(src)==sha)):
+                continue
+            try:
+                generate_chain._existing_behavior_tests(root,src,endpoints)
+            except ValueError:
+                result.append((src,row["requirement_id"],tuple(endpoints)))
+    return result
+
+
+def _backend_characterization_lots(folder, rows, out, added, root):
+    """CHG-0960: before a BACKEND lot rewrites existing Java sources whose
+    reused behavior no visible test protects, plan one characterization lot
+    that writes a single new JUnit test of the CURRENT behavior (no code
+    change). A backend that already has its tests gets nothing; the FRONTEND
+    characterization above is unchanged.
+
+    Reads the complete analysis.json, as generate_chain.generate does: the
+    package T7 plans with omits fully reused scopes, whose requirements are
+    exactly the reused behavior to protect."""
+    import backend_characterization as bc
+    analysis=Path(folder)/"analysis.json"
+    if (not any(l.get("area")=="BACKEND" and not l.get("lot_kind") for l in out)
+            or analysis.is_symlink() or not analysis.is_file()):
+        return
+    package=json.loads(analysis.read_text("utf-8"))
+    modify_scope=modify_scope_paths(package)
+    for lot in list(out):
+        if lot.get("area")!="BACKEND" or lot.get("lot_kind"):
+            continue
+        pinned=_backend_unprotected(package,rows,modify_scope,lot,root)
+        if not pinned:
+            continue
+        files=sorted({src for src,_,_ in pinned})
+        retained=sorted({req for _,req,_ in pinned})
+        endpoints=sorted({e for _,_,eps in pinned for e in eps})
+        char_id="SOL-K"+hashlib.sha256(("|".join([lot["id"]]+files+retained)).encode()).hexdigest()[:12]
+        if any(x["id"]==char_id for x in out+added):
+            blocked("CARACTERIZACION_ID_DUPLICADO")
+        try:
+            path=bc.test_path(char_id,files)
+        except bc.CharacterizationPathError as exc:
+            blocked(str(exc))
+        if (Path(root)/path).exists():
+            # Deterministic path already integrated, yet no test names a
+            # reused route: never a second suite, never a guess.
+            blocked("CARACTERIZACION_SUITE_EXISTENTE_NO_CUBRE:"+",".join(retained))
+        # It runs after the lots the extending lot already waits for (a DATA
+        # lot of the same plan may change the stored behavior): it pins what
+        # the extending lot will find when it starts, nothing older.
+        added.append({"id":char_id,"area":"BACKEND","lot_kind":"CHARACTERIZATION",
+                      "profile_code":lot["profile_code"],
+                      "write_paths":[path],"depends_on":sorted(lot["depends_on"]),"requirement_ids":[],
+                      "characterized_requirement_ids":retained,
+                      "characterized_files":files,
+                      "characterized_endpoints":endpoints,
+                      "characterizes_lot":lot["id"],
+                      "production_authority":False,"handoff_allowed":False,
+                      "producer_route":"T7_CHARACTERIZATION_NOT_PG04_PG05"})
+        lot["depends_on"]=sorted(set(lot["depends_on"]+[char_id]))
+        lot["characterized_by"]=char_id
 
 
 # CHG-0709 (M2): contract_validate codes meaning the existing contract cannot
