@@ -103,6 +103,14 @@
         "SBX-R-PASS",
         "SBX-R-USER"
       ],
+      "rule_fingerprints": {
+        "SBX-R-ERR": "b796ece30a9d2fd923fbd12c3b0e3f1efb2c113e9528dc6a593d4cef15792e3b",
+        "SBX-R-HASH": "df43bdeafb89f5d6453c0753f2422dcc93fcc2ea01237b0c7f6408959ee0f53b",
+        "SBX-R-LOCK": "e9d0784c0aa5a295fe2c3e5ba6a8a229b21fdb3b519b1d98c1ed8ca16dc3e899",
+        "SBX-R-LOG": "55cdb4870e843bbadaf30842ef2d2a516bf63db32c89700b0d5dd4dabdc65f61",
+        "SBX-R-PASS": "7f834765e89fc232739cf711dae77c790e834e5db0ab1c6ab67a40cde69679b9",
+        "SBX-R-USER": "094a723bee52e5cee7cd57abd6b71c6d93383b4cf3c0ca2ffdd7e51f2eb97b60"
+      },
       "status": "NO_DERIVABLE"
     },
     {
@@ -158,6 +166,9 @@
       "rule_codes": [
         "SBX-R-SESSION-REQUIRED"
       ],
+      "rule_fingerprints": {
+        "SBX-R-SESSION-REQUIRED": "21162b9c638ab660f1318db2f169b606abc1e9661de994a9e114f2161c8527c5"
+      },
       "status": "ATTESTED"
     },
     {
@@ -193,6 +204,11 @@
         "SBX-R-PRIORITY-FILTER",
         "SBX-R-SESSION-REQUIRED"
       ],
+      "rule_fingerprints": {
+        "SBX-R-ERR": "2ecff3cdc63d9e2491a290e0336294213d83ce74e2786c6463731fddcb9ddd34",
+        "SBX-R-PRIORITY-FILTER": "de8cb446d4a4563552812fdebd3b8015587addc28c722db5770100bdb1646fa0",
+        "SBX-R-SESSION-REQUIRED": "21162b9c638ab660f1318db2f169b606abc1e9661de994a9e114f2161c8527c5"
+      },
       "status": "ATTESTED"
     },
     {
@@ -295,6 +311,23 @@
         "SBX-B2B-R-UX-PASSWORD-MANAGERS",
         "SBX-B2B-R-UX-PASSWORD-VISIBILITY"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-AUTH-DENY-DEFAULT": "b4a0d6c16c90152edbccbf478145c34b94dfd1660eade6f86a4f9dda2c6cd904",
+        "SBX-B2B-R-AUTH-ENVELOPE": "299cb602c8d29f594877d4bc1010f61343cc4f0abda625e364aeee1af46ec6b2",
+        "SBX-B2B-R-AUTH-FAIL-CLOSED": "552511524280333522ebf057be478019771b5741239112ff9109da098a22bd94",
+        "SBX-B2B-R-AUTH-OUTCOMES": "32dc2dce025cef6dedf443d5e51685dcc70599d57fe804fede550c8487510af0",
+        "SBX-B2B-R-AUTH-REQUEST": "6715a9aa87dc4bfd9caac1ed5da8992bc4ac3d57ad246b82de6f2725c1482b41",
+        "SBX-B2B-R-AUTH-RUNTIME-PASSWORD": "7ef2e02e2efcfbc7551ccdb8fc8ee570b3bf13e64cc8f1344317e81404f03015",
+        "SBX-B2B-R-AUTH-SESSION-AFTER-AUTH": "c27eebbf20ce7a712d276a10dfc03eb6d36b22982aea85c526f8addcd964264f",
+        "SBX-B2B-R-AUTH-TIMEOUT": "0333f0c0876e02849e7a981a36b00020d4aa50ae8bb4db279391ef1ee03b8381",
+        "SBX-B2B-R-ERROR-CODE": "04efdb52423a2b7ded699bf98c39f9924728dc720fbfb8ace7bd941880db4669",
+        "SBX-B2B-R-ERROR-SAFE-MESSAGE": "79af47a3419c8a379b54e5c6b460d61a3562f3c7f1df1e2bb30e98421db59579",
+        "SBX-B2B-R-ERROR-TRACE": "27da6d391256f622d2a11e4be70e55c7d9dd68cc5258e9a873cdb54d88c2e90d",
+        "SBX-B2B-R-INT-EMAIL-LOGIN": "4264b27b7a338d2618bdd36d426accf0fbac5bb083c7fac3827aec9774f06051",
+        "SBX-B2B-R-PRIVACY-TELEMETRY": "11cf90ec0432d264eae392959b1c3882c8314dd1107e287a881a4b62e48c238f",
+        "SBX-B2B-R-UX-PASSWORD-MANAGERS": "4532283d4750b2db4f33a65c31aca289b341bf8a96cf2dc7fca49237f5c802e3",
+        "SBX-B2B-R-UX-PASSWORD-VISIBILITY": "3fe9f78b63f11d3f669c5f2a824e4db44cd935c65cb029c6eca3b150e75976bf"
+      },
       "status": "NO_DERIVABLE",
       "superseded_by": [
         {
@@ -366,6 +399,22 @@
         "SBX-B2B-R-UX-RECOVERY",
         "SBX-B2B-R-UX-SINGLE-FLIGHT"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-A11Y-CONTRAST": "f183307718aaa04cb0fafce6f89d8fa5bf7022642fb0ef000628b1d45daab379",
+        "SBX-B2B-R-A11Y-FORCED-COLORS": "f5f5b9a257edf3f2e1a27fe53a6164d8f4d6fe9f349e0d9e9c54dc547345969e",
+        "SBX-B2B-R-A11Y-INTERACTION": "1852bd3bde3565c07ce6027a29bd6daf250bb68fd59fc2bae9f7e5abc6c41bc4",
+        "SBX-B2B-R-A11Y-MOTION": "924d2db78fbf9cd2b6eeff8b1f2847d1dddb071a107c0ba3064d35059493604c",
+        "SBX-B2B-R-DESIGN-NO-HARDCODE": "37f80e10a64cfd385f17b3e3c1c5345dac9c28e0137aa0620f2fa15e9c53982c",
+        "SBX-B2B-R-DESIGN-TOKENS": "0c3ea7bffc974ce052b948f5469aa8a4e3100d66396f2df9942917869c9dd795",
+        "SBX-B2B-R-INT-RETURN": "b37120d338dd5bd0108bb0402382faa5d3f6b0b644f3753eb860f000c445c564",
+        "SBX-B2B-R-INT-ROUTE": "0f2ce810618d8ad4dba6ee1cc272c68d1085377fb791d690b19ef168745a941b",
+        "SBX-B2B-R-INT-SESSION-STORE": "94d405555f38e9f8ae2bf8699dab7a59cf30e0c80e50520f5a73c92d88297587",
+        "SBX-B2B-R-RESP-BREAKPOINTS": "9a47670cf5a338a436a3024698ed23a47c62b23dd034956056b73b9d0012d456",
+        "SBX-B2B-R-THEME-LIGHT": "227d242b6a52e26eb039b515a9874b5d89eb3b046d79de83efb145ad04d27186",
+        "SBX-B2B-R-UX-ACTIONS": "bdae55ff19bb5b3b2b91334c78670b072760c82b0edb1fd16028600cd7792299",
+        "SBX-B2B-R-UX-RECOVERY": "c5dfda3dc2695cd9a48be65aeaafb19408acc28ad4e8e625e9f73dc85a5665f8",
+        "SBX-B2B-R-UX-SINGLE-FLIGHT": "7f628f6f4d4bc2021e3d863ec3b8bc95df74b367d99e1c7d6952dcac45e112db"
+      },
       "status": "ATTESTED",
       "superseded_by": [
         {
@@ -461,6 +510,11 @@
         "SBX-B2B-R-DATA-SESSIONS",
         "SBX-B2B-R-DATA-USER-STORE"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-DATA-ATTEMPTS": "520ff7c803196a7f306833120edf66baf19770af40091579efbaebe7bcbd9f18",
+        "SBX-B2B-R-DATA-SESSIONS": "765a4566d41e2a37f6303434663343bd3aee3e46de3377d921020b1914c5d3fe",
+        "SBX-B2B-R-DATA-USER-STORE": "b16ed5b89a873f0959e33b39385e289e66a3f99de000bef5f16f87bbea7124e9"
+      },
       "status": "ATTESTED",
       "superseded_by": [
         {
@@ -528,6 +582,9 @@
       "rule_codes": [
         "FORMAT-CANARY-VALIDATION"
       ],
+      "rule_fingerprints": {
+        "FORMAT-CANARY-VALIDATION": "e367d3cd86758a3beb40db8e7b56acefae971d84c23327ad6af6286dab591263"
+      },
       "status": "NO_DERIVABLE",
       "unchanged_paths": [
         "apps/time-service/src/main/java/lf/sandbox/time/formatcanary/FormatCanaryController.java"
@@ -594,6 +651,12 @@
         "SBX-B2B-R-DATA-USER-STORE",
         "SBX-B2B-R-INT-EMAIL-LOGIN"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-DATA-ATTEMPTS": "0fdcc5c5c3d212fed0e4d0aa74237dfe0c5f69d2d33b602d9e3d0dbc94eec8c7",
+        "SBX-B2B-R-DATA-SESSIONS": "ed24e03e74074af0eb729a43a7ae03a92892a21167df781d615ef76386d01f79",
+        "SBX-B2B-R-DATA-USER-STORE": "7e33e5e7185dda735b90b23e5f196477f9f213fa6fb74e1033c3745710819923",
+        "SBX-B2B-R-INT-EMAIL-LOGIN": "4264b27b7a338d2618bdd36d426accf0fbac5bb083c7fac3827aec9774f06051"
+      },
       "status": "NO_DERIVABLE",
       "superseded_by": [
         {
@@ -644,6 +707,11 @@
         "SBX-B2B-R-INT-ROUTE",
         "SBX-B2B-R-LAYOUT-COMPOSITION"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-INT-HOME": "90ddd30e64093658dce829c723ac1b0640031c7992917ad6708992cc320dbe98",
+        "SBX-B2B-R-INT-ROUTE": "0f2ce810618d8ad4dba6ee1cc272c68d1085377fb791d690b19ef168745a941b",
+        "SBX-B2B-R-LAYOUT-COMPOSITION": "490c8571dbc47d65f88da3a7da0649f51fef5bf7eff0b1cdcffb2d6d3957b429"
+      },
       "status": "ATTESTED",
       "unchanged_paths": [
         "frontend/src/app/sbx-rem-list/page.tsx"
@@ -674,6 +742,10 @@
         "SBX-COLAB-R-DATA-COLLABORATORS",
         "SBX-COLAB-R-DATA-COMPANIES"
       ],
+      "rule_fingerprints": {
+        "SBX-COLAB-R-DATA-COLLABORATORS": "a4b79d5df926ba09e81e5b569c7ef7f6b8e336709c70aaf86d6235cc408842ab",
+        "SBX-COLAB-R-DATA-COMPANIES": "c825f2fd6ba3acf1d4afc031c132037ac455596687b8fccdef50937712a60945"
+      },
       "status": "ATTESTED",
       "superseded_by": [
         {
@@ -749,6 +821,13 @@
         "SBX-COLAB-R-LIST-OWN-COMPANY",
         "SBX-COLAB-R-SESSION-REQUIRED"
       ],
+      "rule_fingerprints": {
+        "SBX-COLAB-R-DATA-COLLABORATORS": "7bba5dbf89733d91eabbe6f4bc20f3367988dbcf3d03a1a3fc596dff19c98875",
+        "SBX-COLAB-R-DATA-COMPANIES": "19b02e60565ead38a5f3eb74903901811795f8fcd1147eb9c309b5c1c2d75736",
+        "SBX-COLAB-R-ISOLATION": "f092bee226c21e2e0e46467cb953cf4abef211c4a93106c7ed46258af7fbe68c",
+        "SBX-COLAB-R-LIST-OWN-COMPANY": "deaf1c1bcf46cd7c6f727e74bf1dc07f672891b28d911b90e267bc3ba50aa781",
+        "SBX-COLAB-R-SESSION-REQUIRED": "6244f74b898335599cbbeb2dc0496b1c681c035fd032b643351fc419c709517b"
+      },
       "status": "ATTESTED"
     },
     {
@@ -781,6 +860,11 @@
         "SBX-COLAB-R-UI-ROUTE",
         "SBX-COLAB-R-UI-TABLE"
       ],
+      "rule_fingerprints": {
+        "SBX-COLAB-R-UI-BULK-BUTTON": "02129f67ab97d0d08892b18efb25a1ca3153c04aaf6aa2ba440bf3562a1a8480",
+        "SBX-COLAB-R-UI-ROUTE": "7682ef1de0df4a333d0e7587613f2d75141e54d1bd127b26f77c59acdc744659",
+        "SBX-COLAB-R-UI-TABLE": "6faf564c0a55996f75d64dc837c032608e51cbbb823ebaa9e1242997e3db0fe7"
+      },
       "status": "ATTESTED"
     },
     {
@@ -802,6 +886,9 @@
       "rule_codes": [
         "SBX-COLAB-R-DATA-COLLABORATORS"
       ],
+      "rule_fingerprints": {
+        "SBX-COLAB-R-DATA-COLLABORATORS": "a4b79d5df926ba09e81e5b569c7ef7f6b8e336709c70aaf86d6235cc408842ab"
+      },
       "status": "ATTESTED"
     },
     {
@@ -858,6 +945,11 @@
         "SBX-B2B-R-DATA-SESSIONS",
         "SBX-B2B-R-DATA-USER-STORE"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-DATA-ATTEMPTS": "520ff7c803196a7f306833120edf66baf19770af40091579efbaebe7bcbd9f18",
+        "SBX-B2B-R-DATA-SESSIONS": "765a4566d41e2a37f6303434663343bd3aee3e46de3377d921020b1914c5d3fe",
+        "SBX-B2B-R-DATA-USER-STORE": "b16ed5b89a873f0959e33b39385e289e66a3f99de000bef5f16f87bbea7124e9"
+      },
       "status": "ATTESTED"
     },
     {
@@ -923,6 +1015,13 @@
         "SBX-B2B-R-ERROR-TRACE",
         "SBX-B2B-R-INT-EMAIL-LOGIN"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-AUTH-GENERIC": "97b12e61806b5b13cef1786badadc53064a6297639cf60fa0dc7b97a33f3120e",
+        "SBX-B2B-R-AUTH-OUTCOMES": "32dc2dce025cef6dedf443d5e51685dcc70599d57fe804fede550c8487510af0",
+        "SBX-B2B-R-DATA-ATTEMPTS": "0fdcc5c5c3d212fed0e4d0aa74237dfe0c5f69d2d33b602d9e3d0dbc94eec8c7",
+        "SBX-B2B-R-ERROR-TRACE": "27da6d391256f622d2a11e4be70e55c7d9dd68cc5258e9a873cdb54d88c2e90d",
+        "SBX-B2B-R-INT-EMAIL-LOGIN": "4264b27b7a338d2618bdd36d426accf0fbac5bb083c7fac3827aec9774f06051"
+      },
       "status": "ATTESTED"
     },
     {
@@ -965,6 +1064,12 @@
         "SBX-B2B-R-INT-ROUTE",
         "SBX-B2B-R-UX-SINGLE-FLIGHT"
       ],
+      "rule_fingerprints": {
+        "SBX-B2B-R-DESIGN-NO-HARDCODE": "37f80e10a64cfd385f17b3e3c1c5345dac9c28e0137aa0620f2fa15e9c53982c",
+        "SBX-B2B-R-ERROR-SAFE-MESSAGE": "79af47a3419c8a379b54e5c6b460d61a3562f3c7f1df1e2bb30e98421db59579",
+        "SBX-B2B-R-INT-ROUTE": "0f2ce810618d8ad4dba6ee1cc272c68d1085377fb791d690b19ef168745a941b",
+        "SBX-B2B-R-UX-SINGLE-FLIGHT": "7f628f6f4d4bc2021e3d863ec3b8bc95df74b367d99e1c7d6952dcac45e112db"
+      },
       "status": "ATTESTED"
     },
     {
@@ -994,6 +1099,11 @@
         "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
         "SBX-SALY-LOGIN-R-DATA-SESSIONS"
       ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-DATA-ACCOUNTS": "322f9b5bb83b61c2ab2e26406044518b5c893eab81a6ea3cf01e24c091604d01",
+        "SBX-SALY-LOGIN-R-DATA-ATTEMPTS": "5dee77c5533ac991959d548a6ffca87d925a3788569f96c1a81852ffa91fd259",
+        "SBX-SALY-LOGIN-R-DATA-SESSIONS": "115e90f00489603aee4e40c3bf9091262a60ec8234bff3559b0990ca6b0846a2"
+      },
       "status": "ATTESTED"
     },
     {
@@ -1123,6 +1233,29 @@
         "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
         "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL"
       ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-AUDIT-EVENTS": "1fb7734b7844c0b6236e2c35d6ae897426d156a28f9d947b445790cba01791fb",
+        "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK": "37dd278f87f7e425370b3da6876c29d01ee6eb1f0eab3c6840ce646e377aeb20",
+        "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": "2f791d8fa50a601ff84149b5a8ed39a442beddb8700024e6af277c1258e84ff4",
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE": "5ac07bf9a2a7b01f78503f0dae87f7f03786ce65774445b70cf4cb3c2b0eb554",
+        "SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL": "1ba6a1e8b0e2947efa9c33e9cacca9ba7bdffc83219a5e2432f440add6194371",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS": "d1ac179a05c7e31d736900c5046dc11da31d47efc5b3d477a0165a06520ac571",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY": "977262ded897a5799e40e09b04a3545998f1f58cf7b4437cb45d485a3afa62bb",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY": "b7fb5c39e6e4c91ce45442fbac3defd02b00ebee2f62b167471e2ad9d61d3400",
+        "SBX-SALY-LOGIN-R-AUTH-TIMEOUT": "dabd72f1c1ae6f2030c50097387afcd6c1cc074560d9fad49f947befb64b87cb",
+        "SBX-SALY-LOGIN-R-DATA-ACCOUNTS": "9d679485ff6a6d531f0a52a58efac3e3a5013924a4b1c898fe693c5f5812fcd7",
+        "SBX-SALY-LOGIN-R-DATA-ATTEMPTS": "c1c728b30918e14abcfe44f6b0841dabcc0d7a5c1fa48039ac18b0110de30923",
+        "SBX-SALY-LOGIN-R-DATA-SESSIONS": "d8e550e22fcd503a7cab2b2e9bb200229a71c0e8ccce5869a65ae8afd355e41c",
+        "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE": "e03b4ae28b970a9b6e1869ff24fb7000f39533890f0541586c3b4fa040c76c58",
+        "SBX-SALY-LOGIN-R-ERROR-TRACE": "58aea8c725534b84d31c2489c81eebeaeb47fa273fbd670cc553e83afd73060b",
+        "SBX-SALY-LOGIN-R-INT-LOGIN-API": "9e3eb9fb16957d2c852709b86ac2deaedc349441b8e8d4e6e2b85419180d1eea",
+        "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE": "e5b5b09780b50c640978b77599d705c813d2f5b79ddbd84777ad8fd672fddac3",
+        "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES": "496b1c94beb5a0614e7696df242bd1e321c9e15a7c7d402a01e95eaa8430661d",
+        "SBX-SALY-LOGIN-R-PRIVACY-NO-PII": "5d06e55285ccb1e53a6b495a256e4d22b98171afd461d5113868f80c106b59b9",
+        "SBX-SALY-LOGIN-R-SECURITY-ANTIBOT": "a29fa07442c4e696a17ba77dc69fcd6576cb5cc590ac7ba194262323ba9ea7c5",
+        "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT": "31474a953576002a224402a3b0eebf6971a12defc7051c8e4ba9323626e564e2",
+        "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL": "14a77995b2797f3d59c4c0aa601330915c770da980d80b76e577e3985f628197"
+      },
       "status": "ATTESTED"
     },
     {
@@ -1186,9 +1319,23 @@
         "SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
         "SBX-SALY-LOGIN-R-THEME-RESOLUTION"
       ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-A11Y-INTERACTION": "262aad30f303efc15c5aed987a0dd5424cd365b95f05340d202d848d9d9124e3",
+        "SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY": "d9a22c786786cc7ae6c2dc07a490a52ab4c12897f75d88f36a0e4c90a6c5278e",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE": "efe522be4ce628f986e454bc1daa11ae92bb11ee07862c2864e218652ddd4e7c",
+        "SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT": "7f1a61c98c8ae73d4b182789c9ee816ed532e47108bb41deb4bb711dc3b129e4",
+        "SBX-SALY-LOGIN-R-DESIGN-TOKENS": "174779eb5f6cf2539b6c40e082a1e6f7c7b5d7965fee86b3b109e4abb417e95b",
+        "SBX-SALY-LOGIN-R-INT-LOGIN-API": "9e3eb9fb16957d2c852709b86ac2deaedc349441b8e8d4e6e2b85419180d1eea",
+        "SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE": "3abf7071c9c241c095361d2a7eaceb8603fe8f265579ec8063270a98559e90b3",
+        "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE": "e5b5b09780b50c640978b77599d705c813d2f5b79ddbd84777ad8fd672fddac3",
+        "SBX-SALY-LOGIN-R-LINKS-PENDING": "b1e965153d8fd14099a9f021064229f27b1f6b814832e0d777ca8aefdbb8496e",
+        "SBX-SALY-LOGIN-R-RECOVERY-ENTRY": "aabe7138120579929faa6383333e81be1efaeede68890099309b8ccf20e97d61",
+        "SBX-SALY-LOGIN-R-RESP-VIEWPORTS": "8a3e85a0b4a987848b194f934496c586983affa1837e58cd321045738efad3e7",
+        "SBX-SALY-LOGIN-R-THEME-RESOLUTION": "e293d410d57a9c8fe4b3daf8eb5ee140f500e9a374fbc3a50868c29fbf9a5e17"
+      },
       "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+  "source_main_sha": "9d0953945293d1f2dda8f4d840a45bde77c3495d"
 }
