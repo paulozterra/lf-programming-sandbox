@@ -187,6 +187,9 @@ def test_write_scope_stop_leaves_the_folder_and_hands_the_packet(tmp_path, monke
     packets = tmp_path / "packets"
     monkeypatch.setenv("LF_DECISION_PACKET_DIR", str(packets))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    # CHG-0971: req-1338's stored plan also has screen rules only in the
+    # BACKEND (test_chg0971_screen_rules); this test is about CHG-0967 only.
+    monkeypatch.setattr(ws, "screen_rules", lambda package, lots: [])
     with pytest.raises(t7_entry.EntryBlocked) as exc:
         t7_entry._write_scope(folder, "req-990090", "SBX-SALY-LOGIN", package, lots, source=SALY,
                               root=ROOT, base_sha=SHA, entries_before=before)

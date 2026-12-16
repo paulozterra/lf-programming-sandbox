@@ -21,6 +21,12 @@ exists:
   page does not exist yet must be in the write scope of a FRONTEND lot of the
   plan. Otherwise a BLOQUEA decision (``RUTA_FUERA_DE_ALCANCE``), same brake.
 
+* ``screen_rules`` (CHG-0971, owner decision 15/12/2026, audit of req-1364
+  ``F-LOTS-BROWSER-RULES-IN-BACKEND``): a rule whose behaviour runs on the
+  screen must reach a FRONTEND lot, and one the ficha declares FRONTEND-only
+  must not reach a lot of another area. Otherwise a BLOQUEA decision
+  (``REGLA_DE_PANTALLA_FUERA_DEL_FRONTEND``), same brake.
+
 Pure functions of (profile, vocabulary, analysis package, lot plan, checkout):
 nothing is read from GitHub, no exam, no oracle.
 """
@@ -42,6 +48,7 @@ SCHEMA = "LF_WRITE_SCOPE_OBLIGATIONS_V1"
 CLASSIFICATION = "OBLIGACION_FUERA_DE_ALCANCE"
 WARNING = "NOMBRE_RESERVADO_OTRO_SENTIDO"
 ROUTE_CLASSIFICATION = "RUTA_FUERA_DE_ALCANCE"
+SCREEN_RULE_CLASSIFICATION = "REGLA_DE_PANTALLA_FUERA_DEL_FRONTEND"
 ROUTE_KIND_TEXT = {"SCREEN": "la ruta de la pantalla", "ENTRY": "una ruta de entrada propia",
                    "PROVISIONAL": "un destino que debe existir con su vista provisional (P3.4)"}
 BACKTICK = re.compile(r"`([^`]+)`")
@@ -256,6 +263,114 @@ def route_decisions(screen: str, found: list[dict]) -> list[dict]:
             "options": ["CORREGIR_FICHA", "CORREGIR_ARMADO_DEL_LOTE"],
             "origin": {"ficha_path": row["reference"], "source_refs": []},
             "file": row["path"],
+        })
+    return sorted(result, key=lambda d: d["code"])
+
+
+def _contract_sections(package: dict) -> dict:
+    try:
+        sections = (package["programming_context_snapshot"]["decision_context"]["material_ledger"]
+                    ["source_detail"]["a3_material_contract"]["contract_sections"])
+    except (KeyError, TypeError):
+        return {}
+    return sections if isinstance(sections, dict) else {}
+
+
+def screen_rules(package: dict, lots: dict) -> list[dict]:
+    """CHG-0971: the rules whose behaviour runs on the screen, the analysis
+    areas that own each (``material_fronts``, planned or reused) and the
+    lots of the plan that carry each (a lot carries a rule when one of its
+    requirements comes from it, area-projected clones included).
+
+    A rule runs on the screen when the ficha declares ``obligation_areas``
+    with FRONTEND, or, if it declares none, when a field of the screen
+    contract names it (a field's behaviour is what the user sees and types).
+    A declaration without FRONTEND says it never runs on the screen. Rules
+    linked only to errors or other sections are not inferred here: their area
+    is ambiguous (see the CHG's proposal). Only rules the analysis carries
+    are checked; a rule it drops is another control's finding.
+
+    It stops when no FRONTEND front of the analysis owns the rule (a reused
+    FRONTEND part counts: it is already on the screen), or when a DATA or
+    BACKEND lot of the plan carries a FRONTEND-only rule."""
+    from analysis.a9.front_bindings import obligation_areas
+    by_ref, declared = {}, {}
+    for row in package.get("applicable_rules") or []:
+        if not isinstance(row, dict) or not isinstance(row.get("rule_code"), str):
+            continue
+        code = row["rule_code"]
+        by_ref[code] = code
+        if isinstance(row.get("source_ref"), str):
+            by_ref[row["source_ref"]] = code
+        areas = obligation_areas(row.get("valor_config"))
+        if areas is not None:
+            declared[code] = areas
+    screen = {}
+    for code, areas in declared.items():
+        if "FRONTEND" in areas:
+            screen[code] = "DECLARED"
+    for field in _contract_sections(package).get("fields") or []:
+        for ref in (field.get("rule_refs") or []) if isinstance(field, dict) else []:
+            code = by_ref.get(ref)
+            if code and code not in declared:
+                screen.setdefault(code, "FIELD")
+    source = {row["requirement_id"]: row.get("source_requirement_id")
+              for row in package.get("requirements") or []
+              if isinstance(row, dict) and isinstance(row.get("requirement_id"), str)}
+    owners = {}
+    for front in package.get("material_fronts") or []:
+        if not isinstance(front, dict):
+            continue
+        for rid in front.get("requirement_ids") or []:
+            code = source.get(rid)
+            if code in screen:
+                owners.setdefault(code, set()).add(str(front.get("execution_area")))
+    carriers = {}
+    for lot in (lots or {}).get("lots") or []:
+        if not isinstance(lot, dict):
+            continue
+        for rid in lot.get("requirement_ids") or []:
+            code = source.get(rid)
+            if code in screen:
+                carriers.setdefault(code, set()).add((str(lot.get("id")), str(lot.get("area"))))
+    out = []
+    for code in sorted(set(owners) | set(carriers)):
+        held = carriers.get(code, set())
+        front = sorted(lot for lot, area in held if area == "FRONTEND")
+        only = declared.get(code) == ["FRONTEND"]
+        # The CONTRATO lot (the API contract) carries every requirement of
+        # the screen by design; only the other implementation areas count.
+        foreign = sorted(lot for lot, area in held if area in ("DATA", "BACKEND")) if only else []
+        in_frontend = "FRONTEND" in owners.get(code, set())
+        out.append({"rule": code, "basis": screen[code], "areas": sorted(owners.get(code, set())),
+                    "frontend_lots": front, "frontend_owned": in_frontend,
+                    "foreign_lots": foreign, "ok": in_frontend and not foreign})
+    return out
+
+
+def screen_rule_decisions(screen: str, found: list[dict]) -> list[dict]:
+    """The BLOQUEA decisions of screen rules outside the FRONTEND lots."""
+    result = []
+    for row in found:
+        if row["ok"]:
+            continue
+        where = []
+        if not row["frontend_owned"]:
+            where.append("el análisis no la asigna al FRONTEND (" + (", ".join(row["areas"]) or "ningún área")
+                         + ")")
+        if row["foreign_lots"]:
+            where.append("la llevan lotes sin archivos de pantalla (" + ", ".join(row["foreign_lots"]) + ")")
+        basis = ("la ficha la declara en FRONTEND" if row["basis"] == "DECLARED"
+                 else "un campo de la pantalla la nombra")
+        result.append({
+            "code": f"REQUIRES_DECISION:{screen}:{row['rule']}#REGLA_DE_PANTALLA",
+            "classification": SCREEN_RULE_CLASSIFICATION,
+            "question": (f"`{row['rule']}` describe comportamiento de la pantalla ({basis}), pero "
+                         + " y ".join(where) + ". ¿Se declara su área en la ficha "
+                         "(`obligation_areas`) o se corrige el reparto del plan?"),
+            "options": ["DECLARAR_AREA_EN_LA_FICHA", "CORREGIR_REPARTO_DEL_PLAN"],
+            "origin": {"ficha_path": "effective_rules.json#" + row["rule"], "source_refs": []},
+            "file": "",
         })
     return sorted(result, key=lambda d: d["code"])
 
