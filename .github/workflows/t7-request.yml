@@ -69,6 +69,8 @@ jobs:
           LF_FICHA_GAPS_REPORT_DIR: ${{ runner.temp }}/ficha-gaps
           # CHG-0951 (PG-10): T7 leaves the decision packet of a stopped request here.
           LF_DECISION_PACKET_DIR: ${{ runner.temp }}/decision-packets
+          # CHG-1002: T7 leaves its UX-stage report here.
+          LF_UX_REPORT_DIR: ${{ runner.temp }}/ux-stage
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -115,6 +117,12 @@ jobs:
         if: always()
         continue-on-error: true
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/ficha_gaps_notice.py --root . --reports "$RUNNER_TEMP/ficha-gaps"
+      - name: Publish the UX stage report (UX request for the routine, or prototype notice)
+        # CHG-1002: SHADOW mode, never changes the admission's outcome; every
+        # outcome is printed. In ENFORCED mode the stop itself is the PG-10 packet.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/ux/ux_notice.py --root . --reports "$RUNNER_TEMP/ux-stage"
       - name: Never silent - publish FICHA_REVISION_NO_DISPONIBLE when the ficha notice failed
         if: always() && steps.ficha_notice.outcome == 'failure'
         continue-on-error: true

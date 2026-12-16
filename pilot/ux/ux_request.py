@@ -42,37 +42,50 @@ def config(path: Path = CONFIG) -> dict:
     return data
 
 
+# Owner, 16/12/2026: a changed prototype on a request whose plan has no
+# FRONTEND lot does not stop it; the request carries this notice instead.
+NOTICE_PROTOTYPE_NOT_BUILT = "PROTOTIPO_CAMBIO_SIN_LOTE_FRONTEND"
+NOTICE_TEXT = "el prototipo cambió y este pedido no lo implementa"
+
+
 def decide(*, request_kind: str, areas, contract: dict, spec: dict | None,
            touches_visual: bool | None = None, request_created_at: str | None = None,
            cfg: dict | None = None) -> dict:
     """Decision for one screen of one request. Never raises for a missing spec:
     that is exactly what the stage asks for.
 
-    Returns {"outcome", "reason", "gaps", "mode", "pauses"} where outcome is
-    LEGACY | NOT_APPLICABLE | SATISFIED | REQUIRED and pauses is true only for
-    REQUIRED in ENFORCED mode."""
+    `areas` are the areas of the request's plan (its lots): the stage enters
+    only when the plan has a FRONTEND lot (owner, 16/12/2026).
+
+    Returns {"outcome", "reason", "gaps", "mode", "pauses", "notice"} where
+    outcome is LEGACY | NOT_APPLICABLE | SATISFIED | REQUIRED, pauses is true
+    only for REQUIRED in ENFORCED mode, and notice is NOTICE_PROTOTYPE_NOT_BUILT
+    when the screen's prototype changed but the plan has no FRONTEND lot: the
+    request does not stop, it carries that notice."""
     cfg = cfg or config()
     mode = cfg["mode"]
     kind = KINDS.get(str(request_kind).upper())
     if kind is None:
         raise UxBlocked("UX_REQUEST_KIND_INVALID")
 
-    def out(outcome, reason, gaps=()):
+    def out(outcome, reason, gaps=(), notice=None):
         return {"outcome": outcome, "reason": reason, "gaps": list(gaps), "mode": mode,
-                "pauses": outcome == "REQUIRED" and mode == "ENFORCED"}
+                "pauses": outcome == "REQUIRED" and mode == "ENFORCED", "notice": notice}
 
     cutoff = cfg.get("applies_to_requests_created_after")
     if cutoff and (not request_created_at or str(request_created_at) <= str(cutoff)):
         return out("LEGACY", "PEDIDO_ANTERIOR_A_LA_ETAPA")
-    if "FRONTEND" not in {str(a).upper() for a in (areas or [])}:
-        return out("NOT_APPLICABLE", "SIN_AREA_FRONTEND")
     visual = contract.get("visual") if isinstance(contract, dict) else None
     proto = visual_spec.ficha_prototype(visual)
+    stale = proto is not None and spec is not None and isinstance(spec.get("prototype"), dict) \
+        and spec["prototype"].get("content_sha256") != proto.get("content_sha256")
+    if "FRONTEND" not in {str(a).upper() for a in (areas or [])}:
+        # The plan builds no screen: never stop it; say so if the prototype moved.
+        return out("NOT_APPLICABLE", "SIN_AREA_FRONTEND",
+                   notice=NOTICE_PROTOTYPE_NOT_BUILT if stale else None)
     if proto is None:
         return out("NOT_APPLICABLE", "PANTALLA_SIN_PROTOTIPO")
     gaps = visual_spec.completeness(spec, contract)
-    stale = spec is not None and isinstance(spec.get("prototype"), dict) \
-        and spec["prototype"].get("content_sha256") != proto.get("content_sha256")
     if stale:
         return out("REQUIRED", "PROTOTIPO_CAMBIO", gaps)
     if kind == "MODIFY" and not touches_visual:

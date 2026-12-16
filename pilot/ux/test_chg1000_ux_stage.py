@@ -352,7 +352,15 @@ def test_applicability_rule(spec, contract, ficha):
     moved = copy.deepcopy(contract)
     moved["visual"]["prototype"]["content_sha256"] = "d" * 64
     changed = d(spec=spec, contract=moved, request_kind="MODIFY", touches_visual=False)
-    assert (changed["outcome"], changed["reason"]) == ("REQUIRED", "PROTOTIPO_CAMBIO")
+    assert (changed["outcome"], changed["reason"], changed["notice"]) == ("REQUIRED", "PROTOTIPO_CAMBIO", None)
+    # Owner, 16/12/2026: without a FRONTEND lot in the plan the stage never stops
+    # the request; a changed prototype leaves a notice, an unchanged one nothing.
+    no_front = d(spec=spec, contract=moved, areas=["BACKEND"], cfg=_cfg("ENFORCED"))
+    assert (no_front["outcome"], no_front["reason"], no_front["pauses"], no_front["notice"]) == \
+        ("NOT_APPLICABLE", "SIN_AREA_FRONTEND", False, ux_request.NOTICE_PROTOTYPE_NOT_BUILT)
+    assert d(spec=spec, areas=["BACKEND"])["notice"] is None
+    assert d(spec=None, contract=moved, areas=["BACKEND"])["notice"] is None
+    assert d(spec=spec, contract=ficha, areas=["BACKEND"])["notice"] is None
     assert d(cfg=_cfg(cutoff="2026-12-20T00:00:00Z"), request_created_at="2026-12-16T10:00:00Z")["outcome"] \
         == "LEGACY"
     assert d(cfg=_cfg(cutoff="2026-12-20T00:00:00Z"), request_created_at="2026-12-21T10:00:00Z")["outcome"] \

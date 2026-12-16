@@ -151,6 +151,10 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
             # say what the ficha declares; a difference stops the new request.
             _contract_halt(folder, slug, code, package, None, source=source, root=root,
                            base_sha=base_sha, entries_before=entries_before)
+            # CHG-1002: no lot is planned, so the stage never stops this
+            # request; it only reports (and notices a changed prototype).
+            _visual_stage(folder, slug, code, package, None, raw, source=source, root=root,
+                          base_sha=base_sha, entries_before=entries_before)
         write_analysis_report(root, slug, source)
         _shadow_rule_coverage(root, slug)
         return {"request": slug, "screen": code, "status": "REUSE_AS_IS",
@@ -190,6 +194,12 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         # template, exam or attempt exists. A stored plan is replayed as is.
         _write_scope(folder, slug, code, package, lots, source=source, root=root,
                      base_sha=base_sha, entries_before=entries_before)
+        # CHG-1002: the UX stage, once the plan says which areas are built and
+        # before any template, exam or attempt exists. In SHADOW it only
+        # reports; in ENFORCED a screen with a prototype and no complete visual
+        # spec waits here. A stored plan is replayed as is.
+        _visual_stage(folder, slug, code, package, lots, raw, source=source, root=root,
+                      base_sha=base_sha, entries_before=entries_before)
     if not planned_before:
         # CHG-0889: before any lot opens (and in T7 dry runs); a stored plan
         # is replayed as before.
@@ -436,6 +446,35 @@ def _halt(folder: Path, slug: str, package: dict, decisions: list[dict], *, sour
         print(line, file=sys.stderr)
     _summary(lines)
     raise EntryBlocked(DECISION_BLOCKED)
+
+
+def _visual_stage(folder: Path, slug: str, screen: str, package: dict, lots: dict | None,
+                  raw: bytes, *, source: Path, root: Path, base_sha: str,
+                  entries_before: set) -> None:
+    """CHG-1002 (owner decision 16/12/2026): the UX stage of a NEW request.
+    It never changes T7's output in SHADOW mode; a failure of the stage itself
+    is one warning line there. In ENFORCED mode a REQUIRED decision stops the
+    request with the PG-10 packet, and a stage that cannot decide blocks."""
+    from pilot.ux import t7_stage
+    try:
+        report = t7_stage.evaluate(slug, source, raw, lots)
+    except Exception as exc:  # noqa: BLE001 - reported, never silent
+        report = t7_stage.unavailable(slug, exc)
+    lines = t7_stage.log_lines(report)
+    for line in lines:
+        print(line, file=sys.stderr)
+    _summary(lines)
+    try:
+        t7_stage.write_report(report)
+    except OSError:
+        print("T7_UX:" + t7_stage.UNAVAILABLE + ":REPORT_NOT_WRITTEN", file=sys.stderr)
+    if report.get("status") != "OK":
+        if report.get("mode") == "ENFORCED":
+            raise EntryBlocked("ETAPA_UX_INDETERMINADA")
+        return
+    if report["pauses"]:
+        _halt(folder, slug, package, [t7_stage.decision(screen, report)], source=source,
+              root=root, base_sha=base_sha, entries_before=entries_before)
 
 
 FICHA_REPORT_DIR_ENV = "LF_FICHA_GAPS_REPORT_DIR"
