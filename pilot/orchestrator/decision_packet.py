@@ -86,6 +86,11 @@ RISK[CONTRACT_CLASS] = ("El contrato de la API que el plan reutiliza dice otra c
                         "respuestas, códigos de error, cuerpos o petición): el constructor tendría dos fuentes "
                         "que se contradicen y el examen mediría una de ellas; el lote perdería intentos por una "
                         "diferencia que nadie decidió (pedido del owner del 15/12/2026, CHG-0975).")
+LEDGER_CLASS = "REGLA_SIN_COBERTURA_EN_EL_PLAN"
+RISK[LEDGER_CLASS] = ("Una regla de la ficha quedaría sin lote que la implemente, sin reutilización con la "
+                      "misma huella y sin diferimiento del owner: nadie estaría obligado a cumplirla ni el "
+                      "examen a cubrirla, y el pedido podría cerrarse con la regla sin cumplir (libro de "
+                      "reglas, decisión del owner del 16/12/2026, CHG-0944).")
 # CHG-0977: what plans a FRONTEND lot's pages; a change here resumes a route stop.
 # CHG-0971: and the A9 area partition, which decides which lot carries a rule.
 PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/atomize.py",
@@ -111,10 +116,22 @@ def planner_sha256() -> str:
 
 
 def resume_pin(fixture: Path, scope: bool = False, route: bool = False,
-               contract: bool = False) -> str:
+               contract: bool = False, ledger: bool = False) -> str:
     """CHG-0977: ``route`` adds the lot planner to the pin (``scope`` or not).
     CHG-0975: ``contract`` adds the versioned contracts and their comparator,
-    so correcting the ficha, a contract or the comparator resumes the request."""
+    so correcting the ficha, a contract or the comparator resumes the request.
+    CHG-0944: ``ledger`` adds the lot planner and the rule ledger itself, so
+    correcting the ficha, the plan or the ledger resumes the request."""
+    if ledger:
+        root = Path(__file__).resolve().parents[2]
+        base = resume_pin(fixture, scope, True, contract)
+        parts = []
+        for rel in ("pilot/orchestrator/rule_ledger.py", "pilot/orchestrator/plan_lots.py"):
+            try:
+                parts.append(hashlib.sha256((root / rel).read_bytes()).hexdigest())
+            except OSError:
+                parts.append("-")
+        return hashlib.sha256(f"{base}:{LEDGER_CLASS}:{':'.join(parts)}".encode()).hexdigest()
     if contract:
         root = Path(__file__).resolve().parents[2]
         from pilot.orchestrator import contract_ficha
@@ -165,6 +182,12 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == LEDGER_CLASS:
+        return ("Un PR que corrija la regla en la ficha (`" + path + "` en `" + fixture_rel + "`), el armado "
+                "del plan (`plan_lots.py`, `atomize.py`, el reparto por áreas) o el libro de reglas "
+                "(`pilot/orchestrator/rule_ledger.py`), o que registre el diferimiento del owner, entra a "
+                "main. La T7 programada vuelve a analizar el pedido; no hay lotes abiertos, así que no se "
+                "gasta ningún intento.")
     if classification == CONTRACT_CLASS:
         return ("Un PR que corrija la ficha (`" + fixture_rel + "`) o el contrato (`" + path + "`), o el "
                 "comparador `pilot/orchestrator/contract_ficha.py`, entra a main. La T7 programada vuelve a "
@@ -226,7 +249,8 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
         "resume_pin": resume_pin(fixture, scope=any(
             d.get("classification") == SCOPE_CLASS for d in decisions), route=any(
             d.get("classification") in (ROUTE_CLASS, SCREEN_RULE_CLASS) for d in decisions),
-            contract=any(d.get("classification") == CONTRACT_CLASS for d in decisions)),
+            contract=any(d.get("classification") == CONTRACT_CLASS for d in decisions),
+            ledger=any(d.get("classification") == LEDGER_CLASS for d in decisions)),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
         # Owner decision 14/12/2026: deferred items do not stop the request.
@@ -282,6 +306,10 @@ def body(doc: dict) -> str:
     if any(d.get("classification") == CONTRACT_CLASS for d in doc["decisions"]):
         lines[-1:] = ["", "El contrato de la API que el plan reutiliza difiere de lo que declara la ficha "
                       "(CHG-0975): no se abrió ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == LEDGER_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Hay reglas de la ficha que el plan no cubre con un lote, con reutilización de la "
+                      "misma huella ni con un diferimiento del owner (libro de reglas, CHG-0944): no se abrió "
+                      "ningún lote ni se generó examen.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",
