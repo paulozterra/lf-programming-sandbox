@@ -9,7 +9,8 @@ Nunca hay nada en claro en esta carpeta: el CI (`pilot/ux/prototype_store.py ver
   `{"ref", "content_sha256", "ciphertext_sha256", "bundle"}`. `content_sha256` es la huella del árbol de archivos
   (ruta y sha256 de cada uno, en orden): no cambia al volver a empaquetar o cifrar el mismo prototipo.
 - Quién escribe aquí: solo el coordinador o el owner, por PR humano (`prototype_store.py register`, con la carpeta
-  en claro **fuera** del repo). Ningún PR de la ruta ni de un bot toca esta carpeta (Política C la prohíbe).
+  en claro **fuera** del repo). Ningún PR de la ruta ni de un bot debe tocar esta carpeta: falta que el owner apruebe sumarla a los
+  prefijos prohibidos de Política C (`auto_integrate.py` está fijado por huella con su aprobación) y la regla del repo.
 - Quién descifra: solo la rutina UX, en su carpeta temporal privada, con la clave de su entorno privado
   (`PILOT_PROTOTYPE_AGE_KEY`). Ningún workflow de este repo público tiene esa clave.
 

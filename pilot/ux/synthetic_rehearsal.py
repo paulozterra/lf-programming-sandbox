@@ -38,10 +38,12 @@ from pilot.ux import derive_spec, measure, prototype_store, ux_request, ux_revie
 
 ROOT = Path(__file__).resolve().parents[2]
 FIX = Path(__file__).resolve().parent / "fixtures/synthetic_saly_login"
-FICHA = "analysis/fixtures/sbx_saly_login"
+# The case's codes live in the fixture, not in pilot/ code (T2 guard).
+CASE = json.loads((FIX / "rehearsal.json").read_text("utf-8"))
+FICHA = CASE["ficha"]
 # The synthetic pages show the ficha's approved logos (CHG-0939), read from
 # the ficha's own brand_assets: never a copy in the fixtures.
-LOGOS = {"logo-wide.png": "SBX-SALY-ASSET-LOGO-NAVY-WIDE", "logo-light.png": "SBX-SALY-ASSET-LOGO-LIGHT"}
+LOGOS = CASE["logos"]
 
 
 def _asset_paths() -> dict:
@@ -162,7 +164,7 @@ def main(argv=None) -> int:
         # compare with every criterion; captures against the prototype's.
         hooks = {"probe": "SBX_UX_PROBE_V1", "entry": spec["route"], "theme": {"mode": "media"},
                  "elements": {e: visual_spec.hook_selector(spec, e) for e in probe["elements"]},
-                 "states": [{**st, "actions": [{"click": visual_spec.hook_selector(spec, "SBX-SALY-LOGIN-EL-SUBMIT")}]}
+                 "states": [{**st, "actions": [{"click": visual_spec.hook_selector(spec, CASE["dialog_trigger"])}]}
                             for st in probe["states"]]}
         (tmp / "shots_proto").mkdir()
         measure.run(str(clear), probe, cfg["viewports"], cfg["themes"], a.executable, shots=tmp / "shots_proto")

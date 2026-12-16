@@ -39,6 +39,8 @@ Lo configura el owner (ver `pilot/prototypes/README.md`):
 2. `recipient.txt`;
 3. la variable del entorno de la rutina;
 4. una regla del repo sobre `pilot/prototypes/**`.
+5. aprobar que Política C (`auto_integrate.is_prohibited`) sume `pilot/prototypes/`: el archivo está fijado por
+   huella con su aprobación (`test_s2_r1`), así que este PR no lo toca.
 
 ## Mapa de piezas
 
@@ -48,7 +50,7 @@ el ensayo que lo demuestra. "Ahora" es este PR; "Después" es un PR posterior, s
 | # | Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |
 |---|---|---|---|---|---|---|
 | 1 | Prototipo cifrado (`pilot/prototypes/`, `prototype_store`) | age; `recipient.txt` (owner); `visual.prototype` de la ficha | rutina UX; `ux_request` (huella); CI (`verify`) | **Ahora**: pieza nueva | No desconecta nada. Mientras no haya `recipient.txt`, `register` frena con `PROTOTYPE_RECIPIENT_NOT_CONFIGURED` | `test_register_verify_decrypt_roundtrip`, `test_unsafe_bundles_are_refused`, `test_live_store_holds_nothing_in_clear`; ensayo sintético, paso 1 |
-| 2 | Política C (`auto_integrate.is_prohibited`) y protecciones | prefijos prohibidos | `auto-integrate.yml` | **Ahora**: suma `pilot/prototypes/` (endurece; ningún bot la tocaba). **Después**: tipo de rama `ux` (`lf/ux/<ficha>`) con `ux_policy` y `ux_request.verify_issue`, como `exam` con `exam_policy`. **Owner**: regla del repo sobre `pilot/prototypes/**` | Las ramas actuales no cambian | `test_forbidden_paths` (con el prototipo), suite completa de `test_auto_integrate` |
+| 2 | Política C (`auto_integrate.is_prohibited`) y protecciones | prefijos prohibidos | `auto-integrate.yml` | **Ahora**: nada (`auto_integrate.py` está fijado por huella con aprobación del owner, `test_s2_r1`). **Owner**: aprobar que `is_prohibited` sume `pilot/prototypes/` (endurece; ningún bot lo tocaba hoy, y el lote FRONTEND tampoco puede por su alcance de escritura) y la regla del repo sobre `pilot/prototypes/**`. **Después**: tipo de rama `ux` (`lf/ux/<ficha>`) con `ux_policy` y `ux_request.verify_issue`, como `exam` con `exam_policy`, en un PR propio con el sí del owner | Las ramas actuales no cambian | `test_ux_pr_paths`; en el PR de Política C, `test_forbidden_paths` con el prototipo y la huella nueva aprobada |
 | 3 | Mecanismo age de exámenes, `exam_policy`, `PILOT_HOLDOUT_AGE_KEY` | `pilot/holdouts/recipient.txt` | Worker, T40, examinador | Ninguno: clave aparte | — | Archivos sin tocar |
 | 4 | Formato `SBX_VISUAL_SPEC_V1` (`visual_spec`) | ficha (`context.elements`, `route`, `visual.prototype`) | readiness, A9, ledger, `visual_tests`, `ux_policy`, `ux_review` | **Ahora**: pieza nueva | — | `test_derived_spec_is_valid_complete_and_public_safe`, `test_invalid_or_unsafe_specs_are_rejected`, `test_completeness_gaps` |
 | 5 | Ficha: A1–A9, `fixture_normalize`, `ficha_readiness`, `ficha_gaps_notice`, `SOURCE_PIN`, `source_manifest`, pruebas atadas a fichas (CHG-0969/0972) | archivos de la ficha fijados por sha256 | T7, `auto_integrate` (recalcula `ficha_gaps.json` y `analysis.json`) | **Después**: `visual_spec.json` es archivo nuevo de la ficha, listado en `SOURCE_PIN`. `ficha_readiness.gaps` suma `visual_spec.completeness`, que solo da huecos si la ficha declara prototipo; `ficha_gaps_notice` los publica | Una ficha sin prototipo da `[]`: mismo resultado que main | `test_every_ficha_on_main_is_out_of_scope_today`; regla 8 con los 18 pedidos en el PR de conexión |
