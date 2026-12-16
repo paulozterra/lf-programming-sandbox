@@ -91,6 +91,11 @@ RISK[LEDGER_CLASS] = ("Una regla de la ficha quedaría sin lote que la implement
                       "misma huella y sin diferimiento del owner: nadie estaría obligado a cumplirla ni el "
                       "examen a cubrirla, y el pedido podría cerrarse con la regla sin cumplir (libro de "
                       "reglas, decisión del owner del 16/12/2026, CHG-0944).")
+VISUAL_CLASS = "ESPERANDO_ESPECIFICACION_VISUAL"
+RISK[VISUAL_CLASS] = ("La pantalla tiene prototipo y no tiene especificación visual completa y vigente: el "
+                      "lote FRONTEND seguiría solo colores y medidas sueltas, sin la composición, y el "
+                      "resultado quedaría lejos del prototipo (prueba en vivo de req-1364; decisión del owner "
+                      "del 16/12/2026, CHG-1002).")
 # CHG-0977: what plans a FRONTEND lot's pages; a change here resumes a route stop.
 # CHG-0971: and the A9 area partition, which decides which lot carries a rule.
 PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/atomize.py",
@@ -182,6 +187,12 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == VISUAL_CLASS:
+        # CHG-1002: the UX routine's PR adds the spec and its SOURCE_PIN.json
+        # entry, so the ficha pin changes and the request resumes.
+        return ("La rutina UX mide el prototipo y abre el PR con `" + path + "` y su entrada en "
+                "`SOURCE_PIN.json` de `" + fixture_rel + "`. Cuando entra a main, la T7 programada vuelve a "
+                "analizar el pedido; no hay lotes abiertos, así que no se gasta ningún intento.")
     if classification == LEDGER_CLASS:
         return ("Un PR que corrija la regla en la ficha (`" + path + "` en `" + fixture_rel + "`), el armado "
                 "del plan (`plan_lots.py`, `atomize.py`, el reparto por áreas) o el libro de reglas "
@@ -310,6 +321,10 @@ def body(doc: dict) -> str:
         lines[-1:] = ["", "Hay reglas de la ficha que el plan no cubre con un lote, con reutilización de la "
                       "misma huella ni con un diferimiento del owner (libro de reglas, CHG-0944): no se abrió "
                       "ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == VISUAL_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "La pantalla tiene prototipo y su especificación visual no está lista (etapa UX, "
+                      "CHG-1002): el plan de lotes se calculó y se descartó; no se abrió ningún lote ni se "
+                      "generó examen. La rutina UX ya tiene su solicitud `UX_REQUEST`.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",

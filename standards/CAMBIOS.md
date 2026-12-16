@@ -512,3 +512,4 @@
 | CHG-0988 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1391 |
 | CHG-1000 | ADDITIVE | Etapa UX de la ruta, primera parte: mapa de piezas, especificación visual SBX_VISUAL_SPEC_V1, prototipo cifrado, rutina UX y pruebas visuales (en sombra, sin conectar a T7) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1403 |
 | CHG-1001 | EDITORIAL | Política C prohíbe pilot/prototypes/ a los PR de bot (prototipos privados de la etapa UX) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1404 |
+| CHG-1002 | ADDITIVE | Etapa UX conectada a T7 en sombra: entra solo con lote FRONTEND en el plan, pausa PG-10 ESPERANDO_ESPECIFICACION_VISUAL y solicitud para la rutina UX |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1405 |
