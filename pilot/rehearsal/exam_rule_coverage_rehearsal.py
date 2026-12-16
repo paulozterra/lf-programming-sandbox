@@ -9,17 +9,24 @@ coverage of a new exam.
 (``tree_clean`` checks the tree was not touched). The clone stands for main
 before the exam of req1364frontend22 (the lot SOL-001 of req-1364, variant of
 req1364frontend2): its exam, its metadata, its registration, its task-pack
-and its generated context are removed from the clone, never read (rule 4).
+and its generated context are removed from the clone, never read (rule 4),
+and the lot's integration leaves the clone's registry (implemented.json).
+The ficha is the one the request pinned (from the clone's history: main has
+v6.3 since #1398, req-1364 was planned with v6.2).
 The exam, the reference and the mutant are the SYNTHETIC ones of
 pilot/rehearsal/fixtures/variant_path (one browser case on /saly-login,
 derived from the ficha's email label). GitHub is only read (the request's
 issue, with the job's read-only token); nothing is sent. "age" is a copy (no
-cryptography, no key), as in variant-path and exam-withdrawal.
+cryptography, no key), as in variant-path and exam-withdrawal. req-1364 is
+closed today: the lifecycle check runs for real and its answer is recorded
+(``request_state_today``), but does not stop the run, which stands for the
+moment before the exam, when the request was open.
 
 Steps; the run stops at the first one that fails (``stopped_at``):
 
   1_brief          the examiner brief carries the lot's rules and the
-                   declaration (argument, schema, reason catalogue)
+                   declaration (argument, schema, reason catalogue); recorded,
+                   never a stop (main's brief has none)
   2_sin_caso       publish_exam.main() without a declaration: the synthetic
                    exam names one rule of the lot, so it is NOT published
                    (EXAM_RULE_WITHOUT_CASE:<the other rules>), before the
@@ -46,6 +53,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -63,6 +71,7 @@ REASON = "SOLO_NAVEGADOR_REAL"
 
 SUMMARY = {
     "coverage_module": ("0_codigo", "coverage_module"),
+    "brief_carries_lot_rules": ("1_brief", "carries_lot_rules"),
     "brief_lot_rules": ("1_brief", "lot_rules"),
     "brief_declaration_argument": ("1_brief", "declaration_argument"),
     "sin_caso_status": ("2_sin_caso", "status"),
@@ -89,9 +98,42 @@ def before_the_exam(work: Path) -> list[str]:
              if VARIANT in Path(p).name or f"/{VARIANT}/" in f"/{p}"]
     for rel in paths:
         (work / rel).unlink()
+    # The lot was not integrated yet: its entry leaves the clone's registry.
+    implemented = work / "pilot/registry/implemented.json"
+    registry = json.loads(implemented.read_text("utf-8"))
+    kept = [e for e in registry["entries"] if not (e.get("request") == REQUEST and e.get("lot") == LOT)]
+    if len(kept) != len(registry["entries"]):
+        registry["entries"] = kept
+        implemented.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        paths.append("pilot/registry/implemented.json#" + REQUEST + "/" + LOT)
+    paths += pinned_ficha(work)
     vp.commit(work, f"ensayo CHG-0937: main antes del examen de {VARIANT}")
     assert not (folder / "claude_meta" / f"{VARIANT}.json").exists()
     return sorted(paths)
+
+
+def pinned_ficha(work: Path) -> list[str]:
+    """The ficha the request pinned (A9: effective_rules.json@<sha256>), from
+    the clone's history, when main has a later one (v6.3 after req-1364): the
+    exam of a request is written against the ficha it was planned with."""
+    import re
+    analysis = json.loads((vp.folder(work) / "analysis.json").read_text("utf-8"))
+    ref = analysis["programming_context_snapshot"]["source_snapshot_inputs"][
+        "rule_fixture_provenance"]["effective_rules.json"]
+    fixture, digest = re.fullmatch(r"fixture://([a-zA-Z0-9_-]+)/effective_rules\.json@([a-f0-9]{64})",
+                                   ref).groups()
+    folder = f"analysis/fixtures/{fixture}"
+    current = (work / folder / "effective_rules.json").read_bytes()
+    if hashlib.sha256(current).hexdigest() == digest:
+        return []
+    for commit in vp.git(work, "log", "--format=%H", "--", folder + "/effective_rules.json").split():
+        raw = subprocess.run(["git", "-C", str(work), "show", f"{commit}:{folder}/effective_rules.json"],
+                             capture_output=True, timeout=60).stdout
+        if hashlib.sha256(raw).hexdigest() == digest:
+            vp.git(work, "rm", "-rq", folder)
+            vp.git(work, "checkout", commit, "--", folder)
+            return [f"{folder}@{commit[:12]}"]
+    raise RuntimeError("REHEARSAL_RULE_COVERAGE_PINNED_FICHA_NOT_FOUND")
 
 
 def lot_rules(work: Path) -> list[str]:
@@ -108,8 +150,9 @@ def step_brief(p, work: Path, ctx: dict) -> None:
         p.done("1_brief", False, status=vp.code(exc))
     coverage = brief.get("rule_coverage") or {}
     argument = (coverage.get("declaration") or {}).get("argument", "")
-    p.done("1_brief", coverage.get("requirement_ids") == lot_rules(work)
-           and argument.startswith("--not-examinable"),
+    # Recorded, not a stop: main's brief has no declaration, and the next
+    # step shows what main then publishes.
+    p.done("1_brief", True, carries_lot_rules=coverage.get("requirement_ids") == lot_rules(work),
            lot_rules=len(coverage.get("requirement_ids") or []),
            declaration_argument=argument.split(" ", 1)[0], reasons=sorted(coverage.get("reasons") or {}))
 
@@ -139,8 +182,23 @@ def publish(work: Path, scratch: Path, tmp: Path, extra: list[str]) -> dict:
         doctor.append(1)
         return None if LIGHT else real_doctor(*a, **k)
 
+    from pilot.orchestrator import request_lifecycle as lifecycle
+    real_open = lifecycle.require_open
+    today: list[str] = []
+
+    def open_before_the_exam(request, api, **kw):
+        """The real check runs and its answer today is recorded (req-1364 is
+        closed now); the rehearsal stands for the moment before the exam, when
+        the request was open, so it does not stop here."""
+        try:
+            real_open(request, api, **kw)
+            today.append("REQUEST_OPEN")
+        except Exception as exc:
+            today.append(vp.code(exc))
+
     stubs = [patch.object(sys, "argv", argv), patch.object(pe, "encrypt_roundtrip", side_effect=copy_encrypt),
-             patch.object(pe, "environment_doctor", side_effect=counted_doctor)]
+             patch.object(pe, "environment_doctor", side_effect=counted_doctor),
+             patch.object(lifecycle, "require_open", side_effect=open_before_the_exam)]
     if LIGHT:
         stubs += [patch.object(pe, "visible_preflight", return_value=0),
                   patch.object(pe, "exercise_v2", return_value={"results": [{}, {}], "reference_seconds": 0}),
@@ -158,9 +216,9 @@ def publish(work: Path, scratch: Path, tmp: Path, extra: list[str]) -> dict:
     try:
         result = json.loads(lines[-1])
     except ValueError:
-        result = {"status": lines[-1][:400]}
+        result = {"status": lines[-1]}
     return {"rc": rc, "status": str(result.get("status")), "files_written": sorted(written),
-            "doctor_calls": len(doctor), "result": result}
+            "doctor_calls": len(doctor), "result": result, "request_state_today": today}
 
 
 def step_without_case(p, work: Path, scratch: Path, tmp: Path, ctx: dict) -> None:
@@ -173,7 +231,8 @@ def step_without_case(p, work: Path, scratch: Path, tmp: Path, ctx: dict) -> Non
     p.done("2_sin_caso", run["rc"] != 0 and bool(missing) and len(named) >= 1
            and run["doctor_calls"] == 0 and run["files_written"] == [],
            status=status.split(":", 1)[0], missing=len(missing), named_by_the_exam=named,
-           doctor_calls=run["doctor_calls"], files_written=run["files_written"])
+           doctor_calls=run["doctor_calls"], files_written=run["files_written"],
+           request_state_today=run["request_state_today"])
 
 
 def step_declared(p, work: Path, scratch: Path, tmp: Path, ctx: dict) -> None:
@@ -263,11 +322,11 @@ def main(argv: list[str]) -> int:
             raise RuntimeError("REHEARSAL_RULE_COVERAGE_TOKEN_MISSING")
         os.environ.setdefault("GITHUB_REPOSITORY", vp.REPO)
         work = vp.clone(tree, tmp / "work")
-        facts["removed_before_the_exam"] = before_the_exam(work)
-        scratch = vp.clone(work, tmp / "main")
         os.chdir(work)
         for sub in ("vendor/programming-agent/src", "pilot/worker_v08", "pilot/orchestrator", "pilot", ""):
             sys.path.insert(0, str(work / sub) if sub else str(work))
+        facts["removed_before_the_exam"] = before_the_exam(work)
+        scratch = vp.clone(work, tmp / "main")
         present = (work / "pilot/worker_v08/exam_rule_coverage.py").is_file()
         path.steps["0_codigo"] = {"ok": True, "coverage_module": "PRESENT" if present else "ABSENT"}
         ctx: dict = {}

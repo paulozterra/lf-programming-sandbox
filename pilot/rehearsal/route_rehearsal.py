@@ -42,7 +42,8 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-readiness", "exam-derivation", "t7-remark",
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
-         "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path")
+         "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path",
+         "rule-coverage")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -53,7 +54,10 @@ PRECHECK_KINDS = ("native-precheck",)
 # the real request: queue, brief, publish_exam with a synthetic exam (needs the
 # examiner's environment), registration, its T40, the Worker's gates. Same
 # examiner job, with only the job's read-only token; facts compared.
-VARIANT_PATH_KINDS = ("variant-path",)
+# CHG-0937 (rule ledger, cut 2): the per-rule coverage of a new exam on the
+# real request req-1364, publish_exam with a synthetic exam (examiner's
+# environment) and the exam branch's T40. Same examiner job and read token.
+VARIANT_PATH_KINDS = ("variant-path", "rule-coverage")
 VARIANT_PATH_TIMEOUT = 22 * 60
 # CHG-0912: the examiner's Chromium with Playwright's hosts blocked (own job:
 # the side's examiner_env.sh, the Worker's install as control, the FRONTEND
@@ -740,6 +744,22 @@ def variant_path_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
     return value
 
 
+def rule_coverage_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
+    """CHG-0937: the per-rule coverage of a new exam (exam_rule_coverage_rehearsal.py),
+    with only the job's read-only GITHUB_TOKEN (as GH_TOKEN); nothing is sent."""
+    report = out_dir / "rule-coverage.json"
+    env = clean_env()
+    if read_token:
+        env["GH_TOKEN"] = read_token
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("exam_rule_coverage_rehearsal.py")),
+                   str(tree), str(report)], tree, env, timeout=VARIANT_PATH_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_RULE_COVERAGE_NO_REPORT",
+        "facts": {"status": "REHEARSAL_RULE_COVERAGE_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def write_scope_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0967: the ficha and the profile against what the lots may write;
     reserved key names (the side's T7, offline, in a disposable clone)."""
@@ -1002,6 +1022,8 @@ def cmd_side(args) -> int:
         value = write_scope_side(tree, out.parent)
     elif kind == "variant-path":
         value = variant_path_side(tree, out.parent, read_token)
+    elif kind == "rule-coverage":
+        value = rule_coverage_side(tree, out.parent, read_token)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -1076,7 +1098,8 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
     if kind in ("reuse-attested", "ficha-readiness", "exam-derivation", "audit-ficha-brecha",
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
-                "retire-trigger", "blocked-lot", "write-scope", "variant-path"):
+                "retire-trigger", "blocked-lot", "write-scope", "variant-path",
+                "rule-coverage"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},
