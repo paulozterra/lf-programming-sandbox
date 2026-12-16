@@ -101,8 +101,8 @@ def _synthetic(root: Path, erc, rule_ledger) -> Path:
     package = {"applicable_rules": [{"rule_code": c, "requirement_id": "REQ-" + c, "valor_config": {}}
                                     for c in rules],
                "requirements": [{"requirement_id": "REQ-" + c, "source_requirement_id": c,
-                                 "scope_id": "SBX-DEMO-BACKEND", "outcome": "hace " + c} for c in rules],
-               "deferred_items": [{"code": "DIFERIDO:SBX-DEMO:X", "owner_decision_date": "2026-12-16",
+                                 "scope_id": "ENSAYO-CIERRE-BACKEND", "outcome": "hace " + c} for c in rules],
+               "deferred_items": [{"code": "DIFERIDO:ENSAYO-CIERRE:X", "owner_decision_date": "2026-12-16",
                                    "leaves_out": {"rules": ["R-LATER"]}}],
                "material_fronts": []}
     reuse = {"obligations": [{"requirement_id": "REQ-R-CASE", "decision": "BUILD_NEW", "evidence": {}},
