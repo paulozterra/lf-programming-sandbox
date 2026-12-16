@@ -182,7 +182,31 @@ def test_other_briefs_are_byte_identical_to_main(main_tree, tmp_path, request_id
     before = _cli_brief(main_tree, main_tree, tmp_path / "main", request_id, task, lot_id)
     after = _cli_brief(ROOT, main_tree, tmp_path / "now", request_id, task, lot_id)
     assert before[0] == "EXAMINER_BRIEF_READY" and before[2]
-    assert after == before
+    stripped = _without_ledger_cut2(after)
+    assert stripped[:2] == before[:2]
+    for name, raw in before[2].items():
+        expected = json.loads(raw) if name.endswith(".json") else raw
+        assert stripped[2][name] == expected, name
+    assert set(stripped[2]) == set(before[2])
+
+
+def _without_ledger_cut2(result):
+    """Rule ledger cut 2 (owner decision 16/12/2026) adds one key to the brief
+    and one section to its markdown, on purpose; everything else stays the
+    brief CHG-0982 pinned, byte for byte."""
+    status, detail, files = result
+    out = dict(files)
+    for name, raw in files.items():
+        if name.endswith(".json"):
+            value = json.loads(raw)
+            assert set(value.pop("rule_coverage")) == {"requirement_ids", "reasons", "declaration"}
+            out[name] = value
+        elif name.endswith(".md"):
+            text = raw.decode("utf-8").split("\n")
+            start = text.index("## Cada regla del lote: un caso o la declaración de no examinable")
+            end = next(i for i in range(start + 1, len(text)) if text[i].startswith("## "))
+            out[name] = "\n".join(text[:start - 1] + text[end - 1:]).encode("utf-8")
+    return status, detail, out
 
 
 def test_main_code_blocked_the_variant_brief_and_now_it_is_ready(main_tree, tmp_path):

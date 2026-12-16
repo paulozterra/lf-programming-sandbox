@@ -165,6 +165,13 @@ def public_meta(data: Path, task: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def legacy_rule_coverage_failure(data: Path, task: str) -> str | None:
+    """Rule ledger cut 2 for a V1/V2 reference: it passes as before, unless its
+    claude_meta publishes a declaration it cannot carry sealed."""
+    import exam_rule_coverage as erc
+    return erc.UNSEALED if erc.declared_in_meta(public_meta(data, task)) else None
+
+
 def rule_coverage_failure(data: Path, task: str, private: Path, holdout_sha: str,
                           raw_task: dict, *, request: str | None = None) -> str | None:
     """Rule ledger cut 2 (owner decision 16/12/2026), checked again here with
@@ -439,7 +446,10 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
                                                  raw_task, source, patch, **request)
         if underivable is not None:
             return "REHEARSAL_FAIL:" + underivable
-        uncovered = rule_coverage_failure(data, task, private, holdout_sha, raw_task, **request)
+        # A legacy (V1/V2) reference cannot seal a declaration: only its public
+        # metadata is checked (no declaration published without its copy).
+        uncovered = (rule_coverage_failure(data, task, private, holdout_sha, raw_task, **request)
+                     if not legacy else legacy_rule_coverage_failure(data, task))
         if uncovered is not None:
             return "REHEARSAL_FAIL:" + uncovered
         notes = "" if legacy else contract_notes(data, task, private, holdout_sha, raw_task, source,

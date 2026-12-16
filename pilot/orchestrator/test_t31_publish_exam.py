@@ -585,7 +585,8 @@ def test_doctor_names_a_missing_visible_binary_before_any_case(tmp_path, monkeyp
     ran = []
     monkeypatch.setattr(pe, "visible_preflight", lambda *a: ran.append("preflight"))
     monkeypatch.setattr(pe, "exercise_v2", lambda *a: ran.append("exam"))
-    for name in ("check_trace", "check_trace_lot", "lint_overlay_scope", "worker_load", "check_derivation"):
+    for name in ("check_trace", "check_trace_lot", "lint_overlay_scope", "worker_load", "check_derivation",
+                 "check_rule_coverage"):   # rule ledger cut 2: its own tests
         monkeypatch.setattr(pe, name, lambda *a, **k: None)
     monkeypatch.setattr(pe, "exam_signal", lambda *a: {"64": "REQUEST"})
     script, trace = tmp_path / "exam.py", tmp_path / "trace.json"
