@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1009",
+  "title": "El lote FRONTEND con la suite visual recibe la especificación visual derivada en su contexto (especificacion_visual.json, junto a pantalla.json)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026, punto 3 (fila 16): el lote FRONTEND recibe también la especificación visual derivada, no solo la suite, en el contexto del lote junto a pantalla.json; PR propio al final de la cadena con su análisis de impacto sobre la huella del paquete de tarea, el precheck y lo que GPT puede escribir."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (punto 3, fila 16 del mapa): el lote FRONTEND recibe también la especificación visual derivada, no solo la suite. Llega al contexto del lote, donde GPT la lee junto con pantalla.json. PR propio al final de la cadena de la etapa UX (sobre CHG-1008).\n\nQUÉ CAMBIA:\n- pilot/worker_v08/business_context.py: material() recibe la plantilla registrada del lote (task_spec). visual_material() agrega especificacion_visual.json (LF_LOT_VISUAL_SPEC_V1) solo si el lote es FRONTEND y su plantilla corre frontend-visual-suite (visual_ledger.gated_suite, CHG-1006: etapa ENFORCED y pedido posterior al corte). Lleva la especificación de la ficha tal cual (composición por tamaño de pantalla y tema, escala, anatomía y estados, ganchos data-sbx-el, activos con su aprobación, requisitos VR), su sha256 y la ruta de la suite; los criterios medibles no se repiten porque ya viajan en la suite. Antes de entregarla la valida (visual_spec.validate y public_safety) y exige que la suite sea exactamente la que la especificación genera. Si algo falla, el registro frena con CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_AUSENTE, _INVALIDA, _DESALINEADA o _EXCEDE (tope de 48 KB).\n- pilot/worker_v08/register_task_context.py: register() le pasa su task_spec a business_material. Es la única línea que cambia.\n- pilot/ux/README.md, fila 16; ci.yml, paso UX: test_chg1009_lot_visual_spec.\n\nANÁLISIS DE IMPACTO (pedido por el owner):\n- Huella del paquete de tarea y recibo: especificacion_visual.json es un archivo de contexto generado más, como pantalla.json. Entra en context_paths, en context_sha256 y en la huella del paquete (T47/T18) solo en lotes FRONTEND con la suite visual. En sombra (hoy), en pedidos anteriores al corte y en todo lote BACKEND o CONTRATO, la plantilla no trae la suite, material() devuelve exactamente los mismos bytes y la huella del paquete no cambia (test_every_lot_without_the_visual_suite_is_byte_identical; regla 8: los 18 pedidos). La reproducción offline de T4 (t4_admission) llama al mismo register con la plantilla histórica sobre el checkout histórico: vuelve a derivar los mismos bytes de la ficha de ese commit, y una plantilla sin la suite no agrega nada.\n- Presupuesto de contexto: en el lote FRONTEND del login de Saly (req-1364, SOL-001) el contexto registrado en main ocupa 120.485 bytes, la suite 28.293 (CHG-1006) y la especificación sin criterios 19.445: suman 168.223 de los 200.000 de max_context_bytes. Si una pantalla futura no entra, el registro frena con CONTEXT_BUDGET_EXCEEDED o _EXCEDE; nunca recorta en silencio.\n- Precheck nativo y feedback visible: no cambian. Corren los mismos comandos de la plantilla (frontend-visual-suite incluido, CHG-1006); el archivo nuevo es contexto de lectura y no es un comando.\n- Lo que GPT puede escribir: no cambia. .lf/worker-context/<tarea>/ está protegido y nunca es ruta de escritura (CONTEXT_WRITE_SCOPE_OVERLAP); la ficha tampoco. El lote FRONTEND sigue escribiendo solo page.tsx y lib/<módulo>.ts (write_scope, CHG-0971). GPT lee la especificación, pero no puede cambiarla ni cambiar la suite.\n- Regla 3: solo material derivado y público que ya está en la ficha (medidas, composición, descripciones; public_safety lo vuelve a comprobar). El prototipo, cifrado o en claro, nunca entra al contexto.\n- Examinador: no cambia. examiner_brief no lee el contexto de negocio del Worker.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| business_context.material / visual_material | A9 (paquete), ficha (visual_spec.json, visual_tests.json), plantilla del lote | register_task_context | archivo nuevo especificacion_visual.json solo con la suite visual | sin la suite, la salida es byte a byte la de main | test_every_lot_without_the_visual_suite_is_byte_identical, test_gated_frontend_lot_gets_the_spec_beside_pantalla |\n| register_task_context.register | business_context, presupuesto, rutas protegidas | Worker, recibo, task_pack_publication, t4_admission | pasa task_spec | rutas, protección y hashes con el mismo código que pantalla.json | test_registration_passes_the_template_and_keeps_scopes, test_t33_business_context, test_register_task_context |\n| Presupuesto de contexto (max_context_bytes) | plantilla | register | +19,4 KB en el lote FRONTEND con la suite | criterios fuera (ya en la suite); falla cerrado | test_budget_of_the_saly_login_frontend_lot |\n| t4_admission (reproducción) | checkout histórico, recibo | T4 | ninguno | vuelve a derivar los mismos bytes desde la ficha del commit | test_t33_business_context, test_t4_admission sin cambios |\n| visual_spec / visual_tests (CHG-1000, CHG-1006) | ficha | business_context | ninguno (se leen) | la desalineación entre especificación y suite frena el registro, igual que visual_tests --check-fichas en el CI | test_missing_stale_or_unsafe_spec_fails_closed |\n| precheck nativo, feedback visible, write_scope, examinador | plantilla | Worker, examinador | ninguno | — | pasos T16 y UX del CI |\n\nREGLA 8: (1) el contexto del lote FRONTEND traía pantalla.json, reglas_negocio.json, no_definido.json y diferido.json, más la suite visual cuando la etapa está ENFORCED (CHG-1006); (2) se conserva todo y se suma un archivo; (3) ningún lote de los 18 pedidos trae la suite (la etapa está en sombra), así que el contexto de todos sale byte a byte igual. El ensayo real (el lote FRONTEND del login de Saly con la especificación medida del prototipo) sigue pendiente del prototipo cifrado, la clave del owner y el paso a ENFORCED.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/test_chg1009_lot_visual_spec.py",
+      "pilot/ux/README.md",
+      "pilot/worker_v08/business_context.py",
+      "pilot/worker_v08/register_task_context.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1009.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

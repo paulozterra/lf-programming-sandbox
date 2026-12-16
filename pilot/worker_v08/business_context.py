@@ -62,8 +62,11 @@ def _contract_sections(package: dict) -> dict:
     return node
 
 
-def material(root: Path, slug: str, requirement_ids: list[str], area: str) -> dict:
-    """Return {name: bytes} for the lot, or {} when the run has no A9 package."""
+def material(root: Path, slug: str, requirement_ids: list[str], area: str,
+             task_spec: dict | None = None) -> dict:
+    """Return {name: bytes} for the lot, or {} when the run has no A9 package.
+    ``task_spec`` (the lot's registered template) only adds the screen's
+    visual spec when the lot runs the visual suite (CHG-1009)."""
     if area not in SECTIONS:
         _fail("CONTEXTO_NEGOCIO_AREA_INVALIDA")
     if (not isinstance(requirement_ids, list) or not requirement_ids
@@ -125,6 +128,9 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str) -> di
     deferred = deferred_material(package, slug, area)
     if deferred is not None:
         out["diferido.json"] = deferred
+    visual = visual_material(Path(root), task_spec, slug, area)
+    if visual is not None:
+        out["especificacion_visual.json"] = visual
     return {name: (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
             for name, doc in out.items()}
 
@@ -184,3 +190,60 @@ def deferred_material(package: dict, slug: str, area: str) -> dict | None:
         _fail("CONTEXTO_NEGOCIO_DIFERIDO_INVALIDO")
     return {"schema_version": "LF_LOT_DEFERRED_V1", "note": DEFERRED_NOTE,
             "run": slug, "area": area, "no_implementar_en_este_pedido": rows}
+
+
+VISUAL_NOTE = ("Especificación visual de la pantalla (CHG-1009), derivada del prototipo privado: composición por "
+               "tamaño de pantalla y tema, escala, anatomía y estados de cada componente, ganchos data-sbx-el, "
+               "activos y requisitos visuales. Es obligatoria como pantalla.json: usar estos valores tal cual y "
+               "poner en cada elemento su gancho data-sbx-el. Los criterios medibles (con su tolerancia) están en "
+               "suite_path y corren como pruebas visibles (frontend-visual-suite). Un activo cuyo approval no es "
+               "APPROVED no se usa: va su fallback.")
+VISUAL_MAX_BYTES = 48_000
+
+
+def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) -> dict | None:
+    """CHG-1009 (owner decision 16/12/2026, row 16): the lot's visual spec,
+    only for a FRONTEND lot whose registered template runs the screen's visual
+    suite (frontend-visual-suite, CHG-1006: ENFORCED stage and a request after
+    the cut). Every other lot stays byte-identical. The measurable criteria are
+    left out here: they already travel as the suite (no duplicate bytes in the
+    context budget); the rest of the spec is copied verbatim, with its sha256.
+    The spec is public derived material (rule 3); the prototype never is."""
+    if area != "FRONTEND" or task_spec is None:
+        return None
+    if not isinstance(task_spec, dict):
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    from pilot.ux import visual_ledger, visual_spec, visual_tests
+    try:
+        suite = visual_ledger.gated_suite(task_spec)
+    except (AttributeError, TypeError):
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    if suite is None:
+        return None
+    spec_path = Path(suite).parent / visual_spec.SPEC_FILE
+    spec_file, suite_file = root / spec_path, root / suite
+    if any(p.is_symlink() or not p.is_file() for p in (spec_file, suite_file)):
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_AUSENTE")
+    raw = spec_file.read_bytes()
+    try:
+        spec = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    if visual_spec.validate(spec) or visual_spec.public_safety(spec):
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    try:
+        expected = visual_tests.suite_text(visual_tests.generate(spec)).encode("utf-8")
+    except visual_tests.VisualTestsBlocked:
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    if suite_file.read_bytes() != expected:
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_DESALINEADA")
+    import hashlib
+    doc = {"schema_version": "LF_LOT_VISUAL_SPEC_V1", "note": VISUAL_NOTE, "run": slug, "area": area,
+           "fixture": spec["fixture"], "spec_path": spec_path.as_posix(),
+           "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
+           "criteria_in_suite": len(spec["criteria"]),
+           "spec": {k: v for k, v in spec.items() if k != "criteria"}}
+    size = len(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8"))
+    if size > VISUAL_MAX_BYTES:
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
+    return doc
