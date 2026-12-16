@@ -97,6 +97,8 @@ SUMMARY = {
     "publicacion_request_for_task": ("3_publicacion", "request_for_task"),
     "publicacion_reference_gates": ("3_publicacion", "reference_gates"),
     "publicacion_mutants_killed": ("3_publicacion", "mutants_killed"),
+    # CHG-0937: rule ledger cut 2 (absent on a side without it)
+    "publicacion_reglas": ("3_publicacion", "rule_coverage"),
     "examen_train_scope": ("4_examen_en_main", "train_scope"),
     "registro_sweep": ("5_registro", "sweep"),
     "registro_template_path": ("5_registro", "template_path"),
@@ -272,7 +274,7 @@ def step_publish(p: Path_, work: Path, scratch: Path, tmp: Path, ctx: dict) -> N
 
     real_gates, real_package = pe.check_reference_gates, pe.check_reference_package
     gates = []
-    stubs = [patch.object(sys, "argv", argv), patch.object(pe, "encrypt_roundtrip", side_effect=copy_encrypt),
+    stubs = [patch.object(pe, "encrypt_roundtrip", side_effect=copy_encrypt),
              patch.object(pe, "check_reference_gates",
                           side_effect=lambda *a: (real_gates(*a), gates.append("T7_T8")) and None),
              patch.object(pe, "check_reference_package",
@@ -288,24 +290,61 @@ def step_publish(p: Path_, work: Path, scratch: Path, tmp: Path, ctx: dict) -> N
         owner = request_for_task(VARIANT, root=pe.ROOT, registered=False)
     except Exception as exc:
         owner = code(exc)
-    out = io.StringIO()
-    for s in stubs:
-        s.start()
-    try:
-        with redirect_stdout(out):
-            rc = pe.main()
-    finally:
+
+    def publish(extra: list[str]) -> tuple[int, dict]:
+        out = io.StringIO()
         for s in stubs:
-            s.stop()
-    lines = out.getvalue().strip().splitlines() or [""]
-    try:
-        result = json.loads(lines[-1])
-    except ValueError:
-        result = {"status": lines[-1][:200]}
+            s.start()
+        try:
+            with patch.object(sys, "argv", argv + extra), redirect_stdout(out):
+                rc = pe.main()
+        finally:
+            for s in stubs:
+                s.stop()
+        lines = out.getvalue().strip().splitlines() or [""]
+        try:
+            return rc, json.loads(lines[-1])
+        except ValueError:
+            return rc, {"status": lines[-1][:200]}
+
+    # CHG-0937 (rule ledger cut 2), only on a side that has it: the synthetic
+    # exam has one case (one lot rule), so it is first published without a
+    # declaration (it must stop before any build, nothing written), then with
+    # a SYNTHETIC declaration of every other lot rule (never the real exam's).
+    coverage = {}
+    extra = []
+    if hasattr(pe, "check_rule_coverage"):
+        rc0, first = publish([])
+        coverage["sin_declaracion"] = first.get("status")
+        coverage["sin_declaracion_files"] = sorted(seen)
+        covered = {"REQ-" + item.split(":", 1)[1] for row in json.loads((FIXTURES / "trace.json").read_text())
+                   .values() for item in row.get("derived_from", []) if item.startswith("rule:")}
+        declared = {"schema_version": "LF_EXAM_NOT_EXAMINABLE_V1", "rules": {
+            rid: {"reason": "SOLO_NAVEGADOR_REAL", "note": "ensayo sintético CHG-0937 (no es un examen)"}
+            for rid in ctx["lot"]["requirement_ids"] if rid not in covered}}
+        path = tmp / "not_examinable.json"
+        path.write_text(json.dumps(declared), "utf-8")
+        extra = ["--not-examinable", str(path)]
+    rc, result = publish(extra)
+    if coverage:
+        meta = pe.ROOT / "pilot/runs" / REQUEST / "claude_meta" / f"{VARIANT}.json"
+        public = json.loads(meta.read_text("utf-8")) if meta.is_file() else {}
+        listed = public.get("not_examinable") or []
+        coverage.update(declared_count=len(listed),
+                        declared_reasons=sorted({row.get("reason") for row in listed}),
+                        public_has_fingerprint=isinstance(public.get("rule_coverage_sha256"), str),
+                        public_has_no_note="ensayo sintético" not in json.dumps(public))
+        package = tmp / "published-reference.json"
+        ref_out = pe.ROOT / "pilot/holdouts" / f"{VARIANT}.reference.json.age"
+        if ref_out.is_file():
+            data = json.loads(ref_out.read_bytes())    # "age" is a copy here
+            coverage["reference_schema"] = data.get("schema_version")
+            package.write_bytes(ref_out.read_bytes())
     ctx["published"] = sorted(seen)
     p.done("3_publicacion", rc == 0 and result.get("status") == "EXAM_READY_TO_PUBLISH",
            status=result.get("status"), request_for_task=owner, reference_gates=gates,
-           mutants_killed=result.get("mutants_killed"), files_written=sorted(seen), light=LIGHT)
+           mutants_killed=result.get("mutants_killed"), files_written=sorted(seen), light=LIGHT,
+           **({"rule_coverage": coverage} if coverage else {}))
 
 
 def step_exam_on_main(p: Path_, work: Path, ctx: dict) -> None:
