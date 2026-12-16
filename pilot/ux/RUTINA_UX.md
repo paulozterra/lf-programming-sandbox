@@ -150,10 +150,12 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
      `"imitates": "SBX visual spec derived from the private prototype (CHG-1000)"`.
 2. `spec_version` es la anterior + 1 (1 si es la primera).
 3. Clasificar con `pilot.ux.ux_policy.classify`:
-   - `AUTO`: entra sin el owner (Política C, una vez conectada).
+   - `AUTO`: entra sin el owner (Política C, CHG-1008: la etiqueta y lanza el Train cuando el CI está verde).
    - `OWNER_REQUIRED`: la especificación trae una imagen o una fuente nueva. El cuerpo del PR lo dice con las razones
      `ACTIVO_NUEVO:<tipo>:<código>`, y lo aprueba el owner.
 4. Cuerpo del PR:
+   - una línea exacta `- Pedido: \`<req>\`` y otra `- Ficha: \`<fixture>\`` (Política C ata el PR al issue
+     `ux-request` abierto de ese pedido con `ux_request.verify_issue`; sin ellas queda `UX_REQUEST_UNVERIFIED`);
    - el issue;
    - la huella del prototipo;
    - los requisitos visuales y cuántos criterios tiene cada uno;
