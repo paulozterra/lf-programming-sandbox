@@ -549,7 +549,13 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1001 (owner-approved 16/12/2026): is_prohibited adds pilot/prototypes/, the
     # private screen prototypes of the UX stage (CHG-1000); a bot PR touching them is
     # PR_PATH_PROHIBITED and every accepted branch is unchanged (test_forbidden_paths).
-    "pilot/auto_integrate.py": "1870c16a5311b05ca732118eb040b76b1fb151cc064e82113a98f8ac691ded03",
+    # CHG-1008 (owner-approved 16/12/2026): Policy C accepts the UX routine's PR
+    # (lf/ux/<fixture>) like exam: ux_request.verify_issue binds it to one open bot
+    # ux-request issue, ux_policy.identity fixes its paths and ux_policy.classify
+    # (trusted main, blobs at the exact head) labels AUTO; a new image or font
+    # needs the owner's label (UX_PR_OWNER_REQUIRED). Every other family unchanged
+    # (pilot/test_chg1008_ux_policy_c.py).
+    "pilot/auto_integrate.py": "56eff6072e62dddc5103fbd96f89d182c7183e9c4d2af730a0e8df7fe7924e45",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":

@@ -9,7 +9,7 @@ Nothing else: never the prototype (pilot/prototypes), never an image or a
 font file, never code.
 
 Integration (owner decision 16/12/2026):
-- AUTO: the PR enters without the owner (Policy C, once wired) when it is
+- AUTO: the PR enters without the owner (Policy C, CHG-1008) when it is
   valid, public-safe, current with the ficha's prototype, and brings no new
   image or font;
 - OWNER_REQUIRED: the spec declares an image or font that is not already
