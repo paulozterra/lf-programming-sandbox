@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1010",
+  "title": "Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador del 16/12/2026: los prototipos cifrados de Saly están en coord/prototipos-saly (08a66fee); abrir un PR en borrador que agregue a cada ficha su referencia en screen_contract.json, contract.visual.prototype, con los bloques entregados, actualice SOURCE_PIN.json y las pruebas atadas, con prototype_store.py verify en verde y el análisis de impacto."
+  },
+  "reason": "Prototipos cifrados de Saly (login e Inicio), entregados por el coordinador el 16/12/2026 en la rama coord/prototipos-saly (commit 08a66fee, sobre main 64aa8980). Los cifró el coordinador con prototype_store.py register y age 1.3.2, hacia el recipient.txt post-cuántico de CHG-1005. Este cambio los conecta a sus fichas. No cifra, no descifra ni vuelve a generar los .age.\n\nQUÉ CAMBIA:\n- analysis/fixtures/sbx_saly_login/screen_contract.json y analysis/fixtures/sbx_saly_home/screen_contract.json: contract.visual.prototype con exactamente los bloques entregados por el coordinador (ref, content_sha256, ciphertext_sha256 y bundle SBX_PROTOTYPE_BUNDLE_V1). El resto de cada ficha queda byte a byte igual.\n- SOURCE_PIN.json de las dos fichas: solo cambia el sha256 de screen_contract.json (login 9909fe85…, Inicio eee1c0c0…).\n- pilot/prototypes/sbx_saly_login.prototype.tar.age y sbx_saly_home.prototype.tar.age: los entrega el coordinador en su commit. Su sha256 coincide con el ciphertext_sha256 de cada ficha (7ca6e150…, ddcc163f…).\n- prototype_store.py verify: con la referencia pasa (PROTOTYPE_STORE_OK). Sin ella, en la rama del coordinador, falla con PROTOTYPE_UNREFERENCED en los dos archivos. Por eso este PR lleva los dos cambios juntos.\n\nANÁLISIS DE IMPACTO:\n- Etapa UX (CHG-1000 y CHG-1002, hoy en SHADOW): un pedido NUEVO de estas pantallas con lote FRONTEND da T7_UX:REQUIRED (IMPLEMENTA_CON_PROTOTIPO o MODIFICA_VISUAL) con la brecha VISUAL_SPEC_MISSING. En sombra no frena ni pausa, y los archivos del pedido no cambian por la etapa. El paso de aviso (ux_notice.py en t7-request.yml) abre una sola vez el issue UX_REQUEST: <ficha> con la etiqueta ux-request para la rutina UX. Si la rutina no lo toma en 6 horas, el vigilante (CHG-1003) avisa en ese issue. La rutina y su clave las prepara el owner.\n- Análisis de los pedidos nuevos: analysis.json lleva la sección visual del contrato (contract_sections.visual), que ahora incluye prototype (solo la referencia y las huellas, nunca el prototipo).\n- Huellas de reglas (CHG-0978): no cambian. rule_fingerprint solo ve applicable_rules, requirements y las filas de listas de contract_sections que nombran la regla; visual es un objeto y no entra. Se comprobó en los cuatro pedidos del login (31 reglas, por área FRONTEND, BACKEND, DATA y sin área): huellas iguales con y sin la referencia.\n- Libro de reglas (CHG-0944 y cortes 2 y 3): no cambia. Sus filas salen de las reglas del paquete. state.json y reuse_assessment.json salen iguales salvo las referencias al commit.\n- Contrato contra la ficha (CHG-0975): no cambia. contract_ficha compara solo operaciones de API (rutas, métodos, cuerpos y respuestas), no visual.\n- Pedidos en curso (PG-06): req-1306, req-1323, req-1338 y req-1364 ya tienen analysis.json y state.json en main. T7 no los vuelve a derivar, R1 los salta y ninguno tiene la etiqueta lf-request-decision, así que el cambio de SOURCE_PIN no reanuda ninguno. Sus plantillas no leen la ficha.\n- Examinador y exámenes: no cambian.\n\nREGLA 8 (ensayo local, PostgreSQL en el 5440, un caso a la vez): los 18 pedidos por T7, con la rama del coordinador (08a66fee) contra este cambio, y un control (08a66fee más un commit de texto trivial) para separar las huellas que dependen del commit.\n- Los 18 pedidos dan el mismo código de salida, la misma salida, los mismos archivos y los mismos bloqueos.\n- Fuera de huellas, la única diferencia está en los cuatro pedidos del login: el analysis.json lleva visual.prototype (dos rutas: source_detail y upstream_contract_snapshot de A3).\n- Las huellas que cambian están exactamente en los mismos 162 lugares que en el control.\n- Los 14 pedidos de otras pantallas salen iguales salvo esas huellas.\n- La etapa UX da REQUIRED en sombra en req-1306 (implementa), req-1323, req-1338 y req-1364 (modifica), y no aplica en los demás. Ninguno de los 18 es de la pantalla de Inicio.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| Fichas sbx_saly_login y sbx_saly_home (screen_contract.json, SOURCE_PIN.json) | análisis (derivado) | A1–A9, T7, etapa UX, prototype_store verify | contract.visual.prototype y el sha256 del pin | lo demás de la ficha, byte a byte igual | pruebas de análisis del CI (817), pruebas de pilot que leen fichas (533) |\n| pilot/prototypes/*.age (coordinador) | recipient.txt (CHG-1005) | rutina UX (descifra solo ella), prototype_store verify | dos archivos nuevos, cifrados | la ficha los referencia con su huella | prototype_store verify PROTOTYPE_STORE_OK; huellas del cifrado iguales a las de la ficha |\n| Etapa UX en T7 (CHG-1002) | ficha con prototipo | ux_notice, vigilante UX | pasa de PANTALLA_SIN_PROTOTIPO a REQUIRED en sombra para pedidos nuevos con lote FRONTEND | en sombra no frena; ENFORCED solo con el sí del owner | ensayo de los 18 pedidos |\n| rule_fingerprint, reuse_assessment (CHG-0978), rule_ledger (CHG-0944) | paquete A9 | plan de lotes, libro | ninguno | — | huellas iguales en los cuatro pedidos del login |\n| contract_ficha (CHG-0975) | operaciones de la ficha y contratos | T7 | ninguno | — | ensayo de los 18 pedidos |\n| R1 / t7_pending_reconcile | SOURCE_PIN y etiqueta de decisión | T7 | ninguno: ningún pedido de estas fichas espera decisión | — | estado de req-1306, 1323, 1338 y 1364 en main |\n\nREGLA 3: al repo público van solo la referencia y sus huellas, más los dos archivos cifrados. El prototipo en claro nunca entra al repo. El PR toca pilot/prototypes/, así que lo etiqueta el owner (Política C prohíbe esa ruta a los PR de bot, CHG-1001).\n\nCLASE: EDITORIAL, porque no cambia ninguna regla del catálogo STD (changes.py check la exige así, como en CHG-1001). Lo que cambia es el material de dos fichas y la carpeta cifrada.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "analysis/fixtures/sbx_saly_home/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_home/screen_contract.json",
+      "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_login/screen_contract.json",
+      "pilot/prototypes/sbx_saly_home.prototype.tar.age",
+      "pilot/prototypes/sbx_saly_login.prototype.tar.age",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1010.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
