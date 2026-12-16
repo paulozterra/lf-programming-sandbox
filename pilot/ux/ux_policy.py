@@ -2,6 +2,8 @@
 
 Branch lf/ux/<fixture>. The PR adds or replaces the visual spec of one ficha:
   analysis/fixtures/<fixture>/visual_spec.json   (required)
+  analysis/fixtures/<fixture>/visual_tests.json  (required, CHG-1006: exactly
+                                                  what the spec generates)
   analysis/fixtures/<fixture>/SOURCE_PIN.json    (only the spec's own entry)
 Nothing else: never the prototype (pilot/prototypes), never an image or a
 font file, never code.
@@ -36,8 +38,9 @@ def identity(branch: str, paths) -> str:
         raise UxPolicyBlocked("UX_PR_INVALID")
     fixture = match.group(1)
     spec = f"analysis/fixtures/{fixture}/{visual_spec.SPEC_FILE}"
+    suite = f"analysis/fixtures/{fixture}/visual_tests.json"
     pin = f"analysis/fixtures/{fixture}/SOURCE_PIN.json"
-    if spec not in paths or not set(paths) <= {spec, pin}:
+    if spec not in paths or suite not in paths or not set(paths) <= {spec, suite, pin}:
         raise UxPolicyBlocked("UX_PR_PATH_NOT_ALLOWED")
     return fixture
 
@@ -69,7 +72,8 @@ def pin_problems(base_pin: dict, head_pin: dict, spec_bytes: bytes) -> list[str]
 
 
 def classify(*, fixture: str, contract: dict, head_spec_bytes: bytes, base_spec: dict | None,
-             base_pin: dict | None = None, head_pin: dict | None = None) -> dict:
+             base_pin: dict | None = None, head_pin: dict | None = None,
+             head_suite_bytes: bytes | None = None) -> dict:
     """{"integration": AUTO | OWNER_REQUIRED, "owner_reasons": [...]} or raises
     UxPolicyBlocked with every blocking problem."""
     try:
@@ -84,6 +88,18 @@ def classify(*, fixture: str, contract: dict, head_spec_bytes: bytes, base_spec:
         problems += ["UX_PR_SPEC_NOT_COMPLETE:" + g for g in gaps]
         if base_spec is not None and spec["spec_version"] <= base_spec.get("spec_version", 0):
             problems.append("UX_PR_SPEC_VERSION_NOT_BUMPED")
+    if not problems:
+        # CHG-1006: the ficha's visual suite is exactly what the spec generates.
+        from pilot.ux import visual_tests
+        try:
+            expected = visual_tests.suite_text(visual_tests.generate(spec)).encode("utf-8")
+        except visual_tests.VisualTestsBlocked as exc:
+            problems.append("UX_PR_VISUAL_TESTS_NOT_GENERATED:" + str(exc)[:80])
+        else:
+            if head_suite_bytes is None:
+                problems.append("UX_PR_VISUAL_TESTS_MISSING")
+            elif head_suite_bytes != expected:
+                problems.append("UX_PR_VISUAL_TESTS_STALE")
     if base_pin is not None and head_pin is not None:
         problems += pin_problems(base_pin, head_pin, head_spec_bytes)
     if problems:

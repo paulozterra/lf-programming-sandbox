@@ -141,17 +141,68 @@ def suite_path(spec: dict) -> str:
     return f"{roots[0]}/ux-{_slug(spec['fixture'])}.json"
 
 
+FICHA_SUITE = "visual_tests.json"
+
+
+def suite_text(suite: dict) -> str:
+    """The exact bytes of a suite file (the routine writes them, CI compares)."""
+    return json.dumps(suite, ensure_ascii=False, indent=1) + "\n"
+
+
+def ficha_suite_path(fixture: str) -> str:
+    """CHG-1006: where a screen's visual suite lives: in its ficha, beside the
+    spec. Not under frontend/visible-tests/, whose cases run for every
+    FRONTEND lot of every request: a visual suite gates only the lots of its
+    own screen, and only when the stage is ENFORCED (visual_lot.binding)."""
+    return f"analysis/fixtures/{fixture}/{FICHA_SUITE}"
+
+
+def check_fichas(root: Path) -> list[str]:
+    """Every ficha with a visual spec has its suite, byte for byte what the
+    spec generates; no suite without a spec."""
+    problems = []
+    for folder in sorted((Path(root) / "analysis/fixtures").iterdir()):
+        if not folder.is_dir():
+            continue
+        spec_file, suite_file = folder / "visual_spec.json", folder / FICHA_SUITE
+        if not spec_file.is_file():
+            if suite_file.exists():
+                problems.append("VISUAL_TESTS_ORPHAN:" + folder.name)
+            continue
+        if not suite_file.is_file() or suite_file.is_symlink():
+            problems.append("VISUAL_TESTS_MISSING:" + folder.name)
+            continue
+        try:
+            expected = suite_text(generate(visual_spec.load(spec_file)))
+        except (VisualTestsBlocked, ValueError) as exc:
+            problems.append(f"VISUAL_TESTS_SPEC_INVALID:{folder.name}:{str(exc)[:80]}")
+            continue
+        if suite_file.read_text("utf-8") != expected:
+            problems.append("VISUAL_TESTS_STALE:" + folder.name)
+    return problems
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("spec")
+    parser.add_argument("spec", nargs="?")
     parser.add_argument("--out", help="file to write; prints to stdout if omitted")
+    parser.add_argument("--check-fichas", action="store_true",
+                        help="CHG-1006: every ficha suite equals what its spec generates")
     a = parser.parse_args(argv)
+    if a.check_fichas:
+        problems = check_fichas(Path(__file__).resolve().parents[2])
+        for line in problems:
+            print(line)
+        print("VISUAL_TESTS_FICHAS_OK" if not problems else "VISUAL_TESTS_FICHAS_INVALID")
+        return 0 if not problems else 1
+    if not a.spec:
+        parser.error("spec is required")
     try:
         suite = generate(visual_spec.load(Path(a.spec)))
     except VisualTestsBlocked as exc:
         print(str(exc))
         return 1
-    text = json.dumps(suite, ensure_ascii=False, indent=1) + "\n"
+    text = suite_text(suite)
     if a.out:
         Path(a.out).write_text(text, "utf-8")
         print(f"VISUAL_TESTS_WRITTEN:{len(suite['cases'])}")

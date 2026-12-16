@@ -139,8 +139,13 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 
 ### 2.6 PR en borrador
 
-1. Rama `lf/ux/<fixture>` desde main. Solo dos archivos:
+1. Rama `lf/ux/<fixture>` desde main. Solo estos archivos:
    - `analysis/fixtures/<fixture>/visual_spec.json`;
+   - `analysis/fixtures/<fixture>/visual_tests.json` (CHG-1006), generado con
+     `python3 -m pilot.ux.visual_tests analysis/fixtures/<fixture>/visual_spec.json --out analysis/fixtures/<fixture>/visual_tests.json`.
+     Nunca se edita a mano: el CI (`visual_tests --check-fichas`) exige que sea exactamente lo que genera la
+     especificación. Son las pruebas visibles que el lote FRONTEND de la pantalla ve y corre cuando la etapa es
+     `ENFORCED`;
    - la entrada `visual_spec.json` de `SOURCE_PIN.json`, con su sha256 y
      `"imitates": "SBX visual spec derived from the private prototype (CHG-1000)"`.
 2. `spec_version` es la anterior + 1 (1 si es la primera).

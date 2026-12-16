@@ -1,0 +1,135 @@
+"""CHG-1006: the screen's visual suite in its FRONTEND lots (ENFORCED only)."""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
+
+from pilot import pinned_repo  # noqa: E402
+from pilot.orchestrator import generate_chain  # noqa: E402
+from pilot.orchestrator.worker_template_contract import validate_template_worker  # noqa: E402
+from pilot.ux import derive_spec, ux_request, visual_lot, visual_spec, visual_tests  # noqa: E402
+from pilot.worker_v08 import playwright_gate as gate  # noqa: E402
+
+MAIN = "106fc53827037a749683dc8a2324a5a73aeaf203"
+FIX = ROOT / "pilot/ux/fixtures/synthetic_saly_login"
+FICHA = "analysis/fixtures/sbx_saly_login"
+BLOCK = {"ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age", "content_sha256": "a" * 64,
+         "ciphertext_sha256": "b" * 64, "bundle": "SBX_PROTOTYPE_BUNDLE_V1"}
+CFG = ux_request.config()
+ENFORCED = {**CFG, "mode": "ENFORCED", "applies_to_requests_created_after": "2026-12-16T00:00:00Z"}
+RUN = "req-1364"   # Saly login, FRONTEND lot, generates offline on main
+
+
+def _spec(contract: dict) -> dict:
+    load = lambda name: json.loads((FIX / name).read_text("utf-8"))  # noqa: E731
+    return derive_spec.derive(measurements=load("measurements.json"), annotations=load("annotations.json"),
+                              contract=contract, fixture="sbx_saly_login", prototype=BLOCK, date="2026-12-16")
+
+
+@pytest.fixture()
+def repo(tmp_path) -> Path:
+    """A minimal root: the ficha with prototype, spec and suite; one request."""
+    root = tmp_path / "repo"
+    ficha = root / FICHA
+    ficha.mkdir(parents=True)
+    (ficha / "SOURCE_PIN.json").write_text(json.dumps({"fixture_id": "SBX-SALY-LOGIN"}))
+    doc = pinned_repo.read_json(FICHA + "/screen_contract.json", MAIN)
+    doc["contract"]["visual"]["prototype"] = dict(BLOCK)
+    (ficha / "screen_contract.json").write_text(json.dumps(doc))
+    spec = _spec(doc["contract"])
+    (ficha / "visual_spec.json").write_text(json.dumps(spec))
+    (ficha / "visual_tests.json").write_text(visual_tests.suite_text(visual_tests.generate(spec)))
+    run = root / "pilot/runs/req-9"
+    run.mkdir(parents=True)
+    (run / "request.md").write_text("implementa SBX-SALY-LOGIN\n")
+    (run / "request_meta.json").write_text(json.dumps({"date": "2026-12-17T10:00:00Z", "issue": 9}))
+    return root
+
+
+def test_shadow_and_old_requests_change_nothing(repo):
+    assert CFG["mode"] == "SHADOW"
+    assert visual_lot.binding(repo, "req-9") is None                       # SHADOW (today)
+    no_cutoff = {**ENFORCED, "applies_to_requests_created_after": None}
+    assert visual_lot.binding(repo, "req-9", no_cutoff) is None           # owner sets both together
+    old = {**ENFORCED, "applies_to_requests_created_after": "2026-12-18T00:00:00Z"}
+    assert visual_lot.binding(repo, "req-9", old) is None                 # created before the cutoff
+    assert visual_lot.binding(ROOT, RUN) is None
+    # the real generator, today: the Saly login FRONTEND template is the stored one
+    lots = json.loads((ROOT / f"pilot/runs/{RUN}/lots.json").read_text("utf-8"))
+    out = generate_chain.generate(ROOT, RUN, lots, persist=False)
+    for path, template in out["templates"].items():
+        assert template == json.loads((ROOT / path).read_text("utf-8")), path
+
+
+def test_enforced_binding_reads_the_ficha_suite(repo):
+    bound = visual_lot.binding(repo, "req-9", ENFORCED)
+    assert bound == {"fixture": "sbx_saly_login", "path": FICHA + "/visual_tests.json", "cases": 48}
+    suite_file = repo / FICHA / "visual_tests.json"
+    cases = gate.load_suite_file(repo, FICHA + "/visual_tests.json")
+    assert len(cases) == 48 and all("color_scheme" in c and "viewport" in c for c in cases)
+    # a stale suite (spec changed, suite not regenerated) stops planning
+    suite_file.write_text(suite_file.read_text("utf-8").replace('"cases"', '"cases" ', 1))
+    with pytest.raises(visual_tests.VisualTestsBlocked, match="VISUAL_TESTS_STALE:sbx_saly_login"):
+        visual_lot.binding(repo, "req-9", ENFORCED)
+    suite_file.unlink()
+    assert visual_lot.binding(repo, "req-9", ENFORCED) is None            # no suite yet: T7 pauses earlier
+    contract = json.loads((repo / FICHA / "screen_contract.json").read_text())
+    contract["contract"]["visual"].pop("prototype")
+    (repo / FICHA / "screen_contract.json").write_text(json.dumps(contract))
+    assert visual_lot.binding(repo, "req-9", ENFORCED) is None            # no prototype: no stage
+
+
+def test_enforced_lot_gets_the_suite_in_context_and_as_a_command(monkeypatch):
+    lots = json.loads((ROOT / f"pilot/runs/{RUN}/lots.json").read_text("utf-8"))
+    before = generate_chain.generate(ROOT, RUN, lots, persist=False)["templates"]
+    suite = FICHA + "/visual_tests.json"
+    monkeypatch.setattr(visual_lot, "binding", lambda root, run, cfg=None:
+                        {"fixture": "sbx_saly_login", "path": suite, "cases": 48})
+    after = generate_chain.generate(ROOT, RUN, lots, persist=False)["templates"]
+    assert set(before) == set(after)
+    changed = [p for p in after if after[p] != before[p]]
+    assert changed and all("frontend" in p for p in changed)
+    for path in changed:
+        old, new = before[path]["task_spec"], after[path]["task_spec"]
+        assert new["context_path_patterns"] == sorted(set(old["context_path_patterns"] + [suite]))
+        assert new["acceptance_commands"][:len(old["acceptance_commands"])] == old["acceptance_commands"] \
+            or [c for c in new["acceptance_commands"] if c["name"] != visual_lot.COMMAND] == \
+            old["acceptance_commands"]
+        added = [c for c in new["acceptance_commands"] if c["name"] == visual_lot.COMMAND]
+        assert added == [{"name": "frontend-visual-suite",
+                          "argv": ["lf-python", "pilot/worker_v08/playwright_gate.py", "--suite-file", suite,
+                                   "--mutation-check"],
+                          "timeout_seconds": 420, "max_output_bytes": 32000}]
+        assert suite in new["objective"] and "tema" in new["objective"]
+        for key in set(new) - {"context_path_patterns", "acceptance_commands", "objective"}:
+            assert new[key] == old[key], key
+        validate_template_worker(copy.deepcopy(after[path]), "FRONTEND", pending_shas=True)
+
+
+def test_gate_suite_file_is_only_a_ficha_visual_suite(tmp_path):
+    for bad in ("frontend/visible-tests/x.json", "analysis/fixtures/../x/visual_tests.json",
+                "analysis/fixtures/sbx/visual_spec.json", "/abs/visual_tests.json", ""):
+        with pytest.raises(gate.BrowserBlocked, match="BROWSER_SUITE_INVALID"):
+            gate.load_suite_file(tmp_path, bad)
+    with pytest.raises(gate.BrowserBlocked, match="BROWSER_SUITE_INVALID"):
+        gate.load_suite_file(tmp_path, "analysis/fixtures/sbx/visual_tests.json")      # missing
+
+
+def test_check_fichas(repo, monkeypatch, tmp_path):
+    assert visual_tests.check_fichas(ROOT) == []                            # main: no ficha has a spec
+    assert visual_tests.check_fichas(repo) == []
+    (repo / FICHA / "visual_tests.json").write_text("{}\n")
+    assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_STALE:sbx_saly_login"]
+    (repo / FICHA / "visual_tests.json").unlink()
+    assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_MISSING:sbx_saly_login"]
+    (repo / FICHA / "visual_spec.json").unlink()
+    (repo / FICHA / "visual_tests.json").write_text("{}\n")
+    assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_ORPHAN:sbx_saly_login"]
