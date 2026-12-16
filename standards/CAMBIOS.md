@@ -496,6 +496,7 @@
 | CHG-0975 | ADDITIVE | El contrato de la API no puede diferir de la ficha: T7 frena un contrato reutilizado que difiere y la aceptación del lote CONTRATO rechaza uno generado que difiere |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1395 |
 | CHG-0976 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1375 |
 | CHG-0977 | ADDITIVE | Las páginas del lote FRONTEND salen de las rutas de la ficha; control de rutas en el análisis |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1376 |
+| CHG-0978 | ADDITIVE | La reutilización compara el contenido de la regla, no solo su código: una regla cambiada se vuelve a programar y se examina |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1396 |
 | CHG-0979 | ADDITIVE | T26 vuelve a derivar las páginas de un lote FRONTEND ya registrado que nunca corrió (req-1364) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1378 |
 | CHG-0980 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1379 |
 | CHG-0982 | ADDITIVE | El examinador resuelve la plantilla de una variante de registro con la misma garantía que la de un sucesor (req1364frontend22, #1380) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1382 |
