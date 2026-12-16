@@ -948,7 +948,8 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
     for name in ("analysis","pilot/lf_producers_pinned","pilot/orchestrator/plan_lots.py",
                  "pilot/orchestrator/atomize.py","pilot/orchestrator/atomize_rules_v1.json",
                  "pilot/orchestrator/frontend_routes.py","pilot/orchestrator/intake.py",
-                 "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/schema_index.py","pilot/config",
+                 "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/schema_index.py",
+                 "pilot/orchestrator/rule_fingerprint.py","pilot/config",
                  "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts"):
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)
                 or git(trusted,"status","--porcelain","--untracked-files=all","--",name)):
@@ -993,10 +994,17 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
             # CHG-0795: the sealed schema index (version and base commit), as
             # with finding_policy; a legacy receipt has none and replays as before.
             schema=ledger.get("schema_index") if isinstance(ledger,dict) else None
+            # CHG-0978: the receipt's rule-content policy; the registered
+            # fingerprints are read from the registry or derived with git.
+            content=ledger.get("rule_content") if isinstance(ledger,dict) else None
+            if content is not None:
+                from pilot.orchestrator import rule_fingerprint
+                content={"policy":content,"current":rule_fingerprint.current(package),"git_root":root}
             replay=assess(index(historical),package["requirements"],registry=registry,root=historical,
                           declared_dependencies=original["inventory.json"]["dependencies"],
                           **({"finding_policy":policy} if policy is not None else {}),
-                          **({"schema_index":schema} if schema is not None else {}))
+                          **({"schema_index":schema} if schema is not None else {}),
+                          **({"rule_content":content} if content is not None else {}))
             # CHG-0954 (D15): a new request's receipt pins the technical
             # profile its analysis checked: it must be that very file at the
             # source commit. A legacy receipt has none and replays as before.

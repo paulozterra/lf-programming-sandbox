@@ -173,6 +173,11 @@ def _contract_endpoints(root: Path, commit: str, lot: dict) -> list[str] | None:
     return sorted(set(endpoints))
 
 
+def _fingerprints(package: dict, rules: list[str], area) -> dict:
+    from pilot.orchestrator import rule_fingerprint
+    return rule_fingerprint.fingerprints(package, rules, area)
+
+
 NON_IMPLEMENTING_AREAS = frozenset({"INFRA", "CONTRATO"})
 NO_API_AREAS = frozenset({"INFRA", "DATA"})
 
@@ -260,6 +265,9 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
             # CHG-0875: rules this lot implements only as an area projection
             # of another area's rule (absent for lots of direct rules).
             **({"projected_rule_codes": projected} if rule_codes and projected else {}),
+            # CHG-0978: the content each rule had when this lot implemented it
+            # (rule_fingerprint over the request's analysis at this merge).
+            **({"rule_fingerprints": _fingerprints(package, rule_codes, area)} if rule_codes else {}),
             "endpoints": endpoints or [], "files": files,
             "merge_sha": merge_sha,
             "status": "NO_DERIVABLE" if reasons else "ATTESTED",
