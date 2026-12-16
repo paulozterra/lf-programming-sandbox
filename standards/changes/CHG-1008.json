@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1008",
+  "title": "Política C acepta el PR de la rutina UX (lf/ux/<ficha>) con ux_policy y ux_request.verify_issue",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026, punto 2: Política C para la rutina, aprobado que acepte las ramas lf/ux/<ficha>, con ux_policy y ux_request.verify_issue, igual que exam con exam_policy; PR propio con la huella nueva en test_s2_r1, al final de la cadena."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (punto 2): Política C acepta las ramas lf/ux/<ficha> de la rutina UX, con ux_policy y ux_request.verify_issue, igual que exam con exam_policy. Va en un PR propio al final de la cadena de la etapa UX (sobre CHG-1007), con la huella nueva de auto_integrate.py en test_s2_r1.\n\nQUÉ CAMBIA (pilot/auto_integrate.py):\n- BRANCH_RULES suma la familia ux (lf/ux/[a-z][a-z0-9_]{0,63}). La misma lista alimenta policy_c_handoff (el CI avisa a Política C al terminar en una rama lf/ux/), el barrido programado y bot_ci_retry; el barrido lista lf/ux/ como lista lf/exam/ (la rutina no escribe como el bot).\n- eligible_pr, familia ux: el autor es el bot o alguien con permiso de escritura (como exam); verify_ux_request ata el PR a un único issue ux-request abierto del bot (ux_request.verify_issue), del pedido que nombra su cuerpo en una línea exacta \"- Pedido: `req-N`\", y ux_policy.identity fija sus rutas (visual_spec.json, visual_tests.json y SOURCE_PIN.json de esa ficha). pilot/prototypes/ sigue prohibido (CHG-1001).\n- evaluate_one: verify_ux_content clasifica con ux_policy.classify usando el código y la ficha de main (contrato, especificación anterior, SOURCE_PIN) y los archivos del PR leídos como blobs en su cabeza exacta (nunca se ejecuta código del PR). Un problema bloquea con su código UX_PR_*. AUTO: con el CI verde, Política C etiqueta ready-to-merge y lanza el Train. OWNER_REQUIRED (imagen o fuente nueva, regla 3): UX_PR_OWNER_REQUIRED, sin etiqueta; entra solo con la etiqueta del owner (camino de etiqueta humana existente).\n- RUTINA_UX.md 2.6: el cuerpo del PR lleva las líneas \"- Pedido:\" y \"- Ficha:\". ux_policy.py y README: Política C conectada.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| auto_integrate.BRANCH_RULES | — | eligible_pr, policy_c_handoff, barrido, bot_ci_retry, bot_main_update, request_failure_notify | familia ux nueva | las demás familias no cambian; bot_main_update y request_failure_notify no la actualizan (no está en UPDATABLE): la rutina actualiza su rama | test_every_other_family_is_unchanged, test_policy_c_handoff |\n| eligible_pr / verify_ux_request | ux_policy.identity, ux_request.verify_issue, permisos | evaluate_one, sandbox_train (solo registro) | autor, issue y rutas de la rama ux | exam no cambia; pilot/prototypes/ sigue prohibido | test_eligible_ux_pr_is_bound_to_its_open_request, test_forbidden_paths |\n| verify_ux_content | ux_policy.classify, ficha de main, blobs del PR | evaluate_one | clasificación AUTO / OWNER_REQUIRED | la rutina ya clasificaba igual (RUTINA_UX 2.6, paso 3) | test_content_is_classified_with_trusted_main_and_head_blobs, test_unknown_ficha_blocks |\n| evaluate_one | checks del CI, línea base C9, ciclo de vida | Train | etiqueta solo AUTO; OWNER_REQUIRED sigue el camino de la etiqueta del owner | mismo orden que las demás familias | test_auto_ux_pr_is_labeled_and_owner_required_one_is_not, test_owner_label_takes_the_owner_path_for_a_new_asset |\n| test_s2_r1 | auto_integrate.py | CI | huella nueva aprobada | — | test_s2_r1 |\n| T7 en pausa (CHG-1002) | ficha en main | t7_pending_reconcile | ninguno | la reanudación ya se dispara cuando la especificación entra a main; ahora entra sin intervención manual | pruebas de CHG-1002 sin cambios |\n\nREGLA 8: (1) Política C integraba siete familias de ramas de bot y del examinador; (2) se conservan todas igual y se suma una; (3) ningún PR abierto hoy está en lf/ux/ y la familia no cambia ninguna decisión de las demás (pruebas de Política C, test_policy_c_handoff, test_t11_api_exams y test_t23_1 pasan sin cambios). El ensayo real (un PR de la rutina con el prototipo del login de Saly) sigue pendiente del prototipo cifrado y la clave del owner.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/auto_integrate.py",
+      "pilot/test_chg1008_ux_policy_c.py",
+      "pilot/ux/README.md",
+      "pilot/ux/RUTINA_UX.md",
+      "pilot/ux/ux_policy.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1008.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
