@@ -26,7 +26,7 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_finding_policy, collect_findings, finding_areas, finding_policy,
     accepted_risk_notes,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
-    stored_technical_profile)
+    stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
 SAFE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
@@ -132,10 +132,16 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         profile = generated["source"].get("technical_profile")
         if profile is None:
             raise EntryBlocked("ANALISIS_DECISION_INCONSISTENTE")
+    # CHG-0978 (owner decision 15/12/2026): a new request reuses a rule as is
+    # only if its content is the one it had when implemented. A stored receipt
+    # keeps what it recorded; a legacy one (no policy) is replayed as is.
+    content_present, content = stored_rule_content(root, slug)
+    if not content_present and decision_gate:
+        content = dict(RULE_CONTENT_POLICY)
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
                              finding_policy=policy, schema_index=schema,
-                             technical_profile=profile)
+                             technical_profile=profile, rule_content=content)
     decisions = reuse["obligations"]
     if not decisions or len(decisions) != len(package.get("requirements", [])):
         raise EntryBlocked("REUTILIZACION_INDETERMINADA")

@@ -937,6 +937,44 @@ def _apply_schema_index(row: dict, obligation: dict, root: Path) -> dict:
     return row
 
 
+RULE_CONTENT_POLICY = {"version": "SBX_RULE_CONTENT_V1"}
+
+
+def _rule_content_valid(value) -> bool:
+    return isinstance(value, dict) and value == RULE_CONTENT_POLICY
+
+
+def _content_change(rule_content: dict, entry: dict, rule: str, root, area=None) -> dict | None:
+    """CHG-0978: None when the rule's current fingerprint equals the one it
+    had when ``entry`` implemented it; else the two fingerprints (registered
+    None: it could not be obtained, which counts as changed)."""
+    from pilot.orchestrator import rule_fingerprint
+    current = rule_content["current"].get(rule_fingerprint.scope(area), {}).get(rule)
+    registered = rule_fingerprint.registered(rule_content.get("git_root", root), entry, rule)
+    if current is not None and registered == current:
+        return None
+    return {"registered": registered, "current": current}
+
+
+def stored_rule_content(root: Path, slug: str):
+    """(present, policy) of an existing receipt: legacy receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get("rule_content") if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not _rule_content_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:CONTENIDO_REGLA")
+    return True, dict(stored)
+
+
 def _schema_index_valid(value) -> bool:
     return (isinstance(value, dict) and set(value) == {"version", "base_commit"}
             and value["version"] == SCHEMA_INDEX_VERSION
@@ -1012,10 +1050,16 @@ def assess(index_obj: dict, obligations: list[dict], *,
            registry: dict | None = None, root: Path | None = None,
            declared_dependencies: list[dict] | None = None,
            finding_policy: dict | None = None,
-           schema_index: dict | None = None) -> dict:
+           schema_index: dict | None = None,
+           rule_content: dict | None = None) -> dict:
     if (index_obj.get("schema_version") != "T7_CODE_INDEX_V1"
             or not isinstance(obligations, list)):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if rule_content is not None and (not _rule_content_valid(rule_content.get("policy"))
+                                     or not isinstance(rule_content.get("current"), dict)
+                                     or set(rule_content["current"]) != {"*", "DATA"}
+                                     or registry is None):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:CONTENIDO_REGLA")
     if schema_index is not None and (not _schema_index_valid(schema_index) or root is None):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:ESQUEMA_VERSION")
     if registry is not None and (registry.get("schema_version") !=
@@ -1079,6 +1123,27 @@ def assess(index_obj: dict, obligations: list[dict], *,
                 if source.get("status") == "NO_DERIVABLE" and not exact:
                     raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
                 decision = "REUSE_AS_IS" if exact else "EXTEND"
+                changed = (_content_change(rule_content, source, rule, root, _scope_area(obligation))
+                           if exact and rule_content is not None else None)
+                if changed is not None:
+                    # CHG-0978: the rule's content changed since it was
+                    # implemented: it is programmed again (EXTEND of its own
+                    # files; a DATA rule becomes a new migration through the
+                    # schema index) and examined, never reused as is.
+                    data = _scope_area(obligation) == "DATA"
+                    rows.append({"requirement_id": rid,
+                                 "decision": "BUILD_NEW" if data else "EXTEND",
+                                 "path": None if data else context[0]["path"],
+                                 "sha256": None if data else context[0]["sha256"],
+                                 "write_paths": [] if data else [x["path"] for x in context],
+                                 "evidence": {"kind": "registered_rule_content_changed",
+                                              "key": rule, "merge_sha": source["merge_sha"],
+                                              **changed},
+                                 # every file of the implementation is local evidence,
+                                 # so _restrict_area keeps all of its own area writable
+                                 "reuse_context": context,
+                                 "reused_endpoints": sorted(source.get("endpoints", []))})
+                    continue
                 rows.append({"requirement_id": rid, "decision": decision,
                              "path": context[0]["path"], "sha256": context[0]["sha256"],
                              "write_paths": ([x["path"] for x in context]
@@ -1097,6 +1162,19 @@ def assess(index_obj: dict, obligations: list[dict], *,
         matches = [x for x in matches if x is not None]
         if len({x["path"] for x in matches}) > 1:
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+        if matches and rule_content is not None:
+            # CHG-0978: a code marker proves the rule was implemented, not
+            # which content: with no registered fingerprint it counts as
+            # changed and the marked file is programmed again.
+            matched = matches[0]
+            rows.append({"requirement_id": rid, "decision": "EXTEND",
+                         "path": matched["path"], "sha256": matched["sha256"],
+                         "write_paths": [matched["path"]],
+                         "evidence": {"kind": "exact_rule_reference_content_unknown",
+                                      "key": matched["key"], "registered": None,
+                                      "current": rule_content["current"]["*"].get(rule)},
+                         "reuse_context": []})
+            continue
         if matches:
             matched = matches[0]
             if root is not None:
@@ -1137,6 +1215,8 @@ def assess(index_obj: dict, obligations: list[dict], *,
                 for row, obligation in zip(rows, obligations, strict=True)]
         extra = {"schema_index": {"version": schema_index["version"],
                                   "base_commit": schema_index["base_commit"]}}
+    if rule_content is not None:
+        extra["rule_content"] = dict(rule_content["policy"])
     if finding_policy is None:
         return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows, **extra}
     if finding_policy.get("version") != FINDING_POLICY_VERSION:
@@ -1171,7 +1251,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      declared_dependencies: list[dict] | None = None,
                      finding_policy: dict | None = None,
                      schema_index: dict | None = None,
-                     technical_profile: dict | None = None) -> dict:
+                     technical_profile: dict | None = None,
+                     rule_content: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1182,11 +1263,18 @@ def write_assessment(root: Path, slug: str, package: dict, *,
         registry = json.loads(registry_path.read_text("utf-8"))
     except (OSError, ValueError) as exc:
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    content = None
+    if rule_content is not None:
+        # CHG-0978: the receipt records the policy; the fingerprints are a
+        # pure function of this package and of the registry (or git).
+        from pilot.orchestrator import rule_fingerprint
+        content = {"policy": rule_content, "current": rule_fingerprint.current(package)}
     report = assess(index(root), package.get("requirements", []),
                     registry=registry, root=root,
                     declared_dependencies=declared_dependencies,
                     finding_policy=finding_policy,
-                    **({"schema_index": schema_index} if schema_index is not None else {}))
+                    **({"schema_index": schema_index} if schema_index is not None else {}),
+                    **({"rule_content": content} if content is not None else {}))
     if technical_profile is not None:
         # D15 (point 1): the technical profile a new request was analysed
         # with. A receipt without it (legacy) is replayed without it.
