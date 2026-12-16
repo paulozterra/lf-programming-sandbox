@@ -114,4 +114,3 @@ def recorded_fingerprints(spec: dict | None) -> dict[str, str] | None:
     if not isinstance(spec, dict) or visual_spec.validate(spec):
         return None
     return {r["requirement_code"]: r["content_sha256"] for r in visual_spec.requirements(spec)}
-
