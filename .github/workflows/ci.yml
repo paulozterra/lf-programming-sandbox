@@ -451,6 +451,8 @@ jobs:
       - name: "CHG-1000: UX stage (visual spec, encrypted prototype, visual tests; offline)"
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt pytest==8.4.2
+          python3 -m pilot.workflow_entrypoint pilot/ux/prototype_store.py age-check
+          python3 -m pytest -q pilot/ux/test_chg1005_pq_recipient.py -p no:cacheprovider
           age --version
           python3 -m pytest -q pilot/ux/test_chg1000_ux_stage.py pilot/ux/test_chg1003_ux_watchdog.py -p no:cacheprovider
           python3 -m pilot.workflow_entrypoint pilot/ux/prototype_store.py verify

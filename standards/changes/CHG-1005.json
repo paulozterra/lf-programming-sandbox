@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1005",
+  "title": "Etapa UX: clave post-cuántica de prototipos (age1pq1, bech32), age fijado v1.3.2 con versión mínima en register y decrypt",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026: la clave de los prototipos es post-cuántica (age1pq1…, ML-KEM-768 + X25519); la de los exámenes no cambia."
+  },
+  "reason": "Decisión del owner del 16/12/2026: la clave de los prototipos es post-cuántica (age1pq1…, ML-KEM-768 + X25519), porque age 1.4 la genera por defecto y marca las clásicas como heredadas. La clave de los exámenes no cambia.\n\nQUÉ CAMBIA:\n1. pilot/ux/prototype_store.py: recipient.txt acepta una sola línea age1pq1…, validada por su prefijo y por su codificación bech32 (alfabeto, suma de control BIP 173 y relleno), sin longitud fija; nombra el motivo del rechazo (NOT_ONE_LINE, IS_A_SECRET_KEY, NOT_AGE, NOT_POST_QUANTUM, BAD_BECH32). Las claves clásicas age1… (X25519) se rechazan: los prototipos cifrados quedan para siempre en un repo público, y cualquiera puede guardarlos hoy para intentar descifrarlos más adelante (\"guardar ahora, descifrar después\"), que es justo el caso de la clave híbrida; aceptarlas dejaría que un PR humano bajara la protección sin que el CI lo note. Las pruebas usan claves desechables post-cuánticas (age-keygen -pq) en carpetas temporales.\n2. age fijado: v1.3.2 (pilot/ux/age_pin.json), el mismo tarball y sha256 (cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10) que ya fijan ci.yml, worker-native.yml, worker-pilot.yml y exam-rehearsal.yml. Lee y escribe claves age1pq1 y es compatible en los dos sentidos con las de age 1.4.0 (comprobado el 16/12/2026 con claves desechables; 1.4.0 tiene sha256 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd, no se fija). register y decrypt llaman antes a require_age: si age falta o es anterior a 1.3.0, se detienen con PROTOTYPE_AGE_NOT_INSTALLED o PROTOTYPE_AGE_TOO_OLD, con la versión encontrada, la mínima y el tarball con su sha256, antes de cifrar o descifrar. Subcomando nuevo age-check. Anotado en RUTINA_UX.md (paso 0.1, con la instalación verificada por sha256) y en pilot/prototypes/README.md.\n3. pilot/prototypes/recipient.txt: la clave pública del owner, una sola línea (sha256 del archivo 0956f8a9c2d210d5b9295e7d85fcc1562268800b71fab2fbd101a2b470ce1473; 1216 bytes de clave).\n4. verify, más estricto: el recipient.txt presente debe ser una clave post-cuántica válida (PROTOTYPE_RECIPIENT_INVALID), así que tampoco puede llevar texto en claro; cada prototipo guardado debe tener una cabecera age v1 con al menos una estrofa y solo estrofas mlkem768x25519 (PROTOTYPE_NOT_ENCRYPTED, PROTOTYPE_NOT_POST_QUANTUM); los enlaces simbólicos de la carpeta se rechazan. register borra el archivo y se detiene si la salida no lleva solo la estrofa post-cuántica.\n\nANÁLISIS DE IMPACTO:\n- recipient(): la llama solo register. Ningún otro módulo de pilot/ (ni ux_request, ni t7_stage, ni ux_notice de los PR #1405 y #1406, ni el vigilante) usa prototype_store: la etapa UX lee solo la huella de la ficha.\n- register: el coordinador o el owner por la CLI, el ensayo sintético (paso 1) y las pruebas. Hoy ninguna ficha declara prototipo, así que no hay nada que volver a cifrar.\n- decrypt: la rutina UX (RUTINA_UX.md 2.1), el ensayo sintético y las pruebas. Con la clave del owner, la rutina necesita age 1.3 o más nuevo.\n- verify: el paso del CI de CHG-1000 (ci.yml), test_live_store_holds_nothing_in_clear y el ensayo sintético. Con la tienda real da PROTOTYPE_STORE_OK.\n- Ensayo sintético (synthetic_rehearsal.py): genera su clave desechable con -pq; pasa completo con age v1.3.2 y Chromium (UX_SYNTHETIC_REHEARSAL_OK).\n- verify sigue rechazando todo lo que está en claro: html suelto, archivo en subcarpeta, archivo oculto, enlace simbólico, .prototype.tar.age sin referencia, cabecera falsa sin estrofa, cifrado clásico o mixto y recipient.txt con contenido ajeno (test_verify_refuses_every_kind_of_clear_file, test_verify_checks_the_recipient_file).\n- pilot/holdouts/: este cambio no lo toca. prototype_store no lo nombra fuera de su docstring, usa su propia variable (PILOT_PROTOTYPE_AGE_KEY) y su propio recipient.txt (distinto del de los exámenes), y register, verify y decrypt dejan intacto un pilot/holdouts de prueba (test_store_never_reads_or_writes_the_exam_holdouts).\n- Política C (CHG-1001, PR #1404) prohíbe pilot/prototypes/ a los PR de bot; este PR es humano y lo etiqueta el owner.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| recipient.txt | la clave del owner | register | se agrega la línea age1pq1 del owner | register deja de dar PROTOTYPE_RECIPIENT_NOT_CONFIGURED | test_live_recipient_is_the_owners_post_quantum_key |\n| prototype_store.recipient / register | recipient.txt, age >= 1.3 | coordinador, owner, ensayo sintético | validación bech32 post-cuántica y versión mínima de age | mismas firmas; solo cambian los rechazos | test_validation_is_prefix_and_bech32_not_length, test_register_and_decrypt_need_age_1_3, test_roundtrip_with_a_throwaway_post_quantum_key |\n| prototype_store.decrypt | PILOT_PROTOTYPE_AGE_KEY, age >= 1.3 | rutina UX | versión mínima de age | misma firma | test_register_verify_decrypt_roundtrip |\n| prototype_store.verify | fichas, tienda | CI (paso CHG-1000) | recipient.txt validado; solo estrofas mlkem768x25519; enlaces rechazados | mismo comando del CI | test_verify_refuses_every_kind_of_clear_file, test_live_store_is_valid_with_the_owner_recipient |\n| age fijado (age_pin.json) | tarball v1.3.2 ya fijado | rutina UX, register, decrypt, CI | archivo nuevo, mismo binario de siempre | el CI ya instala esa versión; age-check en el paso del CI | test_ci_installs_the_pinned_age |\n| RUTINA_UX.md 0.1, pilot/prototypes/README.md | age_pin.json | owner, rutina UX | versión y sha256 anotados; instalación verificada | — | test_ci_installs_the_pinned_age |\n| Mecanismo age de exámenes (pilot/holdouts, PILOT_HOLDOUT_AGE_KEY) | — | Worker, examinador, T40 | ninguno | — | test_store_never_reads_or_writes_the_exam_holdouts; archivos sin tocar |\n\nREGLA 8: (1) antes, recipient() aceptaba una clave clásica age1 de 58 caracteres y no había ninguna configurada, así que register se detenía siempre con PROTOTYPE_RECIPIENT_NOT_CONFIGURED; verify aceptaba cualquier archivo que empezara con la cabecera de age. (2) Se conserva cifrar, descifrar, verificar y el ensayo, ahora con la clave post-cuántica. Lo que se retira es aceptar destinatarios clásicos, por decisión del owner del 16/12. (3) Ensayado con age v1.3.2 real (pruebas y ensayo sintético en Chromium), con age 1.4.0 (pruebas) y con el age 1.1.1 del contenedor, donde register da PROTOTYPE_AGE_TOO_OLD y las pruebas que necesitan age se saltan. No toca T7 ni el plan: los 18 pedidos no cambian.\n\nORDEN DE INTEGRACIÓN (decisión del owner del 16/12/2026, 14:34): una sola cadena #1404 → #1405 → #1406 → #1407 → #1408 → #1409 → #1410, cada PR sobre la rama del anterior; este PR (#1407) va sobre #1406 (claude/kind-maxwell-8vbwn1-watchdog).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/prototypes/README.md",
+      "pilot/prototypes/recipient.txt",
+      "pilot/prototypes/recipient.txt.example",
+      "pilot/ux/RUTINA_UX.md",
+      "pilot/ux/age_pin.json",
+      "pilot/ux/prototype_store.py",
+      "pilot/ux/synthetic_rehearsal.py",
+      "pilot/ux/test_chg1000_ux_stage.py",
+      "pilot/ux/test_chg1005_pq_recipient.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1005.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1407"
+  }
+}

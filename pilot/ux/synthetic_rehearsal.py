@@ -13,7 +13,7 @@ age key; nothing is written to the checkout:
 5. post-integration review of both pages (every criterion, plus captures
    against the prototype's when Pillow is installed): MATCHES / DIFFERS.
 
-Usage (needs Playwright 1.56 and a Chromium; age and age-keygen):
+Usage (needs Playwright 1.56 and a Chromium; age and age-keygen >= 1.3, CHG-1005):
   python3 -m pilot.ux.synthetic_rehearsal [--executable <chromium>] [--port 3000]
 Prints a summary; exit 0 only if every expectation holds.
 """
@@ -109,7 +109,8 @@ def main(argv=None) -> int:
         shutil.copytree(ROOT / FICHA, root / FICHA)
         (root / "pilot/prototypes").mkdir(parents=True)
         key = tmp / "throwaway.key"
-        done = subprocess.run(["age-keygen", "-o", str(key)], capture_output=True, text=True, check=True)
+        done = subprocess.run(["age-keygen", "-pq", "-o", str(key)], capture_output=True, text=True,
+                              check=True)   # throwaway, post-quantum (CHG-1005)
         pub = [x.split(": ", 1)[1] for x in done.stderr.splitlines() if x.startswith("Public key: ")][0]
         (root / prototype_store.RECIPIENT).write_text(pub + "\n")
         proto_src = tmp / "prototype"
