@@ -465,6 +465,7 @@
 | CHG-0941 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1314 |
 | CHG-0942 | EDITORIAL | CP3.5: integración verificada nativa req1306data1 (run 49039667944) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1315 |
 | CHG-0943 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1318 |
+| CHG-0944 | ADDITIVE | Libro de cumplimiento por regla: un pedido nuevo no pasa de T7 mientras una regla de la ficha quede sin cubrir |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1400 |
 | CHG-0945 | EDITORIAL | Fichas Saly v4: peticiones de servicios explícitas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1320 |
 | CHG-0946 | ADDITIVE | Ficha lista: peticiones de servicios sin ambigüedad (aviso) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1321 |
 | CHG-0948 | EDITORIAL | CP3.6: encadenamiento gobernado req-1323 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1328 |
