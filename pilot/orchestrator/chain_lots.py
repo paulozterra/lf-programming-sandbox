@@ -2258,8 +2258,10 @@ def comment_task_pack_mismatch(request: str, task: str) -> None:
         + "con el paquete original; requiere revisión. Sin re-registro ni etiquetas.")
 
 
-def complete_candidate_state(state: dict, completed: dict, lots: dict) -> dict:
-    """Persist source-verified completion, never a T9 terminal close by itself."""
+def complete_candidate_state(state: dict, completed: dict, lots: dict,
+                             rule_ledger: dict | None = None) -> dict:
+    """Persist source-verified completion, never a T9 terminal close by itself.
+    CHG-0911: a new request also keeps its closure rule ledger (snapshot)."""
     expected = {lot["id"] for lot in lots["lots"]}
     if (not expected or set(completed) != expected
             or state.get("stage") not in ("LOTS_PLANNED", "BLOCKED", "CHAIN_COMPLETE_CANDIDATE")
@@ -2275,7 +2277,52 @@ def complete_candidate_state(state: dict, completed: dict, lots: dict) -> dict:
                  downstream_authorized=False)
     value.pop("blocked_lot_ids", None)
     value.pop("reason_code", None)
+    if rule_ledger is not None:
+        value["rule_ledger"] = rule_ledger
     return value
+
+
+def closure_rule_ledger(request: str, completed: dict, *, root: Path | None = None) -> dict | None:
+    """CHG-0911 (rule ledger, cut 3): for a NEW request (planned with content
+    fingerprints, CHG-0978), the closure ledger from the attested integration
+    receipts (the task each lot integrated with); None for any other request
+    (requests closed before, and #1390, are not touched)."""
+    from pilot.orchestrator import rule_ledger
+    root = ROOT if root is None else root
+    folder = storage_path("requests_root", root=root) / request
+    path = folder / "reuse_assessment.json"
+    try:
+        reuse = json.loads(path.read_text("utf-8")) if path.is_file() and not path.is_symlink() else None
+    except ValueError:
+        reuse = None
+    if not rule_ledger.new_request(reuse):
+        return None
+    try:
+        return rule_ledger.closing(root, request, {lot: row["task_name"] for lot, row in completed.items()})
+    except (rule_ledger.LedgerError, OSError, ValueError, KeyError, TypeError) as exc:
+        deny("CHAIN_COMPLETE_LEDGER_UNRESOLVED:" + str(exc)[:80])
+
+
+def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger: dict) -> list[str]:
+    """CHG-0911: the H_REPORT with the closure ledger, when the report exists
+    (CP3.7 regenerates it the same way from state.json afterwards)."""
+    from pilot.orchestrator.pg37_evidence import render, validate_record
+    folder = storage_path("requests_root", root=root) / request
+    target = folder / "H_REPORT.md"
+    if target.is_symlink() or not target.is_file():
+        return []
+    known = []
+    for lot in lots["lots"]:
+        receipt = completed.get(lot["id"])
+        if receipt is None:
+            continue
+        path = folder / "evidence" / (lot["id"] + "-" + receipt["merge_sha"][:12] + ".json")
+        if path.is_symlink() or not path.is_file():
+            continue
+        known.append(validate_record(json.loads(path.read_text("utf-8")), request, lot["id"],
+                                     receipt["merge_sha"]))
+    target.write_text(render(request, known, ledger), encoding="utf-8")
+    return [target.relative_to(root).as_posix()]
 
 
 def reconcile_complete_chain(request: str, state: dict, lots: dict,
@@ -2292,11 +2339,23 @@ def reconcile_complete_chain(request: str, state: dict, lots: dict,
     close_stale_drafts(prefix, head[:12], request)
     if pending_draft(prefix):
         return {"status": "CHAIN_COMPLETE_DRAFT_PENDING", "retired_blocked_prs": retired}
+    # CHG-0911 (rule ledger, cut 3): a new request does not close while a rule
+    # of its ledger lacks evidence; no draft, nothing written, the sweep says
+    # which rules (the owner corrects, defers or the exam is completed).
+    ledger = closure_rule_ledger(request, completed)
+    if ledger is not None and ledger["closure_pending"]:
+        return {"status": "CHAIN_COMPLETE_LEDGER_PENDING", "pending_rules": ledger["closure_pending"],
+                "retired_blocked_prs": retired}
     branch = prefix + head[:12]
     def prepare(root: Path):
+        from pilot.orchestrator import rule_ledger
+        snap = rule_ledger.snapshot(ledger) if ledger is not None else None
         target = storage_path("requests_root", root=root) / request / "state.json"
-        target.write_bytes(canonical(complete_candidate_state(state, completed, lots)))
-        review = draft(root, branch, request, [target.relative_to(root).as_posix()],
+        target.write_bytes(canonical(complete_candidate_state(state, completed, lots, snap)))
+        paths = [target.relative_to(root).as_posix()]
+        if snap is not None:
+            paths += closure_report(root, request, lots, completed, snap)
+        review = draft(root, branch, request, paths,
                        "First-parent Train history verifies every lot integrated; "
                        "candidate only until H_REPORT and registry on main",
                        f"CHAIN_COMPLETE_CANDIDATE {request}")
@@ -2380,7 +2439,7 @@ def terminal_candidate_state(request, lots, state, bindings, head, result, numbe
     empty_report = None
     if not merged and view.read(path) is None:
         from pilot.orchestrator.pg37_evidence import render
-        empty_report = render(request, []).encode("utf-8")
+        empty_report = render(request, [], state.get("rule_ledger")).encode("utf-8")
         report_sha = hashlib.sha256(empty_report).hexdigest()
     else:
         report_sha = verified_report(view, request, ids, merged)

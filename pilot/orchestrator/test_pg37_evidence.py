@@ -865,8 +865,26 @@ def test_t7_pre_target_arguments_and_independent_capture(tmp_path,monkeypatch,mo
     else:
         assert len(report["pg06_command_readback"]["command_receipts"])==len(ids)
         assert report["pg06_command_readback"]["candidate_corroborated"]==(mode=="compatible"),report
+    # CHG-0911: T7 plans this request with content fingerprints (a new
+    # request), so it closes with the closure ledger CHAIN_COMPLETE stores.
+    from pilot.orchestrator import rule_ledger
+    closing_files={}
+    ledger=None
+    if rule_ledger.new_request(json.loads((r.root/prefix/"reuse_assessment.json").read_text())):
+        # The lot's exam, published with its cut-2 declaration (CHG-0937):
+        # a case for every rule of the lot, none declared not examinable.
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"worker_v08"))
+        import exam_rule_coverage as erc
+        rules=lot["requirement_ids"]
+        meta=erc.public(erc.build(rules,{rid:["caso"] for rid in rules},{}))
+        (r.root/prefix/"claude_meta").mkdir(exist_ok=True)
+        (r.root/prefix/"claude_meta"/(task+".json")).write_text(json.dumps({"task_name":task,**meta}))
+        ledger=rule_ledger.snapshot(rule_ledger.closing(r.root,slug,{lot["id"]:task}))
+        assert ledger["closure_pending"]==[],ledger
+        state_doc=json.loads((r.root/prefix/"state.json").read_text())
+        closing_files[prefix+"state.json"]=intake.canonical({**state_doc,"rule_ledger":ledger}).decode()
     r.commit(BOT,{prefix+"evidence/"+lot["id"]+"-"+merge[:12]+".json":json.dumps(report),
-        prefix+"H_REPORT.md":render(slug,[report]),
+        prefix+"H_REPORT.md":render(slug,[report],ledger),**closing_files,
         "pilot/registry/implemented.json":json.dumps({"schema_version":"T7_IMPLEMENTED_REGISTRY_V1",
             "entries":[{"request":slug,"lot":lot["id"],"merge_sha":merge,"status":"ATTESTED"}]})})
     r.sync()

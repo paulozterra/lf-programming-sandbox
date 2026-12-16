@@ -40,7 +40,18 @@ class AuditInputError(ValueError):
     pass
 
 
-def rule_criteria(analysis: dict) -> list[str]:
+FOCUS = "FOCO_AUDITORIA:NO_EXAMINABLE"
+
+
+def rule_criteria(analysis: dict, focus: list | None = None) -> list[str]:
+    """One criterion per rule. CHG-0911 (rule ledger, cut 3): a rule the exam
+    declared NOT EXAMINABLE (the closure ledger's audit_focus) keeps its
+    criterion code and adds the audit focus with its reason, so the report
+    has to look at it in the code (the exam did not)."""
+    reasons: dict[str, list[str]] = {}
+    for row in focus or []:
+        if isinstance(row, dict) and isinstance(row.get("rule_code"), str) and isinstance(row.get("reason"), str):
+            reasons.setdefault(row["rule_code"], []).append(row["reason"])
     rows = []
     for req in analysis.get("requirements", []):
         if not isinstance(req, dict):
@@ -48,6 +59,8 @@ def rule_criteria(analysis: dict) -> list[str]:
         code = req.get("source_requirement_id") or req.get("requirement_id")
         outcome = req.get("outcome") or req.get("acceptance_signal") or ""
         if isinstance(code, str) and code:
+            if code in reasons:
+                outcome = (outcome + " · " if outcome else "") + FOCUS + ":" + ",".join(sorted(set(reasons[code])))
             rows.append(f"RULE:{code} :: {outcome}".strip())
     if not rows:
         raise AuditInputError("AUDIT_INPUT_NO_RULES")
@@ -67,7 +80,7 @@ def closing_merge(shas: list[str], root: Path = ROOT) -> str:
 
 
 def build(request: str, project: str, repository: str, completed: dict, lots: dict,
-          analysis: dict, root: Path = ROOT) -> dict:
+          analysis: dict, root: Path = ROOT, focus: list | None = None) -> dict:
     """completed: {lot_id: receipt} where receipt has merge_sha and expected_files."""
     config = load(project, root)
     by_id = {lot["id"]: lot for lot in lots["lots"]}
@@ -113,7 +126,7 @@ def build(request: str, project: str, repository: str, completed: dict, lots: di
         "entrypoints": files,
         "consumer_targets": consumers,
         "authority_refs": refs,
-        "acceptance_criteria": rule_criteria(analysis),
+        "acceptance_criteria": rule_criteria(analysis, focus),
         "evidence_destination": f"{run_dir}/audit",
         "new_e2e_requested": False,
         "ig_execution_required": False,
@@ -121,6 +134,16 @@ def build(request: str, project: str, repository: str, completed: dict, lots: di
         "performance_budget_ms": audit["performance_budget_ms"],
         "freshness_budget_ms": audit["freshness_budget_ms"],
     }
+
+
+def audit_focus(folder: Path) -> list:
+    """CHG-0911: the rules the closure ledger (state.json, new requests only)
+    lists as not examinable; [] for any other request."""
+    path = folder / "state.json"
+    if path.is_symlink() or not path.is_file():
+        return []
+    ledger = json.loads(path.read_text("utf-8")).get("rule_ledger")
+    return list(ledger.get("audit_focus") or []) if isinstance(ledger, dict) else []
 
 
 def completed_from_history(request: str) -> tuple[dict, dict]:
@@ -143,8 +166,10 @@ def main() -> int:
     a = ap.parse_args()
     try:
         lots, done = completed_from_history(a.request)
-        analysis = json.loads((storage_path("requests_root", root=ROOT) / a.request / "analysis.json").read_text("utf-8"))
-        data = build(a.request, a.project, a.repository, done, lots, analysis)
+        folder = storage_path("requests_root", root=ROOT) / a.request
+        analysis = json.loads((folder / "analysis.json").read_text("utf-8"))
+        data = build(a.request, a.project, a.repository, done, lots, analysis,
+                     focus=audit_focus(folder))
     except (AuditConfigError, AuditInputError, OSError, ValueError) as exc:
         print(json.dumps({"status": "BLOCKED", "reason": str(exc)}))
         return 1
