@@ -162,7 +162,9 @@ class PolicyTests(unittest.TestCase):
         for path in (".github/workflows/ci.yml", "pilot/sandbox_train.py",
                      "pilot/holdouts/f5.age", "standards/tools/changes.py",
                      "vendor/pkg", "pilot/orchestrator/plan_lots.py",
-                     "pilot/auto_integrate.py"):
+                     "pilot/auto_integrate.py",
+                     "pilot/prototypes/sbx_saly_login.prototype.tar.age",
+                     "pilot/prototypes/recipient.txt"):
             with self.subTest(path=path):
                 self.blocked("PR_PATH_PROHIBITED",
                              lambda: ai.eligible_pr(pr(), [path, paths()[1]]))
