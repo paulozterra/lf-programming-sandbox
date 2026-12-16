@@ -76,9 +76,16 @@ ROUTE_CLASS = "RUTA_FUERA_DE_ALCANCE"
 RISK[ROUTE_CLASS] = ("El lote FRONTEND no puede escribir la página de una ruta que la ficha le exige "
                      "publicar: el constructor no podría cumplir la ficha y el lote perdería intentos "
                      "por un defecto del armado del lote (decisión del owner del 15/12/2026).")
+SCREEN_RULE_CLASS = "REGLA_DE_PANTALLA_FUERA_DEL_FRONTEND"
+RISK[SCREEN_RULE_CLASS] = ("Una regla de comportamiento de la pantalla quedaría en un lote que no puede "
+                           "escribir la pantalla (o fuera de todo lote FRONTEND): el FRONTEND no estaría "
+                           "obligado a cumplirla y su examen no la cubriría (auditoría de req-1364, "
+                           "decisión del owner del 15/12/2026).")
 # CHG-0977: what plans a FRONTEND lot's pages; a change here resumes a route stop.
+# CHG-0971: and the A9 area partition, which decides which lot carries a rule.
 PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/atomize.py",
-                 "pilot/orchestrator/atomize_rules_v1.json")
+                 "pilot/orchestrator/atomize_rules_v1.json", "analysis/a9/front_bindings.py",
+                 "analysis/a9/area_rules_v1.json", "analysis/a9/area_projection.py")
 
 
 def pin_sha256(fixture: Path) -> str:
@@ -144,6 +151,12 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == SCREEN_RULE_CLASS:
+        return ("Un PR que declare el área de la regla en la ficha (`obligation_areas` de `" + path
+                + "` en `" + fixture_rel + "`) o que corrija el reparto por áreas (`analysis/a9/front_bindings.py`, "
+                "`area_rules_v1.json`, `area_projection.py` o el armado de lotes) entra a main. La T7 "
+                "programada vuelve a analizar el pedido; no hay lotes abiertos, así que no se gasta ningún "
+                "intento.")
     if classification == ROUTE_CLASS:
         return ("Un PR que corrija la ruta (`" + path + "` en `" + fixture_rel + "`) o el armado del lote "
                 "FRONTEND (`pilot/orchestrator/frontend_routes.py`, `atomize.py` o "
@@ -194,7 +207,7 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
                   "source_snapshot_sha256": package.get("source_snapshot_sha256")},
         "resume_pin": resume_pin(fixture, scope=any(
             d.get("classification") == SCOPE_CLASS for d in decisions), route=any(
-            d.get("classification") == ROUTE_CLASS for d in decisions)),
+            d.get("classification") in (ROUTE_CLASS, SCREEN_RULE_CLASS) for d in decisions)),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
         # Owner decision 14/12/2026: deferred items do not stop the request.
@@ -243,6 +256,10 @@ def body(doc: dict) -> str:
         lines[-1:] = ["", "Hay rutas que la ficha exige publicar y cuya página ningún lote FRONTEND del plan "
                       "puede escribir (CHG-0977): el plan de lotes se calculó para comprobarlo y se descartó; "
                       "no se abrió ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == SCREEN_RULE_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Hay reglas de comportamiento de la pantalla que el plan deja fuera de los lotes "
+                      "FRONTEND o en lotes sin archivos de pantalla (CHG-0971): el plan de lotes se calculó "
+                      "para comprobarlo y se descartó; no se abrió ningún lote ni se generó examen.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",

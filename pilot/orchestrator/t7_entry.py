@@ -311,7 +311,8 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
     """CHG-0967 (owner decision 14/12/2026, point 5): a file the technical
     profile or the ficha requires that no lot of the plan may write is a
     BLOQUEA decision; CHG-0977: so is a route the ficha requires a FRONTEND
-    lot to publish that no FRONTEND lot may write. Same brake and packet as CHG-0949 to CHG-0951; the files
+    lot to publish that no FRONTEND lot may write; CHG-0971: and a rule whose
+    behaviour runs on the screen outside the FRONTEND lots. Same brake and packet as CHG-0949 to CHG-0951; the files
     this run wrote (analysis, receipt, plan) are removed, so R1 analyses the
     request again once the ficha, the profile or the vocabulary changes."""
     import shutil
@@ -324,6 +325,8 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
         found = write_scope.obligations(profile, technical_profile.PATH, package, lots)
         # CHG-0977: the routes the ficha requires the FRONTEND lot to publish.
         pages = write_scope.routes(package, lots, root=root)
+        # CHG-0971: the rules whose behaviour runs on the screen.
+        rules = write_scope.screen_rules(package, lots)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise EntryBlocked("ALCANCE_ESCRITURA_INDETERMINADO") from exc
     for row in found:
@@ -334,8 +337,12 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
         print("T7_ROUTE:" + ("OK" if row["lots"] else "FUERA_DE_ALCANCE") + ":" + row["kind"]
               + ":" + row["route"] + ":" + row["path"]
               + (":" + ",".join(row["lots"]) if row["lots"] else ""), file=sys.stderr)
-    decisions = sorted(write_scope.decisions(screen, found) + write_scope.route_decisions(screen, pages),
-                       key=lambda d: d["code"])
+    for row in rules:
+        print("T7_SCREEN_RULE:" + ("OK" if row["ok"] else "FUERA_DEL_FRONTEND") + ":" + row["basis"]
+              + ":" + row["rule"] + ":" + "+".join(row["areas"]) + ":" + (",".join(row["frontend_lots"]) or "-")
+              + (":AJENOS=" + ",".join(row["foreign_lots"]) if row["foreign_lots"] else ""), file=sys.stderr)
+    decisions = sorted(write_scope.decisions(screen, found) + write_scope.route_decisions(screen, pages)
+                       + write_scope.screen_rule_decisions(screen, rules), key=lambda d: d["code"])
     if not decisions:
         return
     decision_packet.write_report(decision_packet.packet(slug, base_sha, package, decisions, source, root))

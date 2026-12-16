@@ -215,6 +215,8 @@ def test_a_change_of_the_lot_planner_changes_the_route_resume_pin(tmp_path, monk
     copy = tmp_path / "pilot/orchestrator"
     copy.mkdir(parents=True)
     for rel in decision_packet.PLANNER_FILES:
+        # CHG-0971: the planner also lists the A9 area files (analysis/a9/).
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_bytes((ROOT / rel).read_bytes())
     (tmp_path / decision_packet.PLANNER_FILES[0]).write_bytes(
         (ROOT / decision_packet.PLANNER_FILES[0]).read_bytes() + b"\n")

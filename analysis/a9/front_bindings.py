@@ -128,6 +128,13 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
         evidence[area].add(source_ref)
         linked_sections.add(section_ref)
 
+    def declared_areas(source_ref):
+        req = by_ref.get(source_ref)
+        rule = effective_rules.get(req["source_requirement_id"]) if req else None
+        if not isinstance(rule, dict) or rule.get("source_ref") != source_ref:
+            return None   # add() reports the mismatch
+        return obligation_areas(rule.get("config", {}))
+
     def consume(section, section_key, predicate):
         items = sections.get(section, [])
         if section == "visual":
@@ -153,10 +160,18 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
                     if not isinstance(rule_ref, str) or not rule_ref:
                         gaps.append("A9_SECTION_RULE_REF_INVALID:" + suffix)
                         continue
-                    for area in policy["section_areas"][section_key]:
+                    # CHG-0971: areas the ficha declares for the rule are the
+                    # only source of its area; the section links it to them
+                    # and never adds another (req-1364: AUTH-CAPS-LOCK et al.).
+                    declared = declared_areas(rule_ref)
+                    areas = (declared if declared is not None
+                             else policy["section_areas"][section_key])
+                    for area in areas:
                         add(area, rule_ref, ref)
                     if section_key in policy["primary_owner_by_section"]:
                         owner = policy["primary_owner_by_section"][section_key]
+                        if declared is not None and owner not in declared:
+                            continue
                         rid = by_ref.get(rule_ref, {}).get("requirement_id")
                         if rid and rid in preferred and preferred[rid] != owner:
                             gaps.append("A9_PRIMARY_OWNER_CONFLICT:" + rule_ref)
