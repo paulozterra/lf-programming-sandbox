@@ -91,8 +91,8 @@ def test_registry_records_visual_fingerprints_only_for_gated_lots(repo, monkeypa
     assert visual_ledger.registry_fingerprints(registry) == expected
 
 
-def test_live_registry_has_no_visual_fingerprints_yet():
-    registry = json.loads((ROOT / "pilot/registry/implemented.json").read_text("utf-8"))
+def test_registry_on_main_has_no_visual_fingerprints_yet():
+    registry = pinned_repo.read_json("pilot/registry/implemented.json", MAIN)
     assert not any("visual_fingerprints" in e for e in registry.get("entries", []))
 
 
@@ -130,13 +130,23 @@ def test_closure_ledger_only_for_new_requests_with_a_prototype(repo):
     assert visual_closure.closing(repo, "req-9", LOTS, COMPLETED, CFG) is None
 
 
-def test_no_request_on_main_gets_a_visual_ledger():
-    for folder in sorted((ROOT / "pilot/runs").glob("req-*")):
+@pytest.fixture(scope="module")
+def pinned(tmp_path_factory):
+    """main once #1402 (cut 3) was integrated: request data plus the fichas (CHG-0972)."""
+    return pinned_repo.checkout(tmp_path_factory.mktemp("main") / "repo", MAIN,
+                                (*pinned_repo.REQUEST_PATHS, "analysis/fixtures"))
+
+
+def test_no_request_on_main_gets_a_visual_ledger(pinned):
+    from pilot.config.project_config import storage_path
+    folders = sorted(storage_path("requests_root", root=pinned).glob("req-*"))
+    assert len(folders) >= 18
+    for folder in folders:
         assert pg37_publish.closure_visual(folder) is None, folder.name
         lots_file = folder / "lots.json"
         if not lots_file.is_file():
             continue
-        assert visual_closure.closing(ROOT, folder.name, json.loads(lots_file.read_text("utf-8")), {}) is None
+        assert visual_closure.closing(pinned, folder.name, json.loads(lots_file.read_text("utf-8")), {}) is None
 
 
 def test_state_and_h_report(repo):
@@ -197,8 +207,8 @@ def test_review_request_opens_once(repo):
     assert len(gh.posts) == 1
 
 
-def test_live_repository_opens_nothing():
-    assert ux_review_request.pending(ROOT) == []
+def test_main_opens_no_review(pinned):
+    assert ux_review_request.pending(pinned) == []
 
 
 # --- the split with the auditor -------------------------------------------------------------
@@ -210,6 +220,6 @@ def test_auditor_does_not_see_visual_requirements(repo):
     (folder / "state.json").write_text(json.dumps({"stage": "CHAIN_COMPLETE_CANDIDATE", "visual_ledger": ledger}))
     assert build_input.audit_focus(folder) == []
     # the auditor's criteria come from the A9 rules (the login of Saly on main): never a visual requirement
-    analysis = json.loads((ROOT / "pilot/runs/req-1364/analysis.json").read_text("utf-8"))
+    analysis = pinned_repo.read_json("pilot/runs/req-1364/analysis.json", MAIN)
     criteria = build_input.rule_criteria(analysis)
     assert criteria and all(c.startswith("RULE:") and "-VR-" not in c for c in criteria)
