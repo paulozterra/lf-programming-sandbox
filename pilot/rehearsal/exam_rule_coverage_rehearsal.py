@@ -166,7 +166,7 @@ def publish(work: Path, scratch: Path, tmp: Path, extra: list[str]) -> dict:
     python = vp.LF_PYTHON if Path(vp.LF_PYTHON).exists() else sys.executable
     argv = ["publish_exam.py", "--task", VARIANT, "--request", REQUEST,
             "--script", str(FIXTURES / "exam.py"), "--trace", str(FIXTURES / "trace.json"),
-            "--family", "frontend", "--version", "v1", "--timeout", "600",
+            "--family", vp.lot_row(work)["area"].lower(), "--version", "v1", "--timeout", "600",
             "--worktree", str(scratch), "--reference", str(reference),
             "--mutants", str(FIXTURES / "mut"), "--python", python,
             "--derived-from", "ensayo sintético CHG-0937 (no es un examen)", *extra]
