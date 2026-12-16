@@ -193,6 +193,9 @@ def test_t7_stops_req1364_plan_with_the_packet(tmp_path, monkeypatch, capsys):
     packets = tmp_path / "packets"
     monkeypatch.setenv("LF_DECISION_PACKET_DIR", str(packets))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    # CHG-0944: no reuse receipt here; the rule ledger has its own tests
+    # (test_chg0944_rule_ledger); this test is about CHG-0971 only.
+    monkeypatch.setattr(t7_entry, "_ledger_decisions", lambda *args: [])
     fixture = ROOT / "analysis/fixtures/sbx_saly_login"
     with pytest.raises(t7_entry.EntryBlocked) as exc:
         t7_entry._write_scope(folder, "req-990091", "SBX-SALY-LOGIN", package, lots, source=fixture,

@@ -214,6 +214,9 @@ def decision_resume(root: Path, request: str, request_file: Path, runs: list[dic
         # CHG-0975: a contract stop also pins the versioned contracts.
         current |= {decision_packet.resume_pin(fixture, scope=s, route=r, contract=True)
                     for s in (False, True) for r in (False, True)}
+        # CHG-0944: a rule-ledger stop also pins the planner and the ledger.
+        current |= {decision_packet.resume_pin(fixture, scope=s, contract=c, ledger=True)
+                    for s in (False, True) for c in (False, True)}
     except (CatalogueBlocked, OSError, ValueError):
         return "WAIT"   # the catalogue no longer resolves: a human looks at it
     if pinned in current:

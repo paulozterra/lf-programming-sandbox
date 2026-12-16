@@ -190,6 +190,9 @@ def test_write_scope_stop_leaves_the_folder_and_hands_the_packet(tmp_path, monke
     # CHG-0971: req-1338's stored plan also has screen rules only in the
     # BACKEND (test_chg0971_screen_rules); this test is about CHG-0967 only.
     monkeypatch.setattr(ws, "screen_rules", lambda package, lots: [])
+    # CHG-0944: the synthetic receipt above is empty; the rule ledger has its
+    # own tests (test_chg0944_rule_ledger); this test is about CHG-0967 only.
+    monkeypatch.setattr(t7_entry, "_ledger_decisions", lambda *args: [])
     with pytest.raises(t7_entry.EntryBlocked) as exc:
         t7_entry._write_scope(folder, "req-990090", "SBX-SALY-LOGIN", package, lots, source=SALY,
                               root=ROOT, base_sha=SHA, entries_before=before)
@@ -224,6 +227,9 @@ def test_write_scope_passes_when_satisfied(tmp_path, monkeypatch):
     folder = tmp_path / "f"
     folder.mkdir()
     (folder / "x.json").write_text("{}", "utf-8")
+    # CHG-0944: no reuse receipt here; the rule ledger has its own tests
+    # (test_chg0944_rule_ledger); this test is about CHG-0967 only.
+    monkeypatch.setattr(t7_entry, "_ledger_decisions", lambda *args: [])
     monkeypatch.setenv("LF_DECISION_PACKET_DIR", str(tmp_path / "packets"))
     t7_entry._write_scope(folder, "req-990091", "SBX-COLAB-LIST", package, lots,
                           source=ROOT / "analysis/fixtures/sbx_colab_list", root=ROOT,

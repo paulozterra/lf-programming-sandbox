@@ -354,8 +354,10 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
               + (":AJENOS=" + ",".join(row["foreign_lots"]) if row["foreign_lots"] else ""), file=sys.stderr)
     # CHG-0975: a contract the plan reuses as is may not differ from the ficha.
     contract = _contract_decisions(screen, package, lots, root)
+    # CHG-0944: every rule of the ficha is covered by the plan (rule ledger).
+    ledger = _ledger_decisions(folder, screen, package, lots, source)
     decisions = sorted(write_scope.decisions(screen, found) + write_scope.route_decisions(screen, pages)
-                       + write_scope.screen_rule_decisions(screen, rules) + contract,
+                       + write_scope.screen_rule_decisions(screen, rules) + contract + ledger,
                        key=lambda d: d["code"])
     _halt(folder, slug, package, decisions, source=source, root=root, base_sha=base_sha,
           entries_before=entries_before)
@@ -383,8 +385,33 @@ def _contract_decisions(screen: str, package: dict, lots: dict | None, root: Pat
 
 def _contract_halt(folder: Path, slug: str, screen: str, package: dict, lots: dict | None, *,
                    source: Path, root: Path, base_sha: str, entries_before: set) -> None:
-    _halt(folder, slug, package, _contract_decisions(screen, package, lots, root), source=source,
+    # CHG-0944: with nothing built, the rule ledger still has to cover every rule.
+    decisions = sorted(_contract_decisions(screen, package, lots, root)
+                       + _ledger_decisions(folder, screen, package, lots, source),
+                       key=lambda d: d["code"])
+    _halt(folder, slug, package, decisions, source=source,
           root=root, base_sha=base_sha, entries_before=entries_before)
+
+
+def _ledger_decisions(folder: Path, screen: str, package: dict, lots: dict | None,
+                      source: Path) -> list[dict]:
+    """CHG-0944 (owner decision 16/12/2026), cut 1: the rule ledger of a NEW
+    request; one T7_RULE_LEDGER line per rule of the ficha and a BLOQUEA
+    decision per rule the plan leaves uncovered (not already decided by
+    another control). The ficha is the pinned fixture the analysis read."""
+    from pilot.orchestrator import rule_ledger
+    try:
+        receipt = folder / "reuse_assessment.json"
+        reuse = (json.loads(receipt.read_text("utf-8"))
+                 if receipt.is_file() and not receipt.is_symlink() else None)
+        if not isinstance(reuse, dict):
+            raise ValueError("LIBRO_RECIBO_AUSENTE")
+        ledger = rule_ledger.plan(package, lots, reuse, rule_ledger.ficha_rules(source))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise EntryBlocked("LIBRO_DE_REGLAS_INDETERMINADO") from exc
+    for line in rule_ledger.log_lines(ledger):
+        print(line, file=sys.stderr)
+    return rule_ledger.decisions(screen, ledger)
 
 
 def _halt(folder: Path, slug: str, package: dict, decisions: list[dict], *, source: Path,
