@@ -435,6 +435,7 @@
 | CHG-0908 | EDITORIAL | Las pruebas automáticas del servidor usan su propio esquema (sbx_tests), nunca el de la aplicación ni el que ve el examen oculto (req-1226, #1253) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1257 |
 | CHG-0909 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1259 |
 | CHG-0910 | EDITORIAL | CP3.5: integración verificada nativa req1226backend3 (run 48459968600) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1260 |
+| CHG-0911 | ADDITIVE | Libro de reglas, corte 3: un pedido nuevo no cierra mientras una regla del libro no tenga evidencia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1402 |
 | CHG-0912 | ADDITIVE | El examinador usa el mismo Chromium fijado que el Worker, byte a byte, aunque su red no llegue al CDN de Playwright; nunca mide pantallas con otro build (req-1226, #1262) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1264 |
 | CHG-0913 | ADDITIVE | Un lote posterior reutiliza un archivo que cambió un lote anterior del mismo pedido si la integración lo atestigua; sin evidencia sigue bloqueando (req-1226, req1226frontend5) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1266 |
 | CHG-0914 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1267 |
@@ -459,6 +460,7 @@
 | CHG-0934 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1295 |
 | CHG-0935 | EDITORIAL | CP3.5: integración verificada nativa req1226frontend5 (run 48865587939) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1296 |
 | CHG-0936 | RELAXING | STD-GEN-01: el texto JSX visible se reconoce con el parser de TypeScript fijado aparte (no con expresiones regulares) y las líneas reportadas son las reales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1297 |
+| CHG-0937 | ADDITIVE | Libro de reglas, corte 2: un examen nuevo no se publica mientras una regla del lote no tenga caso ni declaración de no examinable |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1401 |
 | CHG-0938 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1301 |
 | CHG-0939 | EDITORIAL | Fichas SBX-SALY-LOGIN y SBX-SALY-HOME y logos de Saly (excepción de la regla 3, decisiones del owner del 12/12/2026) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1305 |
 | CHG-0940 | EDITORIAL | CP3.6: encadenamiento gobernado req-1306 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1313 |
