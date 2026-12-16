@@ -119,6 +119,24 @@ def check_case(case) -> dict:
     return case
 
 
+def _read_case_file(file: Path, cases: list, seen: set) -> None:
+    if file.is_symlink() or not file.is_file():
+        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    try:
+        data = json.loads(file.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BrowserBlocked("BROWSER_SUITE_INVALID") from exc
+    items = data.get("cases") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items or set(data) - {"cases", "covers"}:
+        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    for case in items:
+        check_case(case)
+        if case["id"] in seen:
+            raise BrowserBlocked("BROWSER_SUITE_INVALID")
+        seen.add(case["id"])
+        cases.append(case)
+
+
 def load_suite(root: Path, suite: str) -> list[dict]:
     """All *.json case files of a repository-relative suite directory."""
     rel = Path(suite)
@@ -129,21 +147,26 @@ def load_suite(root: Path, suite: str) -> list[dict]:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     cases, seen = [], set()
     for file in sorted(folder.glob("*.json")) if folder.is_dir() else []:
-        if file.is_symlink() or not file.is_file():
-            raise BrowserBlocked("BROWSER_SUITE_INVALID")
-        try:
-            data = json.loads(file.read_text("utf-8"))
-        except (OSError, ValueError) as exc:
-            raise BrowserBlocked("BROWSER_SUITE_INVALID") from exc
-        items = data.get("cases") if isinstance(data, dict) else None
-        if not isinstance(items, list) or not items or set(data) - {"cases", "covers"}:
-            raise BrowserBlocked("BROWSER_SUITE_INVALID")
-        for case in items:
-            check_case(case)
-            if case["id"] in seen:
-                raise BrowserBlocked("BROWSER_SUITE_INVALID")
-            seen.add(case["id"])
-            cases.append(case)
+        _read_case_file(file, cases, seen)
+    if len(cases) > MAX_CASES:
+        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    return cases
+
+
+# CHG-1006: the visual suite of a screen lives in its ficha, beside the visual
+# spec it is generated from (written by the UX routine's PR, checked by CI).
+VISUAL_SUITE_FILE = re.compile(r"analysis/fixtures/[a-z][a-z0-9_]{0,63}/visual_tests[.]json\Z")
+
+
+def load_suite_file(root: Path, suite_file: str) -> list[dict]:
+    """The cases of one ficha visual suite file (same checks as a suite folder)."""
+    if not VISUAL_SUITE_FILE.fullmatch(suite_file or ""):
+        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    file = root / suite_file
+    if any(p.is_symlink() for p in (file, *list(file.parents)[:3])) or not file.is_file():
+        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    cases, seen = [], set()
+    _read_case_file(file, cases, seen)
     if len(cases) > MAX_CASES:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     return cases
@@ -673,6 +696,7 @@ def main() -> int:
     parser.add_argument("--path", default="/")
     parser.add_argument("--selector")
     parser.add_argument("--suite", help="repository-relative folder of *.json cases")
+    parser.add_argument("--suite-file", help="CHG-1006: a ficha's visual_tests.json")
     parser.add_argument("--mutation-check", action="store_true",
                         help="each css/box case must fail under in-page mutations")
     parser.add_argument("--text")
@@ -680,8 +704,11 @@ def main() -> int:
     parser.add_argument("--timeout-ms", type=int, default=15000)
     args = parser.parse_args()
     try:
-        if args.suite is not None:
-            cases = load_suite(args.root, args.suite)
+        if args.suite is not None and args.suite_file is not None:
+            raise BrowserBlocked("BROWSER_SUITE_INVALID")
+        if args.suite is not None or args.suite_file is not None:
+            cases = (load_suite(args.root, args.suite) if args.suite is not None
+                     else load_suite_file(args.root, args.suite_file))
             if not cases:
                 print("BROWSER_SUITE_NO_CASES")
                 return 0

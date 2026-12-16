@@ -516,4 +516,6 @@
 | CHG-1003 | ADDITIVE | Etapa UX: aviso UX_RUTINA_SIN_RESPUESTA cuando la rutina UX no toma su solicitud |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1406 |
 | CHG-1004 | ADDITIVE | Etapa UX: requisitos visuales con huella de contenido y libro visual (SBX_VISUAL_LEDGER_V1) en la etapa de T7 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1408 |
 | CHG-1005 | ADDITIVE | Etapa UX: clave post-cuántica de prototipos (age1pq1, bech32), age fijado v1.3.2 con versión mínima en register y decrypt |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1407 |
+| CHG-1006 | ADDITIVE | Etapa UX: pruebas visuales de la pantalla en sus lotes FRONTEND (suite en la ficha, solo con ENFORCED) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1409 |
+| CHG-1007 | ADDITIVE | Etapa UX: libro visual al cierre, sección Revisión UX del H_REPORT, issue de revisión desde T48 y reparto con el auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1410 |
 | CHG-1010 | EDITORIAL | Un examen no se publica antes de que su dependencia esté en main; E2 reconoce la dependencia integrada por variante o sucesor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1413 |

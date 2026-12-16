@@ -139,8 +139,13 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 
 ### 2.6 PR en borrador
 
-1. Rama `lf/ux/<fixture>` desde main. Solo dos archivos:
+1. Rama `lf/ux/<fixture>` desde main. Solo estos archivos:
    - `analysis/fixtures/<fixture>/visual_spec.json`;
+   - `analysis/fixtures/<fixture>/visual_tests.json` (CHG-1006), generado con
+     `python3 -m pilot.ux.visual_tests analysis/fixtures/<fixture>/visual_spec.json --out analysis/fixtures/<fixture>/visual_tests.json`.
+     Nunca se edita a mano: el CI (`visual_tests --check-fichas`) exige que sea exactamente lo que genera la
+     especificación. Son las pruebas visibles que el lote FRONTEND de la pantalla ve y corre cuando la etapa es
+     `ENFORCED`;
    - la entrada `visual_spec.json` de `SOURCE_PIN.json`, con su sha256 y
      `"imitates": "SBX visual spec derived from the private prototype (CHG-1000)"`.
 2. `spec_version` es la anterior + 1 (1 si es la primera).
@@ -167,8 +172,10 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
    estado.
 4. `python3 -m pilot.ux.ux_review --spec … --measurements … --captures … --request <req> --task <task>
    --merge-sha <sha> --out /tmp/ux/review.json`.
-5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue. Lo que falte va al H_REPORT
-   y entra como insumo de la siguiente versión de la ficha (eso se conecta en un cambio posterior).
+5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue
+   `UX_REVIEW: <fixture> (<req>)`, que abre T48 (`audit-request.yml`, CHG-1007) cuando el pedido cierra con libro
+   visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente; lo que falte entra como
+   insumo de la siguiente versión de la ficha (una nueva solicitud `ux-request`).
 6. Reparto con el auditor:
    - **El auditor** mira reglas, comportamiento y seguridad (`RULE:<código>`).
    - **La revisión UX** mira solo los requisitos visuales (`REQ-<pantalla>-VR-*`).

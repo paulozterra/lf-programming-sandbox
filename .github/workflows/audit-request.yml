@@ -58,3 +58,15 @@ jobs:
           # script already printed one ::warning:: per request and alerted the owner.
           if [ "$rc" -eq 3 ]; then exit 0; fi
           exit "$rc"
+      # CHG-1007: the post-integration UX review of closed requests whose screen
+      # has a prototype (today: none). Never fails the audit request.
+      - name: Open the UX review of newly closed requests with a visual ledger (CHG-1007)
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 -m pilot.workflow_entrypoint pilot/ux/ux_review_request.py "${args[@]}"

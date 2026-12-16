@@ -407,8 +407,12 @@ def test_ux_request_issue_is_public_safe_and_verifiable(contract):
 def test_ux_pr_paths():
     spec_path = "analysis/fixtures/sbx_saly_login/visual_spec.json"
     pin = "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json"
-    assert ux_policy.identity("lf/ux/sbx_saly_login", [spec_path, pin]) == "sbx_saly_login"
+    suite = "analysis/fixtures/sbx_saly_login/visual_tests.json"            # CHG-1006
+    assert ux_policy.identity("lf/ux/sbx_saly_login", [spec_path, suite, pin]) == "sbx_saly_login"
+    assert ux_policy.identity("lf/ux/sbx_saly_login", [spec_path, suite]) == "sbx_saly_login"
     for branch, paths in (("lf/ux/sbx_saly_login", [pin]),
+                          ("lf/ux/sbx_saly_login", [spec_path, pin]),
+                          ("lf/ux/sbx_saly_login", [suite, pin]),
                           ("lf/ux/sbx_saly_login", [spec_path, "pilot/prototypes/sbx_saly_login.prototype.tar.age"]),
                           ("lf/ux/sbx_saly_login", [spec_path, "frontend/public/brand/saly/bg.jpg"]),
                           ("lf/ux/sbx_other", [spec_path])):
@@ -425,12 +429,17 @@ def _pins(spec_bytes, ficha_pin):
     return ficha_pin, head
 
 
+def _suite(raw: bytes) -> bytes:
+    """CHG-1006: the visual suite the routine writes beside the spec."""
+    return visual_tests.suite_text(visual_tests.generate(json.loads(raw))).encode("utf-8")
+
+
 def test_ux_pr_integration_class(spec, contract):
     ficha_pin = pinned_repo.read_json("analysis/fixtures/sbx_saly_login/SOURCE_PIN.json", _main_sha())
     raw = json.dumps(spec).encode()
     base_pin, head_pin = _pins(raw, ficha_pin)
     owner = ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=None,
-                               base_pin=base_pin, head_pin=head_pin)
+                               base_pin=base_pin, head_pin=head_pin, head_suite_bytes=_suite(raw))
     assert owner == {"integration": "OWNER_REQUIRED",
                      "owner_reasons": ["ACTIVO_NUEVO:IMAGE:SBX-SALY-ASSET-LOGIN-BG"]}
     auto_spec = copy.deepcopy(spec)
@@ -441,18 +450,24 @@ def test_ux_pr_integration_class(spec, contract):
     raw = json.dumps(auto_spec).encode()
     base_pin, head_pin = _pins(raw, ficha_pin)
     assert ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=None,
-                              base_pin=base_pin, head_pin=head_pin)["integration"] == "AUTO"
+                              base_pin=base_pin, head_pin=head_pin, head_suite_bytes=_suite(raw))["integration"] == "AUTO"
+    with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_VISUAL_TESTS_MISSING"):
+        ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=None)
+    with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_VISUAL_TESTS_STALE"):
+        ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=None,
+                           head_suite_bytes=_suite(raw).replace(b'"cases"', b'"cases" ', 1))
     tampered = copy.deepcopy(head_pin)
     tampered["files"][0]["sha256"] = "0" * 64
     with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_PIN_OTHER_CHANGES"):
         ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=None,
-                           base_pin=base_pin, head_pin=tampered)
+                           base_pin=base_pin, head_pin=tampered, head_suite_bytes=_suite(raw))
     stale = copy.deepcopy(contract)
     stale["visual"]["prototype"]["content_sha256"] = "e" * 64
     with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_SPEC_NOT_COMPLETE:VISUAL_SPEC_STALE"):
         ux_policy.classify(fixture="sbx_saly_login", contract=stale, head_spec_bytes=raw, base_spec=None)
     with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_SPEC_VERSION_NOT_BUMPED"):
-        ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=auto_spec)
+        ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=auto_spec,
+                           head_suite_bytes=_suite(raw))
 
 
 # --- post-integration review ---------------------------------------------------------
