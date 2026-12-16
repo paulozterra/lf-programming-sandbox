@@ -493,6 +493,7 @@
 | CHG-0972 | ADDITIVE | Las pruebas sobre pedidos reales los leen fijados a un commit; control contra lecturas vivas (TEST_BOUND_TO_REPO_STATE) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1363 |
 | CHG-0973 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1369 |
 | CHG-0974 | EDITORIAL | CP3.5: integración verificada nativa req1364backend1 (run 49560608578) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1370 |
+| CHG-0975 | ADDITIVE | El contrato de la API no puede diferir de la ficha: T7 frena un contrato reutilizado que difiere y la aceptación del lote CONTRATO rechaza uno generado que difiere |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1395 |
 | CHG-0976 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1375 |
 | CHG-0977 | ADDITIVE | Las páginas del lote FRONTEND salen de las rutas de la ficha; control de rutas en el análisis |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1376 |
 | CHG-0979 | ADDITIVE | T26 vuelve a derivar las páginas de un lote FRONTEND ya registrado que nunca corrió (req-1364) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1378 |

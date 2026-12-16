@@ -81,6 +81,11 @@ RISK[SCREEN_RULE_CLASS] = ("Una regla de comportamiento de la pantalla quedaría
                            "escribir la pantalla (o fuera de todo lote FRONTEND): el FRONTEND no estaría "
                            "obligado a cumplirla y su examen no la cubriría (auditoría de req-1364, "
                            "decisión del owner del 15/12/2026).")
+CONTRACT_CLASS = "CONTRATO_DIFIERE_DE_LA_FICHA"
+RISK[CONTRACT_CLASS] = ("El contrato de la API que el plan reutiliza dice otra cosa que la ficha (operaciones, "
+                        "respuestas, códigos de error, cuerpos o petición): el constructor tendría dos fuentes "
+                        "que se contradicen y el examen mediría una de ellas; el lote perdería intentos por una "
+                        "diferencia que nadie decidió (pedido del owner del 15/12/2026, CHG-0975).")
 # CHG-0977: what plans a FRONTEND lot's pages; a change here resumes a route stop.
 # CHG-0971: and the A9 area partition, which decides which lot carries a rule.
 PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/atomize.py",
@@ -105,8 +110,17 @@ def planner_sha256() -> str:
     return hashlib.sha256(":".join(parts).encode()).hexdigest()
 
 
-def resume_pin(fixture: Path, scope: bool = False, route: bool = False) -> str:
-    """CHG-0977: ``route`` adds the lot planner to the pin (``scope`` or not)."""
+def resume_pin(fixture: Path, scope: bool = False, route: bool = False,
+               contract: bool = False) -> str:
+    """CHG-0977: ``route`` adds the lot planner to the pin (``scope`` or not).
+    CHG-0975: ``contract`` adds the versioned contracts and their comparator,
+    so correcting the ficha, a contract or the comparator resumes the request."""
+    if contract:
+        root = Path(__file__).resolve().parents[2]
+        from pilot.orchestrator import contract_ficha
+        base = resume_pin(fixture, scope, route)
+        return hashlib.sha256(f"{base}:{CONTRACT_CLASS}:{contract_ficha.contracts_sha256(root)}"
+                              .encode()).hexdigest()
     if route:
         base = _resume_pin(fixture, scope)
         return hashlib.sha256(f"{base}:{ROUTE_CLASS}:{planner_sha256()}".encode()).hexdigest()
@@ -151,6 +165,10 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == CONTRACT_CLASS:
+        return ("Un PR que corrija la ficha (`" + fixture_rel + "`) o el contrato (`" + path + "`), o el "
+                "comparador `pilot/orchestrator/contract_ficha.py`, entra a main. La T7 programada vuelve a "
+                "analizar el pedido; no hay lotes abiertos, así que no se gasta ningún intento.")
     if classification == SCREEN_RULE_CLASS:
         return ("Un PR que declare el área de la regla en la ficha (`obligation_areas` de `" + path
                 + "` en `" + fixture_rel + "`) o que corrija el reparto por áreas (`analysis/a9/front_bindings.py`, "
@@ -207,7 +225,8 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
                   "source_snapshot_sha256": package.get("source_snapshot_sha256")},
         "resume_pin": resume_pin(fixture, scope=any(
             d.get("classification") == SCOPE_CLASS for d in decisions), route=any(
-            d.get("classification") in (ROUTE_CLASS, SCREEN_RULE_CLASS) for d in decisions)),
+            d.get("classification") in (ROUTE_CLASS, SCREEN_RULE_CLASS) for d in decisions),
+            contract=any(d.get("classification") == CONTRACT_CLASS for d in decisions)),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
         # Owner decision 14/12/2026: deferred items do not stop the request.
@@ -260,6 +279,9 @@ def body(doc: dict) -> str:
         lines[-1:] = ["", "Hay reglas de comportamiento de la pantalla que el plan deja fuera de los lotes "
                       "FRONTEND o en lotes sin archivos de pantalla (CHG-0971): el plan de lotes se calculó "
                       "para comprobarlo y se descartó; no se abrió ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == CONTRACT_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "El contrato de la API que el plan reutiliza difiere de lo que declara la ficha "
+                      "(CHG-0975): no se abrió ningún lote ni se generó examen.", ""]
     for i, d in enumerate(doc["decisions"], 1):
         lines += [f"### {i}. `{d['code']}`", "",
                   f"- **Pregunta:** {d['question']}",

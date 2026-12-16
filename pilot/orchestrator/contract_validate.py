@@ -247,7 +247,30 @@ def validate(path, skeleton, module):
     if errors - seen_errors:
         deny("CONTRACT_ERROR_COVERAGE_MISSING:" + ",".join(sorted(errors - seen_errors)))
     _examples(spec)
+    if "ficha_api" in skeleton:
+        _ficha(Path(path), spec, skeleton["ficha_api"])
     return True
+
+
+def _ficha(path, spec, declared):
+    """CHG-0975: the generated contract may not differ from what the ficha
+    declares. An operation the ficha declares and this contract does not have
+    is compared against the versioned contract beside it that serves it."""
+    import contract_ficha
+    if not isinstance(declared, dict) or declared.get("schema_version") != contract_ficha.SCHEMA:
+        deny("CONTRACT_SKELETON_INVALID")
+    specs = {path.as_posix(): spec}
+    for other in sorted(path.parent.glob("*.openapi.yaml")):
+        if other.resolve() != path.resolve() and not other.is_symlink():
+            try:
+                value = yaml.safe_load(other.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, yaml.YAMLError):
+                continue
+            if isinstance(value, dict) and isinstance(value.get("paths"), dict):
+                specs[other.as_posix()] = value
+    diffs = contract_ficha.compare(specs, declared)
+    if diffs:
+        deny("CONTRACT_FICHA_DIFFERS:" + " | ".join(contract_ficha.line(d) for d in diffs[:20]))
 
 
 def compare_live(path, live, pending_backend=frozenset()):

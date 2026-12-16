@@ -651,6 +651,10 @@ def _existing_contract_reuse(root, run, path, module, requirement_ids):
     import contract_validate
     try:
         skeleton=generate_chain.contract_skeleton(root,run,module,requirement_ids)
+        # CHG-0975: the reuse decision stays M2's (the skeleton's coverage); a
+        # reused contract that differs from the ficha stops T7 with its own
+        # PG-10 decision (contract_ficha), it is not silently re-planned.
+        skeleton.pop("ficha_api",None)
     except (contract_validate.ContractBlocked,ValueError,KeyError,TypeError,OSError) as exc:
         code=str(exc).split(":",1)[0]
         blocked(code if re.fullmatch(r"[A-Z0-9_]{1,80}",code) else "T2_SKELETON_INPUT_INVALID")

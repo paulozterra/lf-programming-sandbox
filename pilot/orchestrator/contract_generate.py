@@ -93,7 +93,13 @@ def generate(module, package, atoms):
     if len(requirements) != len(requirement_ids):
         deny("T2_REQUIREMENT_COVERAGE_MISMATCH")
     required_operations = required_contract_operations(rules)
+    # CHG-0975: what the ficha declares of the API (operations, statuses,
+    # error codes, bodies, request); the CONTRATO lot acceptance compares the
+    # generated contract with it (contract_validate.validate).
+    import contract_ficha
+    ficha_api = contract_ficha.declared(package)
     return {
+        **({"ficha_api": ficha_api} if ficha_api["operations"] or ficha_api["errors"] else {}),
         **({"required_contract_operations": required_operations}
            if required_operations else {}),
         "schema_version": "T2_CONTRACT_SKELETON_V1",

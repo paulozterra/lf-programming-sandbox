@@ -140,6 +140,11 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     if not decisions or len(decisions) != len(package.get("requirements", [])):
         raise EntryBlocked("REUTILIZACION_INDETERMINADA")
     if all(row["decision"] == "REUSE_AS_IS" for row in decisions):
+        if decision_gate:
+            # CHG-0975: nothing is built, so the versioned contract must already
+            # say what the ficha declares; a difference stops the new request.
+            _contract_halt(folder, slug, code, package, None, source=source, root=root,
+                           base_sha=base_sha, entries_before=entries_before)
         write_analysis_report(root, slug, source)
         _shadow_rule_coverage(root, slug)
         return {"request": slug, "screen": code, "status": "REUSE_AS_IS",
@@ -314,10 +319,10 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
     lot to publish that no FRONTEND lot may write; CHG-0971: and a rule whose
     behaviour runs on the screen outside the FRONTEND lots. Same brake and packet as CHG-0949 to CHG-0951; the files
     this run wrote (analysis, receipt, plan) are removed, so R1 analyses the
-    request again once the ficha, the profile or the vocabulary changes."""
-    import shutil
+    request again once the ficha, the profile or the vocabulary changes.
+    CHG-0975: and a contract the plan reuses as is that differs from the ficha."""
     from analysis.host import technical_profile
-    from pilot.orchestrator import decision_packet, write_scope
+    from pilot.orchestrator import write_scope
     profile_file = Path(technical_profile.ROOT) / technical_profile.PATH
     try:
         profile = (json.loads(profile_file.read_text("utf-8"))
@@ -341,8 +346,47 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
         print("T7_SCREEN_RULE:" + ("OK" if row["ok"] else "FUERA_DEL_FRONTEND") + ":" + row["basis"]
               + ":" + row["rule"] + ":" + "+".join(row["areas"]) + ":" + (",".join(row["frontend_lots"]) or "-")
               + (":AJENOS=" + ",".join(row["foreign_lots"]) if row["foreign_lots"] else ""), file=sys.stderr)
+    # CHG-0975: a contract the plan reuses as is may not differ from the ficha.
+    contract = _contract_decisions(screen, package, lots, root)
     decisions = sorted(write_scope.decisions(screen, found) + write_scope.route_decisions(screen, pages)
-                       + write_scope.screen_rule_decisions(screen, rules), key=lambda d: d["code"])
+                       + write_scope.screen_rule_decisions(screen, rules) + contract,
+                       key=lambda d: d["code"])
+    _halt(folder, slug, package, decisions, source=source, root=root, base_sha=base_sha,
+          entries_before=entries_before)
+
+
+def _contract_decisions(screen: str, package: dict, lots: dict | None, root: Path) -> list[dict]:
+    """CHG-0975 (owner request 15/12/2026): the BLOQUEA decisions of the
+    contracts the plan reuses as is that differ from what the ficha declares;
+    one T7_CONTRACT_FICHA line per difference (or one OK line per contract)."""
+    from pilot.orchestrator import contract_ficha
+    try:
+        specs, required = contract_ficha.plan_contracts(root, package, lots)
+        diffs = contract_ficha.compare(specs, contract_ficha.declared(package),
+                                       operations_required=required)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise EntryBlocked("CONTRATO_FICHA_INDETERMINADO") from exc
+    differing = {d["contract"] or "-" for d in diffs}
+    for path in sorted(specs):
+        if path not in differing:
+            print("T7_CONTRACT_FICHA:OK:" + path, file=sys.stderr)
+    for diff in diffs:
+        print("T7_CONTRACT_FICHA:" + contract_ficha.line(diff), file=sys.stderr)
+    return contract_ficha.decisions(screen, diffs)
+
+
+def _contract_halt(folder: Path, slug: str, screen: str, package: dict, lots: dict | None, *,
+                   source: Path, root: Path, base_sha: str, entries_before: set) -> None:
+    _halt(folder, slug, package, _contract_decisions(screen, package, lots, root), source=source,
+          root=root, base_sha=base_sha, entries_before=entries_before)
+
+
+def _halt(folder: Path, slug: str, package: dict, decisions: list[dict], *, source: Path,
+          root: Path, base_sha: str, entries_before: set) -> None:
+    """Stop a NEW request with the PG-10 packet when there are decisions; the
+    files this run wrote are removed (CHG-0967)."""
+    import shutil
+    from pilot.orchestrator import decision_packet
     if not decisions:
         return
     decision_packet.write_report(decision_packet.packet(slug, base_sha, package, decisions, source, root))
