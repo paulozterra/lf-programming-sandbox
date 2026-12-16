@@ -1,6 +1,8 @@
-# Examen del lote siguiente en paralelo: diseño y mapa de piezas (borrador, CHG-1010 en adelante)
+# Examen del lote siguiente en paralelo: diseño y mapa de piezas (**no adoptado, 16/12**)
 
-Estado: **diseño, sin código**. La decisión del owner es del 16/12/2026 ("el examen del lote siguiente se escribe en paralelo, mientras el anterior está en curso").
+Estado: **no adoptado (decisión del owner, 16/12/2026 17:40)**. Ahorraba entre 5 y 14 minutos en req-1364 y exigía un lugar privado nuevo para los borradores de exámenes, que no se crea. Queda como referencia de diseño. De aquí salió CHG-1010 (los dos huecos de §3.4, que ya existían). En su lugar se acelera la tubería (barrido por evento, examen y registro en una pasada).
+
+Estado original: **diseño, sin código**. La decisión del owner es del 16/12/2026 ("el examen del lote siguiente se escribe en paralelo, mientras el anterior está en curso").
 La implementación empieza cuando la cadena UX (#1406 a #1412) esté en main, porque toca `chain_lots.py`, que está en #1410.
 Este documento no cambia ningún comportamiento.
 
