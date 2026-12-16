@@ -42,6 +42,13 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
 - **Una tarea por regla** (`RULE:<código>`): `VERIFIED` con evidencia y motivo
   `CUMPLE` / `CUMPLE parcial` / `INCUMPLE: ver <hallazgo>`; otro estado exige motivo.
 - Revisar también cómo Análisis asignó cada regla a los lotes (`lots.json`).
+- **Foco: reglas no examinables (CHG-0911).** Si el resultado de un criterio lleva
+  `FOCO_AUDITORIA:NO_EXAMINABLE:<motivo>`, el examen oculto del lote no la probó
+  (el examinador la declaró no examinable: `REQUIERE_FALLA_INYECTADA`,
+  `REQUIERE_CONFIGURACION_ALTERNATIVA`, `SOLO_NAVEGADOR_REAL` o `TIEMPO_REAL`). Esa regla
+  se audita leyendo el código y, si se puede, con un reproductor que fuerce esa condición;
+  ninguna prueba la cubrió antes. La lista sale del libro de reglas que CHAIN_COMPLETE guardó
+  en `state.json` (`rule_ledger.audit_focus`) y aparece en el H_REPORT.
 - **Un hallazgo es `CONFIRMED` solo con un reproductor ejecutado** (prueba positiva
   que muestra el defecto y negativa de control). Sin ejecución: `HYPOTHESIS`.
   Medir lo que se pueda medir (tiempos, estados, textos), no suponerlo.
