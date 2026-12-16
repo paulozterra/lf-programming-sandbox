@@ -452,7 +452,7 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt pytest==8.4.2
           age --version
-          python3 -m pytest -q pilot/ux/test_chg1000_ux_stage.py -p no:cacheprovider
+          python3 -m pytest -q pilot/ux/test_chg1000_ux_stage.py pilot/ux/test_chg1003_ux_watchdog.py -p no:cacheprovider
           python3 -m pilot.workflow_entrypoint pilot/ux/prototype_store.py verify
       - name: T20 runner labels pinned across all 26 workflows (offline)
         run: python3 -m pilot.workflow_entrypoint pilot/test_t20_runner_pin.py

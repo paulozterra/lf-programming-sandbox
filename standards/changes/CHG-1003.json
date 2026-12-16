@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1003",
+  "title": "Etapa UX: aviso UX_RUTINA_SIN_RESPUESTA cuando la rutina UX no toma su solicitud",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 (revisor UX como etapa de la ruta): no marcar como estancado lo que espera a la rutina UX y avisar si la rutina no responde."
+  },
+  "reason": "Segunda pieza de la conexión de la etapa UX (prompt del owner del 16/12/2026, fila del vigilante): no marcar como estancado un pedido que espera a la rutina UX; sí avisar si la rutina no responde.\n\nLO QUE YA SE CUMPLE SIN CAMBIOS: request_stage_watchdog (PEDIDO_ESTANCADO) solo comprueba que corra el workflow siguiente después de cada merge del Train (T7 tras REQUEST_MERGED, CP3.6 tras ANALYSIS_MERGED e INTEGRATION_MERGED). Un pedido en pausa por la etapa UX termina su T7 en verde (una parada PG-10 es código 0, como las decisiones de ficha), así que nunca es PEDIDO_ESTANCADO. request_failure_notify tampoco cambia.\n\nQUÉ SE AGREGA: pilot/ux/ux_watchdog.py, un paso nuevo del barrido programado de request-failure-watchdog.yml (solo schedule o workflow_dispatch, continue-on-error). Para cada UX_REQUEST abierta del bot: la rutina respondió si tiene ux-working o ux-blocked, o si hay un PR abierto desde lf/ux/<ficha>. Si no, y la solicitud tiene más de routine_silence_alert_hours (6 h, ux_stage_v1.json), comenta UX_RUTINA_SIN_RESPUESTA una vez en la solicitud y una vez en cada pedido abierto que nombra (marcador por solicitud). No cierra, no etiqueta y no frena nada.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| request_stage_watchdog, PEDIDO_ESTANCADO | merges del Train y corridas siguientes | owner | ninguno | — | test_t9_2_stages, test_t51_watchdog (sin cambios) |\n| request-failure-watchdog.yml | request_failure_notify | owner, EKB | paso nuevo después de la notificación, solo en el barrido | el paso de notificación y el del EKB no cambian; el nuevo no puede fallar el trabajo | T9.1-T9.4, test_t51/t52_watchdog, test_route_read_token, test_api_budget |\n| ux_watchdog | UX_REQUEST (CHG-1002), etiquetas de la rutina (RUTINA_UX.md) | owner | pieza nueva | — | test_chg1003_ux_watchdog |\n\nREGLA 8: (1) el vigilante avisaba de fallos de la ruta y de etapas sin el workflow siguiente; (2) se conserva igual: ningún paso existente cambia y el nuevo va con continue-on-error; (3) no toca T7 ni el plan, así que los 18 pedidos no cambian (el ensayo de los 18 está en CHG-1002). Hoy no hay ninguna UX_REQUEST: el paso imprime UX_WATCHDOG_NONE.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/request-failure-watchdog.yml",
+      "pilot/ux/README.md",
+      "pilot/ux/test_chg1003_ux_watchdog.py",
+      "pilot/ux/ux_watchdog.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1003.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

@@ -84,6 +84,16 @@ jobs:
             test "${{ github.event_name }}" = "schedule" -o "${{ github.event_name }}" = "workflow_dispatch"
             python3 -m pilot.workflow_entrypoint pilot/request_failure_notify.py --sweep
           fi
+      - name: UX routine silence alert (CHG-1003, scheduled sweep only)
+        # A request paused by the UX stage ends T7 green, so it is never
+        # PEDIDO_ESTANCADO; this only says when the UX routine never answers.
+        if: always() && github.event_name != 'workflow_run'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m pilot.workflow_entrypoint pilot/ux/ux_watchdog.py --sweep
       - name: Record notified route failures in the EKB (T56, catalogued codes only)
         if: always()
         continue-on-error: true
