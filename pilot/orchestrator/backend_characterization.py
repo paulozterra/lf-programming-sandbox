@@ -42,8 +42,8 @@ def _component():
 
 
 def test_root() -> str:
-    """<affected test root>/<last segment of the source root>: in the sandbox,
-    apps/time-service/src/test/java."""
+    """<affected test root>/<last segment of the source root>, both read from
+    the BACKEND maven component of the project configuration."""
     component = _component()
     sources = [r.rstrip("/") for r in component["source_roots"]]
     affected = [r.rstrip("/") for r in component["affected_test_roots"]]
