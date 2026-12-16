@@ -1281,8 +1281,9 @@ def encrypt_roundtrip(raw: bytes, recipient: Path, identity: Path | None, out: P
 
 def rehearse(root: Path, a, v2: bool):
     """Everything publish_exam checks and runs before publishing, in this
-    order: oracle (lint, wrap, vendor loader), trace and signal, overlay
-    scope, the reference gates when main() gives them (CHG-0961), environment
+    order: oracle (lint, wrap, vendor loader), trace and signal, the
+    derivation, the API contract and the per-rule coverage (rule ledger cut 2),
+    overlay scope, the reference gates when main() gives them (CHG-0961), environment
     doctor, visible preflight, then the exam with reference, mutants and the
     timeout probe, and the time budget. After it, main() checks the T40's
     derivation on the reference package (CHG-0961) and encrypts.
