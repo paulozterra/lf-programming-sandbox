@@ -105,7 +105,7 @@ def _characterization_path(area: str, paths: list[str], lot: dict | None) -> str
     if lot is None or lot.get("lot_kind") != "CHARACTERIZATION":
         return None
     lot_id = lot.get("id")
-    if (area != "FRONTEND" or lot.get("area") != area
+    if (area not in ("FRONTEND", "BACKEND") or lot.get("area") != area
             or lot.get("producer_route") != "T7_CHARACTERIZATION_NOT_PG04_PG05"
             or not isinstance(lot_id, str)
             or not re.fullmatch(r"SOL-K[0-9a-f]{12}", lot_id)
@@ -113,6 +113,17 @@ def _characterization_path(area: str, paths: list[str], lot: dict | None) -> str
             or lot.get("production_authority") is not False
             or lot.get("handoff_allowed") is not False):
         raise NativeLotBlocked("CP34_CHARACTERIZATION_SCOPE_INVALID")
+    if area == "BACKEND":
+        # CHG-0960: one new JUnit file beside the characterized sources, its
+        # path derived from the lot id (never an existing test, never a guess).
+        from pilot.orchestrator import backend_characterization as bc
+        try:
+            expected = bc.test_path(lot_id, lot.get("characterized_files"))
+        except (bc.CharacterizationPathError, TypeError) as exc:
+            raise NativeLotBlocked("CP34_CHARACTERIZATION_SCOPE_INVALID") from exc
+        if paths != [expected]:
+            raise NativeLotBlocked("CP34_CHARACTERIZATION_SCOPE_INVALID")
+        return expected
     component = _project.area_component("FRONTEND", "npm")
     suite = component["root"] + "/visible-tests"
     expected = suite + "/" + lot_id.lower() + ".json"
@@ -133,11 +144,13 @@ def real_write_paths(root: Path, area: str, paths: list[str], *,
                 or any(part in (".", "..") for part in PurePosixPath(path).parts)
                 or path.startswith(FAKE_PREFIXES)
                 or not (path.startswith(REAL_ROOTS[area])
-                        or _existing_affected_test(root, area, path))
+                        or _existing_affected_test(root, area, path)
+                        or (area == "BACKEND" and path == characterization))
                 or (area == "INFRA" and path not in _infra_allowed_paths())
                 or Path(path).suffix not in ({".yaml"} if area == "CONTRATO"
                                              else {".xml", ".properties", ".example", ".json"} if area == "INFRA"
-                                             else {".java", ".ts", ".tsx", ".sql", ".json"} if path == characterization
+                                             else {".java", ".ts", ".tsx", ".sql", ".json"}
+                                             if path == characterization and area == "FRONTEND"
                                              else {".java", ".ts", ".tsx", ".sql"})):
             raise NativeLotBlocked("CP34_FAKE_OR_UNSAFE_PATH")
         target = root / path

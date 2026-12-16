@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Characterization suite coverage: the new case file must name every
 requirement it was asked to pin, and only those, with valid cases.
+CHG-0960: --test-file checks a BACKEND characterization JUnit class instead.
 
 Browser behavior is verified separately by playwright_gate.py --suite
 --mutation-check; this command checks the declared coverage only.
@@ -56,15 +57,75 @@ def check(root: Path, suite_file: str, required: list[str]) -> int:
     return len(cases)
 
 
+_DISPLAY = re.compile(r'@DisplayName\(\s*"((?:[^"\\]|\\.)*)"\s*\)')
+_TEST = re.compile(r"@Test(?![A-Za-z0-9_])")
+_REQ_TOKEN = re.compile(r"\bREQ-[A-Z0-9_.-]*[A-Z0-9]")
+
+
+def check_java(root: Path, test_file: str, required: list[str], endpoints: list[str]) -> int:
+    """CHG-0960: coverage of a BACKEND characterization test (one JUnit 5
+    class). Whether it passes against the current code is decided by the
+    lot's mvn package; this check pins what it must name: every requirement it
+    was asked to pin (and only those) in @DisplayName, at least one @Test per
+    requirement, every reused route literally, no @Disabled. There is no
+    mutation check for Java (the FRONTEND suite has one through playwright)."""
+    rel = Path(test_file)
+    if (rel.is_absolute() or ".." in rel.parts or rel.suffix != ".java"
+            or not rel.stem.endswith("CharacterizationTest")):
+        raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
+    path = root / rel
+    if path.is_symlink() or not path.is_file():
+        raise CoverageBlocked("CARACTERIZACION_ARCHIVO_AUSENTE")
+    if not required or any(not REQUIREMENT.fullmatch(r) for r in required):
+        raise CoverageBlocked("CARACTERIZACION_REQUISITOS_INVALIDOS")
+    if (not endpoints or len(set(endpoints)) != len(endpoints)
+            or any(not re.fullmatch(r"[A-Z]+ /[^\s,]*", e) for e in endpoints)):
+        raise CoverageBlocked("CARACTERIZACION_ENDPOINTS_INVALIDOS")
+    try:
+        text = path.read_text("utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO") from exc
+    if not re.search(r"\bclass\s+" + re.escape(rel.stem) + r"\b", text):
+        raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
+    if re.search(r"@Disabled(?![A-Za-z0-9_])", text):
+        raise CoverageBlocked("CARACTERIZACION_CASO_DESACTIVADO")
+    names = _DISPLAY.findall(text)
+    named = {r for r in required
+             if any(re.search(r"(?<![A-Za-z0-9_.-])" + re.escape(r) + r"(?![A-Za-z0-9_.-])", n)
+                    for n in names)}
+    extra = sorted({t for n in names for t in _REQ_TOKEN.findall(n)} - set(required))
+    if named != set(required) or extra:
+        missing = sorted(set(required) - named)
+        raise CoverageBlocked("CARACTERIZACION_COBERTURA_INCOMPLETA:" + ",".join(missing or extra))
+    count = len(_TEST.findall(text))
+    if count < len(required):
+        raise CoverageBlocked("CARACTERIZACION_CASOS_INSUFICIENTES")
+    routes = sorted({e.split(" ", 1)[1] for e in endpoints})
+    absent = [r for r in routes if '"' + r not in text]
+    if absent:
+        raise CoverageBlocked("CARACTERIZACION_RUTA_AUSENTE:" + ",".join(absent))
+    return count
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--suite-file", required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--suite-file")
+    target.add_argument("--test-file")
     parser.add_argument("--requires", required=True)
+    parser.add_argument("--endpoints")
     args = parser.parse_args()
     try:
-        count = check(args.root, args.suite_file,
-                      [r for r in args.requires.split(",") if r])
+        if args.test_file is not None:
+            count = check_java(args.root, args.test_file,
+                               [r for r in args.requires.split(",") if r],
+                               [e for e in (args.endpoints or "").split(",") if e])
+        elif args.endpoints is not None:
+            raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
+        else:
+            count = check(args.root, args.suite_file,
+                          [r for r in args.requires.split(",") if r])
     except CoverageBlocked as exc:
         print(str(exc), file=sys.stderr)
         return 1

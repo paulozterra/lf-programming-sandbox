@@ -312,6 +312,22 @@ def _characterization_objective(lot, requirement_by_id):
         r + (": " + requirement_by_id[r]["outcome"]
              if isinstance(requirement_by_id.get(r, {}).get("outcome"), str) else "")
         for r in lot["characterized_requirement_ids"])
+    if lot.get("area") == "BACKEND":
+        # CHG-0960: the BACKEND twin pins the current behavior as one JUnit 5
+        # class; the FRONTEND text below stays byte for byte.
+        import backend_characterization as bc
+        return ("Caracterizar el comportamiento EXISTENTE (no cambiar código) de "
+                + ", ".join(lot["characterized_files"])
+                + " creando solo " + lot["write_paths"][0]
+                + ": una clase JUnit 5 " + bc.class_name(lot["id"]) + " del paquete "
+                + bc.java_package(lot["characterized_files"])
+                + " que ejercite contra el código actual (como las pruebas existentes del componente,"
+                " p. ej. MockMvc o el contexto Spring de prueba) los endpoints reutilizados "
+                + ", ".join(lot["characterized_endpoints"])
+                + ", con aserciones concretas de estado y cuerpo, y que pase sin cambiar ningún archivo de"
+                " producción; cada ruta reutilizada debe aparecer literal en el archivo; un método @Test por"
+                " requisito con el id del requisito en su @DisplayName, exactamente: "
+                + ", ".join(lot["characterized_requirement_ids"]) + ". Reglas a conservar: " + rules)
     return ("Caracterizar el comportamiento EXISTENTE (no cambiar código) de "
             + ", ".join(lot["characterized_files"])
             + " creando solo " + lot["write_paths"][0]
@@ -319,6 +335,39 @@ def _characterization_objective(lot, requirement_by_id):
             " count, css, box, viewport; cada caso con al menos una aserción concreta; los de css/box deben"
             " fallar si ese valor cambia) que pasen contra la app actual; campo covers con exactamente: "
             + ", ".join(lot["characterized_requirement_ids"]) + ". Reglas a conservar: " + rules)
+
+
+def _characterization_scope_ok(lot, paths, suite_root):
+    """The single file a characterization lot may write: the FRONTEND suite
+    under the visible-tests root (as before) or, CHG-0960, the BACKEND JUnit
+    file whose path derives from the lot id and its characterized sources."""
+    if len(paths) != 1:
+        return False
+    if lot.get("area") == "BACKEND":
+        import backend_characterization as bc
+        endpoints = lot.get("characterized_endpoints")
+        if (not _str_list(endpoints) or not all(" " in e for e in endpoints)
+                or not _str_list(lot.get("characterized_files"))):
+            return False
+        try:
+            return paths == [bc.test_path(lot.get("id"), lot["characterized_files"])]
+        except bc.CharacterizationPathError:
+            return False
+    return bool(suite_root) and paths[0].startswith(suite_root + "/")
+
+
+def _backend_characterization_examples(root, target):
+    """Up to three existing tests of the component: those of the target's own
+    package first, then the rest in path order (never the target itself)."""
+    import backend_characterization as bc
+    base = Path(root) / bc.test_root()
+    if not base.is_dir() or base.is_symlink():
+        raise ValueError("CARACTERIZACION_ALCANCE_INVALIDO")
+    package = Path(root) / Path(target).parent
+    existing = sorted(f for f in base.rglob("*.java") if f.is_file() and not f.is_symlink())
+    ordered = ([f for f in existing if f.parent == package]
+               + [f for f in existing if f.parent != package])
+    return [f.relative_to(root).as_posix() for f in ordered][:3]
 
 
 def _unprotect_affected(root, protected, affected):
@@ -563,8 +612,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             # on it or accidentally protect the suite against itself.
             suite_root = _visible_suite_root()
             proof = completed[lot["id"]]
-            if (not suite_root or len(paths) != 1
-                    or not paths[0].startswith(suite_root + "/")
+            if (not _characterization_scope_ok(lot, paths, suite_root)
                     or proof.get("lot_id") != lot["id"]
                     or proof.get("expected_files") != paths
                     or paths[0] not in allow_source_drift):
@@ -684,7 +732,17 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         if affected_tests:
             protected=_unprotect_affected(root, protected, affected_tests)
         characterization = lot.get("lot_kind") == "CHARACTERIZATION"
-        if characterization:
+        if characterization and lot["area"] == "BACKEND":
+            # CHG-0960: one new JUnit file, already writable as a project test
+            # (affected_tests above: every existing test stays protected one by
+            # one). Context: the characterized sources and a few existing tests
+            # of the component as the house style to follow.
+            if (not _characterization_scope_ok(lot, paths, None)
+                    or (Path(root)/paths[0]).exists()):
+                raise ValueError("CARACTERIZACION_ALCANCE_INVALIDO")
+            context_paths = sorted(set(lot["characterized_files"]
+                                       + _backend_characterization_examples(root, paths[0])))
+        elif characterization:
             suite_root = _visible_suite_root()
             if (not suite_root or len(paths) != 1
                     or not paths[0].startswith(suite_root + "/") or (Path(root)/paths[0]).exists()):
@@ -734,6 +792,13 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             "acceptance_commands":(acceptance(lot["area"],paths,run=run) + [
                 _item("characterization-covers",["lf-python","pilot/worker_v08/characterization_covers.py",
                       "--suite-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"])],120)]
+                if characterization and lot["area"] != "BACKEND" else
+                # CHG-0960: mvn package runs the new test against the current
+                # code; the covers check pins its ids and reused routes.
+                acceptance(lot["area"],paths,run=run) + [
+                _item("characterization-covers",["lf-python","pilot/worker_v08/characterization_covers.py",
+                      "--test-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"]),
+                      "--endpoints",",".join(lot["characterized_endpoints"])],120)]
                 if characterization else
                 acceptance(lot["area"],paths,run=run,module=module,
                                              has_contract=bool(dependency_contract),
