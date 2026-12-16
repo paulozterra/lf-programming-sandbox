@@ -509,3 +509,4 @@
 | CHG-0985 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1386 |
 | CHG-0986 | EDITORIAL | CP3.5: integración verificada nativa req1364frontend22 (run 49657199178) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1387 |
 | CHG-0988 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1391 |
+| CHG-1001 | EDITORIAL | Política C prohíbe pilot/prototypes/ a los PR de bot (prototipos privados de la etapa UX) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
