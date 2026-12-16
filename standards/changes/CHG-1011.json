@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1011",
+  "title": "Presupuesto de API: auditoría del 15 y 16/12; el barrido lee una sola vez lo fijado a un commit y las corridas por evento de CP3.6 dejan API_CALLS",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 16/12/2026 17:40, punto 4 (EKB LF-ROUTE-GITHUB-ACTIONS-API-QUOTA)."
+  },
+  "reason": "Encargo del owner del 16/12/2026 (17:40), punto 4: presupuesto de API (regla de la ruta desde el 30/11, EKB LF-ROUTE-GITHUB-ACTIONS-API-QUOTA). Auditoría de lo que entró el 15 y 16/12, medición real y arreglo de los excesos que se pueden quitar sin cambiar ninguna decisión. El informe completo (tabla de auditoría, medición por fase, tramos reales de req-1364 y propuestas) está en pilot/orchestrator/PRESUPUESTO_API_1612.md.\n\nMedición (barrido en seco, lecturas reales, 0 escrituras, código de main del 14/12 contra el de hoy, a la misma hora): 397 contra 411 llamadas. Las +14 vienen de req-1364, que es un dato nuevo; el código del 15 y 16/12 no agrega lecturas fijas por corrida. El 64 % del barrido (264 de 411) son decisiones de ciclo de vida de pedidos: 23 de los dos pedidos abiertos y bloqueados (req-1306, req-1323) y 14 de pedidos cerrados.\n\nQué cambia:\n1. sweep_api_budget.read: una lectura de archivo fijada a un commit de 40 hex (contents/...?ref=<sha>) se lee una vez por barrido, porque no puede cambiar. Lo vivo de una decisión sigue sin memoria (git/ref/heads/main, el issue, sus eventos y el control D22 en ref=main; chain_lots.api sin cambios). Ensayo: 411 -> 385.\n2. Las corridas por evento de CP3.6 imprimen API_CALLS:<fase> con una sesión que solo cuenta (budget.session(reuse=False)): no reutilizan nada, igual que antes.\n3. Los ensayos de CHG-0937 (variant_path, exam_rule_coverage) leen de verdad el pedido cerrado una vez por ensayo y no en cada consulta. El recibo es el mismo (request_state_today ya era sorted(set(...))).\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n| sweep_api_budget.read | Session del barrido | chain_lots.api, lifecycle_api | también guarda contents?ref=<sha40> | misma firma; el cache sigue siendo de una sesión | test_cp36_sweep_api_budget (pinned once, live always) |\n| chain_lots.main | budget.session | chain-lots.yml (evento y barrido) | el evento abre una sesión que solo cuenta | sin cache ni instantánea de PR en el evento | test_cp36_sweep_api_budget (event run counts, reuses nothing), test_chain_lots, test_r1_event_wake |\n| request_lifecycle.request_state | lifecycle_api | task_live, require_open | nada | las lecturas vivas siguen sin memoria | test_cp36_sweep_quota, test_r1_*, test_t2* |\n| ensayos 0937 | request_lifecycle real | route-rehearsal.yml | una lectura real por pedido | mismo recibo | pilot/rehearsal/test_route_rehearsal.py (108) |\n\nRegla 8: no se retira nada. Una decisión de ciclo de vida lee igual que antes todo lo que puede cambiar. El cache nuevo cubre solo bytes de un commit fijo, que son los mismos en cada lectura. Las corridas por evento siguen sin reutilizar lecturas. El ensayo en seco con el código del PR (lecturas reales, 0 escrituras) da los mismos 147 resultados, uno a uno, que el de main sin el cambio (f3a9e888).\n\nAPI: -26 llamadas por barrido en el ensayo. En CI el ahorro aparece solo cuando main avanza durante el barrido (si no, MainView lee local). Agrega la medición de las corridas por evento.\n\nQueda para PR propios y decisiones del owner (informe, sección 4): CHG-1012 de la etapa UX (vigilante, T48, ux_notice, request_finalize); Policy C UX en #1411; y P1 (pedidos cerrados por una sola lista), P2 (filtro por tarea dentro de una fase, con la autorización en vivo) y P3 (REGISTRY sin listar si no entró ninguna integración), que cambian cuándo se mira el estado y necesitan el sí del owner.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/PRESUPUESTO_API_1612.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/sweep_api_budget.py",
+      "pilot/orchestrator/test_cp36_sweep_api_budget.py",
+      "pilot/rehearsal/exam_rule_coverage_rehearsal.py",
+      "pilot/rehearsal/variant_path_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1011.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1413"
+  }
+}
