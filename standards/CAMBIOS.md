@@ -514,4 +514,4 @@
 | CHG-1002 | ADDITIVE | Etapa UX conectada a T7 en sombra: entra solo con lote FRONTEND en el plan, pausa PG-10 ESPERANDO_ESPECIFICACION_VISUAL y solicitud para la rutina UX |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1405 |
 | CHG-1004 | ADDITIVE | Etapa UX: requisitos visuales con huella de contenido y libro visual (SBX_VISUAL_LEDGER_V1) en la etapa de T7 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1408 |
 | CHG-1006 | ADDITIVE | Etapa UX: pruebas visuales de la pantalla en sus lotes FRONTEND (suite en la ficha, solo con ENFORCED) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1409 |
-| CHG-1007 | ADDITIVE | Etapa UX: libro visual al cierre, sección Revisión UX del H_REPORT, issue de revisión desde T48 y reparto con el auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-1007 | ADDITIVE | Etapa UX: libro visual al cierre, sección Revisión UX del H_REPORT, issue de revisión desde T48 y reparto con el auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1410 |
