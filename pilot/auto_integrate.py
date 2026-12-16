@@ -98,6 +98,8 @@ def is_prohibited(path):
     return path.startswith((
         ".github/", "pilot/holdouts/", "standards/tools/", "vendor/",
         "pilot/orchestrator/", "pilot/sandbox_train", "pilot/auto_integrate",
+        # CHG-1000: private screen prototypes (age); only a human PR touches them.
+        "pilot/prototypes/",
     ))
 
 

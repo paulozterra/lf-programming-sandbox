@@ -1,0 +1,42 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Prototipo sintético</title>
+<!-- SINTÉTICO (CHG-1000): página de ensayo escrita para la ruta, con las medidas que encontró la prueba en vivo de req-1364. No es el prototipo de Saly ni deriva de él. -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,Arial,sans-serif;min-height:100vh;background-image:linear-gradient(135deg,#2a5d4a,#0b2a3c);color:#081631}
+.veil{position:fixed;inset:0;background-color:rgba(8,22,49,0.45)}
+.stage{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:500px;padding:40px;border-radius:24px;background-color:#ffffff;box-shadow:rgba(8,22,49,0.18) 0px 16px 48px 0px;display:flex;flex-direction:column;gap:24px}
+.logo{height:40px;width:107px}
+.headline{font-size:44px;line-height:52px;font-weight:700}
+.title{font-size:32px;line-height:40px;font-weight:700}
+.sub{font-size:16px;line-height:24px;color:#5c6577}
+.in{height:52px;border-radius:14px;border:1px solid #e4e8e8;padding:0 16px;font-size:16px;background-color:#ffffff;color:#081631}
+.go{height:52px;border-radius:14px;border:0;font-size:16px;line-height:24px;font-weight:600;background-color:#008200;color:#ffffff}
+.dlg{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:400px;padding:32px;border-radius:24px;background-color:#ffffff;box-shadow:rgba(8,22,49,0.24) 0px 24px 64px 0px}
+.dlg.open{display:block}
+.x{position:absolute;right:16px;top:16px;width:32px;height:32px;border:0;background:none;font-size:20px}
+@media (prefers-color-scheme: dark){
+ body{color:#f1f5f9}
+ .card,.dlg{background-color:#111b2b}
+ .sub{color:#bac7d8}
+ .in{background-color:#1b293d;color:#f1f5f9;border-color:#77869a}
+}
+@media (max-width:600px){
+ .card{width:100%;padding:24px;gap:16px}
+ .headline{font-size:32px;line-height:40px}
+ .title{font-size:24px;line-height:32px}
+ .dlg{width:340px}
+}
+</style></head><body>
+<div class="veil"></div>
+<div class="stage"><section class="card">
+<img class="logo" src="logo-wide.png" alt="Saly">
+<h2 class="headline">Beneficios financieros para tu equipo, en un solo lugar.</h2>
+<h1 class="title">Iniciar sesión</h1>
+<p class="sub">Accede al portal de Saly Empresas.</p>
+<input class="in" id="mail" type="email" placeholder="correo@empresa.test">
+<input class="in" id="pass" type="password">
+<button class="go" id="go" type="button" onclick="document.getElementById('d').classList.add('open')">Ingresar</button>
+</section></div>
+<div class="dlg" id="d" role="dialog"><button class="x" aria-label="Cerrar">×</button><p>No pudimos validar tus datos (texto secreto del prototipo).</p></div>
+</body></html>

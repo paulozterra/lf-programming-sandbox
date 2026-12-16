@@ -1,0 +1,173 @@
+# Rutina UX (CHG-1000)
+
+Procedimiento de la tarea programada **"Revisor UX LF"**: una sesión de Claude privada, fuera de este repo, que el
+owner crea cuando esto esté en main. Corre cada hora como respaldo y, cuando se conecte, al abrirse un issue
+`ux-request` o `ux-review`. Sigue el patrón del examinador (`pilot/orchestrator/EXAMINADOR_AUTOMATICO.md`), con
+tres diferencias:
+
+- **Descifra.** Es la única que descifra prototipos (`pilot/prototypes/`). Lo hace con la clave de su entorno privado
+  (`PILOT_PROTOTYPE_AGE_KEY`).
+- **No lee exámenes.** Nunca abre `pilot/holdouts/`, ni referencias ni oráculos (regla 4). Tampoco tiene la clave de
+  los exámenes.
+- **No copia nada del prototipo.** Ni el prototipo, ni sus textos, ni sus activos, ni sus capturas entran al repo
+  (regla 3). Todo lo que está en claro vive solo en `/tmp/ux/` y se borra al terminar.
+
+## 0. ¿Hay trabajo?
+
+```bash
+git clone https://github.com/paulozterra/lf-programming-sandbox main   # historial completo, nunca --depth
+test "$(git -C main rev-parse --is-shallow-repository)" = false || exit 1
+cd main
+gh issue list --state open --label ux-request --json number,title,labels,body > /tmp/ux-queue.json
+gh issue list --state open --label ux-review --json number,title,labels,body >> /tmp/ux-queue.json
+```
+
+- **Sin issues:** terminar sin hacer nada más ("sin trabajo UX"). Es el caso normal.
+- **Issues que no se tocan:** los que tienen `ux-working` (en curso) o `ux-blocked` (esperan al owner).
+- **Tope:** como máximo 2 issues por corrida, el más antiguo primero.
+- **Validar el issue:** antes de usarlo, con `pilot.ux.ux_request.verify_issue`. Tiene que estar abierto, ser de
+  `github-actions[bot]` y traer las líneas `- Pedido:` y `- Ficha:`.
+
+## 0.1 Entorno
+
+```bash
+bash pilot/orchestrator/examiner_env.sh   # Chromium fijado (CHG-0912) y lf-python con Playwright 1.56
+command -v age >/dev/null || exit 1       # UX_ENV_NOT_READY:age
+lf-python -c "import PIL" 2>/dev/null || echo "UX_ENV_PARTIAL:pillow"   # sin Pillow no se comparan capturas
+test -n "$PILOT_PROTOTYPE_AGE_KEY" || exit 1   # UX_ENV_NOT_READY:prototype-key
+```
+
+- **La clave nunca se imprime**, ni se escribe en el repo, ni se pasa en la línea de comandos. `prototype_store.py`
+  la lee de la variable, la escribe en un archivo temporal `0600` y la borra al terminar.
+- **Si falta algo:** comentar el código en el issue (por ejemplo `UX_ENV_NOT_READY:prototype-key`), ponerle
+  `ux-blocked` y terminar. No instalar versiones a mano.
+
+## 1. Reclamar
+
+1. Antes de cada efecto (etiquetar, comentar, publicar, abrir un PR), correr
+   `python3 pilot/orchestrator/request_lifecycle.py --request <req>`. Si devuelve `REQUEST_SUSPENDED`,
+   `REQUEST_CLOSED` o `REQUEST_STATE_UNRESOLVED`, terminar sin publicar nada.
+2. Poner `ux-working` y comentar "Rutina UX: derivando la especificación visual" (o "revisando el resultado").
+
+## 2. Solicitud `ux-request`: derivar la especificación visual
+
+### 2.1 Descifrar (privado)
+
+```bash
+python3 -m pilot.ux.prototype_store decrypt --fixture <fixture> --target /tmp/ux/<fixture>/clear
+```
+
+Imprime solo `PROTOTYPE_READY`. Verifica que la huella del prototipo coincida con la de la ficha
+(`PROTOTYPE_FINGERPRINT_MISMATCH` si no).
+
+### 2.2 Sonda (privada, `/tmp/ux/<fixture>/probe.json`)
+
+La sonda tiene el formato `SBX_UX_PROBE_V1` (docstring de `pilot/ux/measure.py`).
+
+- **Elementos:** cada elemento VIGENTE de la ficha (`screen_contract.json → contract.context.elements`) se mapea a su
+  selector en el prototipo. Si un elemento no aparece en el prototipo, va a `excluded_elements` (paso 2.4) con su
+  motivo.
+- **Regiones:** las del prototipo (fondo, velo, tarjeta, columnas…), con un nombre en mayúsculas.
+- **Estados:** uno por cada estado visible de la ficha que el prototipo muestre (`FIELD_ERROR`, `GENERAL_ERROR`,
+  `LOCKED`, `PROCESSING`…), con las acciones para llegar a él y los elementos que se miden en ese estado.
+- **Tema:** `media` si el prototipo sigue `prefers-color-scheme`; si no, el atributo que lo cambia.
+
+### 2.3 Medir (privado)
+
+```bash
+python3 -m pilot.ux.measure --target /tmp/ux/<fixture>/clear --probe /tmp/ux/<fixture>/probe.json \
+  --out /tmp/ux/<fixture>/measurements.json [--executable <Chromium fijado>]
+```
+
+- **Qué mide:** tres tamaños de pantalla (escritorio, tableta y móvil, de `ux_stage_v1.json`), tema claro y oscuro, y
+  cada estado de la sonda. Para cada uno toma la caja (posición y tamaño) y los estilos calculados: escala de texto,
+  colores, radios, sombras y espacios.
+- **Red:** se bloquean las peticiones externas.
+
+### 2.4 Anotaciones (`/tmp/ux/<fixture>/annotations.json`)
+
+Las anotaciones tienen el formato `SBX_UX_ANNOTATIONS_V1` (docstring de `pilot/ux/derive_spec.py`). Son lo que una
+medida no da, y se escriben con códigos y con descripciones propias y breves:
+
+- **Requisitos visuales:** `<SCREEN>-VR-<NOMBRE>`, con su título y sus elementos. Cada uno será un requisito del
+  FRONTEND.
+- **Composición:**
+  - `layouts`: etiqueta de la composición por tamaño de pantalla;
+  - `region_elements`: los elementos de cada región;
+  - `region_hooks`: solo para la región que es un elemento de la ficha (la tarjeta, por ejemplo);
+  - `region_attrs`: fondo, velo y descripción de cada región.
+- **Componentes:** la anatomía y los estados de cada componente.
+- **Activos:**
+  - Los ya aprobados (los `brand_assets` de la ficha) van con su `approval_ref`, su `sha256` y su `path`.
+  - Una imagen o una fuente nueva va como `PENDING_OWNER`, **sin archivo** y con un `fallback` (por ejemplo, la foto de
+    fondo del login, pendiente de licencia). La rutina nunca agrega el archivo.
+- **`excluded_elements`:** los elementos que el prototipo no muestra, con su motivo.
+
+### 2.5 Derivar y comprobar
+
+```bash
+python3 -m pilot.ux.derive_spec --measurements /tmp/ux/<fixture>/measurements.json \
+  --annotations /tmp/ux/<fixture>/annotations.json --ficha analysis/fixtures/<fixture> \
+  --prototype /tmp/ux/<fixture>/clear --date <AAAA-MM-DD> --spec-version <n> \
+  --ux-request "UX_REQUEST: <fixture>" --out /tmp/ux/<fixture>/visual_spec.json
+python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
+```
+
+- **Al derivar**, el comando debe terminar en `VISUAL_SPEC_DRAFT_OK`, y para eso tienen que pasar tres comprobaciones:
+  - la validación del formato;
+  - la completitud frente a la ficha: tamaños de pantalla, temas, composición, escala, elementos, componentes y
+    activos;
+  - el control de fugas, que compara los textos libres de la especificación con los del prototipo.
+- **Si derivar falla:** se corrigen las anotaciones o la sonda. Nunca se relaja el control.
+- **Al generar las pruebas visibles**, el segundo comando debe generarlas sin error.
+- **Antes del PR**, se revisa a mano que los criterios tengan sentido. Las tolerancias se ajustan solo en las
+  anotaciones (`tolerance_px`), nunca en los valores medidos.
+
+### 2.6 PR en borrador
+
+1. Rama `lf/ux/<fixture>` desde main. Solo dos archivos:
+   - `analysis/fixtures/<fixture>/visual_spec.json`;
+   - la entrada `visual_spec.json` de `SOURCE_PIN.json`, con su sha256 y
+     `"imitates": "SBX visual spec derived from the private prototype (CHG-1000)"`.
+2. `spec_version` es la anterior + 1 (1 si es la primera).
+3. Clasificar con `pilot.ux.ux_policy.classify`:
+   - `AUTO`: entra sin el owner (Política C, una vez conectada).
+   - `OWNER_REQUIRED`: la especificación trae una imagen o una fuente nueva. El cuerpo del PR lo dice con las razones
+     `ACTIVO_NUEVO:<tipo>:<código>`, y lo aprueba el owner.
+4. Cuerpo del PR:
+   - el issue;
+   - la huella del prototipo;
+   - los requisitos visuales y cuántos criterios tiene cada uno;
+   - qué requisitos cambiaron respecto de la versión anterior (`visual_spec.changed_requirements`): los que no
+     cambiaron se reutilizan y los que cambiaron se reprograman.
+5. Comentar el enlace en el issue y quitar `ux-working`.
+
+## 3. Solicitud `ux-review`: revisión después de integrar el FRONTEND
+
+1. Descifrar el prototipo (2.1) y medirlo con `--shots /tmp/ux/<fixture>/shots_proto`. Las capturas son privadas.
+2. Levantar el FRONTEND de main con el entorno del examinador y medirlo con una sonda de ganchos:
+   - cada elemento → `[data-sbx-el="<código>"]`;
+   - los mismos estados, con las acciones sobre los ganchos;
+   - `--shots /tmp/ux/<fixture>/shots_result`.
+3. Comparar las capturas con `pilot.ux.ux_review.capture_diff`. Sale solo un número por tamaño de pantalla, tema y
+   estado.
+4. `python3 -m pilot.ux.ux_review --spec … --measurements … --captures … --request <req> --task <task>
+   --merge-sha <sha> --out /tmp/ux/review.json`.
+5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue. Lo que falte va al H_REPORT
+   y entra como insumo de la siguiente versión de la ficha (eso se conecta en un cambio posterior).
+6. Reparto con el auditor:
+   - **El auditor** mira reglas, comportamiento y seguridad (`RULE:<código>`).
+   - **La revisión UX** mira solo los requisitos visuales (`REQ-<pantalla>-VR-*`).
+   - Ninguno repite los hallazgos del otro.
+
+## 4. Limpiar y nunca
+
+- **Al terminar**, con éxito o sin él: `rm -rf /tmp/ux /tmp/ux-queue.json`. No queda en el disco nada en claro.
+- **Nunca:**
+  - commitear la sonda, la medición, las capturas, el prototipo ni partes de él;
+  - pegar textos, selectores o rutas del prototipo en issues, PR o logs (los selectores pueden contener texto);
+  - leer `pilot/holdouts/`;
+  - tocar `pilot/prototypes/`, secretos o protecciones;
+  - integrar sus propios PR.
+- **Ante una duda de regla 3** (una imagen, una fuente, un texto), el PR va como `OWNER_REQUIRED` y se explica en el
+  cuerpo.
