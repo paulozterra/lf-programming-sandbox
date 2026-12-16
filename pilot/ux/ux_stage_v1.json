@@ -1,0 +1,19 @@
+{
+ "schema_version": "SBX_UX_STAGE_V1",
+ "change": "CHG-1000",
+ "mode": "SHADOW",
+ "modes": {
+  "SHADOW": "la etapa corre, mide e informa, pero no frena ni pausa el pedido",
+  "ENFORCED": "T7 pausa el pedido hasta que entra la especificación visual; solo con el sí del owner, después del ensayo real"
+ },
+ "applies_to_requests_created_after": null,
+ "viewports": [
+  {"code": "DESKTOP", "width": 1440, "height": 900},
+  {"code": "TABLET", "width": 834, "height": 1112},
+  {"code": "MOBILE", "width": 390, "height": 844}
+ ],
+ "themes": ["LIGHT", "DARK"],
+ "default_tolerance_px": 2,
+ "issue": {"label": "ux-request", "title_prefix": "UX_REQUEST: ", "working_label": "ux-working", "blocked_label": "ux-blocked"},
+ "routine_silence_alert_hours": 6
+}

@@ -1,0 +1,36 @@
+{
+ "probe": "SBX_UX_PROBE_V1",
+ "entry": "index.html",
+ "theme": {
+  "mode": "media"
+ },
+ "elements": {
+  "SBX-SALY-LOGIN-EL-LAYOUT": "section.card",
+  "SBX-SALY-LOGIN-EL-LOGO": "img.logo",
+  "SBX-SALY-LOGIN-EL-BRAND-COPY": "h2.headline",
+  "SBX-SALY-LOGIN-EL-HEADING": "h1.title",
+  "SBX-SALY-LOGIN-EL-SUBTITLE": "p.sub",
+  "SBX-SALY-LOGIN-EL-EMAIL": "#mail",
+  "SBX-SALY-LOGIN-EL-PASSWORD": "#pass",
+  "SBX-SALY-LOGIN-EL-SUBMIT": "#go",
+  "SBX-SALY-LOGIN-EL-ERROR-DIALOG": "#d"
+ },
+ "regions": {
+  "BACKGROUND": "body",
+  "VEIL": ".veil",
+  "CARD": "section.card"
+ },
+ "states": [
+  {
+   "state": "GENERAL_ERROR",
+   "actions": [
+    {
+     "click": "#go"
+    }
+   ],
+   "elements": [
+    "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+   ]
+  }
+ ]
+}

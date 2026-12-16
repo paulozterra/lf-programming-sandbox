@@ -54,12 +54,20 @@ def check_path(path: str) -> str:
 
 
 CASE_KEYS = {"id", "path", "selector", "text", "title", "count", "css", "box",
-             "viewport", "derived_from", "pending_lot"}
+             "viewport", "derived_from", "pending_lot", "color_scheme"}
 # CHG-0761: "derived_from" is a provenance note (e.g. the contract token a
 # corrected value comes from). Data only: never asserted, never executed.
 # "pending_lot" names the native task whose lot implements the case (see
 # pending_reason): data only, it can postpone a case, never weaken it.
-BOX_KEYS = {"width", "height", "tolerance_px"}
+BOX_KEYS = {"width", "height", "x", "y", "tolerance_px"}
+# CHG-1000 (visual criteria of SBX_VISUAL_SPEC_V1, pilot/ux/visual_tests.py):
+# "color_scheme" ("light" | "dark") emulates prefers-color-scheme before the
+# page loads; box "x"/"y" are the element's position in the viewport, with the
+# same tolerance as width/height. Both are optional: a case without them is
+# checked exactly as before.
+COLOR_SCHEMES = ("light", "dark")
+BOX_SIZE = ("width", "height")
+BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 MAX_CASES = 200
@@ -93,12 +101,15 @@ def check_case(case) -> dict:
         raise BrowserBlocked("BROWSER_CASE_INVALID")
     box = case.get("box", {})
     if (not isinstance(box, dict) or not set(box) <= BOX_KEYS
-            or any(k in box and not _number(box[k], 0, 10000) for k in ("width", "height"))
+            or any(k in box and not _number(box[k], 0, 10000) for k in BOX_SIZE)
+            or any(k in box and not _number(box[k], -10000, 10000) for k in BOX_POSITION)
             or ("tolerance_px" in box and not _number(box["tolerance_px"], 0, 50))):
         raise BrowserBlocked("BROWSER_CASE_INVALID")
     if not any(k in case for k in ("text", "title", "count")) and not css and not box:
         # Visibility alone does not characterize behavior.
         raise BrowserBlocked("BROWSER_CASE_WITHOUT_ASSERTION")
+    if "color_scheme" in case and case["color_scheme"] not in COLOR_SCHEMES:
+        raise BrowserBlocked("BROWSER_CASE_INVALID")
     viewport = case.get("viewport")
     if viewport is not None and (not isinstance(viewport, dict)
                                  or set(viewport) != {"width", "height"}
@@ -255,6 +266,7 @@ def case_mismatches(page, case: dict, timeout_ms: int) -> list[dict]:
     before (count, visibility, then text/title/css/box); empty if it passes."""
     if case.get("viewport"):
         page.set_viewport_size(case["viewport"])
+    _color_scheme(page, case)
     response = page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
                          wait_until="domcontentloaded", timeout=timeout_ms)
     # Only the HTTP status, a fixed number, never page content: it tells a
@@ -280,6 +292,23 @@ def case_mismatches(page, case: dict, timeout_ms: int) -> list[dict]:
     return _loaded_mismatches(page, case, item, timeout_ms)
 
 
+_EMULATED: dict[int, str] = {}
+
+
+def _color_scheme(page, case: dict) -> None:
+    """CHG-1000: emulate the case's color scheme; a case without one runs with
+    the browser default ("light"), restored only if an earlier case changed it,
+    so suites without color_scheme make exactly the same calls as before."""
+    wanted = case.get("color_scheme")
+    current = _EMULATED.get(id(page))
+    if wanted is None and current in (None, "light"):
+        return
+    wanted = wanted or "light"
+    if wanted != current:
+        page.emulate_media(color_scheme=wanted)
+        _EMULATED[id(page)] = wanted
+
+
 def _miss(prop: str, expected, observed) -> dict:
     return {"property": prop, "expected": _short(expected), "observed": _short(observed)}
 
@@ -302,7 +331,7 @@ def _loaded_mismatches(page, case: dict, item, timeout_ms: int) -> list[dict]:
     if box:
         rect = item.bounding_box()
         tol = box.get("tolerance_px", 1)
-        for key in ("width", "height"):
+        for key in BOX_SIZE + BOX_POSITION:
             if key not in box:
                 continue
             got = None if rect is None else round(rect[key], 1)
@@ -343,8 +372,19 @@ def mutations(case: dict) -> list[dict]:
     for key in ("width", "height"):
         if key in box:
             target = f"{max(1, round(box[key] * 1.25 + 10 + 2 * box.get('tolerance_px', 1)))}px"
-            result.append({key: [target],
+            # CHG-1000: flex-shrink first. A flex item that shrinks (e.g. a card
+            # at width:100% on a phone) keeps its used size when only the size
+            # changes, so a discriminating case was reported NOT_MUTABLE. With
+            # flex-shrink fixed the size mutation applies as before.
+            result.append({"flex-shrink": ["0", "0.0001"], key: [target],
                            "min-" + key: [target], "max-" + key: [target]})
+    # CHG-1000: a position moves with the individual translate property (it
+    # replaces any translate the page sets), farther than any tolerance.
+    shift = 120
+    if "x" in box:
+        result.append({"translate": [f"{shift}px", f"-{shift}px"]})
+    if "y" in box:
+        result.append({"translate": [f"0px {shift}px", f"0px -{shift}px"]})
     return result
 
 
@@ -379,7 +419,8 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
         where = {"id": case["id"], "path": case.get("path", "/"),
                  "selector": _short(case["selector"], 160),
                  "viewport": (f"{case['viewport']['width']}x{case['viewport']['height']}"
-                              if case.get("viewport") else "default")}
+                              if case.get("viewport") else "default")
+                 + (f" {case['color_scheme']}" if case.get("color_scheme") else "")}
         try:
             misses = case_mismatches(page, case, timeout_ms)
         except BrowserBlocked:

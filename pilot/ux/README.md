@@ -1,0 +1,79 @@
+# Etapa UX de la ruta (CHG-1000)
+
+**Por qué existe.** En la prueba en vivo del login de Saly (req-1364), el comportamiento salió como pedía la ficha, pero
+lo visual quedó lejos del prototipo. La ficha (`screen_contract.json → visual`) trae colores, tamaños y medidas
+sueltas, pero no la composición, y el lote siguió la ficha.
+
+**Decisión del owner (16/12/2026).**
+- El revisor UX con IA es una **etapa de la ruta**: corre sola y solo cuando el pedido la necesita.
+- El prototipo vive **cifrado en el repo**, como los exámenes.
+- El PR de la especificación visual entra sin el owner, salvo que traiga imágenes o fuentes nuevas.
+
+## Piezas de este cambio (paralelas a los cortes 2 y 3 del libro)
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Formato de la especificación | `visual_spec.py` | `SBX_VISUAL_SPEC_V1`: validación, seguridad pública (regla 3), completitud frente a la ficha, requisitos FRONTEND `REQ-<pantalla>-VR-*` con huella de contenido (`SBX_VISUAL_REQ_CONTENT_V1`), y requisitos cambiados o iguales |
+| Prototipo cifrado | `prototype_store.py`, `pilot/prototypes/` | `SBX_PROTOTYPE_BUNDLE_V1`: tar determinista cifrado con age a una clave **propia**; la ficha lleva solo `ref`, `content_sha256` (huella del árbol) y `ciphertext_sha256`; `verify` (CI, sin clave) y `decrypt` (solo la rutina, fuera del repo) |
+| Generador de pruebas visuales | `visual_tests.py` | Cada criterio `GATE` es un caso declarativo de `playwright_gate.py` (CSS exacto; caja con tolerancia; tamaño de pantalla; tema). Los criterios `REVIEW` van a la revisión posterior |
+| Gate visible | `pilot/worker_v08/playwright_gate.py` | Claves opcionales `color_scheme` y `box.x`/`box.y`; mutación de tamaño con `flex-shrink` fijo. Un caso sin ellas se comprueba igual que antes |
+| Regla de aplicación | `ux_request.py`, `ux_stage_v1.json` | Decide `LEGACY`, `NOT_APPLICABLE`, `SATISFIED` o `REQUIRED`, más el issue `UX_REQUEST: <ficha>`. Modo `SHADOW`: informa, no pausa |
+| PR de la rutina | `ux_policy.py` | Rama `lf/ux/<ficha>`, solo `visual_spec.json` y su entrada de `SOURCE_PIN`; integración `AUTO` u `OWNER_REQUIRED` (activo nuevo) |
+| Rutina UX | `RUTINA_UX.md`, `measure.py`, `derive_spec.py` | Descifra, mide en Chromium (3 tamaños × 2 temas × estados), deriva, controla fugas y abre el PR |
+| Revisión posterior | `ux_review.py` | Compara todos los criterios y las capturas (privadas) y publica solo el informe de diferencias |
+| Ensayo sintético | `synthetic_rehearsal.py`, `fixtures/synthetic_saly_login/` | De punta a punta con páginas sintéticas y clave desechable |
+
+**Nada de la ruta llama todavía a `pilot/ux`.** T7, A9, el libro, `generate_chain`, el H_REPORT y el cierre se conectan
+después, sobre el main que traiga los cortes 2 y 3, con un PR por pieza y en el orden de la cadena (mapa abajo).
+
+## La clave del prototipo
+
+Propuesta: **una clave nueva**, no la de los exámenes.
+- La rutina UX debe descifrar prototipos y no debe poder leer exámenes (regla 4).
+- El Worker y el examinador, que tienen la clave de los exámenes, no deben ver el prototipo.
+- La clave privada vive solo en el entorno privado de la rutina UX, nunca en GitHub Actions: ningún workflow de este
+  repo público descifra prototipos.
+
+Lo configura el owner (ver `pilot/prototypes/README.md`):
+1. el par de claves;
+2. `recipient.txt`;
+3. la variable del entorno de la rutina;
+4. una regla del repo sobre `pilot/prototypes/**`.
+5. aprobar que Política C (`auto_integrate.is_prohibited`) sume `pilot/prototypes/`: el archivo está fijado por
+   huella con su aprobación (`test_s2_r1`), así que este PR no lo toca.
+
+## Mapa de piezas
+
+Columnas: de qué depende (hacia atrás), quién la consume (hacia adelante), qué cambia, cómo se reconecta, y la prueba o
+el ensayo que lo demuestra. "Ahora" es este PR; "Después" es un PR posterior, sobre el main con los cortes 2 y 3.
+
+| # | Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |
+|---|---|---|---|---|---|---|
+| 1 | Prototipo cifrado (`pilot/prototypes/`, `prototype_store`) | age; `recipient.txt` (owner); `visual.prototype` de la ficha | rutina UX; `ux_request` (huella); CI (`verify`) | **Ahora**: pieza nueva | No desconecta nada. Mientras no haya `recipient.txt`, `register` frena con `PROTOTYPE_RECIPIENT_NOT_CONFIGURED` | `test_register_verify_decrypt_roundtrip`, `test_unsafe_bundles_are_refused`, `test_live_store_holds_nothing_in_clear`; ensayo sintético, paso 1 |
+| 2 | Política C (`auto_integrate.is_prohibited`) y protecciones | prefijos prohibidos | `auto-integrate.yml` | **Ahora**: nada (`auto_integrate.py` está fijado por huella con aprobación del owner, `test_s2_r1`). **Owner**: aprobar que `is_prohibited` sume `pilot/prototypes/` (endurece; ningún bot lo tocaba hoy, y el lote FRONTEND tampoco puede por su alcance de escritura) y la regla del repo sobre `pilot/prototypes/**`. **Después**: tipo de rama `ux` (`lf/ux/<ficha>`) con `ux_policy` y `ux_request.verify_issue`, como `exam` con `exam_policy`, en un PR propio con el sí del owner | Las ramas actuales no cambian | `test_ux_pr_paths`; en el PR de Política C, `test_forbidden_paths` con el prototipo y la huella nueva aprobada |
+| 3 | Mecanismo age de exámenes, `exam_policy`, `PILOT_HOLDOUT_AGE_KEY` | `pilot/holdouts/recipient.txt` | Worker, T40, examinador | Ninguno: clave aparte | — | Archivos sin tocar |
+| 4 | Formato `SBX_VISUAL_SPEC_V1` (`visual_spec`) | ficha (`context.elements`, `route`, `visual.prototype`) | readiness, A9, ledger, `visual_tests`, `ux_policy`, `ux_review` | **Ahora**: pieza nueva | — | `test_derived_spec_is_valid_complete_and_public_safe`, `test_invalid_or_unsafe_specs_are_rejected`, `test_completeness_gaps` |
+| 5 | Ficha: A1–A9, `fixture_normalize`, `ficha_readiness`, `ficha_gaps_notice`, `SOURCE_PIN`, `source_manifest`, pruebas atadas a fichas (CHG-0969/0972) | archivos de la ficha fijados por sha256 | T7, `auto_integrate` (recalcula `ficha_gaps.json` y `analysis.json`) | **Después**: `visual_spec.json` es archivo nuevo de la ficha, listado en `SOURCE_PIN`. `ficha_readiness.gaps` suma `visual_spec.completeness`, que solo da huecos si la ficha declara prototipo; `ficha_gaps_notice` los publica | Una ficha sin prototipo da `[]`: mismo resultado que main | `test_every_ficha_on_main_is_out_of_scope_today`; regla 8 con los 18 pedidos en el PR de conexión |
+| 6 | T7: `t7_entry`, `decision_packet`, `t7_pending_reconcile` | readiness, `ux_request.decide` | `t7-request.yml`, generated-t7 | **Después**: paso `_visual_stage` tras `_ficha_readiness`. En `SHADOW`: informe y sigue. En `ENFORCED`: alto con la clase de decisión `ESPERANDO_ESPECIFICACION_VISUAL`; el `resume_pin` lleva la huella del prototipo y el sha de `visual_spec.json`, y `decision_resume` da `RESUME` cuando entra la especificación | Mismo mecanismo de pausa que las decisiones de ficha (CHG-0951): `request_lifecycle` no gana estados | `test_applicability_rule`; en el PR de conexión, pruebas de `resume_pin` y del ensayo `t7-dry` |
+| 7 | `request_lifecycle` | `request_lifecycle_control.json` | Train, examinador, rutina UX | Ninguno | La rutina lo consulta antes de cada efecto (`RUTINA_UX.md` §1) | — |
+| 8 | Vigilante (`request_stage_watchdog`, `request_failure_notify`, `PEDIDO_ESTANCADO`) | merges y corridas siguientes | owner | El vigilante de etapas solo mira que corra el workflow siguiente (T7 o CP3.6): un pedido en pausa por la etapa UX no se marca estancado. **Después**: aviso nuevo `UX_RUTINA_SIN_RESPUESTA` si un `ux-request` pasa más de `routine_silence_alert_hours` (6 h) sin `ux-working` ni PR | — | Pruebas del aviso en el PR de conexión |
+| 9 | `rule_fingerprint`, `reuse_assessment` (CHG-0978) | paquete A9, registro | T7, `implemented_registry`, PG-06 | Hoy `visual` (un objeto) no entra en ninguna huella: un cambio visual no reabre la reutilización. **Después**: cada `REQ-…-VR-*` lleva `content_sha256`; igual → `REUSE_AS_IS`, cambiado → `EXTEND`; política versionada en el recibo, para que PG-06 reproduzca los recibos viejos igual | Los recibos sin la política se reproducen como antes | `test_requirements_and_content_fingerprints` |
+| 10 | A9 `front_bindings`, `atomize`, `write_scope` (CHG-0971), `rule_ledger` y `rule_coverage` (CHG-0944, cortes 2 y 3) | `area_rules_v1.json`, `atomize_rules_v1.json`, `write_scope_v1.json` | plan de lotes, libro | **Después**: los VR entran como requisitos FRONTEND con `source: VISUAL_SPEC` (entrada nueva en `area_rules`), y el libro los cubre con sus casos `ux-*` (campo `covers`). **Hueco**: el lote FRONTEND solo escribe `page.tsx` y `lib/<módulo>.ts`; un criterio que exija CSS global, layout o un activo nuevo da `OBLIGACION_FUERA_DE_ALCANCE` (decide el owner) | — | En el PR de conexión, sobre los cortes 2 y 3 |
+| 11 | `generate_chain`, suite visible, `playwright_gate`, `chromium_pin`, `task_pack_publication` (T18), precheck nativo, feedback visible, caracterización FRONTEND, `visible_contract` (CHG-0889) | ficha y paquete | lotes FRONTEND, Worker, examinador | **Ahora**: el gate acepta `color_scheme` y `box.x/y`, y fija `flex-shrink` en la mutación de tamaño. **Después**: el PR generado de T7 escribe `frontend/visible-tests/ux-<ficha>.json`. `acceptance()` ya corre `--suite frontend/visible-tests --mutation-check` (no cambia), el precheck corre los mismos comandos y el feedback dice tamaño de pantalla y tema. El registro de `visible_contract` lista los `ux-*` como `unbound: derivado de visual_spec` | Casos sin las claves nuevas: mismas llamadas que antes. Ids `ux-*` sin choque con `sol-*` | `test_playwright_gate` (actualizado), `test_gate_color_scheme_and_position_keys`, `test_existing_visible_suite_is_unchanged_by_the_new_keys`; ensayo sintético: 48/48 con mutaciones en la fiel, 151 fallos en la de la ficha vieja; CI `t5-browser-visible` con la suite real |
+| 12 | `examiner_brief`, `publish_exam`, T40 | pruebas visibles, ficha | examinador | **No cambian**. El brief ya lista las pruebas visibles, y `visible_preflight` corre la suite con la referencia: con los `ux-*` en la suite, la referencia del examinador también cumple lo visual. Cambiaría solo si el owner quisiera examinar lo visual en el examen oculto (no se propone) | — | — |
+| 13 | CP3.5, Train, `implemented_registry` | parches verificados | registro, PG-06 | **Después**: el registro guarda la huella de los VR (como `rule_fingerprints`) | — | — |
+| 14 | H_REPORT y PG-11, CHAIN_COMPLETE, `request_finalize` | lotes integrados | cierre | **Después**: el H_REPORT lleva la sección de `ux_review.markdown`; PG-11 mapea `frontend/visible-tests/ux-*` a `REQ-…-VR-*`. En sombra el cierre no espera la revisión; obligatoria (con el sí del owner), `request_finalize` exige el veredicto o los hallazgos registrados | — | `test_review_reports_only_differences`; ensayo sintético, paso 5 |
+| 15 | Auditoría (`audit-request`, auditor, `audit-publish`) | `build_input` (`RULE:<código>`) | hallazgos | **Después**: reparto. El auditor mira reglas, comportamiento y seguridad; la revisión UX, solo `REQ-…-VR-*`. `build_input` no manda los VR al auditor | — | Pruebas de `build_input` en el PR de conexión |
+| 16 | `business_context` del Worker | ficha | constructor (GPT) | **Después**: el lote FRONTEND recibe también la especificación visual (derivada y pública) junto a `visual` | — | — |
+| 17 | Productores fijados de PG-37 (`test_pg37_evidence`) | código de la ruta | reproducción | **Después**: `visual_spec.py` entra como productor fijado si PG-06 reproduce la decisión visual | — | — |
+
+## Despliegue sin huecos
+
+1. **Pedidos en curso.** `applies_to_requests_created_after` (`ux_stage_v1.json`) se fija en el PR que conecta T7:
+   los pedidos anteriores dan `LEGACY` y siguen el flujo de hoy; sus recibos se reproducen igual (PG-06).
+2. **Sombra.** `mode: SHADOW`: la etapa corre, mide e informa, y no pausa. Pasa a `ENFORCED` solo con el sí del
+   owner, después del ensayo real.
+3. **Ensayo real.** El login de Saly con su prototipo, que entrega el coordinador ya cifrado.
+   - La especificación debe detectar lo que encontró la prueba en vivo.
+   - Se llega hasta las plantillas y los briefs.
+   - Hasta entonces, el ensayo sintético demuestra la cadena con páginas propias.

@@ -1,0 +1,10 @@
+{
+  "format": "SBX_UX_SYNTHETIC_REHEARSAL_V1",
+  "note": "SINTÉTICO (CHG-1000). Los códigos del caso viven aquí y no en el código de pilot/ (guardia T2).",
+  "ficha": "analysis/fixtures/sbx_saly_login",
+  "logos": {
+    "logo-wide.png": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+    "logo-light.png": "SBX-SALY-ASSET-LOGO-LIGHT"
+  },
+  "dialog_trigger": "SBX-SALY-LOGIN-EL-SUBMIT"
+}

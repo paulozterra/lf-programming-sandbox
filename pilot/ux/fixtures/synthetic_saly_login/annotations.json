@@ -1,0 +1,245 @@
+{
+ "annotations": "SBX_UX_ANNOTATIONS_V1",
+ "requirements": [
+  {
+   "code": "SBX-SALY-LOGIN-VR-CARD",
+   "title": "Tarjeta centrada sobre el fondo con velo",
+   "elements": [
+    "SBX-SALY-LOGIN-EL-LAYOUT"
+   ],
+   "regions": [
+    "CARD",
+    "BACKGROUND",
+    "VEIL"
+   ]
+  },
+  {
+   "code": "SBX-SALY-LOGIN-VR-TYPE",
+   "title": "Escala de texto del titular, el título y el subtítulo",
+   "elements": [
+    "SBX-SALY-LOGIN-EL-BRAND-COPY",
+    "SBX-SALY-LOGIN-EL-HEADING",
+    "SBX-SALY-LOGIN-EL-SUBTITLE"
+   ]
+  },
+  {
+   "code": "SBX-SALY-LOGIN-VR-CONTROLS",
+   "title": "Campos y botón principal: alto, radio y texto",
+   "elements": [
+    "SBX-SALY-LOGIN-EL-EMAIL",
+    "SBX-SALY-LOGIN-EL-PASSWORD",
+    "SBX-SALY-LOGIN-EL-SUBMIT"
+   ]
+  },
+  {
+   "code": "SBX-SALY-LOGIN-VR-BRAND",
+   "title": "Logo horizontal en la tarjeta",
+   "elements": [
+    "SBX-SALY-LOGIN-EL-LOGO"
+   ]
+  },
+  {
+   "code": "SBX-SALY-LOGIN-VR-DIALOG",
+   "title": "Diálogo de error centrado con botón de cierre",
+   "elements": [
+    "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+   ]
+  }
+ ],
+ "layouts": {
+  "DESKTOP": "CENTERED_CARD_ON_PHOTO",
+  "TABLET": "CENTERED_CARD_ON_PHOTO",
+  "MOBILE": "FULL_WIDTH_CARD_ON_PHOTO"
+ },
+ "region_elements": {
+  "CARD": [
+   "SBX-SALY-LOGIN-EL-LAYOUT",
+   "SBX-SALY-LOGIN-EL-LOGO",
+   "SBX-SALY-LOGIN-EL-HEADER-CONTEXT",
+   "SBX-SALY-LOGIN-EL-BRAND-COPY",
+   "SBX-SALY-LOGIN-EL-THEME-SELECTOR",
+   "SBX-SALY-LOGIN-EL-HEADING",
+   "SBX-SALY-LOGIN-EL-SUBTITLE",
+   "SBX-SALY-LOGIN-EL-EMAIL",
+   "SBX-SALY-LOGIN-EL-PASSWORD",
+   "SBX-SALY-LOGIN-EL-CREDENTIAL-ICONS",
+   "SBX-SALY-LOGIN-EL-PASSWORD-VISIBILITY",
+   "SBX-SALY-LOGIN-EL-CAPS-NOTE",
+   "SBX-SALY-LOGIN-EL-RECOVERY-LINK",
+   "SBX-SALY-LOGIN-EL-SUBMIT",
+   "SBX-SALY-LOGIN-EL-SUPPORT"
+  ],
+  "BACKGROUND": [],
+  "VEIL": [
+   "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+  ]
+ },
+ "box_properties": {
+  "element": [
+   "width",
+   "height"
+  ],
+  "region": [
+   "width",
+   "x"
+  ],
+  "SBX-SALY-LOGIN-EL-LAYOUT": [
+   "width",
+   "x"
+  ],
+  "SBX-SALY-LOGIN-EL-ERROR-DIALOG": [
+   "width",
+   "x"
+  ],
+  "SBX-SALY-LOGIN-EL-BRAND-COPY": [
+   "width"
+  ],
+  "SBX-SALY-LOGIN-EL-SUBTITLE": [
+   "width"
+  ]
+ },
+ "tolerance_px": {
+  "default": 2,
+  "SBX-SALY-LOGIN-EL-LAYOUT": 4
+ },
+ "components": [
+  {
+   "element": "SBX-SALY-LOGIN-EL-SUBMIT",
+   "anatomy": [
+    "CONTAINER",
+    "LABEL"
+   ],
+   "states": [
+    {
+     "state": "DEFAULT"
+    },
+    {
+     "state": "HOVER",
+     "description": "Fondo un tono más oscuro"
+    },
+    {
+     "state": "FOCUS",
+     "description": "Anillo de foco visible de 2 px"
+    },
+    {
+     "state": "PROCESSING",
+     "description": "Etiqueta de progreso y botón deshabilitado"
+    },
+    {
+     "state": "DISABLED"
+    }
+   ]
+  },
+  {
+   "element": "SBX-SALY-LOGIN-EL-EMAIL",
+   "anatomy": [
+    "LABEL_ABOVE",
+    "FIELD",
+    "LEADING_ICON",
+    "HELP_OR_ERROR"
+   ],
+   "states": [
+    {
+     "state": "DEFAULT"
+    },
+    {
+     "state": "FOCUS"
+    },
+    {
+     "state": "FIELD_ERROR",
+     "description": "Borde y mensaje de error bajo el campo"
+    }
+   ]
+  },
+  {
+   "element": "SBX-SALY-LOGIN-EL-PASSWORD",
+   "anatomy": [
+    "LABEL_ABOVE",
+    "FIELD",
+    "LEADING_ICON",
+    "VISIBILITY_TOGGLE",
+    "HELP_OR_ERROR"
+   ],
+   "states": [
+    {
+     "state": "DEFAULT"
+    },
+    {
+     "state": "FOCUS"
+    },
+    {
+     "state": "FIELD_ERROR"
+    }
+   ]
+  },
+  {
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "anatomy": [
+    "SCRIM",
+    "PANEL",
+    "CLOSE_X",
+    "ICON",
+    "TITLE",
+    "MESSAGE",
+    "PRIMARY_ACTION"
+   ],
+   "states": [
+    {
+     "state": "DEFAULT",
+     "description": "Cerrado"
+    },
+    {
+     "state": "OPEN",
+     "description": "Centrado en la ventana, sobre velo"
+    }
+   ]
+  }
+ ],
+ "assets": [
+  {
+   "code": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+   "kind": "IMAGE",
+   "approval": "APPROVED",
+   "approval_ref": "CHG-0939",
+   "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
+   "path": "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
+   "usage": "Logo horizontal dentro de la tarjeta"
+  },
+  {
+   "code": "SBX-SALY-ASSET-LOGIN-BG",
+   "kind": "IMAGE",
+   "approval": "PENDING_OWNER",
+   "usage": "Foto de fondo a pantalla completa bajo el velo",
+   "fallback": "Degradado de saly_brand_navy a saly_cta mientras la licencia está pendiente"
+  }
+ ],
+ "excluded_elements": [
+  {
+   "element": "SBX-SALY-LOGIN-EL-TERMS",
+   "reason": "Pie fuera de la tarjeta, sin medida propia en el prototipo"
+  },
+  {
+   "element": "SBX-SALY-LOGIN-EL-PRIVACY",
+   "reason": "Pie fuera de la tarjeta, sin medida propia en el prototipo"
+  },
+  {
+   "element": "SBX-SALY-LOGIN-EL-FOOTER-COPY",
+   "reason": "Pie fuera de la tarjeta, sin medida propia en el prototipo"
+  }
+ ],
+ "region_attrs": {
+  "BACKGROUND": {
+   "background": "SBX-SALY-ASSET-LOGIN-BG",
+   "description": "Foto a pantalla completa"
+  },
+  "VEIL": {
+   "description": "Velo oscuro translúcido sobre la foto; capa de los diálogos"
+  },
+  "CARD": {
+   "align": "CENTER"
+  }
+ },
+ "region_hooks": {
+  "CARD": "SBX-SALY-LOGIN-EL-LAYOUT"
+ }
+}
