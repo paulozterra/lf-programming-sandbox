@@ -30,9 +30,21 @@ gh issue list --state open --label ux-review --json number,title,labels,body >> 
 
 ## 0.1 Entorno
 
+`age` fijado (CHG-1005): **v1.3.2**, el mismo tarball que ya fija el CI, con sha256
+`cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10` (`pilot/ux/age_pin.json`). La clave de los
+prototipos es post-cuántica (`age1pq1…`, ML-KEM-768 + X25519) y solo la leen `age` 1.3.0 o más nuevos. Si el
+entorno ya trae un `age` 1.3 o más nuevo (por ejemplo 1.4.0), sirve: `age-check` lo comprueba.
+
 ```bash
 bash pilot/orchestrator/examiner_env.sh   # Chromium fijado (CHG-0912) y lf-python con Playwright 1.56
-command -v age >/dev/null || exit 1       # UX_ENV_NOT_READY:age
+if ! python3 -m pilot.ux.prototype_store age-check >/dev/null 2>&1; then   # UX_ENV_NOT_READY:age
+  url=$(python3 -c "import json;print(json.load(open('pilot/ux/age_pin.json'))['url'])")
+  sum=$(python3 -c "import json;print(json.load(open('pilot/ux/age_pin.json'))['sha256'])")
+  curl --fail --location --silent --show-error "$url" --output /tmp/ux-age.tar.gz
+  printf '%s  %s\n' "$sum" /tmp/ux-age.tar.gz | sha256sum --check --status || exit 1   # UX_ENV_NOT_READY:age-sha
+  mkdir -p /tmp/ux-age && tar -xzf /tmp/ux-age.tar.gz -C /tmp/ux-age && export PATH="/tmp/ux-age/age:$PATH"
+fi
+python3 -m pilot.ux.prototype_store age-check || exit 1   # imprime AGE_OK <versión>; si no, UX_ENV_NOT_READY:age
 lf-python -c "import PIL" 2>/dev/null || echo "UX_ENV_PARTIAL:pillow"   # sin Pillow no se comparan capturas
 test -n "$PILOT_PROTOTYPE_AGE_KEY" || exit 1   # UX_ENV_NOT_READY:prototype-key
 ```
@@ -40,7 +52,9 @@ test -n "$PILOT_PROTOTYPE_AGE_KEY" || exit 1   # UX_ENV_NOT_READY:prototype-key
 - **La clave nunca se imprime**, ni se escribe en el repo, ni se pasa en la línea de comandos. `prototype_store.py`
   la lee de la variable, la escribe en un archivo temporal `0600` y la borra al terminar.
 - **Si falta algo:** comentar el código en el issue (por ejemplo `UX_ENV_NOT_READY:prototype-key`), ponerle
-  `ux-blocked` y terminar. No instalar versiones a mano.
+  `ux-blocked` y terminar. No instalar versiones a mano: solo el `age` fijado de arriba, con su sha256.
+- **`PROTOTYPE_AGE_TOO_OLD`** (de `decrypt` o `register`): el `age` del entorno es anterior a 1.3.0 y no lee la clave
+  post-cuántica. Se comenta `UX_ENV_NOT_READY:age` y se pone `ux-blocked`.
 
 ## 1. Reclamar
 

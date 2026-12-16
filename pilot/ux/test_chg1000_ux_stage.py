@@ -218,13 +218,23 @@ def test_existing_visible_suite_is_unchanged_by_the_new_keys():
 
 # --- encrypted prototype store -----------------------------------------------------
 
-needs_age = pytest.mark.skipif(not shutil.which("age") or not shutil.which("age-keygen"),
-                               reason="age not installed")
+def _age_ready() -> bool:
+    if not shutil.which("age") or not shutil.which("age-keygen"):
+        return False
+    try:
+        prototype_store.require_age()
+    except prototype_store.PrototypeBlocked:
+        return False
+    return True
+
+
+needs_age = pytest.mark.skipif(not _age_ready(), reason="age >= 1.3 not installed (CHG-1005)")
 
 
 def _keypair(tmp_path):
+    """A throwaway post-quantum key for the test only (CHG-1005), in tmp_path."""
     key = tmp_path / "k.key"
-    done = subprocess.run(["age-keygen", "-o", str(key)], capture_output=True, text=True, check=True)
+    done = subprocess.run(["age-keygen", "-pq", "-o", str(key)], capture_output=True, text=True, check=True)
     pub = [x.split(": ", 1)[1] for x in done.stderr.splitlines() if x.startswith("Public key: ")][0]
     return key, pub
 
@@ -274,6 +284,11 @@ def test_recipient_must_be_configured_by_the_owner(tmp_path):
     (tmp_path / "pilot/prototypes").mkdir(parents=True)
     (tmp_path / prototype_store.RECIPIENT).write_text("AGE-SECRET-KEY-1XXXX\n")
     with pytest.raises(prototype_store.PrototypeBlocked, match="PROTOTYPE_RECIPIENT_NOT_CONFIGURED"):
+        prototype_store.recipient(tmp_path)
+    # CHG-1005: a classic X25519 recipient is refused (post-quantum only).
+    (tmp_path / prototype_store.RECIPIENT).write_text(
+        "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\n")
+    with pytest.raises(prototype_store.PrototypeBlocked, match="NOT_POST_QUANTUM"):
         prototype_store.recipient(tmp_path)
 
 

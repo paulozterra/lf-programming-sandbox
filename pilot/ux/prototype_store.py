@@ -17,6 +17,18 @@ UX routine must decrypt prototypes and must never be able to read an exam
 (rule 4), and no workflow of the public repository gets the prototype key.
 The private key lives only in the UX routine's private environment and with
 the owner. Secrets and protections are set by the owner (CHG-1000).
+
+CHG-1005 (owner decision 16/12/2026): the recipient is post-quantum, an
+``age1pq1...`` hybrid ML-KEM-768 + X25519 key. It is checked by its prefix and
+its bech32 encoding (charset and checksum), never by a fixed length.
+Classic ``age1...`` X25519 recipients are refused: the ciphertexts stay in a
+public repository for good, so anyone can keep them today and try them later
+("harvest now, decrypt later"), which is the case the hybrid key is for; age
+1.4 already calls the classic ones legacy. Every stored prototype must carry
+only ``mlkem768x25519`` stanzas (``verify``). Post-quantum recipients need
+age >= 1.3.0; ``register`` and ``decrypt`` stop with
+``PROTOTYPE_AGE_TOO_OLD`` before that. The pinned build (version, tarball
+and its sha256) is in ``pilot/ux/age_pin.json``.
 """
 from __future__ import annotations
 
@@ -37,7 +49,10 @@ STORE = "pilot/prototypes"
 RECIPIENT = f"{STORE}/recipient.txt"
 BUNDLE = "SBX_PROTOTYPE_BUNDLE_V1"
 FIXTURE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-AGE_RECIPIENT = re.compile(r"age1[0-9a-z]{58}\Z")
+PQ_HRP = "age1pq"
+PQ_STANZA = "mlkem768x25519"
+BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+AGE_PIN = Path(__file__).resolve().parent / "age_pin.json"
 KEY_ENV = "PILOT_PROTOTYPE_AGE_KEY"
 MAX_FILES = 2000
 MAX_BYTES = 64 * 1024 * 1024
@@ -77,7 +92,7 @@ def tree_files(folder: Path) -> list[tuple[str, Path]]:
         rel = path.relative_to(folder).as_posix()
         if path.is_symlink():
             raise PrototypeBlocked("PROTOTYPE_LINK_NOT_ALLOWED")
-        if path.is_dir():
+        if path.is_dir() and not path.is_symlink():
             continue
         if not path.is_file() or not _rel_ok(rel):
             raise PrototypeBlocked("PROTOTYPE_PATH_INVALID")
@@ -133,13 +148,117 @@ def unpack(raw: bytes, target: Path) -> Path:
     return target
 
 
+def _bech32_polymod(values: list[int]) -> int:
+    gen = (0x3B6A57B2, 0x26508E6D, 0x1EA119FA, 0x3D4233DD, 0x2A1462B3)
+    chk = 1
+    for value in values:
+        top = chk >> 25
+        chk = (chk & 0x1FFFFFF) << 5 ^ value
+        for i in range(5):
+            chk ^= gen[i] if (top >> i) & 1 else 0
+    return chk
+
+
+def bech32_decode(text: str) -> tuple[str, bytes] | None:
+    """(hrp, data bytes) of a lowercase bech32 string (BIP 173 checksum, the
+    one age uses), or None. No length limit: age keys are longer than the 90
+    characters of BIP 173, and the post-quantum ones much longer."""
+    if not text or text != text.lower() or not all(33 <= ord(c) <= 126 for c in text):
+        return None
+    sep = text.rfind("1")
+    if sep < 1 or len(text) - sep - 1 < 7:
+        return None
+    hrp, tail = text[:sep], text[sep + 1:]
+    if any(c not in BECH32_CHARSET for c in tail):
+        return None
+    data = [BECH32_CHARSET.index(c) for c in tail]
+    expanded = [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp]
+    if _bech32_polymod(expanded + data) != 1:
+        return None
+    acc, bits, out = 0, 0, bytearray()
+    for value in data[:-6]:
+        acc = acc << 5 | value
+        bits += 5
+        while bits >= 8:
+            bits -= 8
+            out.append(acc >> bits & 0xFF)
+    if bits >= 5 or acc & ((1 << bits) - 1):
+        return None                      # bad padding: not 8-bit data
+    return hrp, bytes(out)
+
+
+def recipient_problem(text: str) -> str | None:
+    """None when the text is one post-quantum age recipient, else the reason."""
+    lines = [x.strip() for x in text.splitlines() if x.strip() and not x.strip().startswith("#")]
+    if len(lines) != 1:
+        return "PROTOTYPE_RECIPIENT_NOT_ONE_LINE"
+    line = lines[0]
+    if line.upper().startswith("AGE-SECRET-KEY"):
+        return "PROTOTYPE_RECIPIENT_IS_A_SECRET_KEY"
+    if not line.startswith(PQ_HRP + "1"):
+        return "PROTOTYPE_RECIPIENT_NOT_POST_QUANTUM" if line.startswith("age1") else "PROTOTYPE_RECIPIENT_NOT_AGE"
+    decoded = bech32_decode(line)
+    if decoded is None or decoded[0] != PQ_HRP or not decoded[1]:
+        return "PROTOTYPE_RECIPIENT_BAD_BECH32"
+    return None
+
+
 def recipient(root: Path = ROOT) -> Path:
     path = Path(root) / RECIPIENT
-    lines = [x.strip() for x in path.read_text("utf-8").splitlines()
-             if x.strip() and not x.startswith("#")] if path.is_file() else []
-    if len(lines) != 1 or not AGE_RECIPIENT.fullmatch(lines[0]):
+    if not path.is_file():
         raise PrototypeBlocked("PROTOTYPE_RECIPIENT_NOT_CONFIGURED")
+    problem = recipient_problem(path.read_text("utf-8", errors="replace"))
+    if problem:
+        raise PrototypeBlocked("PROTOTYPE_RECIPIENT_NOT_CONFIGURED:" + problem)
     return path
+
+
+def age_pin() -> dict:
+    return json.loads(AGE_PIN.read_text("utf-8"))
+
+
+def _version(text: str) -> tuple[int, int, int] | None:
+    m = re.search(r"\bv?(\d+)\.(\d+)\.(\d+)", text or "")
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def require_age(run=None) -> str:
+    """The installed age version, or PrototypeBlocked with a clear message when
+    it is missing or older than the minimum that reads post-quantum keys."""
+    run = run or subprocess.run
+    pin = age_pin()
+    need = pin["minimum"]
+    try:
+        done = run(["age", "--version"], capture_output=True, text=True)
+    except FileNotFoundError:
+        done = None
+    if done is None or done.returncode != 0:
+        raise PrototypeBlocked(f"PROTOTYPE_AGE_NOT_INSTALLED: install age {pin['version']} "
+                               f"(sha256 {pin['sha256']}, pilot/ux/age_pin.json)")
+    found = (done.stdout or done.stderr or "").strip()
+    have = _version(found)
+    if have is None or have < _version(need):
+        raise PrototypeBlocked(f"PROTOTYPE_AGE_TOO_OLD: found age '{found}', need >= {need} for "
+                               f"post-quantum (age1pq1) keys; install {pin['version']} "
+                               f"(sha256 {pin['sha256']}, pilot/ux/age_pin.json)")
+    return found
+
+
+def header_stanzas(data: bytes) -> list[str] | None:
+    """The stanza types of an age v1 header, or None when it is not one."""
+    if not data.startswith(b"age-encryption.org/v1\n"):
+        return None
+    end = data.find(b"\n--- ")
+    if end < 0:
+        return None
+    types = []
+    for line in data[:end].split(b"\n")[1:]:
+        if line.startswith(b"-> "):
+            parts = line[3:].split(b" ")
+            if not parts or not parts[0]:
+                return None
+            types.append(parts[0].decode("ascii", "replace"))
+    return types or None
 
 
 def _outside_repo(path: Path, root: Path) -> bool:
@@ -156,12 +275,22 @@ def register(folder: Path, fixture: str, root: Path = ROOT, recipient_file: Path
     clear never enters the repository."""
     if not _outside_repo(folder, root):
         raise PrototypeBlocked("PROTOTYPE_CLEAR_INSIDE_REPOSITORY")
-    rec = Path(recipient_file) if recipient_file else recipient(root)
+    if recipient_file:
+        rec = Path(recipient_file)
+        problem = recipient_problem(rec.read_text("utf-8", errors="replace")) if rec.is_file() else "MISSING"
+        if problem:
+            raise PrototypeBlocked("PROTOTYPE_RECIPIENT_NOT_CONFIGURED:" + problem)
+    else:
+        rec = recipient(root)
+    require_age()
     raw = pack(folder)
     ref = ref_for(fixture)
     out = Path(root) / ref
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["age", "-R", str(rec), "-o", str(out)], input=raw, check=True)
+    if header_stanzas(out.read_bytes()[:65536]) != [PQ_STANZA]:
+        out.unlink()
+        raise PrototypeBlocked("PROTOTYPE_NOT_POST_QUANTUM")
     return {"ref": ref, "content_sha256": content_sha256(folder), "ciphertext_sha256": sha256_file(out),
             "bundle": BUNDLE}
 
@@ -177,6 +306,7 @@ def decrypt(ref: str, target: Path, root: Path = ROOT, identity: Path | None = N
     cipher = Path(root) / ref
     if not re.fullmatch(r"pilot/prototypes/[a-z][a-z0-9_]{0,63}\.prototype\.tar\.age", ref) or not cipher.is_file():
         raise PrototypeBlocked("PROTOTYPE_REF_INVALID")
+    require_age()
     temp_key = None
     try:
         if identity is None:
@@ -231,12 +361,24 @@ def verify(root: Path = ROOT) -> list[str]:
             problems.append("PROTOTYPE_FILE_MISSING:" + fixture)
         elif sha256_file(cipher) != proto["ciphertext_sha256"]:
             problems.append("PROTOTYPE_CIPHERTEXT_MISMATCH:" + fixture)
-        elif not cipher.read_bytes().startswith(b"age-encryption.org/v1\n"):
-            problems.append("PROTOTYPE_NOT_ENCRYPTED:" + fixture)
+        else:
+            stanzas = header_stanzas(cipher.read_bytes()[:65536])
+            if stanzas is None:
+                problems.append("PROTOTYPE_NOT_ENCRYPTED:" + fixture)
+            elif set(stanzas) != {PQ_STANZA}:
+                problems.append("PROTOTYPE_NOT_POST_QUANTUM:" + fixture)
     store = Path(root) / STORE
+    rec = store / "recipient.txt"
+    if rec.is_file() and not rec.is_symlink():
+        problem = recipient_problem(rec.read_text("utf-8", errors="replace"))
+        if problem:
+            problems.append("PROTOTYPE_RECIPIENT_INVALID:" + problem)
     allowed_plain = {"README.md", "recipient.txt", "recipient.txt.example"}
     for path in sorted(store.rglob("*")) if store.is_dir() else []:
         rel = path.relative_to(root).as_posix()
+        if path.is_symlink():
+            problems.append("PROTOTYPE_STORE_UNEXPECTED_FILE:" + rel)
+            continue
         if path.is_dir():
             continue
         if path.name in allowed_plain and path.parent == store:
@@ -259,8 +401,12 @@ def main(argv=None) -> int:
     d.add_argument("--target", required=True)
     d.add_argument("--identity")
     sub.add_parser("verify", help="public checks without the key")
+    sub.add_parser("age-check", help="the installed age reads post-quantum keys (pinned version)")
     a = parser.parse_args(argv)
     try:
+        if a.cmd == "age-check":
+            print("AGE_OK " + require_age())
+            return 0
         if a.cmd == "register":
             print(json.dumps(register(Path(a.folder), a.fixture), indent=1))
             return 0

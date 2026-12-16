@@ -546,7 +546,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # successors also resolve registration variants): verify_exam_retire binds the
     # retired exam of a successor or variant to its lot via lot_recovery.public_task
     # (test_chg0984_variant_callers).
-    "pilot/auto_integrate.py": "4582fe696723f44b25214344749a68332408b267dde00543409b38fa0a507cea",
+    # CHG-1001 (owner-approved 16/12/2026): is_prohibited adds pilot/prototypes/, the
+    # private screen prototypes of the UX stage (CHG-1000); a bot PR touching them is
+    # PR_PATH_PROHIBITED and every accepted branch is unchanged (test_forbidden_paths).
+    "pilot/auto_integrate.py": "1870c16a5311b05ca732118eb040b76b1fb151cc064e82113a98f8ac691ded03",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     "pilot/orchestrator/intervention_report.py":
