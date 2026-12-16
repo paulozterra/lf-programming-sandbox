@@ -292,6 +292,18 @@ def deferred_for(folder: Path) -> list[dict]:
     return deferred_items.summary(package["deferred_items"])
 
 
+def rule_coverage_brief(requirement_ids: list[str]) -> dict:
+    """Rule ledger cut 2: what publish_exam.py asks of the exam per rule."""
+    import sys as _sys
+    here = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if here not in _sys.path:
+        _sys.path.insert(0, here)
+    import exam_rule_coverage as erc
+    return {"requirement_ids": sorted(requirement_ids), "reasons": dict(erc.REASONS),
+            "declaration": {"argument": "--not-examinable <scratch>/not_examinable.json",
+                            "schema_version": erc.DECLARATION_VERSION}}
+
+
 def build_brief(root: Path, request: str, task: str, write_paths: list[str],
                 requirement_ids: list[str], issue: int | None = None) -> dict:
     if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
@@ -355,6 +367,9 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         # Owner decision 14/12/2026: out of scope (deferred), never examined.
         **({"deferred": deferred} if deferred else {}),
         "rules_without_text": missing,
+        # Rule ledger cut 2 (owner decision 16/12/2026): every lot rule needs a
+        # case of the exam or a not-examinable declaration with a reason.
+        "rule_coverage": rule_coverage_brief(requirement_ids),
         "rule_resolution": rule_resolution,
         "context_files": context,
         "existing_write_path_content": existing,
@@ -403,6 +418,17 @@ def render_md(brief: dict) -> str:
               "el contrato OpenAPI del lote. Un valor, campo o formato concreto se cita con "
               "`ficha:<ruta>` o `contract:<archivo>#<puntero>`: la regla sola no basta. "
               "Ver EXAMINADOR_AUTOMATICO.md §3."]
+    coverage = brief.get("rule_coverage")
+    if coverage:
+        lines += ["", "## Cada regla del lote: un caso o la declaración de no examinable", "",
+                  "`publish_exam.py` no publica si una regla del lote no tiene ningún caso (su `trace` "
+                  "`rule:<CODE>` o una cita `rule:<CODE>` de `derived_from`) ni está declarada no "
+                  "examinable: `EXAM_RULE_WITHOUT_CASE:<REQ,...>`. Declarar solo lo que de verdad no se puede "
+                  "observar en el examen, con uno de estos motivos (catálogo cerrado), en `"
+                  + coverage["declaration"]["argument"].split()[1] + "` y agregando `"
+                  + coverage["declaration"]["argument"] + "` al comando. Ver EXAMINADOR_AUTOMATICO.md §3.", ""]
+        lines += [f"- `{code}`: {text}" for code, text in sorted(coverage["reasons"].items())]
+        lines += ["", "Reglas del lote: " + (", ".join(f"`{r}`" for r in coverage["requirement_ids"]) or "—")]
     lines += ["", "## No definido en la ficha: no lo examines", ""]
     if undefined.get("status") != "OK":
         lines.append("`FICHA_REVISION_NO_DISPONIBLE`: no se pudo calcular qué no define la ficha. "

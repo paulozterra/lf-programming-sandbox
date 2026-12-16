@@ -218,6 +218,9 @@ def _stub_pipeline(tmp_path, monkeypatch, written):
     # CHG-0916: the per-case derivation is checked in its own tests
     # (test_chg0916_exam_derivation); here it is the validated result.
     monkeypatch.setattr(pe, "check_derivation", lambda *a: _derivation())
+    # Rule ledger cut 2: the lot of the stubbed trace (its one rule has cases);
+    # the declaration has its own tests (test_ledger_cut2_exam_rule_coverage).
+    monkeypatch.setattr(pe, "lot_row", lambda *a: {"id": "SOL-001", "requirement_ids": ["REQ-SBX-R-ONE"]})
     # CHG-0755: the environment doctor checks the real session (fixed PATH, DB);
     # these tests stub every runtime step after the static checks.
     monkeypatch.setattr(pe, "environment_doctor", lambda *a: None)
@@ -255,13 +258,17 @@ def test_main_publishes_v2_reference_and_public_convention_marker(tmp_path, monk
     oracle = written[f"{TASK}.oracle.json.age"]
     assert "_LFExamFail" in "".join(json.loads(oracle)["commands"][0]["argv"])
     reference = json.loads(written[f"{TASK}.reference.json.age"])
-    # CHG-0916: a new exam's reference is V3 (V2 plus its private derivation).
-    assert reference["schema_version"] == "LF_EXAM_REFERENCE_V3" and reference["signal"] == _signal()
+    # CHG-0916: a new exam's reference carries its private derivation; rule
+    # ledger cut 2: V4, V3 plus the sealed per-rule declaration.
+    assert reference["schema_version"] == "LF_EXAM_REFERENCE_V4" and reference["signal"] == _signal()
     assert reference["derivation"] == _derivation()
+    assert reference["rule_coverage"]["covered"] == {"REQ-SBX-R-ONE": sorted(_signal(), key=lambda c: (len(c), c))}
     meta = json.loads((tmp_path / "runs/req-9/claude_meta" / f"{TASK}.json").read_text())
     assert meta["exam_convention"] == "LF_S2_V2"
     assert set(meta) == {"holdout_ref", "holdout_sha256", "project_ref", "written_by",
-                         "derived_from", "exam_convention"}   # never the signal map
+                         "derived_from", "exam_convention",   # never the signal map
+                         "rule_coverage_sha256", "not_examinable"}   # cut 2: never a case
+    assert meta["not_examinable"] == []
     assert "EXAM_READY_TO_PUBLISH" in capsys.readouterr().out
     # CHG-0961: a new exam passes the reference gates, then the T40 derivation.
     assert written["_gates"] == ["source", "T7/T8", "derivation"]

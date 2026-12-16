@@ -1286,7 +1286,8 @@ def test_variant_path_runs_in_the_examiner_job_with_only_the_read_token(monkeypa
     workflow = _workflow()
     assert "variant-path" in workflow[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
     step = next(s for s in workflow["jobs"]["examiner"]["steps"] if "route_rehearsal.py side" in s.get("run", ""))
-    assert step["env"]["GH_TOKEN"] == "${{ matrix.case.kind == 'variant-path' && github.token || '' }}"
+    assert step["env"]["GH_TOKEN"] == ("${{ (matrix.case.kind == 'variant-path' || matrix.case.kind == "
+                                       "'rule-coverage') && github.token || '' }}")
     seen = {}
 
     def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
@@ -1313,6 +1314,41 @@ def test_variant_path_runs_in_the_examiner_job_with_only_the_read_token(monkeypa
     rr.cmd_plan(None)
     outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
     assert json.loads(outputs["examiner_cases"]) == [case] and json.loads(outputs["side_cases"]) == []
+
+
+def test_rule_coverage_runs_in_the_examiner_job_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-0937: the per-rule coverage of a new exam (publish_exam with a
+    synthetic exam, the T40) runs in the examiner job, like variant-path,
+    with only the job's read-only token."""
+    assert "rule-coverage" in rr.KINDS and "rule-coverage" in rr.VARIANT_PATH_KINDS
+    assert "rule-coverage" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_RULE_COVERAGE_DONE",
+                                             "facts": {"status": "REHEARSAL_RULE_COVERAGE_DONE",
+                                                       "reached": "5_publicados"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.rule_coverage_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["reached"] == "5_publicados"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("exam_rule_coverage_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    diff = rr.diff_sides("rule-coverage", {"facts": {"reached": "1_brief"}}, {"facts": {"reached": "5_publicados"}})
+    assert diff["changed"] == ["reached"]
+
+
+def test_rule_coverage_rehearsal_never_reads_a_real_exam():
+    """Rule 4: the variant's real exam files are removed from the clone by
+    their names (never opened); "age" is a copy of what the synthetic exam wrote."""
+    source = (ROOT / "pilot/rehearsal/exam_rule_coverage_rehearsal.py").read_text("utf-8")
+    remove = source.split("def before_the_exam", 1)[1].split("\ndef ", 1)[0]
+    assert "(work / rel).unlink()" in remove and "read_" not in remove.split("implemented", 1)[0]
+    assert "encrypt_roundtrip" in source and "decrypt" not in source
 
 
 def test_variant_path_rehearsal_never_sends_a_write():

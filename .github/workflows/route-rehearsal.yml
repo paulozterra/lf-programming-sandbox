@@ -77,7 +77,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage]
       request:
         description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure"
         required: false
@@ -427,7 +427,8 @@ jobs:
   # pilot/orchestrator/examiner_env.sh as in the examiner canary of ci.yml
   # (its own disposable PostgreSQL, lf-python, java and mvn on the vendor
   # PATH). Both sides, one job each; no secret. CHG-0984: variant-path alone
-  # also gets the job's read-only GITHUB_TOKEN (request state, Worker runs).
+  # also gets the job's read-only GITHUB_TOKEN (request state, Worker runs);
+  # CHG-0937: rule-coverage too (request state).
   examiner:
     name: examiner ${{ matrix.label }} ${{ matrix.case.id }}
     needs: plan
@@ -469,7 +470,7 @@ jobs:
         env:
           REHEARSAL_CASE: ${{ toJSON(matrix.case) }}
           SIDE_LABEL: ${{ matrix.label }}
-          GH_TOKEN: ${{ matrix.case.kind == 'variant-path' && github.token || '' }}
+          GH_TOKEN: ${{ (matrix.case.kind == 'variant-path' || matrix.case.kind == 'rule-coverage') && github.token || '' }}
         run: |
           set -euo pipefail
           . /tmp/lf-examiner.env
