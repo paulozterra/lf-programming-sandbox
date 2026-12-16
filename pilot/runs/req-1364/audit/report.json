@@ -769,7 +769,7 @@
       "observed_at": null,
       "collected_at": "2026-12-16T00:22:21Z",
       "claim": "Código del reproductor estático.",
-      "capture_sha256": "a69e6889a9a30ca89689482a99a8605a6908b104f16e85d1a5b444c7473f820e"
+      "capture_sha256": "f3eba794ceead8bf04e6a5568e38220c5f9e993d63dbd2a0f40e6527102ef926"
     },
     {
       "id": "EV-COHORT",
