@@ -231,6 +231,8 @@ def test_t7_reports_the_routes_and_stops_with_its_own_class(tmp_path, monkeypatc
     folder = tmp_path / "req-1364"
     folder.mkdir()
     monkeypatch.setattr(decision_packet, "write_report", lambda doc: None)
+    # CHG-0975: this root holds no contract; the contract control has its own test.
+    monkeypatch.setattr(t7_entry, "_contract_decisions", lambda *a: [])
     with pytest.raises(t7_entry.EntryBlocked):
         t7_entry._write_scope(folder, "req-1364", "SBX-SALY-LOGIN", package, lots,
                               source=ROOT / "analysis/fixtures/sbx_saly_login", root=tmp_path,

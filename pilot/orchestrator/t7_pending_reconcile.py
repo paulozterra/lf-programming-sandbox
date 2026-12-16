@@ -211,6 +211,9 @@ def decision_resume(root: Path, request: str, request_file: Path, runs: list[dic
                    # CHG-0977: a route stop also pins the FRONTEND lot planner.
                    decision_packet.resume_pin(fixture, route=True),
                    decision_packet.resume_pin(fixture, scope=True, route=True)}
+        # CHG-0975: a contract stop also pins the versioned contracts.
+        current |= {decision_packet.resume_pin(fixture, scope=s, route=r, contract=True)
+                    for s in (False, True) for r in (False, True)}
     except (CatalogueBlocked, OSError, ValueError):
         return "WAIT"   # the catalogue no longer resolves: a human looks at it
     if pinned in current:
