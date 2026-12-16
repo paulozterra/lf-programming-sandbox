@@ -167,9 +167,11 @@ def test_every_css_and_box_assertion_gets_a_mutation():
     case = {"id": "c", "selector": "#x", "css": {"color": "rgb(0, 0, 0)", "font-size": "16px"},
             "box": {"width": 400, "height": 300, "tolerance_px": 2}}
     found = _gate.mutations(case)
+    # CHG-1000: flex-shrink is fixed first, so a shrinking flex item takes the size
     assert [sorted(m) for m in found] == [["color"], ["font-size"],
-                                          ["max-width", "min-width", "width"],
-                                          ["height", "max-height", "min-height"]]
+                                          ["flex-shrink", "max-width", "min-width", "width"],
+                                          ["flex-shrink", "height", "max-height", "min-height"]]
+    assert list(found[2])[0] == "flex-shrink"
     # the forced size is always outside the tolerance
     assert int(found[2]["width"][0][:-2]) - 400 > 2
     assert _gate.mutations({"id": "t", "selector": "a", "text": "x"}) == []

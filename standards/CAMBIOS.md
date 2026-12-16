@@ -435,6 +435,7 @@
 | CHG-0908 | EDITORIAL | Las pruebas automáticas del servidor usan su propio esquema (sbx_tests), nunca el de la aplicación ni el que ve el examen oculto (req-1226, #1253) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1257 |
 | CHG-0909 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1259 |
 | CHG-0910 | EDITORIAL | CP3.5: integración verificada nativa req1226backend3 (run 48459968600) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1260 |
+| CHG-0911 | ADDITIVE | Libro de reglas, corte 3: un pedido nuevo no cierra mientras una regla del libro no tenga evidencia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1402 |
 | CHG-0912 | ADDITIVE | El examinador usa el mismo Chromium fijado que el Worker, byte a byte, aunque su red no llegue al CDN de Playwright; nunca mide pantallas con otro build (req-1226, #1262) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1264 |
 | CHG-0913 | ADDITIVE | Un lote posterior reutiliza un archivo que cambió un lote anterior del mismo pedido si la integración lo atestigua; sin evidencia sigue bloqueando (req-1226, req1226frontend5) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1266 |
 | CHG-0914 | EDITORIAL | CP3.6: encadenamiento gobernado req-1226 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1267 |
@@ -509,4 +510,5 @@
 | CHG-0985 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1386 |
 | CHG-0986 | EDITORIAL | CP3.5: integración verificada nativa req1364frontend22 (run 49657199178) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1387 |
 | CHG-0988 | EDITORIAL | CP3.6: encadenamiento gobernado req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1391 |
+| CHG-1000 | ADDITIVE | Etapa UX de la ruta, primera parte: mapa de piezas, especificación visual SBX_VISUAL_SPEC_V1, prototipo cifrado, rutina UX y pruebas visuales (en sombra, sin conectar a T7) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1403 |
 | CHG-1001 | EDITORIAL | Política C prohíbe pilot/prototypes/ a los PR de bot (prototipos privados de la etapa UX) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1404 |

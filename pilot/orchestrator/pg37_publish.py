@@ -99,6 +99,16 @@ def replace_drafts(request,old,info,head):
           "sin etiqueta; requiere revisión del owner antes de etiquetarlo.")
   chain_lots.run("gh","pr","comment",url,"--repo",chain_lots.REPO,"--body",note)
  return [d["number"] for d in old]
+def closure_ledger(folder):
+ """CHG-0911: the closure rule ledger CHAIN_COMPLETE stored in state.json
+ (new requests only); the H_REPORT shows it rule by rule."""
+ path=folder/"state.json"
+ if path.is_symlink() or not path.is_file():return None
+ ledger=json.loads(path.read_text("utf-8")).get("rule_ledger")
+ if ledger is not None:
+  from pilot.orchestrator.rule_ledger import valid_snapshot
+  if not valid_snapshot(ledger):raise ValueError("CP37_RULE_LEDGER_INVALID")
+ return ledger
 def report_progress(root,request,lots,completed):
  """Reuse exact existing per-lot evidence. A foreign/malformed report is not
  permission to overwrite historical bytes, even on an open issue.
@@ -121,7 +131,7 @@ def report_progress(root,request,lots,completed):
   row=validate_record(json.loads(path.read_text("utf-8")),request,lot["id"],sha)
   known[lot["id"]]=row
  existing=target.read_bytes() if target.exists() else None
- if existing is not None and existing!=render(request,list(known.values())).encode("utf-8"):
+ if existing is not None and existing!=render(request,list(known.values()),closure_ledger(folder)).encode("utf-8"):
   raise ValueError("CP37_EXISTING_REPORT_UNRESOLVED")
  return folder,known,missing,existing is not None and not missing
 
@@ -197,7 +207,7 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
     if ((not old and chain_lots.pending_draft(f"lf/evidence/{request}-"))
         or chain_lots.run("git","ls-remote","--heads","origin",branch)):
      results.append({"request":request,"status":"REPORT_DRAFT_ALREADY_PRESENT"});continue
-    summary=render(request,records)
+    summary=render(request,records,closure_ledger(storage_path("requests_root",root=root)/request))
     if old:
      # CHG-0851: regenerate by content, not by base.
      wanted=report_files(root,request,new,summary)

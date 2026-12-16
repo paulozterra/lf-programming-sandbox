@@ -252,9 +252,31 @@ def evidence_records(view, slug, ids, merged):
     return rows
 
 
+def closure_ledger(view, slug):
+    """CHG-0911: the closure rule ledger CHAIN_COMPLETE stored in state.json
+    (new requests only), or None. A malformed one is never rendered."""
+    from pilot.orchestrator.rule_ledger import valid_snapshot
+    ledger = read_state(view, slug).get("rule_ledger")
+    if ledger is not None and not valid_snapshot(ledger):
+        deny()
+    return ledger
+
+
+def new_request(view, slug):
+    """CHG-0911: planned with content fingerprints (CHG-0978), so the rule
+    ledger's cut 3 applies. Requests closed before, and #1390, are not."""
+    from pilot.orchestrator.rule_ledger import new_request as fingerprinted
+    raw = view.read(request_path(slug) + "/reuse_assessment.json")
+    try:
+        return raw is not None and fingerprinted(decode(raw))
+    except (ValueError, TypeError):
+        return False
+
+
 def verified_report(view, slug, ids, merged):
     from pilot.orchestrator.pg37_evidence import render
-    expected = render(slug, evidence_records(view, slug, ids, merged)).encode("utf-8")
+    expected = render(slug, evidence_records(view, slug, ids, merged),
+                      closure_ledger(view, slug)).encode("utf-8")
     if view.read(request_path(slug) + "/H_REPORT.md") != expected:
         deny()
     return hashlib.sha256(expected).hexdigest()
@@ -336,6 +358,14 @@ def terminal_outcome(view, slug, state=None):
             if stage in SUCCESS_STAGES:
                 deny()
             return None
+        # CHG-0911 (rule ledger, cut 3): a new request closes only with the
+        # closure ledger CHAIN_COMPLETE stored, and no rule pending in it.
+        if new_request(view, slug):
+            ledger = closure_ledger(view, slug)
+            if ledger is None or ledger["closure_pending"]:
+                if stage in SUCCESS_STAGES:
+                    deny()
+                return None
         stage = "CHAIN_COMPLETE_VERIFIED"
     # Bind manifest to exact source bytes and per-request receipts. A stale
     # artifact cannot authorize closure against a later or changed snapshot.

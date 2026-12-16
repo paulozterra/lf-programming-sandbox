@@ -203,7 +203,17 @@ def validate_record(row,request,lot_id,merge_sha):
  return row
 
 
-def render(request,rows):
+def render_ledger(ledger):
+ """CHG-0911 (rule ledger, cut 3): the closure ledger CHAIN_COMPLETE keeps in
+ state.json, rule by rule. Only new requests carry one; without it the
+ report is byte for byte the one it always was."""
+ lines=["## Libro de reglas","",f"Versión: `{ledger['schema_version']}`. Reglas pendientes al cierre: "+(", ".join("`"+c+"`" for c in ledger["closure_pending"]) or "ninguna")+".","","| Regla | Estado | Lotes | Examen | Pendiente |","|---|---|---|---|---|"]
+ for r in ledger["rules"]:
+  exams=", ".join(f"{lot}: `{task}`" for lot,task in sorted(r["exams"].items())) or "-"
+  lines.append(f"| {r['rule_code']} | {r['state']} | {', '.join(r['lots']) or '-'} | {exams} | {'; '.join(r['pending']) or '-'} |")
+ lines+=["","Reglas no examinables (foco de la auditoría): "+("; ".join(f"`{f['requirement_id']}` ({f['reason']}, {f['lot']})" for f in ledger["audit_focus"]) or "ninguna")+".",""]
+ return lines
+def render(request,rows,ledger=None):
  lines=[f"# H_REPORT — {request}","","Evidencia candidata sin autoridad productiva ni admisión real de Testing.","","| Lote | Merge | Etapas | Estado |","|---|---|---|---|"]
  for r in rows:
   blocked=sum(x["status"]=="BLOCKED" for x in r["stages"].values())
@@ -227,5 +237,7 @@ def render(request,rows):
    for receipt in readback["command_receipts"]:
     lines.append(f"- {receipt['kind']} {receipt['result']} — exit {receipt['exit_code']} · `{receipt['head_sha']}` · {receipt['receipt_ref']}")
   lines.append("")
+ if ledger is not None:
+  lines+=render_ledger(ledger)
  lines+=["## Límites","", "No se ejecutan oráculos ocultos, Supabase productivo ni Testing real. La ausencia de entradas originales permanece BLOCKED.", ""]
  return "\n".join(lines)

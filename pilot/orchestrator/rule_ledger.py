@@ -23,11 +23,21 @@ pending states that another T7 control already turns into a decision
 (CHG-0971: a screen rule outside the FRONTEND) are listed here but not
 decided twice.
 
-Cut 2 (exam publication) and cut 3 (closure) are not gates yet: the examiner
-declares no per-rule coverage that the route could keep without exposing the
-exam, so the closure has nothing to ask for beyond what CHAIN_COMPLETE
-already checks. ``closure`` computes the closure view as a report; the CHG
-holds the proposal.
+Cut 2 (CHG-0937, exam publication): publish_exam does not publish a new exam
+while a rule of the lot has no case and no NOT EXAMINABLE declaration; the
+exam's claude_meta publishes the fingerprint of the sealed declaration and
+the rules declared not examinable with their reason (never a case).
+
+Cut 3 (CHG-0911, closure; owner decision 16/12/2026): a NEW request (planned
+with content fingerprints, CHG-0978) does not close while a rule of the
+ledger lacks one of: its integrated lot and a case of the exam that lot
+passed (the exam's public declaration, cut 2; an exam published before
+cut 2 covers as it did, and is shown as such); reuse with the same
+fingerprint; the owner's deferral; or "not examinable" with its reason, which
+also goes to the audit as a focus. ``closing`` computes it from the attested
+integration receipts (the task each lot integrated with); ``snapshot`` is
+what CHAIN_COMPLETE stores in state.json and the H_REPORT shows rule by rule.
+``closure`` is the report kept for every request (older ones included).
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -39,6 +49,7 @@ from pilot.config.project_config import storage_path
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -61,6 +72,15 @@ SIN_HUELLA = "PENDIENTE:REUSO_SIN_HUELLA"
 # Pending at closure (report).
 HALLAZGO = "PENDIENTE:HALLAZGO_ABIERTO"
 LOTE_SIN_CERRAR = "PENDIENTE:LOTE_NO_INTEGRADO"
+
+# Cut 3 (closure of a new request): evidence per rule.
+CASO = "CUBIERTA:LOTE_Y_CASO_DEL_EXAMEN"
+NO_EXAMINABLE = "CUBIERTA:NO_EXAMINABLE"        # + ":" + reason
+# An exam published before cut 2 carries no declaration and stays valid as it
+# was (rule 8): its lot covers the rule as today, and the ledger says so.
+EXAMEN_PREVIO = "CUBIERTA:LOTE_EXAMEN_PREVIO_AL_CORTE_2"
+SIN_DECLARACION = "PENDIENTE:EXAMEN_NO_RESUELTO"   # no claude_meta, or a malformed declaration
+CLOSURE_VERSION = "SBX_RULE_LEDGER_CLOSURE_V1"
 
 # Pending states another T7 control already decides (not decided twice).
 DECIDED_ELSEWHERE = frozenset({PANTALLA})
@@ -274,8 +294,9 @@ def stored(root: Path, request: str) -> dict:
 def closure(root: Path, request: str) -> dict:
     """Cut 3 as a report: the cut-1 ledger plus, per rule, whether every lot
     that carries it is integrated (``completed_lot_ids`` of the state) and the
-    confirmed defects of the request's own audit. No case-level evidence
-    exists yet (cut 2 is a proposal), so ``case`` stays NO_DECLARADO."""
+    confirmed defects of the request's own audit. It reads no exam
+    declaration, so ``case`` stays NO_DECLARADO; the cut-3 gate of a new
+    request is ``closing`` (CHG-0911)."""
     folder = storage_path("requests_root", root=root) / request
     ledger = stored(root, request)
     state = _json(folder / "state.json") or {}
@@ -294,6 +315,103 @@ def closure(root: Path, request: str) -> dict:
     ledger["stage"] = state.get("stage")
     ledger["closure_pending"] = sorted(r["rule_code"] for r in ledger["rules"] if r["closure_pending"])
     return ledger
+
+
+def new_request(reuse: dict | None) -> bool:
+    """A request planned with content fingerprints (CHG-0978): the requests the
+    cut-3 gate applies to. Requests closed before, and #1390, are not."""
+    return isinstance(reuse, dict) and reuse.get("rule_content") == {"version": RULE_CONTENT_VERSION}
+
+
+def _exam_public(folder: Path, task: str) -> dict | None:
+    """The public part of the exam a lot integrated with (claude_meta, cut 2):
+    {"not_examinable": {REQ: reason}}; {"previous": True} for an exam
+    published before cut 2 (no declaration); None when unresolved (no meta,
+    a name that is not a task, or a malformed declaration)."""
+    here = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import exam_rule_coverage as erc
+    if not isinstance(task, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", task):
+        return None
+    meta = _json(folder / "claude_meta" / f"{task}.json")
+    if not isinstance(meta, dict):
+        return None
+    if not erc.declared_in_meta(meta):
+        return {"previous": True}
+    if not erc.valid_public(meta):
+        return None
+    return {"not_examinable": {row["requirement_id"]: row["reason"] for row in meta[erc.PUBLIC_LIST]}}
+
+
+def closing(root: Path, request: str, integrated: dict[str, str]) -> dict:
+    """Cut 3: the closure ledger of a request whose lots are all integrated.
+
+    ``integrated`` is {lot_id: task_name} from the attested integration
+    receipts (chain_contract.attest_merge: the task, variant or successor
+    included, whose run passed the lot's exam)."""
+    folder = storage_path("requests_root", root=root) / request
+    ledger = stored(root, request)
+    focus = []
+    for row in ledger["rules"]:
+        closing_rows = list(row["pending"])
+        reasons = []
+        exams = {}
+        previous = False
+        for entry in row["requirements"]:
+            for lot in entry["lots"]:
+                task = integrated.get(lot)
+                if task is None:
+                    closing_rows.append({"state": LOTE_SIN_CERRAR, "detail": lot})
+                    continue
+                exams[lot] = task
+                public = _exam_public(folder, task)
+                if public is None:
+                    closing_rows.append({"state": SIN_DECLARACION, "requirement_id": entry["requirement_id"],
+                                         "detail": task})
+                    continue
+                if public.get("previous"):
+                    previous = True
+                    continue
+                reason = public["not_examinable"].get(entry["requirement_id"])
+                if reason is not None:
+                    reasons.append(reason)
+                    focus.append({"rule_code": row["rule_code"], "requirement_id": entry["requirement_id"],
+                                  "reason": reason, "lot": lot, "task": task})
+        row["closure_pending"] = closing_rows
+        row["exams"] = dict(sorted(exams.items()))
+        if closing_rows:
+            row["closure_state"] = closing_rows[0]["state"]
+        elif reasons:
+            row["closure_state"] = NO_EXAMINABLE + ":" + sorted(set(reasons))[0]
+        elif previous:
+            row["closure_state"] = EXAMEN_PREVIO
+        elif exams:
+            row["closure_state"] = CASO
+        else:
+            row["closure_state"] = row["state"]
+    ledger["cut"] = "CIERRE"
+    ledger["closure_pending"] = sorted(r["rule_code"] for r in ledger["rules"] if r["closure_pending"])
+    ledger["audit_focus"] = sorted(focus, key=lambda f: (f["rule_code"], f["requirement_id"], f["lot"]))
+    return ledger
+
+
+def snapshot(ledger: dict) -> dict:
+    """What CHAIN_COMPLETE keeps in state.json (and the H_REPORT shows)."""
+    return {"schema_version": CLOSURE_VERSION,
+            "rules": [{"rule_code": r["rule_code"], "state": r["closure_state"], "lots": r["lots"],
+                       "exams": r["exams"],
+                       "pending": [p["state"] + "".join(":" + p[k] for k in ("requirement_id", "detail")
+                                                        if p.get(k)) for p in r["closure_pending"]]}
+                      for r in ledger["rules"]],
+            "closure_pending": ledger["closure_pending"],
+            "audit_focus": ledger["audit_focus"]}
+
+
+def valid_snapshot(value) -> bool:
+    return (isinstance(value, dict) and value.get("schema_version") == CLOSURE_VERSION
+            and isinstance(value.get("rules"), list) and isinstance(value.get("closure_pending"), list)
+            and isinstance(value.get("audit_focus"), list))
 
 
 def render(ledger: dict) -> str:

@@ -1,0 +1,598 @@
+"""CHG-1000: SBX_VISUAL_SPEC_V1, the visual specification of a screen.
+
+The UX routine derives it from the screen's private prototype (pilot/prototypes,
+age) and opens a PR that adds it to the ficha as
+analysis/fixtures/<fixture>/visual_spec.json. Only derived data reaches the
+public repository: measures, composition, short descriptions and codes. Never
+the prototype, its texts or its assets (CLAUDE.md rule 3).
+
+This module is pure (stdlib, no I/O besides the CLI): validation, public
+safety, completeness against the ficha, content fingerprints and the FRONTEND
+requirements that the criteria become. Nothing in the route calls it yet: T7,
+A9 and the rule ledger connect to it in later changes (CHG-1000, piece map).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+SCHEMA = "SBX_VISUAL_SPEC_V1"
+REQUIREMENT_CONTENT = "SBX_VISUAL_REQ_CONTENT_V1"
+SPEC_FILE = "visual_spec.json"
+
+VIEWPORT_CODES = ("DESKTOP", "TABLET", "MOBILE")
+THEMES = ("LIGHT", "DARK")
+STATES = ("DEFAULT", "HOVER", "FOCUS", "ACTIVE", "DISABLED", "PROCESSING",
+          "INVALID", "FIELD_ERROR", "GENERAL_ERROR", "LOCKED", "OPEN", "SELECTED", "EMPTY")
+ASSET_KINDS = ("IMAGE", "FONT")
+APPROVALS = ("APPROVED", "PENDING_OWNER")
+CRITERION_KINDS = ("BOX", "CSS")
+BOX_PROPERTIES = ("width", "height", "x", "y")
+CHECKS = ("GATE", "REVIEW")
+SCALE_KEYS = ("type", "space", "radius", "shadow", "color")
+
+CODE = re.compile(r"SBX-[A-Z0-9]+(?:-[A-Z0-9]+)*\Z")
+TOKEN = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+FIXTURE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+HEX_ID = re.compile(r"[0-9a-f]{40}\Z|[0-9a-f]{64}\Z")   # a commit or a sha256: not a blob
+CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
+ROUTE = re.compile(r"/[A-Za-z0-9/_-]{0,120}\Z")
+DATE = re.compile(r"20[0-9]{2}-[01][0-9]-[0-3][0-9]\Z")
+LABEL = re.compile(r"[A-Z][A-Z0-9_]{0,47}\Z")
+CHG = re.compile(r"CHG-[0-9]{4,}\Z")
+PROTOTYPE_REF = re.compile(r"pilot/prototypes/[a-z][a-z0-9_]{0,63}\.prototype\.tar\.age\Z")
+# A computed CSS value as the browser returns it: numbers, units, rgb()/rgba(),
+# keywords and commas. No quotes, no url(), no free text.
+CSS_VALUE = re.compile(r"[A-Za-z0-9 .,%()#-]{1,160}\Z")
+FREE_TEXT_KEYS = ("title", "description", "reason")
+FREE_TEXT_MAX = 200
+# Where the routine writes prose of its own (the rest are codes, tokens and
+# computed CSS values, which the validator already constrains).
+PROSE_KEYS = FREE_TEXT_KEYS + ("usage", "fallback")
+# Keys that would carry prototype content; forbidden anywhere in the spec.
+FORBIDDEN_KEYS = {"text", "label", "copy", "html", "src", "href", "url", "content", "image",
+                  "data", "alt", "placeholder", "innerText", "screenshot", "svg", "font_file"}
+LEAK = (re.compile(r"[a-z][a-z0-9+.-]*://", re.I), re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),
+        re.compile(r"data:", re.I), re.compile(r"[A-Za-z0-9+/=]{40,}"), re.compile(r"<[a-z!/]", re.I))
+MIN_LEAK_LENGTH = 12
+
+TOP_KEYS = {"schema_version", "screen", "fixture", "route", "spec_version", "prototype", "derived",
+            "viewports", "themes", "hooks", "scale", "composition", "components", "assets",
+            "excluded_elements", "requirements", "criteria"}
+OPTIONAL_TOP = {"excluded_elements"}
+
+
+class SpecInvalid(ValueError):
+    pass
+
+
+# --- helpers -------------------------------------------------------------------
+
+def canonical(obj) -> bytes:
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def sha256_of(obj) -> str:
+    return hashlib.sha256(canonical(obj)).hexdigest()
+
+
+def _num(value, low, high) -> bool:
+    return type(value) in (int, float) and low <= value <= high
+
+
+def _int(value, low, high) -> bool:
+    return type(value) is int and low <= value <= high
+
+
+def _keys(obj, required: set, optional: set = frozenset()) -> bool:
+    return isinstance(obj, dict) and required <= set(obj) <= required | set(optional)
+
+
+def hook_selector(spec: dict, element: str) -> str:
+    """The selector the real page must expose for an element of the spec."""
+    return f'[{spec["hooks"]["attribute"]}="{element}"]'
+
+
+# --- validation ----------------------------------------------------------------
+
+def validate(spec) -> list[str]:
+    """Structural errors of a spec, sorted; empty if valid."""
+    err: list[str] = []
+    add = err.append
+    if not isinstance(spec, dict):
+        return ["SPEC_NOT_OBJECT"]
+    missing = (TOP_KEYS - OPTIONAL_TOP) - set(spec)
+    extra = set(spec) - TOP_KEYS
+    if missing:
+        add("SPEC_KEYS_MISSING:" + ",".join(sorted(missing)))
+    if extra:
+        add("SPEC_KEYS_UNKNOWN:" + ",".join(sorted(extra)))
+    if missing:
+        return sorted(set(err))
+    if spec["schema_version"] != SCHEMA:
+        add("SPEC_SCHEMA_VERSION")
+    if not isinstance(spec["screen"], str) or not CODE.fullmatch(spec["screen"]):
+        add("SPEC_SCREEN")
+    if not isinstance(spec["fixture"], str) or not FIXTURE.fullmatch(spec["fixture"]):
+        add("SPEC_FIXTURE")
+    if not isinstance(spec["route"], str) or not ROUTE.fullmatch(spec["route"]):
+        add("SPEC_ROUTE")
+    if not _int(spec["spec_version"], 1, 10000):
+        add("SPEC_VERSION")
+    proto = spec["prototype"]
+    if (not _keys(proto, {"ref", "content_sha256"}) or not isinstance(proto.get("ref"), str)
+            or not PROTOTYPE_REF.fullmatch(proto["ref"])
+            or not isinstance(proto.get("content_sha256"), str) or not SHA256.fullmatch(proto["content_sha256"])):
+        add("SPEC_PROTOTYPE")
+    derived = spec["derived"]
+    if (not _keys(derived, {"routine", "date"}, {"browser", "ux_request"})
+            or derived.get("routine") != "SBX_UX_ROUTINE_V1"
+            or not isinstance(derived.get("date"), str) or not DATE.fullmatch(derived["date"])
+            or not all(isinstance(derived.get(k), str) and 0 < len(derived[k]) <= 80
+                       for k in ("browser", "ux_request") if k in derived)):
+        add("SPEC_DERIVED")
+    viewports = spec["viewports"]
+    codes = []
+    if not isinstance(viewports, list) or not viewports:
+        add("SPEC_VIEWPORTS")
+    else:
+        for vp in viewports:
+            if (not _keys(vp, {"code", "width", "height"}) or vp["code"] not in VIEWPORT_CODES
+                    or not _int(vp["width"], 200, 4000) or not _int(vp["height"], 200, 4000)):
+                add("SPEC_VIEWPORTS")
+                continue
+            codes.append(vp["code"])
+        if len(codes) != len(set(codes)):
+            add("SPEC_VIEWPORTS_DUPLICATE")
+    themes = spec["themes"]
+    if (not isinstance(themes, list) or not themes or len(set(themes)) != len(themes)
+            or any(t not in THEMES for t in themes)):
+        add("SPEC_THEMES")
+        themes = []
+    hooks = spec["hooks"]
+    if not _keys(hooks, {"attribute"}) or hooks.get("attribute") != "data-sbx-el":
+        add("SPEC_HOOKS")
+    _validate_scale(spec["scale"], themes, add)
+    _validate_composition(spec["composition"], codes, themes, add)
+    _validate_components(spec["components"], add)
+    _validate_assets(spec["assets"], add)
+    for row in spec.get("excluded_elements", []) if isinstance(spec.get("excluded_elements", []), list) else [None]:
+        if not _keys(row, {"element", "reason"}) or not CODE.fullmatch(str(row.get("element"))) \
+                or not isinstance(row.get("reason"), str) or not row["reason"].strip():
+            add("SPEC_EXCLUDED_ELEMENTS")
+    req_codes = _validate_requirements(spec["requirements"], spec.get("screen"), add)
+    _validate_criteria(spec["criteria"], spec.get("screen"), codes, themes, req_codes, add)
+    err.extend(public_safety(spec))
+    return sorted(set(err))
+
+
+def _validate_scale(scale, themes, add) -> None:
+    if not _keys(scale, set(SCALE_KEYS)):
+        add("SPEC_SCALE")
+        return
+    for row in scale["type"] if isinstance(scale["type"], list) else [None]:
+        if (not _keys(row, {"token", "size_px", "line_height_px", "weight"}, {"family"})
+                or not TOKEN.fullmatch(str(row.get("token"))) or not _num(row.get("size_px"), 6, 200)
+                or not _num(row.get("line_height_px"), 6, 300) or not _int(row.get("weight"), 100, 900)
+                or ("family" in row and not (isinstance(row["family"], str)
+                                             and CSS_VALUE.fullmatch(row["family"])))):
+            add("SPEC_SCALE_TYPE")
+    for key in ("space", "radius"):
+        for row in scale[key] if isinstance(scale[key], list) else [None]:
+            if not _keys(row, {"token", "px"}) or not TOKEN.fullmatch(str(row.get("token"))) \
+                    or not _num(row.get("px"), 0, 2000):
+                add("SPEC_SCALE_" + key.upper())
+    for row in scale["shadow"] if isinstance(scale["shadow"], list) else [None]:
+        if not _keys(row, {"token", "value"}) or not TOKEN.fullmatch(str(row.get("token"))) \
+                or not isinstance(row.get("value"), str) or not CSS_VALUE.fullmatch(row["value"]):
+            add("SPEC_SCALE_SHADOW")
+    color = scale["color"]
+    if not isinstance(color, dict) or set(color) - set(THEMES):
+        add("SPEC_SCALE_COLOR")
+        return
+    for theme, rows in color.items():
+        for row in rows if isinstance(rows, list) else [None]:
+            if not _keys(row, {"token", "value"}, {"role"}) or not TOKEN.fullmatch(str(row.get("token"))) \
+                    or not isinstance(row.get("value"), str) or not CSS_VALUE.fullmatch(row["value"]) \
+                    or ("role" in row and not LABEL.fullmatch(str(row["role"]))):
+                add("SPEC_SCALE_COLOR")
+    for kind in ("type", "space", "radius", "shadow"):
+        tokens = [r.get("token") for r in scale[kind] if isinstance(r, dict)] if isinstance(scale[kind], list) else []
+        if len(tokens) != len(set(tokens)):
+            add("SPEC_SCALE_TOKEN_DUPLICATE")
+
+
+def _validate_composition(comp, codes, themes, add) -> None:
+    if not isinstance(comp, list):
+        add("SPEC_COMPOSITION")
+        return
+    seen = set()
+    for layout in comp:
+        if (not _keys(layout, {"viewport", "theme", "layout", "regions"}, {"description"})
+                or layout["viewport"] not in codes or layout["theme"] not in themes
+                or not LABEL.fullmatch(str(layout["layout"])) or not isinstance(layout["regions"], list)
+                or not layout["regions"]):
+            add("SPEC_COMPOSITION")
+            continue
+        key = (layout["viewport"], layout["theme"])
+        if key in seen:
+            add("SPEC_COMPOSITION_DUPLICATE")
+        seen.add(key)
+        names = []
+        for region in layout["regions"]:
+            if not _region_ok(region):
+                add("SPEC_COMPOSITION_REGION")
+                continue
+            names.append(region["region"])
+        if len(names) != len(set(names)):
+            add("SPEC_COMPOSITION_REGION_DUPLICATE")
+
+
+def _region_ok(region) -> bool:
+    if not _keys(region, {"region", "elements"},
+                 {"order", "placement", "box", "padding_px", "gap_px", "radius_px", "background",
+                  "shadow", "overlay", "description", "align"}):
+        return False
+    if not LABEL.fullmatch(str(region["region"])):
+        return False
+    if not isinstance(region["elements"], list) or not all(isinstance(e, str) and CODE.fullmatch(e)
+                                                           for e in region["elements"]):
+        return False
+    if "order" in region and not _int(region["order"], 1, 100):
+        return False
+    for key in ("placement", "align"):
+        if key in region and not LABEL.fullmatch(str(region[key])):
+            return False
+    if "box" in region:
+        box = region["box"]
+        if not isinstance(box, dict) or not box or set(box) - {"width", "height", "x", "y", "max_width",
+                                                              "min_height"} \
+                or not all(_num(v, 0, 10000) for v in box.values()):
+            return False
+    for key in ("padding_px", "gap_px", "radius_px"):
+        if key in region and not _num(region[key], 0, 2000):
+            return False
+    for key in ("background", "shadow", "overlay"):
+        if key in region and not (isinstance(region[key], str) and (TOKEN.fullmatch(region[key])
+                                                                    or CODE.fullmatch(region[key]))):
+            return False
+    return True
+
+
+def _validate_components(components, add) -> None:
+    if not isinstance(components, list):
+        add("SPEC_COMPONENTS")
+        return
+    seen = set()
+    for comp in components:
+        if (not _keys(comp, {"element", "anatomy", "states"}, {"description"})
+                or not CODE.fullmatch(str(comp["element"])) or not isinstance(comp["anatomy"], list)
+                or not comp["anatomy"] or not all(isinstance(a, str) and LABEL.fullmatch(a) for a in comp["anatomy"])
+                or not isinstance(comp["states"], list) or not comp["states"]):
+            add("SPEC_COMPONENTS")
+            continue
+        if comp["element"] in seen:
+            add("SPEC_COMPONENTS_DUPLICATE")
+        seen.add(comp["element"])
+        names = []
+        for state in comp["states"]:
+            if (not _keys(state, {"state"}, {"description", "styles"}) or state["state"] not in STATES
+                    or ("styles" in state and not (isinstance(state["styles"], dict) and all(
+                        CSS_PROPERTY.fullmatch(str(k)) and isinstance(v, str) and CSS_VALUE.fullmatch(v)
+                        for k, v in state["styles"].items())))):
+                add("SPEC_COMPONENT_STATE")
+                continue
+            names.append(state["state"])
+        if len(names) != len(set(names)):
+            add("SPEC_COMPONENT_STATE_DUPLICATE")
+
+
+def _validate_assets(assets, add) -> None:
+    if not isinstance(assets, list):
+        add("SPEC_ASSETS")
+        return
+    seen = set()
+    for asset in assets:
+        if (not _keys(asset, {"code", "kind", "approval", "usage"},
+                      {"approval_ref", "sha256", "path", "fallback"})
+                or not CODE.fullmatch(str(asset["code"])) or asset["kind"] not in ASSET_KINDS
+                or asset["approval"] not in APPROVALS or not isinstance(asset["usage"], str)
+                or not asset["usage"].strip()):
+            add("SPEC_ASSETS")
+            continue
+        if asset["code"] in seen:
+            add("SPEC_ASSETS_DUPLICATE")
+        seen.add(asset["code"])
+        if asset["approval"] == "APPROVED":
+            if not CHG.fullmatch(str(asset.get("approval_ref"))) or not SHA256.fullmatch(str(asset.get("sha256"))) \
+                    or not _public_asset_path(str(asset.get("path"))):
+                add("SPEC_ASSET_APPROVED_WITHOUT_REF:" + asset["code"])
+        elif "path" in asset or "sha256" in asset:
+            # A pending asset is never in the repository: no path, no file.
+            add("SPEC_ASSET_PENDING_WITH_FILE:" + asset["code"])
+        if "fallback" in asset and not (isinstance(asset["fallback"], str) and asset["fallback"].strip()):
+            add("SPEC_ASSETS")
+
+
+def _public_asset_path(path: str) -> bool:
+    """An approved asset lives in the public folder of the FRONTEND component
+    of the project (pilot/config), e.g. <root>/public/brand/..."""
+    from pilot.config import project_config
+    root = project_config.area_component("FRONTEND", "npm")["root"].rstrip("/")
+    return bool(re.fullmatch(re.escape(root) + r"/public/[A-Za-z0-9/_.-]{1,160}", path)) and ".." not in path
+
+
+def _validate_requirements(rows, screen, add) -> set:
+    codes = set()
+    if not isinstance(rows, list) or not rows:
+        add("SPEC_REQUIREMENTS")
+        return codes
+    for row in rows:
+        if not _keys(row, {"code", "title"}) or not CODE.fullmatch(str(row["code"])) \
+                or not isinstance(row["title"], str) or not row["title"].strip() \
+                or not str(row["code"]).startswith(f"{screen}-VR-"):
+            add("SPEC_REQUIREMENTS")
+            continue
+        if row["code"] in codes:
+            add("SPEC_REQUIREMENTS_DUPLICATE")
+        codes.add(row["code"])
+    return codes
+
+
+def _validate_criteria(rows, screen, codes, themes, req_codes, add) -> None:
+    if not isinstance(rows, list) or not rows:
+        add("SPEC_CRITERIA")
+        return
+    ids, used = set(), set()
+    for row in rows:
+        if not _keys(row, {"id", "requirement", "element", "viewport", "theme", "state", "kind",
+                           "property", "expected", "check"}, {"tolerance_px", "description"}):
+            add("SPEC_CRITERION")
+            continue
+        cid = str(row["id"])
+        if not CODE.fullmatch(cid) or not cid.startswith(f"{screen}-VC-"):
+            add("SPEC_CRITERION_ID")
+        if cid in ids:
+            add("SPEC_CRITERION_DUPLICATE:" + cid)
+        ids.add(cid)
+        if row["requirement"] not in req_codes:
+            add("SPEC_CRITERION_REQUIREMENT:" + cid)
+        used.add(row["requirement"])
+        if not CODE.fullmatch(str(row["element"])) or row["viewport"] not in codes \
+                or row["theme"] not in themes or row["state"] not in STATES \
+                or row["kind"] not in CRITERION_KINDS or row["check"] not in CHECKS:
+            add("SPEC_CRITERION:" + cid)
+            continue
+        if row["kind"] == "BOX":
+            if row["property"] not in BOX_PROPERTIES or not _num(row["expected"], -10000, 10000) \
+                    or not _num(row.get("tolerance_px"), 0, 50):
+                add("SPEC_CRITERION_BOX:" + cid)
+        else:
+            if not CSS_PROPERTY.fullmatch(str(row["property"])) or not isinstance(row["expected"], str) \
+                    or not CSS_VALUE.fullmatch(row["expected"]) or "tolerance_px" in row:
+                # CSS is compared exactly, as the visible gate does.
+                add("SPEC_CRITERION_CSS:" + cid)
+        if row["check"] == "GATE" and row["state"] != "DEFAULT":
+            # The visible gate only loads the page; other states go to the review.
+            add("SPEC_CRITERION_GATE_STATE:" + cid)
+    if req_codes - used:
+        add("SPEC_REQUIREMENT_WITHOUT_CRITERIA:" + ",".join(sorted(req_codes - used)))
+
+
+# --- public safety (rule 3) ----------------------------------------------------
+
+def _strings(obj, path=""):
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            yield from (("KEY", f"{path}/{key}", key),)
+            yield from _strings(value, f"{path}/{key}")
+    elif isinstance(obj, list):
+        for i, value in enumerate(obj):
+            yield from _strings(value, f"{path}/{i}")
+    elif isinstance(obj, str):
+        yield ("VALUE", path, obj)
+
+
+def public_safety(spec) -> list[str]:
+    """What would make the spec unfit for the public repository: keys that carry
+    prototype content, free text that is too long, URLs, e-mails, data URIs,
+    markup or long encoded blobs."""
+    err = []
+    for kind, path, value in _strings(spec):
+        if kind == "KEY":
+            if value in FORBIDDEN_KEYS:
+                err.append("SPEC_UNSAFE_KEY:" + path)
+            continue
+        leaf = path.rsplit("/", 1)[-1]
+        if leaf in PROSE_KEYS and len(value) > FREE_TEXT_MAX:
+            err.append("SPEC_UNSAFE_TEXT_LENGTH:" + path)
+        if any(p.search(value) for p in LEAK) and not HEX_ID.fullmatch(value):
+            err.append("SPEC_UNSAFE_VALUE:" + path)
+    return sorted(set(err))
+
+
+def prototype_strings(texts) -> set[str]:
+    """Normalized strings of a prototype (text nodes, attribute values, file
+    names) long enough to be recognizable."""
+    out = set()
+    for text in texts:
+        norm = " ".join(str(text).split()).lower()
+        if len(norm) >= MIN_LEAK_LENGTH:
+            out.add(norm)
+    return out
+
+
+def leaks(spec: dict, prototype_texts) -> list[str]:
+    """Free-text values of the spec that copy a prototype string (or contain
+    one). Run by the UX routine against the decrypted prototype, privately;
+    only the codes of the paths are printed, never the matched text."""
+    found = []
+    strings = prototype_strings(prototype_texts)
+    for kind, path, value in _strings(spec):
+        if kind != "VALUE" or path.rsplit("/", 1)[-1] not in PROSE_KEYS:
+            continue
+        norm = " ".join(value.split()).lower()
+        if len(norm) < MIN_LEAK_LENGTH:
+            continue
+        if any(s in norm or (len(norm) >= MIN_LEAK_LENGTH and norm in s) for s in strings):
+            found.append("SPEC_PROTOTYPE_TEXT_COPIED:" + path)
+    return sorted(set(found))
+
+
+# --- completeness against the ficha --------------------------------------------
+
+def ficha_prototype(contract_visual: dict | None) -> dict | None:
+    """The prototype block of the ficha (screen_contract.json -> visual.prototype):
+    {ref, content_sha256, ciphertext_sha256} or None."""
+    proto = (contract_visual or {}).get("prototype")
+    return proto if isinstance(proto, dict) else None
+
+
+def completeness(spec: dict | None, contract: dict) -> list[str]:
+    """Gaps that keep a screen with prototype from being planned (readiness).
+    contract is screen_contract.json["contract"]. A screen without prototype has
+    no gaps here (the stage does not apply)."""
+    visual = contract.get("visual") if isinstance(contract, dict) else None
+    proto = ficha_prototype(visual)
+    if proto is None:
+        return []
+    if spec is None:
+        return ["VISUAL_SPEC_MISSING"]
+    errors = validate(spec)
+    if errors:
+        return ["VISUAL_SPEC_INVALID:" + e for e in errors]
+    gaps = []
+    if spec["prototype"]["content_sha256"] != proto.get("content_sha256") \
+            or spec["prototype"]["ref"] != proto.get("ref"):
+        gaps.append("VISUAL_SPEC_STALE:PROTOTYPE_FINGERPRINT")
+    screen = ((contract.get("metadata") or {}).get("screen_code")
+              if isinstance(contract.get("metadata"), dict) else None)
+    if screen and spec["screen"] != screen:
+        gaps.append("VISUAL_SPEC_SCREEN_MISMATCH")
+    route = ((contract.get("context") or {}).get("route") if isinstance(contract.get("context"), dict) else None)
+    if route and spec["route"] != route:
+        gaps.append("VISUAL_SPEC_ROUTE_MISMATCH")
+    vps = [v["code"] for v in spec["viewports"]]
+    for vp in VIEWPORT_CODES:
+        if vp not in vps:
+            gaps.append("VISUAL_SPEC_VIEWPORT_MISSING:" + vp)
+    for theme in THEMES:
+        if theme not in spec["themes"]:
+            gaps.append("VISUAL_SPEC_THEME_MISSING:" + theme)
+    layouts = {(c["viewport"], c["theme"]) for c in spec["composition"]}
+    measured = {(c["viewport"], c["theme"]) for c in spec["criteria"]}
+    for vp in vps:
+        for theme in spec["themes"]:
+            if (vp, theme) not in layouts:
+                gaps.append(f"VISUAL_SPEC_COMPOSITION_MISSING:{vp}:{theme}")
+            if (vp, theme) not in measured:
+                gaps.append(f"VISUAL_SPEC_CRITERIA_MISSING:{vp}:{theme}")
+    scale = spec["scale"]
+    for key in ("type", "space", "radius", "shadow"):
+        if not scale[key]:
+            gaps.append("VISUAL_SPEC_SCALE_MISSING:" + key)
+    for theme in spec["themes"]:
+        if not scale["color"].get(theme):
+            gaps.append("VISUAL_SPEC_SCALE_MISSING:color." + theme)
+    elements = [e.get("code") for e in ((contract.get("context") or {}).get("elements") or [])
+                if isinstance(e, dict) and e.get("status", "VIGENTE") == "VIGENTE"]
+    placed = {e for c in spec["composition"] for r in c["regions"] for e in r["elements"]}
+    excluded = {r["element"] for r in spec.get("excluded_elements", [])}
+    for code in elements:
+        if code not in placed and code not in excluded:
+            gaps.append("VISUAL_SPEC_ELEMENT_UNCOVERED:" + code)
+    known = set(elements)
+    for code in sorted((placed | {c["element"] for c in spec["criteria"]}
+                        | {c["element"] for c in spec["components"]}) - known):
+        if known:
+            gaps.append("VISUAL_SPEC_ELEMENT_UNKNOWN:" + code)
+    for comp in spec["components"]:
+        if "DEFAULT" not in {s["state"] for s in comp["states"]}:
+            gaps.append("VISUAL_SPEC_COMPONENT_DEFAULT_MISSING:" + comp["element"])
+    for asset in spec["assets"]:
+        if asset["approval"] == "PENDING_OWNER" and not asset.get("fallback"):
+            gaps.append("VISUAL_SPEC_ASSET_PENDING_WITHOUT_FALLBACK:" + asset["code"])
+    return sorted(set(gaps))
+
+
+# --- requirements and fingerprints ---------------------------------------------
+
+def spec_sha256(spec: dict) -> str:
+    return sha256_of(spec)
+
+
+def requirement_content(spec: dict, code: str) -> dict:
+    """What a visual requirement is made of, for its content fingerprint
+    (CHG-0978 style): its title and its criteria without their ids, sorted."""
+    title = next(r["title"] for r in spec["requirements"] if r["code"] == code)
+    criteria = sorted((({k: v for k, v in c.items() if k not in ("id", "description")})
+                       for c in spec["criteria"] if c["requirement"] == code), key=canonical)
+    return {"version": REQUIREMENT_CONTENT, "requirement": code, "title": title,
+            "route": spec["route"], "viewports": spec["viewports"], "criteria": criteria}
+
+
+def requirements(spec: dict) -> list[dict]:
+    """FRONTEND requirements that the spec's criteria become (one per visual
+    requirement code), with their content fingerprint. A9/atomize consume them
+    in a later change; the rule ledger (CHG-0944) covers them by id."""
+    out = []
+    for row in spec["requirements"]:
+        content = requirement_content(spec, row["code"])
+        out.append({"id": "REQ-" + row["code"], "requirement_code": row["code"], "area": "FRONTEND",
+                    "title": row["title"], "source": "VISUAL_SPEC",
+                    "criteria": sorted(c["id"] for c in spec["criteria"] if c["requirement"] == row["code"]),
+                    "content_sha256": sha256_of(content)})
+    return out
+
+
+def changed_requirements(old: dict | None, new: dict) -> dict:
+    """Which visual requirements kept their content (reuse) and which changed
+    or are new (reprogram), by fingerprint."""
+    before = {r["requirement_code"]: r["content_sha256"] for r in (requirements(old) if old else [])}
+    result = {"unchanged": [], "changed": [], "new": [], "removed": []}
+    after = {}
+    for row in requirements(new):
+        after[row["requirement_code"]] = row["content_sha256"]
+        prior = before.get(row["requirement_code"])
+        key = "new" if prior is None else ("unchanged" if prior == row["content_sha256"] else "changed")
+        result[key].append(row["requirement_code"])
+    result["removed"] = sorted(set(before) - set(after))
+    return result
+
+
+# --- CLI ------------------------------------------------------------------------
+
+def load(path: Path) -> dict:
+    return json.loads(Path(path).read_text("utf-8"))
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    v = sub.add_parser("validate", help="validate a spec (and its completeness against a ficha)")
+    v.add_argument("spec")
+    v.add_argument("--ficha", help="fixture directory, e.g. analysis/fixtures/sbx_saly_login")
+    r = sub.add_parser("requirements", help="print the FRONTEND requirements of a spec")
+    r.add_argument("spec")
+    a = parser.parse_args(argv)
+    spec = load(Path(a.spec))
+    if a.cmd == "requirements":
+        print(json.dumps(requirements(spec), ensure_ascii=False, indent=1))
+        return 0
+    problems = validate(spec)
+    if not problems and a.ficha:
+        contract = load(Path(a.ficha) / "screen_contract.json")["contract"]
+        problems = completeness(spec, contract)
+    for p in problems:
+        print(p)
+    print("VISUAL_SPEC_OK" if not problems else "VISUAL_SPEC_NOT_READY")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
