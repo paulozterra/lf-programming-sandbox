@@ -44,6 +44,13 @@ Facts:
                            registration-branch dispatches (must stay unattributed)
   train_ci_approved        whether the Train also approves the CI's pull_request run
                            (its newer checks are the ones it then waits for)
+  ci_pull_request_only     jobs and steps of the side's ci.yml whose condition
+                           admits pull_request and not workflow_dispatch (static)
+  ci_copy_only_runs        jobs and steps the real pull_request copy ran and the
+                           CI dispatched by CP3.6 skipped or lacked, on req-1364's head
+  ci_copy_deletable        both lists empty: only then could the copy be deleted
+                           (owner, 17/12); otherwise it stays as today
+  early_deletes_ci_copy    whether the side's CP3.6 deletes the CI's copy (must not)
   timing_*                 real times and the projected merge with the early T40,
                            as integrated and without the CI approval
   writes_sent              always 0
@@ -73,6 +80,8 @@ BRANCH = f"lf/native-registration/{TASK}-8558e7d114da"
 HEAD = "d8ba2d33c9355d8da689d07d937fab652188fed1"
 SOURCE_MAIN = "8558e7d114daf1d0db6d63eba8d72cc3ac619fc9"
 PR_T40_RUN = 49571995290
+CI_DISPATCH_RUN = 49571978526         # ci.yml dispatched by CP3.6 for the draft
+CI_PR_RUN = 49571995403               # ci.yml pull_request copy (approved by the Train)
 TRAIN_RUN = 49573339515
 T40 = ".github/workflows/exam-rehearsal.yml"
 SYNTHETIC_RUN = 1                     # id of the recorded dispatch (never sent)
@@ -292,6 +301,53 @@ def attribution(real, facts: dict) -> None:
         report._early_t40_dispatch(r, {r.get("head_branch")}) for r in earlier)
 
 
+def pull_request_only(workflow: dict) -> list[str]:
+    """Jobs and steps whose `if` admits pull_request but never workflow_dispatch."""
+    def only(condition) -> bool:
+        text = str(condition or "")
+        return "'pull_request'" in text and "'workflow_dispatch'" not in text
+    found = []
+    for job_id, job in (workflow.get("jobs") or {}).items():
+        name = job.get("name") or job_id
+        if only(job.get("if")):
+            found.append(name)
+            continue
+        found += [f"{name} › {step.get('name') or step.get('run') or step.get('uses')}"
+                  for step in job.get("steps") or [] if only(step.get("if"))]
+    return sorted(found)
+
+
+def ci_copy(real, facts: dict, tree: Path, replay) -> None:
+    """Owner, 17/12: the CI's pull_request copy may go only if the CI that
+    CP3.6 dispatches runs every job and step the copy would run."""
+    import yaml
+    workflow = yaml.safe_load((tree / ".github/workflows/ci.yml").read_text("utf-8"))
+    facts["ci_pull_request_only"] = pull_request_only(workflow)
+
+    def ran(run_id: int) -> dict:
+        jobs = real.api("GET", f"/actions/runs/{run_id}/jobs?per_page=100&filter=latest")
+        return {j["name"]: (j.get("conclusion"), {s["name"]: s.get("conclusion")
+                                                  for s in j.get("steps") or []})
+                for j in jobs.get("jobs", [])}
+    dispatched, copy_ = ran(CI_DISPATCH_RUN), ran(CI_PR_RUN)
+    missing = []
+    for name, (conclusion, steps) in sorted(copy_.items()):
+        if conclusion in (None, "skipped"):
+            continue
+        other = dispatched.get(name)
+        if other is None or other[0] in (None, "skipped"):
+            missing.append(name)
+            continue
+        missing += [f"{name} › {step}" for step, result in sorted(steps.items())
+                    if result not in (None, "skipped") and other[1].get(step) in (None, "skipped")]
+    facts["ci_copy_only_runs"] = missing
+    facts["ci_copy_deletable"] = not missing and not facts["ci_pull_request_only"]
+    writes = replay.writes if replay is not None else []
+    facts["early_deletes_ci_copy"] = any(
+        "DELETE" in w.get("args", []) and str(w["args"][-1]).endswith(f"/{CI_PR_RUN}")
+        for w in writes)
+
+
 def timing(real, facts: dict) -> None:
     pr = real.api("GET", f"/pulls/{PR}")
     started = _when(real.api("GET", f"/actions/runs/{TRAIN_RUN}")["run_started_at"])
@@ -358,6 +414,7 @@ def main(argv: list[str]) -> int:
             if replay is not None:
                 early(real, facts, tree, Path(folder), refuse_delete=True)
             train(real, facts, replay)
+            ci_copy(real, facts, tree, replay)
         retire(facts, tree)
         attribution(real, facts)
         timing(real, facts)
