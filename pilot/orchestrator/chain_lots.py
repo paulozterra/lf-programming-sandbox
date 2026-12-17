@@ -317,6 +317,30 @@ def main_ci_decision(head: str) -> str:
     return "GREEN"
 
 
+def closed_requests(requests: list[str]) -> dict[str, str]:
+    """CHG-1013 (P1): requests whose issue is closed, from one listing.
+
+    Only issues found closed in the listing are answered; any other request,
+    any malformed row and any failure of the listing keep the per-request
+    resolution (request_state) of before."""
+    from pilot.orchestrator.request_lifecycle import CLOSED_CANCELLED
+    wanted = {int(m.group(1)): r for r in requests
+              if isinstance(r, str) and (m := re.fullmatch(r"req-([1-9][0-9]*)", r))}
+    if not wanted:
+        return {}
+    try:
+        rows = api_list("issues?state=closed&labels=lf-request")
+    except Exception:  # noqa: BLE001 - optional shortcut: any failure keeps request_state
+        return {}
+    closed = {row["number"] for row in rows
+              if isinstance(row, dict) and "pull_request" not in row
+              and row.get("state") == "closed" and type(row.get("number")) is int
+              and "lf-request" in {(label or {}).get("name") for label in row.get("labels") or []
+                                   if isinstance(label, dict)}}
+    # Every closed state maps to the same REQUEST_CLOSED outcome (inactive_reason).
+    return {request: CLOSED_CANCELLED for number, request in wanted.items() if number in closed}
+
+
 def sweep_request_enabled(request: str) -> bool:
     """Only open, non-discarded issue-backed requests can be resumed."""
     return request_state(request, lifecycle_api, root=ROOT) == OPEN
@@ -2603,8 +2627,13 @@ def sync_implemented_registry(head: str) -> dict:
     It stages the ledger in a Draft PR: Train-only main remains enforced.
     No labels or direct main writes. Historical seed uses the same derivation.
     """
-    from implemented_registry import reconstruct, save
+    from implemented_registry import reconstruct, save, unchanged_since_source
     from implemented_registry import CLOSED_PULLS, CLOSED_PULLS_MAX_PAGES, batched_pr_reader
+    # CHG-1013 (P3): no integration merged and no registry code changed since
+    # the registry's source commit: reconstruct(head) equals it, so the ~13
+    # pages of closed PRs are not read. Same outcome as the equal comparison.
+    if unchanged_since_source(ROOT, head):
+        return {"status": "REGISTRY_CURRENT"}
     result = reconstruct(ROOT, head, batched_pr_reader(
         lambda: api_list(CLOSED_PULLS, max_pages=CLOSED_PULLS_MAX_PAGES),
         lambda number: api(f"pulls/{number}")))
@@ -2698,6 +2727,12 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
     # lifecycle is resolved once instead of once per task, run and phase; an
     # OPEN result is never memoized (effects re-check it), nor is a failure.
     inactive = {}
+    # CHG-1013 (P1, owner 16/12/2026): one listing of the closed request issues
+    # (label lf-request) instead of one full lifecycle resolution per closed
+    # request and sweep. A closed issue is never OPEN, so it only skips work;
+    # an anomaly that request_state would report as unresolved is now just
+    # REQUEST_CLOSED (accepted by the owner). Without the listing, as before.
+    inactive.update(closed_requests([request for request, *_rest in all_plans]))
 
     def lifecycle(request: str) -> str:
         if request in inactive:
