@@ -529,3 +529,4 @@
 | CHG-1016 | EDITORIAL | La T40 del registro: medición real de lo que agrega (espera de aprobación del Train más ejecución) y diseño para sacarla del camino crítico |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1420 |
 | CHG-1017 | ADDITIVE | CP3.6 lanza la T40 del borrador de registro al crearlo (opción A de CHG-1016), sin dos T40 completas para el mismo head |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1422 |
 | CHG-1018 | EDITORIAL | Ensayo early-t40: la T40 temprana del borrador de registro (CHG-1017) sobre el borrador real #1375 de req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1421 |
+| CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
