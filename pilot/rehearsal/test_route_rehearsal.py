@@ -1426,3 +1426,28 @@ def test_early_t40_replay_sees_the_first_attempt_and_never_sends():
     replay.api("POST", "/actions/runs/7/approve", {})
     assert len(calls) == before and replay.writes == [
         {"method": "POST", "path": "/actions/runs/7/approve", "body": {}}]
+
+
+def test_early_t40_ci_copy_stays_while_a_step_runs_only_on_pull_request(tmp_path):
+    """Owner, 17/12: the CI's pull_request copy of a registration draft may be
+    deleted only if the CI dispatched by CP3.6 runs everything it runs. The
+    repository's ci.yml keeps C9's classification step for pull_request only,
+    so the copy stays; the rehearsal proves it on req-1364 (ci_copy_*)."""
+    import importlib.util
+    import yaml
+    spec = importlib.util.spec_from_file_location(
+        "early_t40_rehearsal_ci", Path(__file__).with_name("early_t40_rehearsal.py"))
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    repo_ci = yaml.safe_load((Path(__file__).resolve().parents[2]
+                              / ".github/workflows/ci.yml").read_text("utf-8"))
+    only = tool.pull_request_only(repo_ci)
+    assert "estándares (catálogo y checks) › Circuito C9: clasificación y versiones (solo PR)" in only
+    assert not any(item.startswith("Hand off") or item.startswith("Wake") for item in only)
+    synthetic = {"jobs": {
+        "a": {"name": "A", "if": "github.event_name == 'pull_request'", "steps": []},
+        "b": {"steps": [{"name": "both", "if": "github.event_name == 'pull_request' || "
+                                               "github.event_name == 'workflow_dispatch'"},
+                        {"name": "pr", "if": "github.event_name == 'pull_request'"},
+                        {"run": "echo", "if": "github.event_name == 'push'"}]}}}
+    assert tool.pull_request_only(synthetic) == ["A", "b › pr"]
