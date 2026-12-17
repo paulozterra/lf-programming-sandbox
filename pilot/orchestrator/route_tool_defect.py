@@ -229,6 +229,15 @@ spec = data['spec']
 paths = spec['context_path_patterns']
 reports = [p for p in paths if isinstance(p, str) and re.fullmatch(
     r'pilot/runs/[a-z][a-z0-9_-]{0,63}/reuse_assessment[.]json', p)]
+if not reports:
+    # CHG-1021: a lot registered with its view of the report (a control tree
+    # without reuse_view.py never registered one).
+    try:
+        from reuse_view import report_refs
+    except ImportError:
+        report_refs = None
+    if report_refs is not None:
+        reports = report_refs(paths, source)
 if len(reports) != 1:
     raise ValueError('REPORT_NOT_UNIQUE')
 report = source / reports[0]
