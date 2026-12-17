@@ -51,12 +51,15 @@ def test_only_a_failed_pull_request_rehearsal_of_a_registration_draft_counts():
     assert rt.failed_registration(_run()) == TASK
     assert rt.failed_registration(_run(
         head_branch=f"lf/native-registration/reanchor-{TASK}-e6e6eab5370a")) == TASK
+    # CHG-1017: the early T40 that CP3.6 dispatches on a registration draft.
+    assert rt.failed_registration(_run(event="workflow_dispatch")) == TASK
     refusals = {
         "RETIRE_TRIGGER_NOT_A_FAILURE": [_run(conclusion="success"), _run(conclusion="cancelled")],
         "RETIRE_TRIGGER_NOT_A_REGISTRATION": [_run(head_branch="exam/req9backend2"),
-                                              _run(head_branch="lf/native-registration/x")],
+                                              _run(head_branch="lf/native-registration/x"),
+                                              _run(event="workflow_dispatch", head_branch="main")],
         "RETIRE_TRIGGER_RUN_UNTRUSTED": [
-            _run(path=".github/workflows/ci.yml"), _run(event="workflow_dispatch"),
+            _run(path=".github/workflows/ci.yml"), _run(event="push"), _run(event="workflow_run"),
             _run(head_repository={"full_name": "someone/fork"}), _run(status="in_progress"),
             _run(head_sha="xyz"), _run(id="4242")],
     }
@@ -235,6 +238,7 @@ def test_workflow_wakes_on_the_rehearsal_and_runs_trusted_main_only():
                                   "issues": "write", "pull-requests": "read"}
     job = doc["jobs"]["retire"]
     for needle in ("conclusion == 'failure'", "event == 'pull_request'",
+                   "event == 'workflow_dispatch'",  # CHG-1017
                    "head_repository.full_name == github.repository",
                    "startsWith(github.event.workflow_run.head_branch, 'lf/native-registration/')"):
         assert needle in job["if"]

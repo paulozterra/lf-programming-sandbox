@@ -1095,6 +1095,22 @@ def _union_seconds(intervals):
     return int(total + (last - first).total_seconds())
 
 
+# CHG-1017: early T40 dispatches on registration drafts are attributed only
+# from this moment on, so every report of earlier runs reproduces as before
+# (PG-06): their registration-branch dispatches stay unattributable.
+EARLY_T40_SINCE = "2026-12-17T01:30:00Z"
+_EARLY_T40_BRANCH = re.compile(
+    r"lf/native-registration/(?:reanchor-)?[a-z][a-z0-9_-]{0,31}-[0-9a-f]{12}")
+
+
+def _early_t40_dispatch(run, stable_branches) -> bool:
+    branch = run.get("head_branch")
+    created = run.get("created_at")
+    return (isinstance(branch, str) and branch in stable_branches
+            and _EARLY_T40_BRANCH.fullmatch(branch) is not None
+            and isinstance(created, str) and created >= EARLY_T40_SINCE)
+
+
 def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
     from pilot.orchestrator.request_lifecycle import _paged, _stamp
     from pilot.orchestrator.pg06_baseline import REPO
@@ -1143,6 +1159,16 @@ def actions_history(p, data, prs, freeze, api, archive_reader, start, end):
                     # validated dispatch, is distinct from a sweep.
                     linked = (run.get("event") == "push" and
                               run.get("head_sha") == freeze.get("intake_merge_sha"))
+                elif (workflow == "exam-rehearsal.yml" and not linked and not temporal_candidate
+                      and run.get("event") == "workflow_dispatch"
+                      and _early_t40_dispatch(run, stable_branches)):
+                    # CHG-1017: the early T40 CP3.6 dispatches on its own
+                    # registration draft binds to that PR like its pull_request
+                    # run did (same branch, same head); an older head is skipped
+                    # as a pull_request run of an older head is.
+                    if run.get("head_sha") not in stable_heads:
+                        continue
+                    linked = True
                 elif workflow == "exam-rehearsal.yml" and not linked and not temporal_candidate and run.get("event") == "workflow_dispatch":
                     missing.append("T40_EXPLICIT_TASK_DISPATCH_UNATTRIBUTABLE")
                     continue

@@ -765,7 +765,121 @@ def draft(root: Path, branch: str, request: str, paths: list[str],
     run("git", "push", "origin", branch, cwd=root)
     require_open(request, lifecycle_api, root=ROOT)
     run("gh", "workflow", "run", "ci.yml", "--repo", REPO, "--ref", branch, cwd=root)
-    return {"draft_pr": url, "head_sha": run("git", "rev-parse", "HEAD", cwd=root)}
+    head_sha = run("git", "rev-parse", "HEAD", cwd=root)
+    result = {"draft_pr": url, "head_sha": head_sha}
+    early = early_registration_rehearsal(root, request, branch, head_sha)
+    if early is not None:
+        result["early_t40"] = early
+    return result
+
+
+# CHG-1017 (owner 17/12/2026, option A of CHG-1016): the T40 of a registration
+# draft starts when the draft is created, not when the Train approves its
+# pull_request run (about 6:40 later, T52). Never two complete T40s for one
+# head: the pull_request run of that head, waiting in action_required with no
+# job, is deleted first, so the Train has nothing to approve; only then is the
+# same workflow dispatched on the branch for the same task. Any doubt keeps the
+# flow of before (no deletion, no dispatch: the Train approves as today). The
+# Train and T52 are not touched.
+EARLY_T40_BRANCH = re.compile(
+    r"lf/native-registration/(?:reanchor-)?([a-z][a-z0-9_-]{0,31})-[0-9a-f]{12}")
+# Same paths as sandbox_train.REHEARSAL_PATHS (what makes the T40 required).
+EARLY_T40_PATHS = re.compile(
+    r"pilot/(?:worker_v08/native_tasks/[a-z][a-z0-9_-]{0,31}\.json"
+    r"|holdouts/[a-z][a-z0-9_-]{0,31}\.(?:oracle|reference)\.json\.age)\Z")
+EARLY_T40_WORKFLOW = ".github/workflows/exam-rehearsal.yml"
+_EARLY_T40_SHA = re.compile(r"[0-9a-f]{40}")
+EARLY_T40_POLLS = 12
+EARLY_T40_POLL_SECONDS = 5
+
+
+def early_t40_task(root: Path, branch: str, head: str) -> str | None:
+    """The task whose T40 may start early: the draft branch is a registration
+    branch, its only rehearsed path against main is that task's registration
+    (no exam file), and the registration exists at the head. Local git only."""
+    match = EARLY_T40_BRANCH.fullmatch(branch)
+    if match is None or not _EARLY_T40_SHA.fullmatch(head):
+        return None
+    task = match.group(1)
+    base = run("git", "merge-base", head, "origin/main", cwd=root, check=False).strip()
+    if not _EARLY_T40_SHA.fullmatch(base):
+        return None
+    changed = run("git", "diff", "--name-only", base, head, cwd=root).split()
+    watched = sorted(path for path in changed if EARLY_T40_PATHS.fullmatch(path))
+    registration = f"pilot/worker_v08/native_tasks/{task}.json"
+    if watched != [registration]:
+        return None
+    listed = run("git", "ls-tree", "--name-only", head, "--", registration, cwd=root)
+    return task if listed == registration else None
+
+
+def _pending_t40_runs(head: str) -> list[dict]:
+    """pull_request runs of the T40 for exactly this head, read live (never the
+    sweep's cached run inventory: this read decides a deletion)."""
+    raw = github_api_raw(f"actions/workflows/exam-rehearsal.yml/runs?head_sha={head}"
+                         "&event=pull_request&per_page=20")
+    rows = json.loads(raw).get("workflow_runs")
+    if not isinstance(rows, list):
+        raise ValueError("EARLY_T40_RUNS_INVALID")
+    return [r for r in rows if isinstance(r, dict) and r.get("head_sha") == head
+            and r.get("event") == "pull_request"
+            and str(r.get("path") or "").split("@")[0] == EARLY_T40_WORKFLOW
+            and (r.get("repository") or {}).get("full_name") == REPO
+            and (r.get("head_repository") or {}).get("full_name") == REPO]
+
+
+def early_registration_rehearsal(root: Path, request: str, branch: str, head: str, *,
+                                 sleep=time.sleep) -> dict | None:
+    """CHG-1017: start the T40 of a registration draft now. None for any other
+    draft. Every failure leaves the pull_request run for the Train (as before)
+    or, after the deletion, the Train's own fallback dispatch (sandbox_train
+    dispatch_rehearsal, when no T40 run exists for the head)."""
+    calls = 0
+
+    def done(status: str, **extra) -> dict:
+        print(f"API_CALLS:T40_EARLY:{calls}", flush=True)
+        return {"status": status, **extra}
+
+    try:
+        task = early_t40_task(root, branch, head)
+    except (ChainBlocked, ValueError, OSError, subprocess.SubprocessError):
+        task = None
+    if task is None:
+        return None
+    pending = []
+    for poll in range(EARLY_T40_POLLS):
+        try:
+            calls += 1
+            runs = _pending_t40_runs(head)
+        except (ChainBlocked, ValueError, OSError, subprocess.SubprocessError):
+            return done("EARLY_T40_SKIPPED", reason="RUNS_UNREADABLE")
+        # A run that is not waiting for approval already supplies the T40.
+        if any(r.get("conclusion") != "action_required" for r in runs):
+            return done("EARLY_T40_SKIPPED", reason="PR_RUN_NOT_GATED")
+        pending = [r for r in runs if r.get("status") == "completed"
+                   and r.get("conclusion") == "action_required" and type(r.get("id")) is int]
+        if pending:
+            break
+        if poll + 1 < EARLY_T40_POLLS:
+            sleep(EARLY_T40_POLL_SECONDS)
+    if len(pending) != 1:
+        return done("EARLY_T40_SKIPPED",
+                    reason="PR_RUN_NOT_FOUND" if not pending else "PR_RUN_AMBIGUOUS")
+    try:
+        require_open(request, lifecycle_api, root=ROOT)
+        calls += 1
+        run("gh", "api", "-X", "DELETE", f"repos/{REPO}/actions/runs/{pending[0]['id']}", cwd=root)
+    except (ChainBlocked, RequestStateError, OSError, subprocess.SubprocessError):
+        return done("EARLY_T40_SKIPPED", reason="PR_RUN_NOT_DELETED", run=pending[0]["id"])
+    try:
+        require_open(request, lifecycle_api, root=ROOT)
+        calls += 1
+        run("gh", "workflow", "run", "exam-rehearsal.yml", "--repo", REPO, "--ref", branch,
+            "-f", f"task={task}", cwd=root)
+    except (ChainBlocked, RequestStateError, OSError, subprocess.SubprocessError):
+        # No T40 run is left for the head: the Train dispatches its fallback.
+        return done("EARLY_T40_DISPATCH_FAILED", task=task, deleted_run=pending[0]["id"])
+    return done("EARLY_T40_DISPATCHED", task=task, deleted_run=pending[0]["id"])
 
 
 def worktree(base: str, branch: str, callback):
