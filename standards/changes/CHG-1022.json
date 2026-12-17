@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1022",
+  "title": "Examinador: después de reclamar, relee los comentarios y se retira si otra corrida reclamó antes",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 17/12/2026 sobre #1436: SÍ al arreglo del reclamo doble del examinador (releer comentarios tras \"escribiendo\" y retirarse si otra corrida reclamó antes), en un PR aparte con su CHG; la etiqueta la pone el owner."
+  },
+  "reason": "Defecto encontrado al revisar req-1426 (#1431, 17/12/2026): dos corridas del examinador escribieron a la vez el examen de req1426contrato1. Comentarios \"Examinador automático: escribiendo el examen\" a las 06:19:00 (7797166045) y a las 06:19:34 (7797176634), los dos de la misma cuenta.\n\nCAUSA: la rutina \"Examinador LF (evento)\" arranca una sesión por cada etiqueta que se agrega a un issue. #1431 (06:16:45) y #1432 (06:16:59) recibieron exam-request con 14 s de diferencia, y arrancaron dos sesiones. Las dos leyeron la cola (examiner_queue.py) antes de que alguna reclamara; cada una toma hasta 2 tareas, empezando por la más antigua. La primera reclamó #1431 a las 06:18:57; la segunda volvió a poner examiner-working (una etiqueta que ya estaba: no cambia nada ni falla), comentó a las 06:19:34 y a las 06:19:37 reclamó también #1432. No hubo daño porque publish_exam frenó, pero si las dos hubieran llegado al final habrían escrito dos exámenes de la misma tarea en la misma rama exam/<tarea>.\n\nARREGLO (decisión del owner, 17/12): después de comentar \"escribiendo el examen\", el examinador relee los comentarios del issue y se retira si otra corrida reclamó antes. pilot/orchestrator/examiner_claim.py (nuevo) espera 10 s, lee los comentarios del issue una vez y responde CLAIM_WON (sigue), CLAIM_LOST:<id> (deja la tarea sin tocar etiquetas ni comentar) o CLAIM_UNVERIFIED:<causa> (no sigue; se repite una vez como máximo). La vuelta actual empieza después del último comentario terminal (tarea bloqueada o examen publicado de la cuenta del examinador, Examen retirado (E2) del bot de la ruta); compiten solo los reclamos de la misma cuenta, dentro de esa vuelta y de los 30 minutos anteriores; gana el más antiguo y el id desempata. EXAMINADOR_AUTOMATICO.md §1 lo hace obligatorio antes del brief y §5 fija el texto del comentario de publicación (\"Examinador automático: examen publicado en el PR #<n>.\"), que ya era el que usaba el examinador.\n\nCARRERA QUE QUEDA: solo si GitHub tarda más de 10 s en listar un comentario recién creado. Las dos corridas ven entonces solo su propio reclamo y las dos siguen, como hoy; ninguna se retira por error. Con el reclamo de #1431 (34 s de diferencia) el arreglo deja una sola corrida.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| Rutina \"Examinador LF (evento)\" y la horaria (fuera del repo) | webhook issues.labeled; EXAMINADOR_AUTOMATICO.md | issues exam-request | nada en la rutina: sigue leyendo el procedimiento del repo | el paso nuevo llega por el documento, sin tocar la rutina programada | test_procedure_document_runs_the_check_after_the_claim |\n| examiner_queue.py (cola) | issues exam-request, etiquetas examiner-working, examiner-blocked, PR exam/<tarea> | §0 del examinador | sin cambios | sigue siendo el primer filtro; la comprobación corre después del reclamo | test_t58_auto_examiner (sin cambios) |\n| EXAMINADOR_AUTOMATICO.md §1 (reclamo) | etiqueta examiner-working, comentario \"escribiendo el examen\" | las dos rutinas | el comentario se publica con gh api para tener su id; luego examiner_claim.py; con CLAIM_LOST o CLAIM_UNVERIFIED la corrida deja la tarea | el reclamo de hoy se conserva entero; la comprobación se agrega detrás | test_procedure_document_runs_the_check_after_the_claim |\n| examiner_claim.py (nuevo) | comentarios públicos del issue (gh api, paginado) | §1 del examinador | decide el reclamo | falla cerrado: si no puede leer, la corrida no sigue y la horaria la retoma | test_1431_first_run_wins_and_second_leaves, test_unverified_cases_fail_closed, test_main_pages_and_fails_closed |\n| EXAMINADOR_AUTOMATICO.md §5 y §6 (comentarios terminales) | publicación del PR exam/<tarea>; examiner-blocked | examiner_claim (inicio de la vuelta) | §5 fija el texto \"examen publicado en el PR #<n>.\" que ya se usaba (#1229: 09/12) | un examen nuevo tras E2 o tras desbloqueo empieza vuelta nueva | test_terminal_comment_starts_a_new_round |\n| chain_lots (comentario \"Examen retirado (E2)\") | retiro E2 | examiner_claim (inicio de la vuelta) | sin cambios | el reclamo tras exam-retry no compite con los de antes del retiro | test_terminal_comment_starts_a_new_round |\n| Etiquetas examiner-working, exam-retry, examiner-blocked | rutina y ruta | cola, vigilante, owner | sin cambios: el perdedor no toca etiquetas | el ganador conserva examiner-working y la quita al publicar o bloquear, como hoy | test_main_reads_once_and_reports_api_calls (el perdedor sale con código 3 sin escribir) |\n| publish_exam.py, T40, Train | rama exam/<tarea> | examen | sin cambios | con una sola corrida por tarea, no hay dos ramas exam/<tarea> en carrera | test_t31_publish_exam (sin cambios) |\n| Vigilante (request-failure-watchdog) y examiner-blocked | issues y PR | owner | sin cambios | una tarea que la perdedora deja sigue en in_flight por la ganadora | sin cambios |\n\nPRESUPUESTO DE API: 1 llamada por reclamo (una página de 100 comentarios; los issues exam-request tienen pocos; máximo 10 páginas), como mucho 2 reclamos por corrida: 2 llamadas por corrida. Corridas por hora en el peor caso: una por etiqueta agregada a un issue más la horaria; con 6 issues exam-request abiertos a la vez (el máximo visto, req-1426 abrió 5) son unas 7 corridas y 14 llamadas por hora, menos del 0,3 % de la cuota de 5000. Una CLAIM_UNVERIFIED se repite una vez: 2 llamadas más como máximo. Usa el token de la sesión del examinador (no la cuota del GITHUB_TOKEN de Actions). Línea API_CALLS:EXAMINER_CLAIM:<n> en stderr. No lee pedidos cerrados ni exámenes.\n\nREGLA 8 (qué hacía y qué se conserva): (1) el reclamo ponía examiner-working, quitaba exam-retry y comentaba \"escribiendo el examen\"; dependía de que la cola no mostrara la tarea a otra corrida, lo que falla cuando dos corridas leen la cola a la vez; (2) los tres pasos se conservan iguales y en el mismo orden; se agrega una comprobación después; ninguna capacidad se retira; (3) ensayo: la línea de tiempo real de #1431 (ids, horas y cuentas tal como están en el issue) da CLAIM_WON a la primera corrida y CLAIM_LOST:7797166045 a la segunda; la de #1229 (09/12: reclamo, publicado, E2, reclamo, publicado, E2, reclamo) da CLAIM_WON a cada reclamo. El ensayo en vivo es la próxima corrida del examinador, que lee el procedimiento desde main: lo etiqueta el owner porque toca al examinador.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/examiner_claim.py",
+      "pilot/orchestrator/test_chg1022_examiner_claim.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1022.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
