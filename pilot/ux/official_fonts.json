@@ -1,0 +1,34 @@
+{
+ "schema_version": "SBX_OFFICIAL_FONTS_V1",
+ "note": "CHG-1062 (owner decision 17/12/2026, CLAUDE.md rule 3): fonts the FRONTEND may ship, only from their official distribution, byte for byte. The UX routine fetches them with pilot/ux/official_fonts.py; never from the prototype.",
+ "fonts": [
+  {
+   "code": "INTER_4_1",
+   "family": "Inter",
+   "version": "4.1",
+   "license": "OFL-1.1",
+   "approval_ref": "CHG-1062",
+   "archive": {
+    "url": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+    "bytes": 33707794,
+    "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e"
+   },
+   "files": [
+    {
+     "role": "FONT",
+     "member": "web/InterVariable.woff2",
+     "path": "frontend/public/fonts/inter-4.1/InterVariable.woff2",
+     "bytes": 352240,
+     "sha256": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3"
+    },
+    {
+     "role": "LICENSE",
+     "member": "LICENSE.txt",
+     "path": "frontend/public/fonts/inter-4.1/LICENSE.txt",
+     "bytes": 4380,
+     "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+    }
+   ]
+  }
+ ]
+}
