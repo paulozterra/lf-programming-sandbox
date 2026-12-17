@@ -63,6 +63,11 @@
       "file": "decision_asof.json",
       "sha256": "0fd9db8ba831d7337ef82d85834d96cebdca580531b5249f1eff468bcab9ccc1",
       "imitates": "public.fn_lf_decision_context_asof_resolve_v1"
+    },
+    {
+      "file": "visual_spec.json",
+      "sha256": "5abbc3afa04408a241425c7a8fc1730fff2490202e70f2d3ed556d259cfc6bf2",
+      "imitates": "SBX visual spec derived from the private prototype (CHG-1000)"
     }
   ]
 }
