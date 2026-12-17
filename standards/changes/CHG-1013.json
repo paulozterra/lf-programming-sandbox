@@ -16,6 +16,7 @@
       "pilot/orchestrator/chain_lots.py",
       "pilot/orchestrator/implemented_registry.py",
       "pilot/orchestrator/test_cp36_sweep_quota.py",
+      "pilot/test_t15_sweep.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1013.json"
     ]
