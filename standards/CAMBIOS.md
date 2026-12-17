@@ -541,3 +541,4 @@
 | CHG-1055 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1441 |
 | CHG-1056 | EDITORIAL | CP3.5: integración verificada nativa req1426frontend4 (run 50093298777) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1442 |
 | CHG-1057 | EDITORIAL | Pruebas UX: comprobar las suites de antes de CHG-1000 en un commit fijo, no el repo vivo (una caracterización con temas claro y oscuro es legítima) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1443 |
+| CHG-1059 | ADDITIVE | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra |  |
