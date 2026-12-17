@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1017",
+  "title": "CP3.6 lanza la T40 del borrador de registro al crearlo (opción A de CHG-1016), sin dos T40 completas para el mismo head",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 17/12/2026: opción A aprobada con condiciones (nunca dos T40 completas por head, sin tocar el Train ni T52, mapa de piezas, presupuesto de API y ensayo con la corrida reservada)."
+  },
+  "reason": "Decisión del owner (17/12/2026): opción A de CHG-1016 aprobada, con condiciones.\n\nQué hace: al crear un borrador de registro, CP3.6 (chain_lots.draft, justo después de su dispatch de ci.yml) lanza la T40 (exam-rehearsal.yml, workflow_dispatch, task=<tarea>) sobre la rama del borrador, como ya hacen bot_main_update y el fallback del Train. Antes, la T40 esperaba a que el Train aprobara su corrida pull_request (T52), unos 6:40 después.\n\nCondición \"nunca dos T40 completas para el mismo head\" — opción elegida: la otra no se aprueba.\n- La corrida pull_request del head en action_required queda completed/action_required y sin jobs: no se puede cancelar.\n- Lo único que la saca de la consulta del Train (status=action_required) es borrarla. CP3.6 la borra primero y solo después lanza la T40. Sin borrado, no hay dispatch.\n- La otra opción (que el Train reconozca la T40 lanzada) exige cambiar approve_pending_runs: está descartada, porque no se toca el Train.\n\nPor qué no se pierde ningún control:\n- La T40 lanzada es el mismo workflow, con el código de main y la rama como datos, sobre el mismo head.\n- Selecciona la misma tarea que seleccionaría el modo pull_request: CP3.6 solo actúa si el único archivo ensayado que cambia frente a main es el registro de esa tarea (sin exámenes) y el registro existe en el head.\n- La corrida borrada no tenía jobs ni checks.\n- El Train no cambia:\n  - checks_for_head toma el check rehearse de la T40 lanzada;\n  - rehearsal_runs_for_head la ve, así que no lanza su fallback;\n  - approve_pending_runs ya no encuentra la del head;\n  - si algo falla después del borrado, el Train lanza su fallback, como hoy.\n\nSalidas seguras: ante cualquier duda no se escribe nada y el Train aprueba como hoy. Casos:\n- otra rama o archivos;\n- la corrida no aparece en 60 s (12 lecturas cada 5 s);\n- hay dos corridas;\n- la corrida ya corre;\n- lectura ilegible;\n- pedido no abierto;\n- el borrado falla.\nSi el dispatch falla después del borrado, el head queda sin T40 y el Train lanza la suya tras 60 s (sandbox_train.dispatch_rehearsal).\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| chain_lots.draft y early_registration_rehearsal | push del borrador, require_open, inventario de corridas en vivo (sin caché del barrido) | CP3.6 (barrido y corrida por evento) | borra la corrida pull_request en action_required del head y lanza la T40 con task=<tarea> | ante cualquier duda, nada; el Train aprueba como hoy | test_chg1017_early_t40; ensayo early-t40 |\n| exam-rehearsal.yml | código de main, rama como datos | Train (check rehearse) | nada | grupo de concurrencia lf-exam-rehearsal-<tarea> (no cruza con task=\"\" ni con el PR) | ensayo early-t40 |\n| Train: approve_pending_runs, rehearsal_runs_for_head, checks_for_head, dispatch_rehearsal | corridas del head | integración | nada | no aprueba la T40 (borrada), ve la lanzada, no lanza fallback; fallback si no hay ninguna | test_chg1017 (Train sin cambios); ensayo early-t40 |\n| exam-rehearsal-retire.yml y rehearsal_retire_trigger.failed_registration (CHG-0965) | workflow_run de la T40 | retiro E2 | aceptaban solo pull_request; ahora también workflow_dispatch, solo en ramas de registro (BRANCH) | sin esto, una T40 lanzada que falla no despertaría el retiro: hueco cerrado | test_chg0965 (actualizado); ensayo early-t40 |\n| chain_lots.rehearsal_retire_step y stale_exam.rehearsal_failure | check rehearse del head del borrador | E2 en el barrido | nada | leen checks por nombre en el head, sin importar el evento | — |\n| intervention_report.actions_history (H_REPORT, pin de test_s2_r1) | corridas por workflow | informe del pedido | atribuye al PR la T40 lanzada en su rama y su head, solo desde EARLY_T40_SINCE | antes del corte nada cambia (PG-06): las T40 lanzadas en ramas de registro antes del corte siguen T40_EXPLICIT_TASK_DISPATCH_UNATTRIBUTABLE | test_chg1017; test_intervention_report; ensayo early-t40 (0 de 3 históricas se atribuyen) |\n| request_lifecycle.DRAIN_WORKFLOWS | workflow, no evento | cierre del pedido | nada | drena exam-rehearsal.yml de cualquier evento | — |\n| Variantes y caracterización | registro de la variante o el lote | CP3.6 | nada | la rama de una variante es una rama de registro: mismo camino | — |\n| bot_main_update (task=\"\") y la T40 de las ramas de examen | — | — | nada | no pasan por draft() | — |\n\nPresupuesto de API:\n- Por borrador de registro, en el peor caso: 12 lecturas de inventario + 1 DELETE + 1 dispatch = 14 llamadas. En el ensayo real fueron 4 lecturas + 2 escrituras = 6.\n- Corridas por hora, en el peor caso medido: 4 registros. Son 56 llamadas por hora (24 en el caso real) contra 1000 de GH_TOKEN; las lecturas van con LF_GH_READ_TOKEN si existe.\n- Línea en el log: API_CALLS:T40_EARLY:<n>.\n- Ninguna lectura de pedidos cerrados: solo actúa sobre el borrador que acaba de crear.\n\nHallazgo del ensayo (se lo informo al owner; NO está en este CHG):\n- El Train también aprueba la corrida pull_request de ci.yml del head, que espera igual que la T40. Esos checks nuevos, de id más alto, son los que espera, aunque el CI que lanzó CP3.6 ya esté en verde.\n- En req-1364 (log real del Train #1375): esperó estándares de esa segunda corrida hasta las 15:20:53.\n- Con solo este CHG, la integración proyectada es a las 15:21:09: ahorra 15 s. Si tampoco se aprobara la corrida pull_request duplicada de ci.yml, sería a las 15:15:29: ahorra 5:55.\n- Hoy cada head de registro corre dos CI completos. Extender el mismo borrado a ci.yml es una decisión del owner.\n\nRegla 8 (lo que hacía antes y se conserva):\n- Antes, la T40 del registro corría cuando el Train aprobaba su corrida pull_request. Ahora corre la misma T40, por dispatch, al crear el borrador, y el Train la usa.\n- Se conservan el fallback del Train, la aprobación T52 (para todo lo demás), el retiro E2 y la atribución en el H_REPORT.\n- Ensayo de punta a punta sobre req-1364 (#1375) con el tipo early-t40 (CHG-1018): en local y en la autoprueba del PR del ensayo. La corrida reservada de route-rehearsal.yml se lanza desde main cuando CHG-1018 esté integrado, antes de integrar este CHG.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/exam-rehearsal-retire.yml",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/intervention_report.py",
+      "pilot/orchestrator/rehearsal_retire_trigger.py",
+      "pilot/orchestrator/test_chg0965_rehearsal_retire.py",
+      "pilot/orchestrator/test_chg1017_early_t40.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1017.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1422"
+  }
+}
