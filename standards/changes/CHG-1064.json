@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1064",
   "title": "Las pruebas que recorren la carpeta de una ficha toleran la subcarpeta mockups/ (hueco de CHG-1062)",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Aviso del coordinador del 17/12/2026: el PR 1453 de la rutina UX falla en estándares por test_ficha_deferred_never_touches_the_repository_ficha (IsADirectoryError en mockups/)."
