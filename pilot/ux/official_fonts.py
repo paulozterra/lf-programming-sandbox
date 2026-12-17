@@ -33,7 +33,7 @@ REGISTRY = Path(__file__).with_name("official_fonts.json")
 ROOT = Path(__file__).resolve().parents[2]
 CODE = re.compile(r"[A-Z][A-Z0-9_]{0,47}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-PUBLIC_FONT = re.compile(r"frontend/public/fonts/[a-z0-9.-]{1,32}/[A-Za-z0-9-]{1,64}\.(?:woff2|txt)\Z")
+FONT_FILE = re.compile(r"public/fonts/[a-z0-9.-]{1,32}/[A-Za-z0-9-]{1,64}\.(?:woff2|txt)\Z")
 ROLES = ("FONT", "LICENSE")
 LICENSES = ("OFL-1.1",)
 ARCHIVE_URL = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/"
@@ -42,6 +42,14 @@ ARCHIVE_URL = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/r
 
 class FontBlocked(ValueError):
     pass
+
+
+def _public_font(path: str) -> bool:
+    """A file in the public fonts folder of the project's FRONTEND component
+    (pilot/config), e.g. <root>/public/fonts/<family>-<version>/<file>."""
+    from pilot.config import project_config
+    root = project_config.area_component("FRONTEND", "npm")["root"].rstrip("/")
+    return path.startswith(root + "/") and bool(FONT_FILE.fullmatch(path[len(root) + 1:]))
 
 
 def validate(doc) -> list[str]:
@@ -66,7 +74,7 @@ def validate(doc) -> list[str]:
         for row in font["files"]:
             if (not isinstance(row, dict) or row.get("role") not in ROLES
                     or not isinstance(row.get("member"), str) or ".." in row["member"]
-                    or not PUBLIC_FONT.fullmatch(str(row.get("path")))
+                    or not _public_font(str(row.get("path")))
                     or not SHA256.fullmatch(str(row.get("sha256"))) or not isinstance(row.get("bytes"), int)
                     or (row["role"] == "FONT") != row["path"].endswith(".woff2")):
                 err.append("FONT_REGISTRY_INVALID:" + font["code"])
