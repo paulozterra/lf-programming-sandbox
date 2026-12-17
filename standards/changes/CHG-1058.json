@@ -15,6 +15,9 @@
     "paths": [
       "analysis/host/technical_profile.py",
       "analysis/host/test_technical_profile.py",
+      "analysis/profile/sandbox_technical_profile_v1_3.json",
+      "analysis/profile/sandbox_technical_profile_v1_3.md",
+      "analysis/profile/sandbox_technical_profile_v1_3.schema.json",
       "pilot/orchestrator/test_chg1051_login_v6_4.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1058.json"
@@ -31,5 +34,7 @@
   },
   "requested_by": "owner",
   "approved_by": "paulozterra",
-  "evidence": {}
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1444"
+  }
 }
