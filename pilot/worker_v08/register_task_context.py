@@ -379,7 +379,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              requirement_ids: list[str] | None = None,
              ekb_markdown: bytes | None = None,
              ekb_manifest: bytes | None = None,
-             request_memory: bytes | None = None) -> tuple[dict, dict[str, bytes]]:
+             request_memory: bytes | None = None,
+             reuse_view_requirements: list[str] | None = None) -> tuple[dict, dict[str, bytes]]:
     if not ID.fullmatch(task_name):
         block("TASK_ID_UNSAFE")
     if task_name.lower() in {"ex6", "ex7"}:
@@ -517,6 +518,22 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             for signature in sorted(set(signatures)):
                 lines.append("- " + signature)
         reuse_markdown = ("\n".join(lines) + "\n").encode("utf-8")
+    # CHG-1021: only when the registration asks for it (the lot's context does
+    # not fit): the model reads the lot's view of the report instead of the
+    # whole report. Every control still finds and reads the whole report
+    # (reuse_view.report_refs). Absent -> identical to registrations before it.
+    reuse_view = None
+    if reuse_view_requirements is not None:
+        from reuse_view import build as build_reuse_view, ReuseViewInvalid
+        if len(report_refs) != 1 or not isinstance(reuse_view_requirements, list):
+            block("REUTILIZACION_VISTA_SIN_INFORME")
+        try:
+            reuse_view = build_reuse_view(
+                report_refs[0], (root / report_refs[0]).read_bytes(), reuse_view_requirements,
+                [p for p in spec.get("context_path_patterns", []) + derived["context_paths"]
+                 if p != report_refs[0]])
+        except ReuseViewInvalid as exc:
+            block(str(exc))
     # T33: the lot's business rules and screen material travel with it.
     business = {}
     if requirement_ids is not None:
@@ -531,6 +548,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     names = ["profile.md", "skills.md", "protocolo.md"]
     if reuse_markdown is not None:
         names.append("reutilizar.md")
+    if reuse_view is not None:
+        names.append("reutilizacion_lote.json")
     names.extend(sorted(business))
     # T56: known errors from the EKB, looked up by a trusted step (already
     # sanitised). Absent → byte-identical to registrations before T56.
@@ -564,6 +583,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                 b"(pilot/orchestrator/MODO_CONTINUO.md). No editar aqui. -->\n"
                 + protocol_src.read_bytes())
     context = list(dest.get("context_path_patterns", []))
+    if reuse_view is not None:
+        context = [p for p in context if p != report_refs[0]]
     # Existing task context is retained; derived sources are selected without
     # hand-editing context_path_patterns.
     for selected_path in derived["context_paths"]:
@@ -591,7 +612,9 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             if any(c.get("name") == expected_format["name"] for c in commands if isinstance(c, dict)):
                 block("FORMAT_ACCEPTANCE_NAME_COLLISION")
             commands.append(copy.deepcopy(expected_format))
-    existing = expanded_context_size(root, list(dest.get("context_path_patterns", [])), set(paths))
+    existing = expanded_context_size(
+        root, [p for p in dest.get("context_path_patterns", [])
+               if reuse_view is None or p != report_refs[0]], set(paths))
     receipt = {
         "schema_version": "LF_WORKER_PINNED_CONTEXT_RECEIPT_V1",
         "status": "CANDIDATE_SANDBOX_ONLY",
@@ -615,6 +638,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                            "protocolo.md": digest(protocol),
                            **({"reutilizar.md": digest(reuse_markdown)}
                               if reuse_markdown is not None else {}),
+                           **({"reutilizacion_lote.json": digest(reuse_view)}
+                              if reuse_view is not None else {}),
                            **{k: digest(v) for k, v in sorted(business.items())},
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
                            **({"ekb_manifest.json": digest(ekb_manifest)}
@@ -640,6 +665,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     values = [profile, skills, protocol]
     if reuse_markdown is not None:
         values.append(reuse_markdown)
+    if reuse_view is not None:
+        values.append(reuse_view)
     values.extend(business[k] for k in sorted(business))
     if ekb_markdown is not None:
         values.append(ekb_markdown)
