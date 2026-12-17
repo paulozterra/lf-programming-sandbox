@@ -3,10 +3,9 @@
 
 CHG-0978 reuses a rule as is only when its content fingerprint is the one it
 had when implemented; any change programs it again. Some changes are already
-met by main (req ``modifica SBX-SALY-LOGIN``: the ficha v6 added
-``password_hash_source`` to the inactive seed account, and the V3 migration
-already seeds that account with the same bootstrap hash as the three accounts
-that declared it). This module demonstrates it, generally, in three steps:
+met by main (for example, a ficha that adds to one seed row a hash source
+its peer rows already declared, when the existing migration already seeds that
+row with the same hash; the motivating case is in EQUIVALENCIA_CONTENIDO.md). This module demonstrates it, generally, in three steps:
 
 1. **Exact delta.** The content the registry entry implemented is rebuilt
    from the implementing request's ``analysis.json`` at the entry's merge
