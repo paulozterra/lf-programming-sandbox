@@ -750,7 +750,10 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
                     raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
                 if argv[0] == "lf-python":
                     argv[0] = python
-                limit = cmd.get("max_output_bytes")
+                # CHG-1027: the limit the registration gives the command
+                # (a Maven test suite gets MAVEN_SUITE_LIMIT), as the Worker runs it.
+                from pilot.worker_v08.visible_output_limit import limit_for
+                limit = limit_for(cmd)
                 code = _visible_command(argv, case, int(cmd.get("timeout_seconds", 600)), task=task,
                                         max_output=limit if type(limit) is int else None)
                 if code == OUTPUT_LIMIT_EXCEEDED:

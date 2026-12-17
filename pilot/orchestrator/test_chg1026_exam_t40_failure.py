@@ -322,6 +322,33 @@ def test_preflight_blocks_with_the_output_limit_code(tmp_path, monkeypatch):
         pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
 
 
+
+def test_preflight_uses_the_limit_the_registration_gives(tmp_path, monkeypatch):
+    """CHG-1027: a Maven test suite gets MAVEN_SUITE_LIMIT, as the Worker runs it;
+    any other command keeps its own limit."""
+    import subprocess as sp
+    from pilot.worker_v08.visible_output_limit import MAVEN_SUITE_LIMIT
+    work = tmp_path / "work"
+    work.mkdir()
+    sp.run(["git", "init", "-q"], cwd=work, check=True)
+    (work / "base.txt").write_text("base")
+    sp.run(["git", "add", "."], cwd=work, check=True)
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    folder = tmp_path / "runs/req-1/templates"
+    folder.mkdir(parents=True)
+    folder.joinpath("t1.task.json").write_text(json.dumps({"task_spec": {"acceptance_commands": [
+        {"name": "backend-package", "argv": ["mvn", "-B", "-q", "-f", "apps/x/pom.xml", "package"],
+         "timeout_seconds": 30, "max_output_bytes": 32000},
+        {"name": "characterization-covers", "argv": ["lf-python", "x.py"],
+         "timeout_seconds": 30, "max_output_bytes": 32000}]}}))
+    monkeypatch.setattr(pe, "storage_path", lambda key, root: tmp_path / "runs")
+    seen = []
+    monkeypatch.setattr(pe, "_visible_command",
+                        lambda argv, case, timeout, task=None, max_output=None: seen.append(max_output) or 0)
+    pe.visible_preflight(tmp_path, "req-1", "t1", work, ref, sys.executable)
+    assert seen == [MAVEN_SUITE_LIMIT, 32000]
+
 def test_t40_line_carries_the_fixed_reason_only():
     sys.path.insert(0, str(ROOT / "pilot/worker_v08"))
     from pilot.worker_v08.native_exam_control import visible_failure_reasons
