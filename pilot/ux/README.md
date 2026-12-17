@@ -17,7 +17,7 @@ sueltas, pero no la composición, y el lote siguió la ficha.
 | Prototipo cifrado | `prototype_store.py`, `pilot/prototypes/` | `SBX_PROTOTYPE_BUNDLE_V1`: tar determinista cifrado con age a una clave **propia**; la ficha lleva solo `ref`, `content_sha256` (huella del árbol) y `ciphertext_sha256`; `verify` (CI, sin clave) y `decrypt` (solo la rutina, fuera del repo) |
 | Generador de pruebas visuales | `visual_tests.py` | Cada criterio `GATE` es un caso declarativo de `playwright_gate.py` (CSS exacto; caja con tolerancia; tamaño de pantalla; tema). Los criterios `REVIEW` van a la revisión posterior |
 | Gate visible | `pilot/worker_v08/playwright_gate.py` | Claves opcionales `color_scheme` y `box.x`/`box.y`; mutación de tamaño con `flex-shrink` fijo. Un caso sin ellas se comprueba igual que antes |
-| Regla de aplicación | `ux_request.py`, `ux_stage_v1.json` | Decide `LEGACY`, `NOT_APPLICABLE`, `SATISFIED` o `REQUIRED`, más el issue `UX_REQUEST: <ficha>`. Modo `SHADOW`: informa, no pausa |
+| Regla de aplicación | `ux_request.py`, `ux_stage_v1.json` | Decide `LEGACY`, `NOT_APPLICABLE`, `SATISFIED` o `REQUIRED`, más el issue `UX_REQUEST: <ficha>`. Modo `ENFORCED` desde CHG-1059, solo para pedidos creados después de `enforced_for_requests_created_after`; los anteriores siguen en `SHADOW` (informa, no pausa) |
 | PR de la rutina | `ux_policy.py` | Rama `lf/ux/<ficha>`, solo `visual_spec.json`, `visual_tests.json` y los archivos de los activos extraídos del prototipo (CHG-1053; nunca `SOURCE_PIN.json`); antes de extraer, `asset_match.py` compara cada imagen con las del repo por contenido (CHG-1054); integración `AUTO` (Política C, CHG-1008) u `OWNER_REQUIRED` (activo nuevo) |
 | Rutina UX | `RUTINA_UX.md`, `measure.py`, `derive_spec.py` | Descifra, mide en Chromium (3 tamaños × 2 temas × estados), deriva, controla fugas y abre el PR |
 | Revisión posterior | `ux_review.py` | Compara todos los criterios y las capturas (privadas) y publica solo el informe de diferencias |
@@ -71,8 +71,15 @@ el ensayo que lo demuestra. "Ahora" es este PR; "Después" es un PR posterior, s
 
 1. **Pedidos en curso.** `applies_to_requests_created_after` (`ux_stage_v1.json`) se fija en el PR que conecta T7:
    los pedidos anteriores dan `LEGACY` y siguen el flujo de hoy; sus recibos se reproducen igual (PG-06).
-2. **Sombra.** `mode: SHADOW`: la etapa corre, mide e informa, y no pausa. Pasa a `ENFORCED` solo con el sí del
-   owner, después del ensayo real.
+2. **Sombra, luego obligatoria.** `mode: SHADOW` hasta CHG-1059: la etapa corría, medía e informaba, y no pausaba.
+   Desde CHG-1059 (decisión del owner del 17/12/2026) `mode: ENFORCED` con `enforced_for_requests_created_after`
+   `2026-12-17T17:00:00Z`: solo los pedidos creados después pausan en T7 y llevan la especificación y la suite al lote
+   FRONTEND (`ux_request.effective_mode`); los anteriores, req-1426 incluido, siguen en `SHADOW` byte a byte.
+   - El lote FRONTEND recibe todos los casos de la suite, compactos, dentro de `especificacion_visual.json`
+     (`LF_LOT_VISUAL_SPEC_V2`); el archivo de la suite ya no es ruta de contexto, sigue en el espacio de trabajo y lo
+     corre `frontend-visual-suite`.
+   - Si aun así el lote no cabe, como último paso antes de frenar ceden las fuentes de la otra área de implementación
+     (`pilot/worker_v08/context_yield.py`): siguen protegidas y en el espacio de trabajo, y el recibo las nombra.
 3. **Ensayo real.** El login de Saly con su prototipo, que entrega el coordinador ya cifrado.
    - La especificación debe detectar lo que encontró la prueba en vivo.
    - Se llega hasta las plantillas y los briefs.
