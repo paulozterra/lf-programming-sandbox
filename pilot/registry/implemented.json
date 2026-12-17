@@ -1355,8 +1355,44 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "CONTRATO",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "contracts/sbx-saly-login.openapi.yaml",
+          "sha256": "7e8d9633b987de9f1ad85d12cd235e2fcbeb2152bf16095e65255c8465b6aeda"
+        }
+      ],
+      "lot": "SOL-Cc30c7784b9bd",
+      "merge_sha": "de2ef3a7fa25322ccb7c97d385619ef9114abe3a",
+      "reasons": [],
+      "request": "req-1426",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+      ],
+      "rule_codes": [],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "81eeb87e53eefe013c36b16079ff3f4c4f651164"
+  "source_main_sha": "de2ef3a7fa25322ccb7c97d385619ef9114abe3a"
 }
