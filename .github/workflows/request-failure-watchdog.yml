@@ -91,6 +91,9 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          # CHG-1015 (owner 16/12): reads use the route's read-only App budget;
+          # comments keep GH_TOKEN. Empty when the token step failed: as before.
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m pilot.workflow_entrypoint pilot/ux/ux_watchdog.py --sweep

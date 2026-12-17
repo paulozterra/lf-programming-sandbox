@@ -29,7 +29,9 @@ READ, BOT = "read-app-token", "bot-actions-token"
 APP_SHA = "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"   # v3.4.0, verified release
 JOBS = {   # (workflow, job) -> the only steps that receive LF_GH_READ_TOKEN
     ("chain-lots.yml", "chain"): {"Reconcile trusted merge, DAG, attempts; prepare draft successors only"},
-    ("request-failure-watchdog.yml", "notify"): {"Notify request submitter from failed run"},
+    ("request-failure-watchdog.yml", "notify"): {"Notify request submitter from failed run",
+                                                 # CHG-1015: the UX silence alert reads with it too.
+                                                 "UX routine silence alert (CHG-1003, scheduled sweep only)"},
     ("r1-reconcile.yml", "wake"): {"Inspect CP3.6 queue and dispatch current-main sweep only when stale"},
     ("train-handoff.yml", "route"): {"Validate Train merger, dispatch ci.yml on exact main, gate next stage"},
     ("train-handoff.yml", "watch"): {"Wait for exactly the expected next workflow or report stalled stage"},
@@ -305,6 +307,33 @@ def test_workflow_token_step_is_optional_pinned_and_read_only(name, job_name):
             assert name == "chain-lots.yml" or s["env"]["GH_TOKEN"] == "${{ github.token }}"
     text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
     assert "echo" not in "\n".join(l for l in text.splitlines() if "LF_GH_READ_TOKEN" in l)
+
+
+def test_chg1015_ux_watchdog_t48_and_ux_review_read_with_the_app_token(monkeypatch):
+    import subprocess as sp
+    from pilot.audit import request_trigger
+    from pilot.ux import ux_review_request, ux_watchdog
+    seen = []
+
+    def fake(argv, **kwargs):
+        env = kwargs.get("env") or {}
+        seen.append((argv[2] == "-X", env.get("GH_TOKEN")))
+        return sp.CompletedProcess(argv, 0, "[]", "")
+    monkeypatch.setenv("GH_TOKEN", BOT)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", READ)
+    for module in (ux_watchdog, ux_review_request):
+        monkeypatch.setattr(module.subprocess, "run", fake)
+        module._gh(["repos/o/r/issues?state=open&per_page=100"])
+        module._gh(["-X", "POST", "repos/o/r/issues/1/comments"], {"body": "x"})
+    monkeypatch.setattr(request_trigger.subprocess, "run", fake)
+    request_trigger.gh("repos/o/r/issues?state=all&per_page=100&page=1")
+    request_trigger.gh("-X", "POST", "repos/o/r/issues", data={"title": "t"})
+    # Reads carry the App token; writes inherit the environment (GH_TOKEN, the bot).
+    assert seen == [(False, READ), (True, None)] * 3
+    seen.clear()
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "")
+    ux_watchdog._gh(["repos/o/r/issues?state=open&per_page=100"])
+    assert seen == [(False, None)]                       # no App token: as before
 
 
 def test_every_job_of_the_four_workflows_is_accounted_for():

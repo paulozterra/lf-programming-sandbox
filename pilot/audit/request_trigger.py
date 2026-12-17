@@ -35,6 +35,7 @@ import build_input as bi  # noqa: E402
 from audit_config import AuditConfigError, load  # noqa: E402
 from pilot.orchestrator.request_lifecycle import require_finalized_audit, RequestStateError
 from pilot.orchestrator import request_lifecycle as rl
+from pilot.github_tokens import gh_read_env
 from pilot.audit import audit_lifecycle as al
 from pilot.config.project_config import storage, storage_path
 
@@ -56,8 +57,9 @@ def gh(*args: str, data: dict | None = None) -> str:
     cmd = ["gh", "api", *args]
     if data is not None:
         cmd += ["--input", "-"]
+    # CHG-1015: a read uses LF_GH_READ_TOKEN when the workflow exposes it; writes keep GH_TOKEN.
     out = subprocess.run(cmd, input=json.dumps(data) if data is not None else None,
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=60, env=gh_read_env(cmd))
     if out.returncode != 0:
         raise RuntimeError("AUDIT_TRIGGER_GITHUB_FAILED")
     return out.stdout
