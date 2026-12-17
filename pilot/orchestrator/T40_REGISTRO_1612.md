@@ -1,6 +1,8 @@
 # La T40 del registro: qué agrega y cómo sacarla del camino crítico · 16/12/2026
 
-**Estado:** diseño para decidir. No cambia nada de la ruta todavía. CHG-1016.
+**Estado:** diseño. No cambia nada de la ruta. CHG-1016.
+
+**Decisión del owner (17/12):** opción A aprobada con condiciones: nunca dos T40 completas para el mismo head, sin tocar el Train ni T52, y ensayo previo con la corrida reservada. Se implementa en su propio PR (CHG-1017). El hallazgo del `task_id` queda como hallazgo aparte (sección 5), sin cambios.
 
 Encargo del owner (16/12, 19:11, punto 3): "una sola corrida [de `route-rehearsal.yml`] para medir qué agrega el T40 del registro y diseñar la reutilización de su recibo".
 
@@ -68,7 +70,7 @@ Comparé las dos entradas con el código de entonces, en worktrees desechables y
 
 Conclusión: la T40 del registro repite la de la T40 del examen sobre el mismo árbol. Lo único nuevo es el contexto del EKB (la simulación pasa `ekb_lookup=None`), más el `task_id` en las variantes.
 
-**Hallazgo aparte (no lo cambié):** para una variante, el registro simulado de la T40 del examen lleva el `task_id` de la plantilla y no el de la variante. Toca el examinador; decide el owner.
+Ver el hallazgo de la sección 5 sobre las variantes.
 
 ## 3. Opciones
 
@@ -107,3 +109,12 @@ Conclusión: la T40 del registro repite la de la T40 del examen sobre el mismo �
 | Medido | 54:52 | 14:26:32 → 15:21:24 |
 | Con A | ≈49:15 | ≈5:35 menos |
 | Con A y la opción 3a′ (aplazada por el owner) | ≈43:30 | — |
+
+## 5. Hallazgo aparte: el `task_id` de las variantes (toca el examinador; sin cambios)
+
+Anotado por decisión del owner (17/12). No se cambia.
+
+- **Qué:** para una variante de registro, el registro simulado con el que la T40 del examen corre la referencia (`exam_reference_gate.simulated_registration`, CHG-0961) lleva el `task_id` de la plantilla del lote, no el de la variante.
+- **Evidencia:** en `req1364frontend22`, el simulado lleva `LF-WORKER-NATIVE-REQ1364FRONTEND2` y el real `LF-WORKER-NATIVE-REQ1364FRONTEND22`. El resto del registro coincide, salvo el EKB.
+- **Alcance:** solo la fidelidad de la T40 del examen en variantes. La T40 del registro corre con el registro real, así que el `task_id` correcto sí pasa por una T40 antes de integrar.
+- **Quién decide:** el owner, porque toca el examinador.
