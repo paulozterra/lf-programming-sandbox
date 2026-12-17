@@ -286,6 +286,18 @@
         "policy": "SBX-SALY-LOGIN-P-TIMEOUT",
         "client": "el navegador corta la espera de POST /api/saly/auth/login a los timeout_seconds de la política (15 s), con AbortSignal; al cortar muestra el error de conexión E-NETWORK, deja el formulario habilitado y no reintenta",
         "where": "el valor se declara una sola vez como constante con nombre en el cliente del login (no hay parámetros centrales en el navegador del sandbox); no hay otros números de tiempo en la lógica",
+        "gateway_error": {
+          "http_status": [
+            502,
+            504
+          ],
+          "origin": "un proxy o gateway entre el navegador y el backend; el backend nunca los responde y el contrato no los declara",
+          "shows": "SBX-SALY-LOGIN-E-NETWORK",
+          "reference_code": "ninguno: no llegó del backend",
+          "body": "no se lee: no sigue el contrato ni trae trace_code",
+          "form": "igual que al cortar la espera: queda habilitado y no se reintenta",
+          "profile": "P3.5 (perfil técnico del sandbox v1.2)"
+        },
         "obligation_areas": [
           "FRONTEND"
         ]

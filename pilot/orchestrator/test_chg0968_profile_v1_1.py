@@ -22,12 +22,17 @@ V1 = "analysis/profile/sandbox_technical_profile_v1.json"
 V1_SHA256 = "a610710a198ba103ea690c7c778c846ad8ff5765da1a8384ca9c8420dd67b147"
 
 
+V1_1 = "analysis/profile/sandbox_technical_profile_v1_1.json"
+
+
 def test_new_requests_pin_v1_1():
-    pin, reason = tp.check(ROOT)
-    assert reason is None and pin["path"] == tp.PATH != V1
+    """CHG-1051: new requests now pin v1.2 (the last version); v1.1 stays an
+    approved version that a request admitted with it still verifies."""
+    pin, reason = tp.check(ROOT, path=V1_1)
+    assert reason is None and pin["path"] == V1_1 != V1
     assert pin["profile"] == "sandbox_technical_profile_v1_1" and pin["version"] == "1.1"
     assert ra._technical_profile_valid(pin)
-    assert list(tp.VERSIONS)[-1] == tp.PATH and V1 in tp.VERSIONS
+    assert list(tp.VERSIONS)[-1] == tp.PATH and V1 in tp.VERSIONS and V1_1 in tp.VERSIONS
 
 
 def test_admitted_receipts_keep_their_v1_pin_and_the_file_is_unchanged():
@@ -61,6 +66,6 @@ def test_a_receipt_with_the_v1_1_pin_reads_back(tmp_path):
     """stored_technical_profile (T7 replays) accepts a v1.1 pin as recorded."""
     folder = tmp_path / "pilot/runs/req-990098"
     folder.mkdir(parents=True)
-    pin = tp.check(ROOT)[0]
+    pin = tp.check(ROOT, path=V1_1)[0]
     (folder / "reuse_assessment.json").write_text(json.dumps({"technical_profile": pin}), "utf-8")
     assert ra.stored_technical_profile(tmp_path, "req-990098") == (True, pin)
