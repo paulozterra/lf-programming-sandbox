@@ -159,7 +159,8 @@ def ficha_suite_path(fixture: str) -> str:
 
 def check_fichas(root: Path) -> list[str]:
     """Every ficha with a visual spec has its suite, byte for byte what the
-    spec generates; no suite without a spec."""
+    spec generates, and the asset files it declares (CHG-1053); no suite
+    without a spec."""
     problems = []
     for folder in sorted((Path(root) / "analysis/fixtures").iterdir()):
         if not folder.is_dir():
@@ -173,12 +174,50 @@ def check_fichas(root: Path) -> list[str]:
             problems.append("VISUAL_TESTS_MISSING:" + folder.name)
             continue
         try:
-            expected = suite_text(generate(visual_spec.load(spec_file)))
+            spec = visual_spec.load(spec_file)
+            expected = suite_text(generate(spec))
         except (VisualTestsBlocked, ValueError) as exc:
             problems.append(f"VISUAL_TESTS_SPEC_INVALID:{folder.name}:{str(exc)[:80]}")
             continue
+        # CHG-1053: every declared asset file is in the tree with its sha256.
+        problems += [f"{p}:{folder.name}" for p in visual_spec.asset_problems(Path(root), spec)]
         if suite_file.read_text("utf-8") != expected:
             problems.append("VISUAL_TESTS_STALE:" + folder.name)
+    return problems + undeclared_public_files(Path(root))
+
+
+def undeclared_public_files(root: Path) -> list[str]:
+    """CHG-1053: every file in the FRONTEND public folder is an asset some
+    ficha declares (its contract's ``visual.brand_assets`` or its visual
+    spec's ``assets``), with that sha256. A UX PR cannot slip in an image or
+    font the spec does not declare (rule 3: a declared new asset makes the PR
+    OWNER_REQUIRED)."""
+    import hashlib
+    from pilot.config import project_config
+    public = Path(root) / project_config.area_component("FRONTEND", "npm")["root"].rstrip("/") / "public"
+    declared: dict[str, set] = {}
+    for folder in sorted((Path(root) / "analysis/fixtures").iterdir()):
+        rows = []
+        try:
+            contract = json.loads((folder / "screen_contract.json").read_text("utf-8")).get("contract") or {}
+            rows += (contract.get("visual") or {}).get("brand_assets") or []
+        except (OSError, ValueError, AttributeError):
+            pass
+        try:
+            rows += visual_spec.load(folder / "visual_spec.json").get("assets") or []
+        except (OSError, ValueError, AttributeError):
+            pass
+        for row in rows:
+            if isinstance(row, dict) and isinstance(row.get("path"), str):
+                declared.setdefault(row["path"], set()).add(row.get("sha256"))
+    problems = []
+    if public.is_dir():
+        for path in sorted(p for p in public.rglob("*") if p.is_file() or p.is_symlink()):
+            rel = path.relative_to(Path(root)).as_posix()
+            if path.is_symlink() or rel not in declared:
+                problems.append("VISUAL_ASSET_UNDECLARED:" + rel)
+            elif hashlib.sha256(path.read_bytes()).hexdigest() not in declared[rel]:
+                problems.append("VISUAL_ASSET_UNDECLARED_SHA256:" + rel)
     return problems
 
 

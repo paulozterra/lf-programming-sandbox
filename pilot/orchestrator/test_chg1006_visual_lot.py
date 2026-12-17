@@ -34,6 +34,9 @@ def _spec(contract: dict) -> dict:
                               contract=contract, fixture="sbx_saly_login", prototype=BLOCK, date="2026-12-16")
 
 
+SYNTHETIC_BG = b"synthetic login background (CHG-1053): no file in the synthetic rehearsal"
+
+
 @pytest.fixture()
 def repo(tmp_path) -> Path:
     """A minimal root: the ficha with prototype, spec and suite; one request."""
@@ -47,6 +50,15 @@ def repo(tmp_path) -> Path:
     spec = _spec(doc["contract"])
     (ficha / "visual_spec.json").write_text(json.dumps(spec))
     (ficha / "visual_tests.json").write_text(visual_tests.suite_text(visual_tests.generate(spec)))
+    # CHG-1053: the asset files the spec declares (the synthetic background's
+    # sha256 is that of its placeholder bytes).
+    for asset in spec["assets"]:
+        target = root / asset["path"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if asset["origin"] == "REPO":
+            target.write_bytes((ROOT / asset["path"]).read_bytes())
+        else:
+            target.write_bytes(SYNTHETIC_BG)
     run = root / "pilot/runs/req-9"
     run.mkdir(parents=True)
     (run / "request.md").write_text("implementa SBX-SALY-LOGIN\n")
@@ -130,6 +142,20 @@ def test_check_fichas(repo, monkeypatch, tmp_path):
     assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_STALE:sbx_saly_login"]
     (repo / FICHA / "visual_tests.json").unlink()
     assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_MISSING:sbx_saly_login"]
+    (repo / FICHA / "visual_tests.json").write_text(visual_tests.suite_text(visual_tests.generate(
+        json.loads((repo / FICHA / "visual_spec.json").read_text()))))
+    # CHG-1053: a declared asset with other bytes, and a public file no ficha declares.
+    bg = repo / "frontend/public/brand/saly/sbx-saly-login-bg.jpg"
+    bg.write_bytes(b"other")
+    assert visual_tests.check_fichas(repo) == [
+        "VISUAL_ASSET_FILE_SHA256:SBX-SALY-ASSET-LOGIN-BG:sbx_saly_login",
+        "VISUAL_ASSET_UNDECLARED_SHA256:frontend/public/brand/saly/sbx-saly-login-bg.jpg"]
+    bg.write_bytes(SYNTHETIC_BG)
+    (repo / "frontend/public/brand/saly/sbx-saly-extra.png").write_bytes(b"x")
+    assert visual_tests.check_fichas(repo) == ["VISUAL_ASSET_UNDECLARED:frontend/public/brand/saly/sbx-saly-extra.png"]
+    (repo / "frontend/public/brand/saly/sbx-saly-extra.png").unlink()
+    bg.unlink()
+    assert visual_tests.check_fichas(repo) == ["VISUAL_ASSET_FILE_MISSING:SBX-SALY-ASSET-LOGIN-BG:sbx_saly_login"]
     (repo / FICHA / "visual_spec.json").unlink()
     (repo / FICHA / "visual_tests.json").write_text("{}\n")
     assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_ORPHAN:sbx_saly_login"]
