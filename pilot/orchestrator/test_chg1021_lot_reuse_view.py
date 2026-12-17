@@ -240,21 +240,22 @@ def test_t4_replays_a_registration_with_its_view():
 
 @pytest.fixture(scope="module")
 def pinned(tmp_path_factory):
-    have = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", PINNED + "^{commit}"],
-                          capture_output=True)
-    if have.returncode != 0:
-        pytest.skip("pinned commit not in this clone")
-    tree = tmp_path_factory.mktemp("pinned") / "w"
-    subprocess.run(["git", "-C", str(ROOT), "worktree", "add", "--detach", str(tree), PINNED],
-                   check=True, capture_output=True, timeout=120)
-    yield tree
-    subprocess.run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(tree)],
-                   capture_output=True, timeout=120)
+    from pilot import pinned_repo
+    tree = pinned_repo.checkout(tmp_path_factory.mktemp("pinned") / "main", PINNED, paths=None)
+    # The examiner's simulation ran with main at this commit (lot_preflight
+    # requires the base to be an ancestor of main).
+    for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+        subprocess.run(["git", "-C", str(tree), "update-ref", ref, PINNED],
+                       check=True, capture_output=True, timeout=60)
+    return tree
 
 
 def _simulate(tree: Path, task: str):
     import exam_reference_gate as gate
-    return gate.simulated_registration(ROOT, tree, "req-1426", task, tree, PINNED)
+    # The code under test is this checkout's; every request file is read from
+    # the pinned tree (CHG-0972).
+    code = HERE.parents[1]
+    return gate.simulated_registration(code, tree, "req-1426", task, tree, PINNED)
 
 
 @pytest.mark.parametrize("task,area_limit", [("req1426contrato1", 190000),

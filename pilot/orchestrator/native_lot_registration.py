@@ -261,11 +261,12 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     view_extra: dict = {}
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
+        extra = {**memory_extra, **view_extra}   # CHG-1021: the view, when asked for
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,
-            requirement_ids=examinable_requirements(lot), **memory_extra, ekb_markdown=ekb,
-            ekb_manifest=ekb_manifest, **view_extra)
+            requirement_ids=examinable_requirements(lot), **extra, ekb_markdown=ekb,
+            ekb_manifest=ekb_manifest)
 
     def log(**row):
         print(json.dumps({**row, "task_name": task_name}), file=sys.stderr)
