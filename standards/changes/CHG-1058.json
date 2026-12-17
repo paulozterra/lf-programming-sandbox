@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1058",
+  "title": "Perfil técnico del sandbox v1.3: páginas provisionales con enlace según la sesión (P3.4) y cierre de sesión en el cliente aunque el servidor no lo confirme (P3.9)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisiones del owner del 17/12/2026 (decision-owner-home-y-visual-20261217.md, puntos 2 y 3)."
+  },
+  "reason": "Decisiones del owner del 17/12/2026 (decision-owner-home-y-visual-20261217.md, Drive LF, 2682 bytes, sha256 5829b4266f972d879f191f4a4129b21e6adf15b4141feec93fc30cf7587d04fd), puntos 2 y 3, como reglas generales del perfil técnico. Encargo: prompt-constructor-perfil-v1-3-y-ux-obligatoria-20261217.md, punto 1 (sesión UX, serie 1050–1099).\n\nQUÉ CAMBIA:\n1. Perfil técnico del sandbox v1.3 (analysis/profile/sandbox_technical_profile_v1_3.json, su esquema y su vista .md), con la misma forma que la v1.1 y la v1.2: archivos nuevos al lado de los anteriores, que no cambian.\n   - P3.4 (páginas provisionales, \"Vista de referencia\"): con sesión válida, el enlace es \"Ir a Inicio\", a la ruta por defecto; sin sesión, es \"Volver al inicio de sesión\", a la ruta del login del producto; nunca un enlace a la misma página. Origen \"REV y Saly L20; enlaces según la sesión: OWNER (17/12/2026)\" (clases REV y OWNER), approved_on 2026-12-17.\n   - P3.9 (nuevo, cierre de sesión en el cliente): si el servidor no confirma el cierre (error de red, respuesta 5xx o 401), el cliente borra igual el token guardado y va al login del producto; la sesión del servidor vence sola por inactividad (P2.7). Origen \"OWNER (17/12/2026)\".\n   - El resto de los puntos, byte a byte igual que la v1.2. approved_text nombra el documento de la decisión (sha256 y bytes), la base v1.2 (el encargo del 16/12) y el sha256 de la vista completa. El título suma \"P3.4 y P3.9 el 17/12/2026\".\n2. technical_profile.VERSIONS suma la v1.3 y PATH (lo que comprueba y fija un pedido nuevo) pasa a ella. Los pedidos nuevos fijan la v1.3; los admitidos conservan su pin (v1, v1.1 o v1.2) y PG-06 lee ese archivo en su commit de origen.\n3. Pruebas: test_technical_profile comprueba la v1.3 como vigente, la v1.2 por su ruta (sigue verificable) y que la v1.3 cambia solo P3.4 y agrega P3.9; test_chg1051 comprueba la v1.2 por su ruta y que P3.5 sigue igual en la v1.3.\n\nQUÉ FICHAS CAMBIAN DE COMPORTAMIENTO CON LA v1.3 (en su próximo pedido, porque el perfil es global y lo fija el análisis de cada pedido nuevo; el código ya integrado no se corrige solo):\n- sbx_saly_login (integrado por req-1306…1364): sus dos páginas provisionales no cumplen P3.4. /saly-inicio muestra \"Vista de referencia\" con sesión válida y enlaza \"Ir a Inicio\" a /saly-inicio, la misma página. /saly-recuperar (sin sesión) enlaza \"Ir a Inicio\" a /saly-inicio, cuando sin sesión debe ser \"Volver al inicio de sesión\" a /saly-login. Queda anotado para el próximo pedido del login (no lo toca req-1426, que termina con la v1.2).\n- sbx_saly_home: tiene SBX-SALY-HOME-R-LOGOUT; con P3.9 su cierre de sesión borra el token y va a /saly-login aunque el servidor no confirme. Lo recoge la ficha del Home v2 (decisión del owner, punto 2) y su pedido, que fijará la v1.3.\n- sbx_b2b_login, sbx_auth_login, sbx_colab_list, sbx_rem_list y las fichas de demostración: no tienen páginas provisionales ni cierre de sesión; no cambian.\n\nREGLA 8, LOS 18 PEDIDOS (local, Postgres en el 5440, main 26723427 contra esta rama con el mismo commit base, un caso a la vez): en todos son iguales el código de salida, la salida, los bloqueos, los lotes y las plantillas. La única diferencia fuera de huellas es el pin del perfil (v1.2 → v1.3: path, profile, version y su sha256) en reuse_assessment.json de los 9 pedidos que llegan a la reutilización (req-175, 180, 186, 1095, 1201, 1306, 1323, 1338 y 1364). Los otros 9, idénticos. Ningún pedido espera una decisión, así que el cambio del pin no reanuda ninguno. req-1426 no se toca: su análisis ya está fijado con la v1.2.\n\nPRESUPUESTO DE API: 0 llamadas nuevas a la API de GitHub; el perfil se lee del árbol local. Llamadas por corrida y corridas por hora en el peor caso: las mismas (PRESUPUESTO_API_1612.md). API_CALLS: +0.\n\nPRUEBAS LOCALES: paso de análisis del CI (821 pasan), paso T7 (545 pasan, 4 omitidas), test_pg37_evidence (15), test_chg0968, test_chg0954, test_chg0969, test_chg1021, test_chg0967 y test_route_rehearsal, technical_profile --check, changes.py check y diff_check.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba que lo demuestra |\n| Perfil técnico (analysis/profile/*_v1_3.*) | decisión del owner del 17/12 y la v1.2 | análisis A1–A9 (pin), reuse_assessment, decision_packet, write_scope, PG-06 | P3.4 reescrito, P3.9 nuevo | v1, v1.1 y v1.2 siguen verificables con su pin | test_technical_profile (análisis del CI) |\n| technical_profile.py | VERSIONS | los mismos | PATH pasa a la v1.3 | los pedidos nuevos fijan la v1.3 | technical_profile --check; test_chg0968, test_chg1051 |\n| reuse_assessment y PG-06 | pin del perfil | T7, H_REPORT | el pin de los pedidos nuevos | los recibos viejos se reproducen con su pin | regla 8 (18 pedidos); test_pg37_evidence |\n| write_scope (CHG-0967) | nombres entre comillas invertidas del perfil | T7 | nada: P3.4 y P3.9 no nombran archivos | — | test_chg0967_write_scope |\n| Fichas sbx_saly_login y sbx_saly_home | el perfil | sus próximos pedidos | nada en este PR | el login se corrige en su próximo pedido; el Home, en su ficha v2 | — |\n| ensayo de ruta (route_rehearsal) | el perfil | owner | nada | — | test_route_rehearsal |\n\nREGLA 3: solo contenido derivado (reglas del sandbox redactadas desde la decisión del owner). REGLA 4: no se leyeron exámenes.\n\nCLASE: EDITORIAL (changes.py check: no cambia ninguna regla del catálogo STD ni el CI). Lo que cambia es el perfil técnico del sandbox (una versión nueva al lado de las anteriores).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "analysis/host/technical_profile.py",
+      "analysis/host/test_technical_profile.py",
+      "analysis/profile/sandbox_technical_profile_v1_3.json",
+      "analysis/profile/sandbox_technical_profile_v1_3.md",
+      "analysis/profile/sandbox_technical_profile_v1_3.schema.json",
+      "pilot/orchestrator/test_chg1051_login_v6_4.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1058.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1444"
+  }
+}

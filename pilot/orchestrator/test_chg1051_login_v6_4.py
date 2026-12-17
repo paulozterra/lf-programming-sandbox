@@ -55,8 +55,12 @@ def _find(node, key, found):
 
 
 def test_new_requests_pin_the_profile_v1_2_and_its_p35_names_502_and_504():
-    pin, reason = tp.check(ROOT)
-    assert reason is None and pin["path"] == tp.PATH == V1_2 and pin["version"] == "1.2"
+    """CHG-1058: new requests now pin v1.3 (the last version), which keeps
+    P3.5 as v1.2 wrote it; v1.2 stays an approved, verifiable version."""
+    pin, reason = tp.check(ROOT, path=V1_2)
+    assert reason is None and pin["path"] == V1_2 and pin["version"] == "1.2" and V1_2 in tp.VERSIONS
+    current = {p["id"]: p for p in _json(ROOT / tp.PATH)["points"]}["P3.5"]
+    assert current == {p["id"]: p for p in _json(ROOT / V1_2)["points"]}["P3.5"]
     p35 = {p["id"]: p for p in _json(ROOT / V1_2)["points"]}["P3.5"]
     assert "502 o 504" in p35["text"] and "sin código de referencia" in p35["text"]
 
