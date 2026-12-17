@@ -57,6 +57,10 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # registration variant (req1364frontend22) on the real request, from the
 # examiner's queue to the Worker's start, with a synthetic exam in the
 # examiner's environment (read-only token, every write recorded, none sent).
+# CHG-1018 adds early-t40: the early T40 of a registration draft (CHG-1017) on
+# req-1364's real draft #1375, with the Train's approval and fallback, the E2
+# retire trigger and the H_REPORT attribution (read-only token, GitHub as of
+# 15/12, every write recorded, none sent).
 # A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
@@ -77,7 +81,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40]
       request:
         description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure"
         required: false
