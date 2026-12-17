@@ -1,0 +1,263 @@
+{
+  "covers": [
+    "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+    "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+    "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+    "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+    "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING",
+    "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+    "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+    "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION"
+  ],
+  "cases": [
+    {
+      "id": "saly-characterization-main-light",
+      "path": "/saly-login",
+      "selector": "main.saly-page[data-theme='light']",
+      "count": 1,
+      "css": {
+        "background-color": "rgb(255, 255, 255)",
+        "color": "rgb(8, 22, 49)"
+      },
+      "color_scheme": "light"
+    },
+    {
+      "id": "saly-characterization-brand-desktop",
+      "path": "/saly-login",
+      "selector": "aside.saly-brand-panel[aria-label='Saly Empresas']",
+      "count": 1,
+      "css": {
+        "display": "flex"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "saly-characterization-brand-logo",
+      "path": "/saly-login",
+      "selector": ".saly-brand-panel img[alt='Saly']",
+      "count": 1,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "saly-characterization-heading",
+      "path": "/saly-login",
+      "selector": ".saly-form-column header h1",
+      "count": 1,
+      "text": "Iniciar sesión",
+      "css": {
+        "font-size": "22px",
+        "font-weight": "700"
+      }
+    },
+    {
+      "id": "saly-characterization-email-label",
+      "path": "/saly-login",
+      "selector": "label[for='saly-email']",
+      "count": 1,
+      "text": "Correo electrónico"
+    },
+    {
+      "id": "saly-characterization-email-autocomplete",
+      "path": "/saly-login",
+      "selector": "input#saly-email.saly-focus[type='email'][autocomplete='username'][required]",
+      "count": 1,
+      "css": {
+        "min-height": "44px"
+      }
+    },
+    {
+      "id": "saly-characterization-password-label",
+      "path": "/saly-login",
+      "selector": "label[for='saly-password']",
+      "count": 1,
+      "text": "Contraseña"
+    },
+    {
+      "id": "saly-characterization-password-autocomplete",
+      "path": "/saly-login",
+      "selector": "input#saly-password.saly-focus[type='password'][autocomplete='current-password'][required]",
+      "count": 1
+    },
+    {
+      "id": "saly-characterization-password-toggle",
+      "path": "/saly-login",
+      "selector": "button.saly-visibility.saly-focus[aria-label='Mostrar contraseña'][aria-pressed='false']",
+      "count": 1,
+      "css": {
+        "min-width": "44px"
+      }
+    },
+    {
+      "id": "saly-characterization-single-flight-idle",
+      "path": "/saly-login",
+      "selector": "form.saly-form:has(button.saly-cta[type='submit'][aria-busy='false']:not([disabled])):has(span[role='status'][aria-live='polite'])",
+      "count": 1
+    },
+    {
+      "id": "saly-characterization-single-flight-submit-idle-label",
+      "path": "/saly-login",
+      "selector": "button.saly-cta[type='submit'][aria-busy='false']:not([disabled])",
+      "count": 1,
+      "text": "Ingresar",
+      "css": {
+        "cursor": "pointer"
+      }
+    },
+    {
+      "id": "saly-characterization-single-flight-status-region",
+      "path": "/saly-login",
+      "selector": "form.saly-form span[role='status'][aria-live='polite']:visible",
+      "count": 0,
+      "derived_from": "En reposo el span aria-live está vacío, por lo que no es visible. Durante pending anuncia «Ingresando…»."
+    },
+    {
+      "id": "saly-characterization-submit-token-gap",
+      "path": "/saly-login",
+      "selector": "form.saly-form",
+      "count": 1,
+      "css": {
+        "gap": "24px"
+      }
+    },
+    {
+      "id": "saly-characterization-recovery-route",
+      "path": "/saly-login",
+      "selector": "form.saly-form a[href='/saly-recuperar']",
+      "count": 1,
+      "text": "¿Olvidaste tu contraseña?"
+    },
+    {
+      "id": "saly-characterization-return-query",
+      "path": "/saly-login?next=/saly-inicio",
+      "selector": "section.saly-form-column h1",
+      "count": 1,
+      "text": "Iniciar sesión"
+    },
+    {
+      "id": "saly-characterization-session-check-hook",
+      "path": "/saly-login",
+      "selector": "main.saly-page form.saly-form input#saly-email:not([disabled])",
+      "count": 1
+    },
+    {
+      "id": "saly-characterization-support-entry",
+      "path": "/saly-login",
+      "selector": "section.saly-form-column button.saly-text-button",
+      "count": 1,
+      "text": "Contactar a soporte"
+    },
+    {
+      "id": "saly-characterization-legal-terms",
+      "path": "/saly-login",
+      "selector": "footer.saly-footer button.saly-text-button:has-text('Términos y condiciones')",
+      "count": 1,
+      "text": "Términos y condiciones"
+    },
+    {
+      "id": "saly-characterization-legal-privacy",
+      "path": "/saly-login",
+      "selector": "footer.saly-footer button.saly-text-button:has-text('Política de privacidad')",
+      "count": 1,
+      "text": "Política de privacidad"
+    },
+    {
+      "id": "saly-characterization-theme-options",
+      "path": "/saly-login",
+      "selector": "select#saly-theme:has(option[value='system']):has(option[value='light']):has(option[value='dark'])",
+      "count": 1,
+      "text": "Automático"
+    },
+    {
+      "id": "saly-characterization-mobile-brand-visible",
+      "path": "/saly-login",
+      "selector": ".saly-mobile-brand:visible",
+      "count": 1,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "saly-characterization-mobile-panel-hidden",
+      "path": "/saly-login",
+      "selector": ".saly-brand-panel:visible",
+      "count": 0,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "id": "saly-characterization-desktop-mobile-brand-hidden",
+      "path": "/saly-login",
+      "selector": ".saly-mobile-brand:visible",
+      "count": 0,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "id": "saly-characterization-tablet-panel-visible",
+      "path": "/saly-login",
+      "selector": ".saly-brand-panel:visible",
+      "count": 1,
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      }
+    },
+    {
+      "id": "saly-characterization-flight-busy-label-invariant",
+      "path": "/saly-login",
+      "selector": "form.saly-form:has(button.saly-cta[aria-busy='true']:not(:has-text('Ingresando…')))",
+      "count": 0,
+      "derived_from": "AUTH-SINGLE-FLIGHT, processing_label de la ficha: si hay intento en curso el botón anuncia «Ingresando…»."
+    },
+    {
+      "id": "saly-characterization-flight-busy-disabled-invariant",
+      "path": "/saly-login",
+      "selector": "form.saly-form:has(button.saly-cta[aria-busy='true']:not([disabled]))",
+      "count": 0,
+      "derived_from": "AUTH-SINGLE-FLIGHT: el botón de envío debe deshabilitarse cuando hay un intento en curso."
+    },
+    {
+      "id": "saly-characterization-flight-busy-status-invariant",
+      "path": "/saly-login",
+      "selector": "form.saly-form:has(button.saly-cta[aria-busy='true']):not(:has(span[role='status'][aria-live='polite']:has-text('Ingresando…')))",
+      "count": 0,
+      "derived_from": "El estado de procesamiento muestra el mismo texto en la región aria-live durante pending."
+    },
+    {
+      "id": "saly-characterization-flight-busy-input-invariant",
+      "path": "/saly-login",
+      "selector": "form.saly-form:has(button.saly-cta[aria-busy='true']):has(input#saly-email:not([disabled]),input.saly-password-input:not([disabled]))",
+      "count": 0,
+      "derived_from": "Con pending la UI deshabilita los campos y el handler impide la reentrada mediante inFlight.current."
+    },
+    {
+      "id": "saly-characterization-flight-idle-label-invariant",
+      "path": "/saly-login",
+      "selector": "form.saly-form button.saly-cta[aria-busy='false']:has-text('Ingresando…')",
+      "count": 0,
+      "derived_from": "En reposo aparece «Ingresar»; no debe anunciarse procesamiento."
+    },
+    {
+      "id": "saly-characterization-flight-idle-enabled-invariant",
+      "path": "/saly-login",
+      "selector": "form.saly-form button.saly-cta[aria-busy='false'][disabled]",
+      "count": 0,
+      "derived_from": "En reposo el botón vuelve a estar habilitado."
+    }
+  ]
+}
