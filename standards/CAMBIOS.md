@@ -530,7 +530,7 @@
 | CHG-1018 | EDITORIAL | Ensayo early-t40: la T40 temprana del borrador de registro (CHG-1017) sobre el borrador real #1375 de req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1421 |
 | CHG-1019 | ADDITIVE | Reutilizar lo que ya cumple aunque cambie la huella: diferencia exacta y verificador DATA_SEED, en sombra en T7 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1424 |
 | CHG-1020 | ADDITIVE | Reutilizar lo que ya cumple aunque cambie la huella: modo obligatorio (se activa al integrar), con reproducción por git y vuelta a sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1425 |
-| CHG-1021 | ADDITIVE | Contexto del lote que no cabe: el informe T7 del pedido cede primero como vista del lote; los controles siguen leyendo el informe completo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/PENDIENTE |
+| CHG-1021 | ADDITIVE | Contexto del lote que no cabe: el informe T7 del pedido cede primero como vista del lote; los controles siguen leyendo el informe completo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1436 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |
