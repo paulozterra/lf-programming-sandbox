@@ -248,9 +248,13 @@ def verify(old: dict, new: dict, root: Path, *, rows_of=table_rows) -> dict:
 
 # --- 3. per request -----------------------------------------------------------
 
-def evaluate(package: dict, registry: dict, root: Path, reuse: dict, *, rows_of=table_rows) -> dict:
+def evaluate(package: dict, registry: dict, root: Path, reuse: dict, *, rows_of=table_rows,
+             git_root: Path | None = None) -> dict:
     """Every requirement the receipt programs again only because its rule's
-    content changed: is the new content already met by main?"""
+    content changed: is the new content already met by main? ``root`` is the
+    base tree; ``git_root`` (default ``root``) the repository whose history
+    holds the registered merges (PG-06 replays from a view without git)."""
+    git_root = root if git_root is None else git_root
     from pilot.orchestrator import reuse_assessment, rule_fingerprint
     decisions = {r.get("requirement_id"): r for r in reuse.get("obligations") or []
                  if isinstance(r, dict)}
@@ -266,14 +270,14 @@ def evaluate(package: dict, registry: dict, root: Path, reuse: dict, *, rows_of=
             continue
         area = reuse_assessment._scope_area(requirement)
         current = rule_fingerprint.content(package, rule, area)
-        registered = rule_fingerprint.registered(root, entry, rule)
+        registered = rule_fingerprint.registered(git_root, entry, rule)
         if current is None or registered == hashlib.sha256(_canonical(current)).hexdigest():
             continue
         item = {"requirement_id": rid, "rule_code": rule, "area": area,
                 "decision": row.get("decision"), "registered": registered,
                 "current": hashlib.sha256(_canonical(current)).hexdigest(),
                 "merge_sha": entry.get("merge_sha")}
-        old, reason = registered_content(root, entry, rule, area)
+        old, reason = registered_content(git_root, entry, rule, area)
         if old is None:
             item.update(result=NOT_VERIFIED, reason=reason, verifier=None, delta=[])
         else:
@@ -328,15 +332,113 @@ def shadow(root: Path, slug: str, package: dict, lots: dict | None) -> list[str]
                 "API_CALLS:T7_CONTENT_EQUIVALENCE:0"]
 
 
-# --- ENFORCED (not active: needs the owner's yes after the rehearsal) ---------
+# --- ENFORCED (CHG-1020) -------------------------------------------------------
+#
+# The mode lives in content_equivalence_v1.json. ENFORCED: a NEW request's
+# receipt records the policy {version, base_commit} and every VERIFICADA row
+# is reused as is with the proof as evidence, so its lot is not planned.
+# SHADOW (the way back): new requests are planned as today and T7 only
+# reports. Whatever the mode, a stored receipt is replayed as it was written:
+# with the policy, from its stored verdict (no database: the delta and the
+# migrations' sha256 are checked again with git); without it, untouched.
 
 EQUIVALENT_EVIDENCE = "registered_rule_content_equivalent"
+CONFIG = Path(__file__).resolve().with_name("content_equivalence_v1.json")
+CONFIG_VERSION = "SBX_RULE_EQUIVALENCE_STAGE_V1"
+MODES = ("SHADOW", "ENFORCED")
+_SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 
 
-def apply(reuse: dict, report: dict, registry: dict, root: Path) -> dict:
-    """The receipt as the ENFORCED mode would write it: a VERIFICADA row is
-    reused as is (read-only context of its registry entry) with the proof as
-    evidence. T7 does not call this yet; the rehearsal does."""
+def mode(path: Path = CONFIG) -> tuple[str, str | None]:
+    """(mode, problem). An unreadable or invalid config is SHADOW: the safe
+    side is planning the lot as today."""
+    try:
+        data = json.loads(Path(path).read_text("utf-8"))
+    except (OSError, ValueError):
+        return "SHADOW", "CONFIG_ILEGIBLE"
+    if not isinstance(data, dict) or data.get("schema_version") != CONFIG_VERSION \
+            or data.get("mode") not in MODES:
+        return "SHADOW", "CONFIG_INVALIDA"
+    return data["mode"], None
+
+
+def policy(base_sha: str) -> dict:
+    return {"version": VERSION, "base_commit": base_sha}
+
+
+def policy_valid(value) -> bool:
+    return (isinstance(value, dict) and set(value) == {"version", "base_commit"}
+            and value["version"] == VERSION and isinstance(value["base_commit"], str)
+            and bool(_SHA40.fullmatch(value["base_commit"])))
+
+
+def _git_bytes(root: Path, commit: str, rel: str) -> bytes | None:
+    done = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{rel}"],
+                          capture_output=True, timeout=60)
+    return done.stdout if done.returncode == 0 else None
+
+
+def migrations_digest_at(root: Path, commit: str, migrations: list) -> str | None:
+    """The table_rows digest of ``migrations`` as they are at ``commit``."""
+    if not isinstance(migrations, list) or not migrations:
+        return None
+    digest = hashlib.sha256()
+    for rel in migrations:
+        data = _git_bytes(root, commit, rel) if isinstance(rel, str) else None
+        if data is None:
+            return None
+        digest.update(rel.encode() + b"\0" + data + b"\0")
+    return digest.hexdigest()
+
+
+def _no_database(root: Path, table: str):
+    raise EquivalenceError("EQUIVALENCIA_SIN_BASE")
+
+
+def replay_proof(stored: dict, package: dict, registry: dict, root: Path, reuse: dict,
+                 rule_policy: dict, *, git_root: Path | None = None) -> dict:
+    """The proof of a stored receipt, without a database: each stored
+    equivalent row must still have the same registered and current
+    fingerprints, merge, delta and verifier claim, and its migrations must
+    hash as recorded at the policy's base commit. Anything else is a drift."""
+    from pilot.orchestrator.reuse_assessment import ReuseBlocked
+    kept = {row.get("requirement_id"): row["evidence"] for row in stored.get("obligations") or []
+            if isinstance(row, dict) and isinstance(row.get("evidence"), dict)
+            and row["evidence"].get("kind") == EQUIVALENT_EVIDENCE}
+    git_root = root if git_root is None else git_root
+    fresh = evaluate(package, registry, root, reuse, rows_of=_no_database, git_root=git_root)
+    claims = {name: claim for name, claim, _ in CATALOG}
+    out = []
+    for item in fresh["requirements"]:
+        evidence = kept.pop(item["requirement_id"], None)
+        if evidence is None:
+            out.append({**item, "result": NOT_VERIFIED, "reason": "NO_EQUIVALENTE_EN_EL_RECIBO"})
+            continue
+        base = evidence.get("base") or {}
+        changes = [{"op": c.get("op"), "path": c.get("path")} for c in evidence.get("delta") or []
+                   if isinstance(c, dict)]
+        same = (evidence.get("key") == item["rule_code"] and evidence.get("merge_sha") == item["merge_sha"]
+                and evidence.get("registered") == item["registered"]
+                and evidence.get("current") == item["current"]
+                and evidence.get("delta") == item.get("delta")
+                and evidence.get("verifier") in claims
+                and claims[evidence["verifier"]](item.get("area") or "*", changes)
+                and base.get("migrations_sha256") is not None
+                and migrations_digest_at(git_root, rule_policy["base_commit"], base.get("migrations"))
+                == base.get("migrations_sha256"))
+        if not same:
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:EQUIVALENCIA_DRIFT")
+        out.append({**{k: v for k, v in item.items() if k != "reason"}, "result": VERIFIED,
+                    "verifier": evidence["verifier"], "proofs": evidence.get("proofs", []),
+                    "evidence": base})
+    if kept:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:EQUIVALENCIA_DRIFT")
+    return {"version": VERSION, "requirements": out}
+
+
+def apply(reuse: dict, report: dict, registry: dict, root: Path, rule_policy: dict | None = None) -> dict:
+    """The receipt of the ENFORCED mode: a VERIFICADA row is reused as is
+    (read-only context of its registry entry) with the proof as evidence."""
     from pilot.orchestrator import reuse_assessment
     proven = {r["requirement_id"]: r for r in report.get("requirements") or []
               if r.get("result") == VERIFIED}
@@ -359,4 +461,29 @@ def apply(reuse: dict, report: dict, registry: dict, root: Path) -> dict:
                                   "base": item.get("evidence", {})},
                      "reuse_context": context,
                      "reused_endpoints": sorted(entry.get("endpoints", []))})
-    return {**reuse, "obligations": rows, "rule_equivalence": {"version": VERSION}}
+    return {**reuse, "obligations": rows,
+            "rule_equivalence": dict(rule_policy) if rule_policy is not None else {"version": VERSION}}
+
+
+def enforce(reuse: dict, package: dict, registry: dict, root: Path, rule_policy: dict,
+            stored: dict | None, *, rows_of=table_rows,
+            git_root: Path | None = None) -> tuple[dict, dict]:
+    """(receipt, proof). A new receipt is proven now (database); a stored one
+    from its own verdict (git only)."""
+    if stored is None:
+        proof = evaluate(package, registry, root, reuse, rows_of=rows_of, git_root=git_root)
+    else:
+        proof = replay_proof(stored, package, registry, root, reuse, rule_policy, git_root=git_root)
+    return apply(reuse, proof, registry, root, rule_policy), proof
+
+
+def enforced_lines(proof: dict) -> list[str]:
+    lines = []
+    for item in proof.get("requirements") or []:
+        tail = (item.get("verifier") or "-") if item["result"] == VERIFIED else item.get("reason", "-")
+        lines.append(f"T7_CONTENT_EQUIVALENCE:ENFORCED:{item['rule_code']}:{item.get('area') or '-'}:"
+                     f"{item['result']}:{tail}")
+        if item["result"] == VERIFIED:
+            lines.append(f"T7_CONTENT_EQUIVALENCE:ENFORCED:REUSADA:{item['requirement_id']}:{item.get('area') or '-'}")
+    lines.append("API_CALLS:T7_CONTENT_EQUIVALENCE:0")
+    return lines

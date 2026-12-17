@@ -26,7 +26,8 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_finding_policy, collect_findings, finding_areas, finding_policy,
     accepted_risk_notes,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
-    stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY)
+    stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
+    stored_rule_equivalence)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
 SAFE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
@@ -138,10 +139,27 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     content_present, content = stored_rule_content(root, slug)
     if not content_present and decision_gate:
         content = dict(RULE_CONTENT_POLICY)
+    # CHG-1020: in ENFORCED mode (content_equivalence_v1.json) a new request
+    # reuses a rule whose new content main already meets. A stored receipt
+    # keeps what it recorded (with the policy: its stored verdict; without
+    # it: replayed as is), whatever the mode is now.
+    from pilot.orchestrator import content_equivalence
+    equivalence_mode, equivalence_problem = content_equivalence.mode()
+    if equivalence_problem and decision_gate:
+        print(f"T7_CONTENT_EQUIVALENCE:{equivalence_problem}:SHADOW", file=sys.stderr)
+    equivalence_present, equivalence = stored_rule_equivalence(root, slug)
+    if not equivalence_present and decision_gate and equivalence_mode == "ENFORCED" \
+            and content is not None:
+        equivalence = content_equivalence.policy(base_sha)
+    proofs = []
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
                              finding_policy=policy, schema_index=schema,
-                             technical_profile=profile, rule_content=content)
+                             technical_profile=profile, rule_content=content,
+                             rule_equivalence=equivalence, equivalence_sink=proofs)
+    if decision_gate and equivalence is not None and proofs:
+        for line in content_equivalence.enforced_lines(proofs[0]):
+            print(line, file=sys.stderr)
     decisions = reuse["obligations"]
     if not decisions or len(decisions) != len(package.get("requirements", [])):
         raise EntryBlocked("REUTILIZACION_INDETERMINADA")
@@ -191,10 +209,11 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     if not planned_before and decision_gate:
         # CHG-1019 (SHADOW): which lots a proof that main already meets the
         # rule's new content would avoid. Only reported; the plan, the receipt
-        # and the ledger stay as they are. Never stops T7.
-        from pilot.orchestrator import content_equivalence
-        for line in content_equivalence.shadow(root, slug, package, lots):
-            print(line, file=sys.stderr)
+        # and the ledger stay as they are. Never stops T7. In ENFORCED mode
+        # (CHG-1020) the receipt already reused them: nothing to report here.
+        if equivalence is None:
+            for line in content_equivalence.shadow(root, slug, package, lots):
+                print(line, file=sys.stderr)
         # CHG-0967: an obligation of the ficha or the profile that no lot may
         # write stops a NEW request here, with the PG-10 packet, before any
         # template, exam or attempt exists. A stored plan is replayed as is.

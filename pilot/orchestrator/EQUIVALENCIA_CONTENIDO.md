@@ -5,8 +5,8 @@
 Cuando cambia la huella de una regla (CHG-0978), pero lo que ya está en main cumple con el contenido nuevo, la ruta lo
 demuestra y lo reutiliza en vez de pedir código nuevo. Si no lo puede demostrar, el lote sale como hoy.
 
-**Estado:** SOMBRA. T7 calcula e informa qué lotes se evitarían; el plan, el recibo y el libro no cambian. Pasar a
-OBLIGATORIO requiere el sí del owner después del ensayo.
+**Estado:** CHG-1019 lo dejó en SOMBRA. CHG-1020 trae el modo OBLIGATORIO: se activa al integrarse, con el sí del
+owner después de la corrida de `route-rehearsal.yml`.
 
 ## El caso que lo motivó
 
@@ -56,36 +56,50 @@ DATA, que lleva solo `SBX-SALY-LOGIN-R-DATA-ACCOUNTS`.
      `registered_rule_content_changed` o `schema_module`).
    - Un hallazgo abierto (`open_audit_finding`) nunca se evita.
 
-## Modo sombra (este cambio)
+## Modo sombra (CHG-1019)
 
 - T7, solo para un pedido nuevo y antes de sus frenos (`_write_scope` y la etapa UX), imprime:
   - `T7_CONTENT_EQUIVALENCE:SHADOW:<regla>:<área>:VERIFICADA:<verificador>` o `…:NO_VERIFICADA:<motivo>`;
   - `T7_CONTENT_EQUIVALENCE:SHADOW:LOTE_EVITABLE:<lote>:<área>`;
   - `API_CALLS:T7_CONTENT_EQUIVALENCE:0`.
 - No escribe ningún archivo del pedido y nunca detiene T7: un error se reduce a `…:SHADOW:ERROR:<tipo>`.
-- `content_equivalence.apply` (el recibo como lo escribiría el modo obligatorio) y el estado del libro
-  `CUBIERTA:REUSO_EQUIVALENCIA_DEMOSTRADA` existen, pero ningún recibo lleva esa evidencia: T7 no llama a `apply`.
 
-## Modo obligatorio (propuesta; requiere el sí del owner)
+## Modo obligatorio (CHG-1020; se activa al integrar, con el sí del owner después del ensayo)
 
-1. **Recibo.**
-   - Para un pedido nuevo, `write_assessment` aplica `apply`: la fila `VERIFICADA` pasa a `REUSE_AS_IS` con la
-     evidencia `registered_rule_content_equivalent`, que incluye la diferencia, el verificador, las pruebas y el sha256
-     de las migraciones.
-   - El recibo suma la política `rule_equivalence: {version: SBX_RULE_EQUIVALENCE_V1}`. Un recibo guardado sin ella se
-     reproduce como está (regla 8).
-2. **Reproducciones sin base de datos (PG-06, integración automática).**
-   - Se vuelve a comprobar lo que no necesita la base: la diferencia (git) y el sha256 de las migraciones del commit
-     base.
-   - El resultado de la base se toma del recibo guardado, como ya se hace con las otras políticas guardadas.
+El modo vive en `pilot/orchestrator/content_equivalence_v1.json` (`"mode": "ENFORCED"` o `"SHADOW"`).
+
+1. **Recibo de un pedido nuevo.**
+   - `write_assessment` prueba ahora (con la base de datos) y aplica `apply`: la fila `VERIFICADA` pasa a
+     `REUSE_AS_IS` con la evidencia `registered_rule_content_equivalent`. La evidencia lleva la diferencia, el
+     verificador, las pruebas, la lista de migraciones y su sha256.
+   - El recibo suma la política `rule_equivalence: {version, base_commit}`.
+   - El lote cuyo único requisito queda reutilizado no se planifica. Con él se va su caracterización, y los lotes que
+     dependían de él dejan de hacerlo.
+   - T7 imprime `T7_CONTENT_EQUIVALENCE:ENFORCED:<regla>:<área>:<resultado>:<verificador|motivo>`,
+     `…:ENFORCED:REUSADA:<requisito>:<área>` y `API_CALLS:T7_CONTENT_EQUIVALENCE:0`.
+2. **Reproducciones (T7 sobre un recibo guardado, PG-06 `reproduce_sources`).**
+   - Un recibo con la política se reproduce con **su propio veredicto, sin base de datos**: se vuelven a calcular por
+     git las huellas registrada y actual, el merge, la diferencia y si el verificador la toma, y el sha256 de las
+     migraciones en el `base_commit` de la política.
+   - Cualquier diferencia es `REUTILIZACION_INDETERMINADA:EQUIVALENCIA_DRIFT` en T7 y `REUSE_SOURCE_REPLAY_DRIFT` en
+     PG-06.
+   - Un recibo sin la política (todos los de hoy) se reproduce como está, sea cual sea el modo.
+   - PG-06 suma `content_equivalence.py` a los productores que exige iguales a los de la fuente, después de
+     `reuse_assessment.py`.
 3. **Libro (CHG-0944/0937/0911).** La regla queda `CUBIERTA:REUSO_EQUIVALENCIA_DEMOSTRADA`, con el verificador, el
-   merge y la huella nueva. En el cierre, al no tener lote, conserva ese estado. Ya está en el código y probado.
-4. **Constancia.**
-   - Cuando entra la PR de T7 del pedido (Policy C del registro), el escritor del registro anota en la entrada que
-     cubría la regla: `equivalent_fingerprints: {regla: [{fingerprint, request, verifier, base_commit,
-     migrations_sha256}]}`.
-   - Los pedidos siguientes, con la misma huella nueva, reutilizan sin volver a abrir la base.
-5. **Frenos.** Ninguno cambia. Si la regla tiene un hallazgo abierto, sale como hoy.
+   merge y la huella nueva. En el cierre, al no tener lote, conserva ese estado.
+4. **Sin constancia en el registro (cambio frente a la propuesta).**
+   - Cada pedido nuevo vuelve a demostrar contra el main de ese momento: cuesta segundos, ninguna llamada a la API, y es
+     más fuerte que una constancia, porque una V4 posterior que rompa la semilla se detecta.
+   - Por eso no se toca el registro de implementados ni la Policy C.
+5. **Frenos.** Ninguno cambia. Un hallazgo abierto (`open_audit_finding`) nunca se reutiliza.
+6. **Volver a sombra.** Un PR con `"mode": "SHADOW"` y su CHG:
+   - los pedidos nuevos se planifican como hoy, solo con el informe en sombra;
+   - los recibos ya escritos con la política se siguen reproduciendo con su veredicto;
+   - un pedido ya planificado así conserva su plan. Si hiciera falta el lote, se pide con un pedido correctivo, que en
+     sombra lo planifica como hoy.
+   - Una configuración ilegible o inválida cuenta como SHADOW (`T7_CONTENT_EQUIVALENCE:CONFIG_INVALIDA:SHADOW`). Sin
+     base de datos en T7, el resultado es `NO_VERIFICADA:EQUIVALENCIA_SIN_BASE` y el lote sale como hoy.
 
 ## Ensayo (local, PostgreSQL en el 5440, un caso a la vez)
 
