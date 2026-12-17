@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1063",
+  "title": "CP3.5: integración verificada nativa req1426contrato12 (run 50144371159)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "CP3.5 autorizado por Paulo; PR draft automático de PASS nativo"
+  },
+  "reason": "Parche originado exclusivamente en native-verified-patch de la corrida nativa PASS 50144371159, SHA-256 919ee8657541d8d04a2d987b1b72e5941ea780aa6f79ffbe753666e0993e954d; rutas y bytes aplicados sin reconstruir propuesta, sin exámenes ni aprobación automática.",
+  "artifacts": [],
+  "derived": {
+    "generator": "npm run gen:api",
+    "paths": [
+      "frontend/src/lib/api/generated/sbx-saly-login.ts"
+    ],
+    "attribution": "CP3.5_TRUSTED_GENERATOR_NOT_WORKER"
+  },
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "contracts/sbx-saly-login.openapi.yaml",
+      "frontend/src/lib/api/generated/sbx-saly-login.ts",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1063.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:gpt",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
