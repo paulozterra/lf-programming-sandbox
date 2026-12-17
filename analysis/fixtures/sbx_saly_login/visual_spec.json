@@ -3,7 +3,7 @@
  "screen": "SBX-SALY-LOGIN",
  "fixture": "sbx_saly_login",
  "route": "/saly-login",
- "spec_version": 1,
+ "spec_version": 2,
  "prototype": {
   "ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age",
   "content_sha256": "e14ab59b650a2fc583c5b816f326f0981559ead017f465c92789f41085aac71b"
@@ -346,7 +346,6 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 72,
      "assets": [
       {
        "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
@@ -368,7 +367,8 @@
         "height": 430
        }
       }
-     ]
+     ],
+     "padding_px": 72
     },
     {
      "region": "MAIN",
@@ -453,7 +453,6 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 72,
      "assets": [
       {
        "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
@@ -475,7 +474,8 @@
         "height": 430
        }
       }
-     ]
+     ],
+     "padding_px": 72
     },
     {
      "region": "MAIN",
@@ -560,7 +560,6 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 26,
      "assets": [
       {
        "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
@@ -582,7 +581,8 @@
         "height": 430
        }
       }
-     ]
+     ],
+     "padding_px": 26
     },
     {
      "region": "MAIN",
@@ -667,7 +667,6 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 41.7,
      "assets": [
       {
        "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
@@ -689,7 +688,8 @@
         "height": 430
        }
       }
-     ]
+     ],
+     "padding_px": 41.7
     },
     {
      "region": "MAIN",
@@ -1051,6 +1051,17 @@
    "sha256": "dbb546375246a5221a172c7bdd657af8aaca658703f4902e504896e07b327b9e",
    "usage": "Foto a pantalla completa bajo el velo oscuro en escritorio y tableta, recortada para cubrir la ventana",
    "fallback": "Fondo liso oscuro del tema bajo el mismo velo"
+  },
+  {
+   "code": "SBX-FONT-INTER",
+   "kind": "FONT",
+   "origin": "OFFICIAL",
+   "source": "INTER_4_1",
+   "approval": "APPROVED",
+   "approval_ref": "CHG-1062",
+   "path": "frontend/public/fonts/inter-4.1/InterVariable.woff2",
+   "sha256": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
+   "usage": "Fuente de toda la pantalla, variable (pesos 100 a 900), con @font-face desde la carpeta pública"
   }
  ],
  "requirements": [
@@ -11336,5 +11347,9 @@
    "property": "box-shadow",
    "expected": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px"
   }
- ]
+ ],
+ "mockups": {
+  "index": "analysis/fixtures/sbx_saly_login/mockups/index.json",
+  "sha256": "2374b47505a8d83e0d66b2b5d8e095ca75d0fffd1bda776c3ca86df9414310e4"
+ }
 }

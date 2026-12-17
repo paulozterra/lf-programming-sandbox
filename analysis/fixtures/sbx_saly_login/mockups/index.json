@@ -1,0 +1,136 @@
+{
+ "schema_version": "SBX_PROTOTYPE_MOCKUPS_V1",
+ "fixture": "sbx_saly_login",
+ "prototype": {
+  "content_sha256": "e14ab59b650a2fc583c5b816f326f0981559ead017f465c92789f41085aac71b"
+ },
+ "device_scale_factor": 1,
+ "captures": [
+  {
+   "file": "desktop-dark-default.png",
+   "viewport": "DESKTOP",
+   "theme": "DARK",
+   "state": "DEFAULT",
+   "width": 1440,
+   "height": 900,
+   "bytes": 822812,
+   "sha256": "5f9bc9e73e1046bb34332d0fdf2fbeb21b7f69bd5d017f730dd4f72a2d04cf5e"
+  },
+  {
+   "file": "desktop-dark-dialog-open-errordialog.png",
+   "viewport": "DESKTOP",
+   "theme": "DARK",
+   "state": "DIALOG_OPEN",
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "width": 1440,
+   "height": 900,
+   "bytes": 463423,
+   "sha256": "616a4945c09bd3b88c7ecef290bba48c8246a0f3e99a99802cf10cc07a370903"
+  },
+  {
+   "file": "desktop-light-default.png",
+   "viewport": "DESKTOP",
+   "theme": "LIGHT",
+   "state": "DEFAULT",
+   "width": 1440,
+   "height": 900,
+   "bytes": 881788,
+   "sha256": "f53d5eefefeb73b01da1a0756d08314d45ba04369029d8a2817ae0fc97e34e81"
+  },
+  {
+   "file": "desktop-light-dialog-open-errordialog.png",
+   "viewport": "DESKTOP",
+   "theme": "LIGHT",
+   "state": "DIALOG_OPEN",
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "width": 1440,
+   "height": 900,
+   "bytes": 628121,
+   "sha256": "9795c19b06a89adb62b222d059297cdb42ea7b898d49e52c16d72ff297331ad0"
+  },
+  {
+   "file": "mobile-dark-default.png",
+   "viewport": "MOBILE",
+   "theme": "DARK",
+   "state": "DEFAULT",
+   "width": 390,
+   "height": 844,
+   "bytes": 47199,
+   "sha256": "bcfda92404e767ab8b8ae75b149d640a602035dec33eeae4c233f116285ec9dc"
+  },
+  {
+   "file": "mobile-dark-dialog-open-errordialog.png",
+   "viewport": "MOBILE",
+   "theme": "DARK",
+   "state": "DIALOG_OPEN",
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "width": 390,
+   "height": 844,
+   "bytes": 49145,
+   "sha256": "b9e026886dc00041b3a7234f907088ef61716e387469ab24060506d17d3971cd"
+  },
+  {
+   "file": "mobile-light-default.png",
+   "viewport": "MOBILE",
+   "theme": "LIGHT",
+   "state": "DEFAULT",
+   "width": 390,
+   "height": 844,
+   "bytes": 46827,
+   "sha256": "a68b936f8cadeeb9c2f8af40c02f956111d2c6b63b5db228679088f320a020b1"
+  },
+  {
+   "file": "mobile-light-dialog-open-errordialog.png",
+   "viewport": "MOBILE",
+   "theme": "LIGHT",
+   "state": "DIALOG_OPEN",
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "width": 390,
+   "height": 844,
+   "bytes": 52787,
+   "sha256": "38cbd10abf04c8b682edf3af6fb1f0be0f39dd54ba6eae4548e73f6a90bf332f"
+  },
+  {
+   "file": "tablet-dark-default.png",
+   "viewport": "TABLET",
+   "theme": "DARK",
+   "state": "DEFAULT",
+   "width": 834,
+   "height": 1112,
+   "bytes": 577970,
+   "sha256": "3a8fd923ee4165e2219e5d9b9d983bc8176f20c33ebfd9c35a780e0a94c7fd10"
+  },
+  {
+   "file": "tablet-dark-dialog-open-errordialog.png",
+   "viewport": "TABLET",
+   "theme": "DARK",
+   "state": "DIALOG_OPEN",
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "width": 834,
+   "height": 1112,
+   "bytes": 315054,
+   "sha256": "23c5270cdf84c7a5df2aaf445689affde314cfa0f854d50d088bfdc58730fb8a"
+  },
+  {
+   "file": "tablet-light-default.png",
+   "viewport": "TABLET",
+   "theme": "LIGHT",
+   "state": "DEFAULT",
+   "width": 834,
+   "height": 1112,
+   "bytes": 613315,
+   "sha256": "07667ca5e3485c2941ff069d608d45b731da275611575ed802867f88808e63d8"
+  },
+  {
+   "file": "tablet-light-dialog-open-errordialog.png",
+   "viewport": "TABLET",
+   "theme": "LIGHT",
+   "state": "DIALOG_OPEN",
+   "element": "SBX-SALY-LOGIN-EL-ERROR-DIALOG",
+   "width": 834,
+   "height": 1112,
+   "bytes": 436267,
+   "sha256": "afc07710ea1998ce26192d23acdbda07d2873313df23ffc7163c7dd3f178dad7"
+  }
+ ]
+}
