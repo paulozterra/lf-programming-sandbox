@@ -168,6 +168,21 @@ def test_any_doubt_writes_nothing_and_leaves_the_run_to_the_train(monkeypatch, l
     assert len(sleeps) <= chain_lots.EARLY_T40_POLLS - 1
 
 
+def test_the_cis_pull_request_copy_is_never_deleted(monkeypatch):
+    """Owner, 17/12: the CI dispatched by CP3.6 skips C9's classification step
+    (pull_request only), so the CI's pull_request copy stays for the Train to
+    approve. CP3.6 only reads and deletes exam-rehearsal.yml runs."""
+    github = GitHub([[_pr_run(), _pr_run(id=5151, path=".github/workflows/ci.yml")]])
+    result, _, _ = _early(monkeypatch, github)
+    assert result["deleted_run"] == 4242
+    deletes = [c for c in github.commands if "DELETE" in c]
+    assert deletes == [("gh", "api", "-X", "DELETE", f"repos/{REPO}/actions/runs/4242")]
+    source = Path(chain_lots.__file__).read_text("utf-8")
+    body = source[source.index("def early_registration_rehearsal"):]
+    body = body[:body.index("\ndef ", 1)]
+    assert "ci.yml" not in body
+
+
 def test_a_failed_deletion_never_dispatches(monkeypatch):
     github = GitHub([[_pr_run()]], fail={"delete"})
     result, _sleeps, _out = _early(monkeypatch, github)
