@@ -532,3 +532,4 @@
 | CHG-1020 | ADDITIVE | Reutilizar lo que ya cumple aunque cambie la huella: modo obligatorio (se activa al integrar), con reproducción por git y vuelta a sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1425 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
+| CHG-1052 | ADDITIVE | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra |  |
