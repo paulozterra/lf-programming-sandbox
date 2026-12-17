@@ -180,7 +180,17 @@ def check_fichas(root: Path) -> list[str]:
             problems.append(f"VISUAL_TESTS_SPEC_INVALID:{folder.name}:{str(exc)[:80]}")
             continue
         # CHG-1053: every declared asset file is in the tree with its sha256.
-        problems += [f"{p}:{folder.name}" for p in visual_spec.asset_problems(Path(root), spec)]
+        missing = visual_spec.asset_problems(Path(root), spec)
+        problems += [f"{p}:{folder.name}" for p in missing]
+        if not missing:
+            # CHG-1054: an extracted asset is not, by content, one the
+            # repository already has (asset_match: margin cropped, scaled,
+            # pixels compared with tolerance).
+            from pilot.ux import asset_match
+            try:
+                problems += [f"{p}:{folder.name}" for p in asset_match.duplicates(Path(root), spec)]
+            except asset_match.AssetMatchBlocked as exc:
+                problems.append(f"{exc}:{folder.name}")
         if suite_file.read_text("utf-8") != expected:
             problems.append("VISUAL_TESTS_STALE:" + folder.name)
     return problems + undeclared_public_files(Path(root))

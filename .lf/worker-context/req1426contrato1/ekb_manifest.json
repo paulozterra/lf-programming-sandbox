@@ -1,0 +1,401 @@
+{
+ "authority_policy": {
+  "OBLIGATORIA": "ficha, contrato, STD activa o prevention_rules promovida por el owner",
+  "RECOMENDACION": "todo lo demás (toda entrada del EKB no promovida)",
+  "source": "pilot/ekb/route_ekb_authority.json"
+ },
+ "catalog": {
+  "schema_version": "LF_ROUTE_ERROR_CATALOG_V1",
+  "version": "sha256:63484989b20c85e63ac3e7d70b352f234f0efc98c680364cd41320cb5547bb21"
+ },
+ "codes_requested": [
+  "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+  "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+  "LF-ROUTE-GENERATED-FILE-HYGIENE",
+  "LF-ROUTE-PEDIDO-CI-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+  "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+ ],
+ "ekb_md_sha256": "90007a9478405d66058dcbe205a55bd354cc11b0cba41fc5bd6d3e18d1bc84d6",
+ "lookup_function": "programacion.fn_engineering_ekb_lookup_v1",
+ "lot": {
+  "area": "CONTRATO",
+  "phase": [
+   "CONSTRUCCION",
+   "CI"
+  ],
+  "role": "Builder",
+  "skills": [
+   "KAFKA_EXP",
+   "SPRINGBOOT_EXP"
+  ],
+  "stack": [
+   "KAFKA",
+   "SPRINGBOOT"
+  ],
+  "tool": [
+   "ci",
+   "git",
+   "maven"
+  ]
+ },
+ "omission_reason": null,
+ "queries": [
+  {
+   "id": "C",
+   "p_codes": [
+    "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-GENERATED-FILE-HYGIENE",
+    "LF-ROUTE-PEDIDO-CI-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "p_limit": 100,
+   "p_search": null,
+   "section": "codes",
+   "skipped": false,
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "R",
+   "p_codes": null,
+   "p_limit": 100,
+   "p_search": [
+    "CONTRATO",
+    "KAFKA_EXP",
+    "SPRINGBOOT_EXP",
+    "login",
+    "openapi",
+    "saly",
+    "yaml"
+   ],
+   "section": "route_text",
+   "source_context": "LF_ROUTE*"
+  },
+  {
+   "cut": 12,
+   "id": "T",
+   "p_codes": null,
+   "p_limit": 12,
+   "p_search": [
+    "CONTRATO",
+    "KAFKA_EXP",
+    "SPRINGBOOT_EXP",
+    "login",
+    "openapi",
+    "saly",
+    "yaml"
+   ],
+   "section": "text_unfiltered",
+   "source_context": null
+  }
+ ],
+ "schema_version": "LF_ROUTE_EKB_MANIFEST_V1",
+ "sections": {
+  "codes": {
+   "not_found": [
+    "LF-ROUTE-CP34-FAKE-OR-UNSAFE-PATH",
+    "LF-ROUTE-PEDIDO-WORKFLOW-TIMEOUT"
+   ],
+   "omitted": [],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-CONTRACT-LIVE-OPERATION-MISSING",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-WORKER-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-PEDIDO-CI-FALLIDO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-GENERATED-FILE-HYGIENE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "route_text": {
+   "omitted": [
+    {
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-UNKNOWN",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REGISTRY-RULES-ON-NON-IMPLEMENTING",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "IG-M107-NO-FALSE-PASS-RUNNER-BINDING-043",
+     "reason": "ESTADO_SUPERSEDED",
+     "source_context": null
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 171,
+   "returned": [
+    {
+     "autoridad": "RECOMENDACION",
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    }
+   ],
+   "sanitized": {
+    "dropped": 0,
+    "redactions": 0
+   }
+  },
+  "text_unfiltered": {
+   "omitted": [
+    {
+     "codigo": "CI-004",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "CI-006",
+     "reason": "CORTE_LIMITE",
+     "source_context": "STORY_CREATOR_B3_EXACT_DEP_ENV_RERUN"
+    },
+    {
+     "codigo": "CI-012",
+     "reason": "CORTE_LIMITE",
+     "source_context": "GOV017_PR215_EXACT_HEAD_20260826"
+    },
+    {
+     "codigo": "CI-CARRIER-JUDGE-YAML-JOB-BOUNDARY-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "DB-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "GOV-ADAPTER-TEMPLATE-DERIVATION-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "IG-M105-CP2-OIDC-BRIDGE-MISSING-010",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "KNOWLEDGE-LIFECYCLE-CONTEXT-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LEARNING-BINDING-CLUSTER-MISMATCH-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-IDV-FACEPHI-DISABLED-GUARD-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NATIVE-INIT-PRODUCER-REFERENCE-FIXTURE-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-NUCLEO-TANDA1-10-JUICIOS-INDEPENDIENTES-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-PROFILE-HANDOFF-DIRECT-42501-OLD-RUN-SUBSTITUTION-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-PROFILE-STEP80-IG-CLEARANCE-OMITTED-20261116-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-ROUTE-DEPENDENCIA-DECLARADA-AUSENTE",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-EXAM-TRACE-RULE-UNKNOWN",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTE-REGISTRY-RULES-ON-NON-IMPLEMENTING",
+     "reason": "CORTE_LIMITE",
+     "source_context": "LF_ROUTE_SANDBOX"
+    },
+    {
+     "codigo": "LF-ROUTER-ACT0001-LEXICAL-MISROUTE-20261015-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "NATIVE-DISPATCH-CONTRACT-PREFLIGHT-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-GROUPED-COMPONENT-SPACE-QA-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": "creative-component-variants-v1"
+    },
+    {
+     "codigo": "SALY-CREATIVE-MODE-ENGINE-EVIDENCE-20261202",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-CREATIVE-REFERENCE-CATALOG-PROVENANCE-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": "creative-patterns-generic-sets-v1"
+    },
+    {
+     "codigo": "SALY-CREATIVE-SYNTHETIC-TOKEN-ALIAS-DRIFT-20261130-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": "creative-patterns-generic-sets-v1"
+    },
+    {
+     "codigo": "SALY-CREATIVE-WIRE-READBACK-SCHEMA-DRIFT-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-L2A-L2C-RECOVERED-PRODUCIENDO-NOT-HANDOFF-20261129-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-PROCESOS-PANTALLA-CANAL-PENDIENTE-20261123-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-SEALED-CONTEXT-W3C-BINDING-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-V43-CANDIDATE-LOG-TRANSPORT-20261202-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "SALY-V43-CI-PATH-COVERAGE-20261202-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "STORY-P4-HARNESS-CONTRACT-SHAPE-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "VISUAL-GENERATED-COLUMN-REPLAY-001",
+     "reason": "CORTE_LIMITE",
+     "source_context": null
+    },
+    {
+     "codigo": "AUD-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "ACT-0046 / PR653 / semantic A/B evidence boundary"
+    },
+    {
+     "codigo": "CI-CHANGESET-MANIFEST-SCOPE-ADMISSION-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "CHANGESET_GOVERNANCE PR-4 canonical scope admission"
+    },
+    {
+     "codigo": "CI-RUNNER-BROWSER-OS-COMPATIBILITY-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "SALY P5"
+    },
+    {
+     "codigo": "GOV-ADAPTER-GUARD-AUTHORITY-CONFLICT-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "CREACION_ADAPTER_LF"
+    },
+    {
+     "codigo": "GOV-CARD-DEPTH-ORDER-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "CREACION_CARD_LF source/runtime parity and closure ordering"
+    },
+    {
+     "codigo": "GOV-PROFILE-AGG-JUDGE-SOURCE-DRIFT-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": null
+    },
+    {
+     "codigo": "LF-SANDBOX-OIDC-EMPTY-READBACK-20261210-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "LF Sandbox V2 / LF_COMPONENT_READBACK_V1"
+    },
+    {
+     "codigo": "SALY-CREATIVE-CLOSURE-WITHOUT-MATERIAL-ARTIFACT-20261130-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "Saly Fabrica Digital runtime"
+    },
+    {
+     "codigo": "SALY-CREATIVE-VISUAL-ENVELOPE-SCHEMA-DRIFT-20261130-001",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "creative-patterns-generic-sets-v1"
+    },
+    {
+     "codigo": "SQL-015",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": null
+    },
+    {
+     "codigo": "SRC-010",
+     "reason": "CORTE_PRESUPUESTO_CONTEXTO",
+     "source_context": "CURRENT_CHAT_LF_CLIENT_ONB002_SOURCE_GROUNDING_20260820"
+    },
+    {
+     "codigo": "GOV-LEARNING-BRIDGE-BINDING-001",
+     "reason": "MAYORMENTE_SENSIBLE",
+     "source_context": "LF_APRENDIZAJE_AUTONOMO_GATE9_PR365_RUN23"
+    }
+   ],
+   "omitted_not_listed": 0,
+   "omitted_other_context": 0,
+   "returned": [],
+   "sanitized": {
+    "dropped": 1,
+    "redactions": 3
+   }
+  }
+ },
+ "status": "ADDED",
+ "terms": [
+  "CONTRATO",
+  "KAFKA_EXP",
+  "SPRINGBOOT_EXP",
+  "login",
+  "openapi",
+  "saly",
+  "yaml"
+ ]
+}

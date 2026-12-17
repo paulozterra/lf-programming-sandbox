@@ -47,6 +47,8 @@ if ! python3 -m pilot.ux.prototype_store age-check >/dev/null 2>&1; then   # UX_
   mkdir -p /tmp/ux-age && tar -xzf /tmp/ux-age.tar.gz -C /tmp/ux-age && export PATH="/tmp/ux-age/age:$PATH"
 fi
 python3 -m pilot.ux.prototype_store age-check || exit 1   # imprime AGE_OK <versión>; si no, UX_ENV_NOT_READY:age
+python3 -c "import PIL" 2>/dev/null || python3 -m pip install --no-input --only-binary=:all: Pillow==13.0.0
+python3 -c "import PIL" || exit 1   # UX_ENV_NOT_READY:pillow (CHG-1054: asset_match compara activos por contenido)
 lf-python -c "import PIL" 2>/dev/null || echo "UX_ENV_PARTIAL:pillow"   # sin Pillow no se comparan capturas
 test -n "$PILOT_PROTOTYPE_AGE_KEY" || exit 1   # UX_ENV_NOT_READY:prototype-key
 ```
@@ -115,12 +117,27 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
 - **Componentes:** la anatomía y los estados de cada componente.
 - **Activos (CHG-1053, decisión del owner del 17/12/2026).** Ningún activo queda sin archivo: cada uno lleva `path`,
   `sha256` y `origin`. Para cada imagen o fuente que use el prototipo:
-  1. **Reutilizar primero.** Calcular el sha256 del archivo del prototipo y buscarlo en `frontend/public/brand/**`
-     (los de CHG-0256 y CHG-0939, que son los `brand_assets` de las fichas). Si coincide, o si el prototipo usa ese
-     mismo archivo de otra forma (por ejemplo, como máscara CSS `mask-image` de un logo, o como marca de agua), se
-     declara ese archivo: `"origin": "REPO"`, `"approval": "APPROVED"`, su `approval_ref` (el CHG que lo aprobó), su
-     `path` y su `sha256`, y el `usage` dice cómo se usa ("logo claro pintado con máscara sobre la foto"). Nunca se
-     agrega una copia ni un código nuevo para el mismo archivo.
+  1. **Reutilizar primero, comparando por contenido (CHG-1054, owner 17/12/2026).** Para cada imagen del prototipo:
+
+     ```bash
+     python3 -m pilot.ux.asset_match /tmp/ux/<fixture>/clear/<imagen> [--as-mask]
+     ```
+
+     (`--as-mask` cuando el prototipo la usa como `mask-image`: solo cuenta la forma, el alfa). La herramienta recorta
+     el margen transparente, escala al tamaño del activo del repo y compara los píxeles con tolerancia contra cada
+     imagen aprobada que declaran las fichas (`brand_assets` y especificaciones). No basta el sha256: en el primer
+     ensayo (#1430) la máscara del logo era `sbx-saly-logo-light.png` (686 × 430) centrado con margen transparente en
+     un lienzo de 1600 × 600.
+     - **`REUSE`:** se declara el activo existente: su `code`, `"origin": "REPO"`, `"approval": "APPROVED"`, su
+       `approval_ref` (CHG-0256 para `frontend/public/brand/`, CHG-0939 para `frontend/public/brand/saly/`), su
+       `path` y su `sha256`, y el `usage` dice cómo se usa ("máscara CSS del logo del panel de marca"). El margen, el
+       tamaño y la posición que tenía el archivo del prototipo van a la composición: en cada región que lo usa,
+       `"assets": [{"asset": <código>, "use": "MASK" | "IMAGE" | "BACKGROUND", "element": <elemento>,
+       "canvas": {"width", "height"}, "content_box": {"x", "y", "width", "height"}}]`, con los valores de
+       `placement` que da la herramienta. Nunca se agrega una copia ni un código nuevo para el mismo contenido.
+     - **`NEW`:** se extrae (paso 2).
+     - El CI repite la comparación sobre cada activo extraído (`visual_tests --check-fichas`): un duplicado da
+       `VISUAL_ASSET_DUPLICATES_REPO:<código>:<código existente>` y el PR no entra.
   2. **Si no está en el repo, extraerlo del prototipo.** Se copia tal cual desde `/tmp/ux/<fixture>/clear` a
      `frontend/public/brand/<marca>/sbx-<pantalla>-<nombre>.<ext>` (por ejemplo
      `frontend/public/brand/saly/sbx-saly-login-bg.jpg`), con `"origin": "PROTOTYPE"`, `"approval": "PENDING_OWNER"`,
