@@ -52,6 +52,21 @@ D22: desde un checkout de main vigente, con `GITHUB_REPOSITORY` apuntando al rep
 
 Poner la etiqueta `examiner-working` al issue (evita que otra corrida la tome), quitar `exam-retry` si la tiene y comentar: "Examinador automático: escribiendo el examen".
 
+**Comprobar el reclamo (CHG-1022, obligatorio, antes del brief).** La etiqueta no basta: la rutina de evento arranca una corrida por cada etiqueta, y dos corridas que leyeron la cola a la vez reclaman la misma tarea (caso #1431, 17/12: dos comentarios "escribiendo el examen", a las 06:19:00 y a las 06:19:34). Por eso el comentario se publica con `gh api` para obtener su id y, con ese id, se ejecuta la comprobación:
+
+```bash
+cid=$(gh api repos/paulozterra/lf-programming-sandbox/issues/<n>/comments -f body="Examinador automático: escribiendo el examen" --jq .id)
+python3 pilot/orchestrator/examiner_claim.py --issue <n> --comment-id "$cid"
+```
+
+Espera 10 s, lee una vez los comentarios del issue (1 llamada) y responde:
+
+- `CLAIM_WON` (código 0): este reclamo fue el primero de la vuelta actual. Seguir con §2.
+- `CLAIM_LOST:<id>` (código 3): otra corrida reclamó antes (comentario `<id>`). **Dejar la tarea**: no tocar etiquetas, no comentar, no escribir el examen. No cuenta entre las 2 tareas de la corrida; se puede seguir con la siguiente `pending` de la cola ya leída, con su propio reclamo y su propia comprobación.
+- `CLAIM_UNVERIFIED:<causa>` (código 2): no se pudo comprobar (lectura fallida, comentario propio ausente). Repetir la comprobación una sola vez; si sigue igual, dejar la tarea sin tocar etiquetas y anotarlo en el resumen (§7). La corrida horaria la retoma.
+
+La vuelta actual empieza después del último comentario terminal de la tarea: "Examinador automático: tarea bloqueada", "Examinador automático: examen publicado" (§5) o "Examen retirado (E2)" de la ruta. Solo compiten los reclamos de la misma cuenta dentro de esa vuelta y de los 30 minutos anteriores, y gana el más antiguo.
+
 Disparo: la rutina de evento reacciona a un issue `exam-request` **abierto** (examen nuevo) y a un issue **etiquetado** `exam-retry` (reintento). La ruta pone `exam-retry` cuando se integra un retiro E2; el owner la pone al desbloquear un `examiner-blocked`. La corrida horaria es solo respaldo.
 
 Si el issue tiene un comentario "Examen retirado (E2)", el examen anterior se retiró porque su referencia no pasó el ensayo T40, y el comentario trae el código. Si el código es de un comando visible, corregir la referencia para que lo pase (por ejemplo, implementar todas las operaciones del contrato asociadas a las reglas del lote). Si es `HIDDEN_ORACLE_FAILED`, la referencia pasó los visibles y falló el examen oculto en el Worker: revisar el punto de partida del examen (la base que dejan los visibles, ver «Lote DATA» en §3) antes que la referencia. Si un lote vuelve a fallar por la misma causa, la ruta no retira el examen otra vez: se detiene con `EXAM_REHEARSAL_LOOP_STOPPED` y avisa en el issue del pedido (CHG-0897).
@@ -197,7 +212,7 @@ Un examen ya publicado sin derivación por caso (legado, CHG-0916) sigue valiend
 
 ## 5. Publicar
 
-Rama `exam/<task>` desde `main` con exactamente `pilot/holdouts/<task>.oracle.json.age`, `pilot/holdouts/<task>.reference.json.age` y `pilot/runs/<req>/claude_meta/<task>.json`. Commit `exam(<task>): examen oculto <ÁREA> (cifrado)`. PR a `main` con la etiqueta `ready-to-merge`: el ensayo T40 (`exam-rehearsal.yml`) corre la referencia con el Worker real y el Train integra. Comentar en el issue el número del PR y quitar `examiner-working`.
+Rama `exam/<task>` desde `main` con exactamente `pilot/holdouts/<task>.oracle.json.age`, `pilot/holdouts/<task>.reference.json.age` y `pilot/runs/<req>/claude_meta/<task>.json`. Commit `exam(<task>): examen oculto <ÁREA> (cifrado)`. PR a `main` con la etiqueta `ready-to-merge`: el ensayo T40 (`exam-rehearsal.yml`) corre la referencia con el Worker real y el Train integra. Comentar en el issue "Examinador automático: examen publicado en el PR #<n>." y quitar `examiner-working`.
 
 Si el ensayo T40 del PR falla: corregir en la misma rama (cuenta dentro de las 3 vueltas).
 
