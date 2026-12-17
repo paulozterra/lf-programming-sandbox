@@ -142,21 +142,21 @@ def _route(area, module, rules, root, *, data_ordinal=0):
     raise AtomBlocked("ATOM_AREA_UNRESOLVED")
 
 
-RULE_ROUTE = re.compile(r"/[a-z][a-z0-9-]{0,62}")
-
-
 def _rule_pages(related, business_rules, rules):
     """CHG-0261: a FRONTEND rule that declares a new page route (valor_config.route,
     e.g. /home) needs that page file; reuse of existing paths cannot supply it."""
     template = rules["routes"].get("FRONTEND_RULE_PAGE")
     if not template:
         return []
+    # CHG-1024: the page-route shape of frontend_routes (one to four
+    # segments, never under /api), imported here as CHG-0977 does below.
+    from pilot.orchestrator.frontend_routes import ROUTE as rule_route
     ids = {r["requirement_id"] for r in related}
     pages = set()
     for rule in business_rules:
         config = rule.get("valor_config") if isinstance(rule, dict) else None
         route = config.get("route") if isinstance(config, dict) else None
-        if rule.get("requirement_id") in ids and isinstance(route, str) and RULE_ROUTE.fullmatch(route):
+        if rule.get("requirement_id") in ids and isinstance(route, str) and rule_route.fullmatch(route):
             pages.add(template.format(route=route[1:]))
     return sorted(pages)
 
@@ -301,6 +301,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
                             for p in existing):
                         raise AtomBlocked("REUTILIZACION_INDETERMINADA")
                     paths = sorted(set(existing + (paths if builds else [])))
+            riders: list[str] = []
             if area == "FRONTEND":
                 paths = sorted(set(paths) | set(_rule_pages(related, business_rules, rules)))
                 # CHG-0977: the pages come from the routes the ficha declares
@@ -314,11 +315,20 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
                             package, [r["requirement_id"] for r in related],
                             rules["routes"]["FRONTEND"][0].format(module=module), paths,
                             root=root, template=template)
+                        # CHG-1024: the reference views do not count against
+                        # max_paths; they stay in the screen's own atom.
+                        riders = sorted(frontend_routes.provisional_pages(
+                            package, [r["requirement_id"] for r in related],
+                            root=root, template=template) & set(paths))
                     except frontend_routes.RouteBlocked as exc:
                         raise AtomBlocked(str(exc)) from exc
             if area == "DATA":
                 data_ordinal += 1
-            groups = [paths[i:i + rules["max_paths"]] for i in range(0, len(paths), rules["max_paths"])]
+            counted = [p for p in paths if p not in riders]
+            groups = [counted[i:i + rules["max_paths"]]
+                      for i in range(0, len(counted), rules["max_paths"])]
+            if riders:
+                groups = [sorted((groups[0] if groups else []) + riders)] + groups[1:]
             for i, group in enumerate(groups):
                 suffix = ("-" + str(i + 1)) if len(groups) > 1 else ""
                 identifier = atom_id + suffix

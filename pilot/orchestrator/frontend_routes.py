@@ -19,10 +19,21 @@ CHG-0967 write-scope control to check the plan):
   destination is missing (``missing_destination``, P3.4: a "Vista de
   referencia"). Only while the page does not exist in the checkout: the
   screen that owns that route replaces it later.
+  CHG-1024: a rule of the lot may also declare a LIST of such destinations,
+  ``missing_destination_routes`` (each destination of a menu or of quick
+  accesses that does not exist yet shows the "Vista de referencia"): one
+  PROVISIONAL page per listed route that does not exist in the checkout. The
+  key is dedicated to pages, so a value that is not a list of page routes
+  stops the planning (``FRONTEND_MISSING_DESTINATIONS_INVALID``) instead of
+  being ignored.
 
-A route that is not one ``/segment`` (``/api/...``, ``/a/b``) is not a page of
-this export and is ignored, as in CHG-0261. Two different screen routes for
-one lot stop the planning: the page cannot be chosen without a decision.
+CHG-1024: a page route has one to ``MAX_SEGMENTS`` segments, each with the
+shape a single segment had (``/a``, ``/a/b`` -> ``frontend/src/app/a/b/
+page.tsx``). A route under ``/api`` is an API, not a page of this export, and
+is ignored where ``route`` may name either (CHG-0261). A PROVISIONAL
+destination that is the screen's own route is the screen's page, not a
+reference view. Two different screen routes for one lot stop the planning:
+the page cannot be chosen without a decision.
 Pure functions of (analysis package, requirement ids, checkout); no network.
 """
 from __future__ import annotations
@@ -31,7 +42,17 @@ import json
 import re
 from pathlib import Path
 
-ROUTE = re.compile(r"/[a-z][a-z0-9-]{0,62}")
+SEGMENT = r"[a-z][a-z0-9-]{0,62}"
+MAX_SEGMENTS = 4
+# CHG-1024: one to MAX_SEGMENTS segments; the first one never `api`.
+ROUTE = re.compile(rf"/(?!api(?:/|$)){SEGMENT}(?:/{SEGMENT}){{0,{MAX_SEGMENTS - 1}}}")
+LIST_KEY = "missing_destination_routes"
+# CHG-1024: the reference views ride with the screen's own atom (T1 does not
+# count them against max_paths); this bounds them, and the Worker's patch.
+MAX_PROVISIONAL_PAGES = 12
+# T1's bound on the files of one lot (CHG-0090), unchanged for every file that
+# is not a reference view.
+MAX_LOT_FILES = 6
 # The page template is T1's own (atomize_rules_v1.json, FRONTEND_RULE_PAGE).
 RULES = Path(__file__).resolve().parent / "atomize_rules_v1.json"
 KINDS = ("SCREEN", "ENTRY", "PROVISIONAL")
@@ -109,10 +130,69 @@ def declared(package: dict, requirement_ids, *, root: Path | None = None,
             path = page_path(route, template)
             if root is None or not (Path(root) / path).exists():
                 add(route, "PROVISIONAL", f"ficha:rules/{code}/config/default_route")
+        if LIST_KEY in config:
+            for index, route in enumerate(missing_destinations(config[LIST_KEY], code)):
+                path = page_path(route, template)
+                if root is None or not (Path(root) / path).exists():
+                    add(route, "PROVISIONAL", f"ficha:rules/{code}/config/{LIST_KEY}/{index}")
     screens = {row["route"] for row in found.values() if row["kind"] == "SCREEN"}
     if len(screens) > 1:
         raise RouteBlocked("FRONTEND_SCREEN_ROUTE_AMBIGUOUS:" + ",".join(sorted(screens)))
-    return sorted(found.values(), key=lambda r: (r["path"], r["kind"]))
+    # A destination that is the screen's own route is the screen's page.
+    pages = {row["path"] for row in found.values() if row["kind"] == "SCREEN"}
+    rows = [row for row in found.values()
+            if not (row["kind"] == "PROVISIONAL" and row["path"] in pages)]
+    provisional = sum(1 for row in rows if row["kind"] == "PROVISIONAL")
+    if provisional > MAX_PROVISIONAL_PAGES:
+        raise RouteBlocked(f"FRONTEND_PROVISIONAL_PAGES_EXCEED:{provisional}>{MAX_PROVISIONAL_PAGES}")
+    return sorted(rows, key=lambda r: (r["path"], r["kind"]))
+
+
+def missing_destinations(value, code) -> list[str]:
+    """CHG-1024: the routes of ``missing_destination_routes``: a non-empty list
+    of distinct page routes, or the planning stops."""
+    if (not isinstance(value, list) or not value
+            or any(not isinstance(r, str) or not ROUTE.fullmatch(r) for r in value)
+            or len(set(value)) != len(value)):
+        raise RouteBlocked(f"FRONTEND_MISSING_DESTINATIONS_INVALID:{code}")
+    return value
+
+
+def page_file(path: str, template: str | None = None) -> bool:
+    """CHG-1024: ``path`` is the page file of a page route of the export."""
+    head, _, tail = (template or page_template()).partition("{route}")
+    route = ROUTE.pattern[1:]   # the route without its leading slash
+    return isinstance(path, str) and re.fullmatch(
+        re.escape(head) + route + re.escape(tail), path) is not None
+
+
+def write_scope_fits(paths, provisional=None, *, template: str | None = None) -> bool:
+    """CHG-1024: the bound on the write scope of one lot: at most
+    ``MAX_LOT_FILES`` files besides its reference views, and at most
+    ``MAX_PROVISIONAL_PAGES`` reference views.
+
+    With ``provisional`` (the planner knows the ficha) the reference views are
+    exactly those. Without it (registration and integration read only the
+    task's paths) a path beyond ``MAX_LOT_FILES`` may only be a page file of
+    the export: the planner already checked which pages are reference views."""
+    paths = list(paths)
+    if len(paths) <= MAX_LOT_FILES:
+        return True
+    if provisional is not None:
+        riders = set(paths) & set(provisional)
+    else:
+        riders = {p for p in paths if page_file(p, template)}
+    return (len(paths) - len(riders) <= MAX_LOT_FILES
+            and len(paths) <= MAX_LOT_FILES + MAX_PROVISIONAL_PAGES)
+
+
+def provisional_pages(package: dict, requirement_ids, *, root: Path | None = None,
+                      template: str | None = None) -> set[str]:
+    """CHG-1024: the PROVISIONAL pages (reference views) among the lot's pages;
+    T1 groups them with the screen's atom instead of counting them against
+    ``max_paths``."""
+    rows = declared(package, requirement_ids, root=root, template=template)
+    return {r["path"] for r in rows if r["kind"] == "PROVISIONAL"}
 
 
 def lot_pages(package: dict, requirement_ids, module_page: str, paths, *,

@@ -126,12 +126,30 @@ def _imports(source: str) -> list[str]:
     return sorted(set(re.findall(r"(?m)^\s*import\s+(?:static\s+)?(lf\.sandbox\.[\w.]+)\s*;", source)))
 
 
+def _write_fits(write_scope: list) -> bool:
+    """CHG-1024: MAX_WRITE files, plus up to twelve page files of the static
+    export (reference views); ``frontend_routes.write_scope_fits`` is the one
+    rule shared with T1, registration and integration."""
+    if len(write_scope) <= MAX_WRITE:
+        return True
+    import sys
+    repo = str(Path(__file__).resolve().parents[2])
+    if repo not in sys.path:
+        sys.path.insert(0, repo)
+    from pilot.orchestrator import frontend_routes
+    return (frontend_routes.MAX_LOT_FILES == MAX_WRITE
+            and all(isinstance(p, str) for p in write_scope)
+            and frontend_routes.write_scope_fits(write_scope))
+
+
 def derive(root: Path, write_scope: list[str], spec_paths: list[str]) -> dict:
     root = root.resolve()
     if not isinstance(write_scope, list) or not isinstance(spec_paths, list):
         raise ContextBlocked("CONTEXT_SCOPE_INVALID")
-    if not write_scope or len(write_scope) > MAX_WRITE or len(set(write_scope)) != len(write_scope):
-        raise ContextBlocked("LOTE_DEMASIADO_GRANDE" if len(write_scope) > MAX_WRITE else "CONTEXT_SCOPE_INVALID")
+    if not write_scope or len(set(write_scope)) != len(write_scope):
+        raise ContextBlocked("CONTEXT_SCOPE_INVALID")
+    if not _write_fits(write_scope):
+        raise ContextBlocked("LOTE_DEMASIADO_GRANDE")
     if len(set(spec_paths)) != len(spec_paths):
         raise ContextBlocked("CONTEXT_SCOPE_INVALID")
     writes = [_safe_name(n) for n in write_scope]
