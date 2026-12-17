@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1013",
+  "title": "Presupuesto de API P1 y P3: los pedidos cerrados salen de una sola lista y REGISTRY no lista los PR cerrados si git prueba que el registro no cambia",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 19:11: P1, P2 y P3 aprobados."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (19:11): P1 y P3 aprobados (informe pilot/orchestrator/PRESUPUESTO_API_1612.md, §4).\n\nP1. Los pedidos cerrados se leen con una sola lista.\n- Al empezar process() se lee una vez issues?state=closed&labels=lf-request (hoy 25 issues, 1 página).\n- Un pedido del plan cuyo issue está cerrado queda en inactive sin resolver request_state.\n- Antes hacía una resolución completa por cada pedido cerrado en cada barrido: 14 pedidos de unas 5 llamadas cada uno.\n- Un issue cerrado nunca es OPEN, así que lo único que cambia es que se salta trabajo.\n- Cambio aceptado por el owner: una anomalía de un pedido cerrado que request_state daba como REQUEST_STATE_UNRESOLVED ahora sale como REQUEST_CLOSED.\n- Todo pedido que no aparece cerrado en la lista (abierto, sin etiqueta lf-request o con una fila rara) se resuelve igual que antes, y una falla de la lista también deja todo como antes.\n- Lo OPEN sigue sin memoria y la autorización antes de escribir sigue en vivo.\n\nP3. REGISTRY sin listar los PR cerrados cuando git prueba que el registro no puede cambiar.\n- El registro en main es reconstruct(source_main_sha). reconstruct(head) solo agrega las integraciones de source..head.\n- Si source es ancestro de head, el código del registro no cambió desde source y ningún merge del Train en source..head trae un commit [CP3.5], devuelve REGISTRY_CURRENT sin las 13 páginas.\n- REGISTRY_CODE es la clausura de imports del módulo; una prueba la mantiene igual a la real.\n- Cualquier duda o falla de git hace la reconstrucción completa, como antes.\n- Hoy no se activa: desde source (9d095394) cambió el código del registro con la cadena UX. Se activa cuando la próxima integración lo regenere con el código actual.\n- Comprobado contra la realidad: la reconstrucción completa de hoy da las mismas 30 entradas (13 llamadas).\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n| chain_lots.closed_requests (nuevo) | api_list, etiqueta lf-request | process() -> inactive | marca los pedidos cerrados de la lista | lifecycle() lee inactive como antes | test_cp36_sweep_quota (chg1013 x2) |\n| chain_lots.process / lifecycle | request_state | task_live, candidate_live, CHAIN | inactive puede venir ya lleno | OPEN igual: sin memoria | test_cp36_sweep_quota, test_r1_*, test_t2*, test_t17_4 |\n| implemented_registry.unchanged_since_source (nuevo) | git (merge-base, diff, log) | sync_implemented_registry | prueba local de que el registro no cambia | False = reconstrucción completa | test_cp36_sweep_quota (git sintético, clausura, sync) |\n| sync_implemented_registry | reconstruct | REGISTRY | puede salir antes con REGISTRY_CURRENT | el mismo resultado que la comparación igual | ídem + reconstrucción real |\n\nRegla 8 (ensayo real): barrido en seco con lecturas reales y 0 escrituras, sobre el mismo main y a la misma hora. Da los mismos 147 resultados, uno a uno; 321 -> 257 llamadas (PREFLIGHT 55->41, R1 76->36, T20 60->50). En el ensayo también corrieron las suites de CP3.6 y del registro (test_cp36_*, test_chain_lots, test_r1_*, test_t2*, test_t17_4, test_api_budget, test_e2_stale_exam, test_chg0978, test_chg0922 y otras): todas en verde.\n\nAPI: -64 llamadas por barrido (unas -450/h a 7 barridos por hora) y +1 lectura de lista por corrida. P3 agrega -13 por barrido cuando se active (unas -90/h). Sin corridas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/implemented_registry.py",
+      "pilot/orchestrator/test_cp36_sweep_quota.py",
+      "pilot/test_t15_sweep.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1013.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1417"
+  }
+}

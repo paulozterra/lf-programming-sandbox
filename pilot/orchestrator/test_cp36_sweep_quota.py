@@ -246,7 +246,8 @@ def sweep(*, remaining=None, **overrides):
                  recover_unstarted_integration=lambda *a, **k: [],
                  publish_missing_registered_pack=lambda request, task, head: None,
                  publish_legacy_submission_contract=lambda request, task, head: None,
-                 first_parent_merges=merges, process_one_plan=one_plan)
+                 first_parent_merges=merges, process_one_plan=one_plan,
+                 closed_requests=lambda requests: {})
     fakes.update(overrides)
     with patch.multiple(chain_lots, **fakes), \
             patch("pilot.orchestrator.native_format_recovery.Recovery") as recovery_class, \
@@ -359,3 +360,119 @@ def test_drafts_of_a_retired_plan_qualify_and_others_do_not(tmp_path, monkeypatc
     assert of(f"lf/evidence/unknown-plan-{sha12}") is None
     assert of(f"lf/evidence/req-12-{sha12}") == "req-12"
     assert of(f"lf/native-registration/old-plan-{sha12}") is None
+
+
+# --- CHG-1013 (P1): closed requests from one listing ----------------------------
+
+
+def test_chg1013_a_listed_closed_request_is_never_resolved_one_by_one():
+    rows, reads, _recovered, chain = sweep(
+        closed_requests=lambda requests: {"req-901": life.CLOSED_CANCELLED}
+        if "req-901" in requests else {})
+    assert "req-901" not in reads
+    assert {"request": "req-901", "status": "REQUEST_CLOSED"} in rows
+    assert chain == ["history:req-902", "req-902"]
+    assert reads.count("req-902") > 1          # OPEN stays live, as before
+
+
+def test_chg1013_closed_requests_reads_only_closed_labeled_issues():
+    rows = [{"number": 901, "state": "closed", "labels": [{"name": "lf-request"}]},
+            {"number": 903, "state": "closed", "labels": [{"name": "other"}]},
+            {"number": 904, "state": "closed", "labels": [{"name": "lf-request"}],
+             "pull_request": {}},
+            {"number": 905, "state": "open", "labels": [{"name": "lf-request"}]}]
+    seen = []
+
+    def listing(path):
+        seen.append(path)
+        return rows
+    with patch.object(chain_lots, "api_list", side_effect=listing):
+        found = chain_lots.closed_requests(["req-901", "req-902", "req-903", "req-904",
+                                            "req-905", "p4-prioridad"])
+        assert chain_lots.closed_requests(["p4-prioridad"]) == {}
+    assert found == {"req-901": life.CLOSED_CANCELLED}
+    assert seen == ["issues?state=closed&labels=lf-request"]   # no request, no listing
+    with patch.object(chain_lots, "api_list", side_effect=ValueError("GITHUB_TRANSITORIO:API")):
+        assert chain_lots.closed_requests(["req-901"]) == {}    # failure: as before
+
+
+# --- CHG-1013 (P3): the closed-PR listing only when the registry may change -------
+
+def _git(root, *args):
+    import subprocess
+    return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@e", *args],
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _train_merge(root, number, subjects):
+    """A Train merge of a branch made of commits with these subjects."""
+    base = _git(root, "rev-parse", "HEAD")
+    _git(root, "checkout", "-q", "-b", f"b{number}")
+    for i, subject in enumerate(subjects):
+        (root / f"f{number}_{i}.txt").write_text(subject)
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", subject)
+    _git(root, "checkout", "-q", base)
+    _git(root, "merge", "-q", "--no-ff", f"b{number}", "-m", f"Merge PR #{number} via sandbox-train")
+    return _git(root, "rev-parse", "HEAD")
+
+
+def test_chg1013_registry_listing_skipped_only_with_a_git_proof(tmp_path):
+    from pilot.orchestrator import implemented_registry as ir
+    root = tmp_path / "r"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    (root / "pilot/orchestrator").mkdir(parents=True)
+    (root / "pilot/orchestrator/implemented_registry.py").write_text("v1\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "base")
+    source = _git(root, "rev-parse", "HEAD")
+    (root / "pilot/registry").mkdir(parents=True)
+    (root / ir.REGISTRY_FILE).write_text(json.dumps({"source_main_sha": source, "entries": []}))
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "registry")
+    head = _train_merge(root, 10, ["docs: unrelated change"])
+    assert ir.unchanged_since_source(root, head) is True
+    integrated = _train_merge(root, 11, ["[CP3.5][CHG-0986] Verified native req9backend1 run 4",
+                                         "[CP3.5][CHG-0986] record PR evidence"])
+    assert ir.unchanged_since_source(root, integrated) is False      # a new integration
+    _git(root, "reset", "-q", "--hard", head)
+    (root / "pilot/orchestrator/implemented_registry.py").write_text("v2\n")
+    _git(root, "commit", "-qam", "registry code")
+    assert ir.unchanged_since_source(root, _git(root, "rev-parse", "HEAD")) is False
+    assert ir.unchanged_since_source(root, "f" * 40) is False         # unknown head
+    _git(root, "reset", "-q", "--hard", head)
+    (root / ir.REGISTRY_FILE).write_text(json.dumps({"source_main_sha": "e" * 40, "entries": []}))
+    _git(root, "commit", "-qam", "foreign source")
+    assert ir.unchanged_since_source(root, _git(root, "rev-parse", "HEAD")) is False
+
+
+def test_chg1013_registry_code_is_the_import_closure_of_the_registry():
+    import re as _re
+    from pilot.orchestrator import implemented_registry as ir
+    root = Path(__file__).resolve().parents[2]
+    seen, todo = set(), ["pilot/orchestrator/implemented_registry.py"]
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        source = (root / name).read_text("utf-8")
+        for m in _re.finditer(r"^\s*(?:from (pilot(?:\.\w+)+) import ([\w, ]+)|import (pilot(?:\.\w+)+))",
+                              source, _re.M):
+            module = m.group(1) or m.group(3)
+            for cand in [module] + [module + "." + n.strip() for n in (m.group(2) or "").split(",") if n.strip()]:
+                if (root / (cand.replace(".", "/") + ".py")).is_file():
+                    todo.append(cand.replace(".", "/") + ".py")
+        for m in _re.finditer(r"^\s*(?:from|import) (\w+) ", source, _re.M):
+            flat = str(Path(name).parent / (m.group(1) + ".py"))
+            if (root / flat).is_file():
+                todo.append(flat)
+    covered = lambda f: any(f == c or (c.endswith("/") and f.startswith(c)) for c in ir.REGISTRY_CODE)  # noqa: E731
+    assert sorted(f for f in seen if not covered(f)) == []
+
+
+def test_chg1013_sync_registry_skips_the_listing_with_the_proof():
+    with patch("implemented_registry.unchanged_since_source", return_value=True), \
+            patch.object(chain_lots, "api_list", side_effect=AssertionError("listing")):
+        assert chain_lots.sync_implemented_registry(HEAD) == {"status": "REGISTRY_CURRENT"}

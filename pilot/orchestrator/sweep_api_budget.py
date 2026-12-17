@@ -10,6 +10,12 @@ calls emits SWEEP_API_BUDGET_EXCEEDED as a warning, never a failure. The
 remaining hourly quota is read from the X-RateLimit-Remaining header of the
 REST reads the sweep already makes (no extra call); under
 ``LF_SWEEP_QUOTA_FLOOR`` the non-urgent recovery phases are deferred.
+
+CHG-1011: a file read pinned to a commit (``contents/<path>?ref=<40-hex sha>``)
+cannot change, so it is read once per session. The live inputs of a lifecycle
+decision (main's ref, the issue, its events, the D22 control at ``ref=main``)
+stay unmemoized. An event (non-sweep) run opens a counting-only session: it
+prints its ``API_CALLS`` lines but reuses nothing, exactly as before.
 """
 from __future__ import annotations
 
@@ -25,6 +31,8 @@ _ACTIVE = ContextVar("cp36_api_budget", default=None)
 _PHASE = ContextVar("cp36_api_phase", default="PREFLIGHT")
 _RUNS = re.compile(r"actions/workflows/[a-z0-9_-]+[.]yml/runs[?]")
 _ARTIFACTS = re.compile(r"actions/runs/[1-9][0-9]*/artifacts[?]")
+# CHG-1011: immutable, commit-pinned file reads.
+_PINNED = re.compile(r"contents/[A-Za-z0-9._/-]+[?]ref=[0-9a-f]{40}")
 _FIELDS = "number,headRefName,headRefOid,author,isDraft,title"
 DEFAULT_BUDGET = 400
 DEFAULT_QUOTA_FLOOR = 500
@@ -39,7 +47,9 @@ def _setting(name, default):
 
 
 class Session:
-    def __init__(self):
+    def __init__(self, *, reuse: bool = True):
+        # CHG-1011: reuse=False counts and reports, never reuses a read.
+        self.reuse = reuse
         self.calls = Counter()
         self.hits = Counter()
         self.cache = {}
@@ -69,8 +79,8 @@ class Session:
 
 
 @contextmanager
-def session():
-    active = Session()
+def session(*, reuse: bool = True):
+    active = Session(reuse=reuse)
     token = _ACTIVE.set(active)
     try:
         yield active
@@ -127,7 +137,8 @@ def defer(phase):
 
 def read(path, fetch):
     active = current()
-    if active is None or not (_RUNS.match(path) or _ARTIFACTS.match(path)):
+    if (active is None or not active.reuse
+            or not (_RUNS.match(path) or _ARTIFACTS.match(path) or _PINNED.fullmatch(path))):
         return fetch()
     if path in active.cache:
         active.hits[_PHASE.get()] += 1
@@ -147,7 +158,7 @@ def is_open_pr_list(args):
 
 def pr_list(args, fetch):
     active = current()
-    if active is None or not is_open_pr_list(args):
+    if active is None or not active.reuse or not is_open_pr_list(args):
         return None
     wanted = args[args.index("--json") + 1].split(",")
     if not set(wanted).issubset(_FIELDS.split(",")):

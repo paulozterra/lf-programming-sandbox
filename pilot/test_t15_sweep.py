@@ -100,6 +100,7 @@ class SweepTests(unittest.TestCase):
                  patch.object(chain_lots, "completed_lots", return_value={}), \
                  patch.object(chain_lots, "failed_lots", return_value={}), \
                  patch.object(chain_lots, "pending_draft", return_value=False), \
+                 patch.object(chain_lots, "closed_requests", return_value={}), \
                  patch.object(chain_lots, "run", return_value="[]") as github_commands, \
                  patch.object(chain_lots, "admit_registration", return_value=None), \
                  patch.object(chain_lots, "prepare_successor", return_value={"status": "DRAFT_PREPARED"}) as prepare:

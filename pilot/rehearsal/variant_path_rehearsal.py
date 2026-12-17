@@ -217,6 +217,9 @@ def freeze_request_state(today: list) -> None:
     module) before anything imports request_state by name; any other request
     is answered for real."""
     import importlib
+    # CHG-1011: the closed request is read for real once per rehearsal, not
+    # on every lookup; each later lookup records that same answer.
+    answer: list = []
     for name in ("pilot.orchestrator.request_lifecycle", "request_lifecycle"):
         module = importlib.import_module(name)
         real = module.request_state
@@ -224,10 +227,12 @@ def freeze_request_state(today: list) -> None:
         def frozen(request, api, *args, _real=real, _module=module, **kwargs):
             if request != REQUEST:
                 return _real(request, api, *args, **kwargs)
-            try:
-                today.append(_real(request, api, *args, **kwargs))
-            except Exception as exc:
-                today.append(code(exc))
+            if not answer:
+                try:
+                    answer.append(_real(request, api, *args, **kwargs))
+                except Exception as exc:
+                    answer.append(code(exc))
+            today.append(answer[0])
             return _module.OPEN
 
         module.request_state = frozen

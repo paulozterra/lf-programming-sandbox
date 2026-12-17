@@ -14,6 +14,11 @@ answers. This sweep, run by the scheduled route watchdog, looks at every open
   open request issue it names.
 
 It never closes, labels or changes anything else, and never stops a request.
+
+CHG-1011/1012 (API budget, owner 16/12/2026): the open-PR listing is read only
+when some issue is a silence candidate; the UX issue's own alert is posted
+last and carries the requests it covered (``seal``), so a later run reads one
+comment page instead of every request again; ``API_CALLS:UX_WATCHDOG:<n>``.
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -39,6 +44,25 @@ REQUEST = re.compile(r"^- Pedido: `(req-([1-9][0-9]*))`$", re.M)
 
 def marker(number: int) -> str:
     return f"<!-- {CODE}:{number} -->"
+
+
+SEAL = re.compile(r"<!-- " + CODE + r"_COVERED:([1-9][0-9]*):((?:[1-9][0-9]*)(?:,[1-9][0-9]*)*)? -->")
+
+
+def seal(number: int, requests: list[int]) -> str:
+    """The requests the UX issue's alert covered (checked, alerted or closed)."""
+    return f"<!-- {CODE}_COVERED:{number}:{','.join(str(r) for r in sorted(set(requests)))} -->"
+
+
+def sealed(comments: list[dict], number: int) -> set[int] | None:
+    """Requests already covered by the bot's sealed alert on the UX issue."""
+    for c in comments:
+        if (c.get("user") or {}).get("login") != BOT:
+            continue
+        for m in SEAL.finditer(str(c.get("body", ""))):
+            if int(m.group(1)) == number:
+                return {int(x) for x in (m.group(2) or "").split(",") if x}
+    return None
 
 
 def _gh(args: list[str], payload: dict | None = None):
@@ -89,10 +113,17 @@ def body(number: int, fixture: str, hours: int) -> str:
     ])
 
 
-def _posted(repo: str, number: int, sign: str, gh) -> bool:
-    comments = _flat(gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"]))
+def _comments(repo: str, number: int, gh) -> list[dict]:
+    return _flat(gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"]))
+
+
+def _has(comments: list[dict], sign: str) -> bool:
     return any(sign in str(c.get("body", "")) and (c.get("user") or {}).get("login") == BOT
                for c in comments)
+
+
+def _posted(repo: str, number: int, sign: str, gh) -> bool:
+    return _has(_comments(repo, number, gh), sign)
 
 
 def sweep(repo: str, now: dt.datetime | None = None, gh=_gh, cfg: dict | None = None) -> list[str]:
@@ -104,9 +135,12 @@ def sweep(repo: str, now: dt.datetime | None = None, gh=_gh, cfg: dict | None = 
               if not x.get("pull_request")]
     if not issues:
         return ["UX_WATCHDOG_NONE"]
-    pulls = _flat(gh(["--paginate", "--slurp", f"repos/{repo}/pulls?state=open&per_page=100"]))
-    heads = {str((p.get("head") or {}).get("ref")) for p in pulls
-             if ((p.get("head") or {}).get("repo") or {}).get("full_name") == repo}
+    # CHG-1012: the open PRs only matter for an issue that is otherwise silent.
+    heads: set[str] = set()
+    if any(silent(issue, set(), now, cfg) is not None for issue in issues):
+        pulls = _flat(gh(["--paginate", "--slurp", f"repos/{repo}/pulls?state=open&per_page=100"]))
+        heads = {str((p.get("head") or {}).get("ref")) for p in pulls
+                 if ((p.get("head") or {}).get("repo") or {}).get("full_name") == repo}
     out = []
     for issue in sorted(issues, key=lambda x: int(x["number"])):
         number = int(issue["number"])
@@ -115,16 +149,27 @@ def sweep(repo: str, now: dt.datetime | None = None, gh=_gh, cfg: dict | None = 
             out.append(f"{number}:UX_WATCHDOG_OK")
             continue
         text = body(number, fixture, cfg["routine_silence_alert_hours"])
-        targets = [number] + [int(m.group(2)) for m in REQUEST.finditer(str(issue.get("body", "")))]
-        for target in targets:
-            if target != number:
-                request = gh([f"repos/{repo}/issues/{target}"])
-                if (not isinstance(request, dict) or request.get("state") != "open"
-                        or request.get("pull_request")):
-                    continue
+        requests = [int(m.group(2)) for m in REQUEST.finditer(str(issue.get("body", "")))
+                    if int(m.group(2)) != number]
+        own = _comments(repo, number, gh)
+        covered = sealed(own, number)
+        if covered is not None and set(requests) <= covered:
+            # CHG-1012: every request it names was already covered.
+            out.append(f"{number}:{CODE}")
+            continue
+        for target in requests:
+            request = gh([f"repos/{repo}/issues/{target}"])
+            if (not isinstance(request, dict) or request.get("state") != "open"
+                    or request.get("pull_request")):
+                continue
             if _posted(repo, target, marker(number), gh):
                 continue
             gh(["-X", "POST", f"repos/{repo}/issues/{target}/comments"], {"body": text})
+        # The UX issue's own alert goes last, sealed with what it covered: a
+        # failure above leaves it unsealed and the next run checks again.
+        if not _has(own, marker(number)):
+            gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"],
+               {"body": text + "\n" + seal(number, requests)})
         out.append(f"{number}:{CODE}")
     return out
 
@@ -137,12 +182,20 @@ def main(argv=None) -> int:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         print("UX_WATCHDOG_REPO_INVALID", file=sys.stderr)
         return 1
+    calls = [0]
+
+    def counted(args, payload=None):
+        calls[0] += 1
+        return _gh(args, payload)
+
     try:
-        for line in sweep(repo):
+        for line in sweep(repo, gh=counted):
             print(line)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         print("UX_WATCHDOG_FAILED:" + type(exc).__name__)
+        print(f"API_CALLS:UX_WATCHDOG:{calls[0]}")
         return 1
+    print(f"API_CALLS:UX_WATCHDOG:{calls[0]}")
     return 0
 
 
