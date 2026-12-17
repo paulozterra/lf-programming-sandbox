@@ -1,0 +1,10 @@
+{
+  "holdout_ref": "pilot/holdouts/req1426backend2.oracle.json.age",
+  "holdout_sha256": "c7d45544a183d017973dcafd18fad42fac67f68b8c306fd5e8c0ccbb86b789cb",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_login (caracterizacion SBX-SALY-LOGIN-R-*, 14 reglas)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "460b84a8cf6d260842c985e8ccc43f770e71392e55d55f61476deb256d8fe523",
+  "not_examinable": []
+}
