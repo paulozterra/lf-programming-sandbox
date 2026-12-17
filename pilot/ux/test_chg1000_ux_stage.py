@@ -215,9 +215,65 @@ def test_gate_color_scheme_and_position_keys():
     assert page.calls == ["dark", "light"]
 
 
-def test_existing_visible_suite_is_unchanged_by_the_new_keys():
-    cases = gate.load_suite(ROOT, "frontend/visible-tests")
-    assert cases and not any("color_scheme" in c or {"x", "y"} & set(c.get("box", {})) for c in cases)
+# CHG-1057: main just before #1403 (CHG-1000) was integrated. The suites that
+# existed then are read from this commit, never from the live repository: a
+# later suite (for example GPT's characterization of a screen with light and
+# dark themes, req-1426) may use color_scheme or box x/y, and that is legitimate.
+PRE_CHG1000 = "106fc53827037a749683dc8a2324a5a73aeaf203"
+
+
+def _gate_at(sha: str, tmp_path: Path, monkeypatch):
+    """playwright_gate.py as it was at ``sha``, loaded under its own name."""
+    import importlib.util
+    import sys
+    source = tmp_path / "gate_at" / "pilot/worker_v08/playwright_gate.py"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(pinned_repo.show("pilot/worker_v08/playwright_gate.py", sha))
+    monkeypatch.setattr(sys, "path", list(sys.path))       # its header prepends its own root
+    spec = importlib.util.spec_from_file_location("playwright_gate_pre_chg1000", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_suites_from_before_chg1000_behave_as_before(tmp_path, monkeypatch):
+    """CHG-1000 added color_scheme and box x/y as optional keys. The suites of
+    the repository before it load to the same cases with the gate of that
+    commit and with today's, use none of the new keys, and make no
+    color-scheme call: their behaviour is unchanged."""
+    paths = [p for p in pinned_repo.files("frontend/visible-tests/", PRE_CHG1000) if p.endswith(".json")]
+    assert paths
+    root = tmp_path / "repo"
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(pinned_repo.show(path, PRE_CHG1000))
+    cases = gate.load_suite(root, "frontend/visible-tests")
+    old = _gate_at(PRE_CHG1000, tmp_path, monkeypatch)
+    assert cases and cases == old.load_suite(root, "frontend/visible-tests")
+    assert not any("color_scheme" in c or {"x", "y"} & set(c.get("box", {})) for c in cases)
+
+    class Page:
+        def __init__(self):
+            self.calls = []
+
+        def emulate_media(self, **kw):
+            self.calls.append(kw)
+    page = Page()
+    for case in cases:
+        gate._color_scheme(page, case)
+    assert page.calls == []
+
+
+def test_a_later_suite_may_use_the_new_keys(tmp_path):
+    """The legitimate case that the old test refused (req-1426): a visible suite
+    with light and dark themes and positions loads and is checked as any other."""
+    root = tmp_path / "repo"
+    (root / "frontend/visible-tests").mkdir(parents=True)
+    (root / "frontend/visible-tests/sol-themes.json").write_text(json.dumps({"cases": [
+        {"id": "dark", "path": "/", "selector": "main", "color_scheme": "dark", "box": {"x": 0, "y": 0}},
+        {"id": "light", "path": "/", "selector": "main", "color_scheme": "light", "count": 1}]}))
+    cases = gate.load_suite(root, "frontend/visible-tests")
+    assert [c["color_scheme"] for c in cases] == ["dark", "light"]
 
 
 # --- encrypted prototype store -----------------------------------------------------

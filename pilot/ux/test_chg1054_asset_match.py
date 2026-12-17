@@ -8,8 +8,8 @@ the repository's own logo (no prototype is read)."""
 from __future__ import annotations
 
 import copy
+import io
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -21,15 +21,20 @@ if str(ROOT) not in sys.path:
 
 Image = pytest.importorskip("PIL.Image")   # the CI step pins Pillow (CHG-1054)
 
+from pilot import pinned_repo  # noqa: E402
 from pilot.ux import asset_match, derive_spec, visual_spec, visual_tests  # noqa: E402
 
 LIGHT = "frontend/public/brand/saly/sbx-saly-logo-light.png"
 FICHA = "analysis/fixtures/sbx_saly_login"
 FIX = ROOT / "pilot/ux/fixtures/synthetic_saly_login"
+# CHG-1057: the fichas and brand files are read pinned to main once #1439
+# (CHG-1054) was integrated, never from the live repository, so a later ficha,
+# spec or asset in main does not change what these tests compare against.
+PIN = "73758e40a6bd7ed5ef89fab1dd30e5e15c2742a1"
 
 
 def _logo():
-    with Image.open(ROOT / LIGHT) as im:
+    with Image.open(io.BytesIO(pinned_repo.show(LIGHT, PIN))) as im:
         return im.convert("RGBA")
 
 
@@ -48,24 +53,25 @@ def _canvas(logo, size, scale=1.0, color=None):
 
 @pytest.fixture()
 def tmp_root(tmp_path) -> Path:
-    """A root with every ficha's contract and the public files their brand_assets
-    declare. Only those: an asset that a visual spec in main declares (for
-    example a background photo) stays out, since these tests replace the spec."""
+    """A root with every ficha's contract at PIN and the public files their
+    brand_assets declare. Only those: an asset that a visual spec declares
+    (for example a background photo) stays out, since these tests replace the spec."""
     root = tmp_path / "repo"
-    for contract in sorted((ROOT / "analysis/fixtures").glob("*/screen_contract.json")):
-        (root / contract.parent.relative_to(ROOT)).mkdir(parents=True)
-        shutil.copy(contract, root / contract.relative_to(ROOT))
+    for path in pinned_repo.files("analysis/fixtures/", PIN):
+        if path.endswith("/screen_contract.json"):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(pinned_repo.show(path, PIN))
     for row in asset_match.declared_assets(root):
         (root / row["path"]).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / row["path"], root / row["path"])
+        (root / row["path"]).write_bytes(pinned_repo.show(row["path"], PIN))
     return root
 
 
-def test_the_logo_with_a_transparent_margin_is_the_repository_logo(tmp_path):
+def test_the_logo_with_a_transparent_margin_is_the_repository_logo(tmp_path, tmp_root):
     """The #1430 case: 686 x 430 logo centred on 1600 x 600 → REUSE, with its placement."""
     path = tmp_path / "mask.png"
     _canvas(_logo(), (1600, 600)).save(path)
-    found = asset_match.find(path, ROOT)
+    found = asset_match.find(path, tmp_root)
     assert found["decision"] == "REUSE" and found["match"] == "CONTENT"
     assert (found["code"], found["path"]) == ("SBX-SALY-ASSET-LOGO-LIGHT", LIGHT)
     assert found["placement"] == {"canvas": {"width": 1600, "height": 600},
@@ -73,48 +79,48 @@ def test_the_logo_with_a_transparent_margin_is_the_repository_logo(tmp_path):
     assert found["difference"]["alpha"] <= 0.001 and found["difference"]["color"] <= 0.001
 
 
-def test_a_scaled_copy_is_also_the_repository_logo(tmp_path):
+def test_a_scaled_copy_is_also_the_repository_logo(tmp_path, tmp_root):
     path = tmp_path / "small.png"
     _canvas(_logo(), (800, 300), scale=0.5).save(path)
-    found = asset_match.find(path, ROOT)
+    found = asset_match.find(path, tmp_root)
     assert found["decision"] == "REUSE" and found["code"] == "SBX-SALY-ASSET-LOGO-LIGHT"
     assert found["placement"]["content_box"]["width"] == 343
 
 
-def test_a_mask_counts_only_the_shape(tmp_path):
+def test_a_mask_counts_only_the_shape(tmp_path, tmp_root):
     """mask-image reads alpha: the same silhouette in white is the logo as a mask, not as an image."""
     path = tmp_path / "white.png"
     _canvas(_logo(), (1600, 600), color=(255, 255, 255)).save(path)
-    assert asset_match.find(path, ROOT, as_mask=True)["code"] == "SBX-SALY-ASSET-LOGO-LIGHT"
-    assert asset_match.find(path, ROOT)["decision"] == "NEW"
+    assert asset_match.find(path, tmp_root, as_mask=True)["code"] == "SBX-SALY-ASSET-LOGO-LIGHT"
+    assert asset_match.find(path, tmp_root)["decision"] == "NEW"
 
 
-def test_a_different_image_is_new(tmp_path):
+def test_a_different_image_is_new(tmp_path, tmp_root):
     from PIL import ImageDraw
     photo = Image.new("RGBA", (941, 962), (12, 30, 60, 255))
     ImageDraw.Draw(photo).ellipse((100, 200, 700, 800), fill=(200, 120, 40, 255))
     path = tmp_path / "photo.png"
     photo.save(path)
-    found = asset_match.find(path, ROOT)
+    found = asset_match.find(path, tmp_root)
     assert found["decision"] == "NEW"
     assert found["placement"]["content_box"] == {"x": 0, "y": 0, "width": 941, "height": 962}
     other = tmp_path / "other-logo.png"
     shape = Image.new("RGBA", (1600, 600), (0, 0, 0, 0))
     ImageDraw.Draw(shape).rectangle((457, 85, 1142, 514), fill=(8, 22, 49, 255))   # same box, other content
     shape.save(other)
-    assert asset_match.find(other, ROOT)["decision"] == "NEW"
-    assert asset_match.find(other, ROOT, as_mask=True)["decision"] == "NEW"
+    assert asset_match.find(other, tmp_root)["decision"] == "NEW"
+    assert asset_match.find(other, tmp_root, as_mask=True)["decision"] == "NEW"
 
 
-def test_an_identical_file_matches_by_sha256(tmp_path):
+def test_an_identical_file_matches_by_sha256(tmp_path, tmp_root):
     path = tmp_path / "copy.png"
-    shutil.copy(ROOT / LIGHT, path)
-    assert asset_match.find(path, ROOT)["match"] == "SHA256"
+    path.write_bytes(pinned_repo.show(LIGHT, PIN))
+    assert asset_match.find(path, tmp_root)["match"] == "SHA256"
 
 
 def _spec_with(asset: dict, region_asset: dict | None = None) -> dict:
     load = lambda name: json.loads((FIX / name).read_text("utf-8"))  # noqa: E731
-    contract = json.loads((ROOT / FICHA / "screen_contract.json").read_text("utf-8"))["contract"]
+    contract = pinned_repo.read_json(FICHA + "/screen_contract.json", PIN)["contract"]
     block = {"ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age", "content_sha256": "a" * 64,
              "ciphertext_sha256": "b" * 64, "bundle": "SBX_PROTOTYPE_BUNDLE_V1"}
     spec = derive_spec.derive(measurements=load("measurements.json"), annotations=load("annotations.json"),
@@ -152,7 +158,7 @@ def test_the_reused_asset_carries_its_placement_in_the_composition(tmp_root):
     import hashlib
     reused = {"code": "SBX-SALY-ASSET-LOGO-LIGHT", "kind": "IMAGE", "origin": "REPO", "approval": "APPROVED",
               "approval_ref": "CHG-0939", "path": LIGHT,
-              "sha256": hashlib.sha256((ROOT / LIGHT).read_bytes()).hexdigest(),
+              "sha256": hashlib.sha256(pinned_repo.show(LIGHT, PIN)).hexdigest(),
               "usage": "Máscara CSS del logo del panel de marca"}
     place = {"asset": "SBX-SALY-ASSET-LOGO-LIGHT", "use": "MASK", "element": "SBX-SALY-LOGIN-EL-LOGO",
              "canvas": {"width": 1600, "height": 600},
@@ -177,6 +183,7 @@ def test_the_reused_asset_carries_its_placement_in_the_composition(tmp_root):
 
 
 def test_without_pillow_the_match_says_so(monkeypatch, tmp_path):
+    (tmp_path / "logo.png").write_bytes(pinned_repo.show(LIGHT, PIN))
     import builtins
     real = builtins.__import__
 
@@ -186,4 +193,4 @@ def test_without_pillow_the_match_says_so(monkeypatch, tmp_path):
         return real(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", no_pil)
     with pytest.raises(asset_match.AssetMatchBlocked, match="ASSET_MATCH_NEEDS_PILLOW"):
-        asset_match.find(ROOT / LIGHT, ROOT)
+        asset_match.find(tmp_path / "logo.png", tmp_path)
