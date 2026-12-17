@@ -526,4 +526,4 @@
 | CHG-1013 | EDITORIAL | Presupuesto de API P1 y P3: los pedidos cerrados salen de una sola lista y REGISTRY no lista los PR cerrados si git prueba que el registro no cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1417 |
 | CHG-1014 | EDITORIAL | Presupuesto de API P2 en sombra: el filtro de las recuperaciones se separa de la autorización y cuenta cuánto ahorraría preguntar una vez por tarea |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1418 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
-| CHG-1051 | EDITORIAL | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-1051 | EDITORIAL | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
