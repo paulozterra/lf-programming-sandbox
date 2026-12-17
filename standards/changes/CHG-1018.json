@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1018",
+  "title": "Ensayo early-t40: la T40 temprana del borrador de registro (CHG-1017) sobre el borrador real #1375 de req-1364",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 17/12/2026: la opción A se ensaya de punta a punta, antes de integrarla, con la corrida reservada de route-rehearsal.yml sobre un caso real (regla 8)."
+  },
+  "reason": "Decisión del owner (17/12/2026): la opción A (CHG-1017) se ensaya de punta a punta con la corrida reservada de route-rehearsal.yml, sobre un caso real, antes de integrarla (regla 8). La corrida se lanza desde main, así que el tipo de ensayo entra antes que el cambio.\n\nQué entra: el tipo early-t40 de route-rehearsal.yml.\n- Herramienta pilot/rehearsal/early_t40_rehearsal.py; cableado en route_rehearsal.py, el workflow y el README; caso de autoprueba early-t40-req1364 y pruebas.\n- Corre con el código de cada lado, sobre el borrador real #1375 de req-1364, con GitHub tal como estaba el 15/12 y con el token de solo lectura del job. Toda escritura se registra y ninguna se envía. Nunca lee un examen.\n- Hechos que reúne:\n  - qué hace el CP3.6 del lado (borra la corrida en action_required y lanza la T40);\n  - el borrado rechazado: nunca un dispatch;\n  - el Train sin cambios: qué aprueba, si ve la T40, si lanzaría su fallback, y que no hay dos T40 completas;\n  - el retiro E2 ante una T40 lanzada que falla;\n  - la atribución del H_REPORT (PG-06);\n  - los tiempos reales con la integración proyectada.\n\nResultado en local con los commits del caso (base 684803a1 = main; ref 0a7ec0be = CHG-1017), todas las expectativas cumplidas:\n- base: el Train aprueba ci.yml y la T40 (como el 15/12, 15:15:44); 1 T40 completa; el retiro no despierta con una T40 lanzada.\n- ref: CP3.6 ve la corrida en action_required en el cuarto sondeo (15:09:04), la borra y lanza la T40 (6 llamadas). El Train aprueba solo ci.yml, ve la T40 lanzada y no lanza fallback: 1 T40 completa. Con el borrado rechazado no hay ningún dispatch. El retiro despierta. 0 de 3 T40 lanzadas antes del corte se atribuyen.\n- Tiempos: con solo CHG-1017, la integración proyectada es a las 15:21:09 (15 s menos), porque el Train también aprueba el CI pull_request duplicado y espera sus checks (log real del Train, estándares hasta las 15:20:53). Sin esa aprobación, a las 15:15:29 (5:55 menos). Se informa al owner.\n- Copia de ci.yml (decisión del owner, 17/12): el ensayo compara la lista estática de ci.yml (trabajos y pasos cuyo `if` admite pull_request y no workflow_dispatch) con las dos corridas reales del head d8ba2d33 (49571978526, lanzada por CP3.6; 49571995403, copia pull_request). En ambas listas aparecen los mismos tres pasos solo de PR: C9 «clasificación y versiones», STD-GEN-01 y STD-GIT-01. Hechos: `ci_copy_deletable` false, `early_deletes_ci_copy` false, `train_ci_approved` true en ref. La autoprueba los exige, y también la corrida reservada.\n\nAPI: el tipo lee unas 33 veces con el token de solo lectura del job en cada lado, solo cuando se lanza o en la autoprueba. La ruta no cambia: 0 llamadas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/early_t40_rehearsal.py",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1018.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1421"
+  }
+}
