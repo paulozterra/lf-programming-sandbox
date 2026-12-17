@@ -8,6 +8,12 @@ Branch lf/ux/<fixture>. The PR adds or replaces the visual spec of one ficha:
                                                  (CHG-1053: an asset the spec
                                                   declares, extracted from the
                                                   prototype; never SVG)
+  <frontend>/public/fonts/<family>/<file>        (CHG-1062: an official font
+                                                  and its license, exactly the
+                                                  files of official_fonts.json)
+  analysis/fixtures/<fixture>/mockups/index.json and mockups/*.png
+                                                 (CHG-1062: prototype captures,
+                                                  visual reference only)
 Nothing else: never the prototype (pilot/prototypes), never code, never the
 ficha's SOURCE_PIN.json (CHG-1053: the FixtureHost pin lists exactly the
 ficha's sources; the visual spec is pinned by its own sha256 in the T7
@@ -20,7 +26,9 @@ Integration (owner decision 16/12/2026):
   valid, public-safe, current with the ficha's prototype, and brings no new
   image or font;
 - OWNER_REQUIRED: the spec declares an image or font that is not already
-  approved for the ficha (rule 3); the owner approves it.
+  approved for the ficha (rule 3), or brings or changes the prototype
+  captures (CHG-1062, "MAQUETAS": they publish the design); the owner
+  approves it.
 Any other problem blocks the PR (UX_PR_*).
 """
 from __future__ import annotations
@@ -52,8 +60,14 @@ def identity(branch: str, paths) -> str:
     fixture = match.group(1)
     spec = f"analysis/fixtures/{fixture}/{visual_spec.SPEC_FILE}"
     suite = f"analysis/fixtures/{fixture}/visual_tests.json"
+    from pilot.ux import mockups, official_fonts
+    fonts = set(official_fonts.public_files())
+    shots = f"analysis/fixtures/{fixture}/{mockups.FOLDER}/"
     if spec not in paths or suite not in paths \
-            or any(p not in (spec, suite) and not _asset_path(p) for p in paths):
+            or any(p not in (spec, suite) and p not in fonts and not _asset_path(p)
+                   and not (p.startswith(shots) and (p == shots + mockups.INDEX
+                                                     or mockups.FILE.fullmatch(p[len(shots):])))
+                   for p in paths):
         raise UxPolicyBlocked("UX_PR_PATH_NOT_ALLOWED")
     return fixture
 
@@ -116,4 +130,8 @@ def classify(*, fixture: str, contract: dict, head_spec_bytes: bytes, base_spec:
         if known.get(asset["code"]) == asset.get("sha256"):
             continue
         reasons.append(f"ACTIVO_NUEVO:{asset['kind']}:{asset['code']}")
+    # CHG-1062: the captures are referenced by the spec (index sha256), so a PR
+    # that brings, changes or removes them changes this reference.
+    if spec.get("mockups") != (base_spec or {}).get("mockups"):
+        reasons.append("MAQUETAS")
     return {"integration": "OWNER_REQUIRED" if reasons else "AUTO", "owner_reasons": sorted(reasons)}

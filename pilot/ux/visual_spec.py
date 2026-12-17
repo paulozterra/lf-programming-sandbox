@@ -32,7 +32,8 @@ ASSET_KINDS = ("IMAGE", "FONT")
 APPROVALS = ("APPROVED", "PENDING_OWNER")
 # CHG-1053: where an asset file comes from: already in the repository, or
 # extracted from the encrypted prototype by the UX routine in its PR.
-ASSET_ORIGINS = ("REPO", "PROTOTYPE")
+# CHG-1062: or a font of its official distribution (official_fonts.json).
+ASSET_ORIGINS = ("REPO", "PROTOTYPE", "OFFICIAL")
 ASSET_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".woff2")
 ASSET_MAX_BYTES = 2_000_000
 CRITERION_KINDS = ("BOX", "CSS")
@@ -68,8 +69,10 @@ MIN_LEAK_LENGTH = 12
 
 TOP_KEYS = {"schema_version", "screen", "fixture", "route", "spec_version", "prototype", "derived",
             "viewports", "themes", "hooks", "scale", "composition", "components", "assets",
-            "excluded_elements", "requirements", "criteria"}
-OPTIONAL_TOP = {"excluded_elements"}
+            "excluded_elements", "requirements", "criteria", "mockups"}
+# CHG-1062: "mockups" references the ficha's prototype captures
+# (analysis/fixtures/<fixture>/mockups/index.json) by the index's sha256.
+OPTIONAL_TOP = {"excluded_elements", "mockups"}
 
 
 class SpecInvalid(ValueError):
@@ -166,6 +169,11 @@ def validate(spec) -> list[str]:
     _validate_composition(spec["composition"], codes, themes, add)
     _validate_components(spec["components"], add)
     _validate_assets(spec["assets"], add)
+    if "mockups" in spec:
+        ref = spec["mockups"]
+        if (not _keys(ref, {"index", "sha256"}) or not SHA256.fullmatch(str(ref.get("sha256")))
+                or ref.get("index") != f"analysis/fixtures/{spec['fixture']}/mockups/index.json"):
+            add("SPEC_MOCKUPS")
     _validate_region_assets(spec["composition"], spec["assets"], add)
     for row in spec.get("excluded_elements", []) if isinstance(spec.get("excluded_elements", []), list) else [None]:
         if not _keys(row, {"element", "reason"}) or not CODE.fullmatch(str(row.get("element"))) \
@@ -349,7 +357,7 @@ def _validate_assets(assets, add) -> None:
     seen = set()
     for asset in assets:
         if (not _keys(asset, {"code", "kind", "approval", "usage", "sha256", "path", "origin"},
-                      {"approval_ref", "fallback"})
+                      {"approval_ref", "fallback", "source"})
                 or not CODE.fullmatch(str(asset["code"])) or asset["kind"] not in ASSET_KINDS
                 or asset["approval"] not in APPROVALS or not isinstance(asset["usage"], str)
                 or not asset["usage"].strip()):
@@ -366,6 +374,15 @@ def _validate_assets(assets, add) -> None:
             add("SPEC_ASSET_WITHOUT_FILE:" + asset["code"])
         if asset["origin"] not in ASSET_ORIGINS:
             add("SPEC_ASSET_ORIGIN:" + asset["code"])
+        # CHG-1062 (owner 17/12/2026): a font comes only from its official
+        # distribution, never from the prototype; "source" names it.
+        if (asset["kind"] == "FONT") != (asset["origin"] == "OFFICIAL") \
+                or ("source" in asset) != (asset["origin"] == "OFFICIAL"):
+            add("SPEC_ASSET_FONT_NOT_OFFICIAL:" + asset["code"])
+        elif asset["origin"] == "OFFICIAL":
+            from pilot.ux import official_fonts
+            for problem in official_fonts.asset_problems(asset):
+                add(problem)
         if asset["approval"] == "APPROVED":
             if not CHG.fullmatch(str(asset.get("approval_ref"))):
                 add("SPEC_ASSET_APPROVED_WITHOUT_REF:" + asset["code"])

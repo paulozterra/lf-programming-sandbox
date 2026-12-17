@@ -169,6 +169,8 @@ def check_fichas(root: Path) -> list[str]:
         if not spec_file.is_file():
             if suite_file.exists():
                 problems.append("VISUAL_TESTS_ORPHAN:" + folder.name)
+            # CHG-1062: no prototype captures without the spec that references them.
+            problems += _mockup_problems(Path(root), folder, None)
             continue
         if not suite_file.is_file() or suite_file.is_symlink():
             problems.append("VISUAL_TESTS_MISSING:" + folder.name)
@@ -193,7 +195,27 @@ def check_fichas(root: Path) -> list[str]:
                 problems.append(f"{exc}:{folder.name}")
         if suite_file.read_text("utf-8") != expected:
             problems.append("VISUAL_TESTS_STALE:" + folder.name)
+        # CHG-1062: an official font travels with its license, both byte for
+        # byte the registry's; the prototype captures match their index.
+        from pilot.ux import official_fonts
+        for source in sorted({a.get("source") for a in spec.get("assets") or []
+                              if a.get("origin") == "OFFICIAL"}):
+            try:
+                problems += [f"{p}:{folder.name}" for p in official_fonts.tree_problems(Path(root), source)]
+            except (KeyError, ValueError, OSError):
+                problems.append(f"VISUAL_FONT_SOURCE_UNKNOWN:{source}:{folder.name}")
+        problems += _mockup_problems(Path(root), folder, spec)
     return problems + undeclared_public_files(Path(root))
+
+
+def _mockup_problems(root: Path, folder: Path, spec: dict | None) -> list[str]:
+    from pilot.ux import mockups
+    try:
+        contract = json.loads((folder / "screen_contract.json").read_text("utf-8")).get("contract") or {}
+        proto = ((contract.get("visual") or {}).get("prototype") or {}).get("content_sha256")
+    except (OSError, ValueError, AttributeError):
+        proto = None
+    return mockups.check(root, folder.name, spec, proto)
 
 
 def undeclared_public_files(root: Path) -> list[str]:
@@ -220,6 +242,11 @@ def undeclared_public_files(root: Path) -> list[str]:
         for row in rows:
             if isinstance(row, dict) and isinstance(row.get("path"), str):
                 declared.setdefault(row["path"], set()).add(row.get("sha256"))
+    # CHG-1062: the official fonts and their licenses (official_fonts.json),
+    # byte for byte; a font file still enters only with a spec that declares it.
+    from pilot.ux import official_fonts
+    for rel, sha in official_fonts.public_files().items():
+        declared.setdefault(rel, set()).add(sha)
     problems = []
     if public.is_dir():
         for path in sorted(p for p in public.rglob("*") if p.is_file() or p.is_symlink()):
