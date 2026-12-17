@@ -51,12 +51,16 @@ def change_fixture(paths):
 
 
 @pytest.mark.parametrize("kind", sorted(KINDS))
-def test_generated_branch_matches_real_diff_and_official_checks(tmp_path, kind):
+def test_generated_branch_matches_real_diff_and_official_checks(tmp_path, kind, monkeypatch):
     checkout = tmp_path / "checkout"
     git(ROOT, "worktree", "add", "--detach", str(checkout), "origin/main")
     try:
-        git(checkout, "config", "user.email", "t17@example.invalid")
-        git(checkout, "config", "user.name", "T17 CI")
+        # CHG-1023: the identity goes in the environment, never in the
+        # worktree's config: a worktree shares .git/config with the checkout.
+        for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+            monkeypatch.setenv(var, "T17 CI")
+        for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+            monkeypatch.setenv(var, "t17@example.invalid")
         identifier = uuid.uuid4().hex[:12]
         branch = KINDS[kind] + identifier
         git(checkout, "switch", "-c", branch)

@@ -33,14 +33,18 @@ def canonical(obj):
                        separators=(",", ":")) + "\n").encode()
 
 
-def test_real_prepare_native_lot_accepts_generated_data_task_in_temp_branch(tmp_path):
+def test_real_prepare_native_lot_accepts_generated_data_task_in_temp_branch(tmp_path, monkeypatch):
     working = tmp_path / "checkout"
     temp_branch = "t16-offline-" + uuid4().hex[:16]
     original_main = git(REPO_ROOT, "rev-parse", "refs/remotes/origin/main")
     git(REPO_ROOT, "worktree", "add", "-b", temp_branch, str(working), "HEAD")
     try:
-        git(working, "config", "user.name", "T16 offline test")
-        git(working, "config", "user.email", "t16@example.invalid")
+        # CHG-1023: the identity goes in the environment, never in the
+        # worktree's config: a worktree shares .git/config with the checkout.
+        for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+            monkeypatch.setenv(var, "T16 offline test")
+        for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+            monkeypatch.setenv(var, "t16@example.invalid")
         run_id = "t16offline"
         db_path = "apps/time-service/src/main/resources/db/migration/V999__t16_fixture.sql"
         lots = {

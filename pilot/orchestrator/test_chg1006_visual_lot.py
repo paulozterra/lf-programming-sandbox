@@ -34,7 +34,19 @@ def _spec(contract: dict) -> dict:
                               contract=contract, fixture="sbx_saly_login", prototype=BLOCK, date="2026-12-16")
 
 
-SYNTHETIC_BG = b"synthetic login background (CHG-1053): no file in the synthetic rehearsal"
+def _png(width: int, height: int, rgb: tuple) -> bytes:
+    """A deterministic RGB PNG (CHG-1054: the synthetic background is a real image)."""
+    import struct
+    import zlib
+    raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+SYNTHETIC_BG = _png(3, 2, (20, 40, 90))   # sha256 c755e65b… in the synthetic annotations
 
 
 @pytest.fixture()
@@ -145,11 +157,11 @@ def test_check_fichas(repo, monkeypatch, tmp_path):
     (repo / FICHA / "visual_tests.json").write_text(visual_tests.suite_text(visual_tests.generate(
         json.loads((repo / FICHA / "visual_spec.json").read_text()))))
     # CHG-1053: a declared asset with other bytes, and a public file no ficha declares.
-    bg = repo / "frontend/public/brand/saly/sbx-saly-login-bg.jpg"
+    bg = repo / "frontend/public/brand/saly/sbx-saly-login-bg.png"
     bg.write_bytes(b"other")
     assert visual_tests.check_fichas(repo) == [
         "VISUAL_ASSET_FILE_SHA256:SBX-SALY-ASSET-LOGIN-BG:sbx_saly_login",
-        "VISUAL_ASSET_UNDECLARED_SHA256:frontend/public/brand/saly/sbx-saly-login-bg.jpg"]
+        "VISUAL_ASSET_UNDECLARED_SHA256:frontend/public/brand/saly/sbx-saly-login-bg.png"]
     bg.write_bytes(SYNTHETIC_BG)
     (repo / "frontend/public/brand/saly/sbx-saly-extra.png").write_bytes(b"x")
     assert visual_tests.check_fichas(repo) == ["VISUAL_ASSET_UNDECLARED:frontend/public/brand/saly/sbx-saly-extra.png"]
