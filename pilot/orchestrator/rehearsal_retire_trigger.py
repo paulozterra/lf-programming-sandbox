@@ -73,7 +73,9 @@ def failed_registration(run: dict) -> str:
     if (str(run.get("path") or "").split("@")[0] != REHEARSAL_PATH
             or (run.get("repository") or {}).get("full_name") != REPO
             or not isinstance(head, dict) or head.get("full_name") != REPO
-            or run.get("event") != "pull_request"
+            # CHG-1017: a registration draft's T40 may be dispatched by CP3.6
+            # (early T40); BRANCH below still requires a registration branch.
+            or run.get("event") not in ("pull_request", "workflow_dispatch")
             or run.get("status") != "completed"
             or not SHA.fullmatch(str(run.get("head_sha") or ""))
             or type(run.get("id")) is not int):

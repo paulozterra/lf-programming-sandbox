@@ -558,8 +558,13 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     "pilot/auto_integrate.py": "56eff6072e62dddc5103fbd96f89d182c7183e9c4d2af730a0e8df7fe7924e45",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+    # CHG-1017 (owner-approved 17/12/2026, option A of CHG-1016): actions_history
+    # binds the early T40 that CP3.6 dispatches on its own registration draft to that
+    # PR (same branch, same head) for runs created from EARLY_T40_SINCE on; earlier
+    # dispatches stay T40_EXPLICIT_TASK_DISPATCH_UNATTRIBUTABLE, so saved reports
+    # reproduce as before (PG-06). Nothing else changes (test_chg1017_early_t40).
     "pilot/orchestrator/intervention_report.py":
-        "d868b8f0599be49135e70dc172d941d2c11539b801c0a72c6182b84033b5b5f9",
+        "766f8090259e4855b911b1f3a271eb1f50aa6302a425857b6f3390f77ee01189",
     "pilot/worker_v08/native_run_history.py":
         "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
     "pilot/orchestrator/native_verified_integration.py":

@@ -6,6 +6,8 @@ run-name: lf-exam-rehearsal-retire-${{ github.event.workflow_run.head_branch }}-
 # never checked out. The CP3.6 sweep keeps every rule it has (retire budget,
 # loop stop, open request); this only dispatches it, then watches 20 minutes
 # for the retire and notifies the request issue once if none appeared.
+# CHG-1017: CP3.6 dispatches the T40 of a registration draft (early T40), so a
+# workflow_dispatch run on a registration branch wakes the retire too.
 
 on:
   workflow_run:
@@ -28,7 +30,8 @@ jobs:
   retire:
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.event == 'pull_request' ||
+       github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       startsWith(github.event.workflow_run.head_branch, 'lf/native-registration/')
     runs-on: ubuntu-24.04
