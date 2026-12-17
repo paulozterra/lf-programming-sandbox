@@ -1359,3 +1359,70 @@ def test_variant_path_rehearsal_never_sends_a_write():
     assert 'if argv[:2] == ("gh", "api") and len(argv) == 3:' in runner
     assert "calls.append(list(argv))" in runner and 'raise RuntimeError("REHEARSAL_NO_REMOTE")' in runner
     assert '"git", "push"' in runner
+
+
+def test_early_t40_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-1018: the early T40 of a registration draft (CHG-1017) on req-1364's
+    real draft; the generic side jobs, only the job's read-only token."""
+    assert "early-t40" in rr.KINDS
+    assert "early-t40" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                               + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "early-t40"}, "base")
+    assert "early-t40" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_EARLY_T40_DONE",
+                                             "facts": {"status": "REHEARSAL_EARLY_T40_DONE",
+                                                       "early": "PRESENT"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.early_t40_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["early"] == "PRESENT"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("early_t40_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.EARLY_T40_TIMEOUT
+    diff = rr.diff_sides("early-t40", {"facts": {"early": "ABSENT"}}, {"facts": {"early": "PRESENT"}})
+    assert diff["changed"] == ["early"]
+
+
+def test_early_t40_replay_sees_the_first_attempt_and_never_sends():
+    """A run approved later is seen as its first attempt (action_required, no
+    job); a write is recorded, never sent."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "early_t40_rehearsal", ROOT / "pilot/rehearsal/early_t40_rehearsal.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    from datetime import datetime, timezone
+    calls = []
+
+    class Real:
+        def api(self, method, path, body=None):
+            assert method == "GET"
+            calls.append(path)
+            if path.endswith("/attempts/1"):
+                return {"id": 7, "run_attempt": 1, "status": "completed",
+                        "conclusion": "action_required", "created_at": "2026-12-15T15:09:02Z",
+                        "run_started_at": "2026-12-15T15:09:02Z",
+                        "updated_at": "2026-12-15T15:09:02Z"}
+            return {"workflow_runs": [{"id": 7, "run_attempt": 2, "status": "completed",
+                                       "conclusion": "success", "created_at": "2026-12-15T15:09:02Z",
+                                       "run_started_at": "2026-12-15T15:15:44Z",
+                                       "updated_at": "2026-12-15T15:21:04Z"}]}
+
+    replay = tool.Replay(Real(), datetime(2026, 12, 15, 15, 9, 10, tzinfo=timezone.utc))
+    rows = replay.api("GET", "/actions/runs?head_sha=" + "d" * 40 + "&status=action_required")
+    assert [(r["id"], r["status"], r["conclusion"]) for r in rows["workflow_runs"]] == [
+        (7, "completed", "action_required")]
+    assert "created=%3C%3D2026-12-15T15:09:10Z" in calls[0]       # nothing created later
+    replay.deleted.add(7)
+    assert replay.api("GET", "/actions/workflows/exam-rehearsal.yml/runs?head_sha=x")["workflow_runs"] == []
+    before = len(calls)
+    replay.api("POST", "/actions/runs/7/approve", {})
+    assert len(calls) == before and replay.writes == [
+        {"method": "POST", "path": "/actions/runs/7/approve", "body": {}}]

@@ -528,3 +528,4 @@
 | CHG-1015 | EDITORIAL | Presupuesto de API: el vigilante UX lee con el token de la App de lectura; T48 y la revisión UX quedan listos para leer con él, pero su workflow no puede recibirlo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1419 |
 | CHG-1016 | EDITORIAL | La T40 del registro: medición real de lo que agrega (espera de aprobación del Train más ejecución) y diseño para sacarla del camino crítico |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1420 |
 | CHG-1017 | ADDITIVE | CP3.6 lanza la T40 del borrador de registro al crearlo (opción A de CHG-1016), sin dos T40 completas para el mismo head |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1422 |
+| CHG-1018 | EDITORIAL | Ensayo early-t40: la T40 temprana del borrador de registro (CHG-1017) sobre el borrador real #1375 de req-1364 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1421 |
