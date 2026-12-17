@@ -456,6 +456,65 @@ def batched_pr_reader(list_closed, read_one):
     return reader
 
 
+# CHG-1013 (P3, owner 16/12/2026): what reconstruct() reads besides the
+# immutable merge trees. A change to any of them re-derives the whole registry.
+# The test keeps this list equal to the static import closure of this module.
+REGISTRY_CODE = (
+    "pilot/config/",
+    "pilot/ekb/route_ekb.py",
+    "pilot/orchestrator/implemented_registry.py",
+    "pilot/orchestrator/lot_recovery.py",
+    "pilot/orchestrator/rule_fingerprint.py",
+    "pilot/tools/maven_watch.py",
+    "pilot/ux/visual_ledger.py",
+    "pilot/ux/visual_spec.py",
+    "pilot/worker_v08/github_network_retry.py",
+    "pilot/worker_v08/playwright_gate.py",
+)
+REGISTRY_FILE = "pilot/registry/implemented.json"
+
+
+def unchanged_since_source(root: Path, head: str) -> bool:
+    """CHG-1013 (P3): True only when reconstruct(head) must equal the registry
+    on head, proven from git alone, so the closed-PR listing can be skipped.
+
+    The registry on head is reconstruct(source_main_sha) (CP3.6 writes it at
+    that commit). reconstruct(head) adds only the integration merges of
+    source..head on the first parent; the rest of each entry comes from the
+    immutable merge trees and from REGISTRY_CODE. So: source is an ancestor of
+    head, REGISTRY_CODE did not change since source, and no Train merge of
+    source..head brings a [CP3.5] commit (the commit CP3.5 puts on every
+    lf/native-integration branch; E2 relies on the same subject). Any doubt or
+    git failure answers False: the full reconstruction runs, as before."""
+    try:
+        if not SHA40.fullmatch(head):
+            return False
+        current = json_at(root, head, REGISTRY_FILE)
+        source = (current or {}).get("source_main_sha")
+        if not isinstance(source, str) or not SHA40.fullmatch(source):
+            return False
+        if subprocess.run(["git", "merge-base", "--is-ancestor", source, head], cwd=root,
+                          capture_output=True, timeout=60).returncode != 0:
+            return False
+        if command(root, "git", "diff", "--name-only", source, head, "--", *REGISTRY_CODE):
+            return False
+        merges = command(root, "git", "log", "--first-parent", "--merges",
+                         "--format=%H %P%x09%s", f"{source}..{head}")
+        for line in merges.splitlines():
+            shas, _, subject = line.partition("\t")
+            parts = shas.split()
+            if not MERGE.fullmatch(subject):
+                continue
+            if len(parts) != 3:
+                return False
+            brought = command(root, "git", "log", "--format=%s", f"{parts[1]}..{parts[2]}")
+            if any(row.startswith("[CP3.5]") for row in brought.splitlines()):
+                return False
+        return True
+    except (RegistryBlocked, OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
 def reconstruct(root: Path, current_sha: str, pr_reader) -> dict:
     if not SHA40.fullmatch(current_sha):
         raise RegistryBlocked("REGISTRY_BASE_INVALID")
