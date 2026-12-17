@@ -39,7 +39,30 @@ def config(path: Path = CONFIG) -> dict:
     data = json.loads(Path(path).read_text("utf-8"))
     if data.get("schema_version") != "SBX_UX_STAGE_V1" or data.get("mode") not in ("SHADOW", "ENFORCED"):
         raise UxBlocked("UX_STAGE_CONFIG_INVALID")
+    # CHG-1059: ENFORCED always names the request date it starts at.
+    if data["mode"] == "ENFORCED" and not (isinstance(data.get(ENFORCED_AFTER), str)
+                                           and ISO_UTC.fullmatch(data[ENFORCED_AFTER])):
+        raise UxBlocked("UX_STAGE_CONFIG_INVALID")
     return data
+
+
+# CHG-1059 (owner decision 17/12/2026): the stage is mandatory only for the
+# requests created after this instant; an earlier request (in flight, or
+# re-derived in a rehearsal) keeps the SHADOW stage exactly as before, so its
+# receipts and its T7 lines replay the same (rule 8, PG-06).
+ENFORCED_AFTER = "enforced_for_requests_created_after"
+ISO_UTC = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+
+
+def effective_mode(cfg: dict, request_created_at: str | None) -> str:
+    """The stage's mode for one request: ENFORCED only after the cut."""
+    if cfg.get("mode") != "ENFORCED":
+        return "SHADOW"
+    cut = cfg.get(ENFORCED_AFTER)
+    created = request_created_at if isinstance(request_created_at, str) else ""
+    if not (isinstance(cut, str) and ISO_UTC.fullmatch(cut) and ISO_UTC.fullmatch(created)):
+        return "SHADOW"
+    return "ENFORCED" if created > cut else "SHADOW"
 
 
 # Owner, 16/12/2026: a changed prototype on a request whose plan has no
@@ -63,7 +86,7 @@ def decide(*, request_kind: str, areas, contract: dict, spec: dict | None,
     when the screen's prototype changed but the plan has no FRONTEND lot: the
     request does not stop, it carries that notice."""
     cfg = cfg or config()
-    mode = cfg["mode"]
+    mode = effective_mode(cfg, request_created_at)
     kind = KINDS.get(str(request_kind).upper())
     if kind is None:
         raise UxBlocked("UX_REQUEST_KIND_INVALID")

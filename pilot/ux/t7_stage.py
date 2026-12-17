@@ -9,7 +9,8 @@ enters only when the plan has a FRONTEND lot (owner, 16/12/2026, answer 3).
   notice step (``ux_notice.py``, which opens the ``UX_REQUEST`` issue for the
   UX routine or leaves the "prototype changed" notice) and goes on exactly as
   before: nothing in the request's files changes.
-* ``ENFORCED`` (only with the owner's yes, after a real rehearsal): a
+* ``ENFORCED`` (owner decision 17/12/2026, CHG-1059; only for requests created
+  after ``enforced_for_requests_created_after``, earlier ones stay SHADOW): a
   ``REQUIRED`` decision stops the request with the PG-10 packet (class
   ``ESPERANDO_ESPECIFICACION_VISUAL``). The UX routine's PR adds
   ``visual_spec.json`` (CHG-1053: never a ``SOURCE_PIN.json`` entry); the
@@ -71,7 +72,8 @@ def ficha_inputs(source: Path) -> tuple[dict, dict | None]:
 
 
 def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
-             cfg: dict | None = None, registry: dict | None = None) -> dict:
+             cfg: dict | None = None, registry: dict | None = None,
+             request_created_at: str | None = None) -> dict:
     cfg = cfg or ux_request.config()
     contract, spec = ficha_inputs(source)
     areas = plan_areas(lots)
@@ -82,7 +84,8 @@ def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
         ledger = visual_ledger.plan(spec, lots, visual_ledger.registry_fingerprints(registry))
     touches = "FRONTEND" in areas and (ledger is None or bool(ledger["changed"]))
     decision = ux_request.decide(request_kind=kind, areas=areas, contract=contract, spec=spec,
-                                 touches_visual=touches, cfg=cfg)
+                                 touches_visual=touches, cfg=cfg,
+                                 request_created_at=request_created_at)
     report = {
         "schema_version": SCHEMA, "status": "OK", "request": slug, "fixture": source.name,
         "screen": (contract.get("metadata") or {}).get("screen_code"),
@@ -99,9 +102,10 @@ def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
     return report
 
 
-def unavailable(slug: str, exc: BaseException, cfg: dict | None = None) -> dict:
+def unavailable(slug: str, exc: BaseException, cfg: dict | None = None,
+                request_created_at: str | None = None) -> dict:
     try:
-        mode = (cfg or ux_request.config())["mode"]
+        mode = ux_request.effective_mode(cfg or ux_request.config(), request_created_at)
     except Exception:  # noqa: BLE001 - the report must still be written
         mode = "SHADOW"
     return {"schema_version": SCHEMA, "status": UNAVAILABLE, "request": slug,

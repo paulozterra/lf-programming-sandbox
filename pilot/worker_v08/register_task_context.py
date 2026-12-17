@@ -380,7 +380,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              ekb_markdown: bytes | None = None,
              ekb_manifest: bytes | None = None,
              request_memory: bytes | None = None,
-             reuse_view_requirements: list[str] | None = None) -> tuple[dict, dict[str, bytes]]:
+             reuse_view_requirements: list[str] | None = None,
+             yield_foreign_sources: bool = False) -> tuple[dict, dict[str, bytes]]:
     if not ID.fullmatch(task_name):
         block("TASK_ID_UNSAFE")
     if task_name.lower() in {"ex6", "ex7"}:
@@ -522,6 +523,16 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     # not fit): the model reads the lot's view of the report instead of the
     # whole report. Every control still finds and reads the whole report
     # (reuse_view.report_refs). Absent -> identical to registrations before it.
+    # CHG-1059: only when the registration asks for it, as its last step (the
+    # lot does not fit otherwise): code of the other implementation area is
+    # not read by the model; it stays protected and in the workspace.
+    # Absent -> identical to registrations before it.
+    yielded: list[str] = []
+    if yield_foreign_sources:
+        from context_yield import foreign_sources
+        yielded = foreign_sources(spec.get("context_path_patterns", []) + derived["context_paths"], area)
+        if not yielded:
+            block("FUENTES_AJENAS_SIN_FUENTES")
     reuse_view = None
     if reuse_view_requirements is not None:
         from reuse_view import build as build_reuse_view, ReuseViewInvalid
@@ -531,7 +542,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             reuse_view = build_reuse_view(
                 report_refs[0], (root / report_refs[0]).read_bytes(), reuse_view_requirements,
                 [p for p in spec.get("context_path_patterns", []) + derived["context_paths"]
-                 if p != report_refs[0]])
+                 if p != report_refs[0] and p not in yielded])
         except ReuseViewInvalid as exc:
             block(str(exc))
     # T33: the lot's business rules and screen material travel with it.
@@ -590,6 +601,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     for selected_path in derived["context_paths"]:
         if selected_path not in context:
             context.append(selected_path)
+    if yielded:
+        context = [p for p in context if p not in yielded]
     protected = list(dest.get("protected_path_patterns", []))
     writes = list(dest.get("write_path_patterns", []))
     if any(any(p == w or w.startswith(".lf/worker-context/") for w in writes) for p in paths):
@@ -614,7 +627,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             commands.append(copy.deepcopy(expected_format))
     existing = expanded_context_size(
         root, [p for p in dest.get("context_path_patterns", [])
-               if reuse_view is None or p != report_refs[0]], set(paths))
+               if (reuse_view is None or p != report_refs[0]) and p not in yielded], set(paths))
     receipt = {
         "schema_version": "LF_WORKER_PINNED_CONTEXT_RECEIPT_V1",
         "status": "CANDIDATE_SANDBOX_ONLY",
@@ -657,6 +670,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         # reused file changed (receipt identical to before).
         **({"reuse_context_attested_changes": {k: reuse_changes[k] for k in sorted(reuse_changes)}}
            if reuse_changes else {}),
+        # CHG-1059: what the model did not read (absent when nothing yielded).
+        **({"context_yielded_foreign_sources": yielded} if yielded else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},
         "production_authority": False,

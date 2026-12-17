@@ -27,9 +27,12 @@ BLOCK = {"ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age", "content_sh
 FRONT = {"lots": [{"area": "BACKEND"}, {"area": "FRONTEND"}]}
 BACK = {"lots": [{"area": "BACKEND"}]}
 BASE = "c" * 40
+# CHG-1059: ENFORCED only for requests created after the committed cut.
+NEW = "2026-12-18T09:00:00Z"      # a request created after it
+OLD = "2026-12-17T05:50:41Z"      # req-1426's date: in flight, stays SHADOW
 
 
-CONFIG = ux_request.config()   # the committed one (SHADOW), read once
+CONFIG = ux_request.config()   # the committed one (ENFORCED since CHG-1059), read once
 
 
 def _cfg(mode="SHADOW"):
@@ -77,30 +80,30 @@ def test_evaluate_follows_the_plan_areas(tmp_path):
     assert required["issue"]["title"] == "UX_REQUEST: sbx_saly_login"
     assert f"`{SHA}`" in required["issue"]["body"]
     # No FRONTEND lot: the stage does not enter; nothing changed, so no notice.
-    backend = t7_stage.evaluate("req-2001", source, b"modifica SBX-SALY-LOGIN", BACK, cfg=_cfg("ENFORCED"))
+    backend = t7_stage.evaluate("req-2001", source, b"modifica SBX-SALY-LOGIN", BACK, cfg=_cfg("ENFORCED"), request_created_at=NEW)
     assert (backend["outcome"], backend["reason"], backend["notice"], backend["pauses"]) == \
         ("NOT_APPLICABLE", "SIN_AREA_FRONTEND", None, False)
     # Everything reused (no lots): never a stop.
     assert t7_stage.evaluate("req-2001", source, b"modifica SBX-SALY-LOGIN", None,
-                             cfg=_cfg("ENFORCED"))["pauses"] is False
+                             cfg=_cfg("ENFORCED"), request_created_at=NEW)["pauses"] is False
     assert t7_stage.log_lines(required) == ["T7_UX:REQUIRED:IMPLEMENTA_CON_PROTOTIPO:SHADOW",
                                             "T7_UX_GAP:VISUAL_SPEC_MISSING"]
 
 
 def test_a_complete_spec_satisfies_and_a_moved_prototype_without_front_lot_notices(tmp_path):
     source = _source(tmp_path, spec=True)
-    done = t7_stage.evaluate("req-2002", source, b"implementa SBX-SALY-LOGIN", FRONT, cfg=_cfg("ENFORCED"))
+    done = t7_stage.evaluate("req-2002", source, b"implementa SBX-SALY-LOGIN", FRONT, cfg=_cfg("ENFORCED"), request_created_at=NEW)
     assert (done["outcome"], done["pauses"], "issue" in done) == ("SATISFIED", False, False)
     assert done["visual_spec_sha256"] == visual_spec.spec_sha256(
         json.loads((source / "visual_spec.json").read_text("utf-8")))
     doc = json.loads((source / "screen_contract.json").read_text("utf-8"))
     doc["contract"]["visual"]["prototype"]["content_sha256"] = "d" * 64
     (source / "screen_contract.json").write_text(json.dumps(doc), "utf-8")
-    moved = t7_stage.evaluate("req-2002", source, b"modifica SBX-SALY-LOGIN", BACK, cfg=_cfg("ENFORCED"))
+    moved = t7_stage.evaluate("req-2002", source, b"modifica SBX-SALY-LOGIN", BACK, cfg=_cfg("ENFORCED"), request_created_at=NEW)
     assert (moved["outcome"], moved["notice"], moved["pauses"]) == \
         ("NOT_APPLICABLE", ux_request.NOTICE_PROTOTYPE_NOT_BUILT, False)
     assert "T7_UX_AVISO:PROTOTIPO_CAMBIO_SIN_LOTE_FRONTEND" in t7_stage.log_lines(moved)
-    stale = t7_stage.evaluate("req-2002", source, b"modifica SBX-SALY-LOGIN", FRONT, cfg=_cfg("ENFORCED"))
+    stale = t7_stage.evaluate("req-2002", source, b"modifica SBX-SALY-LOGIN", FRONT, cfg=_cfg("ENFORCED"), request_created_at=NEW)
     assert (stale["outcome"], stale["reason"], stale["pauses"]) == ("REQUIRED", "PROTOTIPO_CAMBIO", True)
 
 
@@ -114,16 +117,21 @@ def test_every_ficha_on_main_is_not_applicable(tmp_path):
         folder.mkdir()
         (folder / "screen_contract.json").write_text(
             json.dumps(pinned_repo.read_json(path, MAIN_106FC53)), "utf-8")
-        report = t7_stage.evaluate("req-2003", folder, b"implementa X", FRONT, cfg=_cfg("ENFORCED"))
+        report = t7_stage.evaluate("req-2003", folder, b"implementa X", FRONT, cfg=_cfg("ENFORCED"), request_created_at=NEW)
         assert (report["outcome"], report["reason"], report["pauses"], report["notice"]) == \
             ("NOT_APPLICABLE", "PANTALLA_SIN_PROTOTIPO", False, None), path
         seen += 1
     assert seen >= 4
 
 
-def _stage(tmp_path, monkeypatch, source, lots, raw=b"implementa SBX-SALY-LOGIN"):
+def _stage(tmp_path, monkeypatch, source, lots, raw=b"implementa SBX-SALY-LOGIN", created=NEW):
     folder = tmp_path / "req-2004"
     folder.mkdir(exist_ok=True)
+    # CHG-1059: T7 reads the request's date from its request_meta.json.
+    from pilot.config.project_config import storage_path
+    meta = storage_path("requests_root", root=tmp_path) / "req-2004" / "request_meta.json"
+    meta.parent.mkdir(parents=True, exist_ok=True)
+    meta.write_text(json.dumps({"date": created}), "utf-8")
     monkeypatch.setenv(t7_stage.REPORT_DIR_ENV, str(tmp_path / "ux"))
     monkeypatch.setenv(decision_packet.REPORT_DIR_ENV, str(tmp_path / "packets"))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
@@ -135,7 +143,9 @@ def _stage(tmp_path, monkeypatch, source, lots, raw=b"implementa SBX-SALY-LOGIN"
 
 
 def test_shadow_reports_and_never_changes_t7(tmp_path, monkeypatch, capsys):
-    folder = _stage(tmp_path, monkeypatch, _source(tmp_path), FRONT)
+    # The committed config is ENFORCED; a request created before its cut
+    # (in flight, CHG-1059) keeps the SHADOW stage exactly as before.
+    folder = _stage(tmp_path, monkeypatch, _source(tmp_path), FRONT, created=OLD)
     assert (folder / "lots.json").exists()
     assert not (tmp_path / "packets").exists()
     report = json.loads((tmp_path / "ux/req-2004.json").read_text("utf-8"))
@@ -178,7 +188,7 @@ def test_enforced_with_a_complete_spec_or_without_front_lot_goes_on(tmp_path, mo
 def test_a_failing_stage_warns_in_shadow_and_blocks_when_enforced(tmp_path, monkeypatch, capsys):
     broken = tmp_path / "broken"
     broken.mkdir()
-    _stage(tmp_path, monkeypatch, broken, FRONT)
+    _stage(tmp_path, monkeypatch, broken, FRONT, created=OLD)
     assert "T7_UX:ETAPA_UX_NO_DISPONIBLE:FileNotFoundError" in capsys.readouterr().err
     monkeypatch.setattr(ux_request, "config", lambda: _cfg("ENFORCED"))
     with pytest.raises(t7_entry.EntryBlocked, match="ETAPA_UX_INDETERMINADA"):
@@ -258,3 +268,21 @@ def test_notice_posts_the_prototype_notice_once_and_ignores_the_rest(tmp_path):
     assert ux_notice.notify(root, quiet, "o/r", FakeGitHub()) == "UX_NOTICE_NOTHING_TO_PUBLISH"
     assert ux_notice.notify(root, _report(tmp_path, {"request": "req-2005"}), "o/r", gh) == \
         "UX_NOTICE_REPORT_INVALID"
+
+
+def test_chg1059_the_committed_stage_is_enforced_only_after_its_cut(tmp_path, monkeypatch, capsys):
+    """Owner decision 17/12/2026: mandatory from the Home request on; req-1426
+    (created before the cut) and every older request stay SHADOW."""
+    assert (CONFIG["mode"], CONFIG[ux_request.ENFORCED_AFTER]) == ("ENFORCED", "2026-12-17T17:00:00Z")
+    assert CONFIG["applies_to_requests_created_after"] is None
+    mode = lambda created: ux_request.effective_mode(CONFIG, created)  # noqa: E731
+    assert [mode(OLD), mode("2026-12-17T17:00:00Z"), mode(NEW), mode(None), mode("ayer")] == \
+        ["SHADOW", "SHADOW", "ENFORCED", "SHADOW", "SHADOW"]
+    # The committed config, unpatched: a new request waits for its spec.
+    with pytest.raises(t7_entry.EntryBlocked, match=t7_entry.DECISION_BLOCKED):
+        _stage(tmp_path, monkeypatch, _source(tmp_path), FRONT)
+    assert "T7_UX_PAUSA:" + t7_stage.VISUAL_CLASS in capsys.readouterr().err
+    with pytest.raises(ux_request.UxBlocked, match="UX_STAGE_CONFIG_INVALID"):
+        bad = tmp_path / "bad.json"
+        bad.write_text(json.dumps({**CONFIG, ux_request.ENFORCED_AFTER: None}), "utf-8")
+        ux_request.config(bad)

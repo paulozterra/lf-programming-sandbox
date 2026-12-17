@@ -406,7 +406,10 @@ def test_applicability_rule(spec, contract, ficha):
     shadow = d()
     assert (shadow["outcome"], shadow["reason"], shadow["gaps"], shadow["pauses"]) == \
         ("REQUIRED", "IMPLEMENTA_CON_PROTOTIPO", ["VISUAL_SPEC_MISSING"], False)
-    assert d(cfg=_cfg("ENFORCED"))["pauses"] is True
+    # CHG-1059: ENFORCED only for a request created after the cut.
+    assert d(cfg=_cfg("ENFORCED"), request_created_at="2026-12-18T09:00:00Z")["pauses"] is True
+    assert d(cfg=_cfg("ENFORCED"), request_created_at="2026-12-17T05:50:41Z")["mode"] == "SHADOW"
+    assert d(cfg=_cfg("ENFORCED"))["pauses"] is False
     assert d(request_kind="modifica", touches_visual=True)["reason"] == "MODIFICA_VISUAL"
     assert d(spec=spec)["outcome"] == "SATISFIED"
     moved = copy.deepcopy(contract)
