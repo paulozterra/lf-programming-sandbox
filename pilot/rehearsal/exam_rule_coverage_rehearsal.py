@@ -185,16 +185,20 @@ def publish(work: Path, scratch: Path, tmp: Path, extra: list[str]) -> dict:
     from pilot.orchestrator import request_lifecycle as lifecycle
     real_open = lifecycle.require_open
     today: list[str] = []
+    answers: dict[str, str] = {}
 
     def open_before_the_exam(request, api, **kw):
         """The real check runs and its answer today is recorded (req-1364 is
         closed now); the rehearsal stands for the moment before the exam, when
         the request was open, so it does not stop here."""
-        try:
-            real_open(request, api, **kw)
-            today.append("REQUEST_OPEN")
-        except Exception as exc:
-            today.append(vp.code(exc))
+        # CHG-1011: one real read per request; later checks reuse its answer.
+        if request not in answers:
+            try:
+                real_open(request, api, **kw)
+                answers[request] = "REQUEST_OPEN"
+            except Exception as exc:
+                answers[request] = vp.code(exc)
+        today.append(answers[request])
 
     stubs = [patch.object(sys, "argv", argv), patch.object(pe, "encrypt_roundtrip", side_effect=copy_encrypt),
              patch.object(pe, "environment_doctor", side_effect=counted_doctor),

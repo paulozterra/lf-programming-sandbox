@@ -276,6 +276,8 @@ def _pending_rehearsal(monkeypatch, tmp_path, *, simulated, gate_code=None):
     monkeypatch.setattr(c, "load_reference", lambda p, t, s: "patch")
     monkeypatch.setattr(c, "load_reference_signal", lambda p, t, s: None)
     monkeypatch.setattr(rh, "exam_branch_base", lambda d: "a" * 40)
+    # CHG-1010: the dependency guard has its own tests (test_e2_stale_exam).
+    monkeypatch.setattr(rh, "exam_branch_dependency_failure", lambda d, r, t: None)
     monkeypatch.setattr(rh.subprocess, "run", lambda argv, **k: calls.setdefault("git", []).append(argv[3:5] if argv[3] == "worktree" else argv[3:4]))
     monkeypatch.setattr(rh, "exam_branch_task", simulated)
     monkeypatch.setattr("programming_agent_runner.worker_spec.parse_worker_task",

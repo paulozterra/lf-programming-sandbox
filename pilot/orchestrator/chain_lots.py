@@ -26,7 +26,6 @@ import re
 import subprocess
 import sys
 import tempfile
-from contextlib import nullcontext
 import pilot.orchestrator.sweep_api_budget as budget
 
 from pilot.orchestrator.request_lifecycle import request_state, require_open, RequestStateError, OPEN, inactive_reason
@@ -180,7 +179,11 @@ def api(path: str) -> dict:
 
 
 def lifecycle_api(path: str):
-    """Authorization reads must never reuse the sweep budget's cached snapshot."""
+    """Authorization reads must never reuse the sweep budget's cached snapshot.
+
+    CHG-1011: only a file read pinned to a 40-hex commit is read once per
+    sweep (it cannot change); main's ref, the issue, its events and the D22
+    control at ref=main are read live on every decision, as before."""
     return api(path)
 
 
@@ -3431,7 +3434,8 @@ def main() -> int:
                 or (not args.sweep and args.integration_pr is not None and
                     (args.integration_pr <= 0 or args.source_run_id is not None))):
             deny("TRUSTED_RUN_ENV_REQUIRED")
-        with (budget.session() if args.sweep else nullcontext()):
+        # CHG-1011: an event run also prints API_CALLS, reusing nothing.
+        with budget.session(reuse=args.sweep):
             print(json.dumps(process(args.source_run_id, args.integration_pr,
                                      args.new_plan_request, args.new_plan_pr,
                                      sweep=args.sweep, base_sha=args.base_sha,
