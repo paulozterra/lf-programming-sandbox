@@ -245,24 +245,54 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     """The lot's registered context, within the Worker's budget (CHG-0893).
 
     Same files as before for every lot that fits. When it would not fit,
-    the advisory material gives way first, in this order: the request
-    memory (as before, F4.3), then the lowest-ranked EKB entries (listed in
-    ekb_manifest.json). If the rest alone exceeds the budget, the
-    registration stops here, before any commit.
+    what is not about this lot gives way first: the request's T7 report is
+    replaced by the lot's view of it (CHG-1021, reuse_view: its own rules
+    whole, the rest only where they cite a file the lot reads; every control
+    still reads the whole report). Then the advisory material, in this
+    order: the request memory (as before, F4.3), then the lowest-ranked EKB
+    entries (listed in ekb_manifest.json). If the rest alone exceeds the
+    budget, the registration stops here, before any commit.
     """
     budget = template["task_spec"].get("max_context_bytes", 240000)
+    template_context = list(template["task_spec"].get("context_path_patterns", []))
+    from reuse_view import REPORT as REUSE_REPORT
+    has_report = sum(1 for p in template_context
+                     if isinstance(p, str) and REUSE_REPORT.fullmatch(p)) == 1
+    view_extra: dict = {}
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
+        extra = {**memory_extra, **view_extra}   # CHG-1021: the view, when asked for
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,
-            requirement_ids=examinable_requirements(lot), **memory_extra, ekb_markdown=ekb,
+            requirement_ids=examinable_requirements(lot), **extra, ekb_markdown=ekb,
             ekb_manifest=ekb_manifest)
 
     def log(**row):
         print(json.dumps({**row, "task_name": task_name}), file=sys.stderr)
 
-    first, first_artifacts = output, artifacts = build({}, None, None)
+    def use_view() -> bool:
+        """CHG-1021: the lot's view of the T7 report, once, if it has one."""
+        nonlocal view_extra
+        if view_extra or not has_report:
+            return False
+        view_extra = {"reuse_view_requirements": sorted(
+            r for r in lot.get("requirement_ids") or [] if isinstance(r, str))}
+        log(reuse_view="REUSE_VIEW_LOT:CONTEXT_BUDGET")
+        # API budget (LF-ROUTE-GITHUB-ACTIONS-API-QUOTA): the view reads the
+        # report from the tree; no GitHub call.
+        print("API_CALLS:CP34_REUSE_VIEW:0", file=sys.stderr)
+        return True
+
+    try:
+        first, first_artifacts = build({}, None, None)
+    except ContextBlocked as exc:
+        # register()'s own estimate refuses even the context without EKB nor memory.
+        if "CONTEXT_BUDGET_EXCEEDED" not in str(exc) or not use_view():
+            raise
+        first, first_artifacts = build({}, None, None)
+    first_view = dict(view_extra)
+    output, artifacts = first, first_artifacts
     # T56: consult the EKB for this lot (area, its skills, its paths). Only
     # a trusted step with the read secret adds ekb.md; it never blocks.
     found = (ekb_lookup or _lot_ekb_lookup)(lot["area"], artifacts, task_name, paths)
@@ -277,10 +307,15 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     # without it (the memory is advisory and never blocks a registration).
     memory_extra = {"request_memory": memory} if memory is not None else {}
     fixed = None
-    for _ in range(FIT_ROUNDS):
+    # One more round only when the view is used (CHG-1021): every other lot
+    # gets exactly the rounds it had before.
+    rounds, done = FIT_ROUNDS, 0
+    while done < rounds:
+        done += 1
         over = None
         try:
-            if ekb is None and ekb_manifest is None and not memory_extra:
+            if (ekb is None and ekb_manifest is None and not memory_extra
+                    and view_extra == first_view):
                 output, artifacts = first, first_artifacts
             else:
                 output, artifacts = build(memory_extra, ekb, ekb_manifest)
@@ -293,7 +328,14 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             if "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
                 raise
         if over is not None and over <= 0:
-            return output, artifacts, {"route_ekb": ekb_status, "request_memory": memory_status}
+            statuses = {"route_ekb": ekb_status, "request_memory": memory_status}
+            if view_extra:
+                statuses["reuse_view"] = "REUSE_VIEW_LOT:CONTEXT_BUDGET"
+            return output, artifacts, statuses
+        if use_view():
+            rounds += 1
+            fixed = None
+            continue
         if memory_extra:
             memory_extra, memory_status = {}, "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET"
             log(request_memory=memory_status)
@@ -305,10 +347,15 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             # Size the trim by both counts of the context without the EKB:
             # the Worker's and register()'s own (template patterns on disk).
             if fixed is None:
-                fixed = max(worker_context_bytes(root, first["task_spec"], first_artifacts),
-                            expanded_context_size(
-                                root, list(template["task_spec"].get("context_path_patterns", [])),
-                                set(first_artifacts)) + sum(map(len, first_artifacts.values())))
+                base, base_artifacts = ((first, first_artifacts) if view_extra == first_view
+                                        else build({}, None, None))
+                counted = template_context
+                if view_extra:
+                    counted = [p for p in template_context
+                               if not (isinstance(p, str) and REUSE_REPORT.fullmatch(p))]
+                fixed = max(worker_context_bytes(root, base["task_spec"], base_artifacts),
+                            expanded_context_size(root, counted, set(base_artifacts))
+                            + sum(map(len, base_artifacts.values())))
             over = max(1, fixed + current + EKB_OVERHEAD_BYTES - budget)
         ekb, ekb_manifest, ekb_status = _render_ekb(found, max_bytes=current - over)
         log(route_ekb=ekb_status)

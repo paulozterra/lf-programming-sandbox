@@ -448,9 +448,13 @@ def _reuse_gate(source: Path, raw_task: dict, patch_text: str) -> tuple[bool, st
 
     Same decision and failure text the proposal always had (extracted, not
     changed). Legacy registrations without a reuse assessment do not apply."""
-    reports = [p for p in raw_task.get("context_path_patterns", [])
-               if isinstance(p, str) and re.fullmatch(
-                   r"pilot/runs/[a-z][a-z0-9_-]{0,63}/reuse_assessment[.]json", p)]
+    # CHG-1021: the report listed in the context, or the one the lot's view
+    # (reutilizacion_lote.json) was cut from; the gate always reads it whole.
+    from reuse_view import report_refs, ReuseViewInvalid
+    try:
+        reports = report_refs(raw_task.get("context_path_patterns", []), source)
+    except ReuseViewInvalid:
+        return True, "REUTILIZACION_INDETERMINADA"
     if not reports:
         return False, None
     from reuse_guard import check as check_reuse, DuplicateComponent

@@ -253,6 +253,18 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     if memory_path.is_symlink() or not memory_path.is_file():
                         return False
                     request_memory = memory_path.read_bytes()
+                # CHG-1021: a lot registered with its view of the T7 report is
+                # replayed with the same lot rules (the view itself is rebuilt
+                # from the report of that commit and must match).
+                reuse_view = None
+                if prefix + "reutilizacion_lote.json" in context_paths:
+                    view_path = historical / (prefix + "reutilizacion_lote.json")
+                    if view_path.is_symlink() or not view_path.is_file():
+                        return False
+                    from reuse_view import stored_requirements
+                    reuse_view = stored_requirements(view_path.read_bytes())
+                    if reuse_view is None:
+                        return False
                 rebuilt, _ = register(
                     {"task_spec": expected}, project=project, area=lot["area"],
                     lot_paths=list(lot["write_paths"]), task_name=newest,
@@ -261,7 +273,8 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     persist=False, requirement_ids=requirements,
                     **({"ekb_markdown": ekb} if ekb is not None else {}),
                     **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}),
-                    **({"request_memory": request_memory} if request_memory is not None else {}))
+                    **({"request_memory": request_memory} if request_memory is not None else {}),
+                    **({"reuse_view_requirements": reuse_view} if reuse_view is not None else {}))
                 return rebuilt.get("task_spec") == registered
             finally:
                 subprocess.run(["git", "-C", str(root), "worktree", "remove",
