@@ -620,7 +620,13 @@
           "recreate": "DENY",
           "alt": "Saly"
         }
-      ]
+      ],
+      "prototype": {
+        "ref": "pilot/prototypes/sbx_saly_home.prototype.tar.age",
+        "content_sha256": "7a76a30d50e15bdddf0db52b4b65b4a6b01f4949188451afe7d65633a213893f",
+        "ciphertext_sha256": "ddcc163fbae17865fa64923cd3db581bc2f291681f80b507c35841b0717c1c9c",
+        "bundle": "SBX_PROTOTYPE_BUNDLE_V1"
+      }
     },
     "context": {
       "module_code": "SBX-M-SALY-PORTAL",
