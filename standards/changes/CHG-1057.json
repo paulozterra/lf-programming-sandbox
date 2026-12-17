@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1057",
+  "title": "Pruebas UX: comprobar las suites de antes de CHG-1000 en un commit fijo, no el repo vivo (una caracterización con temas claro y oscuro es legítima)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Aviso del coordinador del 17/12/2026: la integración de req1426frontend4 (#1442) falla en estándares por test_existing_visible_suite_is_unchanged_by_the_new_keys."
+  },
+  "reason": "Defecto que frena req-1426 (aviso del coordinador, 17/12/2026): la integración de req1426frontend4 (#1442, CP3.5) falla en \"estándares (catálogo y checks)\" por pilot/ux/test_chg1000_ux_stage.py::test_existing_visible_suite_is_unchanged_by_the_new_keys. Esa prueba (CHG-1000) leía el estado vivo del repo y exigía que ninguna prueba visible usara color_scheme ni box x/y. La caracterización de GPT (frontend/visible-tests/sol-k7fe1dd495c3f.json) usa color_scheme porque la ficha tiene temas claro y oscuro, y es legítimo: el gate acepta esas claves desde CHG-1000.\n\nLO QUE LA PRUEBA QUERÍA COMPROBAR: que las suites que existían antes de CHG-1000 no cambian de comportamiento con las claves nuevas (opcionales). No que ninguna suite futura las use.\n\nQUÉ CAMBIA (solo pruebas; ningún código de la ruta):\n1. test_chg1000_ux_stage: la prueba se reemplaza por test_suites_from_before_chg1000_behave_as_before, que lee las suites de frontend/visible-tests en el commit fijo 106fc538 (main justo antes de integrar #1403, CHG-1000) con pinned_repo, nunca del repo vivo. Comprueba que el gate de hoy y el gate de ese commit (cargado desde ese mismo commit) dan los mismos casos, que ninguno usa las claves nuevas y que no hacen ninguna llamada de esquema de color (comportamiento igual al de antes). Se suma test_a_later_suite_may_use_the_new_keys: una suite posterior con color_scheme y box x/y carga como cualquier otra (el caso de req-1426).\n2. Revisión de las demás pruebas UX que leían el repo vivo (mismo problema, aunque hoy no fallen):\n   - test_chg1006_visual_lot: la generación de los lotes de req-1364, la comparación con sus plantillas guardadas y check_fichas se hacían sobre el repo vivo, y el fixture copiaba los archivos de marca vivos. Pasan a un árbol fijado (73758e40, main con #1439) y a los archivos de marca del commit de la ficha (106fc538). El chequeo del repo vivo sigue en el paso de CI \"visual_tests --check-fichas\", que es el control real (no se pierde nada).\n   - test_chg1054_asset_match: las fichas, los archivos de marca y el logo de referencia se leían del repo vivo (una ficha o especificación nueva en main podía cambiar qué activo coincide). Pasan al commit fijo 73758e40.\n   - Sin el problema (se quedan como están): prototype_store.verify(ROOT) en test_chg1000 y test_chg1005, y la clave pública en test_chg1005, son invariantes de seguridad que deben valer siempre sobre el repo vivo (ningún prototipo en claro, la clave de prototipos no es la de exámenes). test_chg1002, 1003, 1004, 1007, 1008 y 1009 ya leen fichas fijadas o la ficha sintética.\n   - Ningún lote FRONTEND puede escribir frontend/public/ (write_path_patterns de las plantillas), así que el control de archivos públicos sin declarar de check_fichas no puede frenar una salida legítima de GPT.\n\nPRUEBAS LOCALES: paso UX del CI (89 pasan, 2 omitidas) sobre main, sobre main con el archivo de caracterización de #1442 y sobre main con ese archivo más la especificación, las pruebas y la foto de #1430: las tres igual. La prueba anterior falla con el archivo de #1442; la nueva pasa. changes.py check y diff_check.\n\nREGLA 8: nada se retira. La capacidad que tenía la prueba (detectar que una suite existente cambie de comportamiento por las claves nuevas) se conserva, ahora sobre las suites que existían de verdad antes de CHG-1000 y comparando con el gate de entonces. Los controles del repo vivo siguen en sus pasos de CI. Ensayo real: el CI de #1442, que hay que volver a correr cuando esto entre.\n\nPRESUPUESTO DE API: 0 llamadas a la API de GitHub; las pruebas leen el historial git local (el trabajo de estándares clona con fetch-depth 0).\n\nNUMERACIÓN: serie 1050–1099; CHG-1055 y CHG-1056 los tomó el registro automático (#1441 y #1442). Este cambio usa CHG-1057 y lo anuncia en el título del PR.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba que lo demuestra |\n| test_chg1000_ux_stage (prueba de suites previas) | pinned_repo, historial git, playwright_gate | paso UX del CI → estándares → Política C y Train | lee las suites de 106fc538, no del repo vivo | la integración de #1442 deja de fallar | esta prueba con y sin el archivo de #1442 |\n| test_chg1006_visual_lot | pinned_repo, generate_chain, visual_tests | paso UX del CI | árbol fijado 73758e40 | el chequeo vivo sigue en \"visual_tests --check-fichas\" | paso UX del CI |\n| test_chg1054_asset_match | pinned_repo, asset_match | paso UX del CI | fichas y marca de 73758e40 | — | paso UX del CI |\n| playwright_gate, visual_tests, asset_match, la rutina UX | — | Worker, CI, rutina | nada | — | — |\n| #1442 (req1426frontend4) | estándares en verde | Train | nada en su contenido | volver a correr su CI cuando esto esté en main | CI de #1442 |\n",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_chg1006_visual_lot.py",
+      "pilot/ux/test_chg1000_ux_stage.py",
+      "pilot/ux/test_chg1054_asset_match.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1057.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {}
+}

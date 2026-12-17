@@ -26,6 +26,15 @@ BLOCK = {"ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age", "content_sh
 CFG = ux_request.config()
 ENFORCED = {**CFG, "mode": "ENFORCED", "applies_to_requests_created_after": "2026-12-16T00:00:00Z"}
 RUN = "req-1364"   # Saly login, FRONTEND lot, generates offline on main
+# CHG-1057: the tree the generator and check_fichas read is pinned to main once
+# #1439 (CHG-1054) was integrated, never the live repository: a later suite,
+# ficha or asset in main does not change what these tests compare against.
+PINNED_TREE = "73758e40a6bd7ed5ef89fab1dd30e5e15c2742a1"
+
+
+@pytest.fixture(scope="module")
+def tree(tmp_path_factory) -> Path:
+    return pinned_repo.checkout(tmp_path_factory.mktemp("pinned") / "repo", PINNED_TREE, paths=None)
 
 
 def _spec(contract: dict) -> dict:
@@ -68,7 +77,7 @@ def repo(tmp_path) -> Path:
         target = root / asset["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
         if asset["origin"] == "REPO":
-            target.write_bytes((ROOT / asset["path"]).read_bytes())
+            target.write_bytes(pinned_repo.show(asset["path"], MAIN))
         else:
             target.write_bytes(SYNTHETIC_BG)
     run = root / "pilot/runs/req-9"
@@ -78,19 +87,19 @@ def repo(tmp_path) -> Path:
     return root
 
 
-def test_shadow_and_old_requests_change_nothing(repo):
+def test_shadow_and_old_requests_change_nothing(repo, tree):
     assert CFG["mode"] == "SHADOW"
     assert visual_lot.binding(repo, "req-9") is None                       # SHADOW (today)
     no_cutoff = {**ENFORCED, "applies_to_requests_created_after": None}
     assert visual_lot.binding(repo, "req-9", no_cutoff) is None           # owner sets both together
     old = {**ENFORCED, "applies_to_requests_created_after": "2026-12-18T00:00:00Z"}
     assert visual_lot.binding(repo, "req-9", old) is None                 # created before the cutoff
-    assert visual_lot.binding(ROOT, RUN) is None
-    # the real generator, today: the Saly login FRONTEND template is the stored one
-    lots = json.loads((ROOT / f"pilot/runs/{RUN}/lots.json").read_text("utf-8"))
-    out = generate_chain.generate(ROOT, RUN, lots, persist=False)
+    assert visual_lot.binding(tree, RUN) is None
+    # today's generator over the pinned tree: the Saly login FRONTEND template is the stored one
+    lots = json.loads((tree / f"pilot/runs/{RUN}/lots.json").read_text("utf-8"))
+    out = generate_chain.generate(tree, RUN, lots, persist=False)
     for path, template in out["templates"].items():
-        assert template == json.loads((ROOT / path).read_text("utf-8")), path
+        assert template == json.loads((tree / path).read_text("utf-8")), path
 
 
 def test_enforced_binding_reads_the_ficha_suite(repo):
@@ -111,13 +120,13 @@ def test_enforced_binding_reads_the_ficha_suite(repo):
     assert visual_lot.binding(repo, "req-9", ENFORCED) is None            # no prototype: no stage
 
 
-def test_enforced_lot_gets_the_suite_in_context_and_as_a_command(monkeypatch):
-    lots = json.loads((ROOT / f"pilot/runs/{RUN}/lots.json").read_text("utf-8"))
-    before = generate_chain.generate(ROOT, RUN, lots, persist=False)["templates"]
+def test_enforced_lot_gets_the_suite_in_context_and_as_a_command(monkeypatch, tree):
+    lots = json.loads((tree / f"pilot/runs/{RUN}/lots.json").read_text("utf-8"))
+    before = generate_chain.generate(tree, RUN, lots, persist=False)["templates"]
     suite = FICHA + "/visual_tests.json"
     monkeypatch.setattr(visual_lot, "binding", lambda root, run, cfg=None:
                         {"fixture": "sbx_saly_login", "path": suite, "cases": 48})
-    after = generate_chain.generate(ROOT, RUN, lots, persist=False)["templates"]
+    after = generate_chain.generate(tree, RUN, lots, persist=False)["templates"]
     assert set(before) == set(after)
     changed = [p for p in after if after[p] != before[p]]
     assert changed and all("frontend" in p for p in changed)
@@ -147,8 +156,8 @@ def test_gate_suite_file_is_only_a_ficha_visual_suite(tmp_path):
         gate.load_suite_file(tmp_path, "analysis/fixtures/sbx/visual_tests.json")      # missing
 
 
-def test_check_fichas(repo, monkeypatch, tmp_path):
-    assert visual_tests.check_fichas(ROOT) == []                            # main: no ficha has a spec
+def test_check_fichas(repo, tree, monkeypatch, tmp_path):
+    assert visual_tests.check_fichas(tree) == []                            # pinned main (the live repo: CI step)
     assert visual_tests.check_fichas(repo) == []
     (repo / FICHA / "visual_tests.json").write_text("{}\n")
     assert visual_tests.check_fichas(repo) == ["VISUAL_TESTS_STALE:sbx_saly_login"]
