@@ -975,6 +975,27 @@ def stored_rule_content(root: Path, slug: str):
     return True, dict(stored)
 
 
+def stored_rule_equivalence(root: Path, slug: str):
+    """CHG-1020: (present, policy) of an existing receipt; receipts written
+    without the ENFORCED mode have none and are replayed without it."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get("rule_equivalence") if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    from pilot.orchestrator import content_equivalence
+    if not content_equivalence.policy_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:EQUIVALENCIA_POLITICA")
+    return True, dict(stored)
+
+
 def _schema_index_valid(value) -> bool:
     return (isinstance(value, dict) and set(value) == {"version", "base_commit"}
             and value["version"] == SCHEMA_INDEX_VERSION
@@ -1252,7 +1273,9 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      finding_policy: dict | None = None,
                      schema_index: dict | None = None,
                      technical_profile: dict | None = None,
-                     rule_content: dict | None = None) -> dict:
+                     rule_content: dict | None = None,
+                     rule_equivalence: dict | None = None,
+                     equivalence_sink: list | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1275,6 +1298,23 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                     finding_policy=finding_policy,
                     **({"schema_index": schema_index} if schema_index is not None else {}),
                     **({"rule_content": content} if content is not None else {}))
+    output = folder / "reuse_assessment.json"
+    if rule_equivalence is not None:
+        # CHG-1020: a new receipt proves now (database) that main meets a
+        # rule's new content; a stored one replays its own verdict (git only).
+        from pilot.orchestrator import content_equivalence
+        if not content_equivalence.policy_valid(rule_equivalence):
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:EQUIVALENCIA_POLITICA")
+        stored = None
+        if output.exists() and not output.is_symlink():
+            try:
+                stored = json.loads(output.read_text("utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+        report, proof = content_equivalence.enforce(report, package, registry, root,
+                                                    rule_equivalence, stored)
+        if equivalence_sink is not None:
+            equivalence_sink.append(proof)
     if technical_profile is not None:
         # D15 (point 1): the technical profile a new request was analysed
         # with. A receipt without it (legacy) is replayed without it.
