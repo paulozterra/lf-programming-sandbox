@@ -1,22 +1,33 @@
 # Ruta de continuidad: Claude como programador (diseño, 17/12/2026)
 
-**Estado:** diseño para decisión del owner (CHG-1025). No cambia nada de la ruta: no hay código, rutina ni entorno
-nuevos. Cada pieza se implementa después, en el PR que se indica en §9, con su CHG y su ensayo.
+**Estado:** diseño con las decisiones del owner del 17/12 (§8; P9 sigue en revisión), CHG-1025. No cambia nada de la
+ruta: no hay código, rutina ni entorno nuevos. Cada pieza se implementa después, en el PR que se indica en §9, con su
+CHG y su ensayo. **Nada se integra antes de que cierre req-1426** (P10).
 
 **Por qué.** El 17/12, GPT se quedó sin uso a mitad de req-1426 y el pedido estuvo frenado de 11:10 a 14:41 (Lima),
 sin poder avanzar: la integración de req1426frontend4 entró a las 10:56, y el siguiente lote (req1426contrato1) quedó
 registrado y listo sin que nadie lo programara. La ruta no tenía a quién pasarle el lote.
 
-**Base.** El encargo parte de `plan-programador-dual-gpt-api-20261123.md`, que elige el programador por pedido
-(`gpt` | `api`). Ese archivo no está en el Drive de LF ni en el repo con ese nombre, así que este diseño parte de lo que
-hay hoy en el repo:
+**Base.** El plan del owner `plan-programador-dual-gpt-api-20261123.md` (Drive LF, 23/11, sin implementar). Lo que
+toma de él este diseño y lo que cambia:
 
-- solo existe el programador `gpt`, que sigue `MODO_CONTINUO.md`;
-- el camino `api` (Claude por la API de Anthropic) existe en `worker-pilot.yml` (`run_live_pilot.py`, `api_lot.py`), pero
-  nada lo lanza desde el 06/11, y su resultado no entra a la integración (CP3.5 solo confía en `worker-native.yml`).
+| Plan dual (23/11) | Este diseño (decisión del owner, 17/12) |
+|---|---|
+| Decisión 2: "el selector es por pedido (`programador: gpt \| api`). No se mezclan autores dentro de un pedido" | **Por lote, con etiqueta del owner.** El valor del pedido (D1, `gpt` por defecto) es el de partida de cada lote; la etiqueta `lf-programmer-claude` del owner lo cambia para los lotes siguientes. Un pedido puede quedar con autores mezclados, y eso se dice lote por lote (§3) |
+| Decisión 1 y §4: el programador nuevo reemplaza a GPT en el punto de la propuesta: mismo paquete, mismo sobre, push a `lf/native-proposal/*`, y el resto de la ruta sin cambios | Igual. Claude escribe el mismo sobre en la misma rama (§1.4) |
+| Decisión 4: `worker-pilot.yml` queda como banco de pruebas y no se toca | Igual (opción D de §1.3) |
+| D2: el programador es la API de Anthropic, que cobra por token, desde un paso de Actions con `ANTHROPIC_API_KEY` | El programador de la continuidad es una **sesión de Claude con el plan del owner** (rutina), sin clave de API. El valor `api` del plan queda como está, para cuando se implemente |
+| D3: segundo autor admitido; si no coincide con el `programador` del pedido, `NATIVE_AUTHOR_MISMATCH` | Mismo código, pero comparado con el programador **asignado al lote** (§3). El autor de la sesión es `CLAUDE_NATIVE`, que PG-08 ya admite (pendiente 3 del plan); `API_ANTHROPIC` o `WORKER_API` siguen reservados para el modo `api` |
+| D4: los reintentos vuelven a llamar al programador, con el mismo límite de intentos por lote | Igual: CP3.6 vuelve a despertar la rutina tras cada veredicto, y los intentos se conservan al cambiar de autor (P6) |
+| D5: presupuesto por pedido, aviso al 80 % y `REQUIRES_DECISION` al 100 % | La sesión no cobra por token: el límite es la cuota del plan del owner (§4, P7) |
+| D6: el recibo, la auditoría y el EKB dicen qué programador hizo cada lote | Igual, por lote (tabla "Trazabilidad" de §3) |
+| Riesgo: la revisión de la ruta (T45–T57) se valida en modo GPT y no se mezcla con el estreno | El ensayo real de Claude va en un pedido propio y corto (§5) |
 
-Si el plan dual decía algo distinto sobre el campo de elección o el lugar donde se guarda, gana lo que diga el plan y
-este documento se ajusta.
+Del repo, hoy:
+
+- solo existe el programador `gpt`, que sigue `MODO_CONTINUO.md`; el campo `programador` de D1 todavía no existe;
+- el camino `api` existe solo como banco de pruebas en `worker-pilot.yml` (`run_live_pilot.py`, `api_lot.py`): nada lo
+  lanza desde el 06/11, y su resultado no entra a la integración (CP3.5 solo confía en `worker-native.yml`).
 
 **Regla 4.** Para escribir esto no se leyó ningún examen, referencia ni oráculo, ni el contenido de `claude_meta`.
 
@@ -65,8 +76,9 @@ y eso falsea la trazabilidad: **no es aceptable**.
 | D. Claude por la API en Actions (`worker-pilot.yml`, `api_lot.py`) | Workflow | Ya existe | Es la opción `api`, no el plan del owner; cobra por token, solo acepta CONTRATO/INFRA y su resultado no entra a CP3.5 |
 | E. Sesión manual de Claude Code que sigue `MODO_CONTINUO.md` | El owner la abre | No hay que construir nada | Necesita un humano; sirve de parche, no de ruta |
 
-**Recomiendo A, con un respaldo cada hora (C) como el del examinador.** Además, la opción E sirve de **respaldo manual
-inmediato** en cuanto entre la primera pieza (§9, PR 1), porque esa pieza permite que el autor del sobre diga la verdad.
+**Decidido (P1): A, con un respaldo cada hora (C) como el del examinador.** La opción E (sesión manual) queda como
+respaldo solo cuando esté integrada la etiqueta del owner (§9, PR 2): antes, el sobre no puede decir la verdad sobre su
+autor. No se adelanta como parche (P10).
 
 ### 1.4 La rutina "Programador LF" (opción A)
 
@@ -84,8 +96,8 @@ inmediato** en cuanto entre la primera pieza (§9, PR 1), porque esa pieza permi
 4. **Programar.** Igual que el paso 1.1:
    - contexto, prueba previa y formato;
    - sobre con `author: "CLAUDE_NATIVE"`;
-   - commit con una identidad git propia, `LF Programador Claude <programador-claude@lf-sandbox.invalid>`, distinta de
-     la del examinador (`noreply@anthropic.com`);
+   - commit con la identidad propia de la rutina (P3): la cuenta de máquina o App que crea el owner, y como autor git
+     `LF Programador Claude <programador-claude@lf-sandbox.invalid>`, distinto del examinador (`noreply@anthropic.com`);
    - push a `lf/native-proposal/<tarea>`.
 5. **Se retira** sin esperar el resultado. El Worker publica el veredicto y CP3.6 vuelve a poner `lf-lot-ready`: eso
    despierta otra corrida, que corrige solo con el feedback visible (`LF_NATIVE_VISIBLE_FEEDBACK`, `LF_S2_VERDICT`,
@@ -119,13 +131,13 @@ cuatro cosas:
 
 | Medida | Qué cierra | Cómo se aplica | Riesgo que queda |
 |---|---|---|---|
-| **Sesión y entorno separados.** Rutina y entorno propios, sin `PILOT_HOLDOUT_AGE_KEY` ni `PILOT_PROTOTYPE_AGE_KEY`. El examinador tampoco tiene la del examen; conviene confirmar el entorno, porque `pilot/prototypes/README.md:19` y `pilot/ux/README.md:33` dicen lo contrario | Que el programador pueda descifrar el examen o la referencia | Lo crea el owner con estas reglas; la rutina comprueba al empezar que esas variables no existen y, si existen, se detiene (`PROGRAMMER_ENV_HAS_SECRET`) | Ninguno sobre el examen cifrado: sin la clave no se lee |
+| **Sesión y entorno separados.** Rutina y entorno propios, sin `PILOT_HOLDOUT_AGE_KEY` ni `PILOT_PROTOTYPE_AGE_KEY`. El examinador no necesita la del examen (§2.3); si hoy la tiene, lo está revisando el owner (P9) | Que el programador pueda descifrar el examen o la referencia | Lo crea el owner con estas reglas; la rutina comprueba al empezar que esas variables no existen y, si existen, se detiene (`PROGRAMMER_ENV_HAS_SECRET`) | Ninguno sobre el examen cifrado: sin la clave no se lee |
 | **Clon sin las rutas del examen.** Checkout disperso sin `pilot/holdouts/`, `pilot/runs/*/claude_meta/` ni las ramas `exam/*` y `lf/exam/*` (`git clone --filter`, `sparse-checkout`, `fetch` solo de `main` y de `lf/native-*/<tarea>`) | Lectura accidental de `claude_meta` (cobertura por regla y lista de lo no examinable, en claro) y de los `.age` | `programmer_env.sh` lo arma y lo comprueba | Una sesión que desobedezca puede pedir esos archivos a GitHub, porque el repo es público. Lo frena la instrucción, no un permiso; ver la auditoría de la sesión |
-| **Identidad de GitHub distinta** | Hoy las rutinas usan la cuenta del owner. Con la misma cuenta, el programador podría empujar `exam/*` o reclamar `exam-request`, y los filtros por autor (`examiner_claim.py:89`, `exam_policy.py:35-39`) no lo distinguen | Un token propio de la rutina, idealmente de una cuenta de máquina o de una App con permiso solo de `contents` en `lf/native-proposal/*`, `lf/native-precheck/*` y comentarios | Si el owner usa su misma cuenta, el riesgo queda en la instrucción. Pregunta P3 |
+| **Identidad de GitHub distinta** | Hoy las rutinas usan la cuenta del owner. Con la misma cuenta, el programador podría empujar `exam/*` o reclamar `exam-request`, y los filtros por autor (`examiner_claim.py:89`, `exam_policy.py:35-39`) no lo distinguen | **Decidido (P3):** identidad propia y limitada, cuenta de máquina o App, con permiso solo para empujar a `lf/native-proposal/*` y `lf/native-precheck/*` y para comentar. La crea el owner; la rutina comprueba al empezar que su identidad no es la del owner ni la del examinador | El permiso por rama depende de cómo lo limite el owner (una regla de rama o el permiso de la App); si solo puede limitarse a `contents`, el resto queda en la instrucción y en la auditoría |
 | **Instrucciones separadas.** `PROGRAMADOR_AUTOMATICO.md` y `EXAMINADOR_AUTOMATICO.md` no se leen entre sí. Cada uno agrega a su "Nunca" las ramas y comentarios del otro: el programador no lee `exam-request`, `claude_meta` ni `exam/*`; el examinador no lee `lf/native-proposal/*`, `lf/native-precheck/*` ni el feedback | Contaminación por contexto | Documentos y prueba de texto | Las dos sesiones comparten el modelo y su forma de leer la ficha (ver abajo) |
-| **Modelos distintos** (por ejemplo, examinador en Opus y programador en Sonnet, o al revés) | Parte del sesgo común | La configuración de la rutina | Siguen siendo de la misma familia. Reduce el sesgo, no lo elimina |
+| **Modelos distintos** (decidido, P4): el examinador sigue como está y el programador usa otro modelo de la familia | Parte del sesgo común | La configuración de la rutina | Siguen siendo de la misma familia. Reduce el sesgo, no lo elimina |
 | **El examen se escribe antes que el código y sin verlo.** Ya es así: el examen de un lote se publica antes de su registro (req-1426: examen 06:59, registro 07:13) | Que el examen se ajuste al código | Sin cambios. Un examen reescrito tras E2 o un desbloqueo se escribe sin leer las propuestas, por la regla nueva del examinador | Ninguno nuevo |
-| **Auditor distinto del constructor.** Hoy el auditor es `CLAUDE_ROUTINE`, y la regla "nunca es el constructor" está solo en el texto (`AUDITOR.md`, `request_trigger.py:282`) | Que Claude audite su propio código | Para los lotes de Claude, auditor `GPT_ISOLATED_SESSION` (ya existe en `audit_config.py:25-26`), o constancia en el informe de que no es independiente | Pregunta P5 |
+| **Auditor distinto del constructor.** Hoy el auditor es `CLAUDE_ROUTINE`, y la regla "nunca es el constructor" está solo en el texto (`AUDITOR.md`, `request_trigger.py:282`) | Que Claude audite su propio código | **Decidido (P5), provisional:** para los lotes de Claude audita GPT, `GPT_ISOLATED_SESSION` (ya existe en `audit_config.py:25-26`). Si no se puede, el informe deja la constancia "auditor no independiente" en esos lotes | Mientras sea provisional, un lote de Claude auditado por Claude se marca así, no se oculta |
 | **Medición** | Saber si hay sesgo común | §2.2 | — |
 
 ### 2.2 El riesgo que queda
@@ -150,33 +162,51 @@ Cómo se mide y se limita:
 - **Límite de uso.** Claude programa solo como respaldo: GPT por defecto y Claude por lote. Así la mayoría del código
   sigue teniendo autor distinto del examinador.
 
+### 2.3 La ida y vuelta del cifrado no necesita la clave privada (P9)
+
+El owner está revisando si el entorno del examinador tiene hoy la clave de los exámenes. Lo que dice el código, para esa
+revisión:
+
+- `publish_exam.encrypt_roundtrip` (`publish_exam.py:1288-1299`) cifra el examen y la referencia al destinatario
+  público `pilot/holdouts/recipient.txt`. Solo descifra y compara los bytes en local si se le pasa `--identity`, que es
+  opcional (`publish_exam.py:1407`: "optional local round-trip; without it T40 verifies decryption").
+- Sin `--identity`, la ida y vuelta la comprueba T40 (`exam-rehearsal.yml`), que recibe `PILOT_HOLDOUT_AGE_KEY` como
+  secreto de GitHub (`exam-rehearsal.yml:294`): el Worker real descifra y compara el SHA del texto en claro con
+  `holdout_sha256` de la metadata.
+- Por eso **el entorno del examinador no necesita la clave privada**: el procedimiento corre sin `--identity`. Si la
+  tuviera, sería una copia más de la clave, no un requisito.
+- Hay tres textos que dicen otra cosa y conviene corregir cuando se toque el examinador (§9, PR 4, con la etiqueta del
+  owner): el paso 4 del docstring de `publish_exam.py` ("decrypt back and compare bytes"), `pilot/prototypes/README.md:19`
+  y `pilot/ux/README.md:33` ("el examinador tiene la de los exámenes").
+
+Para este diseño importa una sola cosa: el programador no tiene la clave, y eso se comprueba al arrancar
+(`PROGRAMMER_ENV_HAS_SECRET`). Lo que decida el owner sobre el examinador no cambia el resto.
+
 ## 3. Continuidad a mitad de un pedido
 
-El plan dual no mezcla autores dentro de un pedido. Para que Claude sirva de respaldo hay que poder hacerlo, y propongo
-estas reglas.
+El plan dual elige el programador por pedido y no mezcla autores. **Para la continuidad, el owner decidió (17/12):
+por lote, con su etiqueta.**
 
 **Granularidad: por lote, no por pedido.** El lote es la unidad que ya tiene su propio examen, su presupuesto de
-intentos, su rama y su integración. El pedido queda con autores mezclados, y eso se dice lote por lote (ver
-"Trazabilidad").
+intentos, su rama y su integración. El valor del pedido (D1 del plan dual, `gpt` por defecto) es el de partida de
+cada lote. El pedido queda con autores mezclados, y eso se dice lote por lote (ver "Trazabilidad").
 
-**Quién decide**
-- **Fase 1 (recomendada):** el owner, con una etiqueta en el issue del pedido, `lf-programmer-claude`.
-  - Desde ese momento, los lotes del pedido que estén listos o se registren pasan a Claude, salvo los que tengan una
-    corrida del Worker en curso; esos cambian en el siguiente borde de intento.
-  - Quitar la etiqueta devuelve los lotes siguientes a GPT.
-  - La ruta solo acepta la etiqueta si la puso un administrador del repo. Es la misma comprobación de
-    `auto_integrate.py:817-833` para `ready-to-merge`.
-  - El cambio queda escrito en `state.json` por un PR de la ruta (`programmer_assignment`, por lote, con la hora y quién
-    lo pidió), para que sea reproducible (PG-06).
-- **Fase 2 (después del ensayo, si el owner lo aprueba):** la ruta propone sola.
-  - El vigilante detecta `LOTE_SIN_PROPUESTA` cuando un lote lleva N horas listo sin push en
-    `lf/native-proposal/<tarea>` ni en `lf/native-precheck/<tarea>`. Propongo N = 1 h; GPT, cuando trabaja, sube en
-    minutos.
-  - Si el pedido tiene `fallback: claude` en su configuración, la ruta pone la etiqueta y lo comenta. Si no, solo avisa.
+**Quién decide (P2): solo el owner**, con una etiqueta en el issue del pedido, `lf-programmer-claude`.
+- Desde ese momento, los lotes del pedido que estén listos o se registren pasan a Claude, salvo los que tengan una
+  corrida del Worker en curso; esos cambian en el siguiente borde de intento.
+- Quitar la etiqueta devuelve los lotes siguientes a GPT.
+- La ruta solo acepta la etiqueta si la puso un administrador del repo. Es la misma comprobación de
+  `auto_integrate.py:817-833` para `ready-to-merge`.
+- El cambio queda escrito en `state.json` por un PR de la ruta (`programmer_assignment`, por lote, con la hora y quién
+  lo pidió), para que sea reproducible (PG-06).
+
+**La ruta solo avisa.** El vigilante comenta `LOTE_SIN_PROPUESTA` cuando un lote lleva 1 hora listo sin push en
+`lf/native-proposal/<tarea>` ni en `lf/native-precheck/<tarea>`; GPT, cuando trabaja, sube en minutos. El aviso no
+cambia de programador ni pone etiquetas: lo decide el owner. No hay cambio automático (descartado en P2).
 
 **Un solo autor por lote a la vez**
 - El push guard compara el `author` del sobre con el programador asignado al lote. Si no coincide, rechaza sin cobrar
-  con `NATIVE_AUTHOR_NOT_ASSIGNED`, en un comentario `LF_NATIVE_PUSH_REJECTED`.
+  con `NATIVE_AUTHOR_MISMATCH` (el código de D3 del plan dual), en un comentario `LF_NATIVE_PUSH_REJECTED`.
 - Así, si GPT vuelve a tener uso a mitad de un lote, no compite con Claude en la misma rama ni en los mismos intentos.
 
 **Intentos ya gastados**
@@ -185,7 +215,7 @@ intentos, su rama y su integración. El pedido queda con autores mezclados, y es
   conseguir más intentos contra el mismo examen.
 - Si no queda ninguno, se usa el camino que ya existe: el sucesor de `lot_recovery`, que da +1 intento con la
   autorización del owner.
-- Pregunta P6.
+- Decidido (P6).
 
 **Trazabilidad**
 
@@ -198,7 +228,7 @@ intentos, su rama y su integración. El pedido queda con autores mezclados, y es
 | `state.json` | `programmer_assignment` por lote, con su historia |
 | H_REPORT | Por lote: programador, intentos por autor y cambios de programador con su hora |
 | PG-37 | `executor_mode` en la evidencia del lote: `GPT_NATIVE` o `CLAUDE_NATIVE`. PG-08 ya lo admite; PG-09 C1 v2, que está fijado, rechaza `CLAUDE_NATIVE`, pero hoy está BLOQUEADO y sin autoridad |
-| Auditoría | El informe recibe los lotes por autor y dice si el auditor es independiente de cada uno |
+| Auditoría | El informe recibe los lotes por autor; los de Claude los audita `GPT_ISOLATED_SESSION` o llevan la constancia "auditor no independiente" (P5) |
 | `intervention_report` | Actor nuevo `PROGRAMADOR_CLAUDE`, por la identidad git propia, distinta del examinador `CLAUDE` |
 
 ## 4. Cuota del plan del owner
@@ -234,7 +264,7 @@ intentos, su rama y su integración. El pedido queda con autores mezclados, y es
 porcentaje del plan: los límites de uso del plan no están en el repo. Se mide en la fase de sombra con el uso real de
 cada sesión y se fija un tope.
 
-**Reglas de cuota que propongo**
+**Reglas de cuota (decididas, P7)**
 1. **Prioridad del examen.** El examinador va primero, porque sin examen no hay registro y el lote no está listo. El
    programador solo toma lotes cuyo examen ya está publicado (ya es así), y como mucho 2 lotes a la vez.
 2. **Tope diario** de intentos de Claude, por ejemplo 12, en `programmer_v1.json`. Al llegar al tope, la rutina comenta
@@ -266,12 +296,13 @@ igual:
 - Cada corrida necesita el sí del owner, como las demás de `route-rehearsal.yml`.
 
 **Ensayo real con un pedido corto**
-- Un pedido de 1 o 2 lotes (por ejemplo, un CONTRATO y un FRONTEND pequeño) con `lf-programmer-claude` desde el inicio.
+- Un pedido propio de 1 o 2 lotes (por ejemplo, un CONTRATO y un FRONTEND pequeño) con `lf-programmer-claude` desde el
+  inicio. No se mezcla con la validación de la ruta en modo GPT (riesgo del plan dual).
 - Después, un cambio a mitad de un pedido: GPT programa el primer lote y Claude el segundo, con la etiqueta.
 - El ensayo verifica:
   - los recibos;
   - el H_REPORT por autor;
-  - el rechazo `NATIVE_AUTHOR_NOT_ASSIGNED` si el otro autor empuja;
+  - el rechazo `NATIVE_AUTHOR_MISMATCH` si el otro autor empuja;
   - que los intentos gastados se conservan.
 
 **Regla 8 en cada PR:**
@@ -284,25 +315,26 @@ igual:
 | Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |
 |---|---|---|---|---|---|
 | `native_submission_contract` (`author_literal`, `steps`, `is_current`) | registro CP3.4 | GPT, la rutina, T19 (`chain_lots.py:2228-2263`) | `author_literal` sale del programador asignado al lote; versión nueva del contrato solo para los proposal-requests exportados después | `is_current` acepta la versión anterior para los ya publicados, así T19 no republica todos los sobres | Prueba: publicados sin cambio; T19 no abre borradores |
-| `native_proposal_client.read_proposal_envelope` (`:37`) | sobre | Worker, prueba previa, admisión y bitácora de formato, T37 | Autores admitidos {GPT_NATIVE, CLAUDE_NATIVE}, y que coincida con el asignado (si no, `NATIVE_AUTHOR_NOT_ASSIGNED`); etiquetas del recibo según el autor | Con `GPT_NATIVE` y lote de GPT, idéntico | Suites del Worker con los dos autores y con autor no asignado |
+| `native_proposal_client.read_proposal_envelope` (`:37`) | sobre | Worker, prueba previa, admisión y bitácora de formato, T37 | Autores admitidos {GPT_NATIVE, CLAUDE_NATIVE}, y que coincida con el asignado (si no, `NATIVE_AUTHOR_MISMATCH`); etiquetas del recibo según el autor | Con `GPT_NATIVE` y lote de GPT, idéntico | Suites del Worker con los dos autores y con autor no asignado |
 | `route_tool_defect.py:444`, `native_route_recovery.py:359` (T37, T23) | sobre | perdón y repetición | El mismo control de autor | Igual para GPT | `test_t37_route_tool_defect`, `test_t23_route_recovery` con los dos autores |
 | `native_proposal_push_guard`, `worker-native-trigger.yml` | rama, tarea, sha | Worker | Comprueba el autor asignado (sin cobro); ignora `lf/shadow-proposal/*` | El workflow no cambia: solo cambia el programa que ya llama | Prueba del guard |
 | `worker-native.yml` | push guard, historia, examen | CP3.5 | Nada en el workflow; artefacto nuevo `native-attempt-author` | El presupuesto sigue por tarea | Ensayo real |
-| `chain_lots` (CP3.6) y recuperaciones T20, T22, T23 | `main`, ejecuciones del Worker | ruta | Pone o vuelve a poner `lf-lot-ready` en lotes asignados a Claude (después de registrar, después del veredicto); escribe `programmer_assignment` con la etiqueta del owner. T20 y T22 sin cambio; T23 con el control de autor | Sin la etiqueta del owner, no hace nada nuevo | Prueba de CP3.6 y barrido en seco con `API_CALLS:CP36_PROGRAMMER` |
+| `chain_lots` (CP3.6) y recuperaciones T20, T22, T23 | `main`, ejecuciones del Worker | ruta | Pone o vuelve a poner `lf-lot-ready` en lotes asignados a Claude (después de registrar, después del veredicto); escribe `programmer_assignment` solo con la etiqueta del owner, nunca por su cuenta. T20 y T22 sin cambio; T23 con el control de autor | Sin la etiqueta del owner, no hace nada nuevo | Prueba de CP3.6 y barrido en seco con `API_CALLS:CP36_PROGRAMMER` |
+| Admisión del pedido (D1 del plan dual, campo `programador`) | issue del pedido | registro de cada lote | Nada en esta serie: D1 no existe hoy. Si se implementa, su valor es el de partida de cada lote y la etiqueta del owner lo cambia por lote | `programmer_assignment` toma `gpt` cuando el pedido no dice nada | Regla 8: pedidos sin el campo, idénticos |
 | `task_pack_publication` (T18), registro CP3.4 | plantilla | GPT y la rutina | Nada. El paquete es el mismo para los dos | — | Regla 8: paquetes byte a byte |
 | `MODO_CONTINUO.md` → `protocolo.md` de cada paquete | — | GPT y la rutina | Solo la frase del autor ("el que indica `submission.author_literal`") | Cambia el hash de los paquetes nuevos, no de los publicados | Regla 8 |
 | `PROGRAMADOR_AUTOMATICO.md` (nuevo), `programmer_queue.py`, `programmer_claim.py` (generaliza `examiner_claim`), `programmer_env.sh` | `main`, comentarios del issue | la rutina | Nuevo | Va al lado; nada lo llama si nadie asigna Claude | Pruebas unitarias; sombra |
 | S2 (`native_s2_signal`), `LF_S2_VERDICT`, feedback T22 | corrida del Worker | GPT, la rutina, `request_memory` | La línea del programador y `author` en `LF_S2_DATA` | Los marcadores no cambian | Prueba de S2 |
 | PG-08 y PG-09 (productores fijados) | evidencia | PG-37 | Nada: están fijados. PG-08 ya acepta `CLAUDE_NATIVE`; PG-09 C1 v2 no, y lo declara BLOQUEADO (hoy ya lo está) | — | Constancia en el H_REPORT |
 | H_REPORT, PG-37 (`pg37_evidence`), auditoría | evidencia del lote, `state.json` | owner, auditor | Programador por lote, intentos por autor y cambios; el auditor recibe la lista y declara su independencia | El H_REPORT de GPT solo agrega una columna | Prueba del H_REPORT |
-| Examinador, `EXAMINADOR_AUTOMATICO.md`, `examiner_claim` | `exam-request` | examen | El "Nunca" agrega `lf/native-proposal/*`, `lf/native-precheck/*` y el feedback. El reclamo del programador usa su propio marcador, para no competir con el del examinador | El examinador no cambia de flujo | Prueba de texto del procedimiento |
+| Examinador, `EXAMINADOR_AUTOMATICO.md`, `examiner_claim`, `publish_exam` (textos) | `exam-request` | examen | El "Nunca" agrega `lf/native-proposal/*`, `lf/native-precheck/*` y el feedback. El reclamo del programador usa su propio marcador, para no competir con el del examinador. Se corrigen los textos de la clave (§2.3) según lo que decida el owner en P9 | El examinador no cambia de flujo | Prueba de texto del procedimiento |
 | Policy C y el Train | PR del bot | integración | Nada: el PR de integración lo abre el bot y no mira el autor de la propuesta | — | Ensayo real |
-| Vigilante (`request_failure_notify`, `request_stage_watchdog`) | corridas, `main` | owner | `LOTE_SIN_PROPUESTA` (fase 1: solo aviso) y `PROGRAMADOR_SIN_RESPUESTA` (lote con `lf-lot-ready` y sin reclamo en 2 h) | Solo comenta, como `UX_RUTINA_SIN_RESPUESTA` | Prueba del vigilante; barrido en seco |
+| Vigilante (`request_failure_notify`, `request_stage_watchdog`) | corridas, `main` | owner | `LOTE_SIN_PROPUESTA` (1 h, solo aviso, P2) y `PROGRAMADOR_SIN_RESPUESTA` (lote con `lf-lot-ready` y sin reclamo en 2 h) | Solo comenta, como `UX_RUTINA_SIN_RESPUESTA` | Prueba del vigilante; barrido en seco |
 | `request_lifecycle` | issue | la rutina | Nada. La rutina lo consulta antes de cada efecto | — | — |
 | `intervention_report.actor()` | autor git | informe | Actor `PROGRAMADOR_CLAUDE` por su identidad propia | GPT y el examinador iguales | Prueba del informe |
 | `lot_recovery` (sucesor +1) | owner | Worker | Nada | Es la salida cuando Claude recibe un lote sin intentos | — |
 | `route-rehearsal.yml` | owner | owner | Tipo `shadow-proposal` (§5) | Va al lado de los tipos actuales | La propia corrida |
-| Rutina y entorno (fuera del repo) | owner | — | Nuevos: los crea el owner después de aprobar | — | Comprobaciones de arranque de `programmer_env.sh` |
+| Rutina, entorno e identidad de GitHub (fuera del repo) | owner | — | Nuevos: los crea el owner después de aprobar; la identidad es una cuenta de máquina o App limitada (P3) | — | Comprobaciones de arranque de `programmer_env.sh` (sin claves, identidad distinta del owner y del examinador) |
 
 ## 7. Presupuesto de API de GitHub
 
@@ -321,22 +353,26 @@ que ahorraron CHG-1012 y CHG-1013.
 - Cada pieza deja su línea: `API_CALLS:PROGRAMMER_ROUTINE:<n>`, `API_CALLS:CP36_PROGRAMMER:<n>` y
   `API_CALLS:WATCHDOG_PROGRAMMER:<n>`.
 
-## 8. Preguntas para el owner
+## 8. Decisiones del owner (17/12)
 
-| # | Pregunta | Recomendación |
+| # | Pregunta | Decisión |
 |---|---|---|
-| P1 | ¿Cómo se entera la rutina de que un lote está listo: etiqueta en el issue del pedido (A), un issue por lote (B) o solo el sondeo cada hora (C)? | A, con respaldo cada hora |
-| P2 | ¿Quién decide el cambio de programador: solo tú con `lf-programmer-claude`, o también la ruta después de N horas sin propuesta? | Solo tú en la fase 1. La ruta solo avisa (`LOTE_SIN_PROPUESTA`, N = 1 h). Lo automático, después del ensayo |
-| P3 | ¿Con qué identidad de GitHub corre la rutina? | Una identidad propia (cuenta de máquina o App) con permiso solo en `lf/native-proposal/*`, `lf/native-precheck/*` y comentarios, no la tuya |
-| P4 | ¿Modelos distintos para el examinador y el programador? | Sí: el examinador sigue como está y el programador usa otro modelo de la familia. Se mide en sombra |
-| P5 | ¿Quién audita los lotes de Claude? | `GPT_ISOLATED_SESSION` para esos lotes; si no es posible, constancia de "auditor no independiente" en el informe |
-| P6 | ¿Los intentos gastados por GPT cuentan para Claude? | Sí, se conservan (máximo 3 por lote). Si no queda ninguno, el sucesor +1 de `lot_recovery` |
-| P7 | ¿Tope diario de intentos de Claude y prioridad del examinador? | Tope de 12 intentos por día y como mucho 2 lotes a la vez; el examen siempre primero |
-| P8 | ¿El plan dual dice otra cosa sobre dónde se elige el programador? No encontré `plan-programador-dual-gpt-api-20261123.md` | Comparte el archivo o confirma que se elige por lote con tu etiqueta |
-| P9 | ¿El examinador tiene hoy la clave de los exámenes en su entorno? Dos README dicen que sí y el procedimiento dice que no | Confírmalo; el diseño supone que no |
-| P10 | ¿El paso 1 (que el autor del sobre diga la verdad) entra antes que lo demás, para usar ya una sesión manual de Claude como parche? | Sí |
+| P1 | ¿Cómo se entera la rutina de que un lote está listo? | Aceptada la recomendación: etiqueta `lf-lot-ready` en el issue del pedido (A), con respaldo cada hora |
+| P2 | ¿Quién decide el cambio de programador? | Solo el owner, con la etiqueta `lf-programmer-claude`. La ruta solo avisa `LOTE_SIN_PROPUESTA` tras 1 h. Sin cambio automático |
+| P3 | ¿Con qué identidad de GitHub corre la rutina? | Una identidad propia y limitada (cuenta de máquina o App), solo con ramas de propuesta y comentarios. La crea el owner |
+| P4 | ¿Modelos distintos para el examinador y el programador? | Aceptada la recomendación: el examinador sigue como está y el programador usa otro modelo de la familia; se mide en sombra |
+| P5 | ¿Quién audita los lotes de Claude? | Provisional: GPT (`GPT_ISOLATED_SESSION`). Si no se puede, constancia de "auditor no independiente" |
+| P6 | ¿Los intentos gastados por GPT cuentan para Claude? | Aceptada la recomendación: se conservan (máximo 3 por lote); si no queda ninguno, el sucesor +1 de `lot_recovery` |
+| P7 | ¿Tope diario y prioridad del examinador? | Aceptada la recomendación: 12 intentos por día, como mucho 2 lotes a la vez y el examen siempre primero |
+| P8 | ¿Qué dice el plan dual sobre dónde se elige el programador? | El plan (Drive LF, 23/11) elegía por pedido, sin mezclar autores. Para la continuidad pasa a **por lote, con etiqueta del owner** (encabezado y §3) |
+| P9 | ¿El examinador tiene hoy la clave de los exámenes en su entorno? | **En revisión del owner.** Aclaración en §2.3: la ida y vuelta de `publish_exam` no la necesita; sin `--identity`, la comprueba T40 con el secreto de GitHub |
+| P10 | ¿El primer PR entra antes, como parche? | No. Se espera el diseño completo y nada se integra antes de que cierre req-1426 (§9) |
 
 ## 9. Orden de los PR (cada uno en borrador, con su CHG de la serie 1010–1049, su mapa y su presupuesto)
+
+**Cuándo se integran (P10).** Ninguno antes de que cierre req-1426 ni antes de que el owner apruebe el diseño completo
+(con P9 resuelta). El PR 1 no se adelanta solo como parche: la serie entra en orden, cada PR con su ensayo, y los que
+tocan el Worker o el examinador los etiqueta el owner.
 
 1. **Autor verdadero, sin cambiar el flujo.**
    - `programmer_assignment` en `state.json`, con valor `gpt` por defecto.
@@ -345,13 +381,14 @@ que ahorraron CHG-1012 y CHG-1013.
    - La línea del programador en S2 y en el H_REPORT, y el actor `PROGRAMADOR_CLAUDE`.
    - Regla 8: con todo en `gpt`, idéntico.
 2. **La etiqueta del owner** `lf-programmer-claude`: CP3.6 la valida (administrador) y escribe la asignación por lote.
-   Más el push guard con `NATIVE_AUTHOR_NOT_ASSIGNED`. Con esto ya funciona el **respaldo manual** (opción E) de punta a
+   Más el push guard con `NATIVE_AUTHOR_MISMATCH`. Desde aquí el **respaldo manual** (opción E) funciona de punta a
    punta.
-3. **El vigilante:** `LOTE_SIN_PROPUESTA` y `PROGRAMADOR_SIN_RESPUESTA`, solo avisos.
+3. **El vigilante:** `LOTE_SIN_PROPUESTA` (1 h) y `PROGRAMADOR_SIN_RESPUESTA`, solo avisos.
 4. **La rutina en el repo:** `PROGRAMADOR_AUTOMATICO.md`, `programmer_queue.py`, `programmer_claim.py`,
-   `programmer_env.sh`, el "Nunca" cruzado en `EXAMINADOR_AUTOMATICO.md` y el despertador `lf-lot-ready` en CP3.6.
-   Después, **el owner crea la rutina y su entorno.**
+   `programmer_env.sh`, el "Nunca" cruzado en `EXAMINADOR_AUTOMATICO.md`, los textos de la clave (§2.3) y el
+   despertador `lf-lot-ready` en CP3.6. Después, **el owner crea la rutina, su entorno y su identidad de GitHub.**
 5. **Sombra:** la rama `lf/shadow-proposal/*` y el tipo `shadow-proposal` de `route-rehearsal.yml`, con la comparación
    lote a lote de un pedido real.
 6. **Ensayo real** con un pedido corto y luego un cambio a mitad de pedido; informe y decisión del owner.
-7. **Opcional:** la propuesta automática después de N horas (fase 2), si el owner la aprueba con lo que se midió.
+
+Descartado (P2): la propuesta automática de cambio de programador. Si más adelante se quiere, va en un encargo aparte.
