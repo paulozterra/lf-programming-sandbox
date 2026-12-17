@@ -255,7 +255,7 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
 
 
 def _compact_suite(suite: dict, spec: dict) -> dict:
-    """CHG-1059: every case of the visible suite, grouped by selector, with
+    """CHG-1061: every case of the visible suite, grouped by selector, with
     the screen size named by its spec code. Nothing is left out: each case
     keeps its id, theme, computed styles and box with tolerance; only the
     repeated page path and the derived_from note are not repeated."""
@@ -274,6 +274,6 @@ def _compact_suite(suite: dict, spec: dict) -> dict:
 
 
 def visual_bytes(doc: dict) -> bytes:
-    """CHG-1059: the visual material is written compact (no indentation)."""
+    """CHG-1061: the visual material is written compact (no indentation)."""
     return (json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
             + "\n").encode("utf-8")

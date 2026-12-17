@@ -1,4 +1,4 @@
-"""CHG-1059: the UX stage is mandatory for new requests, and the FRONTEND lot fits.
+"""CHG-1061: the UX stage is mandatory for new requests, and the FRONTEND lot fits.
 
 * The stage's mode for a request comes from its date: ENFORCED only after the
   committed cut, SHADOW before (test_chg1002 covers T7's pause).
@@ -108,7 +108,7 @@ def test_a_lot_that_fits_or_fits_with_the_view_keeps_its_foreign_sources(monkeyp
 
 
 def test_where_it_used_to_stop_the_foreign_sources_give_way_last(monkeypatch):
-    # The view and dropping the memory are not enough: before CHG-1059 this
+    # The view and dropping the memory are not enough: before CHG-1061 this
     # lot stopped with CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES.
     fake = Fake(monkeypatch, base=178000, report=56000, java=23000, memory=b"m" * 9000)
     output, artifacts, statuses = _run()
@@ -131,7 +131,7 @@ def test_registers_own_refusal_takes_the_view_then_the_foreign_sources(monkeypat
 
 
 def test_without_foreign_sources_or_in_a_contract_lot_it_stops_as_before(monkeypatch):
-    # The same stop as before CHG-1059 (register()'s own refusal, or the count).
+    # The same stop as before CHG-1061 (register()'s own refusal, or the count).
     stops = (nlr.NativeLotBlocked, nlr.ContextBlocked)
     for kwargs in ({"area": "CONTRATO"}, {"context": (REPORT, "contracts/x.openapi.yaml")}):
         fake = Fake(monkeypatch, base=199000, report=56000, java=23000)
@@ -207,7 +207,7 @@ def test_req1426_frontend_lot_with_the_login_spec_fits(pinned, monkeypatch):
 
 def test_req1426_frontend_lot_without_the_stage_registers_as_before(pinned, monkeypatch):
     """req-1426 was created before the cut: its FRONTEND lot keeps the backend
-    sources and gets no visual material (registered as before CHG-1059)."""
+    sources and gets no visual material (registered as before CHG-1061)."""
     spec, artifacts = _simulate(pinned, "req1426frontend5", False, monkeypatch)
     assert not any(k.endswith("especificacion_visual.json") for k in artifacts)
     assert [p for p in spec["context_path_patterns"] if p.startswith("apps/")]

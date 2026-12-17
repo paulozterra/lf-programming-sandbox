@@ -6,7 +6,7 @@ from the spec's GATE criteria; CI checks they agree, ``visual_tests
 --check-fichas``). A FRONTEND lot of that screen then gets:
 
 * every case of the suite, compact, in its ``especificacion_visual.json``
-  (CHG-1059; CHG-1006 listed the suite file itself in the context: the same
+  (CHG-1061; CHG-1006 listed the suite file itself in the context: the same
   cases, about twice the bytes), so GPT sees them, with the screen size and
   the theme, from the first attempt; the file stays in the workspace, and
 * one more acceptance command, ``frontend-visual-suite``: the pinned
@@ -15,7 +15,7 @@ from the spec's GATE criteria; CI checks they agree, ``visual_tests
   styles per screen size and theme). The precheck and the visible feedback
   run the same commands.
 
-Only when the stage is ENFORCED for the request (CHG-1059:
+Only when the stage is ENFORCED for the request (CHG-1061:
 ``ux_request.effective_mode``, a request created after
 ``enforced_for_requests_created_after``): in SHADOW and for requests created
 before the cut, ``binding`` is None and every template is byte for byte what
@@ -45,7 +45,7 @@ def request_date(root: Path, run: str) -> str | None:
 def binding(root: Path, run: str, cfg: dict | None = None) -> dict | None:
     """{"fixture", "path", "cases"} for the FRONTEND lots of ``run``, or None."""
     cfg = cfg or ux_request.config()
-    # CHG-1059: only a request whose stage is ENFORCED (created after the cut),
+    # CHG-1061: only a request whose stage is ENFORCED (created after the cut),
     # never one the stage calls LEGACY (applies_to_requests_created_after).
     created = request_date(root, run)
     legacy = cfg.get("applies_to_requests_created_after")

@@ -1,4 +1,4 @@
-"""CHG-1059: sources of another implementation area give way, last, when a lot does not fit.
+"""CHG-1061: sources of another implementation area give way, last, when a lot does not fit.
 
 generate_chain gives a lot the existing files its reused rules cite. A FRONTEND
 lot of a "modifica" request can then read backend sources (the login's

@@ -62,7 +62,7 @@ def _lot(root):
 def _gated(task_spec):
     spec = copy.deepcopy(task_spec)
     spec["acceptance_commands"].append(dict(GATE))
-    return spec   # CHG-1059: the suite file is no longer a context path
+    return spec   # CHG-1061: the suite file is no longer a context path
 
 
 def test_every_lot_without_the_visual_suite_is_byte_identical(pinned):
@@ -90,7 +90,7 @@ def test_gated_frontend_lot_gets_the_spec_beside_pantalla(pinned):
     assert doc["criteria_in_suite"] == len(spec["criteria"]) > 0
     assert {"composition", "scale", "components", "hooks", "assets", "requirements"} <= set(doc["spec"])
     assert len(after["especificacion_visual.json"]) <= bc.VISUAL_MAX_BYTES
-    # CHG-1059: every case of the suite, compact, with nothing left out.
+    # CHG-1061: every case of the suite, compact, with nothing left out.
     suite_raw = (pinned / SUITE).read_bytes()
     suite = json.loads(suite_raw)
     assert doc["suite_sha256"] == hashlib.sha256(suite_raw).hexdigest()
@@ -110,7 +110,7 @@ def test_gated_frontend_lot_gets_the_spec_beside_pantalla(pinned):
 
 def test_budget_of_the_saly_login_frontend_lot(pinned):
     """The stored registration on main plus this material (spec and every case
-    of the suite, CHG-1059) stays under the template's max_context_bytes."""
+    of the suite, CHG-1061) stays under the template's max_context_bytes."""
     reqs, task_spec = _lot(pinned)
     added = bc.material(pinned, RUN, reqs, "FRONTEND", task_spec=_gated(task_spec))["especificacion_visual.json"]
     stored = sum(len(pinned_repo.show(p, MAIN)) for p in pinned_repo.files(f".lf/worker-context/{TASK}/", MAIN))

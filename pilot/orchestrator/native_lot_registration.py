@@ -251,7 +251,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     still reads the whole report). Then the advisory material, in this
     order: the request memory (as before, F4.3), then the lowest-ranked EKB
     entries (listed in ekb_manifest.json). Last, only where the registration
-    used to stop (CHG-1059, context_yield): once more without the code of the
+    used to stop (CHG-1061, context_yield): once more without the code of the
     other implementation area, with the memory and the EKB back, trimmed again
     as above. If the rest alone exceeds the budget, the registration stops
     here, before any commit.
@@ -265,7 +265,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     foreign_extra: dict = {}
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
-        # CHG-1021: the view, when asked for; CHG-1059: the foreign sources out.
+        # CHG-1021: the view, when asked for; CHG-1061: the foreign sources out.
         extra = {**memory_extra, **view_extra, **foreign_extra}
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
@@ -290,7 +290,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         return True
 
     def use_foreign() -> bool:
-        """CHG-1059: once, last, and only if the lot reads such sources."""
+        """CHG-1061: once, last, and only if the lot reads such sources."""
         nonlocal foreign_extra
         from context_yield import foreign_sources, STATUS
         if foreign_extra or not foreign_sources(template_context, lot["area"]):
@@ -308,7 +308,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         except ContextBlocked as exc:
             # register()'s own estimate refuses even the context without EKB
             # nor memory: the view first (CHG-1021), then, where it used to
-            # stop, the foreign sources (CHG-1059).
+            # stop, the foreign sources (CHG-1061).
             if "CONTEXT_BUDGET_EXCEEDED" not in str(exc) or not (use_view() or use_foreign()):
                 raise
     first_view, first_foreign = dict(view_extra), dict(foreign_extra)
@@ -389,7 +389,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                 over = max(1, fixed + current + EKB_OVERHEAD_BYTES - budget)
             ekb, ekb_manifest, ekb_status = _render_ekb(found, max_bytes=current - over)
             log(route_ekb=ekb_status)
-        # CHG-1059: where it used to stop, start the fitting again without the
+        # CHG-1061: where it used to stop, start the fitting again without the
         # foreign sources, with the memory and the EKB as they first came.
         if not use_foreign():
             break

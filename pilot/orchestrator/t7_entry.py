@@ -481,7 +481,7 @@ def _visual_stage(folder: Path, slug: str, screen: str, package: dict, lots: dic
     is one warning line there. In ENFORCED mode a REQUIRED decision stops the
     request with the PG-10 packet, and a stage that cannot decide blocks."""
     from pilot.ux import t7_stage, visual_ledger, visual_lot
-    # CHG-1059: the request's date decides its mode (ENFORCED only after the cut).
+    # CHG-1061: the request's date decides its mode (ENFORCED only after the cut).
     created = visual_lot.request_date(root, slug)
     try:
         report = t7_stage.evaluate(slug, source, raw, lots,

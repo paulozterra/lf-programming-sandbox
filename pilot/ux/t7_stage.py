@@ -9,7 +9,7 @@ enters only when the plan has a FRONTEND lot (owner, 16/12/2026, answer 3).
   notice step (``ux_notice.py``, which opens the ``UX_REQUEST`` issue for the
   UX routine or leaves the "prototype changed" notice) and goes on exactly as
   before: nothing in the request's files changes.
-* ``ENFORCED`` (owner decision 17/12/2026, CHG-1059; only for requests created
+* ``ENFORCED`` (owner decision 17/12/2026, CHG-1061; only for requests created
   after ``enforced_for_requests_created_after``, earlier ones stay SHADOW): a
   ``REQUIRED`` decision stops the request with the PG-10 packet (class
   ``ESPERANDO_ESPECIFICACION_VISUAL``). The UX routine's PR adds

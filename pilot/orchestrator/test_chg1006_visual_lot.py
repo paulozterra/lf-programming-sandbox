@@ -24,7 +24,7 @@ FICHA = "analysis/fixtures/sbx_saly_login"
 BLOCK = {"ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age", "content_sha256": "a" * 64,
          "ciphertext_sha256": "b" * 64, "bundle": "SBX_PROTOTYPE_BUNDLE_V1"}
 CFG = ux_request.config()
-# CHG-1059: ENFORCED names the request date it starts at.
+# CHG-1061: ENFORCED names the request date it starts at.
 ENFORCED = {**CFG, "mode": "ENFORCED", ux_request.ENFORCED_AFTER: "2026-12-16T00:00:00Z",
             "applies_to_requests_created_after": None}
 RUN = "req-1364"   # Saly login, FRONTEND lot, generates offline on main
@@ -90,7 +90,7 @@ def repo(tmp_path) -> Path:
 
 
 def test_shadow_and_old_requests_change_nothing(repo, tree):
-    assert CFG["mode"] == "ENFORCED"                                       # CHG-1059
+    assert CFG["mode"] == "ENFORCED"                                       # CHG-1061
     assert visual_lot.binding(repo, "req-9") is None                       # created before the committed cut
     assert visual_lot.binding(repo, "req-9", {**ENFORCED, "mode": "SHADOW"}) is None
     old = {**ENFORCED, ux_request.ENFORCED_AFTER: "2026-12-18T00:00:00Z"}
@@ -135,7 +135,7 @@ def test_enforced_lot_gets_the_suite_as_a_command_and_in_its_visual_material(mon
     assert changed and all("frontend" in p for p in changed)
     for path in changed:
         old, new = before[path]["task_spec"], after[path]["task_spec"]
-        # CHG-1059: the suite file is not a context path; its cases travel,
+        # CHG-1061: the suite file is not a context path; its cases travel,
         # compact, in especificacion_visual.json (business_context).
         assert new["context_path_patterns"] == old["context_path_patterns"]
         assert new["acceptance_commands"][:len(old["acceptance_commands"])] == old["acceptance_commands"] \

@@ -27,12 +27,12 @@ BLOCK = {"ref": "pilot/prototypes/sbx_saly_login.prototype.tar.age", "content_sh
 FRONT = {"lots": [{"area": "BACKEND"}, {"area": "FRONTEND"}]}
 BACK = {"lots": [{"area": "BACKEND"}]}
 BASE = "c" * 40
-# CHG-1059: ENFORCED only for requests created after the committed cut.
+# CHG-1061: ENFORCED only for requests created after the committed cut.
 NEW = "2026-12-18T09:00:00Z"      # a request created after it
 OLD = "2026-12-17T05:50:41Z"      # req-1426's date: in flight, stays SHADOW
 
 
-CONFIG = ux_request.config()   # the committed one (ENFORCED since CHG-1059), read once
+CONFIG = ux_request.config()   # the committed one (ENFORCED since CHG-1061), read once
 
 
 def _cfg(mode="SHADOW"):
@@ -127,7 +127,7 @@ def test_every_ficha_on_main_is_not_applicable(tmp_path):
 def _stage(tmp_path, monkeypatch, source, lots, raw=b"implementa SBX-SALY-LOGIN", created=NEW):
     folder = tmp_path / "req-2004"
     folder.mkdir(exist_ok=True)
-    # CHG-1059: T7 reads the request's date from its request_meta.json.
+    # CHG-1061: T7 reads the request's date from its request_meta.json.
     from pilot.config.project_config import storage_path
     meta = storage_path("requests_root", root=tmp_path) / "req-2004" / "request_meta.json"
     meta.parent.mkdir(parents=True, exist_ok=True)
@@ -144,7 +144,7 @@ def _stage(tmp_path, monkeypatch, source, lots, raw=b"implementa SBX-SALY-LOGIN"
 
 def test_shadow_reports_and_never_changes_t7(tmp_path, monkeypatch, capsys):
     # The committed config is ENFORCED; a request created before its cut
-    # (in flight, CHG-1059) keeps the SHADOW stage exactly as before.
+    # (in flight, CHG-1061) keeps the SHADOW stage exactly as before.
     folder = _stage(tmp_path, monkeypatch, _source(tmp_path), FRONT, created=OLD)
     assert (folder / "lots.json").exists()
     assert not (tmp_path / "packets").exists()
@@ -270,7 +270,7 @@ def test_notice_posts_the_prototype_notice_once_and_ignores_the_rest(tmp_path):
         "UX_NOTICE_REPORT_INVALID"
 
 
-def test_chg1059_the_committed_stage_is_enforced_only_after_its_cut(tmp_path, monkeypatch, capsys):
+def test_chg1061_the_committed_stage_is_enforced_only_after_its_cut(tmp_path, monkeypatch, capsys):
     """Owner decision 17/12/2026: mandatory from the Home request on; req-1426
     (created before the cut) and every older request stay SHADOW."""
     assert (CONFIG["mode"], CONFIG[ux_request.ENFORCED_AFTER]) == ("ENFORCED", "2026-12-17T17:00:00Z")

@@ -39,14 +39,14 @@ def config(path: Path = CONFIG) -> dict:
     data = json.loads(Path(path).read_text("utf-8"))
     if data.get("schema_version") != "SBX_UX_STAGE_V1" or data.get("mode") not in ("SHADOW", "ENFORCED"):
         raise UxBlocked("UX_STAGE_CONFIG_INVALID")
-    # CHG-1059: ENFORCED always names the request date it starts at.
+    # CHG-1061: ENFORCED always names the request date it starts at.
     if data["mode"] == "ENFORCED" and not (isinstance(data.get(ENFORCED_AFTER), str)
                                            and ISO_UTC.fullmatch(data[ENFORCED_AFTER])):
         raise UxBlocked("UX_STAGE_CONFIG_INVALID")
     return data
 
 
-# CHG-1059 (owner decision 17/12/2026): the stage is mandatory only for the
+# CHG-1061 (owner decision 17/12/2026): the stage is mandatory only for the
 # requests created after this instant; an earlier request (in flight, or
 # re-derived in a rehearsal) keeps the SHADOW stage exactly as before, so its
 # receipts and its T7 lines replay the same (rule 8, PG-06).

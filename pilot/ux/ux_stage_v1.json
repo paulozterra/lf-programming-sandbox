@@ -4,7 +4,7 @@
  "mode": "ENFORCED",
  "modes": {
   "SHADOW": "la etapa corre, mide e informa, pero no frena ni pausa el pedido",
-  "ENFORCED": "T7 pausa el pedido hasta que entra la especificación visual y el lote FRONTEND recibe la especificación y sus pruebas visibles; solo para los pedidos creados después de enforced_for_requests_created_after (decisión del owner del 17/12/2026, CHG-1059); los anteriores siguen en SHADOW"
+  "ENFORCED": "T7 pausa el pedido hasta que entra la especificación visual y el lote FRONTEND recibe la especificación y sus pruebas visibles; solo para los pedidos creados después de enforced_for_requests_created_after (decisión del owner del 17/12/2026, CHG-1061); los anteriores siguen en SHADOW"
  },
  "enforced_for_requests_created_after": "2026-12-17T17:00:00Z",
  "applies_to_requests_created_after": null,

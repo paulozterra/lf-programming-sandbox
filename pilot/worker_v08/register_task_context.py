@@ -523,7 +523,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     # not fit): the model reads the lot's view of the report instead of the
     # whole report. Every control still finds and reads the whole report
     # (reuse_view.report_refs). Absent -> identical to registrations before it.
-    # CHG-1059: only when the registration asks for it, as its last step (the
+    # CHG-1061: only when the registration asks for it, as its last step (the
     # lot does not fit otherwise): code of the other implementation area is
     # not read by the model; it stays protected and in the workspace.
     # Absent -> identical to registrations before it.
@@ -670,7 +670,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         # reused file changed (receipt identical to before).
         **({"reuse_context_attested_changes": {k: reuse_changes[k] for k in sorted(reuse_changes)}}
            if reuse_changes else {}),
-        # CHG-1059: what the model did not read (absent when nothing yielded).
+        # CHG-1061: what the model did not read (absent when nothing yielded).
         **({"context_yielded_foreign_sources": yielded} if yielded else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},

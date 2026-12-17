@@ -735,7 +735,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         # task that already has real context can exceed max_context_bytes.
         visual_suite=(visual["path"] if visual is not None and lot["area"]=="FRONTEND"
                       and lot.get("lot_kind")!="CHARACTERIZATION" else None)
-        # CHG-1059: the suite file is no longer listed in the context: every
+        # CHG-1061: the suite file is no longer listed in the context: every
         # case travels, compact, in the lot's especificacion_visual.json
         # (business_context.visual_material). The file stays in the workspace
         # and frontend-visual-suite runs it as before.
