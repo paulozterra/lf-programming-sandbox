@@ -1334,8 +1334,29 @@
         "SBX-SALY-LOGIN-R-THEME-RESOLUTION": "e293d410d57a9c8fe4b3daf8eb5ee140f500e9a374fbc3a50868c29fbf9a5e17"
       },
       "status": "ATTESTED"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "frontend/visible-tests/sol-k7fe1dd495c3f.json",
+          "sha256": "f7778c26373907fc885ab50e33ac49c799e678df2f89444ca9f0a5e3928102c7"
+        }
+      ],
+      "lot": "SOL-K7fe1dd495c3f",
+      "lot_kind": "CHARACTERIZATION",
+      "merge_sha": "81eeb87e53eefe013c36b16079ff3f4c4f651164",
+      "reasons": [
+        "CHARACTERIZATION_NOT_IMPLEMENTATION",
+        "CONTRACT_ENDPOINTS_NOT_DERIVABLE"
+      ],
+      "request": "req-1426",
+      "requirement_ids": [],
+      "rule_codes": [],
+      "status": "NO_DERIVABLE"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "9d0953945293d1f2dda8f4d840a45bde77c3495d"
+  "source_main_sha": "81eeb87e53eefe013c36b16079ff3f4c4f651164"
 }
