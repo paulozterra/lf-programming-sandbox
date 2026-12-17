@@ -1,0 +1,33 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1025",
+  "title": "Diseño: ruta de continuidad con Claude como programador (respaldo de GPT por lote); solo documento, sin cambios en la ruta",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 17/12/2026 (prompt-constructor-diseno-continuidad-claude-20261217): diseño de la ruta de continuidad con Claude como programador después de que GPT se quedara sin uso a mitad de req-1426 (11:10 a 14:41, hora de Lima). Solo diseño."
+  },
+  "reason": "Solo diseño: pilot/orchestrator/PROGRAMADOR_CLAUDE.md. No cambia código, workflows, rutinas ni entornos. Cada pieza se implementa después, en su PR y con su CHG (orden en la sección 9 del documento).\n\nQUÉ PROPONE:\n1. Rutina por evento \"Programador LF\", despertada por la etiqueta lf-lot-ready en el issue del pedido (CP3.6 la pone para los lotes asignados a Claude), con respaldo cada hora. El estado sale de main y de los comentarios que ya existen. Sigue MODO_CONTINUO.md, sube el sobre con author CLAUDE_NATIVE y una identidad git propia, y se retira sin esperar el veredicto. Opciones evaluadas: issue por lote, sondeo cada hora, API en Actions (opción api) y sesión manual.\n2. Independencia frente al examinador (también Claude): entorno sin las claves de exámenes y prototipos, clon sin pilot/holdouts, claude_meta ni exam/*, identidad de GitHub propia, instrucciones con un \"Nunca\" cruzado, modelos distintos y auditor GPT_ISOLATED_SESSION para los lotes de Claude. Riesgo que queda: el sesgo común de la familia de modelos al leer la ficha; se mide en sombra, comparando lote a lote con GPT.\n3. Continuidad por lote: decide el owner con la etiqueta lf-programmer-claude (solo administradores); la ruta solo avisa con LOTE_SIN_PROPUESTA. Un solo autor por lote (NATIVE_AUTHOR_NOT_ASSIGNED, sin cobro); los intentos gastados se conservan y, si no quedan, se usa el sucesor de lot_recovery. Trazabilidad por lote en el sobre, el recibo, S2, state.json, el H_REPORT, PG-37, la auditoría y el informe de intervención.\n4. Cuota: unas 8 sesiones de 20 a 40 minutos por un pedido como req-1426, más o menos el doble del uso de rutinas de ese pedido. Prioridad del examinador, como mucho 2 lotes a la vez y un tope diario.\n5. Regla 8: GPT sigue por defecto y nada cambia sin la etiqueta. Sombra por la rama lf/shadow-proposal/* y el tipo shadow-proposal de route-rehearsal.yml, y después un ensayo real con un pedido corto.\n\nHALLAZGOS:\n- El autor GPT_NATIVE está fijo en cuatro controles (native_proposal_client.py:37, route_tool_defect.py:444, native_route_recovery.py:359 y el contrato de envío). Hoy Claude solo podría programar declarándose GPT.\n- Ningún mecanismo de la ruta detecta un lote listo sin propuesta, por muchas horas que pasen.\n- Con la misma cuenta de GitHub, el examinador y un programador Claude no se distinguen.\n- PG-09 C1 v2, que está fijado, rechaza CLAUDE_NATIVE (hoy ya está BLOQUEADO y no tiene autoridad).\n- Dos README dicen que el examinador tiene la clave de los exámenes y su procedimiento dice que no.\n- El plan dual de base (plan-programador-dual-gpt-api-20261123.md) no está en Drive ni en el repo con ese nombre.\n\nMAPA DE PIEZAS, PRESUPUESTO Y PREGUNTAS: en las secciones 6, 7 y 8 del documento. Presupuesto de API de GitHub: unas 45 llamadas por hora en el peor caso, con el token propio de la rutina.\n\nRegla 4: para el diseño no se leyó ningún examen, referencia ni oráculo, ni el contenido de claude_meta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/PROGRAMADOR_CLAUDE.md"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
