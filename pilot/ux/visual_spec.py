@@ -166,6 +166,7 @@ def validate(spec) -> list[str]:
     _validate_composition(spec["composition"], codes, themes, add)
     _validate_components(spec["components"], add)
     _validate_assets(spec["assets"], add)
+    _validate_region_assets(spec["composition"], spec["assets"], add)
     for row in spec.get("excluded_elements", []) if isinstance(spec.get("excluded_elements", []), list) else [None]:
         if not _keys(row, {"element", "reason"}) or not CODE.fullmatch(str(row.get("element"))) \
                 or not isinstance(row.get("reason"), str) or not row["reason"].strip():
@@ -241,7 +242,7 @@ def _validate_composition(comp, codes, themes, add) -> None:
 def _region_ok(region) -> bool:
     if not _keys(region, {"region", "elements"},
                  {"order", "placement", "box", "padding_px", "gap_px", "radius_px", "background",
-                  "shadow", "overlay", "description", "align"}):
+                  "shadow", "overlay", "description", "align", "assets"}):
         return False
     if not LABEL.fullmatch(str(region["region"])):
         return False
@@ -267,6 +268,45 @@ def _region_ok(region) -> bool:
                                                                     or CODE.fullmatch(region[key]))):
             return False
     return True
+
+
+ASSET_USES = ("IMAGE", "MASK", "BACKGROUND")
+
+
+def _validate_region_assets(comp, assets, add) -> None:
+    """CHG-1054: how a region uses an asset, with the margin, size and
+    position the prototype's file had (``placement``: its canvas and the box
+    of its non-transparent content, in canvas pixels; ``asset_match``). A
+    reused repository asset that the prototype drew inside a larger
+    transparent canvas keeps that geometry here instead of a new file."""
+    if not isinstance(comp, list):
+        return
+    known = {a.get("code") for a in assets if isinstance(a, dict)} if isinstance(assets, list) else set()
+    for layout in comp:
+        for region in (layout.get("regions") or []) if isinstance(layout, dict) else []:
+            rows = region.get("assets") if isinstance(region, dict) else None
+            if rows is None:
+                continue
+            if not isinstance(rows, list) or not rows:
+                add("SPEC_COMPOSITION_ASSETS")
+                continue
+            for row in rows:
+                if (not _keys(row, {"asset", "use"}, {"element", "canvas", "content_box"})
+                        or row["use"] not in ASSET_USES or not CODE.fullmatch(str(row["asset"]))
+                        or ("element" in row and not CODE.fullmatch(str(row["element"])))
+                        or (("canvas" in row) != ("content_box" in row))):
+                    add("SPEC_COMPOSITION_ASSETS")
+                    continue
+                if row["asset"] not in known:
+                    add("SPEC_COMPOSITION_ASSET_UNKNOWN:" + str(row["asset"]))
+                if "canvas" in row:
+                    canvas, box = row["canvas"], row["content_box"]
+                    if (not _keys(canvas, {"width", "height"}) or not _keys(box, {"x", "y", "width", "height"})
+                            or not all(_int(v, 0, 20000) for v in list(canvas.values()) + list(box.values()))
+                            or box["width"] < 1 or box["height"] < 1
+                            or box["x"] + box["width"] > canvas["width"]
+                            or box["y"] + box["height"] > canvas["height"]):
+                        add("SPEC_COMPOSITION_ASSETS")
 
 
 def _validate_components(components, add) -> None:

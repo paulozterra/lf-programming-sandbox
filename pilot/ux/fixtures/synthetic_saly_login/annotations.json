@@ -211,8 +211,8 @@
    "kind": "IMAGE",
    "approval": "PENDING_OWNER",
    "origin": "PROTOTYPE",
-   "sha256": "baaca522601510b52498b37e18ac5cb935e802a3487ce8090d577cf00ec96d0c",
-   "path": "frontend/public/brand/saly/sbx-saly-login-bg.jpg",
+   "sha256": "c755e65b3194c354919df373fa79cf5aee7d86805afb0cdd7d49585883f94010",
+   "path": "frontend/public/brand/saly/sbx-saly-login-bg.png",
    "usage": "Foto de fondo a pantalla completa bajo el velo",
    "fallback": "Degradado de saly_brand_navy a saly_cta mientras la licencia está pendiente"
   }
