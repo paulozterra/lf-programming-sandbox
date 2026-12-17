@@ -1,0 +1,5 @@
+{
+  "schema_version": "SBX_RULE_EQUIVALENCE_STAGE_V1",
+  "mode": "ENFORCED",
+  "note": "CHG-1020: ENFORCED reutiliza, en un pedido nuevo, la regla cuyo contenido nuevo ya cumple main (content_equivalence). Volver a sombra: \"mode\": \"SHADOW\" (los pedidos nuevos se planifican como hoy; los recibos ya escritos se reproducen con su veredicto guardado)."
+}
