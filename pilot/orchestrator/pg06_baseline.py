@@ -949,7 +949,10 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                  "pilot/orchestrator/atomize.py","pilot/orchestrator/atomize_rules_v1.json",
                  "pilot/orchestrator/frontend_routes.py","pilot/orchestrator/intake.py",
                  "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/schema_index.py",
-                 "pilot/orchestrator/rule_fingerprint.py","pilot/config",
+                 "pilot/orchestrator/rule_fingerprint.py",
+                 # CHG-1020: after reuse_assessment.py, so an older source (no
+                 # such file) already stopped on that one with its typed code.
+                 "pilot/orchestrator/content_equivalence.py","pilot/config",
                  "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts"):
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)
                 or git(trusted,"status","--porcelain","--untracked-files=all","--",name)):
@@ -1016,6 +1019,20 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                 if profile is None or hashlib.sha256(profile).hexdigest()!=pinned["sha256"]:
                     fail("REUSE_SOURCE_REPLAY_DRIFT")
                 replay={**replay,"technical_profile":pinned}
+            # CHG-1020: a receipt written in the ENFORCED mode replays its own
+            # equivalence verdict (git only: delta, fingerprints and the
+            # migrations' sha256 at its base commit); a drift stops here.
+            equivalence=ledger.get("rule_equivalence") if isinstance(ledger,dict) else None
+            if equivalence is not None:
+                from pilot.orchestrator import content_equivalence
+                from pilot.orchestrator.reuse_assessment import ReuseBlocked
+                if not content_equivalence.policy_valid(equivalence):
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
+                try:
+                    replay,_=content_equivalence.enforce(replay,package,registry,historical,
+                                                         equivalence,ledger,git_root=root)
+                except ReuseBlocked:
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
             if replay!=ledger:
                 fail("REUSE_SOURCE_REPLAY_DRIFT")
             (folder/"reuse_assessment.json").write_bytes(reuse)

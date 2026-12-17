@@ -626,6 +626,7 @@ def test_t7_pre_target_arguments_and_independent_capture(tmp_path,monkeypatch,mo
             "pilot/orchestrator/intake.py",
             "pilot/orchestrator/reuse_assessment.py","pilot/orchestrator/pg06_baseline.py",
             "pilot/orchestrator/schema_index.py","pilot/orchestrator/rule_fingerprint.py",
+            "pilot/orchestrator/content_equivalence.py",
             ".github/workflows/ci.yml",
             "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts")
     archive=subprocess.check_output(["git","-C",str(repo),"archive","HEAD",*public])

@@ -143,8 +143,8 @@ def test_t7_runs_the_shadow_only_for_a_new_plan_and_before_its_gates():
     source = (ROOT / "pilot/orchestrator/t7_entry.py").read_text("utf-8")
     block = source[source.index("    if not planned_before and decision_gate:"):]
     assert block.index("content_equivalence.shadow(") < block.index("_write_scope(")
-    assert source.count("content_equivalence") == 2   # the import and the call
-    assert "content_equivalence.apply" not in source  # ENFORCED is not active
+    # CHG-1020: the shadow reports only when the receipt has no ENFORCED policy.
+    assert block.index("if equivalence is None:") < block.index("content_equivalence.shadow(")
 
 
 def test_the_ledger_covers_a_proven_rule_only_with_the_enforced_evidence():
