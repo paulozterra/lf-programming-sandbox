@@ -48,12 +48,16 @@ def _canvas(logo, size, scale=1.0, color=None):
 
 @pytest.fixture()
 def tmp_root(tmp_path) -> Path:
-    """A root with every ficha's contract (their brand_assets) and the public brand files."""
+    """A root with every ficha's contract and the public files their brand_assets
+    declare. Only those: an asset that a visual spec in main declares (for
+    example a background photo) stays out, since these tests replace the spec."""
     root = tmp_path / "repo"
     for contract in sorted((ROOT / "analysis/fixtures").glob("*/screen_contract.json")):
         (root / contract.parent.relative_to(ROOT)).mkdir(parents=True)
         shutil.copy(contract, root / contract.relative_to(ROOT))
-    shutil.copytree(ROOT / "frontend/public/brand", root / "frontend/public/brand")
+    for row in asset_match.declared_assets(root):
+        (root / row["path"]).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / row["path"], root / row["path"])
     return root
 
 
