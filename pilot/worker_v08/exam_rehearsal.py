@@ -355,6 +355,22 @@ def exam_branch_task(control: Path, data: Path, pending: dict, task: str, source
     return dict(spec, base_head_sha=head, source_snapshot_sha256=source_snapshot_sha256(source))
 
 
+def exam_branch_dependency_failure(data: Path, request: str, task: str) -> str | None:
+    """CHG-1010: None when every lot the task's lot depends on is integrated
+    (by its task, variant or successor) at the main commit the exam branch
+    starts from; else EXAM_DEPENDENCY_NOT_INTEGRATED:<lots> or
+    EXAM_DEPENDENCY_UNVERIFIED:<why>. Lot ids only: never the exam."""
+    from pilot.orchestrator.exam_dependencies import (
+        DependencyUnverified, blocked, pending_dependencies)
+    try:
+        pending = pending_dependencies(data, request, task, data, exam_branch_base(data))
+    except DependencyUnverified as exc:
+        return str(exc)
+    except ValueError:
+        return "EXAM_DEPENDENCY_UNVERIFIED:HISTORY"
+    return blocked(pending) if pending else None
+
+
 def exam_branch_base(data: Path) -> str:
     """CHG-0961: the main commit an exam branch starts from."""
     for main in ("refs/remotes/origin/main", "refs/heads/main"):
@@ -392,6 +408,15 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         pending = pending_exam(data, task)
         if pending is None:
             return "REHEARSAL_FAIL:EXAM_TASK_NOT_REGISTERED_OR_PUBLISHED"
+        # CHG-1010: an exam branch is rehearsed (and merged) only on a main
+        # commit where every lot its lot depends on is integrated; before
+        # decrypting anything. The plan is the one pending_exam resolved (an
+        # exam branch never changes a plan: Policy C and the Train scope). An
+        # unreadable plan keeps the simulated registration's own code first.
+        dependency = exam_branch_dependency_failure(data, pending["request"], task)
+        if dependency is not None and not dependency.endswith(":PLAN"):
+            return "REHEARSAL_FAIL:" + dependency
+        pending["dependency_plan"] = dependency
         raw_task, spec, holdout_sha = None, None, pending["holdout_sha256"]
         reg = {"holdout_ref": pending["holdout_ref"]}
     else:
@@ -435,6 +460,8 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
                 raw_task = exam_branch_task(control, data, pending, task, source)
             except GateSpecUnresolved as exc:
                 return f"REHEARSAL_FAIL:{PREFIX}:{SPEC_UNRESOLVED}:{exc}"
+            if pending.get("dependency_plan"):
+                return "REHEARSAL_FAIL:" + pending["dependency_plan"]
             spec = replace(parse_worker_task(raw_task), max_attempts=1)
         # S1 (CHG-0705): the reference must also pass the deterministic
         # pre-acceptance gates (T7 reuse, T8 LF rules) a proposal faces. Only

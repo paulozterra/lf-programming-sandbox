@@ -46,8 +46,33 @@ def integration_commit(root: Path, task: str, rev: str = "HEAD") -> str | None:
     return sha if SHA.fullmatch(sha) else None
 
 
+# CHG-1010: a lot is integrated by its bound task or by a task of its family,
+# the bound task plus a numeric suffix: a registration variant (CHG-0982,
+# req1364frontend22) or an owner-enrolled recovery successor (req652backend22).
+# The same naming rule chain_lots.completed_lots and lot_recovery.VARIANT_SUFFIX
+# accept for a lot's integration branch.
+FAMILY_SUFFIX = r"(?:[2-9]|[1-9][0-9]+)"
+# git log --grep -E (POSIX ERE): no non-capturing groups.
+_GIT_FAMILY_SUFFIX = r"([2-9]|[1-9][0-9]+)"
+
+
+def dependency_integration(root: Path, task: str, rev: str = "HEAD") -> str | None:
+    """CHG-1010: first-parent CP3.5 merge that integrated the lot bound to
+    ``task``, by that task or by its variant or successor (newest first)."""
+    if not isinstance(task, str) or not TASK.fullmatch(task):
+        return None
+    out = _git(root, "log", "-1", "--first-parent", "--extended-regexp", "--format=%H",
+               "--grep", r"\[CP3\.5\].*Verified native " + re.escape(task)
+               + _GIT_FAMILY_SUFFIX + r"? run [0-9]", rev)
+    sha = out.stdout.strip() if out.returncode == 0 else ""
+    return sha if SHA.fullmatch(sha) else None
+
+
 def is_stale(root: Path, task: str, dependency_tasks: list[str], rev: str = "HEAD") -> bool:
-    """True when the exam exists and some dependency was integrated after it."""
+    """True when the exam exists and some dependency was integrated after it.
+
+    CHG-1010: a dependency integrated by its variant or successor counts
+    (dependency_integration); before, only its bound task name was seen."""
     if not TASK.fullmatch(task) or not dependency_tasks:
         return False
     published = exam_commit(root, task, rev)
@@ -56,7 +81,7 @@ def is_stale(root: Path, task: str, dependency_tasks: list[str], rev: str = "HEA
     for dep in dependency_tasks:
         if not isinstance(dep, str) or not TASK.fullmatch(dep):
             return False
-        merged = integration_commit(root, dep, rev)
+        merged = dependency_integration(root, dep, rev)
         if merged is None:
             continue
         if _git(root, "merge-base", "--is-ancestor", merged, published).returncode != 0:
@@ -172,7 +197,7 @@ def rehearsal_retirements(root: Path, task: str, dependency_tasks: list[str]) ->
         stale = False
         if published is not None:
             for dep in dependency_tasks:
-                merged = integration_commit(root, dep, parent)
+                merged = dependency_integration(root, dep, parent)
                 if merged is not None:
                     relation = _git(root, "merge-base", "--is-ancestor", merged, published)
                     if relation.returncode not in (0, 1):

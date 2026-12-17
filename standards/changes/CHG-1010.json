@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1010",
+  "title": "Un examen no se publica antes de que su dependencia esté en main; E2 reconoce la dependencia integrada por variante o sucesor",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 17:40 sobre #1413: cerrar los dos huecos que existen hoy, sin cambiar el flujo."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (17:40) sobre el diseño #1413: el examen anticipado no se adopta; se cierran ahora los dos huecos que el diseño encontró y que ya existen hoy, sin cambiar el flujo.\n\nHUECO 1: nada impedía publicar un examen antes de que su dependencia estuviera en main. La única guarda era implícita: CP3.6 abre el pedido de examen de un lote con dependencias cuando ya están integradas (CHG-0454). Ni publish_exam, ni el T40 de la rama exam/<tarea>, ni el Train lo comprobaban. Un examen publicado antes lo retiraba E2 después (CHG-0455), ya escrito, ensayado e integrado: es lo que pasó con req-652 y quedan cuatro casos en main (req391backend4, req391frontend5, req619backend3, req652frontend4: publicados con dependencias sin integrar, nunca registrados, pedidos cerrados).\n\nHUECO 2: E2 no reconocía una dependencia integrada por su variante de registro (CHG-0982) o por su sucesor del owner (lot_recovery): stale_exam.integration_commit busca el nombre exacto de la tarea. En main, integration_commit('req1364frontend2') da None aunque el lote entró como req1364frontend22 (#1387).\n\nQUÉ SE AGREGA:\n- stale_exam.dependency_integration: el merge CP3.5 del lote por su tarea o por una de su familia (tarea + sufijo numérico, la misma regla que chain_lots.completed_lots acepta para la rama de integración y lot_recovery.VARIANT_SUFFIX). is_stale y rehearsal_retirements la usan para las dependencias. integration_commit no cambia (búsqueda exacta).\n- pilot/orchestrator/exam_dependencies.py: pending_dependencies(plan, pedido, tarea, historia, rev) da los lotes de los que depende el lote de la tarea sin integración alcanzable desde rev (EXAM_DEPENDENCY_NOT_INTEGRATED:<lotes>); sin plan legible o sin historia completa, EXAM_DEPENDENCY_UNVERIFIED:PLAN|HISTORY. Solo lee el plan, lots.json y la historia first-parent; nunca un examen.\n- publish_exam.gate_source (examen nuevo; --add-reference no cambia): después de los controles estáticos y antes de simular el registro, el doctor y cualquier build. Es una espera, no una vuelta del examinador. Un plan ilegible deja primero el código propio del registro (SPEC_UNRESOLVED:<código>, como hoy); si el registro lo resolviera, igual bloquea.\n- T40 de una rama exam/<tarea> (exam_rehearsal.rehearse, tarea sin registrar): antes de descifrar nada, con la base de la rama (exam_branch_base) y el plan que ya resolvió pending_exam: REHEARSAL_FAIL:EXAM_DEPENDENCY_NOT_INTEGRATED:<lotes>. Un PR de examen no puede cambiar un plan (Política C y alcance del Train).\n- EXAMINADOR_AUTOMATICO.md §4: el código nuevo es una espera, no una vuelta.\n- EXAMEN_ANTICIPADO.md queda como referencia de diseño, marcado \"no adoptado (16/12)\".\n\nMAPA DE PIEZAS:\n| Pieza | Depende de | La usan | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n|---|---|---|---|---|---|\n| stale_exam.dependency_integration (nueva) | historia first-parent, mensaje del merge CP3.5 \"Verified native <tarea> run <n>\" | is_stale, rehearsal_retirements, exam_dependencies | nueva | regla de familia idéntica a completed_lots (tarea + [2-9] o [1-9][0-9]+) | test_e2_stale_exam (chg1010_*), real req1364frontend2 |\n| stale_exam.is_stale (E2) | dependency_integration | CP3.6 (process_one_plan), Política C (verify_exam_retire) | ve la dependencia integrada por variante o sucesor | mismas firmas; sin llamadas a la API | 33 lotes y tareas dependientes de main: misma respuesta antes y después; test chg1010_exam_before_a_variant_integration_is_stale |\n| stale_exam.rehearsal_retirements (presupuesto E2) | dependency_integration | retire_decision, Política C, ensayo exam-withdrawal | un retiro probado desactualizado por una variante no gasta presupuesto | igual | mismos conteos en los 33 de main; test chg1010_retirement_proven_stale_by_a_variant |\n| stale_exam.integration_commit | historia | dependency_integration no la usa; nadie más fuera de stale_exam | no cambia | — | test (búsqueda exacta sigue dando None para req1364frontend2) |\n| exam_dependencies (nueva) | lots.json, chain_plan.json, lot_recovery.public_task, historia completa | publish_exam, exam_rehearsal | nueva | solo lectura local, sin API | test chg1010_pending_dependencies_*, chg1010_unprovable_* |\n| publish_exam.gate_source | worktree (base), plan en ROOT | main() del examinador, ensayo reference-gate | frena antes de simular el registro | sin cambio de orden para los controles estáticos ni de códigos existentes | test_t31, s2_exam_convention, chg0937, chg0961, chg0984, t58: igual que main (entorno del CI) |\n| T40 exam/<tarea> (exam_rehearsal.rehearse, pending) | exam_branch_base, plan de data | exam-rehearsal.yml, Train | REHEARSAL_FAIL:EXAM_DEPENDENCY_NOT_INTEGRATED antes de descifrar | registro de una tarea ya registrada: sin cambio | test chg1010_exam_branch_t40_*; chg0961 (fixture simula el paso nuevo), t40_exam_controls, chg0927, chg0928: igual que main |\n| Examinador (EXAMINADOR_AUTOMATICO.md, rutina) | publish_exam | — | §4: el código nuevo no cuenta como vuelta; la rutina no cambia | — | — |\n| CP3.6 (chain_lots), Política C (auto_integrate), cola del examinador | is_stale | — | no cambian sus archivos | — | ensayos sweep-dry y exam-withdrawal propuestos al owner |\n| ensayos route-rehearsal variant-path, rule-coverage, reference-gate | publish_exam.gate_source sobre req-1364 y req-1338 reales | owner | la guarda corre en su clon completo: req1364frontend22 y req1338backend2 tienen sus dependencias integradas (pending_dependencies = []) | — | a correr con el sí del owner |\n\nREGLA 8: (1) qué hacía: publish_exam publicaba sin mirar dependencias; el T40 de exam/ ensayaba sin mirarlas; E2 solo veía la tarea exacta. (2) Se conserva todo: ningún código ni orden existente cambia; solo se agregan dos frenos donde antes se publicaba algo que E2 iba a retirar, y E2 ve más integraciones. (3) Ensayo: con la historia completa de main, los 33 lotes y tareas dependientes de los 25 pedidos dan el mismo is_stale y el mismo conteo de retiros con el código de main y el de esta rama (0 diferencias); pending_dependencies sobre todos los lotes dependientes de main da [] para cada examen publicado de pedidos abiertos o integrados y solo marca pendientes los 4 exámenes viejos de pedidos cerrados (los que el hueco dejó pasar) y lotes sin examen. Suites afectadas con el entorno del CI (python_runtime_requirements, pytest 8.4.2), en main y en la rama: mismos resultados. Ensayo pesado (route-rehearsal variant-path, rule-coverage, reference-gate) pendiente del sí del owner.\n\nAPI: cero llamadas nuevas a GitHub; solo git local.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/EXAMEN_ANTICIPADO.md",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_dependencies.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/stale_exam.py",
+      "pilot/orchestrator/test_e2_stale_exam.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg0961_exam_reference_gate.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1010.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1413"
+  }
+}
