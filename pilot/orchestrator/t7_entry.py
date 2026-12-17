@@ -189,6 +189,12 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     lots = plan_lots.plan(root, slug, a7_original=generated["source"]["a7"],
                           baseline_context=baseline_context)
     if not planned_before and decision_gate:
+        # CHG-1019 (SHADOW): which lots a proof that main already meets the
+        # rule's new content would avoid. Only reported; the plan, the receipt
+        # and the ledger stay as they are. Never stops T7.
+        from pilot.orchestrator import content_equivalence
+        for line in content_equivalence.shadow(root, slug, package, lots):
+            print(line, file=sys.stderr)
         # CHG-0967: an obligation of the ficha or the profile that no lot may
         # write stops a NEW request here, with the PG-10 packet, before any
         # template, exam or attempt exists. A stored plan is replayed as is.

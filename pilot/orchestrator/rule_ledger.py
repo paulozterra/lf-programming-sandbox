@@ -63,6 +63,12 @@ LOTE = "CUBIERTA:LOTE"
 REUSO = "CUBIERTA:REUSO_HUELLA_IGUAL"
 LOTE_Y_REUSO = "CUBIERTA:LOTE_Y_REUSO_HUELLA_IGUAL"
 DIFERIDA = "CUBIERTA:DIFERIDA_POR_EL_OWNER"
+# CHG-1019: the rule's content changed, and a verifier proved that main already
+# meets the new content (content_equivalence). Only a receipt of the ENFORCED
+# mode carries that evidence; no receipt carries it until the owner turns it on.
+EQUIVALENTE = "CUBIERTA:REUSO_EQUIVALENCIA_DEMOSTRADA"
+LOTE_Y_EQUIVALENTE = "CUBIERTA:LOTE_Y_REUSO_EQUIVALENCIA_DEMOSTRADA"
+EQUIVALENT_EVIDENCE = "registered_rule_content_equivalent"
 # Pending states (cut 1).
 FUERA = "PENDIENTE:FUERA_DEL_ANALISIS_SIN_MOTIVO"
 SIN_LOTE = "PENDIENTE:SIN_LOTE"
@@ -179,7 +185,7 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
             row["pending"].append({"state": FUERA})
             rows.append(row)
             continue
-        in_lot = reused = False
+        in_lot = reused = equivalent = False
         for rid in sorted(by_rule.get(code, [])):
             decision = (decisions.get(rid) or {}).get("decision")
             evidence = ((decisions.get(rid) or {}).get("evidence") or {}).get("kind")
@@ -196,6 +202,11 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
             elif decision == "REUSE_AS_IS" and fingerprinted and evidence == "registered_rule":
                 reused = True
                 entry["covered_by"] = "registered_rule"
+            elif decision == "REUSE_AS_IS" and fingerprinted and evidence == EQUIVALENT_EVIDENCE:
+                equivalent = True
+                proof = (decisions.get(rid) or {}).get("evidence") or {}
+                entry["covered_by"] = EQUIVALENT_EVIDENCE
+                entry["equivalence"] = {k: proof.get(k) for k in ("verifier", "merge_sha", "current")}
             elif decision == "REUSE_AS_IS":
                 row["pending"].append({"state": SIN_HUELLA, "requirement_id": rid})
             else:
@@ -212,7 +223,8 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
         if row["pending"]:
             row["state"] = row["pending"][0]["state"]
         else:
-            row["state"] = LOTE_Y_REUSO if in_lot and reused else LOTE if in_lot else REUSO
+            row["state"] = ((LOTE_Y_EQUIVALENTE if equivalent else LOTE_Y_REUSO if reused else LOTE)
+                            if in_lot else EQUIVALENTE if equivalent else REUSO)
         rows.append(row)
     summary: dict[str, int] = {}
     for row in rows:
