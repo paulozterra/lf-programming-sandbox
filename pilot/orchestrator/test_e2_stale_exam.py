@@ -304,3 +304,126 @@ def test_step_stops_the_loop_with_a_code_and_one_notice(monkeypatch):
 def test_step_does_nothing_without_a_failure(monkeypatch):
     cl, calls = _step(monkeypatch, "RETIRE", failed=False)
     assert cl.rehearsal_retire_step("req-1", "r1data1", "h" * 40, []) is None and not calls
+
+
+# ---------------------------------------------------------------- CHG-1010
+# A dependency integrated by its registration variant or recovery successor
+# counts (before, only its bound task name did), and a new exam is published
+# only on a base where every dependency of its lot is integrated.
+
+import json
+import types
+
+
+def _integrate_as(git, tmp_path, task, n=123):
+    (tmp_path / "a.txt").write_text(task + str(n)); git("add", ".")
+    git("commit", "-qm", f"Merge PR #2 via sandbox-train",
+        "-m", f"[DRAFT][CP3.5][CHG-0001] Verified native {task} run {n}")
+
+
+def test_chg1010_dependency_integration_sees_the_variant_and_successor(tmp_path):
+    git = _repo(tmp_path)
+    assert se.dependency_integration(tmp_path, "r1frontend2") is None
+    _integrate_as(git, tmp_path, "r1frontend22")            # variant / successor <task>2
+    assert se.integration_commit(tmp_path, "r1frontend2") is None   # exact lookup unchanged
+    assert se.dependency_integration(tmp_path, "r1frontend2") == git("rev-parse", "HEAD")
+    assert se.dependency_integration(tmp_path, "r1frontend22") == git("rev-parse", "HEAD")
+    # Another task is never its family; invalid names never reach git.
+    assert se.dependency_integration(tmp_path, "r1frontend3") is None
+    assert se.dependency_integration(tmp_path, "r1front") is None
+    assert se.dependency_integration(tmp_path, "../x") is None
+
+
+def test_chg1010_exam_before_a_variant_integration_is_stale(tmp_path):
+    git = _repo(tmp_path)
+    _exam(git, tmp_path, "r1frontend3", 1)
+    _integrate_as(git, tmp_path, "r1backend22")
+    assert se.is_stale(tmp_path, "r1frontend3", ["r1backend2"])   # main before CHG-1010: False
+
+
+def test_chg1010_retirement_proven_stale_by_a_variant_spends_no_budget(tmp_path):
+    git = _repo(tmp_path)
+    _exam(git, tmp_path, "r1frontend3", 1)
+    _integrate_as(git, tmp_path, "r1backend22")
+    (tmp_path / "pilot/holdouts/r1frontend3.oracle.json.age").unlink()
+    git("add", "-A"); git("commit", "-qm", "retire stale")
+    assert se.rehearsal_retirements(tmp_path, "r1frontend3", ["r1backend2"]) == []
+
+
+def _plan(tmp_path, depends=("SOL-002",)):
+    folder = tmp_path / "pilot/runs/req-1"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "chain_plan.json").write_text(json.dumps({"request_id": "req-1", "bindings": [
+        {"lot_id": "SOL-002", "task_name": "r1backend2"},
+        {"lot_id": "SOL-001", "task_name": "r1frontend3"}]}))
+    (folder / "lots.json").write_text(json.dumps({"lots": [
+        {"id": "SOL-002", "depends_on": []}, {"id": "SOL-001", "depends_on": list(depends)}]}))
+
+
+def test_chg1010_pending_dependencies_until_the_lot_or_its_variant_is_integrated(tmp_path):
+    from pilot.orchestrator import exam_dependencies as ed
+    git = _repo(tmp_path)
+    _plan(tmp_path)
+    assert ed.pending_dependencies(tmp_path, "req-1", "r1frontend3", tmp_path) == ["SOL-002"]
+    assert ed.blocked(["SOL-002"]) == "EXAM_DEPENDENCY_NOT_INTEGRATED:SOL-002"
+    assert ed.pending_dependencies(tmp_path, "req-1", "r1backend2", tmp_path) == []   # root lot
+    _integrate_as(git, tmp_path, "r1backend22")
+    assert ed.pending_dependencies(tmp_path, "req-1", "r1frontend3", tmp_path) == []
+    # Only what the base reaches counts: the commit before the integration.
+    assert ed.pending_dependencies(tmp_path, "req-1", "r1frontend3", tmp_path, "HEAD~1") == ["SOL-002"]
+
+
+def test_chg1010_unprovable_plan_or_history_blocks(tmp_path):
+    from pilot.orchestrator import exam_dependencies as ed
+    with pytest.raises(ed.DependencyUnverified, match="^EXAM_DEPENDENCY_UNVERIFIED:PLAN$"):
+        ed.pending_dependencies(tmp_path, "req-1", "r1frontend3", tmp_path)
+    _plan(tmp_path)                                    # plan, but no git history at all
+    with pytest.raises(ed.DependencyUnverified, match="^EXAM_DEPENDENCY_UNVERIFIED:HISTORY$"):
+        ed.pending_dependencies(tmp_path, "req-1", "r1frontend3", tmp_path)
+    assert ed.pending_dependencies(tmp_path, "req-1", "r1backend2", tmp_path) == []   # no deps: no history read
+    _plan(tmp_path, depends=("SOL-404",))
+    with pytest.raises(ed.DependencyUnverified, match="^EXAM_DEPENDENCY_UNVERIFIED:PLAN$"):
+        ed.pending_dependencies(tmp_path, "req-1", "r1frontend3", tmp_path)
+
+
+def test_chg1010_publish_exam_blocks_before_the_registration_and_any_build(tmp_path, monkeypatch):
+    from pilot.orchestrator import publish_exam as pe
+    from pilot.orchestrator import exam_reference_gate as gate
+    git = _repo(tmp_path)
+    _plan(tmp_path)
+    called = []
+    monkeypatch.setattr(gate, "simulated_registration", lambda *a, **k: called.append(a) or ({}, {}))
+    a = types.SimpleNamespace(task="r1frontend3", request="req-1", worktree=tmp_path, project_ref="lf_java")
+    with pytest.raises(pe.ExamBlocked, match="^EXAM_DEPENDENCY_NOT_INTEGRATED:SOL-002$"):
+        with pe.gate_source(tmp_path, a):
+            pass
+    assert called == []
+    _integrate_as(git, tmp_path, "r1backend2")
+    with pe.gate_source(tmp_path, a):
+        pass
+    assert len(called) == 1
+
+
+def test_chg1010_exam_branch_t40_fails_without_the_dependency(tmp_path, monkeypatch):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vendor/programming-agent/src"))
+    from pilot.worker_v08 import exam_rehearsal as rh
+    git = _repo(tmp_path)
+    _plan(tmp_path)
+    monkeypatch.setattr(rh, "exam_branch_base", lambda d: git("rev-parse", "HEAD"))
+    assert rh.exam_branch_dependency_failure(tmp_path, "req-1", "r1frontend3") == \
+        "EXAM_DEPENDENCY_NOT_INTEGRATED:SOL-002"
+    _integrate_as(git, tmp_path, "r1backend2")
+    assert rh.exam_branch_dependency_failure(tmp_path, "req-1", "r1frontend3") is None
+
+
+def test_chg1010_real_req1364_frontend_lot_is_integrated_through_its_variant():
+    root = Path(__file__).resolve().parents[2]
+    shallow = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-shallow-repository"],
+                             capture_output=True, text=True).stdout.strip()
+    if shallow != "false":
+        pytest.skip("needs the full first-parent history")
+    from pilot.orchestrator import exam_dependencies as ed
+    assert se.integration_commit(root, "req1364frontend2") is None          # the gap of main
+    assert se.dependency_integration(root, "req1364frontend2") is not None  # #1387 (req1364frontend22)
+    assert ed.pending_dependencies(root, "req-1364", "req1364frontend22", root) == []
