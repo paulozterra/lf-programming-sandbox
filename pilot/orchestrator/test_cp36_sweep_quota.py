@@ -476,3 +476,25 @@ def test_chg1013_sync_registry_skips_the_listing_with_the_proof():
     with patch("implemented_registry.unchanged_since_source", return_value=True), \
             patch.object(chain_lots, "api_list", side_effect=AssertionError("listing")):
         assert chain_lots.sync_implemented_registry(HEAD) == {"status": "REGISTRY_CURRENT"}
+
+
+
+# --- CHG-1014 (P2, shadow): the filter asks live and only counts ---------------
+
+def test_chg1014_p2_shadow_changes_nothing_and_counts_the_repeats():
+    notes = []
+
+    def r1(*args, allowed_task=None, filter_task=None, **kwargs):
+        for _ in range(3):                  # one ask per proposal ref, repeated
+            filter_task("livetask")
+            filter_task("closedtask")
+        allowed_task("livetask")            # the live check before a write
+        return []
+    with patch.object(budget, "note", side_effect=notes.append):
+        rows, reads, recovered, chain = sweep(recover_pending_worker=r1)
+    base_rows, base_reads, _r, base_chain = sweep(recover_pending_worker=lambda *a, **k: [])
+    # Shadow: every filter call still reads live (OPEN is never memoized).
+    assert reads.count("req-902") - base_reads.count("req-902") == 4
+    assert chain == base_chain and {"request": "req-902", "status": "CHAIN_OK"} in rows
+    (line,) = [n for n in notes if n.startswith("P2_SHADOW:R1_WORKER_PENDING:")]
+    assert line.startswith("P2_SHADOW:R1_WORKER_PENDING:checks=6:repeats=4:diffs=0:calls_saved=")

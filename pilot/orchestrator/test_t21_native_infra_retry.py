@@ -20,7 +20,7 @@ def entry(id=200, title=TITLE, event="workflow_run", status="completed",
                 status=status, conclusion=conclusion)
 
 
-def exercise(rows, step=INFRA_STEP, branch_sha=SHA):
+def exercise(rows, step=INFRA_STEP, branch_sha=SHA, **kwargs):
     called = []
     def api(path):
         if path == "actions/workflows/worker-native.yml/runs?per_page=100":
@@ -39,7 +39,7 @@ def exercise(rows, step=INFRA_STEP, branch_sha=SHA):
         return ""
     with patch("pilot.orchestrator.native_infra_retry.validate_proposal_only",
                return_value={"task": TASK}):
-        result = retry_native_infra("b" * 40, run, api, REPO, Path("."))
+        result = retry_native_infra("b" * 40, run, api, REPO, Path("."), **kwargs)
     return result, called
 
 
@@ -105,3 +105,17 @@ def test_historical_main_ancestor_proposal_remains_eligible():
             allow_historical_base=True)
         assert result["base_commit_sha"] == base
         assert result["task"] == task
+
+
+def test_chg1014_the_filter_picks_and_the_live_check_authorizes_the_dispatch():
+    asked = []
+    # The filter lets the candidate through; the live check right before the
+    # dispatch says the request closed meanwhile: nothing is dispatched.
+    result, calls = exercise([entry()], filter_task=lambda t: asked.append(("filter", t)) or True,
+                             allowed_task=lambda t: asked.append(("live", t)) or False)
+    assert asked == [("filter", TASK), ("live", TASK)]
+    assert not any(x[:3] == ("gh", "workflow", "run") for x in calls)
+    # Without filter_task the filter is allowed_task, exactly as before.
+    asked.clear()
+    result, calls = exercise([entry()], allowed_task=lambda t: asked.append(t) or True)
+    assert asked == [TASK, TASK] and result[0]["status"] == "NATIVE_INFRA_RETRY_DISPATCHED"

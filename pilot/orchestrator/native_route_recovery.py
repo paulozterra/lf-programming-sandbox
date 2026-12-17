@@ -281,7 +281,11 @@ def comment_resubmit(run, api, repo: str, number: int, task: str,
 
 
 def replay_corrected(head, run, api, repo: str, root: Path,
-                     rows: list[dict], api_list=None, allowed_task=None, format_decision=None) -> list[dict]:
+                     rows: list[dict], api_list=None, allowed_task=None, format_decision=None,
+                     filter_task=None) -> list[dict]:
+    # CHG-1014: filter_task only picks what is looked at; checks before a
+    # write keep allowed_task (live).
+    filter_task = filter_task or allowed_task
     results = []
     done = set()
     for item in rows:
@@ -296,7 +300,7 @@ def replay_corrected(head, run, api, repo: str, root: Path,
     for file in sorted(migrations.glob("*.json")):
         task = file.stem
         try:
-            live = allowed_task(task) if allowed_task is not None else True
+            live = filter_task(task) if filter_task is not None else True
         except RequestStateError:
             results.append({"task": task, "status": "BLOCKED",
                             "reason": "REQUEST_STATE_UNRESOLVED"})
@@ -375,7 +379,8 @@ def replay_corrected(head, run, api, repo: str, root: Path,
 
 
 def sweep(head, run, api, repo, root, worktree, draft, pending_draft,
-          api_list=None, allowed_task=None, format_decision=None):
+          api_list=None, allowed_task=None, format_decision=None, filter_task=None):
+    filter_task = filter_task or allowed_task  # CHG-1014
     rows = history(api)
     results = []
     # A historical run is classified once from trusted visible artifacts; no
@@ -390,7 +395,7 @@ def sweep(head, run, api, repo, root, worktree, draft, pending_draft,
         if evidence is None:
             continue
         try:
-            live = allowed_task(evidence["task"]) if allowed_task is not None else True
+            live = filter_task(evidence["task"]) if filter_task is not None else True
         except RequestStateError:
             results.append({"task": evidence["task"], "status": "BLOCKED",
                             "reason": "REQUEST_STATE_UNRESOLVED"})
@@ -412,5 +417,6 @@ def sweep(head, run, api, repo, root, worktree, draft, pending_draft,
                     "ROUTE_DEFECT_REGISTRATION_PENDING"):
                 scheduled = True
     results.extend(replay_corrected(head, run, api, repo, root, rows,
-                                    api_list, allowed_task=allowed_task, format_decision=format_decision))
+                                    api_list, allowed_task=allowed_task, format_decision=format_decision,
+                                    filter_task=filter_task))
     return results

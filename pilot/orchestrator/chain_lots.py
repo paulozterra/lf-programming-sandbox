@@ -2770,6 +2770,29 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             return False
         return lifecycle(request) == OPEN
 
+    # CHG-1014 (P2, owner 16/12/2026), SHADOW: within one recovery phase the
+    # filter that picks which tasks are looked at would ask once per task. In
+    # shadow it still asks every time (live, as before) and only counts what
+    # it would have saved and whether a repeated answer ever differed. The
+    # check right before a write keeps allowed_task (live) in every mode.
+    p2_stats = {}
+
+    def p2_shadow(phase: str, live):
+        memo = {}
+        stats = p2_stats.setdefault(phase, {"checks": 0, "repeats": 0, "diffs": 0, "calls": 0})
+
+        def filtered(task):
+            before = budget.spent()
+            result = live(task)
+            stats["checks"] += 1
+            if task in memo:
+                stats["repeats"] += 1
+                stats["calls"] += budget.spent() - before
+                stats["diffs"] += memo[task] != result
+            memo[task] = result
+            return result
+        return filtered
+
     def candidate_live(row: dict) -> bool:
         if row["kind"] == "implemented-registry":
             return True
@@ -2827,6 +2850,8 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
 
         feedback_skipped = {}
 
+        t22_filter = p2_shadow("T22_FEEDBACK", task_live)   # CHG-1014 shadow
+
         def native_history_api(route):
             """One read of the Worker run history shared by T22 and S2.
 
@@ -2837,7 +2862,7 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             if route not in native_history:
                 native_history[route] = api(route)
             scoped, skipped = scoped_feedback_history(
-                native_history[route], REPO, ROOT, run, task_live)
+                native_history[route], REPO, ROOT, run, t22_filter)
             feedback_skipped.update(skipped)
             return scoped
 
@@ -2867,12 +2892,14 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             ("R1_WORKER_PENDING",
              lambda: recover_pending_worker(
                  head, run, api, REPO, ROOT, allowed_task=pending_task_live,
-                 format_decision=format_recovery.pending_decision)
+                 format_decision=format_recovery.pending_decision,
+                 filter_task=p2_shadow("R1_WORKER_PENDING", pending_task_live))
              if owners else []),
             ("T20_NATIVE_INFRA",
              lambda: retry_native_infra(
                  head, run, api, REPO, ROOT, allowed_task=attempt_task_live,
-                 format_decision=format_recovery.decision)),
+                 format_decision=format_recovery.decision,
+                 filter_task=p2_shadow("T20_NATIVE_INFRA", attempt_task_live))),
             # CHG-0877: native_history_api gives T22 only the runs of live
             # requests whose feedback marker is not yet on the issue.
             ("T22_FEEDBACK",
@@ -2892,7 +2919,8 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
              lambda: recover_route_defects(
                  head, run, api, REPO, ROOT, worktree, draft, pending_draft,
                  api_list=api_list, allowed_task=attempt_task_live,
-                 format_decision=format_recovery.decision)),
+                 format_decision=format_recovery.decision,
+                 filter_task=p2_shadow("T23_ROUTE", attempt_task_live))),
         )
         for phase, action in recoveries:
             # CHG-0877: with the hourly quota under the floor, the idempotent
@@ -2910,6 +2938,10 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
             except (ChainBlocked, IntegrationBlocked, AdmissionBlocked,
                     OSError, ValueError, KeyError, TypeError) as exc:
                 repair_outcomes.append(sweep_recovery_block(phase, exc))
+        # CHG-1014: P2 shadow counters, printed with the API_CALLS report.
+        for phase, stats in sorted(p2_stats.items()):
+            budget.note(f"P2_SHADOW:{phase}:checks={stats['checks']}:repeats={stats['repeats']}"
+                        f":diffs={stats['diffs']}:calls_saved={stats['calls']}")
     # T25: T17.4 retired a mechanically red integration and its remote
     # branch. Its one trusted CP3.5 re-dispatch is owned by
     # regenerate_conflicted, not by historical T24 replay.

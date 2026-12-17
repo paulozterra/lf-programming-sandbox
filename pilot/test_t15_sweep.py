@@ -57,6 +57,10 @@ class SweepTests(unittest.TestCase):
         r1_integration = patch.object(chain_lots, "recover_unstarted_integration", return_value=[])
         r1_integration.start()
         self.addCleanup(r1_integration.stop)
+        # CHG-1013 (P1): the sweep lists closed requests once; no test reaches GitHub.
+        closed = patch.object(chain_lots, "closed_requests", return_value={})
+        closed.start()
+        self.addCleanup(closed.stop)
 
     def test_empty_sweep_is_noop_no_registry_write(self):
         with patch.object(chain_lots, "check_main", return_value=HEAD), \
