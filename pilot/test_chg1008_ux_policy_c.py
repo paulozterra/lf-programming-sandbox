@@ -59,15 +59,11 @@ def _suite(raw: bytes) -> bytes:
     return visual_tests.suite_text(visual_tests.generate(json.loads(raw))).encode("utf-8")
 
 
-def _head_pin(pin: dict, raw: bytes) -> bytes:
-    head = copy.deepcopy(pin)
-    head["files"].append({"file": "visual_spec.json", "sha256": hashlib.sha256(raw).hexdigest(),
-                          "imitates": ux_policy.PIN_ENTRY["imitates"]})
-    return json.dumps(head).encode("utf-8")
+ASSET = "frontend/public/brand/saly/sbx-saly-login-bg.jpg"   # CHG-1053: extracted by the routine
 
 
 def _pr(author="owner-user", body="- Pedido: `req-1400`\n- Ficha: `sbx_saly_login`"):
-    return {"number": 77, "state": "open", "draft": True, "changed_files": 3, "body": body,
+    return {"number": 77, "state": "open", "draft": True, "changed_files": 2, "body": body,
             "base": {"ref": "main", "repo": {"full_name": ai.REPOSITORY}},
             "head": {"ref": f"lf/ux/{FIXTURE}", "sha": HEAD, "repo": {"full_name": ai.REPOSITORY}},
             "user": {"login": author}, "labels": []}
@@ -128,8 +124,9 @@ def trusted_main(tmp_path, ficha, monkeypatch):
 
 
 def _files(contract, pin, *, auto=True):
+    """CHG-1053: the PR never touches SOURCE_PIN.json; a new asset comes with its file."""
     raw = _spec(contract, auto=auto)
-    return {SPEC: raw, SUITE: _suite(raw), PIN: _head_pin(pin, raw)}
+    return {SPEC: raw, SUITE: _suite(raw), **({} if auto else {ASSET: b"synthetic image bytes"})}
 
 
 def test_ux_is_an_accepted_branch_family_notified_like_the_others():
@@ -156,11 +153,12 @@ def test_eligible_ux_pr_is_bound_to_its_open_request(trusted_main):
             lambda: ai.eligible_pr(_pr(), list(files), api=Api(files, [_issue(contract)], permission="read")),
             lambda: ai.eligible_pr(_pr(author="bad user"), list(files), api=api)],
         "PR_PATH_PROHIBITED": [
-            lambda: ai.eligible_pr({**_pr(), "changed_files": 4},
+            lambda: ai.eligible_pr({**_pr(), "changed_files": 3},
                                    list(files) + ["pilot/prototypes/sbx_saly_login.prototype.tar.age"], api=api)],
         "PR_PATH_NOT_ALLOWED": [
-            lambda: ai.eligible_pr({**_pr(), "changed_files": 4},
+            lambda: ai.eligible_pr({**_pr(), "changed_files": 3},
                                    list(files) + [f"{FOLDER}/screen_contract.json"], api=api),
+            lambda: ai.eligible_pr({**_pr(), "changed_files": 3}, list(files) + [PIN], api=api),   # CHG-1053
             lambda: ai.eligible_pr({**_pr(), "changed_files": 1}, [PIN], api=api)],
     }
     for code, calls in blocked.items():
@@ -179,9 +177,10 @@ def test_content_is_classified_with_trusted_main_and_head_blobs(trusted_main):
     stale = {**files, SUITE: files[SUITE].replace(b'"cases"', b'"cases" ', 1)}
     with pytest.raises(ai.PolicyBlocked, match="UX_PR_VISUAL_TESTS_STALE"):
         ai.verify_ux_content(Api(stale, []), _pr(), list(stale))
-    unpinned = {SPEC: files[SPEC], SUITE: files[SUITE]}       # the ficha's pin does not carry the new spec
-    with pytest.raises(ai.PolicyBlocked, match="UX_PR_PIN_SPEC_ENTRY"):
-        ai.verify_ux_content(Api(unpinned, []), {**_pr(), "changed_files": 2}, list(unpinned))
+    # CHG-1053: a PR that touches SOURCE_PIN.json (FixtureHost's closed list) is refused.
+    pinned = {**files, PIN: json.dumps(pin).encode("utf-8")}
+    with pytest.raises(ai.PolicyBlocked, match="PR_PATH_NOT_ALLOWED"):
+        ai.verify_ux_content(Api(pinned, []), {**_pr(), "changed_files": 3}, list(pinned))
 
 
 def test_unknown_ficha_blocks(trusted_main, tmp_path):

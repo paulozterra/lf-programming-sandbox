@@ -16,7 +16,8 @@ removes that label if the issue still has it: the decision was resolved and
 the request goes on.
 
 Resume (``t7_pending_reconcile.decision_resume``): when a PR that corrects the
-ficha reaches main (its ``SOURCE_PIN.json`` changes), the scheduled T7 (R1,
+ficha reaches main (its ``SOURCE_PIN.json`` changes, or CHG-1053 its visual
+spec, ``pin_sha256``), the scheduled T7 (R1,
 T33.2) analyses the request again with the new ficha. The packet's marker
 carries the ficha pin it was computed with. Point 1 (D15): a request stopped
 because there is no current technical profile resumes when the profile is
@@ -104,8 +105,19 @@ PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/at
 
 
 def pin_sha256(fixture: Path) -> str:
-    """Identity of the ficha the analysis used: its SOURCE_PIN.json bytes."""
-    return hashlib.sha256((fixture / "SOURCE_PIN.json").read_bytes()).hexdigest()
+    """Identity of the ficha the analysis used: its SOURCE_PIN.json bytes.
+
+    CHG-1053: with a visual spec (the UX routine's PR, which never touches
+    SOURCE_PIN.json: FixtureHost lists exactly the ficha's sources), the
+    identity also covers the spec's bytes, so the spec reaching main resumes
+    a request waiting for it (ESPERANDO_ESPECIFICACION_VISUAL). A ficha
+    without a spec keeps exactly its previous pin (rule 8, PG-06)."""
+    pin = hashlib.sha256((fixture / "SOURCE_PIN.json").read_bytes()).hexdigest()
+    spec = fixture / "visual_spec.json"
+    if not spec.is_file():
+        return pin
+    visual = hashlib.sha256(spec.read_bytes()).hexdigest()
+    return hashlib.sha256(f"{pin}:VISUAL_SPEC:{visual}".encode()).hexdigest()
 
 
 def planner_sha256() -> str:
@@ -188,10 +200,11 @@ def marker(slug: str, pin: str) -> str:
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
     if classification == VISUAL_CLASS:
-        # CHG-1002: the UX routine's PR adds the spec and its SOURCE_PIN.json
-        # entry, so the ficha pin changes and the request resumes.
-        return ("La rutina UX mide el prototipo y abre el PR con `" + path + "` y su entrada en "
-                "`SOURCE_PIN.json` de `" + fixture_rel + "`. Cuando entra a main, la T7 programada vuelve a "
+        # CHG-1002/CHG-1053: the UX routine's PR adds the spec (never a
+        # SOURCE_PIN.json entry); the ficha pin covers it (pin_sha256), so the
+        # request resumes when it reaches main.
+        return ("La rutina UX mide el prototipo y abre el PR con `" + path + "` y sus pruebas visibles en `"
+                + fixture_rel + "`. Cuando entra a main, la T7 programada vuelve a "
                 "analizar el pedido; no hay lotes abiertos, así que no se gasta ningún intento.")
     if classification == LEDGER_CLASS:
         return ("Un PR que corrija la regla en la ficha (`" + path + "` en `" + fixture_rel + "`), el armado "

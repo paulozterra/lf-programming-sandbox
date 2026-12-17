@@ -29,6 +29,10 @@ Este repo es el entorno de calificación de la Fase 2 (Programación). **No es p
    `sbx_saly_home` conservan tal cual los textos cortos de interfaz de los prototipos Saly v0.11, y se guardan en
    `frontend/public/brand/saly/` los tres logos de Saly (claro, azul marino horizontal y cuadrado), tal cual.
    No se agregan los prototipos, ilustraciones ni fondos de la marca.
+   Excepción conocida (decisión del owner, 17/12/2026, CHG-1053, amplía la de CHG-0939): se guarda en
+   `frontend/public/brand/saly/` la foto de fondo del login de Saly (`SBX-SALY-ASSET-LOGIN-BG`, generada con IA por el
+   equipo para el proyecto), tal cual, extraída del prototipo cifrado por la rutina UX en su PR. No se agregan otros
+   fondos ni ilustraciones.
 4. El oráculo de las pruebas ciegas vive fuera de este repo; no buscarlo ni reconstruirlo.
 5. Nada se despliega en la nube. Floci emula AWS en local; ningún endpoint de AWS en el código.
 6. Terminado = probado: el CI de este repo es la verificación; si no corrió, no está listo.

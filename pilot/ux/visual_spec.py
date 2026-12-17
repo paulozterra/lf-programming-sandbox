@@ -30,6 +30,11 @@ STATES = ("DEFAULT", "HOVER", "FOCUS", "ACTIVE", "DISABLED", "PROCESSING",
           "INVALID", "FIELD_ERROR", "GENERAL_ERROR", "LOCKED", "OPEN", "SELECTED", "EMPTY")
 ASSET_KINDS = ("IMAGE", "FONT")
 APPROVALS = ("APPROVED", "PENDING_OWNER")
+# CHG-1053: where an asset file comes from: already in the repository, or
+# extracted from the encrypted prototype by the UX routine in its PR.
+ASSET_ORIGINS = ("REPO", "PROTOTYPE")
+ASSET_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".woff2")
+ASSET_MAX_BYTES = 2_000_000
 CRITERION_KINDS = ("BOX", "CSS")
 BOX_PROPERTIES = ("width", "height", "x", "y")
 CHECKS = ("GATE", "REVIEW")
@@ -293,30 +298,65 @@ def _validate_components(components, add) -> None:
 
 
 def _validate_assets(assets, add) -> None:
+    """CHG-1053 (owner decision 17/12/2026): every asset has its file. The
+    routine reuses the one already in the repository (``origin`` REPO, with the
+    CHG that approved it) or extracts it from the encrypted prototype and adds
+    it to its PR (``origin`` PROTOTYPE, ``PENDING_OWNER``: the owner approves
+    it by labelling the PR). An asset without a file is refused."""
     if not isinstance(assets, list):
         add("SPEC_ASSETS")
         return
     seen = set()
     for asset in assets:
-        if (not _keys(asset, {"code", "kind", "approval", "usage"},
-                      {"approval_ref", "sha256", "path", "fallback"})
+        if (not _keys(asset, {"code", "kind", "approval", "usage", "sha256", "path", "origin"},
+                      {"approval_ref", "fallback"})
                 or not CODE.fullmatch(str(asset["code"])) or asset["kind"] not in ASSET_KINDS
                 or asset["approval"] not in APPROVALS or not isinstance(asset["usage"], str)
                 or not asset["usage"].strip()):
-            add("SPEC_ASSETS")
+            if isinstance(asset, dict) and CODE.fullmatch(str(asset.get("code"))) \
+                    and ("path" not in asset or "sha256" not in asset):
+                add("SPEC_ASSET_WITHOUT_FILE:" + asset["code"])
+            else:
+                add("SPEC_ASSETS")
             continue
         if asset["code"] in seen:
             add("SPEC_ASSETS_DUPLICATE")
         seen.add(asset["code"])
+        if not SHA256.fullmatch(str(asset["sha256"])) or not _asset_file_path(str(asset["path"])):
+            add("SPEC_ASSET_WITHOUT_FILE:" + asset["code"])
+        if asset["origin"] not in ASSET_ORIGINS:
+            add("SPEC_ASSET_ORIGIN:" + asset["code"])
         if asset["approval"] == "APPROVED":
-            if not CHG.fullmatch(str(asset.get("approval_ref"))) or not SHA256.fullmatch(str(asset.get("sha256"))) \
-                    or not _public_asset_path(str(asset.get("path"))):
+            if not CHG.fullmatch(str(asset.get("approval_ref"))):
                 add("SPEC_ASSET_APPROVED_WITHOUT_REF:" + asset["code"])
-        elif "path" in asset or "sha256" in asset:
-            # A pending asset is never in the repository: no path, no file.
-            add("SPEC_ASSET_PENDING_WITH_FILE:" + asset["code"])
+        elif asset["origin"] != "PROTOTYPE" or "approval_ref" in asset:
+            # Only a file the routine extracts in this PR waits for the owner.
+            add("SPEC_ASSET_PENDING_NOT_EXTRACTED:" + asset["code"])
         if "fallback" in asset and not (isinstance(asset["fallback"], str) and asset["fallback"].strip()):
             add("SPEC_ASSETS")
+
+
+def _asset_file_path(path: str) -> bool:
+    """A public asset file of an allowed type (no SVG: it can carry text or code)."""
+    return _public_asset_path(path) and path.lower().endswith(ASSET_EXTENSIONS)
+
+
+def asset_problems(root: Path, spec: dict) -> list[str]:
+    """CHG-1053: every asset file the spec declares is in the tree, a regular
+    file within the size cap, with the declared sha256 (CI, check_fichas)."""
+    problems = []
+    for asset in spec.get("assets") or []:
+        rel = str(asset.get("path"))
+        path = Path(root) / rel
+        if not _asset_file_path(rel) or path.is_symlink() or not path.is_file():
+            problems.append("VISUAL_ASSET_FILE_MISSING:" + str(asset.get("code")))
+            continue
+        raw = path.read_bytes()
+        if len(raw) > ASSET_MAX_BYTES:
+            problems.append("VISUAL_ASSET_FILE_TOO_LARGE:" + str(asset.get("code")))
+        elif hashlib.sha256(raw).hexdigest() != asset.get("sha256"):
+            problems.append("VISUAL_ASSET_FILE_SHA256:" + str(asset.get("code")))
+    return problems
 
 
 def _public_asset_path(path: str) -> bool:
@@ -514,9 +554,6 @@ def completeness(spec: dict | None, contract: dict) -> list[str]:
     for comp in spec["components"]:
         if "DEFAULT" not in {s["state"] for s in comp["states"]}:
             gaps.append("VISUAL_SPEC_COMPONENT_DEFAULT_MISSING:" + comp["element"])
-    for asset in spec["assets"]:
-        if asset["approval"] == "PENDING_OWNER" and not asset.get("fallback"):
-            gaps.append("VISUAL_SPEC_ASSET_PENDING_WITHOUT_FALLBACK:" + asset["code"])
     return sorted(set(gaps))
 
 

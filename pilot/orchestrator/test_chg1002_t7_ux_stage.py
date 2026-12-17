@@ -7,6 +7,7 @@ one yet). Nothing touches GitHub: the notice step runs against a fake API.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 
@@ -151,14 +152,17 @@ def test_enforced_stops_with_the_packet_and_resumes_on_the_new_ficha_pin(tmp_pat
     (block,) = packet["decisions"]
     assert block["classification"] == decision_packet.VISUAL_CLASS
     assert block["code"] == "REQUIRES_DECISION:SBX-SALY-LOGIN:VISUAL_SPEC#ETAPA_UX"
-    assert "SOURCE_PIN.json" in block["resume_condition"]
+    assert "visual_spec.json" in block["resume_condition"] and "SOURCE_PIN" not in block["resume_condition"]
     assert block["risk"] == decision_packet.RISK[decision_packet.VISUAL_CLASS]
-    # The plain ficha pin: the UX routine's PR changes SOURCE_PIN.json, so
+    # CHG-1053: the UX routine's PR adds visual_spec.json and never touches
+    # SOURCE_PIN.json; the ficha pin covers the spec, so
     # t7_pending_reconcile.decision_resume sees a different pin and resumes.
     assert packet["resume_pin"] == decision_packet.resume_pin(source)
-    pin = json.loads((source / "SOURCE_PIN.json").read_text("utf-8"))
-    pin["visual_spec"] = {"path": "visual_spec.json", "sha256": "e" * 64}
-    (source / "SOURCE_PIN.json").write_text(json.dumps(pin, sort_keys=True), "utf-8")
+    pin_bytes = (source / "SOURCE_PIN.json").read_bytes()
+    assert decision_packet.pin_sha256(source) == hashlib.sha256(pin_bytes).hexdigest()   # no spec: as before
+    (source / "visual_spec.json").write_text(json.dumps(_spec(json.loads(
+        (source / "screen_contract.json").read_text("utf-8"))["contract"])), "utf-8")
+    assert (source / "SOURCE_PIN.json").read_bytes() == pin_bytes
     assert decision_packet.resume_pin(source) != packet["resume_pin"]
     assert "etapa UX" in decision_packet.body(packet)
 

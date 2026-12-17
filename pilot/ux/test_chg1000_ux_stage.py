@@ -96,7 +96,12 @@ def test_spec_carries_what_the_live_test_found_missing(spec):
     (lambda s: s["requirements"][0].__setitem__("title", "ver https://example.test/x"), "SPEC_UNSAFE_VALUE"),
     (lambda s: s["requirements"][0].__setitem__("title", "x" * 201), "SPEC_UNSAFE_TEXT_LENGTH"),
     (lambda s: s["assets"][0].pop("approval_ref"), "SPEC_ASSET_APPROVED_WITHOUT_REF"),
-    (lambda s: s["assets"][1].__setitem__("path", "frontend/public/bg.jpg"), "SPEC_ASSET_PENDING_WITH_FILE"),
+    # CHG-1053 (owner, 17/12/2026): no asset without its file; only an extracted one waits for the owner.
+    (lambda s: s["assets"][1].pop("path"), "SPEC_ASSET_WITHOUT_FILE"),
+    (lambda s: s["assets"][1].__setitem__("path", "frontend/public/brand/saly/sbx-saly-login-bg.svg"),
+     "SPEC_ASSET_WITHOUT_FILE"),
+    (lambda s: s["assets"][1].__setitem__("origin", "REPO"), "SPEC_ASSET_PENDING_NOT_EXTRACTED"),
+    (lambda s: s["assets"][0].__setitem__("origin", "CDN"), "SPEC_ASSET_ORIGIN"),
     (lambda s: s["criteria"][0].__setitem__("state", "HOVER"), "SPEC_CRITERION_GATE_STATE"),
     (lambda s: s["criteria"][[c["kind"] for c in s["criteria"]].index("CSS")].__setitem__("tolerance_px", 1),
      "SPEC_CRITERION_CSS"),
@@ -122,9 +127,8 @@ def test_completeness_gaps(spec, contract, ficha):
     assert "VISUAL_SPEC_COMPOSITION_MISSING:DESKTOP:DARK" in gaps
     assert "VISUAL_SPEC_ELEMENT_UNCOVERED:SBX-SALY-LOGIN-EL-SUPPORT" not in gaps  # still placed in other layouts
     nobg = copy.deepcopy(spec)
-    nobg["assets"][1].pop("fallback")
-    assert "VISUAL_SPEC_ASSET_PENDING_WITHOUT_FALLBACK:SBX-SALY-ASSET-LOGIN-BG" in \
-        visual_spec.completeness(nobg, contract)
+    nobg["assets"][1].pop("fallback")           # CHG-1053: the file is in the PR, a fallback is optional
+    assert not [g for g in visual_spec.completeness(nobg, contract) if "ASSET" in g]
 
 
 def test_leak_check_flags_prototype_prose_but_not_measures(spec):
@@ -408,9 +412,13 @@ def test_ux_pr_paths():
     spec_path = "analysis/fixtures/sbx_saly_login/visual_spec.json"
     pin = "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json"
     suite = "analysis/fixtures/sbx_saly_login/visual_tests.json"            # CHG-1006
-    assert ux_policy.identity("lf/ux/sbx_saly_login", [spec_path, suite, pin]) == "sbx_saly_login"
+    asset = "frontend/public/brand/saly/sbx-saly-login-bg.jpg"               # CHG-1053
     assert ux_policy.identity("lf/ux/sbx_saly_login", [spec_path, suite]) == "sbx_saly_login"
+    assert ux_policy.identity("lf/ux/sbx_saly_login", [spec_path, suite, asset]) == "sbx_saly_login"
     for branch, paths in (("lf/ux/sbx_saly_login", [pin]),
+                          ("lf/ux/sbx_saly_login", [spec_path, suite, pin]),   # CHG-1053: never the pin
+                          ("lf/ux/sbx_saly_login", [spec_path, suite, "frontend/public/brand/saly/sbx-x.svg"]),
+                          ("lf/ux/sbx_saly_login", [spec_path, suite, "frontend/src/app/saly-login/page.tsx"]),
                           ("lf/ux/sbx_saly_login", [spec_path, pin]),
                           ("lf/ux/sbx_saly_login", [suite, pin]),
                           ("lf/ux/sbx_saly_login", [spec_path, "pilot/prototypes/sbx_saly_login.prototype.tar.age"]),
@@ -423,10 +431,8 @@ def test_ux_pr_paths():
 
 
 def _pins(spec_bytes, ficha_pin):
-    head = copy.deepcopy(ficha_pin)
-    head["files"].append({"file": "visual_spec.json", "sha256": hashlib.sha256(spec_bytes).hexdigest(),
-                          "imitates": ux_policy.PIN_ENTRY["imitates"]})
-    return ficha_pin, head
+    """CHG-1053: the UX PR leaves SOURCE_PIN.json as main has it."""
+    return ficha_pin, copy.deepcopy(ficha_pin)
 
 
 def _suite(raw: bytes) -> bytes:
@@ -458,7 +464,7 @@ def test_ux_pr_integration_class(spec, contract):
                            head_suite_bytes=_suite(raw).replace(b'"cases"', b'"cases" ', 1))
     tampered = copy.deepcopy(head_pin)
     tampered["files"][0]["sha256"] = "0" * 64
-    with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_PIN_OTHER_CHANGES"):
+    with pytest.raises(ux_policy.UxPolicyBlocked, match="UX_PR_PIN_CHANGED"):
         ux_policy.classify(fixture="sbx_saly_login", contract=contract, head_spec_bytes=raw, base_spec=None,
                            base_pin=base_pin, head_pin=tampered, head_suite_bytes=_suite(raw))
     stale = copy.deepcopy(contract)
