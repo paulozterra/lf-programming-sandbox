@@ -9,8 +9,10 @@ tres diferencias:
   (`PILOT_PROTOTYPE_AGE_KEY`).
 - **No lee exámenes.** Nunca abre `pilot/holdouts/`, ni referencias ni oráculos (regla 4). Tampoco tiene la clave de
   los exámenes.
-- **No copia nada del prototipo.** Ni el prototipo, ni sus textos, ni sus activos, ni sus capturas entran al repo
-  (regla 3). Todo lo que está en claro vive solo en `/tmp/ux/` y se borra al terminar.
+- **No copia nada del prototipo.** Ni el prototipo, ni sus textos, ni sus capturas entran al repo (regla 3). Todo lo
+  que está en claro vive solo en `/tmp/ux/` y se borra al terminar. **Única excepción (CHG-1053, owner 17/12/2026):**
+  el archivo de una imagen o una fuente que la especificación declara y que no está ya en el repo (2.4). Va tal cual,
+  en su PR, y ese PR lo integra solo el owner.
 
 ## 0. ¿Hay trabajo?
 
@@ -111,10 +113,26 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
   - `region_hooks`: solo para la región que es un elemento de la ficha (la tarjeta, por ejemplo);
   - `region_attrs`: fondo, velo y descripción de cada región.
 - **Componentes:** la anatomía y los estados de cada componente.
-- **Activos:**
-  - Los ya aprobados (los `brand_assets` de la ficha) van con su `approval_ref`, su `sha256` y su `path`.
-  - Una imagen o una fuente nueva va como `PENDING_OWNER`, **sin archivo** y con un `fallback` (por ejemplo, la foto de
-    fondo del login, pendiente de licencia). La rutina nunca agrega el archivo.
+- **Activos (CHG-1053, decisión del owner del 17/12/2026).** Ningún activo queda sin archivo: cada uno lleva `path`,
+  `sha256` y `origin`. Para cada imagen o fuente que use el prototipo:
+  1. **Reutilizar primero.** Calcular el sha256 del archivo del prototipo y buscarlo en `frontend/public/brand/**`
+     (los de CHG-0256 y CHG-0939, que son los `brand_assets` de las fichas). Si coincide, o si el prototipo usa ese
+     mismo archivo de otra forma (por ejemplo, como máscara CSS `mask-image` de un logo, o como marca de agua), se
+     declara ese archivo: `"origin": "REPO"`, `"approval": "APPROVED"`, su `approval_ref` (el CHG que lo aprobó), su
+     `path` y su `sha256`, y el `usage` dice cómo se usa ("logo claro pintado con máscara sobre la foto"). Nunca se
+     agrega una copia ni un código nuevo para el mismo archivo.
+  2. **Si no está en el repo, extraerlo del prototipo.** Se copia tal cual desde `/tmp/ux/<fixture>/clear` a
+     `frontend/public/brand/<marca>/sbx-<pantalla>-<nombre>.<ext>` (por ejemplo
+     `frontend/public/brand/saly/sbx-saly-login-bg.jpg`), con `"origin": "PROTOTYPE"`, `"approval": "PENDING_OWNER"`,
+     sin `approval_ref`, con su `path`, su `sha256` y su `usage`. Formatos: `png`, `jpg`, `jpeg`, `webp`, `avif` o
+     `woff2`, hasta 2 MB; nunca SVG (puede llevar texto o código: se rasteriza a PNG). El nombre del archivo es propio,
+     nunca el del prototipo.
+  3. **Regla 3.** Un activo extraído entra solo con una excepción del owner en `CLAUDE.md` que lo cubra (por ejemplo,
+     la del 17/12/2026 para la foto de fondo del login de Saly). Si no la hay, igual se extrae y se agrega, pero el
+     cuerpo del PR lo dice en una línea `Regla 3: <código> sin excepción en CLAUDE.md`, para que el owner decida.
+  - `fallback` es opcional: solo describe qué mostrar si el archivo no carga.
+  - El CI (`visual_tests --check-fichas`, chequeo requerido) exige que cada archivo declarado esté con su sha256, y
+    que ningún archivo de `frontend/public/` quede sin una ficha que lo declare.
 - **`excluded_elements`:** los elementos que el prototipo no muestra, con su motivo.
 
 ### 2.5 Derivar y comprobar
@@ -146,13 +164,19 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
      Nunca se edita a mano: el CI (`visual_tests --check-fichas`) exige que sea exactamente lo que genera la
      especificación. Son las pruebas visibles que el lote FRONTEND de la pantalla ve y corre cuando la etapa es
      `ENFORCED`;
-   - la entrada `visual_spec.json` de `SOURCE_PIN.json`, con su sha256 y
-     `"imitates": "SBX visual spec derived from the private prototype (CHG-1000)"`.
+   - los archivos de los activos extraídos del prototipo (2.4, `"origin": "PROTOTYPE"`), en
+     `frontend/public/brand/<marca>/`.
+   - **Nunca `SOURCE_PIN.json` (CHG-1053).** Su lista de archivos es cerrada: FixtureHost rechaza cualquier otra
+     entrada con `SBX_SOURCE_PIN_INVALID` y se caen el análisis y CP3.3 (pasó en el primer ensayo, #1430). La
+     especificación queda fijada por su propio sha256 en la huella de reanudación de la T7
+     (`decision_packet.pin_sha256`).
+   - Antes del PR, correr `python3 -m pilot.ux.visual_tests --check-fichas`: debe dar `VISUAL_TESTS_FICHAS_OK`.
 2. `spec_version` es la anterior + 1 (1 si es la primera).
 3. Clasificar con `pilot.ux.ux_policy.classify`:
    - `AUTO`: entra sin el owner (Política C, CHG-1008: la etiqueta y lanza el Train cuando el CI está verde).
-   - `OWNER_REQUIRED`: la especificación trae una imagen o una fuente nueva. El cuerpo del PR lo dice con las razones
-     `ACTIVO_NUEVO:<tipo>:<código>`, y lo aprueba el owner.
+   - `OWNER_REQUIRED`: la especificación trae una imagen o una fuente nueva (extraída, con su archivo en el PR). El
+     cuerpo del PR lo dice con las razones `ACTIVO_NUEVO:<tipo>:<código>`, con el origen, el sha256 y el uso de cada
+     una, y lo aprueba el owner con su etiqueta.
 4. Cuerpo del PR:
    - una línea exacta `- Pedido: \`<req>\`` y otra `- Ficha: \`<fixture>\`` (Política C ata el PR al issue
      `ux-request` abierto de ese pedido con `ux_request.verify_issue`; sin ellas queda `UX_REQUEST_UNVERIFIED`);
@@ -187,7 +211,10 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 
 - **Al terminar**, con éxito o sin él: `rm -rf /tmp/ux /tmp/ux-queue.json`. No queda en el disco nada en claro.
 - **Nunca:**
-  - commitear la sonda, la medición, las capturas, el prototipo ni partes de él;
+  - commitear la sonda, la medición, las capturas, el prototipo ni partes de él (salvo el archivo de un activo
+    declarado, 2.4);
+  - tocar `SOURCE_PIN.json` de la ficha;
+  - dejar un activo sin archivo;
   - pegar textos, selectores o rutas del prototipo en issues, PR o logs (los selectores pueden contener texto);
   - leer `pilot/holdouts/`;
   - tocar `pilot/prototypes/`, secretos o protecciones;

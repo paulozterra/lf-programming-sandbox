@@ -4,9 +4,16 @@ Branch lf/ux/<fixture>. The PR adds or replaces the visual spec of one ficha:
   analysis/fixtures/<fixture>/visual_spec.json   (required)
   analysis/fixtures/<fixture>/visual_tests.json  (required, CHG-1006: exactly
                                                   what the spec generates)
-  analysis/fixtures/<fixture>/SOURCE_PIN.json    (only the spec's own entry)
-Nothing else: never the prototype (pilot/prototypes), never an image or a
-font file, never code.
+  <frontend>/public/brand/[<brand>/]sbx-*.<png|jpg|jpeg|webp|avif|woff2>
+                                                 (CHG-1053: an asset the spec
+                                                  declares, extracted from the
+                                                  prototype; never SVG)
+Nothing else: never the prototype (pilot/prototypes), never code, never the
+ficha's SOURCE_PIN.json (CHG-1053: the FixtureHost pin lists exactly the
+ficha's sources; the visual spec is pinned by its own sha256 in the T7
+resume pin, decision_packet.pin_sha256). CI (visual_tests --check-fichas,
+a required check) refuses an asset file no ficha declares and a declared
+file with another sha256.
 
 Integration (owner decision 16/12/2026):
 - AUTO: the PR enters without the owner (Policy C, CHG-1008) when it is
@@ -25,7 +32,13 @@ import re
 from pilot.ux import visual_spec
 
 BRANCH = re.compile(r"lf/ux/([a-z][a-z0-9_]{0,63})\Z")
-PIN_ENTRY = {"file": "visual_spec.json", "imitates": "SBX visual spec derived from the private prototype (CHG-1000)"}
+ASSET_FILE = re.compile(r"public/brand/(?:[a-z0-9-]{1,32}/)?sbx-[a-z0-9-]{1,80}\.(?:png|jpg|jpeg|webp|avif|woff2)\Z")
+
+
+def _asset_path(path: str) -> bool:
+    from pilot.config import project_config
+    root = project_config.area_component("FRONTEND", "npm")["root"].rstrip("/")
+    return path.startswith(root + "/") and bool(ASSET_FILE.fullmatch(path[len(root) + 1:]))
 
 
 class UxPolicyBlocked(ValueError):
@@ -39,8 +52,8 @@ def identity(branch: str, paths) -> str:
     fixture = match.group(1)
     spec = f"analysis/fixtures/{fixture}/{visual_spec.SPEC_FILE}"
     suite = f"analysis/fixtures/{fixture}/visual_tests.json"
-    pin = f"analysis/fixtures/{fixture}/SOURCE_PIN.json"
-    if spec not in paths or suite not in paths or not set(paths) <= {spec, suite, pin}:
+    if spec not in paths or suite not in paths \
+            or any(p not in (spec, suite) and not _asset_path(p) for p in paths):
         raise UxPolicyBlocked("UX_PR_PATH_NOT_ALLOWED")
     return fixture
 
@@ -51,24 +64,17 @@ def _approved_assets(contract: dict, base_spec: dict | None) -> dict:
         if isinstance(row, dict) and row.get("code") and row.get("sha256"):
             known[row["code"]] = row["sha256"]
     for row in (base_spec or {}).get("assets", []) or []:
-        if row.get("approval") == "APPROVED" and row.get("sha256"):
+        # CHG-1053: an asset of main's spec is in main with its file: the owner
+        # approved it (an extracted asset enters only with the owner's label).
+        if isinstance(row, dict) and row.get("code") and row.get("sha256") and row.get("path"):
             known.setdefault(row["code"], row["sha256"])
     return known
 
 
-def pin_problems(base_pin: dict, head_pin: dict, spec_bytes: bytes) -> list[str]:
-    """SOURCE_PIN changes only by the visual spec's own entry, with its hash."""
-    def rest(pin):
-        return [f for f in pin.get("files", []) if f.get("file") != PIN_ENTRY["file"]]
-    problems = []
-    if {k: v for k, v in base_pin.items() if k != "files"} != {k: v for k, v in head_pin.items() if k != "files"} \
-            or rest(base_pin) != rest(head_pin):
-        problems.append("UX_PR_PIN_OTHER_CHANGES")
-    entries = [f for f in head_pin.get("files", []) if f.get("file") == PIN_ENTRY["file"]]
-    if len(entries) != 1 or entries[0].get("sha256") != hashlib.sha256(spec_bytes).hexdigest() \
-            or entries[0].get("imitates") != PIN_ENTRY["imitates"]:
-        problems.append("UX_PR_PIN_SPEC_ENTRY")
-    return problems
+def pin_problems(base_pin: dict, head_pin: dict, spec_bytes: bytes | None = None) -> list[str]:
+    """CHG-1053: the UX PR never changes SOURCE_PIN.json (its file list is
+    closed: FixtureHost refuses any other entry, SBX_SOURCE_PIN_INVALID)."""
+    return [] if base_pin == head_pin else ["UX_PR_PIN_CHANGED"]
 
 
 def classify(*, fixture: str, contract: dict, head_spec_bytes: bytes, base_spec: dict | None,
@@ -107,7 +113,7 @@ def classify(*, fixture: str, contract: dict, head_spec_bytes: bytes, base_spec:
     known = _approved_assets(contract, base_spec)
     reasons = []
     for asset in spec["assets"]:
-        if asset["approval"] == "APPROVED" and known.get(asset["code"]) == asset.get("sha256"):
+        if known.get(asset["code"]) == asset.get("sha256"):
             continue
         reasons.append(f"ACTIVO_NUEVO:{asset['kind']}:{asset['code']}")
     return {"integration": "OWNER_REQUIRED" if reasons else "AUTO", "owner_reasons": sorted(reasons)}

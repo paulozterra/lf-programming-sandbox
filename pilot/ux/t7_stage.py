@@ -12,8 +12,9 @@ enters only when the plan has a FRONTEND lot (owner, 16/12/2026, answer 3).
 * ``ENFORCED`` (only with the owner's yes, after a real rehearsal): a
   ``REQUIRED`` decision stops the request with the PG-10 packet (class
   ``ESPERANDO_ESPECIFICACION_VISUAL``). The UX routine's PR adds
-  ``visual_spec.json`` and its ``SOURCE_PIN.json`` entry, so the ficha's pin
-  changes and ``t7_pending_reconcile.decision_resume`` resumes the request.
+  ``visual_spec.json`` (CHG-1053: never a ``SOURCE_PIN.json`` entry); the
+  ficha's pin covers the spec (``decision_packet.pin_sha256``), so it changes
+  and ``t7_pending_reconcile.decision_resume`` resumes the request.
 
 A request with a stored analysis (admitted before) never reaches here: its
 receipts replay byte for byte (rule 8, PG-06).

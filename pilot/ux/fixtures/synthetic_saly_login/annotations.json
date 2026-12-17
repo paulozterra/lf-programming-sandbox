@@ -203,12 +203,16 @@
    "approval_ref": "CHG-0939",
    "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
    "path": "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
-   "usage": "Logo horizontal dentro de la tarjeta"
+   "usage": "Logo horizontal dentro de la tarjeta",
+   "origin": "REPO"
   },
   {
    "code": "SBX-SALY-ASSET-LOGIN-BG",
    "kind": "IMAGE",
    "approval": "PENDING_OWNER",
+   "origin": "PROTOTYPE",
+   "sha256": "baaca522601510b52498b37e18ac5cb935e802a3487ce8090d577cf00ec96d0c",
+   "path": "frontend/public/brand/saly/sbx-saly-login-bg.jpg",
    "usage": "Foto de fondo a pantalla completa bajo el velo",
    "fallback": "Degradado de saly_brand_navy a saly_cta mientras la licencia está pendiente"
   }
