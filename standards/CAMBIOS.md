@@ -545,4 +545,4 @@
 | CHG-1060 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1450 |
 | CHG-1062 | ADDITIVE | Etapa UX: fuente Inter solo de su distribución oficial (OFL) y maquetas PNG del prototipo en la ficha, con su índice; excepciones de regla 3 en CLAUDE.md |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1452 |
 | CHG-1063 | EDITORIAL | CP3.5: integración verificada nativa req1426contrato12 (run 50144371159) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1455 |
-| CHG-1064 | EDITORIAL | Las pruebas que recorren la carpeta de una ficha toleran la subcarpeta mockups/ (hueco de CHG-1062) |  | paulozterra |  |
+| CHG-1064 | EDITORIAL | Las pruebas que recorren la carpeta de una ficha toleran la subcarpeta mockups/ (hueco de CHG-1062) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1458 |
