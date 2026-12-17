@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1016",
+  "title": "La T40 del registro: medición real de lo que agrega (espera de aprobación del Train más ejecución) y diseño para sacarla del camino crítico",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 19:11, punto 3: medir qué agrega el T40 del registro y diseñar la reutilización de su recibo."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (19:11), punto 3: medir qué agrega el T40 del registro y diseñar la reutilización de su recibo, con una sola corrida de route-rehearsal.yml.\n\nQué entra: solo pilot/orchestrator/T40_REGISTRO_1612.md, un diseño para decidir. No cambia código, workflows ni la ruta.\n\nHallazgos (historia real de GitHub Actions y comparación local con git, sin exámenes):\n1. En req-1364, la T40 del registro suma 12:31:\n   - 6:42 son la espera de su corrida pull_request en action_required, hasta que la aprueba el Train (T52);\n   - 5:10 son de ejecución, de los que 3:05 son la referencia.\n   El CI normal no espera, porque CP3.6 ya lo lanza por workflow_dispatch. El patrón se repite en todos los registros desde el 09/12: 5:04 a 6:47 de espera.\n2. La T40 del registro ve el mismo árbol que la T40 del examen (0 archivos distintos fuera de holdouts, runs y el registro propio en req1364frontend2, req1364backend1 y req1364frontend22). El registro simulado de CHG-0961 difiere del real solo en el contexto del EKB, y en las variantes también en el task_id (hallazgo aparte para el owner).\n\nOpciones:\n- A (recomendada): CP3.6 lanza exam-rehearsal.yml por workflow_dispatch con task=<tarea> al crear el borrador, como ya hacen bot_main_update y el fallback del Train. Ahorra unos 5:35 en req-1364 y no toca el Train ni T52.\n- B: reutilizar el recibo. Ahorra menos y afloja un control (el EKB nunca pasaría por una T40). Con A ya no ahorra nada.\n- C: aprobación por CP3.6. Descartada: cambia una protección.\n\nLa corrida aprobada de route-rehearsal.yml no se gastó: la medición real es más exacta que un ensayo, que no puede reproducir la espera de aprobación. Queda para ensayar la opción que el owner elija.\n\nAPI: este CHG no agrega llamadas. La opción A agregaría 1 POST de dispatch por borrador de registro (unos 4 por hora en el peor caso, contra 1000 de GH_TOKEN) y 0 lecturas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/T40_REGISTRO_1612.md",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1016.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1420"
+  }
+}
