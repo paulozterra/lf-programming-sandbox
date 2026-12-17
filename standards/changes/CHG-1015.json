@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1015",
+  "title": "Presupuesto de API: el vigilante UX lee con el token de la App de lectura; T48 y la revisión UX quedan listos para leer con él, pero su workflow no puede recibirlo",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 19:11: token de lectura para el vigilante UX y para T48, con LF_GH_READ_TOKEN, sin secretos nuevos."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (19:11): el vigilante UX y T48 leen con el token de la App de lectura que ya existe (LF_GH_READ_TOKEN, CHG-0739), sin secretos nuevos.\n\nQué entra:\n1. request-failure-watchdog.yml: el paso \"UX routine silence alert (CHG-1003)\" recibe LF_GH_READ_TOKEN, del paso read_token que ese job ya tenía. Los comentarios siguen con GH_TOKEN. Si el paso del token falla, la variable queda vacía y todo sigue como antes.\n2. ux_watchdog._gh, ux_review_request._gh y audit/request_trigger.gh pasan env=gh_read_env(argv), igual que las demás lecturas de la ruta:\n   - las lecturas (GET) van con el token de la App;\n   - las escrituras (-X POST/PATCH) siguen con GH_TOKEN;\n   - sin LF_GH_READ_TOKEN, nada cambia.\n\nLo que no entra, con su porqué: T48 (audit-request.yml) se dispara con push a main, y la política global de workflows con push (pilot/worker_v08/test_push_workflow_no_secrets.py) prohíbe referenciar secretos en ellos. Darle el token de la App exigiría leer secrets.LF_READER_APP_* en ese workflow, o sea, tocar una protección. No lo hice. Mientras tanto:\n- el código de T48 y de la revisión UX ya está listo para leer con el token, si algún día lo recibe;\n- su consumo ya bajó con CHG-1012, que solo mira los pedidos que cambiaron en el push;\n- T48 queda PENDIENTE por decisión del owner (17/12): sin cambios por ahora, ni excepción a la política ni workflow_run. Si una medición futura muestra que T48 todavía pesa en la cuota, el camino preferido es moverlo a un disparo workflow_run, con su ensayo (regla 8).\n\nRegla 8 (lo que hacía antes y lo que se conserva): antes, estos tres módulos leían y escribían con GH_TOKEN. Ahora leen con la App cuando hay token y, si no, con GH_TOKEN como antes. Escriben igual que antes, con GH_TOKEN. No se retira nada.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n| request-failure-watchdog.yml, paso UX | read_token (ya existía en el job) | ux_watchdog | env LF_GH_READ_TOKEN | vacío = GH_TOKEN | test_route_read_token (JOBS) |\n| ux_watchdog._gh | github_tokens.gh_read_env | vigilante UX | env por llamada | escrituras sin cambio | test_route_read_token (chg1015), test_chg1003 |\n| ux_review_request._gh | ídem | revisión UX (audit-request.yml) | ídem; sin token en el workflow, sin efecto | ídem | test_chg1015, test_chg1007 |\n| audit/request_trigger.gh | ídem | T48 (audit-request.yml) | ídem | ídem | test_chg1015, test_t48_audit_wake |\n\nAPI: 0 llamadas nuevas. Cada lectura del vigilante UX (unas 24 por hora tras CHG-1012) pasa de la cuota de GH_TOKEN (1000/h) a la de la App de lectura (5000/h compartida con la ruta, ver PRESUPUESTO_API_1612.md). Sigue dejando API_CALLS:UX_WATCHDOG.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/request-failure-watchdog.yml",
+      "pilot/audit/request_trigger.py",
+      "pilot/orchestrator/test_route_read_token.py",
+      "pilot/ux/ux_review_request.py",
+      "pilot/ux/ux_watchdog.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1015.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1419"
+  }
+}

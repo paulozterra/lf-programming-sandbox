@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 from pilot.ux import ux_request, visual_closure
+from pilot.github_tokens import gh_read_env
 
 BOT = "github-actions[bot]"
 SLUG = re.compile(r"req-[1-9][0-9]*\Z")
@@ -94,9 +95,10 @@ def body(ledger: dict) -> str:
 
 
 def _gh(args: list[str], payload: dict | None = None):
-    done = subprocess.run(["gh", "api", *args] + (["--input", "-"] if payload is not None else []),
-                          input=json.dumps(payload) if payload is not None else None,
-                          capture_output=True, text=True, timeout=60)
+    argv = ["gh", "api", *args] + (["--input", "-"] if payload is not None else [])
+    # CHG-1015: a read uses LF_GH_READ_TOKEN when the workflow exposes it; writes keep GH_TOKEN.
+    done = subprocess.run(argv, input=json.dumps(payload) if payload is not None else None,
+                          capture_output=True, text=True, timeout=60, env=gh_read_env(argv))
     if done.returncode != 0:
         raise RuntimeError("UX_REVIEW_GITHUB_FAILED")
     return json.loads(done.stdout or "null")
