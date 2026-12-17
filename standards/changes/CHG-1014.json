@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1014",
+  "title": "Presupuesto de API P2 en sombra: el filtro de las recuperaciones se separa de la autorización y cuenta cuánto ahorraría preguntar una vez por tarea",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 16/12/2026 19:11: P2 al lado del filtro actual y en sombra hasta pasar un ensayo."
+  },
+  "reason": "Decisión del owner del 16/12/2026 (19:11): P2 aprobado, al lado del filtro actual y en sombra hasta pasar un ensayo (regla 8); la autorización justo antes de escribir sigue en vivo.\n\nQué hace P2: dentro de una fase de recuperación (R1, T20, T22, T23), el filtro que elige qué tareas mirar preguntaría por el estado del pedido una vez por tarea, y no una vez por corrida o por ref.\n\nQué entra (sombra):\n1. Se separan los dos usos del mismo chequeo. filter_task (opcional; si falta, es allowed_task, igual que antes) es solo el filtro, en native_infra_retry:51, native_pending_recovery:85 y native_route_recovery:299 y :393. La verificación justo antes de lanzar o escribir sigue con allowed_task, en vivo.\n2. chain_lots pasa como filter_task un envoltorio en sombra (p2_shadow) por fase. Pregunta en vivo en cada llamada, como hoy, y solo cuenta:\n   - checks;\n   - repeticiones;\n   - si una respuesta repetida cambió (diffs);\n   - las llamadas que se habrían ahorrado.\n   El conteo sale con el informe de API: P2_SHADOW:<fase>:checks=..:repeats=..:diffs=..:calls_saved=...\n3. T22 no tiene verificación antes de comentar: su filtro hace de autorización (native_feedback_delivery.recover_one). Antes de activar P2 en T22 hay que agregar ahí una verificación en vivo. Queda anotado para la activación.\n\nEnsayo real (barrido en seco, lecturas reales, 0 escrituras, mismo main que CHG-1013):\n- mismas 257 llamadas y mismos 147 resultados, uno a uno;\n- P2_SHADOW: R1 checks=43 repeats=0; T20 checks=45 repeats=24 calls_saved=24; T22 checks=72 repeats=40 calls_saved=32; T23 checks=0;\n- diffs=0 en todas las fases.\nActivado, ahorraría unas 56 llamadas por barrido (unas 390/h). La activación (un modo on, y en T22 la verificación en vivo antes de comentar) va en un PR propio, cuando el owner la apruebe con las cifras de la sombra en CI.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n| native_infra_retry.retry_native_infra | allowed_task | T20 | filter_task opcional solo en el filtro | sin filter_task = como antes; el dispatch sigue con allowed_task | test_t21 (chg1014) |\n| native_pending_recovery.recover | allowed_task | R1 | ídem | ídem | test_r1_pending_recovery |\n| native_route_recovery.sweep/replay_corrected | allowed_task | T23 | ídem (2 filtros) | ídem; los chequeos antes de escribir siguen con allowed_task | test_t23_route_recovery, test_t23_route_runtime |\n| chain_lots.p2_shadow | task_live, pending_task_live, attempt_task_live | R1, T20, T22, T23 | envoltorio que cuenta | devuelve siempre la respuesta en vivo | test_cp36_sweep_quota (chg1014) |\n| sweep_api_budget.note/spent | Session | chain_lots | líneas extra en el informe | solo se imprimen | test_cp36_sweep_quota |\n\nAPI: 0 llamadas nuevas en sombra (el envoltorio no lee nada). Mide un ahorro de unas 56 por barrido.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/native_infra_retry.py",
+      "pilot/orchestrator/native_pending_recovery.py",
+      "pilot/orchestrator/native_route_recovery.py",
+      "pilot/orchestrator/sweep_api_budget.py",
+      "pilot/orchestrator/test_cp36_sweep_quota.py",
+      "pilot/orchestrator/test_t21_native_infra_retry.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1014.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1417"
+  }
+}

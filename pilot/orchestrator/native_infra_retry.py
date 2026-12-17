@@ -20,7 +20,11 @@ INFRA_STEP = "Install pinned shared Python acceptance runtime (T13)"
 MAX = 100
 
 
-def retry_native_infra(head, run, api, repo, control, *, allowed_task=None, format_decision=None):
+def retry_native_infra(head, run, api, repo, control, *, allowed_task=None, format_decision=None,
+                       filter_task=None):
+    # CHG-1014: filter_task only decides which candidates are looked at; the
+    # check right before the dispatch keeps allowed_task (live).
+    filter_task = filter_task or allowed_task
     response = api("actions/workflows/worker-native.yml/runs?per_page=100")
     rows = response.get("workflow_runs")
     if (not isinstance(rows, list) or type(response.get("total_count")) is not int
@@ -48,7 +52,7 @@ def retry_native_infra(head, run, api, repo, control, *, allowed_task=None, form
     outcomes = []
     for (task, sha), originals in sorted(candidates.items()):
         try:
-            live = allowed_task(task) if allowed_task is not None else True
+            live = filter_task(task) if filter_task is not None else True
         except RequestStateError:
             outcomes.append({"task": task, "status": "BLOCKED",
                              "reason": "REQUEST_STATE_UNRESOLVED"})

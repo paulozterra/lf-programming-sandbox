@@ -58,6 +58,7 @@ class Session:
         self.budget = _setting("LF_SWEEP_API_BUDGET", DEFAULT_BUDGET)
         self.floor = _setting("LF_SWEEP_QUOTA_FLOOR", DEFAULT_QUOTA_FLOOR)
         self.deferred = []
+        self.notes = []   # CHG-1014: P2 shadow counters
 
     def record(self):
         self.calls[_PHASE.get()] += 1
@@ -73,6 +74,8 @@ class Session:
             print(f"API_RATE_REMAINING:{self.remaining}", flush=True)
         if total > self.budget:
             print(f"::warning::SWEEP_API_BUDGET_EXCEEDED:{total}:{self.budget}", flush=True)
+        for note in self.notes:
+            print(note, flush=True)
         for phase in self.deferred:
             print(f"::warning::SWEEP_PHASE_DEFERRED_LOW_QUOTA:{phase}:{self.remaining}",
                   flush=True)
@@ -121,6 +124,19 @@ def split_headers(raw):
     if match and active is not None:
         active.remaining = int(match.group(1))
     return body
+
+
+def note(line):
+    """CHG-1014: a line printed with the API_CALLS report (shadow counters)."""
+    active = current()
+    if active is not None:
+        active.notes.append(line)
+
+
+def spent():
+    """Calls recorded so far in this session (0 outside one)."""
+    active = current()
+    return sum(active.calls.values()) if active is not None else 0
 
 
 def low_quota():

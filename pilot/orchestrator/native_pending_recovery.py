@@ -60,7 +60,11 @@ def replay_decision(task: str, sha: str, rows: list[dict]) -> str:
     return result
 
 
-def recover(head: str, run, api, repo: str, root: Path, *, allowed_task, format_decision=None) -> list[dict]:
+def recover(head: str, run, api, repo: str, root: Path, *, allowed_task, format_decision=None,
+            filter_task=None) -> list[dict]:
+    # CHG-1014: filter_task only picks the refs to look at; the check right
+    # before the dispatch keeps allowed_task (live).
+    filter_task = filter_task or allowed_task
     if not SHA.fullmatch(head):
         raise ValueError("R1_WORKER_BASE_INVALID")
     refs = run("git", "ls-remote", "--heads", "origin",
@@ -82,7 +86,7 @@ def recover(head: str, run, api, repo: str, root: Path, *, allowed_task, format_
             raise ValueError("R1_WORKER_REF_INVALID")
         task = match.group(1)
         try:
-            if allowed_task(task):
+            if filter_task(task):
                 eligible.append((task, sha))
         except (ValueError, ProposalPushBlocked, OSError, KeyError) as exc:
             code = str(exc)
