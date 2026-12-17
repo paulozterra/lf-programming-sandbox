@@ -33,6 +33,11 @@ APPROVED_SHA256 = "3324946f303d861737e284a7ce814ca5a8fe27895c19f06c304d094319e58
 V1 = "analysis/profile/sandbox_technical_profile_v1.json"
 # CHG-0968: sha256 of the owner-approved changes (perfil-tecnico-sandbox-v1.1-aprobado-20261214.md).
 APPROVED_V1_1_SHA256 = "83a5982314fb101321d18b3f9c7f2bf46fb19f65fb6bb6fec7296e90e12e00cd"
+V1_1 = "analysis/profile/sandbox_technical_profile_v1_1.json"
+V1_1_SHA256 = "b29a293c2945827043dc07d160a43f789153c6c45e27cfe0a0d759cb7e79b885"
+# CHG-1051: sha256 of the document the owner approved P3.5's extension in
+# (prompt-constructor-ficha-login-v6-4-20261216.md, 6112 bytes, 16/12/2026).
+APPROVED_V1_2_SHA256 = "44b575002f2cf7cc2b93eaeebc58dcbf095e1cd2e335ab93d5f4fc6757dffe2d"
 
 
 def _doc() -> dict:
@@ -57,13 +62,14 @@ def test_profile_is_current_and_its_view_is_the_approved_text():
     raw = (ROOT / tp.PATH).read_bytes()
     assert pin == {"schema_version": tp.PIN_VERSION, "path": tp.PATH,
                    "sha256": hashlib.sha256(raw).hexdigest(),
-                   "profile": "sandbox_technical_profile_v1_1", "version": "1.1"}
+                   "profile": "sandbox_technical_profile_v1_2", "version": "1.2"}
     doc = _doc()
     view = (ROOT / tp.VIEW_PATH).read_bytes()
     assert view == tp.render(doc)
     assert hashlib.sha256(view).hexdigest() == doc["approved_text"]["view_sha256"]
-    assert doc["approved_text"]["sha256"] == APPROVED_V1_1_SHA256
-    assert doc["approved_text"]["base"] == "perfil-tecnico-sandbox-v1-aprobado-20261213.md"
+    assert doc["approved_text"]["sha256"] == APPROVED_V1_2_SHA256
+    assert doc["approved_text"]["bytes"] == 6112
+    assert doc["approved_text"]["base"] == "perfil-tecnico-sandbox-v1.1-aprobado-20261214.md"
     assert doc["content_sha256"] == tp.content_sha256(doc)
     assert tp.main(["--check"]) == 0
 
@@ -81,8 +87,20 @@ def test_v1_stays_in_the_repository_and_verifiable():
     assert tp.check(ROOT, path="analysis/profile/otro.json") == (None, tp.ABSENT)
 
 
+def test_v1_1_stays_in_the_repository_and_verifiable():
+    """CHG-1051: requests admitted with v1.1 keep that pin (rule 8)."""
+    pin, reason = tp.check(ROOT, path=V1_1)
+    assert reason is None
+    assert pin == {"schema_version": tp.PIN_VERSION, "path": V1_1, "sha256": V1_1_SHA256,
+                   "profile": "sandbox_technical_profile_v1_1", "version": "1.1"}
+    v11 = json.loads((ROOT / V1_1).read_text("utf-8"))
+    assert v11["approved_text"]["sha256"] == APPROVED_V1_1_SHA256
+    assert (ROOT / tp.VERSIONS[V1_1][1]).read_bytes() == tp.render(v11)
+
+
 def test_v1_1_changes_only_p21_and_p22():
-    v1, v11 = json.loads((ROOT / V1).read_text("utf-8")), _doc()
+    v1, v11 = (json.loads((ROOT / V1).read_text("utf-8")),
+               json.loads((ROOT / V1_1).read_text("utf-8")))
     for key in ("schema_version", "status", "approved_by", "preamble", "sections"):
         assert v11[key] == v1[key], key
     # The title the owner approved for v1.1 (14/12/2026).
@@ -94,7 +112,7 @@ def test_v1_1_changes_only_p21_and_p22():
     for key in ("P2.1", "P2.2"):
         assert new[key]["approved_on"] == "2026-12-14"
     lines_old = (ROOT / tp.VERSIONS[V1][1]).read_bytes().splitlines()
-    lines_new = (ROOT / tp.VIEW_PATH).read_bytes().splitlines()
+    lines_new = (ROOT / tp.VERSIONS[V1_1][1]).read_bytes().splitlines()
     assert len(lines_old) == len(lines_new)
     changed = [b for a, b in zip(lines_old, lines_new) if a != b]
     assert changed[0] == ("# " + v11["title"]).encode("utf-8")
@@ -104,12 +122,36 @@ def test_v1_1_changes_only_p21_and_p22():
     assert "@Value(" in new["P2.1"]["text"] and "@Value(" in new["P2.2"]["text"]
 
 
+def test_v1_2_changes_only_p35_and_keeps_its_text():
+    """CHG-1051 (owner, 16/12/2026): P3.5 is extended, never rewritten: a 502 or
+    504 reaching the client is the ficha's network error, with no reference code.
+    The other 5xx points (P2.11: 503; P3.6: unknown code) do not change."""
+    v11, v12 = json.loads((ROOT / V1_1).read_text("utf-8")), _doc()
+    for key in ("schema_version", "status", "approved_by", "preamble", "sections"):
+        assert v12[key] == v11[key], key
+    assert v12["title"] == ("Perfil técnico del sandbox v1.2 · APROBADO por el owner (13/12/2026; "
+                            "P2.1 y P2.2 corregidos el 14/12/2026; P3.5 ampliado el 16/12/2026)")
+    old, new = {p["id"]: p for p in v11["points"]}, {p["id"]: p for p in v12["points"]}
+    assert list(old) == list(new)
+    assert sorted(k for k in old if old[k] != new[k]) == ["P3.5"]
+    p35 = new["P3.5"]
+    assert p35["text"].startswith(old["P3.5"]["text"] + ". ")
+    assert "502 o 504" in p35["text"] and "sin código de referencia" in p35["text"]
+    assert p35["approved_on"] == "2026-12-16" and p35["origin_classes"] == ["REV", "OWNER"]
+    lines_old = (ROOT / tp.VERSIONS[V1_1][1]).read_bytes().splitlines()
+    lines_new = (ROOT / tp.VIEW_PATH).read_bytes().splitlines()
+    assert len(lines_old) == len(lines_new)
+    changed = [b for a, b in zip(lines_old, lines_new) if a != b]
+    assert changed[0] == ("# " + v12["title"]).encode("utf-8")
+    assert [x.split(b" | ", 1)[0] for x in changed[1:]] == [b"| P3.5"]
+
+
 def test_one_record_per_point_with_text_origin_and_approval_date():
     doc = _doc()
     ids = [p["id"] for p in doc["points"]]
     assert ids == ([f"P1.{i}" for i in range(1, 15)] + [f"P2.{i}" for i in range(1, 13)]
                    + [f"P3.{i}" for i in range(1, 9)] + ["P4"])
-    assert {p["id"] for p in doc["points"] if p["approved_on"] != "2026-12-13"} == {"P2.1", "P2.2"}
+    assert {p["id"] for p in doc["points"] if p["approved_on"] != "2026-12-13"} == {"P2.1", "P2.2", "P3.5"}
     assert doc["approved_by"] == "OWNER" and doc["status"] == "APROBADO"
     for point in doc["points"]:
         assert point["section"] == point["id"].split(".")[0]
