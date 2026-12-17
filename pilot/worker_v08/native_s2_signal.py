@@ -91,6 +91,11 @@ FIELDS = frozenset({
     "schema_version", "task", "run_id", "proposal_sha", "attempt", "charged",
     "defect_type", "route_phase", "control_scope", "control_status",
     "obligation", "receipt_sha256"})
+# CHG-1028: who wrote the attempt. Absent means GPT_NATIVE, as in every verdict
+# before it, so a GPT verdict stays byte for byte; present only for Claude.
+AUTHOR_FIELD = "author"
+NON_DEFAULT_AUTHORS = frozenset({"CLAUDE_NATIVE"})
+AUTHOR_FILE = "attempt-author.json"
 HIDDEN_FIELDS = frozenset({"schema_version", "task", "run_id", "attempt", "holdout_sha256",
                            "receipt_sha256", "integrity", "obligation"})
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
@@ -360,9 +365,11 @@ def read_hidden(private: Path) -> dict | None:
 def validate_projection(value) -> list[str]:
     from native_exam_control import (PHASES, CONTROL_STATUSES, SCOPES, DEFECTS,
                                      valid_obligation)
-    if not isinstance(value, dict) or set(value) != FIELDS:
+    if not isinstance(value, dict) or set(value) not in (FIELDS, FIELDS | {AUTHOR_FIELD}):
         return ["S2_FIELDS"]
     problems = []
+    if AUTHOR_FIELD in value and value[AUTHOR_FIELD] not in NON_DEFAULT_AUTHORS:
+        problems.append("S2_AUTHOR")
     if value["schema_version"] != SCHEMA:
         problems.append("S2_SCHEMA")
     if not isinstance(value["task"], str) or not TASK.fullmatch(value["task"]):
@@ -431,6 +438,24 @@ def _reconcile_status(public: Path, expected: tuple[str, int, int]) -> str:
         return rec.reconcile(copy, expected)
 
 
+def attempt_author(public: Path, expected: tuple[str, int, int]) -> str | None:
+    """CHG-1028: the author the Worker wrote next to the attempt proof, when
+    it is exactly this attempt's; None otherwise (GPT verdicts unchanged)."""
+    file = Path(public) / AUTHOR_FILE
+    if file.is_symlink() or not file.is_file():
+        return None
+    try:
+        value = json.loads(file.read_text("utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return None
+    if (not isinstance(value, dict)
+            or set(value) != {"schema_version", "task_id", "attempt", "run_id", "author"}
+            or value["schema_version"] != "LF_NATIVE_ATTEMPT_AUTHOR_V1"
+            or (value["task_id"], value["run_id"], value["attempt"]) != expected):
+        return None
+    return value["author"] if isinstance(value["author"], str) else None
+
+
 def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int,
             proposal_sha: str, delivered=None) -> dict:
     """Write public/s2-signal.json from the reconciled receipt and return it.
@@ -477,6 +502,9 @@ def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int
              "control_scope": receipt["control_scope"],
              "control_status": receipt["control_status"] if conclusive else "INDETERMINADO",
              "obligation": obligation, "receipt_sha256": receipt["receipt_sha256"]}
+    author = attempt_author(Path(public), expected)
+    if author in NON_DEFAULT_AUTHORS:
+        value[AUTHOR_FIELD] = author
     problems = validate_projection(value)
     if problems or not consistent_with_receipt(value, receipt):
         deny("PROJECTION:" + ",".join(problems or ["RECEIPT_MISMATCH"]))
@@ -543,6 +571,8 @@ def render_verdict(value: dict) -> str:
             + "**Intento:** " + str(value["attempt"]) + "/3\n"
             + "**SHA de propuesta:** `" + value["proposal_sha"] + "`\n"
             + "**Tipo de dictamen:** `" + value["defect_type"] + "`\n"
+            + (("**Programador:** " + {"CLAUDE_NATIVE": "Claude"}[value[AUTHOR_FIELD]] + "\n")
+               if AUTHOR_FIELD in value else "")
             + "**Intento cobrado:** " + charged_text(value["charged"]) + "\n\n"
             + message(value))
 

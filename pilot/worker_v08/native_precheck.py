@@ -243,7 +243,10 @@ def _run(control: Path, source: Path, proposal_checkout: Path, private: Path,
 
     # Envelope: the Worker's reader, then the vendor's schema and scope.
     try:
+        from pilot.orchestrator.programmer_assignment import assigned_author
         submitted = read_proposal_envelope(proposal_file)
+        if submitted.get("author", "GPT_NATIVE") != assigned_author(task, root=control):
+            raise ModelError("NATIVE_AUTHOR_MISMATCH")
     except ModelError as exc:
         report["envelope"] = _check("FAIL", str(exc))
         report["status"] = "FAIL"
@@ -292,7 +295,7 @@ def _run(control: Path, source: Path, proposal_checkout: Path, private: Path,
 
     private.mkdir(mode=0o700, parents=True, exist_ok=True)
     reset_disposable_database()
-    client = NativeProposalClient(proposal_file)
+    client = NativeProposalClient(proposal_file, author=submitted.get("author", "GPT_NATIVE"))
     with worker_database_environment(task), patch.object(
             worker_module, "run_acceptance_suite", side_effect=full_suite):
         outcome = worker_module.run_worker(source, spec, client, work_parent=private)

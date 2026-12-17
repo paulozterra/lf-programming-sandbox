@@ -2241,7 +2241,11 @@ def publish_legacy_submission_contract(request: str, task: str, head: str) -> di
     old = json.loads(source.read_text("utf-8"))
     spec = json.loads(record_path.read_text("utf-8"))["task_spec"]
     verify_published_pair(ROOT, request, task, old["task_pack_sha256"])
-    if is_current(old, spec):
+    # CHG-1028: current means "names the lot's assigned programmer". With no
+    # assignment (every request today) that is GPT V1, as before.
+    from pilot.orchestrator.programmer_assignment import author_for
+    author = author_for(request, task, root=ROOT)
+    if (is_current(old, spec) if author == "GPT_NATIVE" else is_current(old, spec, author)):
         return None
     branch = f"lf/native-registration/envelope-{task}-{head[:12]}"
     if (pending_draft(f"lf/native-registration/envelope-{task}-")
@@ -2249,7 +2253,8 @@ def publish_legacy_submission_contract(request: str, task: str, head: str) -> di
         return {"status": "SUBMISSION_CONTRACT_PENDING", "task": task}
     def create(root: Path):
         original = (root / relative).read_bytes()
-        updated = canonical(enrich_request(old, spec))
+        updated = canonical(enrich_request(old, spec) if author == "GPT_NATIVE"
+                            else enrich_request(old, spec, author))
         if original == updated:
             return {"status": "SUBMISSION_CONTRACT_CURRENT", "task": task}
         (root / relative).write_bytes(updated)
@@ -2363,7 +2368,9 @@ def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger
             continue
         known.append(validate_record(json.loads(path.read_text("utf-8")), request, lot["id"],
                                      receipt["merge_sha"]))
-    target.write_text(render(request, known, ledger, visual), encoding="utf-8")
+    from pilot.orchestrator.pg37_publish import closure_programmers
+    target.write_text(render(request, known, ledger, visual, closure_programmers(folder)),
+                      encoding="utf-8")
     return [target.relative_to(root).as_posix()]
 
 
