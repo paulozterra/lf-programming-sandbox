@@ -1,0 +1,1450 @@
+{
+  "finding_policy": {
+    "closed": [],
+    "cutoff_commit": "c81b50eaa20d1b7b3e5580dd6726a76864a305e1",
+    "informed": [
+      {
+        "finding": "req-1364:F-LOTS-BROWSER-RULES-IN-BACKEND",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION"
+      }
+    ],
+    "open_defects": [
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+        "finding": "req-1364:F-BE-DB-DOWN-500",
+        "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/saly-login/page.tsx",
+        "finding": "req-1364:F-FE-NO-BLUR-VALIDATION",
+        "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/lib/sbx-saly-login.ts",
+        "finding": "req-1364:F-FE-NO-CLIENT-TIMEOUT",
+        "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+        "finding": "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY",
+        "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+      },
+      {
+        "area": "BACKEND",
+        "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+        "finding": "req-1364:F-SEC-USER-ENUM-TIMING-COST",
+        "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE"
+      }
+    ],
+    "reports": {
+      "pilot/runs/req-1364/audit/report.json": "83bee555fd703d4c691da4ed883c91f2119e5bfa"
+    },
+    "version": "T7_OPEN_FINDING_REUSE_V1"
+  },
+  "obligations": [
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUDIT-EVENTS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "BUILD_NEW",
+        "findings": [
+          "req-1364:F-FE-NO-BLUR-VALIDATION"
+        ],
+        "kind": "open_audit_finding",
+        "reused_evidence": {
+          "key": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+          "kind": "registered_rule",
+          "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+          "reason": "REUSE_AREA_DISTINTA:BACKEND"
+        }
+      },
+      "path": "frontend/src/app/saly-login/page.tsx",
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31",
+      "write_paths": [
+        "frontend/src/app/saly-login/page.tsx"
+      ]
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "EXTEND",
+        "findings": [
+          "req-1364:F-SEC-USER-ENUM-TIMING-COST"
+        ],
+        "kind": "open_audit_finding",
+        "reused_evidence": {
+          "current": "4b28cbb08a426d91847b8ba572f8b45da96a2d56e2fc18b3ffbb626e1918d9bd",
+          "key": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+          "kind": "registered_rule_content_changed",
+          "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+          "registered": "5ac07bf9a2a7b01f78503f0dae87f7f03786ce65774445b70cf4cb3c2b0eb554"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "EXTEND",
+        "findings": [
+          "req-1364:F-BE-DB-DOWN-500"
+        ],
+        "kind": "open_audit_finding",
+        "reused_evidence": {
+          "current": "a14838298ac8923d38f20770268e1643a22d2b95f4add399ca31a523a8da4867",
+          "key": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+          "kind": "registered_rule_content_changed",
+          "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+          "registered": "b7fb5c39e6e4c91ce45442fbac3defd02b00ebee2f62b167471e2ad9d61d3400"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "BUILD_NEW",
+        "findings": [
+          "req-1364:F-FE-NO-CLIENT-TIMEOUT"
+        ],
+        "kind": "open_audit_finding",
+        "reused_evidence": {
+          "current": "5607e04132b8ec0b37f87308bf5df1ecd863dc6db3a2c36532d5ee3458b3dc1e",
+          "key": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+          "kind": "registered_rule_content_changed",
+          "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+          "reason": "REUSE_AREA_DISTINTA:BACKEND",
+          "registered": "dabd72f1c1ae6f2030c50097387afcd6c1cc074560d9fad49f947befb64b87cb"
+        }
+      },
+      "path": "frontend/src/lib/sbx-saly-login.ts",
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324",
+      "write_paths": [
+        "frontend/src/lib/sbx-saly-login.ts"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "base": {
+          "migrations": [
+            "apps/time-service/src/main/resources/db/migration/V1__sbx_b2b_login.sql",
+            "apps/time-service/src/main/resources/db/migration/V2__sbx_colab_list.sql",
+            "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql"
+          ],
+          "migrations_sha256": "89b126e632e371bfa57bd59d8440ddc6d32d082752245aca911f369c7ec34061",
+          "rows": 4,
+          "table": "sbx_saly_accounts"
+        },
+        "current": "b416f06b85dfaa5aa6a7bb395fb310cca0da9f10956b51900ef088e3e09165ea",
+        "delta": [
+          {
+            "op": "ADD",
+            "path": "/schema/seed[3]/password_hash_source"
+          }
+        ],
+        "key": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "kind": "registered_rule_content_equivalent",
+        "merge_sha": "54a34c8ecfe1f2868990f51eac4a50eaca48d330",
+        "proofs": [
+          {
+            "by": "pares",
+            "path": "/schema/seed[3]/password_hash_source",
+            "peers": [
+              0,
+              1,
+              2
+            ],
+            "same_columns": [
+              "created_at",
+              "password_hash",
+              "portal_empresas",
+              "updated_at"
+            ]
+          }
+        ],
+        "registered": "322f9b5bb83b61c2ab2e26406044518b5c893eab81a6ea3cf01e24c091604d01",
+        "verifier": "DATA_SEED"
+      },
+      "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+          "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U3__sbx_saly_login.sql",
+          "sha256": "8588fbe5166d23b9b78fd84fc0d414cf0521f381f94789293fdf60eee2929aeb"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "kind": "registered_rule",
+        "merge_sha": "54a34c8ecfe1f2868990f51eac4a50eaca48d330"
+      },
+      "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+          "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U3__sbx_saly_login.sql",
+          "sha256": "8588fbe5166d23b9b78fd84fc0d414cf0521f381f94789293fdf60eee2929aeb"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+        "kind": "registered_rule",
+        "merge_sha": "54a34c8ecfe1f2868990f51eac4a50eaca48d330"
+      },
+      "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+          "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U3__sbx_saly_login.sql",
+          "sha256": "8588fbe5166d23b9b78fd84fc0d414cf0521f381f94789293fdf60eee2929aeb"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "af02e0afcfd84a62c593ada859e7a6b540436e2ac0068ef56b18735d6214af4a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-LINKS-PENDING",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "decision_before": "EXTEND",
+        "findings": [
+          "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY"
+        ],
+        "kind": "open_audit_finding",
+        "reused_evidence": {
+          "current": "6f4258c91e897eac662c98e0536bdf529347f022f19cdc804623531671d5bd59",
+          "key": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+          "kind": "registered_rule_content_changed",
+          "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+          "registered": "31474a953576002a224402a3b0eebf6971a12defc7051c8e4ba9323626e564e2"
+        }
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "reuse_context": [],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": [
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-THEME-RESOLUTION",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-DATA-ACCOUNTS",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-DATA-ATTEMPTS",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-ATTEMPTS-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa",
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "current": "4b28cbb08a426d91847b8ba572f8b45da96a2d56e2fc18b3ffbb626e1918d9bd",
+        "key": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "kind": "registered_rule_content_changed",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND",
+        "registered": "5ac07bf9a2a7b01f78503f0dae87f7f03786ce65774445b70cf4cb3c2b0eb554"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "current": "a14838298ac8923d38f20770268e1643a22d2b95f4add399ca31a523a8da4867",
+        "key": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "kind": "registered_rule_content_changed",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND",
+        "registered": "b7fb5c39e6e4c91ce45442fbac3defd02b00ebee2f62b167471e2ad9d61d3400"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-INT-LOGIN-API",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+        "kind": "registered_rule",
+        "merge_sha": "5a83900adae1003b963c5949258d390e6c2d3cc5"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d"
+        },
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "c3d424734181ad43664571cafdec1123291b5ac1f7bd7cdadb804a7eef32df31"
+        },
+        {
+          "path": "frontend/src/app/saly-recuperar/page.tsx",
+          "sha256": "a66c75fcbf98089c85e1d616a6be357b7fc9ff76f6ecb9238f92c822f489f424"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "bfdd435c7714fa33d72b6947ffa101c307c4892cdd106cc043d6865f7c41c324"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": "49036e5b43f084b075b2733d2165bd9347f90b5ffddb33a8bae229da13c5d34d",
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "key": "SBX-SALY-LOGIN-R-PRIVACY-NO-PII",
+        "kind": "registered_rule",
+        "merge_sha": "20f66cc8f1342162ce60bf54c427470375ae3acb",
+        "reason": "REUSE_AREA_DISTINTA:BACKEND"
+      },
+      "path": null,
+      "reason": "REUSE_AREA_DISTINTA:BACKEND",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND",
+      "reuse_context": [
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "role": "DEPENDENCIA",
+          "sha256": "0262316f1310ad4b9550c3d0f73db89f1ba84da56d406c4dd6e04edee38ddcaa"
+        },
+        {
+          "component_area": "BACKEND",
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "role": "DEPENDENCIA",
+          "sha256": "725a529ffbed2f1f680ca8e4f675f899fd11cbb9eaddc18bbaed2ffaaef35a16"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "sha256": null,
+      "write_paths": []
+    }
+  ],
+  "rule_content": {
+    "version": "SBX_RULE_CONTENT_V1"
+  },
+  "rule_equivalence": {
+    "base_commit": "c81b50eaa20d1b7b3e5580dd6726a76864a305e1",
+    "version": "SBX_RULE_EQUIVALENCE_V1"
+  },
+  "schema_index": {
+    "base_commit": "c81b50eaa20d1b7b3e5580dd6726a76864a305e1",
+    "version": "T7_SCHEMA_INDEX_V1"
+  },
+  "schema_version": "T7_REUSE_ASSESSMENT_V1",
+  "technical_profile": {
+    "path": "analysis/profile/sandbox_technical_profile_v1_2.json",
+    "profile": "sandbox_technical_profile_v1_2",
+    "schema_version": "SBX_TECHNICAL_PROFILE_PIN_V1",
+    "sha256": "8ad1eed8a2e957bafd338aa58a0e5fa9764fa8baba5ddfa3b96a9fac3b7bd165",
+    "version": "1.2"
+  }
+}
