@@ -138,3 +138,41 @@ def no_real_gh_in_tests(request, _fake_gh_bin, monkeypatch):
         pytest.fail("a test shelled out to gh (no network in tests; stub the call or "
                     "mark the test gh_unavailable): " + "; ".join(c[:160] for c in calls[:3]),
                     pytrace=False)
+
+
+# CHG-1023: no test changes the git configuration of the checkout.
+#
+# A worktree of the real checkout shares its .git/config: `git config
+# user.name` there changed the author of every later commit made from the
+# checkout (#1436, "T16 offline test"). Each test now runs between a snapshot
+# and a comparison of the checkout's configuration files; a test that changed
+# them fails and the files are put back. See pilot/git_config_guard.py.
+_CHECKOUT = Path(__file__).resolve().parents[1]
+
+
+def _guard():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "lf_git_config_guard", Path(__file__).resolve().parent / "git_config_guard.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_GIT_CONFIG_GUARD = _guard()
+
+
+@pytest.fixture(scope="session")
+def _checkout_git_config_files():
+    return _GIT_CONFIG_GUARD.config_files(_CHECKOUT)
+
+
+@pytest.fixture(autouse=True)
+def checkout_git_config_unchanged(_checkout_git_config_files):
+    before = _GIT_CONFIG_GUARD.snapshot(_checkout_git_config_files)
+    yield
+    problems = _GIT_CONFIG_GUARD.check_and_restore(before)
+    if problems:
+        pytest.fail("the test changed the git configuration of the checkout (it was put "
+                    "back; set the identity with GIT_AUTHOR_*/GIT_COMMITTER_* or use a "
+                    "repository under tmp_path): " + "; ".join(problems), pytrace=False)

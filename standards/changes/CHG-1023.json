@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1023",
+  "title": "Las pruebas no escriben la configuración git del checkout: identidad por entorno y guardia en pilot/conftest.py",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 17/12/2026: arreglar el defecto del autor \"T16 offline test\" / \"T17 CI\" en un PR aparte con su CHG; configuración aislada y una prueba que falle si una prueba cambia la configuración del checkout; sin reescribir el historial de #1436."
+  },
+  "reason": "Defecto encontrado el 17/12/2026: los tres commits de #1436 (9d34c3ac, ad4ecb05, 7c6a4831, ya en main) quedaron con el autor \"T16 offline test <t16@example.invalid>\", y un commit local posterior con \"T17 CI\". El contenido no cambió; el autor sí.\n\nCAUSA: test_t16_worker_e2e y test_t17_generated_standards abren un worktree del checkout real (git worktree add) y ejecutan ahí git config user.name/user.email. Un worktree no tiene configuración propia (salvo con extensions.worktreeConfig): git config escribe en el .git/config compartido del checkout. La prueba borra el worktree al terminar, pero la identidad queda, y todo commit posterior hecho desde ese checkout la usa. En CI el checkout es desechable y no se nota; en una sesión de desarrollo cambia el autor de los commits que se suben.\n\nARREGLO:\n1. Las dos pruebas ponen la identidad en el entorno (GIT_AUTHOR_NAME, GIT_COMMITTER_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_EMAIL, con monkeypatch, que la retira al terminar), nunca en la configuración. Los commits de la prueba siguen saliendo con el mismo autor de prueba.\n2. Guardia general (pilot/git_config_guard.py, enganchada en pilot/conftest.py como fixture autouse): antes de cada prueba toma una copia del .git/config compartido y del config.worktree del checkout; después la compara. Si una prueba los cambió, la prueba falla con su nombre y la lista de ajustes cambiados (sin valores: una configuración puede tener credenciales), y los archivos vuelven a como estaban, para que ni la prueba siguiente ni quien corre la suite hereden el cambio.\n3. pilot/test_chg1023_git_config_guard.py: reproduce el defecto en un repositorio temporal (git config dentro de un worktree cae en el config compartido y la guardia lo detecta y lo deshace), comprueba que la identidad por entorno no toca la configuración, que un config.worktree nuevo se borra, y de punta a punta con pytester que una prueba que cambia la configuración falla en su teardown y la siguiente la ve restaurada.\n\nNo reescribe el historial de #1436 (ya en main): sus commits conservan el autor con el que entraron.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| test_t16_worker_e2e | worktree del checkout real, prepare_native_lot | CI paso T16 | identidad por entorno en vez de git config | mismos commits de prueba con el mismo autor; el checkout queda igual | la propia prueba con la guardia activa (pasa) |\n| test_t17_generated_standards | worktree del checkout real, changes.py, Policy C | CI paso T17 | igual que T16 | igual | la propia prueba con la guardia activa (pasa); con el código anterior la guardia la hace fallar: config: user.email; config: user.name |\n| pilot/conftest.py | git del checkout | toda prueba pytest bajo pilot/ | fixture autouse nueva checkout_git_config_unchanged | las fixtures existentes (proyecto sintético, gh falso) no cambian | test_the_pilot_conftest_guards_every_test; barrido de pilot/ con la guardia |\n| pilot/git_config_guard.py (nuevo) | git rev-parse --git-common-dir/--git-dir | conftest | copia, compara y restaura | fuera de un checkout git (árbol exportado) no vigila nada | test_config_in_a_worktree_is_caught_and_put_back, test_not_a_checkout_has_nothing_to_guard |\n| Rutas que abren worktrees en producción (chain_lots, task_pack_publication, route_rehearsal, ...) | git | CI y ensayos | sin cambios: no ejecutan git config | la guardia vigila además sus pruebas | barrido de pilot/ |\n| .github/workflows/ci.yml | paso T16 | CI | agrega test_chg1023_git_config_guard.py | ninguna otra prueba cambia de paso | CI de este PR |\n\nPRESUPUESTO DE API: 0 llamadas. Solo lee y escribe archivos locales; lee dos archivos pequeños por prueba.\n\nREGLA 8: (1) las pruebas ponían una identidad git para poder hacer commits en un worktree; (2) se conserva: los commits de prueba siguen teniendo la misma identidad; solo deja de quedar escrita en el checkout; la guardia es nueva y no quita nada; (3) ensayo: las dos pruebas del defecto pasan con la guardia y dejan la configuración igual; la versión anterior de T17 falla con la guardia; barrido local de todas las pruebas pytest de pilot/ (unas 3800, en tres tandas) con la guardia activa: ninguna prueba cambia la configuración del checkout y al final no queda ninguna identidad escrita en él. Los fallos del barrido son del entorno local (sin la cadena de herramientas del Worker ni red) y son los mismos sin la guardia: en pilot/worker_v08, 32 fallos idénticos con el conftest de main y con el nuevo. Las pruebas que corren con unittest (no pytest) no pasan por la guardia; ninguna de ellas abre un worktree del checkout real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/conftest.py",
+      "pilot/git_config_guard.py",
+      "pilot/orchestrator/test_t16_worker_e2e.py",
+      "pilot/orchestrator/test_t17_generated_standards.py",
+      "pilot/test_chg1023_git_config_guard.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1023.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
