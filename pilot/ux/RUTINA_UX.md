@@ -11,8 +11,13 @@ tres diferencias:
   los exámenes.
 - **No copia nada del prototipo.** Ni el prototipo, ni sus textos, ni sus capturas entran al repo (regla 3). Todo lo
   que está en claro vive solo en `/tmp/ux/` y se borra al terminar. **Única excepción (CHG-1053, owner 17/12/2026):**
-  el archivo de una imagen o una fuente que la especificación declara y que no está ya en el repo (2.4). Va tal cual,
+  el archivo de una imagen que la especificación declara y que no está ya en el repo (2.4). Va tal cual,
   en su PR, y ese PR lo integra solo el owner.
+- **Dos agregados del owner (CHG-1062, 17/12/2026):**
+  - **Fuentes:** nunca se sacan del prototipo. Una fuente se declara desde su distribución oficial, con
+    `pilot.ux.official_fonts` (2.4.1). Hoy, Inter 4.1 (OFL).
+  - **Maquetas:** la rutina guarda capturas PNG del prototipo en la ficha, solo como referencia visual (2.5.1). Nunca
+    el HTML, los textos como archivo, las fuentes ni otros activos.
 
 ## 0. ¿Hay trabajo?
 
@@ -141,9 +146,9 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
   2. **Si no está en el repo, extraerlo del prototipo.** Se copia tal cual desde `/tmp/ux/<fixture>/clear` a
      `frontend/public/brand/<marca>/sbx-<pantalla>-<nombre>.<ext>` (por ejemplo
      `frontend/public/brand/saly/sbx-saly-login-bg.jpg`), con `"origin": "PROTOTYPE"`, `"approval": "PENDING_OWNER"`,
-     sin `approval_ref`, con su `path`, su `sha256` y su `usage`. Formatos: `png`, `jpg`, `jpeg`, `webp`, `avif` o
-     `woff2`, hasta 2 MB; nunca SVG (puede llevar texto o código: se rasteriza a PNG). El nombre del archivo es propio,
-     nunca el del prototipo.
+     sin `approval_ref`, con su `path`, su `sha256` y su `usage`. Formatos: `png`, `jpg`, `jpeg`, `webp` o `avif`,
+     hasta 2 MB; nunca SVG (puede llevar texto o código: se rasteriza a PNG). El nombre del archivo es propio,
+     nunca el del prototipo. **Una fuente nunca se extrae** (CHG-1062): ver 2.4.1.
   3. **Regla 3.** Un activo extraído entra solo con una excepción del owner en `CLAUDE.md` que lo cubra (por ejemplo,
      la del 17/12/2026 para la foto de fondo del login de Saly). Si no la hay, igual se extrae y se agrega, pero el
      cuerpo del PR lo dice en una línea `Regla 3: <código> sin excepción en CLAUDE.md`, para que el owner decida.
@@ -151,6 +156,29 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
   - El CI (`visual_tests --check-fichas`, chequeo requerido) exige que cada archivo declarado esté con su sha256, y
     que ningún archivo de `frontend/public/` quede sin una ficha que lo declare.
 - **`excluded_elements`:** los elementos que el prototipo no muestra, con su motivo.
+
+#### 2.4.1 Fuentes: solo la distribución oficial (CHG-1062)
+
+Si el prototipo usa una fuente de `pilot/ux/official_fonts.json` (hoy `INTER_4_1`, Inter 4.1, licencia OFL), la
+especificación la declara desde ese registro, nunca desde el archivo del prototipo:
+
+```bash
+python3 -m pilot.ux.official_fonts fetch --code INTER_4_1      # baja el zip oficial (github.com/rsms/inter),
+                                                               # verifica su sha256 y escribe solo la woff2 y su
+                                                               # licencia en frontend/public/fonts/inter-4.1/
+python3 -m pilot.ux.official_fonts asset --code INTER_4_1 --asset SBX-FONT-INTER \
+  --usage "Fuente de toda la pantalla, variable (pesos 100 a 900), con @font-face desde la carpeta pública"
+```
+
+- El segundo comando imprime la fila del activo (`"kind": "FONT"`, `"origin": "OFFICIAL"`, `"source": "INTER_4_1"`,
+  `APPROVED` con `CHG-1062`, su `path` y su `sha256`), que va tal cual en `assets` de las anotaciones.
+- El código del activo es `SBX-FONT-INTER` en todas las pantallas: es la misma fuente.
+- Si el repo ya tiene los dos archivos con su sha256, `fetch` no hace falta y el PR no los vuelve a traer.
+- **Si la fuente no está en el registro:** no se declara como activo. La escala la nombra en `family` con su respaldo
+  (`system-ui, sans-serif`) y el cuerpo del PR lo dice en una línea `Fuente sin distribución oficial registrada:
+  <familia>`, para que el owner decida si la agrega al registro.
+- El CI exige la woff2 **y** su licencia, byte a byte las del registro; un `FONT` con otro origen no valida
+  (`SPEC_ASSET_FONT_NOT_OFFICIAL`).
 
 ### 2.5 Derivar y comprobar
 
@@ -172,6 +200,36 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 - **Antes del PR**, se revisa a mano que los criterios tengan sentido. Las tolerancias se ajustan solo en las
   anotaciones (`tolerance_px`), nunca en los valores medidos.
 
+#### 2.5.1 Maquetas: capturas PNG del prototipo (CHG-1062)
+
+Decisión del owner del 17/12/2026: la ficha guarda capturas del prototipo como referencia visual. El owner aceptó que
+esto publica el diseño; el PR que las trae o las cambia entra solo con su etiqueta.
+
+```bash
+python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tmp/ux/<fixture>/probe.json \
+  --spec /tmp/ux/<fixture>/visual_spec.json --prototype-sha256 <content_sha256 de la ficha> \
+  --out analysis/fixtures/<fixture>/mockups [--executable <Chromium fijado>] [--device-scale-factor 1]
+```
+
+- **Qué captura:** cada tamaño de pantalla y tema de la especificación (escritorio, tableta y móvil, claro y oscuro),
+  en el estado inicial; y, si la especificación tiene un componente con estado `OPEN` (el diálogo de error), el
+  mismo juego con el diálogo abierto, usando las acciones del estado de la sonda que mide ese elemento. Captura del
+  tamaño de la ventana, sin animaciones, con las peticiones externas bloqueadas.
+- **`device_scale_factor`:** 1 por defecto (los PNG pesan la mitad que con 2). Queda anotado en el índice, y el CI
+  comprueba que cada PNG mida exactamente la ventana por ese factor.
+- **Índice:** `mockups/index.json` (`SBX_PROTOTYPE_MOCKUPS_V1`) lista cada PNG con su sha256, bytes, tamaño de
+  pantalla, tema, estado y medidas, más la huella del prototipo. Los nombres los pone la herramienta
+  (`desktop-light-default.png`, `desktop-light-dialog-open-errordialog.png`…), nunca los del prototipo.
+- **Referencia en la especificación:** el comando imprime `{"index": …, "sha256": …}`. Eso va tal cual en la clave
+  `mockups` de la especificación derivada, antes de generar `visual_tests.json` y de clasificar. Así, cualquier cambio de una captura
+  cambia la especificación y Política C manda el PR al owner (`MAQUETAS`).
+- **El CI** (`visual_tests --check-fichas`) rechaza un archivo que no esté en el índice, una entrada sin su archivo o
+  con otro sha256 o tamaño, una captura que falte, una huella de prototipo vieja y unas maquetas que la
+  especificación no referencie.
+- **Nunca en `mockups/`:** HTML, CSS, fuentes, imágenes del prototipo ni textos como archivo. Solo los PNG que genera
+  la herramienta y su índice.
+- Si cambia el prototipo, se vuelven a capturar todas (la huella del índice deja de coincidir con la de la ficha).
+
 ### 2.6 PR en borrador
 
 1. Rama `lf/ux/<fixture>` desde main. Solo estos archivos:
@@ -182,7 +240,10 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
      especificación. Son las pruebas visibles que el lote FRONTEND de la pantalla ve y corre cuando la etapa es
      `ENFORCED`;
    - los archivos de los activos extraídos del prototipo (2.4, `"origin": "PROTOTYPE"`), en
-     `frontend/public/brand/<marca>/`.
+     `frontend/public/brand/<marca>/`;
+   - la fuente oficial y su licencia (2.4.1), en `frontend/public/fonts/<familia>-<versión>/`, solo si todavía no
+     están en el repo;
+   - las maquetas y su índice (2.5.1), en `analysis/fixtures/<fixture>/mockups/`.
    - **Nunca `SOURCE_PIN.json` (CHG-1053).** Su lista de archivos es cerrada: FixtureHost rechaza cualquier otra
      entrada con `SBX_SOURCE_PIN_INVALID` y se caen el análisis y CP3.3 (pasó en el primer ensayo, #1430). La
      especificación queda fijada por su propio sha256 en la huella de reanudación de la T7
@@ -191,9 +252,9 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 2. `spec_version` es la anterior + 1 (1 si es la primera).
 3. Clasificar con `pilot.ux.ux_policy.classify`:
    - `AUTO`: entra sin el owner (Política C, CHG-1008: la etiqueta y lanza el Train cuando el CI está verde).
-   - `OWNER_REQUIRED`: la especificación trae una imagen o una fuente nueva (extraída, con su archivo en el PR). El
-     cuerpo del PR lo dice con las razones `ACTIVO_NUEVO:<tipo>:<código>`, con el origen, el sha256 y el uso de cada
-     una, y lo aprueba el owner con su etiqueta.
+   - `OWNER_REQUIRED`: la especificación trae una imagen o una fuente nueva (con su archivo en el PR), o trae o
+     cambia las maquetas. El cuerpo del PR lo dice con las razones `ACTIVO_NUEVO:<tipo>:<código>` (con el origen,
+     el sha256 y el uso de cada una) y `MAQUETAS` (con la lista del índice), y lo aprueba el owner con su etiqueta.
 4. Cuerpo del PR:
    - una línea exacta `- Pedido: \`<req>\`` y otra `- Ficha: \`<fixture>\`` (Política C ata el PR al issue
      `ux-request` abierto de ese pedido con `ux_request.verify_issue`; sin ellas queda `UX_REQUEST_UNVERIFIED`);
@@ -228,8 +289,9 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 
 - **Al terminar**, con éxito o sin él: `rm -rf /tmp/ux /tmp/ux-queue.json`. No queda en el disco nada en claro.
 - **Nunca:**
-  - commitear la sonda, la medición, las capturas, el prototipo ni partes de él (salvo el archivo de un activo
-    declarado, 2.4);
+  - commitear la sonda, la medición, las capturas privadas de la medición o de la revisión, el prototipo ni partes
+    de él (salvo el archivo de una imagen declarada, 2.4, y las maquetas que genera `pilot.ux.mockups`, 2.5.1);
+  - commitear una fuente sacada del prototipo (solo la distribución oficial, 2.4.1);
   - tocar `SOURCE_PIN.json` de la ficha;
   - dejar un activo sin archivo;
   - pegar textos, selectores o rutas del prototipo en issues, PR o logs (los selectores pueden contener texto);

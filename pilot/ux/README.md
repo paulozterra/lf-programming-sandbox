@@ -22,6 +22,8 @@ sueltas, pero no la composición, y el lote siguió la ficha.
 | Rutina UX | `RUTINA_UX.md`, `measure.py`, `derive_spec.py` | Descifra, mide en Chromium (3 tamaños × 2 temas × estados), deriva, controla fugas y abre el PR |
 | Revisión posterior | `ux_review.py` | Compara todos los criterios y las capturas (privadas) y publica solo el informe de diferencias |
 | Ensayo sintético | `synthetic_rehearsal.py`, `fixtures/synthetic_saly_login/` | De punta a punta con páginas sintéticas y clave desechable |
+| Fuentes oficiales (CHG-1062) | `official_fonts.py`, `official_fonts.json` | Registro de las fuentes que el FRONTEND puede llevar, solo de su distribución oficial (hoy Inter 4.1, OFL): zip con sha256, la woff2 y su licencia en `frontend/public/fonts/inter-4.1/`. La especificación las declara como `FONT` con `origin: OFFICIAL`; nunca desde el prototipo |
+| Maquetas (CHG-1062) | `mockups.py` | Capturas PNG del prototipo por tamaño de pantalla y tema, más el diálogo abierto, en `analysis/fixtures/<ficha>/mockups/` con su índice `SBX_PROTOTYPE_MOCKUPS_V1`; la especificación las referencia por sha256 y el PR que las trae es `OWNER_REQUIRED` (`MAQUETAS`) |
 
 **Nada de la ruta llama todavía a `pilot/ux`.** T7, A9, el libro, `generate_chain`, el H_REPORT y el cierre se conectan
 después, sobre el main que traiga los cortes 2 y 3, con un PR por pieza y en el orden de la cadena (mapa abajo).

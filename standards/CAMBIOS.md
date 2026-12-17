@@ -543,3 +543,4 @@
 | CHG-1057 | EDITORIAL | Pruebas UX: comprobar las suites de antes de CHG-1000 en un commit fijo, no el repo vivo (una caracterización con temas claro y oscuro es legítima) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1443 |
 | CHG-1058 | EDITORIAL | Perfil técnico del sandbox v1.3: páginas provisionales con enlace según la sesión (P3.4) y cierre de sesión en el cliente aunque el servidor no lo confirme (P3.9) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1444 |
 | CHG-1060 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1450 |
+| CHG-1062 | ADDITIVE | Etapa UX: fuente Inter solo de su distribución oficial (OFL) y maquetas PNG del prototipo en la ficha, con su índice; excepciones de regla 3 en CLAUDE.md |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1452 |
