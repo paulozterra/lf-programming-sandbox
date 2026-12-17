@@ -346,7 +346,29 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 72
+     "padding_px": 72,
+     "assets": [
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+       "use": "IMAGE",
+       "element": "SBX-SALY-LOGIN-EL-LOGO"
+      },
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-LIGHT",
+       "use": "MASK",
+       "element": "SBX-SALY-LOGIN-EL-LOGO",
+       "canvas": {
+        "width": 1600,
+        "height": 600
+       },
+       "content_box": {
+        "x": 457,
+        "y": 85,
+        "width": 686,
+        "height": 430
+       }
+      }
+     ]
     },
     {
      "region": "MAIN",
@@ -431,7 +453,29 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 72
+     "padding_px": 72,
+     "assets": [
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+       "use": "IMAGE",
+       "element": "SBX-SALY-LOGIN-EL-LOGO"
+      },
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-LIGHT",
+       "use": "MASK",
+       "element": "SBX-SALY-LOGIN-EL-LOGO",
+       "canvas": {
+        "width": 1600,
+        "height": 600
+       },
+       "content_box": {
+        "x": 457,
+        "y": 85,
+        "width": 686,
+        "height": 430
+       }
+      }
+     ]
     },
     {
      "region": "MAIN",
@@ -516,7 +560,29 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 26
+     "padding_px": 26,
+     "assets": [
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+       "use": "IMAGE",
+       "element": "SBX-SALY-LOGIN-EL-LOGO"
+      },
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-LIGHT",
+       "use": "MASK",
+       "element": "SBX-SALY-LOGIN-EL-LOGO",
+       "canvas": {
+        "width": 1600,
+        "height": 600
+       },
+       "content_box": {
+        "x": 457,
+        "y": 85,
+        "width": 686,
+        "height": 430
+       }
+      }
+     ]
     },
     {
      "region": "MAIN",
@@ -601,7 +667,29 @@
      },
      "placement": "LEFT_COLUMN",
      "description": "Columna de marca sobre la foto, con texto claro en ambos temas; oculta en móvil",
-     "padding_px": 41.7
+     "padding_px": 41.7,
+     "assets": [
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
+       "use": "IMAGE",
+       "element": "SBX-SALY-LOGIN-EL-LOGO"
+      },
+      {
+       "asset": "SBX-SALY-ASSET-LOGO-LIGHT",
+       "use": "MASK",
+       "element": "SBX-SALY-LOGIN-EL-LOGO",
+       "canvas": {
+        "width": 1600,
+        "height": 600
+       },
+       "content_box": {
+        "x": 457,
+        "y": 85,
+        "width": 686,
+        "height": 430
+       }
+      }
+     ]
     },
     {
      "region": "MAIN",
@@ -942,7 +1030,7 @@
    "approval_ref": "CHG-0939",
    "path": "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
    "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
-   "usage": "Logo del panel de marca sobre la foto (escritorio y tableta), recortado con la máscara SBX-SALY-ASSET-LOGO-MASK para que quede claro y sin su fondo; y logo de la fila de marca móvil con tema oscuro"
+   "usage": "Logo del panel de marca sobre la foto (escritorio y tableta), recortado con la máscara SBX-SALY-ASSET-LOGO-LIGHT para que quede claro y sin su fondo; y logo de la fila de marca móvil con tema oscuro"
   },
   {
    "code": "SBX-SALY-ASSET-LOGO-LIGHT",
@@ -952,7 +1040,7 @@
    "approval_ref": "CHG-0939",
    "path": "frontend/public/brand/saly/sbx-saly-logo-light.png",
    "sha256": "c7bcdb325ccef9b2e03aed345cfa1a2e4aa232f08dfed1ed39ce79e8c51de9d2",
-   "usage": "Logo de la fila de marca móvil con tema claro"
+   "usage": "Logo de la fila de marca móvil con tema claro; y máscara CSS del logo SBX-SALY-ASSET-LOGO-NAVY-WIDE en el panel de marca (colocación en la región BRAND_PANEL)"
   },
   {
    "code": "SBX-SALY-ASSET-LOGIN-BG",
@@ -963,16 +1051,6 @@
    "sha256": "dbb546375246a5221a172c7bdd657af8aaca658703f4902e504896e07b327b9e",
    "usage": "Foto a pantalla completa bajo el velo oscuro en escritorio y tableta, recortada para cubrir la ventana",
    "fallback": "Fondo liso oscuro del tema bajo el mismo velo"
-  },
-  {
-   "code": "SBX-SALY-ASSET-LOGO-MASK",
-   "kind": "IMAGE",
-   "origin": "PROTOTYPE",
-   "approval": "PENDING_OWNER",
-   "path": "frontend/public/brand/saly/sbx-saly-login-logo-mask.png",
-   "sha256": "5573f0503ddb3dd1029221a9ee336d0e28155c392598286628dbf294da146995",
-   "usage": "Máscara CSS (mask-image, 100% x 100%) del logo SBX-SALY-ASSET-LOGO-NAVY-WIDE en el panel de marca: deja ver solo la palabra y la sonrisa, sin el fondo azul marino",
-   "fallback": "Logo SBX-SALY-ASSET-LOGO-NAVY-WIDE sin máscara, con la misma caja"
   }
  ],
  "requirements": [
