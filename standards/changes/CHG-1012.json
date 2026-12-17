@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1012",
+  "title": "Presupuesto de API de la etapa UX: el vigilante no vuelve a leer lo que ya avisó, T48 mira solo los pedidos del push y las tres piezas dejan API_CALLS",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 16/12/2026 17:40, punto 4a (EKB LF-ROUTE-GITHUB-ACTIONS-API-QUOTA)."
+  },
+  "reason": "Encargo del owner del 16/12/2026 (17:40), punto 4a: arreglar en un PR propio los excesos de API de la etapa UX (CHG-1002, 1003 y 1007) que encontró la auditoría (informe en pilot/orchestrator/PRESUPUESTO_API_1612.md, PR #1415).\n\n1. Vigilante UX_RUTINA_SIN_RESPUESTA (CHG-1003, T9.1, cron 6/h).\n   Antes: con K issues UX en silencio que nombran R pedidos cada uno, hacía 2 + K·(1 + 2R) lecturas en cada corrida, para siempre, aunque ya hubiera avisado. Además hacía GET de pedidos cerrados y listaba los PR abiertos aunque no hubiera candidatos.\n   Ahora:\n   - Lista los PR abiertos solo si algún issue es candidato a silencio.\n   - El aviso del propio issue UX se publica al final y lleva el sello de los pedidos que cubrió (UX_RUTINA_SIN_RESPUESTA_COVERED). La corrida siguiente lee solo los comentarios del issue UX: 3 lecturas en vez de 3 + 2R, sin ningún GET de pedidos.\n   - Un pedido que se agrega después al issue UX recibe igual su aviso.\n   - Si algo falla antes del sello, la corrida siguiente vuelve a revisar todo.\n   Imprime API_CALLS:UX_WATCHDOG:<n>. Los comentarios publicados son los mismos, uno por issue.\n2. Issue UX_REVIEW desde T48 (CHG-1007, en cada push a main que toca pilot/runs/req-*).\n   Antes: desde el primer pedido cerrado con libro visual, listaba en cada corrida todos los issues ux-review y recorría todos los pedidos cerrados.\n   Ahora:\n   - Un push mira solo los pedidos cuyo state.json cambió en ese push (git diff before..after; el checkout ya tiene fetch-depth 0).\n   - Un dispatch con REQUEST mira solo ese pedido.\n   - Sin pedidos en alcance no hace ninguna llamada.\n   - Un dispatch de barrido (sin REQUEST) o un push cuyo rango no se puede leer miran todo, como antes. Ese sigue siendo el camino de reintento.\n   Imprime API_CALLS:UX_REVIEW:<n>. No cambia el workflow.\n3. ux_notice (CHG-1002) imprime API_CALLS:UX_NOTICE:<n>.\n   La lista ux-request se sigue leyendo por informe a propósito: un informe anterior de la misma corrida puede haber creado el issue, y una lista guardada en memoria abriría uno duplicado. Ocurre una vez por pedido NEW, así que no es un exceso.\n\nNo se tocan:\n- request_finalize: sus lecturas repetidas son locales en CI (MainView con fetch-depth 0).\n- Policy C UX: está en #1411, abierto.\n- El token de lectura del vigilante y de T48: es un cambio de workflow y lo decide el owner.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n| ux_watchdog.sweep | gh api, ux_stage_v1.json | request-failure-watchdog.yml | lista de PR condicional; sello del issue UX al final | mismos comentarios y misma salida por issue | test_chg1003_ux_watchdog (8; 4 nuevas) |\n| ux_review_request.open_reviews/scope | state.json de main, visual_closure | audit-request.yml | alcance = pedidos del push o el REQUEST | barrido sin REQUEST = todo | test_chg1007_ux_closure (10; 1 nueva) |\n| ux_notice.main | t7_stage | t7-request.yml | solo cuenta llamadas | sin cambio de decisiones | test_chg1002_t7_ux_stage |\n\nRegla 8:\n- No se retira nada. Las decisiones son las mismas: qué comentario y qué issue se publican.\n- Un aviso del vigilante ya publicado antes de este cambio no tiene sello. Para ese issue, la corrida sigue revisando todo, como hoy.\n- Ensayo real: comprobado el 16/12 que no hay ningún issue ux-request ni ux-review (abierto o cerrado) y que pending() de main es vacío, así que hoy ambas piezas responden NONE. El primer caso real se verá en el vigilante.\n\nAPI: el peor caso estable de la etapa UX (2 issues en silencio, 1 pedido cada uno) baja de unas 48/h a unas 24/h en el vigilante (con 2 pedidos por issue: de 72/h a 24/h). T48 pasa de 1 o más lecturas por push, para siempre, a 0 en los pushes sin pedidos con libro visual.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_chg1007_ux_closure.py",
+      "pilot/ux/test_chg1003_ux_watchdog.py",
+      "pilot/ux/ux_notice.py",
+      "pilot/ux/ux_review_request.py",
+      "pilot/ux/ux_watchdog.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1012.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1416"
+  }
+}

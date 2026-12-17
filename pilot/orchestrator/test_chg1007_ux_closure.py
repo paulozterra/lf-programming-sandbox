@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import sys
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -223,3 +224,42 @@ def test_auditor_does_not_see_visual_requirements(repo):
     analysis = pinned_repo.read_json("pilot/runs/req-1364/analysis.json", MAIN)
     criteria = build_input.rule_criteria(analysis)
     assert criteria and all(c.startswith("RULE:") and "-VR-" not in c for c in criteria)
+
+
+def test_chg1012_review_scope_is_the_push_or_the_forced_request(repo, tmp_path):
+    ledger = visual_closure.closing(repo, "req-9", LOTS, COMPLETED, CFG)
+    state = chain_lots.complete_candidate_state({"stage": "LOTS_PLANNED"}, COMPLETED,
+                                                {"lots": [{"id": "L1"}, {"id": "L2"}]}, None, ledger)
+    calls = []
+
+    def gh(args, payload=None):
+        calls.append(args)
+        return FakeGitHub()(args, payload)
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True,  # noqa: E731
+                                    capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "a")
+    before = git("rev-parse", "HEAD")
+    (repo / "pilot/runs/req-9/state.json").write_text(json.dumps(state))
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "close req-9")
+    after = git("rev-parse", "HEAD")
+    (repo / "pilot/runs/req-9/H_REPORT.md").write_text("x\n")
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "report only")
+    report = git("rev-parse", "HEAD")
+    event = tmp_path / "event.json"
+
+    def push(a, b):
+        event.write_text(json.dumps({"before": a, "after": b}))
+        return ux_review_request.scope(repo, {"GITHUB_EVENT_NAME": "push", "GITHUB_EVENT_PATH": str(event)})
+    assert push(before, after) == {"req-9"}
+    assert push(after, report) == set()
+    assert push("0" * 40, after) is None              # first push of a branch: look at all
+    assert ux_review_request.scope(repo, {"GITHUB_EVENT_NAME": "workflow_dispatch", "REQUEST": "req-9"}) == {"req-9"}
+    assert ux_review_request.scope(repo, {"GITHUB_EVENT_NAME": "workflow_dispatch", "REQUEST": ""}) is None
+    # Out of scope: no API call at all; in scope: the same decision as before.
+    assert ux_review_request.open_reviews(repo, "o/r", gh, only=set()) == ["UX_REVIEW_NONE"]
+    assert calls == []
+    assert ux_review_request.open_reviews(repo, "o/r", gh, dry_run=True,
+                                          only={"req-9"}) == ["req-9:UX_REVIEW_WOULD_OPEN"]
