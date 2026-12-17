@@ -1,7 +1,6 @@
 """CHG-1027: the output limit of the visible commands that run a test suite."""
 from __future__ import annotations
 
-import glob
 import inspect
 import json
 import subprocess
@@ -59,9 +58,12 @@ def test_req1426_backend_lots_get_the_limit_and_their_templates_stay():
 def test_registrations_written_before_are_replayed_with_their_own_rule():
     # Every stored registration that runs a Maven suite was written with 32000:
     # T47 (t4_admission) replays it with visible_output_limits=False.
+    from pilot import pinned_repo
     found = 0
-    for path in sorted(glob.glob(str(ROOT / "pilot/worker_v08/native_tasks/*.json"))):
-        spec = json.loads(Path(path).read_text("utf-8")).get("task_spec", {})
+    for path in pinned_repo.files("pilot/worker_v08/native_tasks/", PINNED_MAIN):
+        if not path.endswith(".json"):
+            continue
+        spec = pinned_repo.read_json(path, PINNED_MAIN).get("task_spec", {})
         commands = spec.get("acceptance_commands", [])
         if any(vol.runs_maven_suite(c.get("argv")) for c in commands):
             found += 1
