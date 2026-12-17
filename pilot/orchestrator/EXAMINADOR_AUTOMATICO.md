@@ -175,6 +175,12 @@ Antes de ejecutar cualquier caso, un "doctor" comprueba con el PATH fijo del ven
 
 Si falta algo, el doctor devuelve `EXAM_ENV_NOT_READY:<qué>` sin ejecutar nada. **Ese bloqueo no cuenta como vuelta**: se arregla el entorno con `examiner_env.sh` (o se informa lo que falta, ver §0.1) y se repite.
 
+**Dependencias integradas (CHG-1010).** Antes del doctor y de construir nada, `publish_exam.py` comprueba que cada lote del que depende el lote de la tarea esté integrado en la base del `--worktree`, por su tarea, su variante de registro o su sucesor.
+- `EXAM_DEPENDENCY_NOT_INTEGRATED:<lotes>`: la dependencia todavía no está en main. **No cuenta como vuelta.** No se escribe ni se publica nada; se deja la tarea pendiente y se reintenta cuando la dependencia esté integrada (normalmente CP3.6 no pide el examen antes).
+- `EXAM_DEPENDENCY_UNVERIFIED:HISTORY`: el clon no tiene historial completo (§0). Se vuelve a clonar.
+
+El T40 de la rama `exam/<tarea>` repite el control con la base de la rama: `REHEARSAL_FAIL:EXAM_DEPENDENCY_NOT_INTEGRATED:<lotes>`.
+
 Los rechazos del examen incluyen el motivo del ejecutor, sin ninguna salida del oráculo:
 - `EXAM_REFERENCE_DOES_NOT_PASS:<reason>:<código>`;
 - `EXAM_MUTANTS_NOT_FUNCTIONAL:<mutante>=<reason>:<código>,...`.

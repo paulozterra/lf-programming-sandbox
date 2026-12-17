@@ -1121,12 +1121,31 @@ def gate_source(root: Path, a):
                               capture_output=True, text=True, timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, "BASE")) from None
+    # CHG-1010: a new exam is built only on a base where every lot its lot
+    # depends on is integrated (by its task, its variant or its successor).
+    # After the static checks, before the doctor and any build: a wait, not a
+    # round of the examiner. Never reads an exam.
+    from pilot.orchestrator.exam_dependencies import (
+        DependencyUnverified, blocked as dependency_blocked, pending_dependencies)
+    # An unreadable plan keeps the registration's own, more precise code
+    # (SPEC_UNRESOLVED:<code>); if the registration resolves it, it still blocks.
+    plan_unverified = None
+    try:
+        pending = pending_dependencies(root, a.request, a.task, a.worktree)
+    except DependencyUnverified as exc:
+        if not str(exc).endswith(":PLAN"):
+            raise ExamBlocked(str(exc)) from None
+        plan_unverified, pending = str(exc), []
+    if pending:
+        raise ExamBlocked(dependency_blocked(pending))
     try:
         spec, artifacts = gate.simulated_registration(
             ROOT, root, a.request, a.task, a.worktree, base,
             project=getattr(a, "project_ref", None) or "lf_java")
     except gate.GateSpecUnresolved as exc:
         raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
+    if plan_unverified:
+        raise ExamBlocked(plan_unverified)
     with tempfile.TemporaryDirectory(prefix="lf-exam-gate-") as tmp:
         source = clean_copy(a.worktree, Path(tmp) / "source")
         try:
