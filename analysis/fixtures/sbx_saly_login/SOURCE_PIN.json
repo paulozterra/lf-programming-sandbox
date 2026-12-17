@@ -6,17 +6,17 @@
   "files": [
     {
       "file": "screen_contract.json",
-      "sha256": "9909fe85be846cdc0ea1868560deb6a5c9176f11d7aee955790956965482bf45",
+      "sha256": "7f43de4689bd4328827a089b6e4001fd5b4fb47b8efa74bf31d9ac11447c1446",
       "imitates": "lf_ops.fn_screen_contract_v1"
     },
     {
       "file": "direct_rules.json",
-      "sha256": "e737df9e5bd5873ec473a6eda4a4bd5c846cd89999eb757f6618de20ff39f436",
+      "sha256": "1f23d66e3d8bef8d30a41e4f282b38cc326e0b7fa9397c7e252ae9918f9ec6e8",
       "imitates": "lf_ops.pantallas + lf_ops.reglas_pantallas + lf_ops.reglas"
     },
     {
       "file": "effective_rules.json",
-      "sha256": "b2d95bac39f3815bc7b1eb3daee3b9ea97fa72a6292b77dbc04382ed1ccb280a",
+      "sha256": "f06829cf885d54e98efd9402337c97748e707b59c9b9735473685a42b6a2ad73",
       "imitates": "programacion.fn_input_effective_rule_links_v1"
     },
     {
