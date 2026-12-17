@@ -7,7 +7,10 @@ versioned in ``analysis/profile/sandbox_technical_profile_v1.json`` (schema
 generated from the JSON and reproduces the approved text byte for byte.
 CHG-0968: v1.1 (``sandbox_technical_profile_v1_1.json``) changes only P2.1 and
 P2.2, as the owner approved them on 14/12/2026; new requests pin it, admitted
-ones keep their v1 pin (VERSIONS).
+ones keep their v1 pin (VERSIONS). CHG-1051: v1.2 (``..._v1_2.json``) changes
+only P3.5, extended by the owner on 16/12/2026: an HTTP 502 or 504 reaching the
+client counts as a network error (the ficha's network error, no reference
+code, whatever its body). New requests pin v1.2; earlier pins stay as recorded.
 
 ``check(root)`` is what the analysis uses. The profile is valid when the file
 exists, is not a link, parses, follows its schema, its ``content_sha256``
@@ -35,9 +38,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 # Every approved version, with its schema and its view. The last one is what
 # NEW requests check and pin (CHG-0968: v1.1, P2.1 and P2.2 approved by the
-# owner on 14/12/2026). Earlier versions stay in the repository, unchanged and
-# still verifiable: admitted requests keep the pin they recorded (rule 8) and
-# PG-06 reads that very file at their source commit.
+# owner on 14/12/2026; CHG-1051: v1.2, P3.5 extended on 16/12/2026). Earlier
+# versions stay in the repository, unchanged and still verifiable: admitted
+# requests keep the pin they recorded (rule 8) and PG-06 reads that very file
+# at their source commit.
 VERSIONS = {
     "analysis/profile/sandbox_technical_profile_v1.json": (
         "analysis/profile/sandbox_technical_profile_v1.schema.json",
@@ -45,8 +49,12 @@ VERSIONS = {
     "analysis/profile/sandbox_technical_profile_v1_1.json": (
         "analysis/profile/sandbox_technical_profile_v1_1.schema.json",
         "analysis/profile/sandbox_technical_profile_v1_1.md"),
+    # CHG-1051: P3.5 extended (502 and 504 are a network error), owner 16/12/2026.
+    "analysis/profile/sandbox_technical_profile_v1_2.json": (
+        "analysis/profile/sandbox_technical_profile_v1_2.schema.json",
+        "analysis/profile/sandbox_technical_profile_v1_2.md"),
 }
-PATH = "analysis/profile/sandbox_technical_profile_v1_1.json"
+PATH = "analysis/profile/sandbox_technical_profile_v1_2.json"
 SCHEMA_PATH, VIEW_PATH = VERSIONS[PATH]
 SCHEMA_VERSION = "SBX_TECHNICAL_PROFILE_V1"
 PIN_VERSION = "SBX_TECHNICAL_PROFILE_PIN_V1"
