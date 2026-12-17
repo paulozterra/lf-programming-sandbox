@@ -26,21 +26,111 @@ paths:
         por validación de esquema. Verifica bcrypt con hash ficticio si no existe la cuenta;
         no revela qué dato falló. El servidor decide el acceso y falla cerrado. La BD no
         disponible devuelve 503; otras excepciones no controladas devuelven 500.
-        La política SBX-SALY-LOGIN-P-LOCKOUT cuenta fallos INVALID_CREDENTIALS del correo
-        normalizado dentro de window_seconds y posteriores al último ingreso exitoso.
-        Al quinto fallo en 15 minutos bloquea 15 minutos; los valores son provisionales y
-        provienen de parámetros centrales app.saly., no del código. Durante el bloqueo
-        devuelve 429 LOCKED sin verificar contraseña y registra LOCKED sin sumar al conteo;
-        al expirar reinicia el conteo. El Retry-After es el tiempo restante en segundos,
-        redondeado hacia arriba, mínimo 1. El éxito reemplaza atómicamente la sesión activa
-        de la misma cuenta y portal; un fallo no la revoca. Registra intentos fallidos
-        INVALID_CREDENTIALS y LOCKED en sbx_saly_login_attempts, sin contraseña; el éxito
-        se reconoce por sbx_saly_sessions.created_at. Las cuentas usan sbx_saly_accounts.
-        El ingreso exitoso, fallo de credenciales, bloqueo, reemplazo y cierre de sesión
-        generan una línea de log estructurado por evento con correlation_id, sin tabla
-        de auditoría ni correo, contraseña o token en telemetría. El cliente no registra
-        ocurrencias, no reintenta automáticamente y ante timeout o red muestra
-        SBX-SALY-LOGIN-E-NETWORK. Limpia la contraseña tras cualquier resultado no exitoso.
+        Los campos se validan al perder foco y al enviar; si alguno falla no se
+        envía la petición y el foco se coloca en el primero con error. Al teclear
+        la contraseña con Bloq Mayús activo, aparece una nota bajo el campo; se
+        oculta al salir de este. Se permite pegar y autocompletar: el correo usa
+        autocomplete=username y la contraseña autocomplete=current-password.
+        La contraseña solo vive en memoria durante el intento y nunca se persiste
+        en navegador, registros, analítica o grabaciones; tras cualquier fallo se
+        vacía el campo. Analítica, errores y logs omiten correo y contraseña.
+        El navegador no comprueba las credenciales por su cuenta ni concede acceso
+        si falla el servicio: el servidor es la única autoridad de autenticación.
+        Credenciales inválidas, cuenta ausente, inactiva o sin permiso producen
+        idéntico mensaje genérico y tiempo de respuesta, sin revelar qué dato falló.
+        La política SBX-SALY-LOGIN-P-LOCKOUT se evalúa ANTES de verificar
+        contraseña: para el correo normalizado recorre en orden los fallos
+        INVALID_CREDENTIALS almacenados después del último ingreso exitoso,
+        SIN ventana de tiempo. Cada cinco fallos consecutivos establecen un
+        bloqueo de 15 minutos desde el quinto fallo. Ese quinto fallo todavía
+        devuelve 401 INVALID_CREDENTIALS y se registra; solo el intento posterior
+        mientras persiste el bloqueo devuelve 429 LOCKED, sin verificar contraseña.
+        Para reconstruir el estado de bloqueo (replayLock del login B2B),
+        se recorre cronológicamente cada fallo INVALID_CREDENTIALS previo al intento.
+        Si el fallo está antes del lock_until de un bloqueo ya establecido, no suma;
+        si ocurre después de expirar el lock_until, se reinicia el contador a cero
+        antes de contarlo. Cada max_failed_attempts fallos seguidos fija
+        lock_until = momento del último fallo contado + lock_seconds.
+        Si el último lock_until es posterior al instante actual, el correo
+        está bloqueado. Los fallos anteriores a un bloqueo ya transcurrido
+        no pueden mantener ese bloqueo vigente: no hay ventana móvil.
+        Durante el bloqueo, el intento se registra como LOCKED sin contarse.
+        Cuando expira el bloqueo, se reinicia el conteo a cero.
+        El aviso corresponde a acceso limitado.
+        El Retry-After es el tiempo restante en segundos, redondeado hacia arriba,
+        mínimo 1. Umbral y duración son provisionales según la política
+        (decisión del owner del 14/12/2026), leídos de parámetros centrales
+        app.saly., con unidades y valores seguros de respaldo, nunca hardcodeados.
+        Igual que el resto de duraciones, esperas, bloqueos y vencimientos.
+        El éxito reemplaza atómicamente la sesión activa de la misma cuenta y
+        portal; un fallo no la revoca. Registra intentos INVALID_CREDENTIALS y
+        LOCKED en sbx_saly_login_attempts, sin contraseña; los éxitos se reconocen
+        por sbx_saly_sessions.created_at y las cuentas por sbx_saly_accounts.
+        El ingreso exitoso, fallo de credenciales, bloqueo, reemplazo y logout
+        generan una línea de log estructurado por evento con correlation_id, sin
+        tabla de auditoría ni correo, contraseña o token en telemetría.
+        Cada error recibe del servidor trace_code y correlation_id y queda
+        registrado allí, pero el cliente no registra ocurrencias. Cada error
+        muestra solo título, mensaje, botón de acción y código de referencia,
+        nunca detalles técnicos. Ante timeout según la política o fallo de red,
+        el cliente muestra SBX-SALY-LOGIN-E-NETWORK, no concede acceso y no
+        reintenta automáticamente. El campo de contraseña queda vacío al fallar.
+      x-lockout-policy:
+        policy_code: SBX-SALY-LOGIN-P-LOCKOUT
+        precedent: sbxb2blogin.replayLock
+        normalized_identity: email
+        failure_outcome: INVALID_CREDENTIALS
+        failure_history:
+          after_last_success: true
+          ordered_by: [occurred_at, id]
+          sliding_window: false
+        evaluation_order: before_password_verification
+        replay:
+          threshold: max_failed_attempts
+          lock_until: threshold_failure_at + lock_seconds
+          failures_during_active_lock_count: false
+          after_expired_lock: reset_to_zero
+          currently_locked: last_lock_until_after_now
+        parameters:
+          threshold: app.saly.auth.max-failures
+          lock_seconds: app.saly.auth.lock-seconds
+          source: central_policy
+          values_provisional: true
+        threshold_failure:
+          http_status: 401
+          outcome: INVALID_CREDENTIALS
+          recorded: true
+        active_lock:
+          http_status: 429
+          outcome: LOCKED
+          verify_password: false
+          recorded: true
+          counts_toward_threshold: false
+        retry_after:
+          unit: seconds
+          rounding: ceil
+          minimum: 1
+      x-client-error-presentation:
+        SBX-SALY-LOGIN-E-CREDENTIALS:
+          title: '¿Problemas para ingresar?'
+          message: 'No pudimos validar tus datos. Revísalos e inténtalo otra vez.'
+          action_label: Entendido
+          action: RETURN_TO_FORM_NO_RESUBMIT
+        SBX-SALY-LOGIN-E-LOCKED:
+          title: 'Acceso limitado por un momento'
+          message: 'Por seguridad, vuelve a intentarlo más tarde.'
+          action_label: Entendido
+          action: RETURN_TO_FORM_NO_RESUBMIT
+        SBX-SALY-LOGIN-E-NETWORK:
+          title: 'Sin conexión'
+          message: 'Revisa tu conexión e inténtalo de nuevo.'
+          action_label: Entendido
+          action: RETURN_TO_FORM_NO_RESUBMIT
+        SBX-SALY-LOGIN-E-UNEXPECTED:
+          title: 'No pudimos completar la operación'
+          message: 'Inténtalo de nuevo o comunícate con soporte.'
+          action_label: Entendido
+          action: RETURN_TO_FORM_NO_RESUBMIT
       x-requirement-ids:
         - REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION
         - REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY
@@ -48,11 +138,13 @@ paths:
         - REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK
         - REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION
         - REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE
+        - REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL
         - REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS
         - REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY
         - REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE
         - REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY
+        - REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT
         - REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT
         - REQ-SBX-SALY-LOGIN-R-DATA-ACCOUNTS-BACKEND
@@ -60,7 +152,9 @@ paths:
         - REQ-SBX-SALY-LOGIN-R-DATA-SESSIONS-BACKEND
         - REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS
         - REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE
+        - REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-ERROR-TRACE
+        - REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API
         - REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE
@@ -68,7 +162,9 @@ paths:
         - REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-LINKS-PENDING
         - REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES
+        - REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII
+        - REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND
         - REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY
         - REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS
         - REQ-SBX-SALY-LOGIN-R-SECURITY-ANTIBOT
@@ -120,7 +216,7 @@ paths:
             Retry-After:
               description: Segundos restantes del bloqueo, redondeados hacia arriba, mínimo 1 en ejecución.
               required: true
-              schema: {type: integer, minimum: 0}
+              schema: {type: integer, minimum: 1}
           content:
             application/json:
               schema:
