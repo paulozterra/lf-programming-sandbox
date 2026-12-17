@@ -1560,6 +1560,7 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
             spec = registration["task_spec"]
             from pilot.orchestrator.worker_template_contract import validate_template_worker
             from pilot.orchestrator.native_lot_binding import map_profile
+            from pilot.worker_v08.visible_output_limit import same_command
             validate_template_worker({"task_spec": spec}, lot["area"])
             if (companion.get("lot_id") != lot["id"]
                     or sorted(spec["write_path_patterns"]) != sorted(lot["write_paths"])
@@ -1578,7 +1579,10 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
                     or any(original_spec.get(k) != spec[k] for k in
                            ("objective", "write_path_patterns", "allow_deletions", "max_patch_bytes",
                             "max_changed_files", "max_context_bytes", "max_attempts"))
-                    or any(cmd not in spec["acceptance_commands"]
+                    # CHG-1027: the registration may raise a test-suite
+                    # command's output limit; nothing else may differ.
+                    or any(not any(same_command(cmd, registered)
+                                   for registered in spec["acceptance_commands"])
                            for cmd in original_spec["acceptance_commands"])):
                 raise ValueError("F1C_ACCEPTANCE_MISMATCH")
             base = spec["base_head_sha"]

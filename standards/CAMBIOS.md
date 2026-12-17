@@ -533,6 +533,7 @@
 | CHG-1021 | ADDITIVE | Contexto del lote que no cabe: el informe T7 del pedido cede primero como vista del lote; los controles siguen leyendo el informe completo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1436 |
 | CHG-1022 | ADDITIVE | Examinador: después de reclamar, relee los comentarios y se retira si otra corrida reclamó antes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1437 |
 | CHG-1023 | ADDITIVE | Las pruebas no escriben la configuración git del checkout: identidad por entorno y guardia en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1440 |
+| CHG-1027 | ADDITIVE | Límite de salida de los comandos visibles que corren la suite de Maven: 128000 bytes al registrar, sin tocar plantillas ni lo que ve GPT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |

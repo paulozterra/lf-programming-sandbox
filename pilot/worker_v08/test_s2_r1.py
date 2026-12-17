@@ -558,8 +558,12 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     "pilot/auto_integrate.py": "56eff6072e62dddc5103fbd96f89d182c7183e9c4d2af730a0e8df7fe7924e45",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+    # CHG-1027 (owner, 17/12/2026: raise the visible output limit of the
+    # test-suite commands): F1C accepts a registered command equal to the
+    # template's or to it with that limit (visible_output_limit.same_command);
+    # nothing else changes (test_chg1027_visible_output_limit).
     "pilot/orchestrator/intervention_report.py":
-        "d868b8f0599be49135e70dc172d941d2c11539b801c0a72c6182b84033b5b5f9",
+        "14d0e51a03850fc4b66932f4a75a70c2d75cd8025ee6ea4300e9ae228298ef75",
     "pilot/worker_v08/native_run_history.py":
         "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
     "pilot/orchestrator/native_verified_integration.py":
