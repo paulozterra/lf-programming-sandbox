@@ -937,34 +937,42 @@
   {
    "code": "SBX-SALY-ASSET-LOGO-NAVY-WIDE",
    "kind": "IMAGE",
+   "origin": "REPO",
    "approval": "APPROVED",
    "approval_ref": "CHG-0939",
-   "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
    "path": "frontend/public/brand/saly/sbx-saly-logo-navy-wide.png",
-   "usage": "Logo claro sobre la foto en el panel de marca (escritorio y tableta) y en la fila de marca móvil con tema oscuro"
+   "sha256": "94c4423a20c74e6100fcef8899b5403ba6dfa16bb423e948346d3a59d3eb1cc1",
+   "usage": "Logo del panel de marca sobre la foto (escritorio y tableta), recortado con la máscara SBX-SALY-ASSET-LOGO-MASK para que quede claro y sin su fondo; y logo de la fila de marca móvil con tema oscuro"
   },
   {
    "code": "SBX-SALY-ASSET-LOGO-LIGHT",
    "kind": "IMAGE",
+   "origin": "REPO",
    "approval": "APPROVED",
    "approval_ref": "CHG-0939",
-   "sha256": "c7bcdb325ccef9b2e03aed345cfa1a2e4aa232f08dfed1ed39ce79e8c51de9d2",
    "path": "frontend/public/brand/saly/sbx-saly-logo-light.png",
-   "usage": "Logo en la fila de marca móvil con tema claro"
+   "sha256": "c7bcdb325ccef9b2e03aed345cfa1a2e4aa232f08dfed1ed39ce79e8c51de9d2",
+   "usage": "Logo de la fila de marca móvil con tema claro"
   },
   {
    "code": "SBX-SALY-ASSET-LOGIN-BG",
    "kind": "IMAGE",
+   "origin": "PROTOTYPE",
    "approval": "PENDING_OWNER",
-   "usage": "Foto a pantalla completa bajo el velo en escritorio y tableta",
-   "fallback": "Degradado de saly_brand_navy a saly_cta bajo el mismo velo mientras la licencia está pendiente"
+   "path": "frontend/public/brand/saly/sbx-saly-login-bg.jpg",
+   "sha256": "dbb546375246a5221a172c7bdd657af8aaca658703f4902e504896e07b327b9e",
+   "usage": "Foto a pantalla completa bajo el velo oscuro en escritorio y tableta, recortada para cubrir la ventana",
+   "fallback": "Fondo liso oscuro del tema bajo el mismo velo"
   },
   {
    "code": "SBX-SALY-ASSET-LOGO-MASK",
    "kind": "IMAGE",
+   "origin": "PROTOTYPE",
    "approval": "PENDING_OWNER",
-   "usage": "Máscara que recorta el logo claro del panel de marca",
-   "fallback": "Logo aprobado SBX-SALY-ASSET-LOGO-NAVY-WIDE sin máscara, con la misma caja"
+   "path": "frontend/public/brand/saly/sbx-saly-login-logo-mask.png",
+   "sha256": "5573f0503ddb3dd1029221a9ee336d0e28155c392598286628dbf294da146995",
+   "usage": "Máscara CSS (mask-image, 100% x 100%) del logo SBX-SALY-ASSET-LOGO-NAVY-WIDE en el panel de marca: deja ver solo la palabra y la sonrisa, sin el fondo azul marino",
+   "fallback": "Logo SBX-SALY-ASSET-LOGO-NAVY-WIDE sin máscara, con la misma caja"
   }
  ],
  "requirements": [
