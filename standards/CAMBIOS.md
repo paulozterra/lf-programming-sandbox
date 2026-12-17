@@ -533,4 +533,4 @@
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |
-| CHG-1053 | EDITORIAL | Rutina UX: sin entrada en SOURCE_PIN (la T7 fija la especificación por su huella) y activos siempre con archivo (reutilizar o extraer del prototipo); excepción de regla 3 para la foto de fondo del login de Saly |  | paulozterra |  |
+| CHG-1053 | EDITORIAL | Rutina UX: sin entrada en SOURCE_PIN (la T7 fija la especificación por su huella) y activos siempre con archivo (reutilizar o extraer del prototipo); excepción de regla 3 para la foto de fondo del login de Saly |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1435 |
