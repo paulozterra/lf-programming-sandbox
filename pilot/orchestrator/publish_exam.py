@@ -750,7 +750,13 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
                     raise ExamBlocked("EXAM_VISIBLE_COMMANDS_UNRESOLVED")
                 if argv[0] == "lf-python":
                     argv[0] = python
-                if _visible_command(argv, case, int(cmd.get("timeout_seconds", 600)), task=task) != 0:
+                limit = cmd.get("max_output_bytes")
+                code = _visible_command(argv, case, int(cmd.get("timeout_seconds", 600)), task=task,
+                                        max_output=limit if type(limit) is int else None)
+                if code == OUTPUT_LIMIT_EXCEEDED:
+                    # CHG-1026: the Worker kills it at the same size (req1426backend2).
+                    raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name + ":" + OUTPUT_LIMIT_EXCEEDED)
+                if code != 0:
                     raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name)
             elapsed = time.monotonic() - started
         finally:
@@ -760,16 +766,31 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
     return elapsed
 
 
-def visible_env() -> dict:
+OUTPUT_LIMIT_EXCEEDED = "OUTPUT_LIMIT_EXCEEDED"
+
+
+def visible_env(runtime_root: Path | None = None) -> dict:
     """CHG-0793: the environment of a visible command in the preflight, as the
-    Worker gives it (worker_db_env.worker_database_environment): command_env()
-    plus the approved DB_* values and the libpq PG* variables derived from
-    them, so `psql` (DATA's data-migration-visible) reaches the disposable
-    database exactly as in the Worker (EKB DATA_VISIBLE_NO_DB_CONN). Without
-    DB_* nothing is added (offline tasks); incomplete or untrusted DB_* add
-    nothing either: the environment doctor has already blocked on them."""
+    Worker gives it (worker_db_env.worker_database_environment): the fictitious
+    fixture credentials plus the approved DB_* values and the libpq PG*
+    variables derived from them, so `psql` (DATA's data-migration-visible)
+    reaches the disposable database exactly as in the Worker (EKB
+    DATA_VISIBLE_NO_DB_CONN). Without DB_* nothing is added (offline tasks);
+    incomplete or untrusted DB_* add nothing either: the environment doctor has
+    already blocked on them.
+
+    CHG-1026: the base is the vendor executor's own command environment
+    (worker_commands._command_environment: fixed PATH, an empty HOME and TMPDIR
+    under ``runtime_root``, CI, C.UTF-8), never the session's: before, the
+    preflight inherited the whole session (its HOME and ~/.m2, PATH, JAVA_HOME,
+    JAVA_TOOL_OPTIONS, locale), so a reference could pass here and fail in the
+    T40 with the same command (req1426backend2, #1460)."""
     from pilot.worker_v08 import worker_db_env
-    env = command_env()
+    from pilot.worker_v08.fixture_credentials import fixture_environment
+    from programming_agent_runner import worker_commands
+    if runtime_root is None:
+        runtime_root = Path(tempfile.mkdtemp(prefix="lf-exam-visible-env-"))
+    env = {**worker_commands._command_environment(Path(runtime_root)), **fixture_environment()}
     try:
         approved = worker_db_env._approved_environment()
     except ValueError:
@@ -781,7 +802,8 @@ def visible_env() -> dict:
     return env
 
 
-def _visible_command(argv: list, case: Path, timeout: int, task: str | None = None):
+def _visible_command(argv: list, case: Path, timeout: int, task: str | None = None,
+                     max_output: int | None = None):
     """CHG-0741: one visible command with the Worker executor's semantics
     (vendor run_acceptance_command): stdin closed, stdout/stderr to a file
     (never a pipe: a background child that inherits them, like the JVM forked
@@ -790,7 +812,12 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
     before (command_env; CHG-0793: plus DB_*/PG* as in the Worker, see
     visible_env). Returns the exit code, or None if it could not
     start or timed out. CHG-0761: LF_WORKER_TASK is the task being published
-    (as the Worker's bridge sets it), never one inherited from the session."""
+    (as the Worker's bridge sets it), never one inherited from the session.
+    CHG-1026: each command gets its own empty HOME and TMPDIR, as the vendor's
+    run_acceptance_command does (a fresh runtime directory per command), and
+    with ``max_output`` (the command's max_output_bytes) it is killed once
+    stdout + stderr pass that size, as the Worker does: then it returns
+    OUTPUT_LIMIT_EXCEEDED."""
     import signal
     import time
     from pilot.worker_v08.worker_db_env import TASK_NAME
@@ -800,34 +827,62 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
         if CLEANUP_DIAGNOSTIC is not None:
             _report({"event": "visible", "argv": list(argv), "ended": ended,
                      "seconds": round(time.monotonic() - started, 3), "tail": _tail(output)})
-    env = visible_env()
-    env.pop("LF_WORKER_TASK", None)
-    if isinstance(task, str) and TASK_NAME.fullmatch(task):
-        env["LF_WORKER_TASK"] = task
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryDirectory(prefix="lf-exam-command-") as runtime, \
+            tempfile.TemporaryFile() as output:
+        env = visible_env(Path(runtime))
+        env.pop("LF_WORKER_TASK", None)
+        if isinstance(task, str) and TASK_NAME.fullmatch(task):
+            env["LF_WORKER_TASK"] = task
+        return _run_visible(argv, case, env, output, timeout, max_output, timed, signal, time)
+
+
+def _run_visible(argv, case, env, output, timeout, max_output, timed, signal, time):
+    """The body of _visible_command. CHG-1026: like the vendor executor, it
+    checks the size of stdout + stderr while the command runs and kills the
+    group once it passes ``max_output`` (OUTPUT_LIMIT_EXCEEDED)."""
+    def kill() -> None:
         try:
-            process = subprocess.Popen(argv, cwd=case, env=env,
-                                       stdin=subprocess.DEVNULL, stdout=output,
-                                       stderr=output, start_new_session=True)
+            os.killpg(process.pid, signal.SIGKILL)
         except OSError:
-            timed("START_FAILED")
-            _diagnose(argv, "START_FAILED", None)
-            return None
+            pass
+        process.wait()
+
+    def oversize() -> bool:
+        return max_output is not None and os.fstat(output.fileno()).st_size > max_output
+
+    try:
+        process = subprocess.Popen(argv, cwd=case, env=env,
+                                   stdin=subprocess.DEVNULL, stdout=output,
+                                   stderr=output, start_new_session=True)
+    except OSError:
+        timed("START_FAILED")
+        _diagnose(argv, "START_FAILED", None)
+        return None
+    deadline = time.monotonic() + timeout
+    while True:
         try:
-            code = process.wait(timeout=timeout)
+            code = process.wait(timeout=max(0.0, min(0.05, deadline - time.monotonic())))
+            break
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except OSError:
-                pass
-            process.wait()
-            timed("TIMEOUT", output)
-            _diagnose(argv, "TIMEOUT", output)
-            return None
-        timed("EXIT:" + str(code), output)
-        if code != 0:
-            _diagnose(argv, "EXIT:" + str(code), output)
-        return code
+            if oversize():
+                kill()
+                timed(OUTPUT_LIMIT_EXCEEDED, output)
+                _diagnose(argv, OUTPUT_LIMIT_EXCEEDED, output)
+                return OUTPUT_LIMIT_EXCEEDED
+            if time.monotonic() >= deadline:
+                kill()
+                timed("TIMEOUT", output)
+                _diagnose(argv, "TIMEOUT", output)
+                return None
+    if oversize():
+        # Finished, but past the limit: the Worker fails it all the same.
+        timed(OUTPUT_LIMIT_EXCEEDED, output)
+        _diagnose(argv, OUTPUT_LIMIT_EXCEEDED, output)
+        return OUTPUT_LIMIT_EXCEEDED
+    timed("EXIT:" + str(code), output)
+    if code != 0:
+        _diagnose(argv, "EXIT:" + str(code), output)
+    return code
 
 
 # CHG-0775: opt-in diagnostic of a failing visible command, for the examiner
@@ -836,6 +891,13 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
 # gets the argv, how it ended and the raw tail; the caller must sanitize it.
 VISIBLE_DIAGNOSTIC = None
 DIAGNOSTIC_TAIL_BYTES = 64 * 1024
+
+
+def show_visible_failure(argv: list, ended: str, tail: str) -> None:
+    """CHG-1026 (--show-visible-failure): the examiner's own reference output,
+    for its private session only; publish_exam's verdict never depends on it."""
+    print(f"VISIBLE_FAILURE ended={ended} argv={' '.join(map(str, argv))[:300]}", file=sys.stderr)
+    print(tail[-DIAGNOSTIC_TAIL_BYTES:], file=sys.stderr)
 
 
 def _tail(output) -> str:
@@ -1421,7 +1483,13 @@ def main() -> int:
     p.add_argument("--convention", choices=("v2", "v1"), default="v2",
                    help="S2: v2 (default) for every new exam; v1 only with --add-reference "
                         "for a legacy exam already published")
+    p.add_argument("--show-visible-failure", action="store_true",
+                   help="CHG-1026: print to stderr, in this private session only, how a failing "
+                        "visible command ended and the tail of its output (never to an issue)")
     a = p.parse_args()
+    if a.show_visible_failure:
+        global VISIBLE_DIAGNOSTIC
+        VISIBLE_DIAGNOSTIC = show_visible_failure
     try:
         from pilot.orchestrator.request_lifecycle import require_open, request_for_task, RequestStateError
         def lifecycle_guard():
