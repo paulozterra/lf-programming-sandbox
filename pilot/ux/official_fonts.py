@@ -12,7 +12,7 @@ archive, checks its size and sha256, and writes only the registry's members
 archive reaches the repository.
 
   python3 -m pilot.ux.official_fonts fetch --code INTER_4_1 [--archive <zip>]
-  python3 -m pilot.ux.official_fonts asset --code INTER_4_1 --asset SBX-FONT-INTER --usage "..."
+  python3 -m pilot.ux.official_fonts asset --code INTER_4_1 --asset <código del activo> --usage "..."
   python3 -m pilot.ux.official_fonts check
 """
 from __future__ import annotations
