@@ -1070,7 +1070,10 @@ def test_ficha_deferred_never_touches_the_repository_ficha(tmp_path):
     import ficha_deferred as fdef
 
     def digest(folder):
-        return {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(folder.iterdir())}
+        # CHG-1064: a ficha folder may hold subfolders (mockups/, CHG-1062);
+        # every file counts, by its path inside the ficha.
+        return {f.relative_to(folder).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
+                for f in sorted(folder.rglob("*")) if f.is_file()}
 
     live = ROOT / fdef.SPEC["fixture"]
     before = digest(live)

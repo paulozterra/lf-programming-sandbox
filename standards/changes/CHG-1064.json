@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1064",
+  "title": "Las pruebas que recorren la carpeta de una ficha toleran la subcarpeta mockups/ (hueco de CHG-1062)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Aviso del coordinador del 17/12/2026: el PR 1453 de la rutina UX falla en estándares por test_ficha_deferred_never_touches_the_repository_ficha (IsADirectoryError en mockups/)."
+  },
+  "reason": "Aviso del coordinador del 17/12/2026: el PR de la rutina UX con la especificación v2 del login (PR 1453, Inter y maquetas) falla en «estándares» por pilot/rehearsal/test_route_rehearsal.py::test_ficha_deferred_never_touches_the_repository_ficha, con IsADirectoryError en analysis/fixtures/sbx_saly_login/mockups. Es un hueco de CHG-1062: esa prueba suponía que la carpeta de una ficha no tiene subcarpetas.\n\nQUÉ CAMBIA:\n1. pilot/rehearsal/test_route_rehearsal.py: la huella de la ficha viva recorre la carpeta completa (rglob) y cuenta cada archivo por su ruta dentro de la ficha. Antes leía con iterdir() y read_bytes() también las subcarpetas, y se caía. Ahora un cambio dentro de mockups/ también cuenta como tocar la ficha, que es lo que la prueba quiere vigilar.\n2. pilot/ux/test_chg1064_ficha_subdirs.py (nuevo, en el paso UX del CI): una copia de la ficha del login con y sin una subcarpeta mockups/ (con un PNG, un índice y una subcarpeta anidada) da exactamente la misma lectura en FixtureHost.read_all y el mismo inventario de huecos (ficha_gaps_inventory).\n3. No cambia ningún código productivo: todos los lectores que recorren la carpeta de una ficha ya leen solo los archivos que nombran (ver inventario).\n\nINVENTARIO DE LECTORES (búsqueda de iterdir, glob, rglob, os.walk, os.listdir y listados sobre analysis/fixtures/<ficha> y sus copias fijadas):\n| Lector | Cómo recorre | Con mockups/ |\n| analysis/host/fixture_readback_host.py (FixtureHost, A1–A9) | lee solo los archivos de SOURCE_PIN | tolera; la subcarpeta no está en el pin (prueba nueva) |\n| analysis/host (catálogos de fichas, req1323_ficha) | glob */SOURCE_PIN.json | tolera |\n| pilot/metrics/ficha_gaps_inventory.py | glob sbx_*, salta lo que no es carpeta, from_fixture lee archivos con nombre | tolera (prueba nueva) |\n| pilot/ux/visual_tests.py (check_fichas, undeclared_public_files) | itera fichas y lee archivos con nombre; mockups/ la trata mockups.check (CHG-1062) | tolera y valida |\n| pilot/ux/asset_match.py | itera fichas, lee visual_spec.json | tolera |\n| pilot/ux/prototype_store.py | glob */screen_contract.json | tolera |\n| pilot/rehearsal/ficha_decision.py y technical_profile.py | solo nombres de carpetas de pedido | tolera |\n| pilot/orchestrator/reuse_assessment.py, t7_entry.py, t4_admission.py, schema_index.py | raíces de código, carpeta del pedido o migraciones; no fichas | no aplica |\n| pruebas test_chg0971, test_rule_coverage, test_chg0967, test_fixture_readback_host | solo nombres de fichas o carpetas de salida | tolera |\n| pilot/rehearsal/test_route_rehearsal.py::test_ficha_deferred_never_touches_the_repository_ficha | iterdir() + read_bytes() de cada entrada | FALLABA: corregido aquí |\n\nENSAYO (local, árbol desechable de main de2ef3a7 con el PR 1453 mezclado, cabeza 726c1258, y con este cambio):\n- Sin el arreglo, la prueba falla con IsADirectoryError; con el arreglo, test_route_rehearsal.py y la prueba nueva pasan (113).\n- Todas las pruebas pytest que corren los workflows (232 destinos, en 4 bloques): solo fallan las 6 que ya fallan en main en este entorno (test_atomize::test_three_areas_without_fixture_uses_pg02_pg05, test_package_to_lots::test_owner_decision_one_real_pg04_lot y 4 de test_plan_lots); ninguna por mockups/.\n- Pasos no pytest con el PR 1453 encima: check-fichas, prototype_store verify, official_fonts check, verify_source_manifest y los run_a1_* de las fichas.\n\nREGLA 8: no cambia código productivo; solo una prueba se vuelve más estricta (también vigila las subcarpetas de la ficha). Los 18 pedidos no cambian.\n\nPRESUPUESTO DE API: 0 llamadas. API_CALLS:CHG1064:0.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo que lo demuestra |\n| test_route_rehearsal (prueba de ficha diferida) | ficha viva del login | CI «estándares» | huella recursiva por ruta relativa | — | pasa con y sin mockups/; falla sin el arreglo con el PR 1453 |\n| FixtureHost (A1–A9) | SOURCE_PIN | análisis, T7 | nada | lee solo el pin | test_chg1064 (lectura idéntica) |\n| ficha_gaps_inventory | fichas | aviso de huecos | nada | — | test_chg1064 (inventario idéntico) |\n| check_fichas y mockups.check (CHG-1062) | especificación e índice | CI (chequeo requerido) | nada | — | check-fichas OK con el PR 1453 |\n| PR 1453 de la rutina UX | main | owner | nada en su rama | se vuelve a correr su CI cuando esto entre | ensayo con el PR 1453 encima |\n\nREGLA 3 y 4: no trae activos; no se leyeron exámenes ni referencias. No se tocaron vendor/, secretos ni protecciones.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/ux/test_chg1064_ficha_subdirs.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1064.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {}
+}
