@@ -1832,7 +1832,8 @@ def t40_infra_rerun_step(request: str, task: str, t40_run: dict, step: str) -> d
         comments = api_list("issues/" + request[4:] + "/comments")
         if not t40.already_announced(comments, task, t40_run["id"]):
             run("gh", "issue", "comment", request[4:], "--repo", REPO, "--body", t40.line(
-                repo=REPO, task=task, run_id=t40_run["id"], step=step, where="registro"))
+                repo=REPO, task=task, run_id=t40_run["id"], step=step, where="registro",
+                attempt=t40_run["run_attempt"]))
     except (ChainBlocked, OSError, ValueError, KeyError, TypeError, AttributeError):
         pass  # Visibility only; the relaunch is already dispatched.
     return dict(outcome, status="T40_INFRA_RERUN_DISPATCHED")

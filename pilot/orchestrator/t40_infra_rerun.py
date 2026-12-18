@@ -267,9 +267,9 @@ def already_announced(comments, task: str, run_id: int) -> bool:
                if isinstance(c, dict) and (c.get("user") or {}).get("login") == "github-actions[bot]")
 
 
-def line(*, repo: str, task: str, run_id: int, step: str, where: str) -> str:
+def line(*, repo: str, task: str, run_id: int, step: str, where: str, attempt: int = 1) -> str:
     url = f"https://github.com/{repo}/actions/runs/{int(run_id)}"
     return (f"<!-- {MARKER}:{task}:{int(run_id)} -->\n"
             f"Relanzamiento automático del ensayo T40 por infraestructura ({where}, sin retirar el examen ni "
-            f"gastar su presupuesto): falló «{step}» en {url} (intento 1); se relanzan sus jobs fallidos "
-            f"(intento 2) en la misma corrida. Si vuelve a fallar, sigue lo de siempre.")
+            f"gastar su presupuesto): falló «{step}» en {url} (intento {int(attempt)}); se relanzan sus jobs "
+            f"fallidos (intento {int(attempt) + 1}) en la misma corrida. Si vuelve a fallar, sigue lo de siempre.")

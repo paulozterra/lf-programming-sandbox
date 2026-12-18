@@ -237,6 +237,7 @@ def test_registration_infra_failure_is_relaunched_without_sweep_nor_retire(world
     body = gh.posts[1][1]["body"]
     assert body.startswith(f"<!-- {t40.MARKER}:{TASK}:{RUN_ID} -->")
     assert "Checkout trusted main control code" in body and "sin retirar el examen" in body
+    assert "(intento 1)" in body and "(intento 2)" in body
     assert not any("chain-lots.yml/dispatches" in p for p, _ in gh.posts)
 
 
@@ -246,6 +247,9 @@ def test_registration_after_approval_and_one_line_only(world):
     out = rt.handle(gh, t40_run(run_attempt=2), now=lambda: T0, sleep=lambda s: None)
     assert out["status"] == "T40_INFRA_RERUN_DISPATCHED"
     assert [p for p, _ in gh.posts] == [f"/actions/runs/{RUN_ID}/rerun-failed-jobs"]
+    gh = TriggerGitHub(attempt=2)
+    rt.handle(gh, t40_run(run_attempt=2), now=lambda: T0, sleep=lambda s: None)
+    assert "(intento 2)" in gh.posts[1][1]["body"] and "(intento 3)" in gh.posts[1][1]["body"]
 
 
 def test_registration_rehearsal_failure_keeps_today_s_sweep(world):

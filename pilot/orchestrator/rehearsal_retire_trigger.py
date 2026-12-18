@@ -204,7 +204,7 @@ def infra_rerun(api, task: str, request: str, run: dict, *, now) -> dict | None:
     try:
         if not already_announced(api.pages(f"/issues/{int(request[4:])}/comments"), task, run["id"]):
             api.api("POST", f"/issues/{int(request[4:])}/comments", {"body": line(
-                repo=REPO, task=task, run_id=run["id"], step=step, where="registro")})
+                repo=REPO, task=task, run_id=run["id"], step=step, where="registro", attempt=run["run_attempt"])})
             outcome["notice"] = "POSTED"
     except (OSError, ValueError):
         outcome["notice"] = "NOT_POSTED"  # Visibility only; the relaunch is dispatched.
