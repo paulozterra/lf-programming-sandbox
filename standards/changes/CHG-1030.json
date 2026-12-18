@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1030",
+  "title": "Continuidad con Claude (PR 3): vigilante de solo avisos LOTE_SIN_PROPUESTA (1 h listo sin push) y PROGRAMADOR_SIN_RESPUESTA (lote de Claude sin reclamo en 2 h), sin cambiar nunca de programador",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md): serie del diseño CHG-1025 (#1454), PR 3 de 5, en borrador; nada se integra antes de que cierre req-1426."
+  },
+  "reason": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md), PR 3 de 5 de la serie del diseño CHG-1025 (#1454, §3 y §7): el vigilante, solo avisos. Se apila sobre CHG-1029 (#1467) y CHG-1028 (#1466); en borrador, nada se integra antes de que cierre req-1426, que no se toca. Qué hace: pilot/orchestrator/programmer_watchdog.py, nuevo paso del vigilante programado de la ruta (request-failure-watchdog.yml, cada 10 min, solo en schedule o dispatch, continue-on-error, como el aviso UX_RUTINA_SIN_RESPUESTA de CHG-1003). (1) LOTE_SIN_PROPUESTA: un lote registrado de un pedido abierto lleva 1 h listo sin push en lf/native-proposal/<tarea> ni en lf/native-precheck/<tarea>. Listo es lo último entre su registro en main y el fin de su último intento fallido del Worker (un lote con intentos restantes vuelve a estar listo). No avisa si hay una corrida en curso, si el último intento pasó (va a integración), si hubo un push después o si hay un borrador lf/chain-blocked del pedido más nuevo que el lote (agotado, espera al owner). (2) PROGRAMADOR_SIN_RESPUESTA: un lote asignado a Claude (programmer_assignment.json, CHG-1028/1029) lleva 2 h listo y la rutina no lo reclamó (sin comentario LF_PROGRAMMER_CLAIM:<tarea>: en el issue, el reclamo de CHG-1031). Cada aviso es un comentario en el issue del pedido, una vez por lote y momento de listo (marcador <!-- CODIGO:<tarea>:<epoch> --> del bot; un marcador de otro autor no cuenta). El aviso dice el programador del lote y que solo el owner lo cambia con la etiqueta lf-programmer-claude (P2): la ruta nunca cambia de programador, nunca etiqueta, nunca cierra ni detiene nada. Mapa de piezas: programmer_watchdog.py (nuevo), request-failure-watchdog.yml (un paso nuevo, mismos permisos del job, lee con LF_GH_READ_TOKEN), test_route_read_token (registra el paso como lector). Presupuesto de API (LF-ROUTE-GITHUB-ACTIONS-API-QUOTA): los candidatos salen del checkout de main y de git (state.json LOTS_PLANNED, request_meta, proposal requests, registro, registro de implementados, git ls-remote y fetch superficial de las cabezas): 0 llamadas REST. Solo con un candidato pasado el umbral: 1 lista de issues abiertos; solo con uno así en un pedido abierto y con push posterior: 1 listado de corridas del Worker; solo dentro de la ventana de aviso (la hora siguiente al umbral, para no releer un lote estancado cada 10 min para siempre): 1 página de comentarios del issue desde que el lote quedó listo y, si falta el aviso, 1 comentario. Peor caso por lote estancado: unas 6 corridas × 2 lecturas, más 1 comentario; las lecturas van con el token de solo lectura de la ruta (CHG-1015), no con el GITHUB_TOKEN. Imprime API_CALLS:WATCHDOG_PROGRAMMER:<n>. Ensayo en seco contra el repo real (--dry-run, sin comentar, main de hoy + esta serie): 1 candidato (req1426backend2, con borrador de bloqueo más nuevo) → WATCHDOG_PROGRAMMER_OK, 2 lecturas, ningún aviso. Regla 8: el vigilante solo agrega un paso que comenta; no cambia el aviso de fallas ni el aviso UX, ni el estado de ningún pedido; con todo en gpt solo puede avisar LOTE_SIN_PROPUESTA, que es justamente la señal que el owner pidió. Pruebas: test_chg1030_programmer_watchdog.py (21 casos: 0 llamadas sin lote esperando, bloqueado, completo, implementado o sin registro; issue cerrado lee solo la lista; aviso a la hora, una sola vez, con marcador del bot; marcador ajeno no cuenta; fuera de la ventana no lee comentarios; push o precheck posterior; intento fallido vuelve a dejar listo; intento aprobado nunca espera; borrador de bloqueo más nuevo espera al owner y uno viejo no oculta al sucesor; lote de Claude sin reclamo a las 2 h, aviso de lote con Claude, reclamado sin aviso, lote GPT sin aviso de rutina; cableado del paso; conteo de llamadas y --dry-run sin comentar). Ensayo real (regla 8): tras integrar, la primera corrida programada del vigilante con un pedido corto en curso.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/request-failure-watchdog.yml",
+      "pilot/orchestrator/programmer_watchdog.py",
+      "pilot/orchestrator/test_chg1030_programmer_watchdog.py",
+      "pilot/orchestrator/test_route_read_token.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1030.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}
