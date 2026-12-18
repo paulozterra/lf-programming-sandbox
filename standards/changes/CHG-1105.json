@@ -29,7 +29,7 @@
   "change_class": "EDITORIAL",
   "change_id": "CHG-1105",
   "evidence": {
-    "pr_url": ""
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1503"
   },
   "existing_code_impact": {
     "baseline_ref": "standards/baseline/",
