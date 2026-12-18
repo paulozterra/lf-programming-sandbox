@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1101",
+  "title": "Despliegue: sección deploy genérica y opcional del perfil del proyecto; el sandbox declara time-service y web (linux/arm64, solo local)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner prompt-constructor-salida-despliegue-v2-20261218.md, punto 2."
+  },
+  "reason": "QUÉ CAMBIA:\n- pilot/config/project_config.py: clave opcional deploy (LF_PROJECT_DEPLOY_V1) en el perfil, con el mismo mecanismo que backlog_transfer_delegations: el conjunto exacto de claves solo se amplía si la clave está. validate_deploy comprueba: project_name; units[] con name, path (dentro de write_roots), build.context y build.dockerfile (dentro de path; null = hueco explícito), platform (linux/arm64 o linux/amd64), port y health_path (o null), env por nombre (name, type, secret y secret_ref solo si es secreto; nunca value ni default); migrations (flyway, path dentro de la carpeta de la unidad que migra, o null); environments (lista no vacía, sin repetidos) y trigger (workflow_dispatch o tag). Accesor nuevo deploy(project) que devuelve None si el perfil no tiene la sección: ese proyecto no genera paquetes, sin error.\n- pilot/config/projects/sandbox.json: deploy del sandbox. project_name lf-sandbox (el que usa el ejemplo de la plantilla); time-service (apps/time-service, Dockerfile apps/time-service/Dockerfile, puerto 8080, health /health, las cinco variables de application.properties por nombre, con secret_ref de ejemplo lf-sandbox/time-service/...) y web (frontend, Dockerfile frontend/Dockerfile, puerto 8080, health /), los dos linux/arm64; migraciones flyway en la carpeta de migraciones del backend; entornos solo [\"local\"] (regla 5); disparo workflow_dispatch. Los Dockerfiles y /health los agrega CHG-1102; mientras no estén en main, el generador (CHG-1103) los escribe como hueco (dockerfile null) en lugar de inventarlos.\n- La sección es genérica: no nombra componentes ni stack; otro proyecto (por ejemplo Saly con dev, qa y prod, o disparo por tag) cabe sin cambiar código (prueba test_explicit_holes_and_other_projects_shapes_are_valid).\n- CI: paso nuevo junto a T54.\n\nENSAYO: 38 pruebas nuevas (perfil real, perfil sin deploy, 28 negativos, huecos válidos, el validador de CHG-1100 encuentra el perfil por lf-sandbox y el ejemplo sandbox-gap valida contra él, y la ficha de prueba del validador coincide con el perfil real). Comparación de 43 suites que leen el perfil o project_config, en main y en esta rama, con el mismo intérprete: mismos resultados en todas (las fallas locales que hay, por ejemplo en test_chain_lots o test_plan_lots, son de este entorno y son idénticas en main). Una primera versión ligaba cada unidad a un componente (component) y rompía tres pruebas T54 que derivan perfiles sin frontend: se quitó el vínculo; la carpeta de la unidad basta.\n\nREGLA 8: no se quita nada. La clave es opcional: los perfiles históricos que relee el informe de intervención (validate sobre revisiones antiguas de main) siguen validando; test_t54_project_config (claves desconocidas siguen rechazadas), phase2b, 3a, 3b, 3c y storage_equivalence pasan igual.\n\nMAPA DE PIEZAS:\n| Pieza | Qué cambia | Prueba |\n| perfil de proyecto y project_config | clave opcional deploy y accesor deploy() | test_chg1101, T54 |\n| T9 finalize y request_finalize | nada | test_request_finalize igual |\n| chain_lots / CP3.6 | nada | test_chain_lots igual |\n| Train y Política C | nada | — |\n| registro de lo implementado | REGISTRY_CODE incluye pilot/config: este cambio provoca una reconstrucción completa del registro (una vez) | — |\n| CI (ci.yml) | un paso | — |\n| docker/compose.yaml | nada | — |\n| pruebas visibles y exámenes publicados | nada; no se leyeron | — |\n| informe de intervención | nada; sigue validando perfiles históricos | test_intervention_report igual |\n\nPRESUPUESTO DE API: 0 llamadas por pedido. Costo único por tocar pilot/config: una relectura completa de los PR cerrados del registro (unas 13-14 páginas de 100). API_CALLS:CHG1101:0.\n\nREGLA 3: los secret_ref son nombres de ejemplo (lf-sandbox/...); ningún valor. REGLA 4: no se leyeron exámenes. No se tocaron vendor/, secretos, protecciones ni Supabase. Las etiquetas las pone el owner.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/project_config.py",
+      "pilot/config/projects/sandbox.json",
+      "pilot/test_chg1101_deploy_profile.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1101.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1498"
+  }
+}
