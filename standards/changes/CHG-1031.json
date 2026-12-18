@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1031",
+  "title": "Continuidad con Claude (PR 4): la rutina Programador LF en el repo (procedimiento, cola, reclamo propio, entorno sin claves, topes de cuota) con el despertador lf-lot-ready en CP3.6, el Nunca cruzado con el examinador, los textos de la clave y la guía del owner",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md): serie del diseño CHG-1025 (#1454), PR 4 de 5, en borrador; nada se integra antes de que cierre req-1426."
+  },
+  "reason": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md), PR 4 de 5 de la serie del diseño CHG-1025 (#1454, §1.4, §2 y §4): la rutina en el repo y la guía del owner. Se apila sobre CHG-1030 (#1468), CHG-1029 (#1467) y CHG-1028 (#1466); en borrador, nada se integra antes de que cierre req-1426, que no se toca. Decisiones del owner (17/12, ~18:15 Lima) que aplica: (1) misma cuenta de Claude que el examinador y la rutina UX, cuota compartida: topes de P7 en pilot/orchestrator/programmer_v1.json (12 intentos de Claude por día, como mucho 2 lotes a la vez, el examen siempre primero); (3) identidad de GitHub provisional = la del owner, con P3 (identidad propia y limitada) como objetivo: programador y examinador se distinguen por el autor del sobre (CLAUDE_NATIVE), la rama, la etiqueta del lote y el autor git; queda como deuda aquí, en RUTINA_PROGRAMADOR.md §5 y en PROGRAMADOR_CLAUDE.md, con lo que falta para cambiar (cuenta de máquina o App limitada, su token en el entorno de la rutina, su login en github_identity.expected_login y una regla que le impida empujar exam/*); (4) entorno propio de la rutina, LF programador, sin PILOT_HOLDOUT_AGE_KEY ni PILOT_PROTOTYPE_AGE_KEY, que crea el owner con la guía; la rutina no ve pilot/holdouts/, claude_meta ni las ramas exam/*. Qué agrega: PROGRAMADOR_AUTOMATICO.md (procedimiento de la rutina: entorno, cola, reclamo, programar con el bucle de MODO_CONTINUO.md y author CLAUDE_NATIVE, retirarse sin esperar el veredicto, lista Nunca); RUTINA_PROGRAMADOR.md (guía del owner: entorno sin claves, rutina de evento Programador LF con la etiqueta lf-lot-ready, respaldo horario, modelo distinto del examinador (P4), autoaprobación e instrucción para pegar; cómo entregar y devolver un lote con lf-programmer-claude; los avisos; la deuda P3; el auditor P5); programmer_v1.json (topes, etiquetas, exclusiones del clon, identidad git, expected_login null mientras sea provisional); programmer_env.sh (check: PROGRAMMER_ENV_HAS_SECRET:<variable> sin imprimir el valor; clone: clon de main con historial completo, sin blobs, disperso sin pilot/holdouts/ ni pilot/runs/*/claude_meta/, solo la rama main, identidad git propia; verify: comprueba todo eso y la identidad de GitHub, PROGRAMMER_IDENTITY_PROVISIONAL:owner o PROGRAMMER_IDENTITY_MISMATCH); programmer_claim.py (generaliza el reclamo de CHG-1022: marcador propio LF_PROGRAMMER_CLAIM:<tarea>:<intento>, solo la misma cuenta compite, ventana de 90 min, gana el primero; nunca compite con el reclamo del examinador); programmer_queue.py (lotes de Claude listos desde main y git más los comentarios del pedido: pending, in_progress, waiting_verdict, blocked; el examen primero: con un exam-request abierto no bloqueado no hay pending, y solo se cuenta, nunca se lee el issue; tope diario con aviso PROGRAMADOR_SIN_CUOTA una vez por día; como mucho 2 lotes a la vez); programmer_wake.py y su paso aislado en chain_lots.process_one_plan (CP3.6 pone lf-lot-ready cuando un lote de Claude queda listo; si ya está, la quita y la vuelve a poner solo si el lote quedó listo en los últimos 30 min; la rutina nunca etiqueta). En programmer_watchdog (CHG-1030) se agregan los filtros por pedido y por programador (sin lectura git para los lotes del otro programador) y head_commits, que comparten la cola y el despertador. El Nunca cruzado: EXAMINADOR_AUTOMATICO.md agrega no leer lf/native-proposal/*, lf/native-precheck/*, lf/shadow-proposal/*, el feedback del constructor ni PROGRAMADOR_AUTOMATICO.md; PROGRAMADOR_AUTOMATICO.md no lee exámenes, exam-request, exam/* ni EXAMINADOR_AUTOMATICO.md. Textos de la clave (§2.3): el docstring de publish_exam.py (paso 4), pilot/prototypes/README.md y pilot/ux/README.md decían que el examinador tiene o necesita la clave de los exámenes; ahora dicen lo que hace el código: sin --identity la ida y vuelta la comprueba T40 con el secreto de GitHub; si el entorno del examinador la tiene lo revisa el owner (P9, sin decidir aquí). Este PR toca el examinador (texto de publish_exam.py y su procedimiento): lo etiqueta el owner. Mapa de piezas: chain_lots.py (paso aislado del despertador), programmer_wake.py, programmer_queue.py, programmer_claim.py, programmer_env.sh, programmer_v1.json, programmer_watchdog.py (filtros), PROGRAMADOR_AUTOMATICO.md, RUTINA_PROGRAMADOR.md, EXAMINADOR_AUTOMATICO.md, publish_exam.py (solo docstring), dos README; ningún workflow ni permiso nuevo. Presupuesto de API (LF-ROUTE-GITHUB-ACTIONS-API-QUOTA): sin lotes de Claude, 0 llamadas en la cola y en el despertador (todos los pedidos de hoy; comprobado contra el repo real: API_CALLS:PROGRAMMER_ROUTINE:0). Con lotes de Claude: cola 1 lista de issues abiertos + 1 a 5 páginas de comentarios por pedido con lotes de Claude; reclamo 1 página por reclamo (como mucho 2 por corrida); despertador 1 (poner) o 2 (quitar y poner) por evento, más el listado de corridas compartido con la caché S2 solo si hubo push; la rutina usa su propio token cuando tenga su identidad (P3), así no comparte cuota con el GITHUB_TOKEN. Líneas API_CALLS:PROGRAMMER_ROUTINE:<n> y API_CALLS:CP36_PROGRAMMER:<n>. Regla 8: todo va al lado; sin la etiqueta del owner nada lo llama y la ruta queda idéntica; el examinador conserva su flujo, su reclamo y su marcador; ensayo del entorno en este contenedor: check sin claves → PROGRAMMER_ENV_NO_SECRET; con PILOT_HOLDOUT_AGE_KEY definida → PROGRAMMER_ENV_HAS_SECRET:PILOT_HOLDOUT_AGE_KEY sin el valor; clone real de main → 5.268 commits, sin pilot/holdouts/ ni claude_meta, solo main, autor git propio, PROGRAMMER_IDENTITY_PROVISIONAL:owner y PROGRAMMER_ENV_READY. Pruebas: test_chg1031_programmer_routine.py (32 casos: configuración; reclamo propio que gana, pierde y rivales que no cuentan; cola con 0 llamadas sin lotes de Claude, intento 1 y 2, push esperando veredicto, push rechazado vuelve a listo, reclamo activo y vencido, bloqueos, el examen primero, tope diario con un aviso por día, lotes a la vez, issue cerrado; despertador sin lotes de Claude, poner, quitar y poner, dejar al respaldo, esperar al Worker, cableado aislado con require_open; entorno con y sin claves y clon sin rutas del examen; Nunca cruzado, guía del owner y textos de la clave). Suites del examinador (t58, t31, chg1022, s2) y de CP3.6 comparadas contra main: mismos fallos de entorno, ninguno nuevo. Ensayo real (regla 8): después de integrar, el owner crea el entorno y la rutina con la guía; primero la sombra (CHG-1032), después un pedido corto.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/PROGRAMADOR_AUTOMATICO.md",
+      "pilot/orchestrator/RUTINA_PROGRAMADOR.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/programmer_claim.py",
+      "pilot/orchestrator/programmer_env.sh",
+      "pilot/orchestrator/programmer_queue.py",
+      "pilot/orchestrator/programmer_v1.json",
+      "pilot/orchestrator/programmer_wake.py",
+      "pilot/orchestrator/programmer_watchdog.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_chg1031_programmer_routine.py",
+      "pilot/prototypes/README.md",
+      "pilot/ux/README.md",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1031.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

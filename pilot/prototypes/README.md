@@ -16,7 +16,9 @@ Nunca hay nada en claro en esta carpeta: el CI (`pilot/ux/prototype_store.py ver
 
 ## Clave: una nueva, no la de los exámenes
 La rutina UX tiene que descifrar prototipos y **no** debe poder leer exámenes (regla 4); el Worker y el examinador
-tienen la de los exámenes y no deben ver el prototipo. Por eso es otro par de claves. Lo configura **solo el owner**:
+usan la de los exámenes y no deben ver el prototipo. (CHG-1031: el examinador no necesita la clave de los exámenes:
+publica sin `--identity` y la ida y vuelta la comprueba T40 con el secreto de GitHub; si su entorno la tiene, lo revisa
+el owner, decisión P9 de `PROGRAMADOR_CLAUDE.md`. El programador Claude nunca la tiene.) Por eso es otro par de claves. Lo configura **solo el owner**:
 
 1. `age-keygen -o prototipos.key` (age 1.4 genera por defecto la clave post-cuántica) en una máquina propia; guarda la
    clave privada fuera de este repo.

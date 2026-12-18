@@ -242,3 +242,8 @@ Cuando el owner concluye, con evidencia y sin contenido del examen en el repo, q
 - Subir texto plano del examen, la referencia o los mutantes, ni imprimirlos en comentarios, PRs o logs.
 - Examinar una tarea `stale`, o rehacer un examen ya publicado (eso es una versión nueva, flujo `examiner_defects`).
 - Modificar código de la ruta, workflows o permisos desde esta tarea.
+- Leer el trabajo del programador (CHG-1031, independencia del examen, diseño CHG-1025 §2): las ramas
+  `lf/native-proposal/*`, `lf/native-precheck/*` y `lf/shadow-proposal/*`, sus sobres, ni los comentarios de feedback
+  y del programador en los issues de pedido (`LF_NATIVE_VISIBLE_FEEDBACK`, `LF_NATIVE_PRECHECK`, `LF_S2_VERDICT`,
+  `LF_NATIVE_FORMAT_FIX`, `LF_PROGRAMMER_CLAIM`). Tampoco `PROGRAMADOR_AUTOMATICO.md`: un examen se escribe sin ver
+  ninguna propuesta, también al reescribirlo tras un retiro E2.

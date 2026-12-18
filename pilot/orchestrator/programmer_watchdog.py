@@ -78,7 +78,8 @@ def _git(root: Path, *args: str) -> str:
                           text=True, timeout=120).stdout
 
 
-def candidates(root: Path, git) -> list[dict]:
+def candidates(root: Path, git, *, request: str | None = None,
+               programmer: str | None = None) -> list[dict]:
     """Registered lots of planned requests, not in the implemented registry.
 
     Local files only: ``state.json`` stage ``LOTS_PLANNED``, the request's
@@ -89,7 +90,7 @@ def candidates(root: Path, git) -> list[dict]:
                    if isinstance(row, dict)}
     runs = storage_path("requests_root", root=root)
     found = []
-    for folder in sorted(runs.glob("req-*")):
+    for folder in sorted(runs.glob("req-*") if request is None else [runs / request]):
         match = REQUEST.fullmatch(folder.name)
         state = _json(folder / "state.json") or {}
         meta = _json(folder / "request_meta.json") or {}
@@ -104,12 +105,15 @@ def candidates(root: Path, git) -> list[dict]:
             registration = storage_path("registrations_root", task + ".json", root=root)
             if registration.is_symlink() or not registration.is_file():
                 continue
+            who = pa.programmer(folder.name, task, root=root)
+            if programmer is not None and who != programmer:
+                continue  # no git read for a lot of the other programmer
             stamp = git("log", "-1", "--format=%ct", "--", registration.relative_to(root).as_posix()).strip()
             if not stamp.isdigit():
                 continue
             found.append({"request": folder.name, "issue": meta["issue"], "task": task, "lot": lot,
                           "registered": int(stamp),
-                          "programmer": pa.programmer(folder.name, task, root=root)})
+                          "programmer": who})
     return found
 
 
@@ -117,6 +121,11 @@ def heads(git, tasks: list[str], requests: list[str]) -> dict[str, int]:
     """Commit time of the remote proposal/precheck heads of ``tasks`` and of
     the block drafts of ``requests`` (``git ls-remote`` + a shallow fetch of
     those commits: git protocol, no REST call)."""
+    return {ref: when for ref, (_, when) in head_commits(git, tasks, requests).items()}
+
+
+def head_commits(git, tasks: list[str], requests: list[str]) -> dict[str, tuple[str, int]]:
+    """{branch: (sha, commit time)} for the heads ``heads`` reads."""
     if not tasks:
         return {}
     patterns = ([f"lf/native-proposal/{t}" for t in tasks] + [f"lf/native-precheck/{t}" for t in tasks]
@@ -134,7 +143,7 @@ def heads(git, tasks: list[str], requests: list[str]) -> dict[str, int]:
         sha, _, stamp = line.partition(" ")
         if stamp.isdigit():
             times[sha] = int(stamp)
-    return {ref: times[sha] for ref, sha in refs.items() if sha in times}
+    return {ref: (sha, times[sha]) for ref, sha in refs.items() if sha in times}
 
 
 def _stamp(text) -> int | None:

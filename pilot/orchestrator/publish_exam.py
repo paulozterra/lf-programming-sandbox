@@ -10,7 +10,10 @@ metadata that are consistent by construction:
    assert_hidden_oracle_external);
 3. run it, in a clean copy of git-tracked files (as the Worker does), against
    the reference overlay (must PASS) and each mutant overlay (each must FAIL);
-4. encrypt to the repository recipient, decrypt back and compare bytes;
+4. encrypt to the repository recipient; only with the optional --identity,
+   decrypt back locally and compare bytes. Without it (the examiner's normal
+   procedure, CHG-1031) T40 verifies the decryption with the repository
+   secret: the examiner needs no private key;
 5. write metadata whose holdout_sha256 is the plaintext SHA the Worker checks.
 
 S2 (CHG-0729): new exams use the LF exam convention v2
