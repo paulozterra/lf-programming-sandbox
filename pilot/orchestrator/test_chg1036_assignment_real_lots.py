@@ -12,6 +12,13 @@ used synthetic ids only. These tests read the real plans of main:
   integrated lots (implemented registry); only the GitHub reads and the draft
   are doubles;
 * req-1426: the successor req1426backend22 is written with SOL-K248c4ac37bd7.
+
+CHG-1037: main changes under these tests. Once the owner merges a real
+assignment (the draft of req-1426, #1479), main already carries
+programmer_assignment.json. The first sweep is rehearsed on a temporary root
+with the project config and no assignment; the next sweep, with the assignment
+just written or with the one on main, must find it CURRENT. No main SHA is
+pinned: the tests hold with and without the file.
 """
 from __future__ import annotations
 
@@ -116,7 +123,26 @@ def _integrated(request: str) -> dict:
             if isinstance(row, dict) and row.get("request") == request}
 
 
-def _step(request, lots, bindings, capsys):
+def _root(tmp_path: Path, request: str, value: dict | None = None) -> Path:
+    """A root with the project config and, optionally, an assignment: the
+    step reads only the assignment from ``root`` (lots, bindings and
+    recoveries come from main)."""
+    root = tmp_path / "root"
+    (root / "pilot/config").mkdir(parents=True, exist_ok=True)
+    for name in (ROOT / "pilot/config").iterdir():
+        if name.is_file():
+            (root / "pilot/config" / name.name).write_bytes(name.read_bytes())
+    folder = root / "pilot/runs" / request
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / pa.FILE
+    if value is None:
+        target.unlink(missing_ok=True)
+    else:
+        target.write_text(json.dumps(value), "utf-8")
+    return root
+
+
+def _step(request, lots, bindings, capsys, root):
     completed = _integrated(request)
     recoveries = chain_lots.lot_recoveries(chain_lots.ROOT, request, bindings)
     reads, drafts = [], []
@@ -140,7 +166,7 @@ def _step(request, lots, bindings, capsys):
     out = pl.step(request, lots, bindings, recoveries, completed, head, issue,
                   api=api, api_list=api_list, runs_listing=lambda: {"workflow_runs": []},
                   pending_draft=lambda prefix: False, remote_branch=lambda branch: False,
-                  write_draft=write_draft, root=chain_lots.ROOT)
+                  write_draft=write_draft, root=root)
     calls = re.findall(r"API_CALLS:CP36_PROGRAMMER:([0-9]+)", capsys.readouterr().err)
     return out, drafts, completed, recoveries, calls
 
@@ -148,9 +174,10 @@ def _step(request, lots, bindings, capsys):
 @pytest.mark.parametrize("plan", [p for p in PLANS if p[2].get("stage") == "LOTS_PLANNED"
                                   and pa.REQUEST.fullmatch(p[0])],
                          ids=lambda p: p[0])
-def test_the_label_step_reaches_write_draft_for_every_planned_request(plan, capsys):
+def test_the_label_step_reaches_write_draft_for_every_planned_request(plan, capsys, tmp_path):
     request, lots, _state, bindings = plan
-    out, drafts, completed, recoveries, calls = _step(request, lots, bindings, capsys)
+    out, drafts, completed, recoveries, calls = _step(request, lots, bindings, capsys,
+                                                      _root(tmp_path, request))
     open_lots = {lot["id"] for lot in lots["lots"]
                  if lot["id"] in bindings and lot["id"] not in completed}
     if not open_lots:
@@ -167,13 +194,50 @@ def test_the_label_step_reaches_write_draft_for_every_planned_request(plan, caps
                     else bindings[lot]["task_name"])
         assert task == expected
     assert calls == ["3"]  # events, permission, Worker run listing
+    # The next sweep, once the owner merged that draft: nothing to change.
+    again, drafts, _, _, calls = _step(request, lots, bindings, capsys,
+                                       _root(tmp_path, request, value))
+    assert again == [dict(request=request, programmer="claude", status="PROGRAMMER_ASSIGNMENT_CURRENT")]
+    assert drafts == [] and calls == []
 
 
-def test_req1426_successor_goes_to_claude_with_its_real_lot(capsys):
+@pytest.mark.parametrize("plan", [p for p in PLANS if p[2].get("stage") == "LOTS_PLANNED"
+                                  and pa.REQUEST.fullmatch(p[0])],
+                         ids=lambda p: p[0])
+def test_an_assignment_on_main_is_valid_and_current(plan, capsys):
+    """With main as it is (with or without a merged assignment): a file on
+    main validates and names only lots of the plan with their real ids; with
+    the owner label, the sweep then finds it current or opens a draft only for
+    open lots that are not yet Claude's."""
+    request, lots, _state, bindings = plan
+    value = pa.read(request, root=ROOT)
+    out, drafts, completed, recoveries, _ = _step(request, lots, bindings, capsys, ROOT)
+    if value is None:
+        assert [o["status"] for o in out] in (["PROGRAMMER_ASSIGNMENT_DRAFT"],
+                                              ["PROGRAMMER_ASSIGNMENT_CURRENT"])
+        return
+    plan_lots = {lot["id"] for lot in lots["lots"]}
+    for task, entry in value["tasks"].items():
+        lot = entry["lot_id"]
+        assert lot in plan_lots
+        assert task == (recoveries[lot]["successor_task"] if lot in recoveries
+                        else bindings[lot]["task_name"])
+    on_claude = {t for t, e in value["tasks"].items() if e["programmer"] == "claude"}
+    missing = {(recoveries[lot]["successor_task"] if lot in recoveries else bindings[lot]["task_name"])
+               for lot in plan_lots if lot in bindings and lot not in completed} - on_claude
+    if not missing:
+        assert [o["status"] for o in out] == ["PROGRAMMER_ASSIGNMENT_CURRENT"] and drafts == []
+    else:
+        (_, _, written, tasks), = drafts
+        assert set(tasks) == missing and pa.validate(written, request) == written
+
+
+def test_req1426_successor_goes_to_claude_with_its_real_lot(capsys, tmp_path):
     request, lots, state, bindings = next(p for p in PLANS if p[0] == "req-1426")
     if state.get("stage") != "LOTS_PLANNED":
         pytest.skip("req-1426 is no longer planned on main")
-    out, drafts, completed, recoveries, _ = _step(request, lots, bindings, capsys)
+    out, drafts, completed, recoveries, _ = _step(request, lots, bindings, capsys,
+                                                  _root(tmp_path, request))
     assert recoveries["SOL-K248c4ac37bd7"]["successor_task"] == "req1426backend22"
     if "SOL-K248c4ac37bd7" in completed:
         pytest.skip("the successor is already integrated on main")
