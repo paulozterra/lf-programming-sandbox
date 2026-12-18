@@ -428,6 +428,12 @@ jobs:
         run: |
           python3 -m pytest -q pilot/test_policy_c_handoff.py -p no:cacheprovider
           python3 -m pilot.workflow_entrypoint pilot/test_policy_c_handoff.py
+      # CHG-1100: DEPLOY_HANDOFF_PACKAGE_V2 schema and validator (PACKAGE_GAP
+      # listing, profile units, canonical package_sha256), offline.
+      - name: CHG-1100 deploy package v2 schema and validator (offline)
+        run: |
+          python3 -m pytest -q pilot/deploy/test_chg1100_package_v2.py -p no:cacheprovider
+          python3 -m pilot.workflow_entrypoint pilot/deploy/package_v2.py validate pilot/deploy/fixtures/sandbox-gap.json --profile pilot/deploy/fixtures/profile-sandbox.json
       # CHG-1000: the UX stage pieces (visual spec SBX_VISUAL_SPEC_V1, encrypted
       # prototype store, visible-test generator, applicability rule, UX PR
       # policy, review report). age from the same SHA-256 pinned tarball as
