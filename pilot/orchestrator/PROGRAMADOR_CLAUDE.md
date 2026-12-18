@@ -182,6 +182,30 @@ revisión:
 Para este diseño importa una sola cosa: el programador no tiene la clave, y eso se comprueba al arrancar
 (`PROGRAMMER_ENV_HAS_SECRET`). Lo que decida el owner sobre el examinador no cambia el resto.
 
+### 2.4 Deuda: la identidad provisional es la del owner (decisión del owner, 17/12, ~18:15 Lima)
+
+Mientras no exista la identidad propia de P3, la rutina "Programador LF" corre con la cuenta de GitHub del owner, la
+misma que usan el examinador y la rutina UX. Con eso, el filtro por autor de GitHub no distingue al programador del
+examinador (`examiner_claim.py`, `exam_policy.py`). Mientras tanto se distinguen por:
+
+- **el autor del sobre:** `CLAUDE_NATIVE`. El push guard, el Worker, la prueba previa, T23 y T37 lo comparan con el
+  programador asignado al lote (CHG-1028 y CHG-1029);
+- **la rama:** el programador solo empuja a `lf/native-proposal/<tarea>`, `lf/native-precheck/<tarea>` y, en sombra,
+  `lf/shadow-proposal/<tarea>`; el examinador solo a `exam/*`;
+- **la etiqueta del lote:** `lf-programmer-claude`, que pone el owner, y `lf-lot-ready`, que pone CP3.6;
+- **el autor git:** `LF Programador Claude <programador-claude@lf-sandbox.invalid>` (`programmer_v1.json`), que da el
+  actor `PROGRAMADOR_CLAUDE` en el informe;
+- **el reclamo propio:** `LF_PROGRAMMER_CLAIM`, distinto del marcador del examinador.
+
+Lo que falta para cambiar a la identidad propia (detalle en `RUTINA_PROGRAMADOR.md` §5, CHG-1031):
+1. crear la cuenta de máquina o la App, con permiso solo para empujar a esas tres familias de ramas y para comentar
+   en issues;
+2. poner su token en el entorno de la rutina, `LF programador` (un secreto de red del entorno, nunca en el repo);
+3. poner su login en `github_identity.expected_login` de `programmer_v1.json` (un PR de la ruta). Entonces
+   `programmer_env.sh verify` exige esa identidad (`PROGRAMMER_IDENTITY_MISMATCH` si es otra) en lugar de avisar
+   `PROGRAMMER_IDENTITY_PROVISIONAL:owner`;
+4. una regla de rama, o el permiso de la App, que le impida empujar `exam/*`.
+
 ## 3. Continuidad a mitad de un pedido
 
 El plan dual elige el programador por pedido y no mezcla autores. **Para la continuidad, el owner decidió (17/12):
@@ -294,6 +318,10 @@ igual:
   - sin cobrar intentos;
   - sin comentar en el issue del pedido, para que GPT no la vea.
 - Cada corrida necesita el sí del owner, como las demás de `route-rehearsal.yml`.
+- **Implementado en CHG-1032 (#1470) sin el examen.** Correrlo exige poner `PILOT_HOLDOUT_AGE_KEY` en un job nuevo de
+  `route-rehearsal.yml`: hoy ese workflow no usa exámenes y su lado `ref` corre sin secretos. Queda como decisión del
+  owner, con dos opciones: un job aparte, solo con `workflow_dispatch`, un entorno con aprobación del owner, el código
+  de `main` y salida cerrada; o medir el examen en el ensayo real. El hecho `exam_leg` dice `PENDIENTE_DECISION_OWNER`.
 
 **Ensayo real con un pedido corto**
 - Un pedido propio de 1 o 2 lotes (por ejemplo, un CONTRATO y un FRONTEND pequeño) con `lf-programmer-claude` desde el
@@ -359,7 +387,7 @@ que ahorraron CHG-1012 y CHG-1013.
 |---|---|---|
 | P1 | ¿Cómo se entera la rutina de que un lote está listo? | Aceptada la recomendación: etiqueta `lf-lot-ready` en el issue del pedido (A), con respaldo cada hora |
 | P2 | ¿Quién decide el cambio de programador? | Solo el owner, con la etiqueta `lf-programmer-claude`. La ruta solo avisa `LOTE_SIN_PROPUESTA` tras 1 h. Sin cambio automático |
-| P3 | ¿Con qué identidad de GitHub corre la rutina? | Una identidad propia y limitada (cuenta de máquina o App), solo con ramas de propuesta y comentarios. La crea el owner |
+| P3 | ¿Con qué identidad de GitHub corre la rutina? | Objetivo: una identidad propia y limitada (cuenta de máquina o App), solo con ramas de propuesta y comentarios. La crea el owner. **Provisional (17/12, ~18:15): la del owner**, como deuda (§2.4) |
 | P4 | ¿Modelos distintos para el examinador y el programador? | Aceptada la recomendación: el examinador sigue como está y el programador usa otro modelo de la familia; se mide en sombra |
 | P5 | ¿Quién audita los lotes de Claude? | Provisional: GPT (`GPT_ISOLATED_SESSION`). Si no se puede, constancia de "auditor no independiente" |
 | P6 | ¿Los intentos gastados por GPT cuentan para Claude? | Aceptada la recomendación: se conservan (máximo 3 por lote); si no queda ninguno, el sucesor +1 de `lot_recovery` |
