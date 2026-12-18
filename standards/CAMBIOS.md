@@ -567,4 +567,4 @@
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
 | CHG-1101 | ADDITIVE | Despliegue: sección deploy genérica y opcional del perfil del proyecto; el sandbox declara time-service y web (linux/arm64, solo local) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1498 |
 | CHG-1103 | ADDITIVE | Despliegue: generador aislado del paquete DEPLOY_HANDOFF_PACKAGE_V2 al completar un pedido, publicado como borrador con un solo archivo en deploy/packages/ |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1500 |
-| CHG-1104 | EDITORIAL | Despliegue: pilot/deploy/README.md con el contrato v2, cómo lo consume la plantilla de Ronald, el sandbox solo local y los pendientes |  | paulozterra |  |
+| CHG-1104 | EDITORIAL | Despliegue: pilot/deploy/README.md con el contrato v2, cómo lo consume la plantilla de Ronald, el sandbox solo local y los pendientes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1501 |
