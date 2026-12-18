@@ -16,6 +16,12 @@ newer exhaustion draft):
   and add it again, so GitHub emits a new ``labeled`` event (2 calls);
 * otherwise nothing: an older ready lot is the hourly run's.
 
+CHG-1039: a lot whose last Worker run failed before the admission while
+T21's single relaunch is still possible is not ready (no label): the
+relaunch keeps the same attempt and the same claim. That check reads the
+run's jobs once (``jobs``, the same route T21 reads), only for a lot whose
+last run failed less than an hour ago.
+
 The routine never labels (§1.4); the claim (``programmer_claim``) keeps two
 runs from programming the same lot. With no Claude lot in the request: zero
 calls and nothing else (every request today). The Worker run listing is the
@@ -34,7 +40,7 @@ FRESH_MINUTES = 30
 
 
 def step(request: str, issue, *, root: Path, now: int, git, runs_listing, add_label,
-         remove_label) -> list[dict]:
+         remove_label, jobs=None) -> list[dict]:
     calls = 0
     try:
         lots = [lot for lot in wd.candidates(root, git, request=request, programmer="claude")]
@@ -47,7 +53,14 @@ def step(request: str, issue, *, root: Path, now: int, git, runs_listing, add_la
                    refs.get("lf/native-precheck/" + lot["task"], 0)) >= lot["registered"] for lot in lots):
             calls += 1
             runs = wd.runs_by_task(runs_listing() if callable(runs_listing) else runs_listing)
-        ready = {lot["task"]: wd.readiness(lot, refs, runs) for lot in lots}
+        def read_jobs(run_id):
+            nonlocal calls
+            calls += 1
+            return jobs(run_id)
+
+        ready = {lot["task"]: wd.readiness(lot, refs, runs, now=now,
+                                           read_jobs=read_jobs if jobs is not None else None)
+                 for lot in lots}
         ready = {task: when for task, when in ready.items() if when is not None}
         if not ready:
             return [{"request": request, "status": "PROGRAMMER_WAKE_NOTHING_READY"}]

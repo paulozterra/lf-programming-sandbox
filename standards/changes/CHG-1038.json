@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1038",
+  "title": "Worker: T21 relanza una vez, por SHA de propuesta, cualquier falla antes de la admisión (clasificada por la posición del paso, no por el log)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 1; caso real req1426backend3, corrida 50377212738."
+  },
+  "reason": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 1 de 5: «una solución general para volver a correr algo que falló y no tener que decírselo». Caso real: req1426backend3, intento 1 (Claude). La corrida automática del Worker 50377212738 falló en el paso 3, «Checkout trusted main control code», por red (Failed to connect to github.com port 443). No hubo admisión, ni conteo de intento, ni examen. T21 solo relanzaba cuando fallaba el paso T13, así que el lote quedó quieto hasta que alguien lo relanzó a mano (50381322462).\n\nQué cambia (native_infra_retry.py):\n1. Un fallo en cualquier paso anterior a la admisión («Admit task and registered base…») se considera infraestructura y recibe un relanzamiento automático por SHA de propuesta, con el mismo libro de run-name (lf-native-infra-retry-<tarea>-<sha>) que impide repetirlo.\n2. Se clasifica por la posición del paso, nunca por el texto del log (pre_admission_failure). El primer paso fallido por número debe ser del runner (Set up job, Initialize containers) o de PRE_ADMISSION_STEPS, y estar antes de la admisión. La admisión debe aparecer una sola vez y como skipped. Cualquier otra forma no se relanza: numeración no entera, nombre de paso desconocido, ningún paso fallido (runner perdido) o job distinto de native.\n3. PRE_ADMISSION_STEPS es la fuente única de los 13 pasos del workflow antes de la admisión. Una prueba la compara con worker-native.yml (workflow_pre_admission_steps), así que un paso nuevo antes de la admisión hace fallar el CI hasta clasificarlo.\n4. El resultado lleva failed_step, que el punto 4 usa para avisar.\n5. Ensayo en seco: python3 -m pilot.orchestrator.native_infra_retry --dry-run --task <t> [--before-run <id>]. Solo lee (gh api, git ls-remote/fetch) y nunca lanza nada.\n\nDespués de la admisión no cambia nada. Propuestas sin implementar, porque ahí el intento ya puede contar y hace falta decisión del owner:\n(a) «Determine and gate attempt from trusted GitHub history» (44162966915) y «Resolve governed format activation» (46933097031) fallan antes de que el Worker cuente el intento; con la marca NO_ATTEMPT firmada se podrían tratar como infraestructura.\n(b) La descarga de Maven y npm dentro del comando visible del Worker: se podría reconocer por el informe del Worker (defect_type DEFECTO_INFRAESTRUCTURA del S1) y no por el log.\n(c) R1 y T23: si su propio relanzamiento (pending-retry o route-retry) falla antes de la admisión, hoy T21 no lo toma, porque la corrida original ya no es la última de su SHA. Se podría extender con el mismo libro.\n(d) Costo existente: T21 vuelve a leer los jobs de cada falla vieja de pedidos vivos en cada barrido (114 llamadas en el barrido 50377786261). Un caché por run_id lo bajaría a casi 0.\n\nRegla 8: T21 conserva su comprobación de T13 tal cual (_legacy_t13_failure, incluida la forma sin fila de admisión), y el relanzamiento de formato (FORMAT_INFRA_RETRY) no cambia. No se tocan worker-native.yml, native_run_history (ya acepta cualquier lf-native-infra-retry para el intento 1), el reclamo ni el formato.\n\nEnsayo real en seco (este repo, main 5c0ce18, lecturas reales):\n- Historia antes del relanzamiento manual (--before-run 50381322462): el T21 de main lee los jobs y se detiene en la comprobación de T13. El T21 nuevo daría DRY_RUN_WOULD_DISPATCH worker-native.yml --ref main -f task=req1426backend3 -f proposal_commit_sha=c4ead05ca3893b0b9c4f53a07cd1d8be0a413b19 -f attempt=1 -f infra_retry=true, con failed_step «Checkout trusted main control code». Es el mismo comando que se lanzó a mano.\n- Historia actual: nada, porque el libro lo impide. Usa 1 llamada.\n- Las 49 fallas reales del historial: solo 2 caen antes de la admisión. Son el caso y una corrida manual (lf-native-req1005frontend22-a1-…), que T21 no toma. Las otras 47 son posteriores (44 en Execute…, 1 en Determine…, 1 en Resolve…, 1 en Prevalidate…) y ninguna se relanzaría.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Prueba |\n| native_infra_retry.retry_native_infra (T21) | listado y jobs del Worker, git ls-remote, validate_proposal_only | CP3.6 fase T20_NATIVE_INFRA | criterio del paso: posición antes de la admisión; failed_step | test_t21 (chg1038) |\n| native_infra_retry.pre_admission_failure / PRE_ADMISSION_STEPS | worker-native.yml | T21 y el punto 2 | nuevo | alineación con el workflow |\n| native_format_recovery | — | T21 (format_decision) | sin cambio | test_native_format_recovery |\n| worker-native.yml | — | — | sin cambio | — |\n| chain_lots (CP3.6) | — | — | sin cambio | test_cp36_sweep_quota, test_t15_sweep |\n| programmer_wake, programmer_watchdog, programmer_claim | — | — | sin cambio (punto 2) | — |\n| bot_ci_retry, exam_t40_failure, train_handoff (T27.1) | — | — | sin cambio (punto 3) | — |\n| request_failure_notify | — | — | sin cambio: si el relanzamiento vuelve a fallar, avisa como hoy | — |\n| intervention_report y hashes fijados de test_s2_r1 | — | — | no se tocan | test_s2_r1 |\n\nPresupuesto de API: las lecturas son las mismas que hoy (el listado compartido y 1 lectura de jobs por candidato). Lo nuevo es 1 dispatch por SHA que falle antes de la admisión, como mucho una vez por SHA. El peor caso por hora es igual al número de corridas del Worker que fallan antes de la admisión en esa hora (en el historial, 1 en 49 fallas). La línea API_CALLS:T20_NATIVE_INFRA no cambia de forma.\n\nRegla 4: no se leen exámenes ni se tocan vendor/, secretos ni protecciones.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/native_infra_retry.py",
+      "pilot/orchestrator/test_t21_native_infra_retry.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1038.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1490"
+  }
+}

@@ -545,6 +545,8 @@
 | CHG-1035 | ADDITIVE | El sucesor de un lote agotado tiene hasta 3 intentos: presupuesto por fila en lot_recovery, el Worker y CP3.6 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1474 |
 | CHG-1036 | ADDITIVE | La asignación a Claude acepta los IDs reales de lote: patrón único del programador y código LOT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1476 |
 | CHG-1037 | EDITORIAL | Las pruebas de la asignación con datos reales valen con y sin la asignación integrada en main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1480 |
+| CHG-1038 | EDITORIAL | Worker: T21 relanza una vez, por SHA de propuesta, cualquier falla antes de la admisión (clasificada por la posición del paso, no por el log) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1490 |
+| CHG-1039 | ADDITIVE | El despertador y el vigilante del programador esperan el relanzamiento de infraestructura: sin lf-lot-ready ni aviso mientras T21 pueda relanzar la última propuesta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1491 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |
@@ -564,4 +566,6 @@
 | CHG-1071 | EDITORIAL | CP3.5: integración verificada nativa req1426backend22 (run 50357867863) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1483 |
 | CHG-1073 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1488 |
 | CHG-1074 | EDITORIAL | CP3.5: integración verificada nativa req1426backend3 (run 50381322462) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1489 |
+| CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
 | CHG-1102 | ADDITIVE | Despliegue: Dockerfile linux/arm64 de time-service y web, ruta /health de time-service y job de CI que construye y prueba las imágenes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1499 |
+| CHG-1105 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1503 |
