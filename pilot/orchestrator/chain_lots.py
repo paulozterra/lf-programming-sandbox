@@ -2438,6 +2438,21 @@ def programmer_assignment_step(request, lots, bindings, recoveries, completed, h
         write_draft=write_draft, root=ROOT)
 
 
+def programmer_wake_step(request, issue):
+    """CHG-1031: lf-lot-ready on the request issue for a ready Claude lot."""
+    from pilot.orchestrator import programmer_wake
+
+    def edit(number, flag, label):
+        require_open(request, lifecycle_api, root=ROOT)
+        run("gh", "issue", "edit", str(int(number)), "--repo", REPO, flag, label)
+
+    return programmer_wake.step(
+        request, issue, root=ROOT, now=int(time.time()),
+        git=lambda *args: run("git", "-C", str(ROOT), *args), runs_listing=_s2_history,
+        add_label=lambda number, label: edit(number, "--add-label", label),
+        remove_label=lambda number, label: edit(number, "--remove-label", label))
+
+
 def block_request(request: str, state: dict, result: dict, head: str) -> dict:
     branch = f"lf/chain-blocked/{request}-{head[:12]}"
     if pending_draft(f"lf/chain-blocked/{request}-") or run("git", "ls-remote", "--heads", "origin", branch):
@@ -3348,6 +3363,14 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                 subprocess.SubprocessError) as exc:
             outcomes.append({"request": request, "status": "PROGRAMMER_ASSIGNMENT_BLOCKED",
                              "reason_code": str(exc)[:200]})
+    # CHG-1031: wake the programmer routine (lf-lot-ready) for a ready lot the
+    # owner assigned to Claude. Isolated; no Claude lot: no call at all.
+    try:
+        outcomes.extend(programmer_wake_step(request, seen_issue.get("issue")))
+    except (ChainBlocked, ValueError, OSError, KeyError, TypeError,
+            subprocess.SubprocessError) as exc:
+        outcomes.append({"request": request, "status": "PROGRAMMER_WAKE_FAILED",
+                         "reason_code": str(exc)[:200]})
     # Only the Train-merged native registration can complete its exam
     # issue. A ciphertext already on main permits draft preparation first.
     if kind == "TRAIN":
