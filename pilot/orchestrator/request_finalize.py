@@ -307,15 +307,18 @@ def validate_exhaustion(rows, remaining):
                 or not isinstance(row["task"], str)
                 or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", row["task"])
                 or type(row["max_attempts"]) is not int
-                or row["max_attempts"] not in (1, 3)):
+                or row["max_attempts"] not in (1, 2, 3)):
             deny()
         for key in ("run_ids", "original_run_ids"):
             ids = row[key]
             if (not isinstance(ids, list) or not all(type(n) is int and n > 0 for n in ids)
                     or ids != sorted(set(ids))):
                 deny()
+        # An ordinary task: 3 attempts, no originals. CHG-1035: a successor
+        # carries the 3 original runs and its own budget of 1 to 3.
+        successor = len(row["original_run_ids"]) == 3
         if (len(row["run_ids"]) != row["max_attempts"]
-                or len(row["original_run_ids"]) != (3 if row["max_attempts"] == 1 else 0)
+                or not (successor or (not row["original_run_ids"] and row["max_attempts"] == 3))
                 or set(row["run_ids"]) & set(row["original_run_ids"])):
             deny()
 
