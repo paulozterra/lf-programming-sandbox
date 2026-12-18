@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1040",
+  "title": "Inventario de reintentos de infraestructura de la ruta (con medición real y pendientes P1–P12); el vigilante espera el relanzamiento de T21 y avisa si este falla",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 3."
+  },
+  "reason": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 3 de 5: el resto de la ruta, con inventario y la misma regla. Se apila sobre CHG-1041 (#1492), CHG-1039 (#1491) y CHG-1038 (#1490).\n\n(1) Inventario en pilot/orchestrator/REINTENTO_INFRA.md: la regla (un relanzamiento si falla antes de evaluar contenido, clasificado por la posición del paso, con un libro que impide repetirlo, el aviso de siempre si vuelve a fallar y una línea en el issue) y una tabla de todos los workflows de la ruta. Cubre worker-native; despertador y vigilante del programador; CP3.6 y su barrido; CI de PR de bot (incluido el registro) y CI de main; T40 en el registro y en exam/*; Train y su relevo; T7; T9; trigger del Worker; precheck; CP3.5; rutina UX; y los cron de auto-integrate, finalize, pg37 y del vigilante. Para cada uno dice qué queda quieto, el reintento que existe y se reúsa, el aviso y el estado. Se reúsan T20 bot_ci_retry (1 por HEAD, LF_T20_CI_RETRY), T20_MAIN_UPDATE (hasta 3), T27 (retry_attempt hasta 2), T27.1 (rerun-failed-jobs con run_attempt==1), el 5xx del Train y retry_transient_trains (hasta 3, LF_TRAIN_RETRY), R1 (cada 10 min) y exam_t40_failure.\n\nMedición en la historia real (18/12), primer paso fallido de las fallas recientes:\n- Worker (49): 1 de infraestructura antes de la admisión, que es el caso.\n- Train (100): 97 en el merge, 3 en el despacho y 0 en el checkout.\n- Trigger del Worker (40): todas en la validación de contenido.\n- Precheck (14): todas de contenido.\n- T40 (40): 7 en el ensayo y 33 sin paso fallido.\n- T7 (37): 17 de contenido y 20 sin paso fallido.\n- CP3.5 (37): 1 en la integración y 36 sin paso fallido.\n- CP3.6 (40): 26 en la reconciliación y 14 en el worktree.\n- T9 (12): de contenido.\n- Relevo del Train (40): en la puerta de main y en la espera.\nFuera del Worker no hay ningún caso real de checkout o setup que falle antes de evaluar contenido. Por la regla 8 (ensayar con un caso real), esos huecos quedan como pendientes P1 a P12, cada uno con su razón y su propuesta exacta en el documento:\n- P1 (prioridad alta): un T40 del registro que falla por infraestructura se trata como REHEARSAL_FAIL, retira el examen y gasta su presupuesto. Es del examinador y lo decide el owner.\n- P2: T40 en exam/* sin veredicto.\n- P3: Train antes del merge (0 en 100).\n- P4: T7.\n- P5: CI del intake no despachado.\n- P6: trigger del Worker (toca el Worker).\n- P7: precheck (sin dispatch; no cobra).\n- P8: aviso de un barrido CP3.6 fallido (R1 ya lo relanza).\n- P9: CP3.5 con failure.\n- P10: ux-working sin tope.\n- P11: relanzamientos R1 y T23 del Worker.\n- P12: después de la admisión.\n\n(2) Lo que se aplica ya, en el vigilante (request_failure_notify), encontrado por el inventario para el Worker:\n(a) _worker_title_task no reconocía lf-native-infra-retry-*. Un relanzamiento fallido terminaba como RUTA_NO_ISSUE_ASSOCIATION y nadie se enteraba. Ahora se avisa como cualquier corrida del Worker: «si vuelve a fallar, que avise como hoy».\n(b) La corrida automática original se avisaba (PEDIDO_WORKER_FALLIDO más lf-request-blocked) aunque T21 la relanzara. Ahora infra_retry_deferral, que clasifica por posición con native_infra_retry.pre_admission_failure, decide antes de emit. Si ya hay un relanzamiento lf-native-infra-retry-<tarea>-<sha>, devuelve RUTA_INFRA_RELANZADA y no avisa (la línea de CHG-1041 ya lo informa). Si no lo hay y la corrida terminó hace menos de RETRY_GRACE_SECONDS (1 h), devuelve RUTA_INFRA_RELANZAMIENTO_PENDIENTE y un barrido posterior vuelve a mirar. En cualquier otro caso avisa igual que antes. --simulate informa también infra_retry_deferral.\n\nRegla 8: el aviso de cualquier otra corrida (después de la admisión, manual, de otro workflow, timed_out) no cambia y no lee nada nuevo. Si el clasificador no se puede importar, se avisa como antes.\n\nEnsayo real (solo lectura, --simulate con lecturas reales):\n- 50377212738 (la original del caso): con main recibió PEDIDO_WORKER_FALLIDO y lf-request-blocked (lo que pasó). Con este cambio da infra_retry_deferral RUTA_INFRA_RELANZADA.\n- 50381322462 (el relanzamiento manual, success): main no la reconocía (SIMULACION_SOLO_WORKER). Ahora se reconoce su tarea y no se avisa porque terminó bien.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Prueba |\n| request_failure_notify._worker_title_task | run-name | emit, simulate, task_stage_issue | reconoce lf-native-infra-retry-* | test_chg1040 |\n| request_failure_notify.infra_retry_deferral | pre_admission_failure y RETRY_GRACE_SECONDS (CHG-1038/1039), listado del Worker | check_run, simulate | nuevo | test_chg1040 |\n| REINTENTO_INFRA.md | — | owner | nuevo | test_chg1040 (inventario) |\n| native_infra_retry (T21), native_format_recovery, worker-native.yml | — | — | sin cambio aquí | test_t21 |\n| chain_lots (CP3.6), programmer_wake, programmer_watchdog, programmer_claim | — | — | sin cambio aquí | — |\n| bot_ci_retry, bot_main_update, exam_t40_failure, train_handoff (T27.1) | — | — | sin cambio (se reúsan) | sus suites |\n| intervention_report y hashes de test_s2_r1 | — | — | no se tocan | test_s2_r1 |\n\nPresupuesto de API: +1 lectura del listado del Worker, solo para una corrida automática del Worker que falló antes de la admisión. El vigilante la vuelve a ver cada 10 minutos en su ventana de 24 h: peor caso, unas 6 lecturas por hora por cada corrida así (hoy, 1 en 49 fallas). Las demás corridas, 0. La medición de este inventario se hizo una sola vez desde este contenedor, con el token del owner.\n\nPruebas: las suites del vigilante dan los mismos 3 fallos que main, que vienen de este entorno local; ninguno nuevo.\n\nRegla 4: no se leen exámenes ni se tocan vendor/, secretos ni protecciones.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/REINTENTO_INFRA.md",
+      "pilot/request_failure_notify.py",
+      "pilot/test_chg1040_watchdog_infra_retry.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1040.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1496"
+  }
+}
