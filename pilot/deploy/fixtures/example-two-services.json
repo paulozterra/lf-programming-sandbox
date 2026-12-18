@@ -1,0 +1,36 @@
+{
+  "schema_version": "DEPLOY_HANDOFF_PACKAGE_V2",
+  "project": "example",
+  "identity": {
+    "repo": "example-org/example-app",
+    "commit_sha": "<SHA completo del commit a desplegar>",
+    "pr": null,
+    "chg": null,
+    "merged_at": null,
+    "package_sha256": null
+  },
+  "units": [
+    {"name": "api", "changed": true, "platform": "linux/arm64",
+     "build": {"context": "api", "dockerfile": "api/Dockerfile"}},
+    {"name": "worker", "changed": true, "platform": "linux/arm64",
+     "build": {"context": "worker", "dockerfile": "worker/Dockerfile"}}
+  ],
+  "runtime": {
+    "api": {"port": 8080, "health_path": "/q/health", "env": [
+      {"name": "DB_URL", "type": "url", "secret": false},
+      {"name": "DB_USERNAME", "type": "string", "secret": true, "secret_ref": "example/managed-db"},
+      {"name": "DB_PASSWORD", "type": "string", "secret": true, "secret_ref": "example/managed-db"}
+    ]},
+    "worker": {"port": 8080, "health_path": "/q/health", "env": [
+      {"name": "EXAMPLE_PROVIDER_KEY_NAME", "type": "string", "secret": false}
+    ]}
+  },
+  "database": {
+    "path": "api/src/main/resources/db/migration",
+    "migrations": [{"file": "V1__init.sql", "checksum": "<sha256 del archivo>", "order": 1}]
+  },
+  "app_resources": {"changed": false},
+  "quality": {"ci_status": "success", "ci_run": null, "integration_tests": null},
+  "external_config": [],
+  "risk": {"level": "low", "breaking_changes": [], "rollback": "Redesplegar la imagen anterior.", "maintenance_window": false}
+}

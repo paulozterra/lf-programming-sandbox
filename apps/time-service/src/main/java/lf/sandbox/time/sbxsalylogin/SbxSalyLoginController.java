@@ -7,21 +7,32 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
+import java.net.ConnectException;
+import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
+import java.sql.SQLRecoverableException;
+import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -74,9 +85,11 @@ public class SbxSalyLoginController {
                 return loginError(429, "LOCKED", "SBX-SALY-LOGIN-E-LOCKED", correlationId, result.retryAfterSeconds());
             }
             return loginError(401, "INVALID_CREDENTIALS", "SBX-SALY-LOGIN-E-CREDENTIALS", correlationId, 0);
-        } catch (DataAccessResourceFailureException exception) {
-            return loginError(503, "SERVICE_UNAVAILABLE", "SBX-SALY-LOGIN-E-NETWORK", correlationId, 0);
         } catch (RuntimeException exception) {
+            // Fail closed: no access is granted when the service fails.
+            if (databaseUnavailable(exception)) {
+                return loginError(503, "SERVICE_UNAVAILABLE", "SBX-SALY-LOGIN-E-NETWORK", correlationId, 0);
+            }
             return loginError(500, "UNEXPECTED", "SBX-SALY-LOGIN-E-UNEXPECTED", correlationId, 0);
         }
     }
@@ -124,6 +137,40 @@ public class SbxSalyLoginController {
                 "SBX-SALY-LOGIN-E-CREDENTIALS",
                 UUID.randomUUID().toString(),
                 0);
+    }
+
+    /**
+     * The database is unavailable when the failure, or any of its causes, is a connection or transaction failure: no
+     * connection, a resource failure, or a transaction that could not begin, commit or roll back because of the
+     * database (for example the rollback exception of a transaction that failed in the database).
+     */
+    static boolean databaseUnavailable(Throwable failure) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable current = failure; current != null && seen.add(current); current = current.getCause()) {
+            if (current instanceof DataAccessResourceFailureException
+                    || current instanceof TransientDataAccessResourceException
+                    || current instanceof RecoverableDataAccessException
+                    || current instanceof TransactionException
+                    || current instanceof SQLTransientConnectionException
+                    || current instanceof SQLRecoverableException
+                    || current instanceof SQLNonTransientConnectionException
+                    || current instanceof ConnectException) {
+                return true;
+            }
+            if (current instanceof SQLException sql && connectionState(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean connectionState(String sqlState) {
+        // 08xxx: connection exception; 57P01-57P03: the server is shutting down or cannot accept connections.
+        return sqlState != null
+                && (sqlState.startsWith("08")
+                        || "57P01".equals(sqlState)
+                        || "57P02".equals(sqlState)
+                        || "57P03".equals(sqlState));
     }
 
     private ResponseEntity<SalyLoginFailure> loginError(

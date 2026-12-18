@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1100",
+  "title": "Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner prompt-constructor-salida-despliegue-v2-20261218.md, punto 1 (contrato v2 del doc del 10/12 más database.path de la plantilla de Despliegue)."
+  },
+  "reason": "QUÉ CAMBIA (solo piezas nuevas, nada en uso cambia):\n- pilot/deploy/deploy_handoff_package_v2.schema.json: esquema JSON (draft 2020-12) del paquete de despliegue v2. Bloques obligatorios: schema_version, project, identity, units, runtime, database, app_resources, quality, external_config y risk. Respecto de la v1: units[].name es libre (se comprueba contra el perfil), platform por unidad, database.path (agregado por la plantilla de Despliegue), migrations con file, checksum sha256 y order entero, y campos opcionales de la ruta: identity.request, identity.lots[] (lote, PR, CHG), identity.generated_at, identity.profile_sha256, identity.compared_to y environments. Las variables de entorno van solo por nombre: el esquema rechaza value y default en cualquier variable.\n- Un hueco es válido en el esquema: null en los campos que lo admiten (dockerfile, port, health_path, pr, chg, merged_at, package_sha256, ci_run, integration_tests) o un marcador <...> en commit_sha, package_sha256 y checksum (así validan los ejemplos de la plantilla).\n- pilot/deploy/package_v2.py: validador sin red. Además del esquema comprueba: UNIT_DUPLICATE, RUNTIME_UNIT_UNKNOWN, ENV_DUPLICATE, SECRET_REF_MISSING (secreto sin nombre de secreto), MIGRATION_ORDER_INVALID (1..n), MIGRATION_DUPLICATE, CREDENTIAL_SHAPED (nada con forma de credencial en ningún texto), PACKAGE_SHA256_MISMATCH y, con el perfil del proyecto, UNIT_NOT_IN_PROFILE, PROFILE_MISMATCH (plataforma, contexto, Dockerfile, puerto o health distintos del perfil; un hueco no es discrepancia) y ENVIRONMENT_NOT_IN_PROFILE. Lista cada hueco como PACKAGE_GAP:<campo> con el nombre genérico del campo (units.build.dockerfile, runtime.health_path, runtime, database.path, database.migrations.checksum, identity.*, quality.*) y aparte la unidad, migración o lote. Los huecos no invalidan.\n- Huella canónica: sha256 del JSON con identity.package_sha256 = null, claves ordenadas, sin espacios, UTF-8 (seal() la escribe).\n- El perfil se busca por project_id o deploy.project_name en pilot/config/projects/*.json, leído como JSON (sin depender de project_config); un perfil sin deploy no despliega. Sin perfil queda la nota PROFILE_DEPLOY_NOT_CHECKED.\n- CLI: validate (código 1 si alguno es inválido; --profile, --no-profile, --json) y sha256.\n- CI: paso nuevo en el job de estándares (pytest de CHG-1100 y validación del ejemplo del sandbox), invocado por pilot.workflow_entrypoint.\n\nENSAYO: los dos ejemplos de la plantilla (deploy/packages/example-dev.json y sandbox-gap.json del repo de la app de Despliegue, leídos en solo lectura) validan: example-dev da 8 huecos (los marcadores y null de identidad, checksum y calidad); sandbox-gap da los 2 huecos del doc (units.build.dockerfile en time-service y web, runtime.health_path en time-service) más runtime de web y package_sha256. El repo de la plantilla es privado: la prueba que los lee directamente es opcional (DEPLOY_V2_EXAMPLES_DIR) y se corrió aquí en verde; en el repo quedan sandbox-gap.json (solo describe este repo) y una copia con la misma forma de example-dev con nombres ficticios. 38 pruebas pasan (positivos, 13 negativos de esquema, 13 de reglas, huella, perfil y CLI).\n\nREGLA 8: no se quita ni sustituye nada. El contrato v1 no tenía código en el repo. Ningún workflow ni paso existente cambia; solo se agrega un paso de CI. Comprobado: test_workflow_python_commands, test_workflow_yaml_policy, test_workflow_permissions, test_workflow_triggers y test_workflow_base_ci pasan igual que en main (el único hallazgo de workflow_python_commands, worker-pilot.yml sin RUNNER_TEMP local, es previo).\n\nMAPA DE PIEZAS:\n| Pieza | Qué cambia | Prueba |\n| perfil de proyecto y project_config | nada; el validador solo lee la sección deploy si existe (la agrega CHG-1101) | test_find_profile_* |\n| T9 finalize y request_finalize | nada | — |\n| chain_lots / CP3.6 | nada | — |\n| Train y Política C (ramas de bot y familias) | nada | — |\n| registro de lo implementado | nada (pilot/deploy no es código del registro) | — |\n| CI (ci.yml) | un paso en el job de estándares | pasos nuevos en verde |\n| docker/compose.yaml | nada | — |\n| pruebas visibles y exámenes publicados | nada; no se leyeron | — |\n| informe de intervención | nada | — |\n\nPRESUPUESTO DE API: 0 llamadas; el validador no usa red. API_CALLS:CHG1100:0.\n\nREGLA 3: ningún dato real de LF ni de Saly; el ejemplo de dos servicios usa nombres ficticios; los secret_ref son nombres de ejemplo (lf-sandbox/...). REGLA 4: no se leyeron exámenes. No se tocaron vendor/, secretos, protecciones, Supabase ni los repos de Despliegue (solo lectura). Las etiquetas las pone el owner.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/deploy/__init__.py",
+      "pilot/deploy/deploy_handoff_package_v2.schema.json",
+      "pilot/deploy/fixtures/example-two-services.json",
+      "pilot/deploy/fixtures/profile-example.json",
+      "pilot/deploy/fixtures/profile-sandbox.json",
+      "pilot/deploy/fixtures/sandbox-gap.json",
+      "pilot/deploy/package_v2.py",
+      "pilot/deploy/test_chg1100_package_v2.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1100.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1497"
+  }
+}
