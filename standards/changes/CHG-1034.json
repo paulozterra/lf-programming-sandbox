@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1034",
+  "title": "El veredicto S2 nombra todas las reglas incumplidas: casos independientes lf_case en el examen oculto y otras obligaciones en el dictamen",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 18/12/2026 00:18 (opción B)"
+  },
+  "reason": "Decisión del owner del 18/12/2026 (00:18), opción B, antes de arrancar el sucesor de req1426backend2 con el programador Claude: el veredicto S2 nombra todas las reglas incumplidas. En req1426backend2 cada intento recibió una sola regla distinta (R-DATA-ATTEMPTS-BACKEND, R-PRIVACY-NO-PII, R-AUDIT-EVENTS).\n\nHallazgo que decide la forma: el límite no estaba solo en S2. El examen oculto (convención v2, CHG-0729) termina en el primer fail(): su código de salida es el único canal y lleva una sola obligación, así que el examen nunca llegaba a ver las otras reglas. Nombrarlas todas exige que el examen siga después de un caso fallido y que diga qué falló, sin cambiar lo que ya lee el código de salida.\n\nQué cambia: (1) exam_convention_v2: un cuerpo que usa lf_case(fn) (normalmente como decorador) corre casos independientes; un fail dentro de un caso termina solo ese caso. El código de salida sigue siendo el PRIMER fallo en el orden de ejecución (el mismo que daría el examen secuencial, así que mutantes, T40, derivación y cobertura de reglas lo leen igual) y, ya cerrados los procesos de lf_popen, el preámbulo escribe como última línea de stderr LF_S2_FAILS:<códigos> con todos los fallos en orden. Una excepción o un código desconocido siguen dando 1 para todo el examen. Solo un cuerpo que llama lf_case recibe esta variante: todo otro oráculo, también los ya publicados (que --add-reference vuelve a envolver), conserva sus bytes. lf_case es nombre reservado del lint. (2) native_s2_signal (S2.A): HiddenCapture guarda además, por resultado, solo los códigos analizados (enteros, None o inválido), nunca el texto; prepare marca si el oráculo fijado es de casos (por la línea del preámbulo, nunca por el cuerpo); additional_obligations agrega las otras obligaciones solo con un oráculo de casos, con la lista válida, única, última línea y empezando por el código de salida, cada código en el mapa fijado, cada obligación pública y entregada; un código env: se omite; cualquier duda retiene todo (NO_DETERMINADA). Sin marca (examen sin casos o marca perdida): la primera, como antes. Una marca impresa por un proceso del candidato da dos marcas y retiene todo; con un examen sin casos ni se lee. (3) S2.B: la proyección LF_NATIVE_S2_V1 suma el campo opcional other_obligations (lista ordenada, sin repetidos, sin la primera, solo con una primera acreditada); cada una se revalida contra el contexto entregado y una que no pasa retiene todo. El texto dice \"Obligaciones incumplidas detectadas por el examen oculto: `A`, `B`.\" Un dictamen sin otras conserva sus bytes. (4) native_run pasa la marca analizada a finalize (una línea). (5) publish_exam: en un examen de casos cada mutante debe dar una lista válida que empiece por su código y la referencia ninguna (EXAM_CASES_SIGNAL_INVALID:<mutante>); un examen nuevo con dos o más obligaciones sin lf_case deja la nota EXAM_NOTE:SIN_CASOS (primer paso: nota, no bloqueo, como CHG-0931). (6) request_memory: la entrada de un dictamen con otras obligaciones las guarda con el hash de su propia regla y la memoria del sucesor presenta solo las de regla vigente; una entrada sin ellas conserva sus campos. (7) EXAMINADOR_AUTOMATICO.md §3: lf_case obligatorio en todo examen nuevo (una regla por caso, la preparación fuera) y la divulgación autorizada ampliada. (8) El canario DATA corre sus seis secciones como casos: el job examiner-canary del CI lo publica de punta a punta con el ejecutor del vendor, PostgreSQL y sus mutantes; BACKEND y FRONTEND siguen secuenciales.\n\nRiesgo declarado (aceptado por el owner): la divulgación por intento es mayor (todas las reglas incumplidas que el examen ve en ese intento), aunque igual al total que antes se acumulaba en varios intentos. Nunca casos, entradas, mensajes, salidas, códigos de salida ni el mapa. El vocabulario es el ya autorizado para la primera: REQ-<CODE> del lote, STD-* entregado, CONTRACT:<ruta pública> o REQUEST. El riesgo B1 (R1b, candidato con sudo que puede falsear su pista) sigue aceptado y no cerrado, igual que antes; la marca no lo agrava porque solo la lee un oráculo de casos y dos marcas retienen todo.\n\nRegla 8: los dictámenes ya publicados no se reescriben (parse_verdict acepta los dos esquemas y vuelve a renderizar cada uno byte a byte); el resumen por lote (B6.1/B6.2) los lee por parse_verdict y acredita el mismo universo; los recibos S1 y el ledger de intentos no cambian (los hashes fijados de test_s2_r1 siguen iguales); un examen sin lf_case da el mismo oráculo, la misma decisión y el mismo dictamen. No cambian chain_lots, CP3.6, PG-37, el informe de intervención, native_attempt_guard ni lot_recovery. Ensayo: el job examiner-canary publica el canario DATA con casos en el entorno real del examinador; el ensayo con un caso real es el examen del sucesor req1426backend22, que el examinador escribirá con lf_case.\n\nMapa de piezas: exam_convention_v2 (preámbulo de casos, parse_fails, oracle_uses_cases; lo usan publish_exam, la T40, el canario y S2.A); native_s2_signal (HiddenCapture, prepare, additional_obligations, finalize, write/read_hidden, validate_projection, project, message; lo leen chain_lots por recover_sweep y verdict_universe, T22 y request_memory); native_run (pasa capture.fails); publish_exam (check_cases_signal, cases_note); request_memory (otras obligaciones con su regla); EXAMINADOR_AUTOMATICO.md §3; canario DATA. Sin cambio: chain_lots, CP3.6, PG-37, intervention_report, native_attempt_guard, native_run_history, lot_recovery, la T40, el Train.\n\nPresupuesto de API: sin llamadas nuevas. S2.A corre dentro del paso sin token del Worker; la proyección y la publicación son las mismas (un comentario por corrida, API_CALLS sin cambio). Peor caso por hora igual que hoy: una publicación S2 por corrida del Worker.\n\nPruebas: test_chg1034_s2_all_rules.py (56: oráculo sin casos byte a byte, casos con el primer fallo y la lista completa, excepción y código desconocido, lint, la marca solo desde el preámbulo, lectura estricta de la lista, la publicación verifica los mutantes y deja la nota, el canario DATA con casos, otras obligaciones solo bajo las condiciones de la primera, captura solo con enteros, native_run.execute real con el ejecutor del vendor para varias obligaciones, env, marca falsificada y excepción, revalidación que retiene todo, dictamen secuencial byte a byte, esquema cerrado, ida y vuelta de dictámenes y memoria del sucesor). Suites afectadas (S2, examinador, memoria, T40, derivación, cobertura, autor) comparadas contra main con el mismo intérprete: sin fallas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/exam_convention_v2.py",
+      "pilot/orchestrator/fixtures/exam_canary/data/exam.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/request_memory.py",
+      "pilot/worker_v08/native_run.py",
+      "pilot/worker_v08/native_s2_signal.py",
+      "pilot/worker_v08/test_chg1034_s2_all_rules.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

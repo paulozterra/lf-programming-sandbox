@@ -16,6 +16,12 @@ S2.A (inside the token-free Worker step, trusted main code only):
   previous decision is removed when execute starts and on every error.
 * ``functional_obligation`` publishes at most one public obligation, only
   when every condition of spec S2 v2 §3.4 holds; otherwise NO_DETERMINADA.
+* CHG-1034 (owner, 18/12/2026): with an ``lf_case`` oracle (exam convention
+  v2, CHG-1034) ``additional_obligations`` adds every OTHER obligation the
+  exam found failed in the same run (``other_obligations``), each one under
+  the same conditions as the first and re-validated in the projection; any
+  doubt about any of them withholds everything (NO_DETERMINADA). An oracle
+  without cases, a lost marker or an earlier verdict: exactly as before.
 
 S2.B (after the S1 reconciliation, never inside the Worker step):
 
@@ -78,6 +84,7 @@ HIDDEN_FILE = "s2-hidden.json"  # private runner directory; never uploaded
 ARTIFACT = "native-s2-signal"
 RECEIPT_ARTIFACT = "native-exam-control"
 NO_DETERMINADA = "NO_DETERMINADA"
+FAILS_INVALID = "LF_S2_FAILS_INVALID"
 MARKER = "LF_S2_VERDICT"
 DATA = "LF_S2_DATA"
 LOT_MARKER = "LF_S2_LOT_VERDICT"
@@ -96,6 +103,11 @@ FIELDS = frozenset({
 AUTHOR_FIELD = "author"
 NON_DEFAULT_AUTHORS = frozenset({"CLAUDE_NATIVE"})
 AUTHOR_FILE = "attempt-author.json"
+# CHG-1034: the other failed obligations of the same run. Absent when there are
+# none, so every verdict without them stays byte for byte.
+OTHERS_FIELD = "other_obligations"
+OPTIONAL_FIELDS = frozenset({AUTHOR_FIELD, OTHERS_FIELD})
+MAX_OTHERS = 61
 HIDDEN_FIELDS = frozenset({"schema_version", "task", "run_id", "attempt", "holdout_sha256",
                            "receipt_sha256", "integrity", "obligation"})
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
@@ -134,12 +146,24 @@ class HiddenCapture:
     def __init__(self, original):
         self.original = original
         self.calls: list[tuple[tuple, ...]] = []
+        # CHG-1034: per result, only the parsed LF_S2_FAILS codes (integers),
+        # None or FAILS_INVALID; never the text.
+        self.fails: list[tuple] = []
 
     def __call__(self, workspace, commands):
         results = self.original(workspace, commands)
         self.calls.append(tuple((getattr(r, "status", None), getattr(r, "reason", None),
                                  getattr(r, "returncode", None)) for r in results))
+        self.fails.append(tuple(_parse_fails(getattr(r, "stderr", None)) for r in results))
         return results
+
+
+def _parse_fails(stderr):
+    try:
+        from pilot.orchestrator.exam_convention_v2 import parse_fails
+        return parse_fails(stderr)
+    except Exception:
+        return FAILS_INVALID
 
 
 def census() -> dict[int, tuple]:
@@ -204,6 +228,48 @@ def functional_obligation(*, hidden_status, oracle_command_count: int, calls,
     except Exception:
         return NO_DETERMINADA
     return obligation
+
+
+def additional_obligations(*, primary: str, cases: bool, calls, fails, signal: dict | None,
+                           delivered) -> tuple[str, ...] | None:
+    """CHG-1034: the OTHER obligations an lf_case oracle found failed in the
+    same run, sorted; () when there are none to add (no cases, no marker,
+    first obligation not accredited); None for any doubt, which withholds the
+    whole decision. Each one passes the conditions of the first: its code is
+    in the pinned map, it is a valid public obligation and it was delivered.
+    A code mapped to null (env:) is not an obligation and is skipped."""
+    from native_exam_control import valid_obligation
+    if primary == NO_DETERMINADA or cases is not True or fails is None:
+        return ()
+    if (not isinstance(fails, (list, tuple)) or len(fails) != 1
+            or not isinstance(fails[0], (list, tuple)) or len(fails[0]) != 1):
+        return None
+    marker = fails[0][0]
+    if marker is None:
+        return ()          # marker lost (or no failure in a case): the first one only
+    if not isinstance(marker, tuple) or not marker or not isinstance(signal, dict):
+        return None
+    if marker[0] != calls[0][0][2]:
+        return None        # the list must start with the exit code itself
+    others = set()
+    for code in marker[1:]:
+        if type(code) is not int or str(code) not in signal:
+            return None
+        obligation = signal[str(code)]
+        if obligation is None:
+            continue
+        if not valid_obligation(obligation):
+            return None
+        try:
+            if delivered(obligation) is not True:
+                return None
+        except Exception:
+            return None
+        others.add(obligation)
+    others.discard(primary)
+    if len(others) > MAX_OTHERS:
+        return None
+    return tuple(sorted(others))
 
 
 def delivered_checker(control: Path, source: Path, task: str, raw_task: dict):
@@ -281,11 +347,13 @@ def prepare(*, control: Path, source: Path, private: Path, task: str, expected_s
     from native_exam_control import load_reference_signal
     from pilot.orchestrator.exam_convention_v2 import signal_digest, oracle_signal_digest
     discard_hidden(private)
+    from pilot.orchestrator.exam_convention_v2 import oracle_uses_cases
     state = {"signal": None, "bound": False, "allowed": frozenset(), "before": census(),
-             "after_proposal": None, "commands": len(oracle.commands)}
+             "after_proposal": None, "commands": len(oracle.commands), "cases": False}
     raw = Path(oracle.path).read_bytes()
     if hashlib.sha256(raw).hexdigest() != expected_sha or oracle.manifest_sha256 != expected_sha:
         return state
+    state["cases"] = oracle_uses_cases(raw)
     signal = load_reference_signal(private, task, expected_sha)
     committed = oracle_signal_digest(raw)
     if signal is None or committed is None or signal_digest(signal) != committed:
@@ -303,7 +371,7 @@ def prepare(*, control: Path, source: Path, private: Path, task: str, expected_s
 
 
 def finalize(state: dict, *, private: Path, public: Path, task: str, run_id: int,
-             attempt: int, expected_sha: str, receipt: dict, calls) -> None:
+             attempt: int, expected_sha: str, receipt: dict, calls, fails=None) -> None:
     """After the proposal and the reference control. Writes the decision only
     with a clean census; otherwise nothing (read as NO_DETERMINADA)."""
     import native_exam_control as c
@@ -318,6 +386,11 @@ def finalize(state: dict, *, private: Path, public: Path, task: str, run_id: int
         hidden_status=hidden.get("status"), oracle_command_count=state["commands"],
         calls=calls, signal=state["signal"], bound=state["bound"],
         delivered=lambda o: o in state["allowed"])
+    others = additional_obligations(
+        primary=obligation, cases=state.get("cases") is True, calls=calls, fails=fails,
+        signal=state["signal"], delivered=lambda o: o in state["allowed"])
+    if others is None:
+        obligation, others = NO_DETERMINADA, ()
     file = Path(public) / c.RECEIPT_FILE
     final = json.loads(file.read_text("utf-8")) if file.is_file() and not file.is_symlink() else {}
     if c.validate_receipt(final):
@@ -325,17 +398,20 @@ def finalize(state: dict, *, private: Path, public: Path, task: str, run_id: int
     write_hidden(private, task=task, run_id=run_id, attempt=attempt, holdout_sha256=expected_sha,
                  receipt_sha256=final["receipt_sha256"],
                  integrity="CLEAN" if clean else "SURVIVORS",
-                 obligation=obligation if clean else NO_DETERMINADA)
+                 obligation=obligation if clean else NO_DETERMINADA,
+                 other_obligations=others if clean else ())
 
 
 def write_hidden(private: Path, *, task: str, run_id: int, attempt: int,
                  holdout_sha256: str, receipt_sha256: str, integrity: str,
-                 obligation: str) -> None:
+                 obligation: str, other_obligations=()) -> None:
     """Private, never uploaded. Holds the decision only, never the exit code."""
     value = {"schema_version": HIDDEN_SCHEMA, "task": task, "run_id": run_id,
              "attempt": attempt, "holdout_sha256": holdout_sha256,
              "receipt_sha256": receipt_sha256, "integrity": integrity,
              "obligation": obligation}
+    if other_obligations:
+        value[OTHERS_FIELD] = sorted(other_obligations)
     target = Path(private) / HIDDEN_FILE
     temporary = target.with_name(target.name + ".tmp")
     temporary.write_bytes(canonical(value) + b"\n")
@@ -351,12 +427,24 @@ def read_hidden(private: Path) -> dict | None:
         value = json.loads(file.read_text("utf-8"))
     except (OSError, UnicodeError, ValueError):
         return None
-    if (not isinstance(value, dict) or set(value) != HIDDEN_FIELDS
+    if (not isinstance(value, dict) or set(value) not in (HIDDEN_FIELDS, HIDDEN_FIELDS | {OTHERS_FIELD})
             or value["schema_version"] != HIDDEN_SCHEMA
             or value["integrity"] not in ("CLEAN", "SURVIVORS")
             or not (value["obligation"] == NO_DETERMINADA or valid_obligation(value["obligation"]))):
         return None
+    if OTHERS_FIELD in value and not valid_others(value[OTHERS_FIELD], value["obligation"]):
+        return None
     return value
+
+
+def valid_others(others, primary) -> bool:
+    """CHG-1034: a non-empty sorted list of distinct valid obligations, other
+    than an accredited first obligation."""
+    from native_exam_control import valid_obligation
+    return (isinstance(others, list) and 0 < len(others) <= MAX_OTHERS
+            and others == sorted(set(others))
+            and all(valid_obligation(o) for o in others)
+            and valid_obligation(primary) and primary not in others)
 
 
 # ---------------------------------------------------------------------------
@@ -365,9 +453,11 @@ def read_hidden(private: Path) -> dict | None:
 def validate_projection(value) -> list[str]:
     from native_exam_control import (PHASES, CONTROL_STATUSES, SCOPES, DEFECTS,
                                      valid_obligation)
-    if not isinstance(value, dict) or set(value) not in (FIELDS, FIELDS | {AUTHOR_FIELD}):
+    if not isinstance(value, dict) or not (FIELDS <= set(value) <= FIELDS | OPTIONAL_FIELDS):
         return ["S2_FIELDS"]
     problems = []
+    if OTHERS_FIELD in value and not valid_others(value[OTHERS_FIELD], value["obligation"]):
+        problems.append("S2_OTHER_OBLIGATIONS")
     if AUTHOR_FIELD in value and value[AUTHOR_FIELD] not in NON_DEFAULT_AUTHORS:
         problems.append("S2_AUTHOR")
     if value["schema_version"] != SCHEMA:
@@ -478,7 +568,7 @@ def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int
     conclusive = (status == "RECONCILE_CONSISTENT"
                   and receipt["control_reason"] not in NOT_YET_DECIDED
                   and receipt["control_reason"] not in c.RECONCILE_REASONS)
-    obligation = None
+    obligation, others = None, []
     if conclusive and receipt["route_phase"] == "OCULTO":
         obligation = NO_DETERMINADA
         accredited = (receipt["defect_type"] == "DEFECTO_PROPUESTA"
@@ -493,6 +583,11 @@ def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int
                 and hidden["obligation"] != NO_DETERMINADA
                 and delivered is not None and _delivered(delivered, hidden["obligation"])):
             obligation = hidden["obligation"]
+            others = hidden.get(OTHERS_FIELD) or []
+            # CHG-1034: every other obligation is re-validated as well; one
+            # that fails withholds the whole decision.
+            if not all(_delivered(delivered, other) for other in others):
+                obligation, others = NO_DETERMINADA, []
     value = {"schema_version": SCHEMA, "task": task, "run_id": expected[1],
              "proposal_sha": proposal_sha, "attempt": expected[2],
              # M1: an inconclusive reconciliation never restates the charge.
@@ -505,6 +600,8 @@ def project(public: Path, private: Path, *, task: str, run_id: int, attempt: int
     author = attempt_author(Path(public), expected)
     if author in NON_DEFAULT_AUTHORS:
         value[AUTHOR_FIELD] = author
+    if others:
+        value[OTHERS_FIELD] = list(others)
     problems = validate_projection(value)
     if problems or not consistent_with_receipt(value, receipt):
         deny("PROJECTION:" + ",".join(problems or ["RECEIPT_MISMATCH"]))
@@ -544,7 +641,10 @@ def message(value: dict) -> str:
     else:
         text = "La evidencia no permite atribuir el defecto."
     obligation = value.get("obligation")
-    if obligation not in (None, NO_DETERMINADA):
+    if obligation not in (None, NO_DETERMINADA) and value.get(OTHERS_FIELD):
+        text += ("\nObligaciones incumplidas detectadas por el examen oculto: "
+                 + ", ".join(f"`{o}`" for o in [obligation, *value[OTHERS_FIELD]]) + ".")
+    elif obligation not in (None, NO_DETERMINADA):
         text += f"\nObligación incumplida detectada por el examen oculto: `{obligation}`."
     elif obligation == NO_DETERMINADA:
         text += "\nObligación incumplida: NO_DETERMINADA."
