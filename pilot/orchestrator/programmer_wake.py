@@ -19,7 +19,8 @@ newer exhaustion draft):
 CHG-1039: a lot whose last Worker run failed before the admission while
 T21's single relaunch is still possible is not ready (no label): the
 relaunch keeps the same attempt and the same claim. That check reads the
-run's jobs once (``jobs``, the sweep's cached read, shared with T21).
+run's jobs once (``jobs``, the same route T21 reads), only for a lot whose
+last run failed less than an hour ago.
 
 The routine never labels (§1.4); the claim (``programmer_claim``) keeps two
 runs from programming the same lot. With no Claude lot in the request: zero

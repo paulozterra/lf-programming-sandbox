@@ -47,7 +47,7 @@ def wake(tmp_path, runs, now, jobs, labels=None, issue_labels=()):
 
 def test_real_case_no_label_while_the_relaunch_is_possible(tmp_path, capsys):
     # As on 18/12 at 20:03: the automatic run failed at step 3 (network) and
-    # the sweep would put lf-lot-ready. Now: not ready, one cached jobs read.
+    # the sweep would put lf-lot-ready. Now: not ready, one jobs read.
     jobs = Jobs()
     out, labels = wake(tmp_path, [run()], END + 120, jobs, issue_labels=["lf-lot-ready"])
     assert out == [{"request": "req-777", "status": "PROGRAMMER_WAKE_NOTHING_READY"}]
@@ -130,11 +130,11 @@ def test_watchdog_sweep_inside_the_grace_is_ok_and_posts_nothing(tmp_path):
     assert not any("/jobs" in path for path in fake.reads)
 
 
-def test_chain_lots_passes_the_cached_jobs_read():
+def test_chain_lots_passes_the_jobs_read():
     text = (ROOT / "pilot/orchestrator/chain_lots.py").read_text()
     wake = text.split("def programmer_wake_step")[1][:1400]
     assert 'jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100")' in wake
-    # The same path T21 reads, so the sweep's budget cache serves it.
+    # The same route T21 reads.
     assert 'f"actions/runs/{original[\'id\']}/jobs?per_page=100"' in (
         ROOT / "pilot/orchestrator/native_infra_retry.py").read_text()
 

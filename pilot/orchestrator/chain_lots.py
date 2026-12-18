@@ -2451,8 +2451,9 @@ def programmer_wake_step(request, issue):
         git=lambda *args: run("git", "-C", str(ROOT), *args), runs_listing=_s2_history,
         add_label=lambda number, label: edit(number, "--add-label", label),
         remove_label=lambda number, label: edit(number, "--remove-label", label),
-        # CHG-1039: the same cached jobs read as T21 (no label while its
-        # single pre-admission relaunch is still possible).
+        # CHG-1039: the same jobs read as T21 (no label while its single
+        # pre-admission relaunch is still possible); 1 real call, only for a
+        # Claude lot whose last run failed less than an hour ago.
         jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100"))
 
 
