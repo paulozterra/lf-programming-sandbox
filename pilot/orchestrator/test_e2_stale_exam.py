@@ -279,6 +279,9 @@ def _step(monkeypatch, decision, *, failed=True):
                         lambda pulls, checks, task: {"pr": 5, "head_sha": "c" * 40, "job_id": 9,
                                                      "task_job_id": 7} if failed else None)
     monkeypatch.setattr(flat, "retire_decision", lambda root, task, deps, reason: decision)
+    # CHG-1042: the failure is not an infrastructure one (today's path).
+    from pilot.orchestrator import t40_infra_rerun as t40
+    monkeypatch.setattr(t40, "check", lambda read, job_id, head: (t40.TODAY, None, None))
     monkeypatch.setattr(cl, "rehearsal_reason", lambda task, failed: HIDDEN)
     monkeypatch.setattr(cl, "retire_stale_exam", lambda request, task, head, reason=None: (
         calls.append(("retire", reason)) or {"status": "EXAM_STALE_RETIRE_PROPOSED"}))
