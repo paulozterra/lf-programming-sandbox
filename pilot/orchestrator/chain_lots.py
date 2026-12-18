@@ -1784,6 +1784,7 @@ def rehearsal_retire_step(request: str, task: str, head: str,
     EXAM_REHEARSAL_LOOP_STOPPED and one deduplicated notice on the request's
     issue (before, the draft stayed silently ALREADY_PREPARED)."""
     from stale_exam import rehearsal_failure, retire_decision
+    from pilot.orchestrator import t40_infra_rerun as t40
     # The 100 most recent PRs: a live request's registration and retire
     # PRs are always among them (full history is not needed here).
     closed_pulls = lambda: json.loads(github_api_raw(  # noqa: E731
@@ -1793,6 +1794,16 @@ def rehearsal_retire_step(request: str, task: str, head: str,
             f"commits/{sha}/check-runs?per_page=100").get("check_runs", []), task)
         if failed is None:
             return None
+        # CHG-1042 (P1): a T40 that failed before the rehearsal itself gets
+        # one relaunch (first attempt that ran jobs only), without retiring
+        # the exam nor spending its budget; while it runs, nothing. Uncached.
+        infra, step, t40_run = t40.check(lambda path: json.loads(github_api_raw(path)),
+                                         failed.get("task_job_id") or failed["job_id"],
+                                         failed["head_sha"])
+        if infra == t40.PENDING:
+            return {"status": "T40_INFRA_RERUN_PENDING", "task": task, "run_id": t40_run["id"]}
+        if infra == t40.RERUN:
+            return t40_infra_rerun_step(request, task, t40_run, step)
         reason = rehearsal_reason(task, failed)
         decision = retire_decision(ROOT, task, dependency_tasks, reason)
     except Exception:
@@ -1802,6 +1813,30 @@ def rehearsal_retire_step(request: str, task: str, head: str,
         return retire_stale_exam(request, task, head, reason=reason)
     exam_notice(request, task, f"{decision} ({reason})")
     return {"status": decision, "reason": reason}
+
+
+def t40_infra_rerun_step(request: str, task: str, t40_run: dict, step: str) -> dict:
+    """CHG-1042 (P1): relaunch the failed jobs of a registration's T40 whose
+    first attempt failed before the rehearsal (rerun-failed-jobs), then one
+    deduplicated line on the request issue. Never retires nor spends budget.
+    If the relaunch cannot be dispatched, nothing this sweep; after
+    RERUN_WINDOW_HOURS the run is no longer relaunched and today's rule acts."""
+    from pilot.orchestrator import t40_infra_rerun as t40
+    outcome = {"task": task, "run_id": t40_run["id"], "failed_step": step}
+    try:
+        require_open(request, lifecycle_api, root=ROOT)
+        run("gh", "api", "-X", "POST", f"repos/{REPO}/{t40.rerun_path(t40_run)}")
+    except (ChainBlocked, RequestStateError, OSError, ValueError):
+        return dict(outcome, status="T40_INFRA_RERUN_NOT_DISPATCHED")
+    try:
+        comments = api_list("issues/" + request[4:] + "/comments")
+        if not t40.already_announced(comments, task, t40_run["id"]):
+            run("gh", "issue", "comment", request[4:], "--repo", REPO, "--body", t40.line(
+                repo=REPO, task=task, run_id=t40_run["id"], step=step, where="registro",
+                attempt=t40_run["run_attempt"]))
+    except (ChainBlocked, OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass  # Visibility only; the relaunch is already dispatched.
+    return dict(outcome, status="T40_INFRA_RERUN_DISPATCHED")
 
 
 def stale_exam_reason_trailer(reason: str) -> str | None:
