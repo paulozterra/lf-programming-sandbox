@@ -1534,7 +1534,7 @@ jobs:
     # last and the source run completes right after it. No secrets; never on
     # push or pull_request.
     name: Wake route watchdog after a failed dispatched CI
-    needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, examiner-canary, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning, notify-policy-c]
+    needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, deploy-images, examiner-canary, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning, notify-policy-c]
     if: >-
       always() && github.event_name == 'workflow_dispatch' &&
       contains(needs.*.result, 'failure')
