@@ -1412,8 +1412,46 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "c6af6dd10899a11a4cec8e4af3af3a2928109857a5a66ca06bee9dbc6921cacb"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "701b5c1466a12d9a859ded48c3cf386761dfb920f6b444c75c0a0b60e572e0fe"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c",
+      "reasons": [],
+      "request": "req-1426",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE": "4b28cbb08a426d91847b8ba572f8b45da96a2d56e2fc18b3ffbb626e1918d9bd",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY": "a14838298ac8923d38f20770268e1643a22d2b95f4add399ca31a523a8da4867",
+        "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT": "6f4258c91e897eac662c98e0536bdf529347f022f19cdc804623531671d5bd59"
+      },
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "1c4439591ac3938b91880452a4fbff72b14763d5"
+  "source_main_sha": "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c"
 }
