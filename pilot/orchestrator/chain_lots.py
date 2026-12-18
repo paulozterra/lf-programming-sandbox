@@ -2413,6 +2413,31 @@ def reconcile_complete_chain(request: str, state: dict, lots: dict,
     return {"retired_blocked_prs": retired, **worktree(head, branch, prepare)}
 
 
+def programmer_assignment_step(request, lots, bindings, recoveries, completed, head, issue):
+    """CHG-1029: write the owner's per-lot programmer assignment in a draft
+    lf/chain-programmer/<request>-<sha12> (owner-merged, like chain-blocked)."""
+    from pilot.orchestrator import programmer_label
+
+    def write_draft(branch, request_id, value, tasks):
+        def prepare(root: Path):
+            target = storage_path("requests_root", root=root) / request_id / "programmer_assignment.json"
+            target.write_bytes(canonical(value))
+            review = draft(root, branch, request_id, [target.relative_to(root).as_posix()],
+                           "Owner label lf-programmer-claude (admin-verified): programmer "
+                           "assignment of " + ", ".join(tasks) + ". Owner-reviewed Train merge; "
+                           "Policy C never labels it.",
+                           f"PROGRAMMER {request_id} ({', '.join(tasks)})")
+            return review
+        return worktree(head, branch, prepare)
+
+    return programmer_label.step(
+        request, lots, bindings, recoveries, completed, head, issue,
+        api=api, api_list=api_list, runs_listing=_s2_history,
+        pending_draft=pending_draft,
+        remote_branch=lambda branch: bool(run("git", "ls-remote", "--heads", "origin", branch)),
+        write_draft=write_draft, root=ROOT)
+
+
 def block_request(request: str, state: dict, result: dict, head: str) -> dict:
     branch = f"lf/chain-blocked/{request}-{head[:12]}"
     if pending_draft(f"lf/chain-blocked/{request}-") or run("git", "ls-remote", "--heads", "origin", branch):
@@ -3236,8 +3261,16 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     outcomes = []
     if terminal_intent(state):
         return [{"request": request, "status": "REQUEST_CLOSED"}]
+    # CHG-1029: keep the issue request_state reads anyway, so the owner's
+    # programmer label costs no extra call (programmer_label.step).
+    seen_issue = {}
+    def recording_api(path):
+        value = lifecycle_api(path)
+        if path == "issues/" + request[4:]:
+            seen_issue["issue"] = value
+        return value
     try:
-        current = request_state(request, lifecycle_api, root=ROOT)
+        current = request_state(request, recording_api, root=ROOT)
     except RequestStateError:
         return [{"request": request, "status": "BLOCKED",
                  "reason_code": "REQUEST_STATE_UNRESOLVED"}]
@@ -3305,6 +3338,16 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             format_lots, bindings, recoveries, {}, {}, FORMAT_BLOCK_CODE,
             format_tasks=set(format_exhausted))))
         return outcomes + [{"request":request, **block_request(request,state,result,head)}]
+    if sweep:
+        # CHG-1029: the owner's lf-programmer-claude label (P2). Isolated: a
+        # failure is reported and never holds back the chain.
+        try:
+            outcomes.extend(programmer_assignment_step(
+                request, lots, bindings, recoveries, completed, head, seen_issue.get("issue")))
+        except (ChainBlocked, ValueError, OSError, KeyError, TypeError,
+                subprocess.SubprocessError) as exc:
+            outcomes.append({"request": request, "status": "PROGRAMMER_ASSIGNMENT_BLOCKED",
+                             "reason_code": str(exc)[:200]})
     # Only the Train-merged native registration can complete its exam
     # issue. A ciphertext already on main permits draft preparation first.
     if kind == "TRAIN":

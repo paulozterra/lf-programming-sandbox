@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1029",
+  "title": "Continuidad con Claude (PR 2): la etiqueta del owner lf-programmer-claude asigna lotes a Claude en un borrador que el owner integra, y el push guard rechaza el sobre del otro programador sin cobrar intento",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md): serie del diseño CHG-1025 (#1454), PR 2 de 5, en borrador; nada se integra antes de que cierre req-1426."
+  },
+  "reason": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md), PR 2 de 5 de la serie del diseño CHG-1025 (#1454, §3): la etiqueta del owner, con el control de push. Se apila sobre CHG-1028 (#1466); en borrador, nada se integra antes de que cierre req-1426, que no se toca. Qué hace: (1) Etiqueta `lf-programmer-claude` en el issue del pedido (P2, solo decide el owner). El barrido CP3.6 (chain_lots.process_one_plan, solo en sweep) lee las etiquetas del issue que request_state ya leyó (sin llamada extra) y, con programmer_label.step: sin etiqueta y sin lotes en Claude, termina ahí, 0 llamadas y nada escrito (todos los pedidos de hoy); con etiqueta, acepta solo si el último evento labeled/unlabeled de la etiqueta lo hizo un admin del repositorio, nunca el bot (igual que el ready-to-merge de la Política C: evento del issue y permiso del actor); los lotes del plan aún no integrados pasan a Claude (o vuelven a GPT al quitar la etiqueta), salvo el que tenga una corrida del Worker en cola o en curso: cambia en el barrido siguiente, al terminar ese intento (\"en el siguiente borde de intento\"); escribe pilot/runs/<pedido>/programmer_assignment.json en un borrador lf/chain-programmer/<pedido>-<sha12>, como lf/chain-blocked: el owner lo confirma con ready-to-merge y el Train lo integra; la Política C nunca lo etiqueta (no es una de sus familias). Así la asignación en main es dos veces del owner: la etiqueta y el merge. El historial conserva cada cambio (de, a, cuándo, quién, fuente) y los intentos gastados del lote se conservan (P6). Una falla del paso se informa (PROGRAMMER_ASSIGNMENT_BLOCKED) y nunca detiene la cadena. La ruta nunca cambia de programador sola (sin cambio automático). (2) Control de push: native_proposal_push_guard rechaza antes del Worker, sin cobrar intento, un sobre con autor admitido (GPT_NATIVE o CLAUDE_NATIVE) distinto del programmer asignado al lote en main (NATIVE_AUTHOR_MISMATCH); una asignación ilegible da NATIVE_AUTHOR_ASSIGNMENT_UNRESOLVED. Un sobre sin autor o con un autor no admitido sigue el camino de hoy (el Worker responde NATIVE_AUTHOR_INVALID). native_push_failure_notify deja en el issue el aviso LF_NATIVE_PUSH_REJECTED con texto propio para NATIVE_AUTHOR_MISMATCH (el lote es del otro programador, no se cobró intento, no competir por el lote); los demás códigos conservan su texto. (3) Familias: chain-programmer se agrega a las ramas generadas de un pedido en request_lifecycle.request_ids_for_pr, closed_request_drafts (T9 cierra sus borradores al cerrar el pedido) e intervention_report. Identidad: mientras la rutina de Claude use la identidad del owner (decisión del owner 3, deuda P3 anotada en CHG-1028), el autor del sobre, la rama y la etiqueta del lote distinguen a programador y examinador; este control no depende de la cuenta de GitHub. Mapa de piezas: programmer_label.py (nuevo, CP3.6), chain_lots.py (paso aislado en sweep), native_proposal_push_guard.py (Worker trigger, código de main), native_push_failure_notify.py, request_lifecycle.py, closed_request_drafts.py, intervention_report.py; ningún workflow nuevo ni permiso nuevo. Presupuesto de API (LF-ROUTE-GITHUB-ACTIONS-API-QUOTA): 0 llamadas sin etiqueta y sin lotes en Claude; mientras la asignación difiera de la etiqueta, como máximo 1 listado de corridas del Worker (compartido con la caché S2 del barrido), 1 página de eventos del issue y 1 lectura de permiso, más las llamadas del borrador cuando hay uno nuevo (las de cualquier borrador de CP3.6); un borrador pendiente no repite nada. Se imprime API_CALLS:CP36_PROGRAMMER:<n> solo con n>0. El push guard no hace llamadas (lee main). Regla 8: con todo en gpt la ruta queda idéntica: sin etiqueta el paso no hace nada; el push guard con sobre sin autor, GPT_NATIVE sin archivo de asignación o autor no admitido se comporta como antes (pruebas test_push_guard_keeps_todays_paths y las de test_native_push_guard sin cambios); la familia nueva solo agrega una rama. Pruebas: test_chg1029_owner_label.py (24 casos: 0 llamadas sin etiqueta; etiqueta de admin → borrador con lotes abiertos y sucesor de recuperación; bot, no admin, sin evento o etiqueta quitada después → nada; corrida en curso espera al borde; borrador pendiente no se repite; asignación ya en main → vigente; etiqueta quitada → vuelve a GPT con historial; lote integrado conserva su programador; familia de rama; push guard: caminos de hoy, Claude en lote GPT, sigue la asignación, asignación ilegible; aviso propio y aviso genérico intacto). test_s2_r1: se actualiza el pin de intervention_report.py con su justificación. Suites del CI comparadas contra main en worktrees del mismo contenedor: mismos fallos de entorno que main, ninguno nuevo. Ensayo real (regla 8): antes de integrar, con req-1426 cerrado, el owner pone la etiqueta en un pedido corto; el barrido abre el borrador y un push con el autor equivocado recibe NATIVE_AUTHOR_MISMATCH sin cobrar intento.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/closed_request_drafts.py",
+      "pilot/orchestrator/intervention_report.py",
+      "pilot/orchestrator/programmer_label.py",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/worker_v08/native_proposal_push_guard.py",
+      "pilot/worker_v08/native_push_failure_notify.py",
+      "pilot/worker_v08/test_chg1029_owner_label.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1029.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}
