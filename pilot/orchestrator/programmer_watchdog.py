@@ -18,6 +18,12 @@ Run by the scheduled route watchdog (``request-failure-watchdog.yml``, every
 It never changes the programmer, never labels, never stops anything: one
 comment on the request issue, once per lot and readiness.
 
+CHG-1039: while T21 can still relaunch a Worker run that failed before the
+admission (native_infra_retry.retry_pending, at most RETRY_GRACE_SECONDS
+after it ended), the lot is not waiting. The grace is not longer than
+``LOT_HOURS``, so no notice of this watchdog can fall inside it: the sweep
+needs no jobs read for it (asserted by test_chg1039_infra_retry_wait).
+
 API budget (LF-ROUTE-GITHUB-ACTIONS-API-QUOTA). Candidates come from the
 trusted main checkout and ``git`` (registration, plan state, implemented
 registry, remote branch heads): 0 REST calls. Only with a candidate past its
@@ -167,9 +173,15 @@ def runs_by_task(listing) -> dict[str, list[dict]]:
     return found
 
 
-def readiness(lot: dict, refs: dict[str, int], runs: dict[str, list[dict]] | None) -> int | None:
+def readiness(lot: dict, refs: dict[str, int], runs: dict[str, list[dict]] | None, *,
+              now: int | None = None, read_jobs=None) -> int | None:
     """When the lot last became ready for a proposal, or None when it is not
-    waiting (a run in progress, a passed attempt, a newer push or block)."""
+    waiting (a run in progress, a passed attempt, a newer push or block).
+
+    CHG-1039: with ``read_jobs`` (and ``now``), a last result that failed
+    before the Worker's admission while T21's single relaunch is still
+    possible is not "ready" either (native_infra_retry.retry_pending): same
+    attempt, same claim, no new proposal asked."""
     task, ready = lot["task"], lot["registered"]
     pushed = max([refs.get("lf/native-proposal/" + task, 0), refs.get("lf/native-precheck/" + task, 0)])
     blocked = max([t for ref, t in refs.items()
@@ -192,6 +204,10 @@ def readiness(lot: dict, refs: dict[str, int], runs: dict[str, list[dict]] | Non
     ended = _stamp(last.get("updated_at"))
     if ended is None or pushed >= ended:
         return None
+    if read_jobs is not None and now is not None:
+        from pilot.orchestrator.native_infra_retry import retry_pending
+        if retry_pending(task, last, rows, now=now, ended=ended, read_jobs=read_jobs):
+            return None
     return max(ready, ended)
 
 
