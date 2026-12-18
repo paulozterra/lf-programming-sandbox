@@ -544,7 +544,7 @@
 | CHG-1034 | ADDITIVE | El veredicto S2 nombra todas las reglas incumplidas: casos independientes lf_case en el examen oculto y otras obligaciones en el dictamen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1473 |
 | CHG-1035 | ADDITIVE | El sucesor de un lote agotado tiene hasta 3 intentos: presupuesto por fila en lot_recovery, el Worker y CP3.6 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1474 |
 | CHG-1036 | ADDITIVE | La asignación a Claude acepta los IDs reales de lote: patrón único del programador y código LOT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1476 |
-| CHG-1037 | EDITORIAL | Las pruebas de la asignación con datos reales valen con y sin la asignación integrada en main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |
+| CHG-1037 | EDITORIAL | Las pruebas de la asignación con datos reales valen con y sin la asignación integrada en main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1480 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |
