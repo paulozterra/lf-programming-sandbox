@@ -566,8 +566,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # PROGRAMADOR_CLAUDE by its own git identity, and F1C accepts the
     # submission contract of either admitted author (V1 GPT byte for byte,
     # V2 Claude); nothing else changes (test_chg1028_true_author).
+    # CHG-1029 (owner, 17/12/2026: owner label per lot): the owner-merged
+    # draft lf/chain-programmer/<req>-<sha12> belongs to its request, like
+    # chain-blocked; nothing else changes (test_chg1029_owner_label).
     "pilot/orchestrator/intervention_report.py":
-        "2d1a8676a952908f17be60f7af01644d6eff13826b7d4c31d5829421237b1d19",
+        "d90bbdb4b52e1dc8b240a89f2f03a462a430e79e96a49ea069e368d076f14506",
     "pilot/worker_v08/native_run_history.py":
         "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
     "pilot/orchestrator/native_verified_integration.py":
