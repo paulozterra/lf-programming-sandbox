@@ -22,8 +22,8 @@ como siempre. Serie CHG-1038 a CHG-1041.
 | `chain-lots.yml` (CP3.6 y su barrido) | Las recuperaciones del barrido | **T27** (`retry_attempt` hasta 2, solo `GITHUB_TRANSITORIO`) y **R1** (`r1-reconcile.yml`, cada 10 min, idempotente) | `PEDIDO_CADENA_FALLIDA` solo para `CP3.6 req-N PR N` | Cubierto por R1. Pendiente P8 |
 | `ci.yml` en PR de bot (incluye el registro) | El PR queda rojo | **T20** `bot_ci_retry` (1 por HEAD, marcador `LF_T20_CI_RETRY`) y **T20_MAIN_UPDATE** `bot_main_update` (hasta 3) | `PEDIDO_CI_FALLIDO` y su agotamiento | Cubierto (se reúsa) |
 | `ci.yml` en main | Frena CP3.6 | **T27.1** `train_handoff` (`rerun-failed-jobs` una vez con `run_attempt==1`) | `PEDIDO_RELEVO_FALLIDO` (`BASE_NO_VERDE`) | Cubierto para el main del Train |
-| `exam-rehearsal.yml` (T40) en el registro | El examen se retira | E2 `exam-rehearsal-retire`; `exam_t40_failure` solo con línea de veredicto | — | **Pendiente P1** |
-| `exam-rehearsal.yml` (T40) en `exam/*` | Check rojo; el Train se frena | `exam_t40_failure` solo con veredicto | — | **Pendiente P2** |
+| `exam-rehearsal.yml` (T40) en el registro | El examen se retira | E2 `exam-rehearsal-retire`; `exam_t40_failure` solo con línea de veredicto | — | **P1: decidido por el owner (18/12), CHG-1042 (#1504)** |
+| `exam-rehearsal.yml` (T40) en `exam/*` | Check rojo; el Train se frena | `exam_t40_failure` solo con veredicto | — | **P2: decidido por el owner (18/12), CHG-1042 (#1504)** |
 | `sandbox-train.yml` (Train) | El PR queda etiquetado; Política C pide revisión | GET 5xx en `sandbox_train`; `retry_transient_trains` para `TRAIN_BLOCKED` transitorios (hasta 3, `LF_TRAIN_RETRY`) | — | Cubierto para el paso del merge. Pendiente P3 |
 | `train-handoff.yml` | Despacho de T7 y puerta de main | T7 por cron y CP3.6 por `workflow_run` | `PEDIDO_RELEVO_FALLIDO` | Cubierto en parte |
 | `t7-request.yml` (T7) | El pedido no se admite | Se reintenta si cambió el código de la ruta (hasta 3) | `PEDIDO_T7_FALLIDO` | **Pendiente P4** |
@@ -62,7 +62,11 @@ agrega un mecanismo nuevo sin un caso real con que ensayarlo: esos huecos quedan
   Worker», nunca `RETIRE` y hacer `rerun-failed-jobs` una vez con `run_attempt==1`.
   Razón para no hacerlo aquí: es el examinador y su presupuesto; requiere la decisión y la etiqueta del owner. No hay caso
   real en la muestra.
+  **Decidido por el owner el 18/12: CHG-1042 (#1504).** `run_attempt==1` se lee como «el primer intento que corrió jobs»,
+  porque el T40 de un registro suele esperar la aprobación del owner (`action_required`) y corre como intento 2. Ensayo:
+  el primer caso real, que vigila el coordinador.
 - **P2, T40 en `exam/*`.** `exam_t40_failure` sin veredicto no hace nada. Misma propuesta y misma razón que P1.
+  **Decidido por el owner el 18/12: CHG-1042 (#1504)**, junto con P1.
 - **P3, Train antes del merge.** En `retry_transient_trains`, aceptar también un primer paso fallido en el checkout, con
   el mismo libro y el mismo tope. Hay 0 casos reales en 100: sin ensayo posible (regla 8).
 - **P4, T7.** Un fallo de infraestructura con el código sin cambios se queda quieto. Propuesta: en
