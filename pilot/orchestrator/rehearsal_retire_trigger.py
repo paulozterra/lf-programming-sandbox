@@ -22,6 +22,12 @@ it:
    or the request no longer open. After ``NO_RETIRE_MINUTES`` without any of
    them it notifies the request issue once (``PEDIDO_ESTANCADO:REGISTRO_SIN_RETIRO``).
 
+CHG-1042 (P1): before 2, a first attempt that failed before the rehearsal
+itself (checkouts, runtime setup, lifecycle check: t40_infra_rerun) is
+relaunched once instead (rerun-failed-jobs), with one line on the request
+issue; no sweep, no retire, no budget. A relaunch that fails again comes back
+here as attempt 2 and follows 1 to 3 as before.
+
 Public GitHub metadata only: nothing here reads, decrypts or infers an exam.
 """
 from __future__ import annotations
@@ -169,6 +175,42 @@ def notify(api, request: str, run: dict) -> str:
     return emit(api, synthetic, [])
 
 
+def infra_rerun(api, task: str, request: str, run: dict, *, now) -> dict | None:
+    """CHG-1042 (P1): a first attempt that failed before the rehearsal gets
+    one relaunch (rerun-failed-jobs) instead of the sweep and its retire;
+    one line on the request issue. None: today's path (sweep, watch)."""
+    from t40_infra_rerun import RERUN, already_announced, evaluate, line, rerun_path
+    try:
+        decision, step = evaluate(lambda path: api.api("GET", "/" + path), run, now())
+    except (OSError, ValueError):
+        return None  # Unreadable: today's path; the sweep decides again.
+    if decision != RERUN:
+        return None
+    from pilot.orchestrator.request_lifecycle import OPEN, RequestStateError, request_state
+    try:
+        state = request_state(request, lambda path: api.api("GET", "/" + path))
+    except RequestStateError:
+        state = None
+    if state != OPEN:
+        return {"status": "T40_INFRA_RERUN_REQUEST_NOT_OPEN", "failed_step": step}
+    try:
+        api.api("POST", "/" + rerun_path(run), {})
+    except (OSError, ValueError):
+        # Not dispatched: the sweep (its own CHG-1042 rule) relaunches it, or
+        # after the window acts as today. No watch: the run may be relaunched.
+        return {"status": "T40_INFRA_RERUN_NOT_DISPATCHED", "failed_step": step,
+                "sweep": dispatch_sweep(api)}
+    outcome = {"status": "T40_INFRA_RERUN_DISPATCHED", "failed_step": step}
+    try:
+        if not already_announced(api.pages(f"/issues/{int(request[4:])}/comments"), task, run["id"]):
+            api.api("POST", f"/issues/{int(request[4:])}/comments", {"body": line(
+                repo=REPO, task=task, run_id=run["id"], step=step, where="registro")})
+            outcome["notice"] = "POSTED"
+    except (OSError, ValueError):
+        outcome["notice"] = "NOT_POSTED"  # Visibility only; the relaunch is dispatched.
+    return outcome
+
+
 def handle(api, run: dict, *, now=lambda: datetime.now(timezone.utc),
            sleep=time.sleep, minutes: int = NO_RETIRE_MINUTES) -> dict:
     """Dispatch the sweep, then watch for the retire; notify once if none."""
@@ -178,6 +220,9 @@ def handle(api, run: dict, *, now=lambda: datetime.now(timezone.utc),
     outcome = {"task": task, "request": request, "run_id": run["id"]}
     if sweep_sees_failure(api, task, run) is None:
         return dict(outcome, status="RETIRE_TRIGGER_FAILURE_NOT_CURRENT")
+    relaunched = infra_rerun(api, task, request, run, now=now)
+    if relaunched is not None:
+        return dict(outcome, **relaunched)
     outcome["sweep"] = dispatch_sweep(api)
     while True:
         found = resolution(api, task, request, run, since)

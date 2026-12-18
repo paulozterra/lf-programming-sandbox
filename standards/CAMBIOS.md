@@ -546,6 +546,7 @@
 | CHG-1036 | ADDITIVE | La asignación a Claude acepta los IDs reales de lote: patrón único del programador y código LOT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1476 |
 | CHG-1037 | EDITORIAL | Las pruebas de la asignación con datos reales valen con y sin la asignación integrada en main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1480 |
 | CHG-1038 | EDITORIAL | Worker: T21 relanza una vez, por SHA de propuesta, cualquier falla antes de la admisión (clasificada por la posición del paso, no por el log) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1490 |
+| CHG-1042 | ADDITIVE | T40 (registro y PR exam/*): un relanzamiento si falla antes de «Rehearse this authorized task with the original Worker», sin retirar el examen ni gastar su presupuesto (P1 y P2 de REINTENTO_INFRA) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1504 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |

@@ -29,6 +29,11 @@ failed T40 of an open exam PR, on the PR's current head:
    request issue once; if the request already carries the E2 loop stop
    (``EXAM_REHEARSAL_LOOP_STOPPED``) for the task it does not ask for a retry.
 
+CHG-1042 (P2): before 1, a first attempt that failed before the rehearsal
+itself (an infrastructure step; ``t40_infra_rerun``) is relaunched once
+(``rerun-failed-jobs``), with one line on the request issue; nothing else is
+touched. If the relaunch fails again (attempt 2), 1 to 4 as before.
+
 Causes that are not the examiner's (a dependency not yet on main, CHG-1010; a
 registration the route cannot simulate) write nothing: the T40 passes once
 main changes, or the owner decides, as before. Nothing here reads, decrypts or
@@ -264,10 +269,40 @@ def key_text(found: dict) -> str:
     return re.sub(r"[^A-Za-z0-9_:,|.=-]", "", cause_key(found))[:400]
 
 
+def infra_rerun(api, task: str, run: dict, now=None) -> dict | None:
+    """CHG-1042 (P2): the first attempt failed before the rehearsal itself
+    (checkouts, runtime setup, lifecycle check; t40_infra_rerun): relaunch its
+    failed jobs once, leave ``ready-to-merge`` and the examiner alone, and
+    write one line on the request issue. None: today's path (verdict, retry,
+    block). A relaunch that fails again comes back as attempt 2: today's path."""
+    from pilot.orchestrator.t40_infra_rerun import RERUN, already_announced, evaluate, line, rerun_path
+    decision, step = evaluate(api.get, run, now)
+    if decision != RERUN:
+        return None
+    pr = exam_pr(api, task, run["head_sha"])
+    issue = exam_request(api, task)
+    found = {"pr": pr["number"], "issue": issue["number"], "request": issue["request"],
+             "failed_step": step}
+    if not request_open(api, issue["request"]):
+        return dict(found, status="EXAM_T40_REQUEST_NOT_OPEN")
+    api.post(rerun_path(run), {})
+    number = issue["request"][4:]
+    try:
+        if not already_announced(api.pages(f"issues/{number}/comments"), task, run["id"]):
+            api.post(f"issues/{number}/comments", {"body": line(
+                repo=REPO, task=task, run_id=run["id"], step=step, where=f"examen, PR #{pr['number']}")})
+    except Refused:
+        pass  # Visibility only; the relaunch is already dispatched.
+    return dict(found, status="EXAM_T40_INFRA_RERUN")
+
+
 def handle(api, run: dict) -> dict:
     task = failed_exam_run(run)
     head = run["head_sha"]
     outcome = {"task": task, "run_id": run["id"], "head": head[:12]}
+    relaunched = infra_rerun(api, task, run)
+    if relaunched is not None:
+        return dict(outcome, **relaunched)
     log = api.raw(f"actions/jobs/{task_job(api.get(f'actions/runs/{run['id']}/jobs?per_page=100'), task)}/logs")
     line = verdict(log, task)
     if line is None:
