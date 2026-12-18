@@ -566,3 +566,4 @@
 | CHG-1074 | EDITORIAL | CP3.5: integración verificada nativa req1426backend3 (run 50381322462) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1489 |
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
 | CHG-1101 | ADDITIVE | Despliegue: sección deploy genérica y opcional del perfil del proyecto; el sandbox declara time-service y web (linux/arm64, solo local) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1498 |
+| CHG-1103 | ADDITIVE | Despliegue: generador aislado del paquete DEPLOY_HANDOFF_PACKAGE_V2 al completar un pedido, publicado como borrador con un solo archivo en deploy/packages/ |  | paulozterra |  |
