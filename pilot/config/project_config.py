@@ -45,6 +45,27 @@ REQUIRED_TOP = frozenset({
     "lot_policy", "protected_paths", "write_roots",
 })
 SCHEMA_VERSION = "LF_PROJECT_CONFIG_V2"
+# Optional top-level sections. CHG-1101: "deploy" is how a project is deployed;
+# a project without it produces no deployment package (no error).
+OPTIONAL_TOP = frozenset({"backlog_transfer_delegations", "deploy"})
+DEPLOY_VERSION = "LF_PROJECT_DEPLOY_V1"
+DEPLOY_KEYS = frozenset({"schema_version", "project_name", "units", "migrations",
+                         "environments", "trigger"})
+DEPLOY_UNIT_KEYS = frozenset({"name", "path", "build", "platform", "port", "health_path", "env"})
+DEPLOY_BUILD_KEYS = frozenset({"context", "dockerfile"})
+DEPLOY_ENV_KEYS = frozenset({"name", "type", "secret", "secret_ref"})
+DEPLOY_ENV_PUBLIC_KEYS = frozenset({"name", "type", "secret"})
+DEPLOY_MIGRATION_KEYS = frozenset({"tool", "path", "unit"})
+DEPLOY_UNIT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
+DEPLOY_PROJECT_NAME = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
+DEPLOY_PLATFORMS = frozenset({"linux/arm64", "linux/amd64"})
+DEPLOY_ENVIRONMENT = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
+DEPLOY_TRIGGERS = frozenset({"workflow_dispatch", "tag"})
+DEPLOY_ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,127}\Z")
+DEPLOY_ENV_TYPES = frozenset({"string", "int", "bool", "url"})
+DEPLOY_SECRET_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9/_.-]{0,255}\Z")
+DEPLOY_HEALTH = re.compile(r"/[A-Za-z0-9/_.-]*\Z")
+DEPLOY_MIGRATION_TOOLS = frozenset({"flyway"})
 
 
 class ProjectConfigError(ValueError):
@@ -254,8 +275,9 @@ def validate(data: object, *, root: Path = ROOT, project: str | None = None) -> 
     # Optional, read-only T0 binding. It does not authorize any write path,
     # lifecycle action or database access. No real delegate is installed here.
     keys = REQUIRED_TOP
-    if type(data) is dict and "backlog_transfer_delegations" in data:
-        keys = REQUIRED_TOP | {"backlog_transfer_delegations"}
+    if type(data) is dict:
+        # Optional keys widen the exact key set only when present.
+        keys = REQUIRED_TOP | (OPTIONAL_TOP & set(data))
     obj = _object(data, keys)
     if "backlog_transfer_delegations" in obj:
         validate_backlog_transfer_delegations(obj["backlog_transfer_delegations"])
@@ -305,6 +327,8 @@ def validate(data: object, *, root: Path = ROOT, project: str | None = None) -> 
             if not any(_within(bare, allowed) or _within(allowed, bare)
                        for allowed in write_roots):
                 _deny()
+    if "deploy" in obj:
+        validate_deploy(obj["deploy"], root=root, write_roots=write_roots)
     return obj
 
 
@@ -418,6 +442,83 @@ def reuse_assessment_pattern(*, root: Path = ROOT,
     prefix = re.escape(repo_storage(project)["requests_root"])
     return re.compile(prefix + r"/[a-z][a-z0-9_-]{0,63}/reuse_assessment[.]json\Z")
 
+def validate_deploy(value: object, *, root: Path = ROOT,
+                    write_roots: list[str] | None = None) -> dict:
+    """CHG-1101: the generic deploy section of a project profile.
+
+    Units (name, folder, build, platform, port, health, variables by name only),
+    migrations, environments and trigger. Every path stays inside the project's
+    write roots; a missing Dockerfile or health is an explicit null, which the
+    deployment package reports as PACKAGE_GAP.
+    """
+    obj = _object(value, DEPLOY_KEYS)
+    if obj["schema_version"] != DEPLOY_VERSION:
+        _deny()
+    if not isinstance(obj["project_name"], str) or not DEPLOY_PROJECT_NAME.fullmatch(obj["project_name"]):
+        _deny()
+    units = obj["units"]
+    if type(units) is not list or not units:
+        _deny()
+    names = []
+    for unit in units:
+        unit = _object(unit, DEPLOY_UNIT_KEYS)
+        name = unit["name"]
+        if not isinstance(name, str) or not DEPLOY_UNIT_NAME.fullmatch(name):
+            _deny()
+        names.append(name)
+        base = _path(unit["path"], root)
+        if write_roots is not None and not any(_within(base, w) for w in write_roots):
+            _deny()
+        build = _object(unit["build"], DEPLOY_BUILD_KEYS)
+        if not _within(_path(build["context"], root), base):
+            _deny()
+        _optional_path(build["dockerfile"], root, base)
+        if unit["platform"] not in DEPLOY_PLATFORMS:
+            _deny()
+        port = unit["port"]
+        if port is not None and (type(port) is not int or not 1 <= port <= 65535):
+            _deny()
+        health = unit["health_path"]
+        if health is not None and (not isinstance(health, str) or not DEPLOY_HEALTH.fullmatch(health)):
+            _deny()
+        env = unit["env"]
+        if type(env) is not list:
+            _deny()
+        env_names = set()
+        for item in env:
+            # Variables by name only: never a value or a default.
+            if type(item) is not dict or set(item) not in (DEPLOY_ENV_KEYS, DEPLOY_ENV_PUBLIC_KEYS):
+                _deny()
+            if (not isinstance(item["name"], str) or not DEPLOY_ENV_NAME.fullmatch(item["name"])
+                    or item["type"] not in DEPLOY_ENV_TYPES or type(item["secret"]) is not bool
+                    or item["name"] in env_names):
+                _deny()
+            env_names.add(item["name"])
+            ref = item.get("secret_ref")
+            if item["secret"] != ("secret_ref" in item):
+                _deny()
+            if ref is not None and (not isinstance(ref, str) or not DEPLOY_SECRET_REF.fullmatch(ref)):
+                _deny()
+    if len(set(names)) != len(names):
+        _deny()
+    migrations = obj["migrations"]
+    if migrations is not None:
+        migrations = _object(migrations, DEPLOY_MIGRATION_KEYS)
+        if migrations["tool"] not in DEPLOY_MIGRATION_TOOLS or migrations["unit"] not in names:
+            _deny()
+        unit_path = next(u["path"] for u in units if u["name"] == migrations["unit"])
+        _optional_path(migrations["path"], root, unit_path)
+        if migrations["path"] is None:
+            _deny()
+    environments = obj["environments"]
+    if (type(environments) is not list or not environments
+            or len(set(environments)) != len(environments)
+            or not all(isinstance(e, str) and DEPLOY_ENVIRONMENT.fullmatch(e) for e in environments)):
+        _deny()
+    if obj["trigger"] not in DEPLOY_TRIGGERS:
+        _deny()
+    return obj
+
 
 # T54 phase 3a accessors: configuration always from the code repository.
 def _repo_config(project: str | None = None) -> dict:
@@ -427,6 +528,11 @@ def _repo_config(project: str | None = None) -> dict:
 
 def components(project: str | None = None) -> dict[str, dict]:
     return _repo_config(project)["components"]
+
+
+def deploy(project: str | None = None) -> dict | None:
+    """CHG-1101: the profile's deploy section, or None (the project does not deploy)."""
+    return _repo_config(project).get("deploy")
 
 
 def component(name: str, project: str | None = None) -> dict:
