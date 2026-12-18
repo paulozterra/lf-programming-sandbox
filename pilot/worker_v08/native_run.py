@@ -403,7 +403,7 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
         try:
             finalize(s2_state, private=private, public=public, task=task, run_id=run_id,
                      attempt=attempt, expected_sha=expected_sha, receipt=outcome.receipt,
-                     calls=capture.calls)
+                     calls=capture.calls, fails=capture.fails)
         except Exception:
             discard_hidden_quietly(private)
         # CHG-0964: last, after every existing step of a failed attempt, so it
