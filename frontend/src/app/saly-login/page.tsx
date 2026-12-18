@@ -90,6 +90,15 @@ function validSalyEmail(value: string): boolean {
   return domain.length >= 2 && domain.every(Boolean);
 }
 
+function salyEmailMessage(value: string): string {
+  if (!value.trim()) return EMAIL_REQUIRED;
+  return validSalyEmail(value) ? "" : EMAIL_INVALID;
+}
+
+function salyPasswordMessage(value: string): string {
+  return value.length ? "" : PASSWORD_REQUIRED;
+}
+
 export default function SalyLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -195,8 +204,8 @@ export default function SalyLoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current) return;
-    const emailMessage = !email.trim() ? EMAIL_REQUIRED : validSalyEmail(email) ? "" : EMAIL_INVALID;
-    const passwordMessage = password.length ? "" : PASSWORD_REQUIRED;
+    const emailMessage = salyEmailMessage(email);
+    const passwordMessage = salyPasswordMessage(password);
     setEmailError(emailMessage);
     setPasswordError(passwordMessage);
     setServerError(null);
@@ -403,6 +412,9 @@ export default function SalyLoginPage() {
                     value={email}
                     aria-invalid={Boolean(emailError)}
                     aria-describedby={emailError ? "saly-email-error" : undefined}
+                    onBlur={(event) => {
+                      if (!inFlight.current) setEmailError(salyEmailMessage(event.target.value));
+                    }}
                     onChange={(event) => {
                       setEmail(event.target.value);
                       setEmailError("");
@@ -431,10 +443,17 @@ export default function SalyLoginPage() {
                     disabled={pending}
                     value={password}
                     aria-invalid={Boolean(passwordError)}
-                    aria-describedby={passwordError ? "saly-password-error" : capsLock ? "saly-caps-note" : undefined}
+                    aria-describedby={
+                      [passwordError ? "saly-password-error" : "", capsLock ? "saly-caps-note" : ""]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
                     onKeyDown={(event) => setCapsLock(event.getModifierState("CapsLock"))}
                     onKeyUp={(event) => setCapsLock(event.getModifierState("CapsLock"))}
-                    onBlur={() => setCapsLock(false)}
+                    onBlur={(event) => {
+                      setCapsLock(false);
+                      if (!inFlight.current) setPasswordError(salyPasswordMessage(event.target.value));
+                    }}
                     onChange={(event) => {
                       setPassword(event.target.value);
                       setPasswordError("");
