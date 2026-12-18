@@ -59,6 +59,22 @@ class Repo:
         return self.run("rev-parse", "HEAD")
 
 
+# The synthetic repositories carry no project configuration: they use the
+# requests folder of this repository's active project.
+REQUESTS_ROOT = g.requests_root(ROOT)
+
+
+@pytest.fixture(autouse=True)
+def _project_storage(monkeypatch):
+    monkeypatch.setattr(g, "requests_root", lambda root: REQUESTS_ROOT)
+
+
+def test_requests_root_comes_from_the_project_storage():
+    from pilot.config import project_config
+
+    assert REQUESTS_ROOT == project_config.storage(root=ROOT)["requests_root"].rstrip("/")
+
+
 @pytest.fixture
 def repo(tmp_path):
     r = Repo(tmp_path / "repo")

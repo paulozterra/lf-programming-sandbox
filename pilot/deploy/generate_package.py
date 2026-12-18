@@ -109,14 +109,20 @@ def load_config() -> dict:
     return data
 
 
+def requests_root(root: Path) -> str:
+    """The project's requests folder (storage.requests_root), never a literal."""
+    from pilot.config import project_config
+
+    return project_config.storage(root=root)["requests_root"].rstrip("/")
+
+
 def complete_requests(root: Path) -> list[tuple[str, dict]]:
     """(slug, outcome) of every CHAIN_COMPLETE_VERIFIED request, read like T9."""
     from pilot.orchestrator import request_finalize as rf
 
     view = rf.LocalView(root)
     found = []
-    requests_root = root / "pilot/runs"
-    for folder in sorted(requests_root.glob("req-*")):
+    for folder in sorted((root / requests_root(root)).glob("req-*")):
         if not SLUG.fullmatch(folder.name):
             continue
         try:
@@ -147,7 +153,7 @@ def lot_identity(root: Path, merged: dict[str, str]) -> list[dict]:
 def request_base(root: Path, slug: str, head: str) -> str:
     """First parent of the main commit that brought the request (request.md)."""
     out = git(root, "log", "--first-parent", "--diff-filter=A", "--format=%H", head, "--",
-              f"pilot/runs/{slug}/request.md").split()
+              f"{requests_root(root)}/{slug}/request.md").split()
     if not out:
         raise GenerateError("REQUEST_BASE_NOT_FOUND")
     return git(root, "rev-parse", out[-1] + "^1").strip()
