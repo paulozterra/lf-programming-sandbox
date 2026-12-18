@@ -2,6 +2,7 @@
   "schema_version": "LF_NATIVE_FORMAT_ACTIVATION_V1",
   "tasks": {
     "req825backend1": 851,
-    "req652backend22": 911
+    "req652backend22": 911,
+    "req1426backend22": 1472
   }
 }

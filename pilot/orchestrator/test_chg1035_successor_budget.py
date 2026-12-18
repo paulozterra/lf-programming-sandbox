@@ -54,8 +54,12 @@ def test_an_enrolled_budget_can_never_be_raised_or_lowered():
 
 
 def test_the_rows_on_main_keep_their_budget_of_one():
+    """The recoveries enrolled before CHG-1035 keep 1; only the owner's
+    req1426backend22 row (CHG-1033) carries 3."""
     rows = parse((ROOT / POLICY).read_bytes())
-    assert rows and all(r["max_additional_attempts"] == 1 for r in rows.values())
+    earlier = {key: r for key, r in rows.items() if key != ("req-1426", "SOL-K248c4ac37bd7")}
+    assert earlier and all(r["max_additional_attempts"] == 1 for r in earlier.values())
+    assert {r["max_additional_attempts"] for key, r in rows.items() if key not in earlier} <= {3}
 
 
 # --- CP3.6 scheduling ------------------------------------------------------------

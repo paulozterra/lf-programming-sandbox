@@ -3249,11 +3249,18 @@ def _s2_has_convention(request: str, tasks) -> bool:
     return any(exam_convention_v2(ROOT, request, t) for t in tasks if isinstance(t, str))
 
 
-def retire_recovery_block(request, row):
-    """Close the exact superseded bot draft, retaining its branch and evidence."""
+def retire_recovery_block(request, row, state=None):
+    """Close the exact superseded bot draft, retaining its branch and evidence.
+
+    CHG-1033: the block draft may already be merged (the owner persisted the
+    BLOCKED state in main, CP3.6 doc) and later superseded by an owner-reviewed
+    PR that adds the recovery and restores main's ``state.json`` to
+    LOTS_PLANNED. Then there is nothing to close: accepted only when main's
+    state is no longer BLOCKED, with the same identity checks of the draft."""
     number = row["blocked_pr"]
     pr = api(f"pulls/{number}")
-    if (pr.get("number") != number or pr.get("merged") is not False
+    merged = pr.get("merged")
+    if (pr.get("number") != number or type(merged) is not bool
             or pr.get("user", {}).get("login") != "github-actions[bot]"
             or pr.get("base", {}).get("ref") != "main"
             or pr.get("head", {}).get("sha") != row["blocked_pr_head"]
@@ -3261,6 +3268,11 @@ def retire_recovery_block(request, row):
                                 + r"-[0-9a-f]{12}", pr.get("head", {}).get("ref", ""))
             or BLOCK_CODE not in pr.get("title", "")):
         deny("LOT_RECOVERY_BLOCK_DRAFT_UNVERIFIED")
+    if merged:
+        if (not isinstance(state, dict) or state.get("stage") != "LOTS_PLANNED"
+                or pr.get("state") != "closed"):
+            deny("LOT_RECOVERY_BLOCK_DRAFT_UNVERIFIED")
+        return
     if pr.get("state") == "closed":
         return
     if pr.get("state") != "open" or pr.get("draft") is not True:
@@ -3395,7 +3407,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             # Original failures remain authoritative; only scheduling is projected.
             scheduling_failures.pop(lot_id)
             if kind == "TRAIN":
-                retire_recovery_block(request, row)
+                retire_recovery_block(request, row, state)
     result = progress(lots, completed, scheduling_failures, bindings)
     if result["stage"] == "BLOCKED":
         outcomes.extend(s2_lot_verdicts(request, _s2_blocked(
