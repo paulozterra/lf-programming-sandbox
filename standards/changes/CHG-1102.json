@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1102",
+  "title": "Despliegue: Dockerfile linux/arm64 de time-service y web, ruta /health de time-service y job de CI que construye y prueba las imágenes",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner prompt-constructor-salida-despliegue-v2-20261218.md, punto 3 (decisión del owner 18/12, punto 3: el Dockerfile y el health del sandbox los pone el constructor una sola vez, como base del sandbox)."
+  },
+  "reason": "QUÉ CAMBIA (decisión del owner del 18/12: el constructor pone el Dockerfile y el health del sandbox una sola vez, como base del sandbox; la ruta no los crea):\n- apps/time-service/Dockerfile, multietapa.\n  - Etapa de build: Maven 3.9.11 con Temurin 21, en la plataforma del constructor ($BUILDPLATFORM).\n  - Etapa final: eclipse-temurin:21.0.9_10-jre, LABEL lf.deploy.platform=linux/arm64, usuario 1000, puerto 8080, HEALTHCHECK a /health y java -XX:MaxRAMPercentage=75.\n  - La etapa final no tiene RUN, así que el build linux/arm64 no necesita emulación.\n  - .dockerignore deja fuera target/, visible-tests/ y *.md.\n- frontend/Dockerfile, multietapa.\n  - Etapa de build: node 22.21.1 bookworm-slim con npm ci y npm run build (export estático).\n  - Etapa final: nginxinc/nginx-unprivileged:1.29.3 (uid 101), con el mismo LABEL, puerto 8080 y HEALTHCHECK a /.\n  - frontend/nginx.conf: try_files para las rutas del export, sin server_tokens y 404.html.\n  - .dockerignore deja fuera node_modules/, .next/, out/ y visible-tests/.\n- Imágenes base de Docker Hub con versión fija. No se usa public.ecr.aws: la regla 5 prohíbe endpoints de AWS.\n- time-service: GET /health, nuevo, en el paquete health y oculto de OpenAPI con @Hidden. Devuelve exactamente {\"status\":\"UP\"}: sin datos, sin base de datos y sin versión. Lleva su prueba WebMvc.\n- web no necesita ruta de health: usa /, que ya existe.\n- ci.yml: job deploy-images (ubuntu-24.04, 30 min).\n  - Construye las dos imágenes con --platform linux/arm64 y comprueba la arquitectura y el LABEL.\n  - Construye las dos en la arquitectura del runner y las corre con postgres:17.11.\n  - time-service: /health es exactamente {\"status\":\"UP\"}; /api/time conserva sus claves (time, timestamp, zone); /health no está en /v3/api-docs; corre con el usuario 1000 y tiene curl para el HEALTHCHECK.\n  - web: /, /home y /sbx-b2b-login dan 200 y una ruta inexistente da 404.\n  - Limpieza con if: always().\n- No se agrega ninguna dependencia: @Hidden viene de springdoc, que ya está.\n\nENSAYO:\n- Local, en el contenedor de la sesión:\n  - time-service construido en amd64 y en linux/arm64 real (sin QEMU).\n  - Corrido con postgres:17.11: /health da {\"status\":\"UP\"}, /api/time no cambia, /health no aparece en api-docs, el contenedor queda healthy, usuario 1000 y ninguna línea ERROR en el log.\n  - web construido en amd64 y arm64: healthy; /, /sbx-b2b-login, /saly-login y /home dan 200 y /nope da 404.\n  - mvn spotless:check pasa; HealthControllerWebMvcTest y TimeControllerWebMvcTest pasan.\n  - El proxy de la sesión exigió variantes locales de los Dockerfiles, solo en el espacio temporal, con la CA y el proxy. Los Dockerfiles del repo no cambian por eso.\n- route-rehearsal.yml sobre la rama (ref 4d11453 contra base d7e52f9):\n  - exam-parity 50383613630: base y ref idénticos. all_agree=true; examinador EXAM_READY_TO_PUBLISH y worker PASS en clean-db y worker-state; el bucle de req1226data1 da EXAM_REHEARSAL_LOOP_STOPPED en los dos lados.\n  - backend-demo-login 50383616961: base y ref idénticos. Examinador EXAM_READY_TO_PUBLISH; worker FAIL:VISIBLE_MAX_ATTEMPTS_EXHAUSTED en los dos lados, que es lo de hoy en main y no lo causa este cambio.\n  - suites-diff, 90 archivos de pruebas de pilot/analysis/standards en dos partes de 60 y 30, porque el máximo es 60: parte a, 50384972790, 0 fallas en base y 0 en ref; parte b, 50383624220, 16 fallas en base y 16 en ref (las mismas pruebas de entorno; este cambio no toca pilot/).\n- Las pruebas visibles y los exámenes publicados no se leyeron (regla 4). Ninguna ruta cubierta cambia: /api/time y la autenticación quedan igual y /health es nueva.\n\nREGLA 8: nada que funciona cambia. Son archivos nuevos, una ruta nueva que no pisa ninguna existente y un job de CI nuevo; docker/compose.yaml queda igual.\n\nMAPA DE PIEZAS:\n- Perfil y project_config: el perfil (CHG-1101) ya nombra estos Dockerfiles y health; mientras no estén en main, el generador (CHG-1103) los deja como hueco.\n- T9 y request_finalize, chain_lots y CP3.6, el Train y Política C: sin cambio.\n- Registro de implementaciones: no es una rama lf/native-integration, así que no lo mueve.\n- ci.yml: un job nuevo.\n- docker/compose.yaml: sin cambio.\n- Pruebas visibles y exámenes publicados: no se leen.\n- Informe de intervención: sin cambio.\n\nPRESUPUESTO DE API: API_CALLS:CHG1102:0 en la ruta. Los ensayos usaron 4 despachos de route-rehearsal.\n\nREGLA 3/4: nada de LF ni de Saly; ningún secreto; el job de CI usa una base desechable con credenciales de prueba (pilot/ci-only). No se leen exámenes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "apps/time-service/.dockerignore",
+      "apps/time-service/Dockerfile",
+      "apps/time-service/src/main/java/lf/sandbox/time/health/HealthController.java",
+      "apps/time-service/src/test/java/lf/sandbox/time/health/HealthControllerWebMvcTest.java",
+      "frontend/.dockerignore",
+      "frontend/Dockerfile",
+      "frontend/nginx.conf",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1102.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
