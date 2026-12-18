@@ -1,0 +1,33 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1037",
+  "title": "Las pruebas de la asignación con datos reales valen con y sin la asignación integrada en main",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner 18/12/2026 (CI de #1479, corrida 50339023392)"
+  },
+  "reason": "Las pruebas de CHG-1036 sobre datos reales de main dejaron de valer cuando main avanzó: el barrido abrió el borrador de asignación de req-1426 (#1479: req1426backend22 con SOL-K248c4ac37bd7, req1426backend3, req1426frontend5), y su CI (corrida 50339023392, job de estándares) falló en dos pruebas de test_chg1036_assignment_real_lots.py: test_the_label_step_reaches_write_draft_for_every_planned_request[req-1426] (PROGRAMMER_ASSIGNMENT_CURRENT) y test_req1426_successor_goes_to_claude_with_its_real_lot (sin borrador). Las dos corrían programmer_label.step con root=main y suponían que el pedido real aún no tenía programmer_assignment.json; con el archivo de #1479 la asignación ya es la de la etiqueta y el paso, correctamente, no abre otro borrador. El código de la ruta está bien; la falla es de las pruebas.\n\nQué cambia (solo pruebas): (1) el primer barrido se ensaya sobre una raíz temporal con la configuración del proyecto y sin asignación (programmer_label.step lee de root solo la asignación; lotes, bindings y recuperaciones siguen siendo los reales de main), así que vale con y sin el archivo en main; (2) el barrido siguiente, con la asignación recién escrita, da PROGRAMMER_ASSIGNMENT_CURRENT sin borrador y sin llamadas; (3) prueba nueva sobre main tal como esté: si un pedido planificado tiene asignación, valida, nombra solo lotes del plan con su tarea real (la sucesora si hay recuperación) y, con la etiqueta, el barrido la encuentra vigente o abre un borrador solo para los lotes abiertos que aún no son de Claude; sin archivo, el paso abre el borrador o la da por vigente. No se fija ningún SHA de main.\n\nRegla 8: no cambia código de la ruta ni ninguna prueba deja de cubrir lo que cubría (las aserciones del primer barrido son las mismas, sobre una raíz sin asignación). Comprobado: en main (sin el archivo) pasan las 49; en main con #1479 integrado y esta rama, pasan las 49; en main con #1479 y las pruebas anteriores, fallan exactamente las dos de la corrida 50339023392.\n\nMapa de piezas: test_chg1036_assignment_real_lots.py (sus lectores: programmer_assignment, programmer_label, chain_lots.plans y lot_recoveries, el registro de implementados). Sin cambio: programmer_assignment, programmer_label, chain_lots, programmer_wake, programmer_watchdog, programmer_queue, la rutina, la sombra, el control de push, lot_recovery, el H_REPORT; ningún archivo fijado por test_s2_r1.\n\nPresupuesto de API: sin cambio. Solo pruebas, sin red (las lecturas de GitHub son dobles). CP36_PROGRAMMER:3 por barrido mientras la asignación difiere de la etiqueta, igual que en CHG-1036; la línea API_CALLS no cambia.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_chg1036_assignment_real_lots.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}
