@@ -23,6 +23,15 @@ manifest keeps ``schema_version: 1`` and a single command).
   holdout_sha256 (registered at publication, immutable) therefore pins the
   map; a reference whose map does not match gives no signal, and a new trace
   produces a different oracle (a new exam version), never a silent reassign.
+* CHG-1034 (owner, 18/12/2026): a body may run independent cases with
+  ``lf_case(fn)`` (usually as a decorator: the case runs right there). A
+  ``fail`` inside a case ends only that case. The exit code stays the FIRST
+  failure in execution order, so everything that reads the exit code reads
+  what a sequential exam gives; the preamble then writes, as the LAST stderr
+  line and after closing every process it started, ``LF_S2_FAILS:<codes>``
+  with every failure in order. An unknown code or any exception still gives
+  1 for the whole exam. Only a body that calls ``lf_case`` gets this; every
+  other oracle (published ones included) keeps its bytes.
 """
 from __future__ import annotations
 
@@ -37,7 +46,7 @@ SIGNAL_SCHEMA = "LF_S2_SIGNAL_V1"
 EXIT_MIN, EXIT_MAX = 64, 125
 FAIL_CODE = re.compile(r"""fail\(\s*f?["']([A-Z][A-Z0-9_]*)""")
 SIGNAL_DIGEST = re.compile(r'\A(?:[^\n]*\n){0,40}?_LF_SIGNAL_SHA256 = "([0-9a-f]{64})"\n')
-RESERVED = frozenset({"fail", "lf_cleanup", "lf_popen"})
+RESERVED = frozenset({"fail", "lf_cleanup", "lf_popen", "lf_case"})
 EXIT_NAMES = frozenset({"exit", "quit", "SystemExit"})
 # Only exits that could carry a chosen code. kill/abort give a negative code
 # ("not determined") and process.kill() is legitimate cleanup.
@@ -331,6 +340,8 @@ def wrap(script: str, signal_sha256: str = "0" * 64) -> str:
     mapping = exit_map(script)
     wrapped = PREAMBLE.format(exit_map=json.dumps(mapping, sort_keys=True),
                               body=repr(script), signal_sha256=signal_sha256)
+    if uses_cases(script):
+        wrapped = wrap_cases(wrapped)
     declared = _declared_api(script)
     if declared is None:
         return wrapped
@@ -340,6 +351,104 @@ def wrap(script: str, signal_sha256: str = "0" * 64) -> str:
         raise ConventionBlocked("EXAM_PREAMBLE_ANCHOR_MISSING")
     wrapped = wrapped.replace(API_ANCHOR, helper + API_ANCHOR)
     return wrapped.replace(*API_NAMESPACE)
+
+
+def uses_cases(script: str) -> bool:
+    """CHG-1034: the body runs independent cases with lf_case."""
+    try:
+        tree = ast.parse(script)
+    except SyntaxError:
+        return False
+    return any(isinstance(node, ast.Name) and node.id == CASE_NAME for node in ast.walk(tree))
+
+
+def wrap_cases(wrapped: str) -> str:
+    """CHG-1034: the lf_case variant of an already wrapped oracle. The exit
+    code is still the FIRST failure in execution order (the same code a
+    sequential exam would give: mutants, T40, derivation and rule coverage
+    read it as before); the last stderr line lists every failure."""
+    for old, _new in CASE_EDITS:
+        if wrapped.count(old) != 1:
+            raise ConventionBlocked("EXAM_PREAMBLE_ANCHOR_MISSING")
+    for old, new in CASE_EDITS:
+        wrapped = wrapped.replace(old, new)
+    if wrapped.count(API_ANCHOR) != 1:
+        raise ConventionBlocked("EXAM_PREAMBLE_ANCHOR_MISSING")
+    return wrapped.replace(API_ANCHOR, CASE_HELPER + API_ANCHOR)
+
+
+def oracle_uses_cases(oracle_manifest: bytes | dict) -> bool:
+    """CHG-1034: whether a pinned oracle is an lf_case oracle. Read from the
+    preamble's own lines only: the body is one repr line and never matches."""
+    try:
+        manifest = (json.loads(oracle_manifest) if isinstance(oracle_manifest, (bytes, str))
+                    else oracle_manifest)
+        commands = manifest["commands"]
+        if not isinstance(commands, list) or len(commands) != 1:
+            return False
+        argv = commands[0]["argv"]
+        script = "".join(argv[3:]) if len(argv) > 3 else ""
+    except (KeyError, TypeError, ValueError, IndexError):
+        return False
+    return CASE_EDITS[0][1] in script
+
+
+def parse_fails(stderr) -> tuple[int, ...] | str | None:
+    """CHG-1034: the failures an lf_case oracle reports. None when there is
+    no marker (an exam without cases, or a lost marker: one obligation, as
+    before); FAILS_INVALID for any doubt (more than one marker, not the last
+    line, bad shape, out of range or repeated code); otherwise the exit codes
+    in execution order. Only integers ever leave this function."""
+    if not isinstance(stderr, str):
+        return None
+    if CASE_MARKER not in stderr:
+        return None
+    lines = stderr.rstrip("\n").split("\n")
+    if sum(CASE_MARKER in line for line in lines) != 1:
+        return FAILS_INVALID
+    match = FAILS_LINE.fullmatch(lines[-1])
+    if not match:
+        return FAILS_INVALID
+    parts = match.group(1).split(",")
+    values = tuple(int(part) for part in parts)
+    if (any(part != str(value) for part, value in zip(parts, values))
+            or len(set(values)) != len(values)
+            or not all(EXIT_MIN <= value <= EXIT_MAX for value in values)):
+        return FAILS_INVALID
+    return values
+
+
+# CHG-1034 (owner, 18/12/2026: the verdict names every failed rule). Only a
+# body that calls lf_case gets this; every other oracle keeps its bytes.
+CASE_NAME = "lf_case"
+CASE_MARKER = "LF_S2_FAILS:"
+FAILS_INVALID = "LF_S2_FAILS_INVALID"
+FAILS_LINE = re.compile(r"LF_S2_FAILS:([0-9]{2,3}(?:,[0-9]{2,3}){0,61})\Z")
+CASE_HELPER = '''_lf_failed = []
+def lf_case(function):
+    try:
+        function()
+    except _LFExamFail as _lf_case_error:
+        if _lf_case_error.rc == 1:
+            raise
+        _lf_failed.append(_lf_case_error.rc)
+    return function
+'''
+CASE_EDITS = (
+    ('    exec(compile(_LF_BODY, "<lf-exam>", "exec"), _lf_namespace)\n    _lf_rc = 0\n',
+     '    _lf_namespace["lf_case"] = lf_case\n'
+     '    exec(compile(_LF_BODY, "<lf-exam>", "exec"), _lf_namespace)\n'
+     '    _lf_rc = _lf_failed[0] if _lf_failed else 0\n'),
+    ('except _LFExamFail as _lf_error:\n    _lf_rc = _lf_error.rc\n',
+     'except _LFExamFail as _lf_error:\n    _lf_rc = _lf_error.rc\n'
+     '    if _lf_rc != 1:\n        _lf_failed.append(_lf_rc)\n        _lf_rc = _lf_failed[0]\n'),
+    ('    try:\n        _lf_sys.stdout.flush()\n        _lf_sys.stderr.flush()\n',
+     '    try:\n        _lf_sys.stdout.flush()\n'
+     '        if _lf_rc not in (0, 1) and _lf_failed and _lf_failed[0] == _lf_rc:\n'
+     '            print("LF_S2_FAILS:" + ",".join(str(_lf_code) for _lf_code in dict.fromkeys(_lf_failed)),\n'
+     '                  file=_lf_sys.stderr)\n'
+     '        _lf_sys.stderr.flush()\n'),
+)
 
 
 def oracle_signal_digest(oracle_manifest: bytes | dict) -> str | None:

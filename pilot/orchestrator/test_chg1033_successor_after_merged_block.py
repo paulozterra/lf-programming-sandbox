@@ -109,21 +109,44 @@ def test_the_owner_policy_row_for_req1426():
     assert row == {"request_id": REQ, "lot_id": "SOL-K248c4ac37bd7",
                    "original_task": "req1426backend2", "successor_task": "req1426backend22",
                    "original_run_ids": [50177626618, 50179329436, 50181148915],
-                   "forgiven_run_ids": [], "max_additional_attempts": 1,
+                   "forgiven_run_ids": [], "max_additional_attempts": 3,
                    "blocked_pr": 1465, "blocked_pr_head": HEAD}
     # The earlier authorizations are untouched (append-only).
     assert {k for k in rows} >= {("req-652", "SOL-002"), ("req-1005", "SOL-001")}
 
 
-def test_the_policy_admits_exactly_one_additional_attempt():
-    """The Worker gives a successor one effective attempt (require_unused);
-    any other budget is refused by the policy itself."""
+def test_the_policy_admits_the_owner_budget_of_three():
+    """CHG-1035: the owner enrolled 3 additional attempts. The policy admits
+    1 to 3 per row and refuses anything else for the whole authorization."""
     data = json.loads((ROOT / lr.POLICY).read_text("utf-8"))
-    for budget in (0, 2, 3):
+    for budget in (1, 2, 3):
+        changed = json.loads(json.dumps(data))
+        changed["recoveries"][-1]["max_additional_attempts"] = budget
+        assert lr.parse(json.dumps(changed).encode())[(REQ, "SOL-K248c4ac37bd7")][
+            "max_additional_attempts"] == budget
+    for budget in (0, 4, "3", True):
         changed = json.loads(json.dumps(data))
         changed["recoveries"][-1]["max_additional_attempts"] = budget
         with pytest.raises(ValueError, match="LOT_RECOVERY_AUTHORIZATION_INVALID"):
             lr.parse(json.dumps(changed).encode())
+
+
+def test_the_successor_gets_three_attempts_and_never_a_fourth():
+    """The Worker (require_available) admits attempts 1 to 3 of
+    req1426backend22 and refuses the fourth; CP3.6 schedules while the
+    successor has budget left. The earlier rows keep exactly one."""
+    rows = lr.parse((ROOT / lr.POLICY).read_bytes())
+    row = rows[(REQ, "SOL-K248c4ac37bd7")]
+    original = row["original_run_ids"]
+    assert lr.budget(row) == 3
+    for spent in ([], [1], [1, 2]):
+        lr.require_available(row, spent)
+        assert lr.schedule_recovery(row, original, spent) is True
+    with pytest.raises(ValueError, match="LOT_RECOVERY_ATTEMPT_EXHAUSTED"):
+        lr.require_available(row, [1, 2, 3])
+    assert lr.schedule_recovery(row, original, [1, 2, 3]) is False
+    for key in (("req-652", "SOL-002"), ("req-1005", "SOL-001")):
+        assert lr.budget(rows[key]) == 1
 
 
 def test_the_successor_has_its_format_prevalidation_enrolled():

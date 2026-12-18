@@ -571,8 +571,12 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # chain-blocked; nothing else changes (test_chg1029_owner_label).
     "pilot/orchestrator/intervention_report.py":
         "d90bbdb4b52e1dc8b240a89f2f03a462a430e79e96a49ea069e368d076f14506",
+    # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
+    # Worker admits a successor attempt while its effective attempts stay
+    # under its row's budget (lot_recovery.require_available; with budget 1,
+    # exactly require_unused); nothing else changes (test_chg1035_successor_budget).
     "pilot/worker_v08/native_run_history.py":
-        "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
+        "c5d2d20f971f12017138d138667d1b92b0f18c25e10c956225140c4d924f8bfc",
     "pilot/orchestrator/native_verified_integration.py":
         "5e2c55527aaf4d2d22201ce041b8d3a868c038da02e4d986c5d7912ff5a4457c",
 }

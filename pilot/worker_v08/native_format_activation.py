@@ -143,7 +143,7 @@ def select(control, task, workflow_sha, api):
     if not eligible(control, task, original):
         from pilot.orchestrator.lot_recovery import for_successor
         if for_successor(control, task):
-            # A one-attempt successor must not lose it to a format-only
+            # A successor (budget of 1 to 3) must not lose it to a format-only
             # failure, so its format prevalidation must be enrolled first.
             # CHG-0768: that applies only if the task has a prevalidable
             # format command; without one (e.g. FRONTEND/Prettier) there is

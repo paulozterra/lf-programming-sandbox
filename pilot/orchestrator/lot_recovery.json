@@ -44,7 +44,7 @@
         50181148915
       ],
       "forgiven_run_ids": [],
-      "max_additional_attempts": 1,
+      "max_additional_attempts": 3,
       "blocked_pr": 1465,
       "blocked_pr_head": "6c04298afb4b78629ddda9ea33d4221d301fa515"
     }

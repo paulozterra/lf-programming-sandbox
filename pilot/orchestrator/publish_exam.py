@@ -526,6 +526,7 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
     if weak:
         raise ExamBlocked("EXAM_MUTANTS_NOT_FUNCTIONAL:" + ",".join(
             k + "=" + _outcome(results[k]) for k in weak))
+    check_cases_signal(raw, results)
     # M3: the forced timeout must really happen (TIMEOUT reported by the
     # vendor executor), then nothing may survive. Shorter deadlines are tried
     # for a fast exam; never triggering it blocks publication.
@@ -545,6 +546,39 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
         raise ExamBlocked("EXAM_TIMEOUT_PROBE_NOT_TRIGGERED")
     return {"results": {k: (r.status, r.reason, r.returncode) for k, r in results.items()},
             "reference_seconds": seconds["reference"]}
+
+
+def check_cases_signal(raw: bytes, results: dict) -> None:
+    """CHG-1034: an lf_case oracle must report its failures the way S2 reads
+    them: the reference gives no list, and each mutant's list is valid and
+    starts with its own exit code. Only the mutant names leave this check."""
+    from pilot.orchestrator.exam_convention_v2 import oracle_uses_cases, parse_fails
+    if not oracle_uses_cases(raw):
+        return
+    bad = []
+    for label, result in sorted(results.items()):
+        fails = parse_fails(getattr(result, "stderr", None))
+        if label == "reference":
+            ok = fails is None
+        else:
+            ok = isinstance(fails, tuple) and fails[0] == result.returncode
+        if not ok:
+            bad.append(label)
+    if bad:
+        raise ExamBlocked("EXAM_CASES_SIGNAL_INVALID:" + ",".join(bad))
+
+
+def cases_note(script: str, signal: dict | None, new_exam: bool) -> str | None:
+    """CHG-1034, first step (like CHG-0931's notes): a NEW exam whose map has
+    two or more obligations and no lf_case can only ever name the first
+    failed one. A note, not a block; the examiner's manual makes cases
+    mandatory for every new exam."""
+    from pilot.orchestrator.exam_convention_v2 import uses_cases
+    if not new_exam or not isinstance(signal, dict) or uses_cases(script):
+        return None
+    if len({o for o in signal.values() if o is not None}) < 2:
+        return None
+    return "EXAM_NOTE:SIN_CASOS"
 
 
 def time_budget(visible_seconds: float, hidden_seconds: float) -> None:
@@ -1414,6 +1448,9 @@ def rehearse(root: Path, a, v2: bool):
     # Rule ledger cut 2: before any build, every lot rule has a case or a
     # declaration; the declaration is sealed with the reference.
     a.rule_coverage = check_rule_coverage(root, a, signal, a.derivation, v2)
+    note = cases_note(script, signal, _new_exam(a, v2))
+    if note:
+        print(note, file=sys.stderr)
     if v2:
         # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
         # (immutable once registered) therefore pins it: another trace is
