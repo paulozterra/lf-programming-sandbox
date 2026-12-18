@@ -12,7 +12,7 @@ registered base, in a disposable clone, with the examiner's environment:
   (``programmer_assignment.assigned_author`` replaced for this task); the
   repository's ``programmer_assignment.json`` is never written;
 * the real lane: the same envelope with the lot's real assignment (from the
-  side's ``pilot/runs``), which must refuse it before any command
+  side's requests folder), which must refuse it before any command
   (``NATIVE_AUTHOR_MISMATCH``): a shadow never enters the real lane.
 
 The shadow branch ``lf/shadow-proposal/<task>`` is checked against the side's
@@ -146,6 +146,14 @@ def load_side(tree: Path):
     return native_precheck, programmer_assignment
 
 
+def _assignment_files(tree: Path, assignment) -> list[str]:
+    """Every programmer_assignment.json of the side's requests (with bytes)."""
+    from pilot.config.project_config import storage_path   # the side's storage layout
+    folder = storage_path("requests_root", root=tree)
+    return sorted(f"{p.relative_to(tree)}:{p.read_bytes().hex()}"
+                  for p in folder.glob(f"*/{assignment.FILE}"))
+
+
 def _closed(report: dict) -> dict:
     """Only verdicts: never output, patch or proposal text."""
     return {
@@ -214,8 +222,7 @@ def run(tree: Path, task: str, commit: str) -> dict:
             return facts
         registration = json.loads((tree / f"pilot/worker_v08/native_tasks/{task}.json").read_text("utf-8"))
         base = registration["task_spec"]["base_head_sha"]
-        assignment_files = sorted(str(p.relative_to(tree)) for p in
-                                  (tree / "pilot/runs").glob(f"*/{assignment.FILE}"))
+        assignment_files = _assignment_files(tree, assignment)
         with tempfile.TemporaryDirectory(prefix="lf-shadow-rehearsal-") as tmp:
             work = Path(tmp)
             # 1. The real lane: the lot's own assignment refuses the shadow.
@@ -232,8 +239,7 @@ def run(tree: Path, task: str, commit: str) -> dict:
                 shadow, left = _leg(side, tree, work, task, commit, base, raw, "shadow")
             facts["shadow"] = _closed(shadow)
             facts["attempt_files_left"] = left
-        facts["assignment_files_unchanged"] = assignment_files == sorted(
-            str(p.relative_to(tree)) for p in (tree / "pilot/runs").glob(f"*/{assignment.FILE}"))
+        facts["assignment_files_unchanged"] = assignment_files == _assignment_files(tree, assignment)
     facts["tree_clean"] = git(tree, "status", "--porcelain") == before
     facts["status"] = "REHEARSAL_SHADOW_PROPOSAL_DONE"
     return facts
