@@ -1,0 +1,194 @@
+{
+  "area": "BACKEND",
+  "note": "Ficha de la pantalla (textos, campos, validaciones, errores y, en FRONTEND, tokens visuales y variantes) copiada del paquete A9. Usar estos textos y valores tal cual; no inventar otros.",
+  "run": "req-1426",
+  "schema_version": "LF_LOT_SCREEN_MATERIAL_V1",
+  "sections": {
+    "errors": [
+      {
+        "action": {
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ],
+          "target": null
+        },
+        "action_label": "Entendido",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "generic": true,
+        "http_status": 401,
+        "message": "No pudimos validar tus datos. Revísalos e inténtalo otra vez.",
+        "retryable": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9404"
+        ],
+        "secondary_action": {
+          "behavior": "NAVIGATE",
+          "kind": "LINK",
+          "label": "¿Olvidaste tu contraseña?",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-RECOVERY-ENTRY"
+          ],
+          "target": "/saly-recuperar"
+        },
+        "severity": "WARNING",
+        "status": "VIGENTE",
+        "suggested_action": "Si olvidaste tu contraseña, usa la opción de recuperación.",
+        "title": "¿Problemas para ingresar?"
+      },
+      {
+        "action": {
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ],
+          "target": null
+        },
+        "action_label": "Entendido",
+        "error_code": "SBX-SALY-LOGIN-E-LOCKED",
+        "generic": true,
+        "http_status": 429,
+        "message": "Por seguridad, vuelve a intentarlo más tarde.",
+        "retryable": false,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9417"
+        ],
+        "severity": "SECURITY",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "Acceso limitado por un momento"
+      },
+      {
+        "action": {
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ],
+          "target": null
+        },
+        "action_label": "Entendido",
+        "error_code": "SBX-SALY-LOGIN-E-NETWORK",
+        "generic": true,
+        "http_status": 503,
+        "message": "Revisa tu conexión e inténtalo de nuevo.",
+        "retryable": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9407"
+        ],
+        "severity": "NETWORK",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "Sin conexión"
+      },
+      {
+        "action": {
+          "behavior": "RETURN_TO_FORM_NO_RESUBMIT",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+            "SBX-SALY-LOGIN-R-ERROR-TRACE"
+          ],
+          "target": null
+        },
+        "action_label": "Entendido",
+        "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+        "generic": true,
+        "http_status": 500,
+        "message": "Inténtalo de nuevo o comunícate con soporte.",
+        "retryable": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9419",
+          "supabase://lf_ops.reglas/9420",
+          "supabase://lf_ops.reglas/9406"
+        ],
+        "severity": "ERROR",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "No pudimos completar la operación"
+      }
+    ],
+    "fields": [
+      {
+        "analytics_allowed": false,
+        "autocomplete": "username",
+        "component_token": "saly_input_default",
+        "field_code": "SBX-SALY-LOGIN-F-EMAIL",
+        "label": "Correo electrónico",
+        "logs_allowed": false,
+        "masking_rule": "MASK_EMAIL",
+        "nombre": "email",
+        "order": 1,
+        "placeholder": "usuario@empresa.com",
+        "required": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9409",
+          "supabase://lf_ops.reglas/9411"
+        ],
+        "sensitive": true,
+        "status": "VIGENTE",
+        "tipo_dato": "email",
+        "validations": [
+          {
+            "blocking": true,
+            "code": "SBX-SALY-LOGIN-V-EMAIL-REQUIRED",
+            "message": "Ingresa tu correo electrónico.",
+            "type": "REQUIRED"
+          },
+          {
+            "blocking": true,
+            "code": "SBX-SALY-LOGIN-V-EMAIL-FORMAT",
+            "config": {
+              "rule": "texto, una @ y un dominio con al menos un punto (P3.8)"
+            },
+            "message": "Ingresa un correo electrónico válido.",
+            "type": "EMAIL"
+          }
+        ]
+      },
+      {
+        "analytics_allowed": false,
+        "autocomplete": "current-password",
+        "component_token": "saly_input_default",
+        "field_code": "SBX-SALY-LOGIN-F-PASSWORD",
+        "label": "Contraseña",
+        "logs_allowed": false,
+        "masking_rule": "MASK_FULL",
+        "nombre": "password",
+        "order": 2,
+        "placeholder": "Ingresa tu contraseña",
+        "required": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9409",
+          "supabase://lf_ops.reglas/9405",
+          "supabase://lf_ops.reglas/9412"
+        ],
+        "sensitive": true,
+        "status": "VIGENTE",
+        "tipo_dato": "password",
+        "validations": [
+          {
+            "blocking": true,
+            "code": "SBX-SALY-LOGIN-V-PASSWORD-REQUIRED",
+            "config": {
+              "trim": false
+            },
+            "message": "Ingresa tu contraseña.",
+            "type": "REQUIRED"
+          }
+        ]
+      }
+    ]
+  }
+}
