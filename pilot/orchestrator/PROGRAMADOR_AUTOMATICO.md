@@ -9,7 +9,7 @@ los lotes que **el owner** asignó a Claude con la etiqueta `lf-programmer-claud
 - **El bucle por lote es el de [`MODO_CONTINUO.md`](MODO_CONTINUO.md)** (paquete, prueba previa, formato, sobre,
   feedback). Este documento solo agrega el disparo, la cola, el reclamo, la identidad y la lista "Nunca".
 - **Independiente del examinador:** su entorno no tiene la clave de los exámenes ni la de los prototipos, su clon no
-  tiene las rutas del examen y nunca lee el trabajo del examinador (§5).
+  tiene las rutas del examen y nunca lee el trabajo del examinador (lista «Nunca»).
 
 ## 0. Entorno (antes de todo)
 
@@ -88,6 +88,33 @@ python3 pilot/orchestrator/programmer_claim.py --issue <n> --comment-id "$cid" -
 
 Una línea por lote: tarea, intento, resultado del reclamo y si hubo push. Al terminar: `rm -rf /tmp/lf-programmer`.
 
+## 5. Sombra (CHG-1032): solo cuando el owner la pide
+
+La sombra mide a Claude en un lote que **programa GPT**, sin tocar ese lote. Solo se hace en una corrida manual del
+owner con el texto `SOMBRA <tarea>`; nunca por `lf-lot-ready` ni en la corrida horaria.
+
+1. **Entorno** como siempre (§0).
+2. **Condiciones** (si falta una, terminar y decirlo en el resumen):
+   - el lote es de GPT: `python3 -c "from pilot.orchestrator.programmer_assignment import assigned_author;
+     print(assigned_author('<tarea>'))"` da `GPT_NATIVE`;
+   - el lote está registrado (`pilot/worker_v08/native_tasks/<tarea>.json` en `main`);
+   - GPT ya hizo su primer push: `git ls-remote origin refs/heads/lf/native-proposal/<tarea>` no está vacío. Así la
+     sombra nunca influye en el primer intento de GPT.
+3. **Leer solo el paquete** (`<tarea>.task-pack.json` y `proposal-request.json`) y trabajar sobre
+   `task_spec.base_head_sha` del registro. **Nunca** leer `lf/native-proposal/<tarea>`, `lf/native-precheck/<tarea>`,
+   los comentarios del lote en el issue (feedback, veredictos, avisos) ni los commits de `main` posteriores a esa base
+   que toquen las rutas del lote: es el trabajo de GPT.
+4. **Sobre con `author: "CLAUDE_NATIVE"`** (aunque el `proposal-request` diga `GPT_NATIVE`: el lote sigue siendo de
+   GPT). Los comandos visibles se prueban solo en el clon local; nada en `lf/native-precheck/` (comentaría en el issue
+   y la ruta lo rechazaría por autor).
+5. **Push solo a `lf/shadow-proposal/<tarea>`**, una rama desde `main` con un único commit que cambia solo
+   `pilot/native_proposals/<tarea>.json`. Ningún workflow reacciona a esa rama ni pasa por el push guard. Si ya existe,
+   un commit nuevo encima; nunca `--force`.
+6. **Sin reclamo, sin comentarios y sin etiquetas.** Nada en el issue del pedido, para que GPT no lo vea.
+7. **Resumen:** `SOMBRA <tarea> <sha del commit>`. Con eso el owner lanza `route-rehearsal.yml`, tipo
+   `shadow-proposal` (guía del owner, §7). La sombra gasta del mismo plan que el examinador: el owner la pide en días
+   con cuota.
+
 ## Nunca
 
 - Leer, buscar o descifrar exámenes: `pilot/holdouts/`, `pilot/runs/*/claude_meta/`, las ramas `exam/*` y
@@ -97,6 +124,9 @@ Una línea por lote: tarea, intento, resultado del reclamo y si hubo push. Al te
 - Programar un lote que no esté en `pending` (de GPT, bloqueado, esperando veredicto o reclamado por otra corrida),
   ni reclamar con el marcador del examinador.
 - Poner o quitar etiquetas, abrir o fusionar PRs, o empujar a otra rama que `lf/native-proposal/<tarea>` y
-  `lf/native-precheck/<tarea>` del lote reclamado.
+  `lf/native-precheck/<tarea>` del lote reclamado (o `lf/shadow-proposal/<tarea>` en una sombra pedida por el owner,
+  §5).
+- En una sombra: empujar a `lf/native-proposal/*` o `lf/native-precheck/*`, comentar en el issue o leer el trabajo de
+  GPT del lote.
 - Tocar `vendor/`, `.github/`, `pilot/sandbox_train*.py`, secretos o protecciones.
 - Cambiar de programador: eso lo decide solo el owner con `lf-programmer-claude`.
