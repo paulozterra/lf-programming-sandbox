@@ -561,3 +561,4 @@
 | CHG-1067 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1465 |
 | CHG-1068 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1478 |
 | CHG-1069 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1481 |
+| CHG-1071 | EDITORIAL | CP3.5: integración verificada nativa req1426backend22 (run 50357867863) |  | paulozterra |  |
