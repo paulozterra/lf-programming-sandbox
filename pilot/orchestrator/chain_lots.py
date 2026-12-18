@@ -3208,7 +3208,7 @@ def _s2_ledgers(lot_ids, bindings: dict, recoveries: dict):
 def _s2_blocked(lot_ids, bindings: dict, recoveries: dict, failures: dict,
                 successor_failures: dict, reason_code, format_tasks=()) -> list[dict]:
     """R1 B6: AGOTADO only for a task whose own verified ledger is exhausted
-    (original: TRIES failures; successor: its single spent attempt). FORMATO
+    (original: TRIES failures; successor: its spent budget, CHG-1035). FORMATO
     only for the task that hit the format limit. A successor never inherits
     its predecessor's outcome."""
     items = []
