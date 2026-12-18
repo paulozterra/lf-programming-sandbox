@@ -45,6 +45,11 @@ En la configuración de rutinas de Claude, un entorno **nuevo y propio**, no el 
 
 ## 3. Entregar un lote a Claude (y devolverlo)
 
+**Las dos etiquetas las crea el owner, una sola vez, en el repositorio** (CHG-1036); la ruta nunca crea etiquetas:
+- `lf-programmer-claude`: la pone el owner en el issue del pedido. Ya existe (creada el 18/12/2026).
+- `lf-lot-ready`: la pone CP3.6 cuando un lote de Claude queda listo, y despierta la rutina. Si no existe, CP3.6 no
+  puede ponerla (`PROGRAMMER_WAKE_FAILED`) y la rutina solo arranca con su corrida horaria de respaldo.
+
 1. **Poner `lf-programmer-claude`** en el issue del pedido. Solo cuenta si la pone un administrador del repositorio
    (la ruta lee el evento y el permiso de quien la puso; nunca la del bot).
 2. En el siguiente **barrido de CP3.6** (después de una corrida del Worker, de un merge del Train o del despertador
