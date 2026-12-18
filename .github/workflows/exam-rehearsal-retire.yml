@@ -6,6 +6,8 @@ run-name: lf-exam-rehearsal-retire-${{ github.event.workflow_run.head_branch }}-
 # never checked out. The CP3.6 sweep keeps every rule it has (retire budget,
 # loop stop, open request); this only dispatches it, then watches 20 minutes
 # for the retire and notifies the request issue once if none appeared.
+# CHG-1042 (P1): a first attempt that failed before the rehearsal itself is
+# relaunched once instead (rerun-failed-jobs; actions: write already here).
 
 on:
   workflow_run:
@@ -68,6 +70,9 @@ jobs:
   # visible command on the exam request and puts exam-retry (examiner-blocked
   # and one notice on the request after repeated failures). Trusted main code;
   # the PR is never checked out; codes and command names only.
+  # CHG-1042 (P2): a first attempt that failed before the rehearsal itself
+  # (infrastructure) is relaunched once instead (rerun-failed-jobs, hence
+  # actions: write); the same applies to registrations in the job above (P1).
   exam_branch:
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
@@ -78,7 +83,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
+      actions: write
       issues: write
       pull-requests: read
     steps:
