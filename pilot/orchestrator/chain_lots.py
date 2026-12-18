@@ -2450,7 +2450,10 @@ def programmer_wake_step(request, issue):
         request, issue, root=ROOT, now=int(time.time()),
         git=lambda *args: run("git", "-C", str(ROOT), *args), runs_listing=_s2_history,
         add_label=lambda number, label: edit(number, "--add-label", label),
-        remove_label=lambda number, label: edit(number, "--remove-label", label))
+        remove_label=lambda number, label: edit(number, "--remove-label", label),
+        # CHG-1039: the same cached jobs read as T21 (no label while its
+        # single pre-admission relaunch is still possible).
+        jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100"))
 
 
 def block_request(request: str, state: dict, result: dict, head: str) -> dict:
