@@ -30,6 +30,7 @@ BOT = "github-actions[bot]"
 LABEL = "exam-request"
 BLOCKED_LABEL = "examiner-blocked"
 WORKING_LABEL = "examiner-working"
+RETRY_LABEL = "exam-retry"
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 SLUG = re.compile(r"req-[1-9][0-9]*")
 MARKER = re.compile(r"<!-- LF_EXAM_REQUEST_TASK:([a-z][a-z0-9_-]{0,31}) -->")
@@ -76,7 +77,8 @@ def parse_request(issue: dict) -> dict | None:
             "lot": _field(body, "Lote"), "write_paths": write_paths,
             "requirement_ids": requirements,
             "blocked": BLOCKED_LABEL in labels,
-            "working": WORKING_LABEL in labels}
+            "working": WORKING_LABEL in labels,
+            "retry": RETRY_LABEL in labels}
 
 
 def exam_published(root: Path, task: str) -> bool:
@@ -142,6 +144,7 @@ def build_queue(issues: list, open_prs: list, root: Path = ROOT,
         seen[row["task"]] = row
         if exam_published(root, row["task"]):
             continue
+        retry = row.pop("retry")
         if suspended_requests is not None and request_number(row["request"]) in suspended_requests:
             row.pop("blocked"), row.pop("working")
             suspended.append(row)
@@ -155,8 +158,18 @@ def build_queue(issues: list, open_prs: list, root: Path = ROOT,
         working = row.pop("working")
         if row.pop("blocked"):
             blocked.append(row)
-        elif working or pr_in_flight(open_prs, row["task"]):
+        elif working:
             in_flight.append(row)
+        elif pr_in_flight(open_prs, row["task"]):
+            # CHG-1026: `exam-retry` with the exam PR still open means its T40
+            # failed (the route's exam_t40_failure step, or the owner): the
+            # examiner corrects it on the same branch (EXAMINADOR_AUTOMATICO.md,
+            # section 5). Before, the task stayed in_flight and the event run
+            # ended doing nothing (#1457, 17/12, 20:54).
+            if retry:
+                pending.append(dict(row, exam_pr_open=True))
+            else:
+                in_flight.append(row)
         else:
             pending.append(row)
     key = lambda r: (r["request"], r["issue"] or 0)
