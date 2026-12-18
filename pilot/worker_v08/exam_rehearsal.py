@@ -501,9 +501,13 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
                     + (REANCHOR_NOTE if simulated is not None else "") + notes)
         return "REHEARSAL_PASS" + LEGACY_NOTE + (REANCHOR_NOTE if simulated is not None else "") + notes
     failed = [n for n in result.get("visible_failed", []) if re.fullmatch(r"[a-z0-9_-]{1,64}", n)]
+    # CHG-1026: how each failed visible command ended (fixed vendor reasons
+    # only), so the examiner knows what to correct without any output.
+    reasons = [r for r in result.get("visible_reasons", []) if re.fullmatch(r"[A-Z_]{1,32}", str(r))]
     patch = result.get("patch_reason")
     return ("REHEARSAL_FAIL:" + result["reason"]
             + (" visible_failed=" + ",".join(failed) if failed else "")
+            + (" visible_reason=" + ",".join(reasons) if failed and reasons else "")
             + (" patch=" + patch if isinstance(patch, str) and patch else "") + notes)
 
 
