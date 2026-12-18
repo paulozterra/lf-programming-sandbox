@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1032",
+  "title": "Continuidad con Claude (PR 5): la sombra, rama lf/shadow-proposal sin disparadores y tipo shadow-proposal de route-rehearsal.yml (prueba previa sin cobro, salida cerrada, sin examen: decisión pendiente del owner)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md): serie del diseño CHG-1025 (#1454), PR 5 de 5, en borrador; nada se integra antes de que cierre req-1426."
+  },
+  "reason": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md), PR 5 de 5 de la serie del diseño CHG-1025 (#1454, §5 y §9 punto 5): la sombra. Se apila sobre CHG-1031 (#1469), CHG-1030 (#1468), CHG-1029 (#1467) y CHG-1028 (#1466); en borrador, nada se integra antes de que cierre req-1426, que no se toca. Decisión del owner que aplica: (2) se construye ahora y se usa después; GPT termina req-1426 y el canal Claude debuta en sombra y luego con un pedido corto real (PR 5 y 6). Qué agrega: (a) la rama lf/shadow-proposal/<tarea>, a la que ningún workflow reacciona (ni worker-native-trigger.yml ni su push guard, ni la prueba previa): una prueba lee los disparadores push de todos los workflows del repo con los globs de GitHub (**, *, negación, branches-ignore, paths) y exige [] para la sombra y el trigger propio para lf/native-proposal/<tarea> y lf/native-precheck/<tarea> como control; (b) el tipo shadow-proposal de route-rehearsal.yml (pilot/rehearsal/shadow_rehearsal.py), en el job del examinador sin token ni secretos: lee del commit indicado solo pilot/native_proposals/<tarea>.json (nunca ejecuta ni hace checkout de ese commit), corre la prueba previa sin cobro del lado (native_precheck, CHG-0963) en un clon desechable en la base registrada del lote con el lote asignado a Claude solo dentro del proceso (programmer_assignment.assigned_author reemplazado para esa tarea; nunca se escribe programmer_assignment.json), y comprueba antes que la vía real (lote asignado a GPT) rechaza ese sobre con NATIVE_AUTHOR_MISMATCH sin correr ningún comando; salida cerrada (solo veredictos por control y nombre:ESTADO por comando, charged, attempt_registered, hidden_exam: NOT_RUN; nunca la salida de los comandos, el parche ni el resumen) y sin comentarios en el issue, para que GPT no la vea; un lote que ya es de Claude da REHEARSAL_SHADOW_LOT_NOT_GPT; un sobre de GPT sirve de suplente (STAND_IN_RELABELED) solo para ensayar la tubería; entrada request = <tarea> <sha de 40>; (c) el procedimiento de la sombra en PROGRAMADOR_AUTOMATICO.md §5 (solo en una corrida manual del owner con SOMBRA <tarea>; lote de GPT registrado y con su primer push ya hecho, para no influir en él; leer solo el paquete y trabajar en la base registrada, nunca el trabajo de GPT del lote; author CLAUDE_NATIVE; push solo a lf/shadow-proposal/<tarea>, sin --force; sin reclamo, comentarios ni etiquetas) y en la guía del owner RUTINA_PROGRAMADOR.md §7 (pedirla, medirla con route-rehearsal.yml, compararla lote a lote con el veredicto S2, los intentos y el H_REPORT de GPT, borrar la rama al cerrar el pedido). Desvío declarado del diseño, pendiente de decisión del owner: #1454 §5 pedía correr también el examen oculto con la misma clave que T40; no se hace, porque exige PILOT_HOLDOUT_AGE_KEY en un job nuevo de route-rehearsal.yml (hoy sin exámenes ni oráculos y con el lado ref sin secretos) y el encargo prohíbe tocar secretos y protecciones; el hecho exam_leg dice PENDIENTE_DECISION_OWNER y la guía da las dos opciones (job aparte solo workflow_dispatch con entorno de aprobación del owner, código de main y salida cerrada; o medir el examen en el ensayo real del PR 6). Mapa de piezas: pilot/rehearsal/shadow_rehearsal.py (nuevo, lo llama solo route_rehearsal.py side); route_rehearsal.py (KINDS, PRECHECK_KINDS → job examiner, SHADOW_REQUEST, SHADOW_TIMEOUT 23 min dentro de los 25 del paso, shadow_side, diff_sides); route-rehearsal.yml (opción y descripción de request; ningún job, permiso ni secreto nuevo); self_test_cases.json (caso shadow-proposal-req1338backend2: base main da882294, ref a37446b3 del PR 4, sobre público 0e1e1e43 como suplente); README de rehearsal; los dos documentos de la rutina. No cambian: el Worker, el push guard, los triggers, la prueba previa, CP3.6, el Train, la Política C, el examinador, el vigilante. Presupuesto de API: 0 llamadas a la API de GitHub por corrida del tipo (solo git: un fetch del commit si no está en el clon del job; sin token); la sombra en sí (rutina) hace 0 llamadas REST (git ls-remote y push) y ningún comentario; nada de esto corre solo: cada corrida la lanza el owner. Regla 8: va al lado; sin una sombra nada lo llama y la ruta queda idéntica (con todo en gpt). Ensayo local en este contenedor (sin el entorno del examinador, avisado): ref a37446b, sobre 0e1e1e43 → shadow_support PRESENT, STAND_IN_RELABELED, real_assignment GPT_NATIVE, vía real FAIL NATIVE_AUTHOR_MISMATCH con 0 comandos, sombra: sobre PASS, T7 PASS, T8 PASS, comandos BLOCKED por falta del entorno (Maven y PostgreSQL del examinador), charged false, hidden_exam NOT_RUN, workflows_on_shadow_branch [], workflows_on_native_branch [worker-native-trigger.yml], assignment_files_unchanged, tree_clean; el ensayo completo con el entorno del examinador es la autoprueba del propio route-rehearsal.yml en este PR. Pruebas: test_route_rehearsal.py (+24 casos: tipo en el job del examinador sin token y con su timeout; plan; validación de request; globs y filtros de GitHub; ningún workflow del repo reacciona a la sombra; vía real que rechaza y sombra que pasa con suplente y con sobre propio; salida cerrada sin salida ni parche; lote ya de Claude; lado sin soporte; errores como hechos; caso de autoprueba). Los 4 fallos de esa suite son los mismos en main (entorno de este contenedor).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/orchestrator/PROGRAMADOR_AUTOMATICO.md",
+      "pilot/orchestrator/RUTINA_PROGRAMADOR.md",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/shadow_rehearsal.py",
+      "pilot/rehearsal/test_route_rehearsal.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

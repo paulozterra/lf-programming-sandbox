@@ -40,7 +40,8 @@ En la configuración de rutinas de Claude, un entorno **nuevo y propio**, no el 
   > clonar). Si te despertó un issue etiquetado `lf-lot-ready`, pasa su pedido con `--request req-<número>` a la cola.
   > Empieza siempre por el entorno (§0): si el entorno tiene una clave, termina. Nunca leas exámenes
   > (`pilot/holdouts/`, `claude_meta`, `exam/*`, `exam-request`) ni el trabajo del examinador. No pongas etiquetas, no
-  > abras ni fusiones PRs. Termina con el resumen de la corrida (§4).
+  > abras ni fusiones PRs. Si el owner te escribe `SOMBRA <tarea>`, sigue solo el §5 (sombra). Termina con el
+  > resumen de la corrida (§4).
 
 ## 3. Entregar un lote a Claude (y devolverlo)
 
@@ -93,3 +94,31 @@ intervención). `programmer_env.sh verify` lo dice: `PROGRAMMER_IDENTITY_PROVISI
 
 Provisional: los lotes de Claude los audita GPT (`GPT_ISOLATED_SESSION`). Si no se puede, el H_REPORT lo deja dicho:
 "auditor no independiente" en esos lotes, nunca oculto.
+
+## 7. La sombra (CHG-1032): medir a Claude sin cambiar de programador
+
+La sombra es la fase antes del ensayo real (PR 6 del diseño): Claude programa un lote que **sigue siendo de GPT** y su
+propuesta se mide aparte, sin cobrar intentos, sin comentar en el issue y sin integrar nada.
+
+1. **Pedirla:** cuando GPT ya hizo su primer push del lote, lanzar a mano la rutina "Programador LF" con el texto
+   `SOMBRA <tarea>`. La rutina sube su sobre (`author: "CLAUDE_NATIVE"`) a `lf/shadow-proposal/<tarea>` y termina con
+   `SOMBRA <tarea> <sha>`. Ningún workflow reacciona a esa rama.
+2. **Medirla:** Actions → `route-rehearsal.yml` → *Run workflow* desde `main`, con:
+   - `kind`: `shadow-proposal`;
+   - `ref`: `main` (el código que mide);
+   - `request`: `<tarea> <sha>` (el sha completo del resumen).
+
+   La corrida usa el entorno del examinador sin token ni secretos y da solo veredictos: sobre, T7, T8 y cada comando
+   visible (`nombre:ESTADO`), `charged: false`, `hidden_exam: NOT_RUN`. También comprueba que la vía real del lote
+   (asignado a GPT) rechaza ese sobre con `NATIVE_AUTHOR_MISMATCH` y que ningún workflow reacciona a la rama. Nunca
+   muestra salida de comandos ni el parche.
+3. **Compararla** lote a lote con el resultado real de GPT (veredicto `LF_S2_VERDICT`, intentos y H_REPORT del
+   pedido): pasa o no los visibles, en qué control falla, cuántos intentos necesitó GPT.
+4. **Borrar la rama** `lf/shadow-proposal/<tarea>` cuando el pedido cierre (la rutina no borra ramas).
+
+**Pendiente de decisión del owner: el examen de la sombra.** El diseño (#1454 §5) pedía correr también el examen
+oculto, con la misma clave que T40. Esta serie no lo hace: exige poner `PILOT_HOLDOUT_AGE_KEY` en un job nuevo de
+`route-rehearsal.yml`, y hoy ese workflow no usa exámenes ni oráculos y su lado `ref` corre sin secretos. Opciones:
+(a) un job aparte solo con `workflow_dispatch`, un entorno de GitHub con aprobación del owner, el código de `main` y
+salida cerrada (PASA/FALLA y tipo S2); (b) quedarse con los visibles en la sombra y medir el examen en el ensayo real
+(PR 6). Hasta que el owner decida, el hecho `exam_leg` dice `PENDIENTE_DECISION_OWNER`.
