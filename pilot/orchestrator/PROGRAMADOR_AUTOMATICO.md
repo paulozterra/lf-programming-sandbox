@@ -123,7 +123,8 @@ owner con el texto `SOMBRA <tarea>`; nunca por `lf-lot-ready` ni en la corrida h
 - Tener en el entorno `PILOT_HOLDOUT_AGE_KEY` o `PILOT_PROTOTYPE_AGE_KEY`.
 - Programar un lote que no esté en `pending` (de GPT, bloqueado, esperando veredicto o reclamado por otra corrida),
   ni reclamar con el marcador del examinador.
-- Poner o quitar etiquetas, abrir o fusionar PRs, o empujar a otra rama que `lf/native-proposal/<tarea>` y
+- Crear, poner o quitar etiquetas (las dos de la ruta, `lf-programmer-claude` y `lf-lot-ready`, las crea el owner una
+  vez: `RUTINA_PROGRAMADOR.md` §3), abrir o fusionar PRs, o empujar a otra rama que `lf/native-proposal/<tarea>` y
   `lf/native-precheck/<tarea>` del lote reclamado (o `lf/shadow-proposal/<tarea>` en una sombra pedida por el owner,
   §5).
 - En una sombra: empujar a `lf/native-proposal/*` o `lf/native-precheck/*`, comentar en el issue o leer el trabajo de

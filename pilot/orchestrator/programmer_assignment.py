@@ -21,7 +21,7 @@ Shape (``LF_PROGRAMMER_ASSIGNMENT_V1``)::
 
     {"schema_version": "LF_PROGRAMMER_ASSIGNMENT_V1",
      "request_id": "req-N",
-     "tasks": {"<task>": {"programmer": "claude", "lot_id": "SOL-00X",
+     "tasks": {"<task>": {"programmer": "claude", "lot_id": "SOL-K248c4ac37bd7",
                           "since": "<UTC Z>", "requested_by": "<login>",
                           "source": "OWNER_LABEL:lf-programmer-claude"}},
      "history": [{"task": "<task>", "from": "gpt", "to": "claude",
@@ -62,7 +62,13 @@ OWNER_LABEL = "lf-programmer-claude"
 
 REQUEST = re.compile(r"req-[1-9][0-9]*\Z")
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
-LOT = re.compile(r"[A-Z][A-Z0-9_-]{0,31}\Z")
+# CHG-1036: the one lot id pattern of the programmer pieces. Real plans carry
+# hashed ids from plan_lots (SOL-K248c4ac37bd7, SOL-Cc30c7784b9bd,
+# SOL-Icb7267b7c8c3) beside PG-04's SOL-001; the former pattern
+# ([A-Z][A-Z0-9_-]{0,31}) refused every hashed id. Lower case is now admitted
+# after the first character: every id it admitted is still admitted, and so is
+# every lot_recovery.LOT id (SOL-[A-Za-z0-9]+) of a real plan.
+LOT = re.compile(r"[A-Z][A-Za-z0-9_-]{0,31}\Z")
 STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
 SOURCE = re.compile(r"(?:OWNER_LABEL:lf-programmer-claude|OWNER_LABEL_REMOVED:lf-programmer-claude)\Z")
@@ -94,8 +100,11 @@ def validate(value, request: str) -> dict:
         _deny("SHAPE")
     for task, entry in value["tasks"].items():
         if (not isinstance(task, str) or not TASK.fullmatch(task) or not isinstance(entry, dict)
-                or set(entry) != ENTRY_FIELDS or entry["programmer"] not in AUTHORS
-                or not isinstance(entry["lot_id"], str) or not LOT.fullmatch(entry["lot_id"])
+                or set(entry) != ENTRY_FIELDS):
+            _deny("TASK")
+        if not isinstance(entry["lot_id"], str) or not LOT.fullmatch(entry["lot_id"]):
+            _deny("LOT")
+        if (entry["programmer"] not in AUTHORS
                 or not isinstance(entry["since"], str) or not STAMP.fullmatch(entry["since"])
                 or not isinstance(entry["requested_by"], str) or not LOGIN.fullmatch(entry["requested_by"])
                 or not isinstance(entry["source"], str) or not SOURCE.fullmatch(entry["source"])):
