@@ -980,6 +980,58 @@ jobs:
       - if: always()
         run: docker compose -f docker/compose.yaml down -v
 
+  # CHG-1102: the deployment images of the sandbox units (time-service, web).
+  # The profile declares linux/arm64: both images are built for arm64 (their
+  # final stage has no RUN, so no emulation is needed) and for the runner's
+  # amd64, which is started and probed on its health path. Local only (rule 5).
+  deploy-images:
+    name: deploy images (Dockerfile y health)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build linux/arm64 images (declared platform)
+        run: |
+          docker build --platform linux/arm64 -t lf-sbx/time-service:arm64 apps/time-service
+          docker build --platform linux/arm64 -t lf-sbx/web:arm64 frontend
+          for image in lf-sbx/time-service:arm64 lf-sbx/web:arm64; do
+            platform=$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')
+            label=$(docker image inspect "$image" --format '{{index .Config.Labels "lf.deploy.platform"}}')
+            echo "$image $platform label=$label"
+            test "$platform" = linux/arm64 && test "$label" = linux/arm64
+          done
+      - name: Build runner-platform images
+        run: |
+          docker build -t lf-sbx/time-service:ci apps/time-service
+          docker build -t lf-sbx/web:ci frontend
+      - name: time-service answers /health without data and keeps /api/time
+        run: |
+          docker network create lfsbx
+          docker run -d --name lfsbx-pg --network lfsbx -e POSTGRES_DB=pilot -e POSTGRES_USER=pilot -e POSTGRES_PASSWORD=ci-only postgres:17.11
+          for i in $(seq 1 30); do docker exec lfsbx-pg pg_isready -U pilot -d pilot && break; sleep 2; done
+          docker run -d --name lfsbx-ts --network lfsbx -p 127.0.0.1:18080:8080 \
+            -e DB_URL=jdbc:postgresql://lfsbx-pg:5432/pilot -e DB_USERNAME=pilot -e DB_PASSWORD=ci-only \
+            lf-sbx/time-service:ci
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:18080/health && break; sleep 2; done
+          test "$(curl -fsS http://127.0.0.1:18080/health)" = '{"status":"UP"}'
+          curl -fsS http://127.0.0.1:18080/api/time | python3 -c 'import json,sys; assert set(json.load(sys.stdin)) == {"time","timestamp","zone"}'
+          curl -fsS http://127.0.0.1:18080/v3/api-docs | python3 -c 'import json,sys; assert "/health" not in json.load(sys.stdin)["paths"]'
+          test "$(docker inspect lfsbx-ts --format '{{.Config.User}}')" = 1000
+          docker exec lfsbx-ts curl --version | head -1
+      - name: web serves the static export and its health (/)
+        run: |
+          docker run -d --name lfsbx-web -p 127.0.0.1:18081:8080 lf-sbx/web:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:18081/ && break; sleep 1; done
+          for path in / /home /sbx-b2b-login; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:18081$path"); echo "$path $code"; test "$code" = 200
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/no-such-page)" = 404
+          docker exec lfsbx-web curl --version | head -1
+      - if: always()
+        run: |
+          docker logs lfsbx-ts 2>&1 | tail -40 || true
+          docker rm -f lfsbx-ts lfsbx-web lfsbx-pg || true
+
   examiner-canary:
     # CHG-0756: one real exam per area through publish_exam (doctor, visible
     # preflight, exercise_v2 with reference, mutant and timeout probe) on a
@@ -1488,7 +1540,7 @@ jobs:
     # last and the source run completes right after it. No secrets; never on
     # push or pull_request.
     name: Wake route watchdog after a failed dispatched CI
-    needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, examiner-canary, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning, notify-policy-c]
+    needs: [t9-request-equality, backend, frontend, standards-catalog, t7-generated-content, t7-registry-history, t5-browser-visible, standards-shadow, infra-local, deploy-images, examiner-canary, worker-pilot-offline, native-autolaunch-policy, lf-producers-pinned, cp3-2-intake, cp3-3-planning, notify-policy-c]
     if: >-
       always() && github.event_name == 'workflow_dispatch' &&
       contains(needs.*.result, 'failure')

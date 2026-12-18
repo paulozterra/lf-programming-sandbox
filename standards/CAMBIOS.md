@@ -568,4 +568,5 @@
 | CHG-1073 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1488 |
 | CHG-1074 | EDITORIAL | CP3.5: integración verificada nativa req1426backend3 (run 50381322462) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1489 |
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
+| CHG-1102 | ADDITIVE | Despliegue: Dockerfile linux/arm64 de time-service y web, ruta /health de time-service y job de CI que construye y prueba las imágenes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1499 |
 | CHG-1105 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1503 |
