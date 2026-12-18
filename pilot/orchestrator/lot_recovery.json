@@ -32,6 +32,21 @@
       "max_additional_attempts": 1,
       "blocked_pr": 1038,
       "blocked_pr_head": "81408eeb54b64ddf21d78dc579da824650a3409a"
+    },
+    {
+      "request_id": "req-1426",
+      "lot_id": "SOL-K248c4ac37bd7",
+      "original_task": "req1426backend2",
+      "successor_task": "req1426backend22",
+      "original_run_ids": [
+        50177626618,
+        50179329436,
+        50181148915
+      ],
+      "forgiven_run_ids": [],
+      "max_additional_attempts": 1,
+      "blocked_pr": 1465,
+      "blocked_pr_head": "6c04298afb4b78629ddda9ea33d4221d301fa515"
     }
   ]
 }
