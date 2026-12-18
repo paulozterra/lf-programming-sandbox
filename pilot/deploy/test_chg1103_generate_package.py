@@ -331,19 +331,39 @@ def test_green_ci_publishes_one_valid_package_per_request(monkeypatch, repo, cap
     assert "API_CALLS:DEPLOY_PACKAGE:1" in capsys.readouterr().err
 
 
+# main when the generator's baseline was written (CHG-0972: real requests are
+# read pinned to a commit, never from the live tree).
+MAIN_D7E52F9 = "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c"
+MAIN_4F57519 = "4f57519df7471ffb8d42a672a6f28b800785f2ce"
+
+
+def _has(sha):
+    return subprocess.run(["git", "cat-file", "-e", sha], cwd=ROOT, capture_output=True).returncode == 0
+
+
+@pytest.mark.skipif(not _has(MAIN_D7E52F9), reason="needs the main history (fetch-depth: 0)")
 def test_generator_config_lists_only_existing_requests():
+    from pilot import pinned_repo
+
     config = g.load_config()
     for slug in config["baseline_requests"]:
-        assert g.SLUG.fullmatch(slug) and (ROOT / "pilot/runs" / slug).is_dir()
+        assert g.SLUG.fullmatch(slug)
+        assert pinned_repo.files(f"{REQUESTS_ROOT}/{slug}/request.md", sha=MAIN_D7E52F9)
 
 
-@pytest.mark.skipif(subprocess.run(["git", "cat-file", "-e", "4f57519df7471ffb8d42a672a6f28b800785f2ce"],
-                                   cwd=ROOT, capture_output=True).returncode != 0,
+@pytest.mark.skipif(not (_has(MAIN_4F57519) and _has(MAIN_D7E52F9)),
                     reason="needs the main history (fetch-depth: 0)")
-def test_real_req1226_dry_run_matches_the_template_example_shape(tmp_path):
+def test_real_req1226_dry_run_matches_the_template_example_shape(tmp_path, monkeypatch):
+    from pilot import pinned_repo
+
+    # The request's files pinned at d7e52f9 (T9 already recorded it complete),
+    # a real Git checkout with history; the package is built at 4f57519, main
+    # when its last lot merged. The deploy section is today's profile.
+    pinned = pinned_repo.checkout(tmp_path / "pinned", sha=MAIN_D7E52F9, paths=None)
+    monkeypatch.setattr(g, "deploy_section", lambda root: DEPLOY)
     out = tmp_path / "req-1226.json"
-    assert g.main(["--dry-run", "--request", "req-1226", "--sha",
-                   "4f57519df7471ffb8d42a672a6f28b800785f2ce", "--out", str(out)]) == 0
+    assert g.main(["--dry-run", "--request", "req-1226", "--sha", MAIN_4F57519,
+                   "--root", str(pinned), "--out", str(out)]) == 0
     package = json.loads(out.read_text(encoding="utf-8"))
     example = json.loads((HERE / "fixtures/sandbox-gap.json").read_text(encoding="utf-8"))
     assert package["project"] == example["project"]
