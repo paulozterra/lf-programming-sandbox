@@ -146,6 +146,15 @@ def _proof(proposal: dict, task: str, attempt: int, run_id: int) -> dict:
             "task_pack_sha256": proposal["task_pack_sha256"], "run_id": run_id}
 
 
+ATTEMPT_AUTHOR_FILE = "attempt-author.json"
+ATTEMPT_AUTHOR_SCHEMA = "LF_NATIVE_ATTEMPT_AUTHOR_V1"
+
+
+def _attempt_author(proposal: dict, task: str, attempt: int, run_id: int) -> dict:
+    return {"schema_version": ATTEMPT_AUTHOR_SCHEMA, "task_id": task, "attempt": attempt,
+            "run_id": run_id, "author": proposal["author"]}
+
+
 def execute_recorded(control: Path, source: Path, proposal_checkout: Path,
                      private: Path, task: str, attempt: int, run_id: int,
                      *, route_retry: bool = False, proposal_sha: str | None = None) -> bool:
@@ -222,7 +231,13 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     proposal_file = proposal_checkout / proposal_path(task)
     # Read only this fixed proposal path from the untrusted checkout.
     stage["phase"] = "PREVALIDACION"
+    # CHG-1028: the author must be the lot's assigned programmer (main, never
+    # proposal data). No assignment file: GPT_NATIVE, as before.
+    from pilot.orchestrator.programmer_assignment import assigned_author
     submitted = read_proposal_envelope(proposal_file)
+    if submitted.get("author", "GPT_NATIVE") != assigned_author(task, root=control):
+        from programming_agent_runner.model_client import ModelError
+        raise ModelError("NATIVE_AUTHOR_MISMATCH")
     stage["submitted"] = submitted
     stage["phase"] = "INFRAESTRUCTURA"
     _write(public / "cost.json", {
@@ -253,6 +268,11 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     # A failed database preparation is a route failure, not a spent attempt.
     reset_disposable_database()
     _write(public / "attempt-proof.json", _proof(submitted, task, attempt, run_id))
+    # CHG-1028: who wrote this charged attempt, apart from the proof (whose
+    # shape native_attempt_guard reads); artifact native-attempt-author. Only
+    # for a programmer other than GPT: a GPT run leaves the same files as before.
+    if submitted.get("author", "GPT_NATIVE") != "GPT_NATIVE":
+        _write(public / ATTEMPT_AUTHOR_FILE, _attempt_author(submitted, task, attempt, run_id))
     no_attempt.unlink()
     _control_receipt(public, task, run_id, attempt, submitted, expected_sha,
                      phase="NINGUNA", proposal_status="NOT_EVALUATED",
@@ -318,7 +338,8 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
                                            proposal_sha=proposal_sha)
         if compatibility is None or attempt != 1:
             raise ValueError("NATIVE_ROUTE_RETRY_MIGRATION_UNVERIFIED")
-    client = NativeProposalClient(proposal_file, compatibility=compatibility)
+    client = NativeProposalClient(proposal_file, compatibility=compatibility,
+                                  author=submitted.get("author", "GPT_NATIVE"))
     seen = []
     original = verified_module.run_worker
 

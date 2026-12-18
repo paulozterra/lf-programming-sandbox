@@ -36,6 +36,11 @@ sys.path.insert(0, str(ROOT / "vendor/programming-agent/src"))
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 CLAUDE_EMAIL = "noreply@anthropic.com"
+# CHG-1028: the git identity of the "Programador LF" routine, distinct from the
+# examiner's (CLAUDE). Its GitHub account is provisionally the owner's (owner
+# decision 17/12); the git author is what tells them apart here.
+PROGRAMMER_CLAUDE_EMAIL = "programador-claude@lf-sandbox.invalid"
+PROGRAMMER_CLAUDE_NAME = "LF Programador Claude"
 
 # Specific findings first; the first matching rule wins.
 FINDINGS = [
@@ -91,6 +96,8 @@ def actor(email: str, name: str) -> str:
         return "BOT"
     if email == CLAUDE_EMAIL:
         return "CLAUDE"
+    if email == PROGRAMMER_CLAUDE_EMAIL:
+        return "PROGRAMADOR_CLAUDE"
     return "PAULO_O_GPT"
 
 
@@ -1466,7 +1473,7 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
     from pilot.audit.historical_evidence import tree_blob, EvidenceError
     from pilot.orchestrator.task_pack_publication import paths_for, verify_published_pair
     import tempfile
-    from pilot.orchestrator.native_submission_contract import canonical, proposal_submission_contract
+    from pilot.orchestrator.native_submission_contract import canonical, matches_any_author
     inputs, drift, missing = [], [], []
     tasks = set(tasks_of(p, rev))
     # Resolve both historical and current plans, including retired bindings.
@@ -1593,8 +1600,9 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
                     or type(spec.get("max_attempts")) is not int or spec["max_attempts"] != 1
                     or not isinstance(companion.get("lot_id"), str)):
                 raise ValueError("F1C_TASK_BINDING_INVALID")
-            expected_submission = proposal_submission_contract(task, spec)
-            if "submission" in companion and companion["submission"] != expected_submission:
+            # CHG-1028: V1 (GPT) byte for byte, or the same contract naming
+            # the lot's Claude assignment (V2).
+            if "submission" in companion and not matches_any_author(companion["submission"], task, spec):
                 raise ValueError("F1C_SUBMISSION_CONTRACT_DRIFT")
             # Reuse T18's actual pack/companion verification against immutable
             # public bytes; no checkout, no export, no model.
@@ -1704,7 +1712,7 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
                             updated = {}
                         new = {k: v for k, v in updated.items() if k != "submission"}
                         if (previous != new or ("submission" in updated
-                                               and updated["submission"] != expected_submission)):
+                                               and not matches_any_author(updated["submission"], task, spec))):
                             affected.append(meta)
                 if affected:
                     drift.append({"commit": sha, "paths": sorted(set(affected))})

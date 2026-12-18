@@ -562,8 +562,12 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # test-suite commands): F1C accepts a registered command equal to the
     # template's or to it with that limit (visible_output_limit.same_command);
     # nothing else changes (test_chg1027_visible_output_limit).
+    # CHG-1028 (owner, 17/12/2026: Claude as a per-lot programmer): actor
+    # PROGRAMADOR_CLAUDE by its own git identity, and F1C accepts the
+    # submission contract of either admitted author (V1 GPT byte for byte,
+    # V2 Claude); nothing else changes (test_chg1028_true_author).
     "pilot/orchestrator/intervention_report.py":
-        "14d0e51a03850fc4b66932f4a75a70c2d75cd8025ee6ea4300e9ae228298ef75",
+        "2d1a8676a952908f17be60f7af01644d6eff13826b7d4c31d5829421237b1d19",
     "pilot/worker_v08/native_run_history.py":
         "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
     "pilot/orchestrator/native_verified_integration.py":

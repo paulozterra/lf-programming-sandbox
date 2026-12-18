@@ -535,6 +535,7 @@
 | CHG-1023 | ADDITIVE | Las pruebas no escriben la configuración git del checkout: identidad por entorno y guardia en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1440 |
 | CHG-1026 | ADDITIVE | T40 fallida del PR de un examen: la ruta la detecta y despierta al examinador, el examinador corre los visibles como el Worker y espera su T40 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1461 |
 | CHG-1027 | ADDITIVE | Límite de salida de los comandos visibles que corren la suite de Maven: 128000 bytes al registrar, sin tocar plantillas ni lo que ve GPT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1463 |
+| CHG-1028 | ADDITIVE | Continuidad con Claude (PR 1): el sobre dice su autor verdadero (GPT_NATIVE o CLAUDE_NATIVE) y la asignación por lote, con GPT por defecto y sin cambiar el flujo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1466 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |

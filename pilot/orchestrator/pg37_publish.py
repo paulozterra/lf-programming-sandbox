@@ -116,6 +116,15 @@ def closure_visual(folder):
  from pilot.ux.visual_closure import from_state
  try:return from_state(json.loads(path.read_text("utf-8")))
  except ValueError:raise ValueError("CP37_VISUAL_LEDGER_INVALID")
+def closure_programmers(folder):
+ """CHG-1028: the request's programmer assignment for the H_REPORT, only when
+ some lot is or was Claude's (None otherwise: the report does not change)."""
+ from pilot.orchestrator import programmer_assignment as pa
+ request=folder.name
+ if not pa.REQUEST.fullmatch(request):return None
+ value=pa.read_file(folder/pa.FILE,request)
+ if value is None or not pa.any_claude(request,value=value):return None
+ return {"tasks":value["tasks"],"history":pa.history_by_task(request,value=value)}
 def report_progress(root,request,lots,completed):
  """Reuse exact existing per-lot evidence. A foreign/malformed report is not
  permission to overwrite historical bytes, even on an open issue.
@@ -138,7 +147,7 @@ def report_progress(root,request,lots,completed):
   row=validate_record(json.loads(path.read_text("utf-8")),request,lot["id"],sha)
   known[lot["id"]]=row
  existing=target.read_bytes() if target.exists() else None
- if existing is not None and existing!=render(request,list(known.values()),closure_ledger(folder),closure_visual(folder)).encode("utf-8"):
+ if existing is not None and existing!=render(request,list(known.values()),closure_ledger(folder),closure_visual(folder),closure_programmers(folder)).encode("utf-8"):
   raise ValueError("CP37_EXISTING_REPORT_UNRESOLVED")
  return folder,known,missing,existing is not None and not missing
 
@@ -215,7 +224,8 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
         or chain_lots.run("git","ls-remote","--heads","origin",branch)):
      results.append({"request":request,"status":"REPORT_DRAFT_ALREADY_PRESENT"});continue
     summary=render(request,records,closure_ledger(storage_path("requests_root",root=root)/request),
-                   closure_visual(storage_path("requests_root",root=root)/request))
+                   closure_visual(storage_path("requests_root",root=root)/request),
+                   closure_programmers(storage_path("requests_root",root=root)/request))
     if old:
      # CHG-0851: regenerate by content, not by base.
      wanted=report_files(root,request,new,summary)
