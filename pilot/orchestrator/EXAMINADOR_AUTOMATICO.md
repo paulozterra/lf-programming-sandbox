@@ -17,6 +17,7 @@ El clon debe tener historial completo: `lot_recovery.py` (CHG-0634) exige un rep
 - `pending` vacío → terminar sin hacer nada más (respuesta de una línea: "sin exámenes pendientes"). Es el caso normal y debe costar casi nada.
 - `stale`: solicitudes de tareas ya no planificadas o de pedidos cerrados. **Nunca** se examinan. Se informan en el resumen final, no se tocan.
 - `in_flight` (PR `exam/<task>` abierto o etiqueta `examiner-working`) y `blocked` (`examiner-blocked`): no se tocan.
+- **Excepción (CHG-1026):** una solicitud con `exam-retry` cuyo PR `exam/<task>` sigue abierto aparece en `pending` con `"exam_pr_open": true`: la T40 de ese PR falló. Se corrige **en la misma rama** (§5), no se abre otro PR.
 - Como máximo **2 tareas por corrida**, en el orden de la cola (las demás quedan para la hora siguiente).
 
 ## 0.1 Entorno del examinador (obligatorio, antes de escribir nada)
@@ -67,7 +68,9 @@ Espera 10 s, lee una vez los comentarios del issue (1 llamada) y responde:
 
 La vuelta actual empieza después del último comentario terminal de la tarea: "Examinador automático: tarea bloqueada", "Examinador automático: examen publicado" (§5) o "Examen retirado (E2)" de la ruta. Solo compiten los reclamos de la misma cuenta dentro de esa vuelta y de los 30 minutos anteriores, y gana el más antiguo.
 
-Disparo: la rutina de evento reacciona a un issue `exam-request` **abierto** (examen nuevo) y a un issue **etiquetado** `exam-retry` (reintento). La ruta pone `exam-retry` cuando se integra un retiro E2; el owner la pone al desbloquear un `examiner-blocked`. La corrida horaria es solo respaldo.
+Disparo: la rutina de evento reacciona a un issue `exam-request` **abierto** (examen nuevo) y a un issue **etiquetado** `exam-retry` (reintento). La ruta pone `exam-retry` cuando se integra un retiro E2 y cuando falla la T40 del PR `exam/<task>` (CHG-1026); el owner la pone al desbloquear un `examiner-blocked`. La corrida horaria es solo respaldo.
+
+**T40 del PR del examen fallida (CHG-1026).** Si el issue tiene un comentario "Ensayo T40 del examen fallido (CHG-1026)", la ruta ya quitó `ready-to-merge` del PR y el comentario trae el código (`REHEARSAL_FAIL:<código>`) y el comando visible que falló con su motivo fijo (`EXIT_NONZERO`, `TIMEOUT`, `OUTPUT_LIMIT_EXCEEDED`, `COMMAND_START_FAILED`). Nunca trae salida ni contenido. La T40 es del examen propio: el mismo dato se lee con `examiner_t40_wait.py` (§5). Para ver el detalle, repetir la verificación previa en la sesión con la referencia corregida y `--show-visible-failure` (§4): `publish_exam.py` corre los visibles con el mismo entorno y el mismo límite de salida que el Worker, así que reproduce la falla. Ese detalle es solo de la sesión: nunca va a un issue, un PR ni un commit. GPT y el coordinador no lo ven. Se corrige en la misma rama y cuenta dentro de las 3 vueltas. A la tercera falla de la T40, o a la segunda seguida con la misma causa, la ruta deja la tarea `examiner-blocked` y avisa en el pedido: decide el owner.
 
 Si el issue tiene un comentario "Examen retirado (E2)", el examen anterior se retiró porque su referencia no pasó el ensayo T40, y el comentario trae el código. Si el código es de un comando visible, corregir la referencia para que lo pase (por ejemplo, implementar todas las operaciones del contrato asociadas a las reglas del lote). Si es `HIDDEN_ORACLE_FAILED`, la referencia pasó los visibles y falló el examen oculto en el Worker: revisar el punto de partida del examen (la base que dejan los visibles, ver «Lote DATA» en §3) antes que la referencia. Si un lote vuelve a fallar por la misma causa, la ruta no retira el examen otra vez: se detiene con `EXAM_REHEARSAL_LOOP_STOPPED` y avisa en el issue del pedido (CHG-0897).
 
@@ -202,7 +205,9 @@ Los rechazos del examen incluyen el motivo del ejecutor, sin ninguna salida del 
 
 Por ejemplo, `EXIT_NONZERO:1` es una excepción del examen; un 64–125 es el `fail` de ese índice; `TIMEOUT:none` es un timeout.
 
-Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`), referencia PASS en el examen, todos los mutantes con fallo funcional, limpieza acreditada tras cada ejecución y tras un timeout forzado que **debe** producirse (`EXAM_TIMEOUT_PROBE_NOT_TRIGGERED` si no): el publicador es *subreaper* de los procesos del examen, así que cualquier descendiente vivo, cambie o no su sesión o su entorno, bloquea (`EXAM_CLEANUP_LEAK`). También el presupuesto de tiempo (`EXAM_TIME_BUDGET_EXCEEDED`: visibles + oculto de la propuesta y control de referencia caben en los 35 min del paso del Worker) y el cifrado verificado. El ensayo T40 vuelve a medir el tiempo con el Worker original (`REHEARSAL_PASS time_budget=<n>/35min`). El presupuesto es una **estimación** (2 × el tiempo de la referencia), no el peor caso de una propuesta (O1). Si bloquea: leer el código, corregir y repetir. **Máximo 3 vueltas** por tarea.
+Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`; `EXAM_REFERENCE_FAILS_VISIBLE:<comando>:OUTPUT_LIMIT_EXCEEDED` si su salida pasa el `max_output_bytes` del comando, que el Worker corta igual), referencia PASS en el examen, todos los mutantes con fallo funcional, limpieza acreditada tras cada ejecución y tras un timeout forzado que **debe** producirse (`EXAM_TIMEOUT_PROBE_NOT_TRIGGERED` si no): el publicador es *subreaper* de los procesos del examen, así que cualquier descendiente vivo, cambie o no su sesión o su entorno, bloquea (`EXAM_CLEANUP_LEAK`). También el presupuesto de tiempo (`EXAM_TIME_BUDGET_EXCEEDED`: visibles + oculto de la propuesta y control de referencia caben en los 35 min del paso del Worker) y el cifrado verificado. El ensayo T40 vuelve a medir el tiempo con el Worker original (`REHEARSAL_PASS time_budget=<n>/35min`). El presupuesto es una **estimación** (2 × el tiempo de la referencia), no el peor caso de una propuesta (O1). Si bloquea: leer el código, corregir y repetir. **Máximo 3 vueltas** por tarea.
+
+**Paridad con el Worker (CHG-1026).** Los comandos visibles corren con el entorno del ejecutor del Worker, no con el de la sesión: `PATH` fijo, `HOME` y `TMPDIR` vacíos y propios de cada comando (sin `~/.m2`, `JAVA_HOME`, `JAVA_TOOL_OPTIONS` ni el locale de la sesión), más la base desechable y las credenciales ficticias. También aplican su `max_output_bytes`: en req1426backend2 la referencia pasó aquí y falló en la T40 porque `backend-package` (`mvn -B -q package`, límite 32.000 bytes) ya escribe unos 28.000 a 31.000 bytes en main y cada contexto de Spring Boot de prueba agrega unos 3.000. Con `--show-visible-failure`, `publish_exam.py` muestra en stderr, solo en la sesión, cómo terminó el comando visible que falla y el final de su salida.
 
 **Controles de GPT sobre la referencia (CHG-0961).** Antes del doctor y de construir nada, la referencia pasa los mismos controles que el Worker le aplica a la propuesta, con el registro que escribirá la ruta desde la plantilla del lote, y el T40 de la rama `exam/<task>` los repite aunque la tarea aún no esté registrada: `EXAM_REFERENCE_GATE:REFERENCE_T7:<motivo>` (la referencia duplica o toca un componente que el T7 manda reutilizar: reutilizarlo en vez de reescribirlo, o no tocar el archivo reutilizado), `EXAM_REFERENCE_GATE:REFERENCE_T8:<regla>:<código>,…` (incumple un estándar STD-* del lote: corregir esa línea), `EXAM_REFERENCE_GATE:EXAM_CASE_…` (la derivación de un caso, revisada con el código del T40: corregir la cita o el caso) y `EXAM_REFERENCE_GATE:SPEC_UNRESOLVED:<código>` (no se puede simular el registro, p. ej. `--worktree` no es main: informar, no cuenta como vuelta); las tres primeras cuentan como vuelta y el examen no se publica.
 
@@ -214,7 +219,16 @@ Un examen ya publicado sin derivación por caso (legado, CHG-0916) sigue valiend
 
 Rama `exam/<task>` desde `main` con exactamente `pilot/holdouts/<task>.oracle.json.age`, `pilot/holdouts/<task>.reference.json.age` y `pilot/runs/<req>/claude_meta/<task>.json`. Commit `exam(<task>): examen oculto <ÁREA> (cifrado)`. PR a `main` con la etiqueta `ready-to-merge`: el ensayo T40 (`exam-rehearsal.yml`) corre la referencia con el Worker real y el Train integra. Comentar en el issue "Examinador automático: examen publicado en el PR #<n>." y quitar `examiner-working`.
 
-Si el ensayo T40 del PR falla: corregir en la misma rama (cuenta dentro de las 3 vueltas).
+**Esperar la T40 (CHG-1026, obligatorio).** La sesión no termina al abrir el PR. En req-1426 el examinador terminó al publicar (#1460, 20:35) y la T40 falló a las 20:38 sin que nadie la corrigiera. Después de comentar:
+
+```bash
+python3 pilot/orchestrator/examiner_t40_wait.py --pr <n> --task <task>   # hasta 30 min, 1 lectura por minuto
+```
+
+- `T40_PASS`: terminar; el Train integra.
+- `T40_FAIL:<línea>`: la línea trae solo códigos y nombres de comandos. Corregir **en la misma rama** `exam/<task>` (cuenta dentro de las 3 vueltas): reproducir con `--show-visible-failure`, corregir, volver a correr `publish_exam.py`, empujar el commit nuevo, volver a poner `ready-to-merge` en el PR (la ruta lo quitó) y esperar de nuevo.
+- `T40_SUPERSEDED`: el PR tiene otro commit; esperar el de ese commit.
+- `T40_PENDING`: la T40 no terminó en 30 minutos. Terminar sin más: si falla, la ruta (`exam_t40_failure.py`) quita `ready-to-merge`, comenta y pone `exam-retry`, y eso despierta otra corrida.
 
 ## 6. Si no se logra
 

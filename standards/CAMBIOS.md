@@ -533,6 +533,7 @@
 | CHG-1021 | ADDITIVE | Contexto del lote que no cabe: el informe T7 del pedido cede primero como vista del lote; los controles siguen leyendo el informe completo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1436 |
 | CHG-1022 | ADDITIVE | Examinador: después de reclamar, relee los comentarios y se retira si otra corrida reclamó antes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1437 |
 | CHG-1023 | ADDITIVE | Las pruebas no escriben la configuración git del checkout: identidad por entorno y guardia en pilot/conftest.py |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1440 |
+| CHG-1026 | ADDITIVE | T40 fallida del PR de un examen: la ruta la detecta y despierta al examinador, el examinador corre los visibles como el Worker y espera su T40 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1461 |
 | CHG-1027 | ADDITIVE | Límite de salida de los comandos visibles que corren la suite de Maven: 128000 bytes al registrar, sin tocar plantillas ni lo que ve GPT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1463 |
 | CHG-1028 | ADDITIVE | Continuidad con Claude (PR 1): el sobre dice su autor verdadero (GPT_NATIVE o CLAUDE_NATIVE) y la asignación por lote, con GPT por defecto y sin cambiar el flujo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1466 |
 | CHG-1029 | ADDITIVE | Continuidad con Claude (PR 2): la etiqueta del owner lf-programmer-claude asigna lotes a Claude en un borrador que el owner integra, y el push guard rechaza el sobre del otro programador sin cobrar intento |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1467 |
@@ -551,3 +552,4 @@
 | CHG-1062 | ADDITIVE | Etapa UX: fuente Inter solo de su distribución oficial (OFL) y maquetas PNG del prototipo en la ficha, con su índice; excepciones de regla 3 en CLAUDE.md |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1452 |
 | CHG-1063 | EDITORIAL | CP3.5: integración verificada nativa req1426contrato12 (run 50144371159) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1455 |
 | CHG-1066 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1464 |
+| CHG-1067 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1465 |
