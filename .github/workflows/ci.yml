@@ -423,7 +423,7 @@ jobs:
           python3 -m pytest -q pilot/rehearsal/test_route_rehearsal.py -p no:cacheprovider
       - name: T17 standards contract for five generated branch types and CI recovery (offline)
         run: |
-          python3 -m pytest -q pilot/orchestrator/test_t17_generated_standards.py pilot/orchestrator/test_t17_recovery_watchdog.py pilot/orchestrator/test_t17_4_conflict_recovery.py pilot/test_t17_1_ci_selection.py pilot/worker_v08/test_t32_examiner_defect.py pilot/orchestrator/test_t31_publish_exam.py pilot/orchestrator/test_t58_auto_examiner.py pilot/orchestrator/test_chg1022_examiner_claim.py pilot/orchestrator/test_chg1026_exam_t40_failure.py pilot/metrics/test_request_timeline.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_t17_generated_standards.py pilot/orchestrator/test_t17_recovery_watchdog.py pilot/orchestrator/test_t17_4_conflict_recovery.py pilot/test_t17_1_ci_selection.py pilot/worker_v08/test_t32_examiner_defect.py pilot/orchestrator/test_t31_publish_exam.py pilot/orchestrator/test_t58_auto_examiner.py pilot/orchestrator/test_chg1022_examiner_claim.py pilot/orchestrator/test_chg1026_exam_t40_failure.py pilot/orchestrator/test_chg1042_t40_infra_rerun.py pilot/metrics/test_request_timeline.py -p no:cacheprovider
       - name: T17.2 Policy C notification coverage for every accepted bot branch (offline)
         run: |
           python3 -m pytest -q pilot/test_policy_c_handoff.py -p no:cacheprovider
@@ -556,6 +556,11 @@ jobs:
           python3 -m pytest -q pilot/test_t52_bot_ci.py -p no:cacheprovider
       - name: T54 phase 1 project configuration safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_project_config.py' -v
+      # CHG-1101: optional, generic deploy section of the project profile.
+      - name: CHG-1101 deploy section of the project profile
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt pytest==8.4.2
+          python3 -m pytest -q pilot/test_chg1101_deploy_profile.py -p no:cacheprovider
       - name: T54 phase 2 storage equivalence and safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_storage_equivalence.py' -v
       - name: T54 phase 3a component map and area roots
