@@ -33,8 +33,8 @@ public class SbxSalyLoginService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
     private final String defaultPasswordHash;
+    private final String timingHash;
     private final int maxFailures;
-    private final int windowSeconds;
     private final int lockSeconds;
     private final int idleTimeoutSeconds;
     private final int absoluteTimeoutSeconds;
@@ -45,23 +45,20 @@ public class SbxSalyLoginService {
             Clock clock,
             @Value("${app.saly.auth.default-password-bcrypt:}") String defaultPasswordHash,
             @Value("${app.saly.auth.max-failures:5}") int maxFailures,
-            @Value("${app.saly.auth.window-seconds:900}") int windowSeconds,
             @Value("${app.saly.auth.lock-seconds:900}") int lockSeconds,
             @Value("${app.saly.session.idle-timeout-seconds:900}") int idleTimeoutSeconds,
             @Value("${app.saly.session.absolute-timeout-seconds:28800}") int absoluteTimeoutSeconds) {
-        if (maxFailures <= 0
-                || windowSeconds <= 0
-                || lockSeconds <= 0
-                || idleTimeoutSeconds <= 0
-                || absoluteTimeoutSeconds <= 0) {
+        if (maxFailures <= 0 || lockSeconds <= 0 || idleTimeoutSeconds <= 0 || absoluteTimeoutSeconds <= 0) {
             throw new IllegalArgumentException("Invalid Saly authentication policy");
         }
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.clock = clock;
         this.defaultPasswordHash = defaultPasswordHash;
+        // Unknown identities are verified against a hash with the same cost as the accounts' hash: the configured
+        // hash when there is one (it replaces the bootstrap hash of the accounts), otherwise the bootstrap hash.
+        this.timingHash = hasDefaultPasswordHash(defaultPasswordHash) ? defaultPasswordHash : BOOTSTRAP_HASH;
         this.maxFailures = maxFailures;
-        this.windowSeconds = windowSeconds;
         this.lockSeconds = lockSeconds;
         this.idleTimeoutSeconds = idleTimeoutSeconds;
         this.absoluteTimeoutSeconds = absoluteTimeoutSeconds;
@@ -69,7 +66,7 @@ public class SbxSalyLoginService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void prepareDemoAccounts() {
-        if (defaultPasswordHash != null && !defaultPasswordHash.isBlank()) {
+        if (hasDefaultPasswordHash(defaultPasswordHash)) {
             jdbc.update(
                     "UPDATE sbx_saly_accounts SET password_hash = ? "
                             + "WHERE email IN ('checker@saly.test', 'maker@saly.test', 'limitado@saly.test', "
@@ -99,15 +96,16 @@ public class SbxSalyLoginService {
         SalyAccount account = rows.isEmpty() ? null : rows.get(0);
         Long accountId = account == null ? null : account.id();
 
+        // Replay every stored credential failure after the last successful login, in order and without a time window:
+        // an active lock is never released early because an older failure falls out of a period.
         List<Instant> failures = jdbc.query(
                 "SELECT occurred_at FROM sbx_saly_login_attempts "
                         + "WHERE normalized_email = ? AND outcome = 'INVALID_CREDENTIALS' "
-                        + "AND occurred_at > ? AND occurred_at > COALESCE("
+                        + "AND occurred_at > COALESCE("
                         + "(SELECT max(created_at) FROM sbx_saly_sessions WHERE account_id = ?), "
                         + "'-infinity'::timestamptz) ORDER BY occurred_at, id",
                 (rs, row) -> rs.getTimestamp(1).toInstant(),
                 email,
-                Timestamp.from(now.minusSeconds(windowSeconds)),
                 accountId);
         Instant lockedUntil = lockedUntil(failures);
         if (lockedUntil != null && now.isBefore(lockedUntil)) {
@@ -118,8 +116,8 @@ public class SbxSalyLoginService {
             return new SalyLoginOutcome("LOCKED", null, null, retryAfter);
         }
 
-        // Even unknown or restricted identities incur a bcrypt verification.
-        boolean passwordMatches = encoder.matches(password, account == null ? BOOTSTRAP_HASH : account.passwordHash());
+        // Even unknown or restricted identities incur a bcrypt verification with the same cost.
+        boolean passwordMatches = encoder.matches(password, account == null ? timingHash : account.passwordHash());
         if (account == null || !passwordMatches || !"ACTIVE".equals(account.status()) || !account.portalEmpresas()) {
             recordAttempt(accountId, email, "INVALID_CREDENTIALS", correlationId, now);
             audit("INVALID_CREDENTIALS", correlationId);
@@ -276,6 +274,10 @@ public class SbxSalyLoginService {
                 outcome,
                 correlationId,
                 Timestamp.from(now));
+    }
+
+    private static boolean hasDefaultPasswordHash(String hash) {
+        return hash != null && !hash.isBlank();
     }
 
     private static void audit(String event, String correlationId) {
