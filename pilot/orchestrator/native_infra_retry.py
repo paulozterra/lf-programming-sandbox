@@ -100,6 +100,44 @@ def pre_admission_failure(job) -> str | None:
     return None
 
 
+# CHG-1039: how long a pre-admission failure is held as "retry possible"
+# without a retry being dispatched. Not more than the programmer watchdog's
+# first threshold (LOT_HOURS), so its notices are never delayed; after it, the
+# lot is ready again exactly as before (the notice is the one of always).
+RETRY_GRACE_SECONDS = 3600
+
+
+def retry_pending(task: str, last: dict, rows: list[dict], *, now: int, ended: int | None,
+                  read_jobs) -> bool:
+    """CHG-1039: True while T21's single relaunch of the task's last Worker
+    result is still possible: the last completed run is the automatic run of
+    a proposal SHA, it failed before the admission, no infra retry was
+    dispatched for that SHA yet, no later run exists for it, and it ended
+    less than RETRY_GRACE_SECONDS ago. A retry already queued or running is
+    a run in flight (the callers already wait for it); a retry that ended is
+    the last result (ready, notified as always). One jobs read, only for a
+    candidate inside the grace window."""
+    title = str(last.get("display_title") or "")
+    match = AUTO.fullmatch(title)
+    if (match is None or match.group(1) != task or last.get("event") != "workflow_run"
+            or last.get("conclusion") != "failure" or type(last.get("id")) is not int):
+        return False
+    if ended is None or not 0 <= now - ended < RETRY_GRACE_SECONDS:
+        return False
+    sha = match.group(2)
+    for row in rows:
+        other = str(row.get("display_title") or "")
+        if other == f"lf-native-infra-retry-{task}-{sha}":
+            return False
+        if other.endswith(sha) and type(row.get("id")) is int and row["id"] > last["id"]:
+            return False
+    jobs = read_jobs(last["id"])
+    rows_ = jobs.get("jobs") if isinstance(jobs, dict) else None
+    if not isinstance(rows_, list) or len(rows_) != 1:
+        return False
+    return pre_admission_failure(rows_[0]) is not None
+
+
 def retry_native_infra(head, run, api, repo, control, *, allowed_task=None, format_decision=None,
                        filter_task=None):
     # CHG-1014: filter_task only decides which candidates are looked at; the
