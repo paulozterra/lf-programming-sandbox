@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1032",
   "title": "Continuidad con Claude (PR 5): la sombra, rama lf/shadow-proposal sin disparadores y tipo shadow-proposal de route-rehearsal.yml (prueba previa sin cobro, salida cerrada, sin examen: decisión pendiente del owner)",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Encargo del owner del 17/12/2026 (prompt-constructor-implementar-programador-claude-20261217.md): serie del diseño CHG-1025 (#1454), PR 5 de 5, en borrador; nada se integra antes de que cierre req-1426."
