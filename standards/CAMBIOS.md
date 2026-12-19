@@ -572,6 +572,10 @@
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
 | CHG-1101 | ADDITIVE | Despliegue: sección deploy genérica y opcional del perfil del proyecto; el sandbox declara time-service y web (linux/arm64, solo local) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1498 |
 | CHG-1102 | ADDITIVE | Despliegue: Dockerfile linux/arm64 de time-service y web, ruta /health de time-service y job de CI que construye y prueba las imágenes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1499 |
+| CHG-1103 | ADDITIVE | Despliegue: generador aislado del paquete DEPLOY_HANDOFF_PACKAGE_V2 al completar un pedido, publicado como borrador con un solo archivo en deploy/packages/ |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1500 |
+| CHG-1104 | EDITORIAL | Despliegue: pilot/deploy/README.md con el contrato v2, cómo lo consume la plantilla de Ronald, el sandbox solo local y los pendientes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1501 |
 | CHG-1105 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1503 |
 | CHG-1106 | EDITORIAL | CP3.5: integración verificada nativa req1426frontend5 (run 50399654303) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1505 |
+| CHG-1107 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1507 |
 | CHG-1108 | ADDITIVE | CI deploy-images: el build de la imagen de time-service resuelve Maven por el espejo T57 y el job solo construye cuando cambian sus entradas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1509 |
+| CHG-1109 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1511 |
