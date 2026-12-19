@@ -32,10 +32,12 @@ def check(root, *args):
 
 
 def change_fixture(paths):
+    # CHG-1065: a generated (bot) branch carries a route CHG, numbered in the
+    # route's own range (standards/changes/ranges.json) and titled like CP3.6.
     return {
         "schema_version": "LF_STANDARD_CHANGE_V1",
-        "change_id": "CHG-9998",
-        "title": "T17 prueba sintetica de rama generada",
+        "change_id": "CHG-2998",
+        "title": "CP3.6: T17 prueba sintetica de rama generada",
         "change_class": "EDITORIAL",
         "trigger": {"kind": "OWNER", "reference": "T17 prueba offline"},
         "reason": "Verificar correspondencia exacta entre diff y campos derivados",
@@ -76,7 +78,7 @@ def test_generated_branch_matches_real_diff_and_official_checks(tmp_path, kind, 
         git(checkout, "add", "--", *paths)
         chg_file = None
         if kind in ("registration", "integration"):
-            chg_file = "standards/changes/CHG-9998.json"
+            chg_file = "standards/changes/CHG-2998.json"
             (checkout / chg_file).write_text(json.dumps(change_fixture(["stale/path"]),
                                                        indent=2) + "\n")
         result = synchronize(checkout, kind, chg_file=chg_file)
@@ -124,11 +126,11 @@ def test_invalid_change_schema_stops_official_gate(tmp_path):
     root = tmp_path / "checkout"
     git(ROOT, "worktree", "add", "--detach", str(root), "origin/main")
     try:
-        p = root / "standards/changes/CHG-9998.json"
+        p = root / "standards/changes/CHG-2998.json"
         data = change_fixture([])
         data["schema_version"] = "INVALID"
         p.write_text(json.dumps(data) + "\n")
         with pytest.raises(Exception):
-            synchronize(root, "registration", chg_file="standards/changes/CHG-9998.json")
+            synchronize(root, "registration", chg_file="standards/changes/CHG-2998.json")
     finally:
         git(ROOT, "worktree", "remove", "--force", str(root))
