@@ -1,0 +1,44 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1065",
+  "title": "Rango propio de CHG para la ruta (2000-2999) y series declaradas de las sesiones",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 19/12/2026: rango propio de CHG para la ruta, después del cierre de req-1426"
+  },
+  "reason": "Decisión del owner del 19/12/2026 (propuesta de la sesión UX, aceptada el 17/12 para después del cierre de req-1426, que ya tiene su CHAIN_COMPLETE en main, #1511): la ruta tiene su propio rango de CHG y las sesiones del constructor declaran su serie.\n\nHallazgo. next_chg (pilot/orchestrator/native_verified_integration.py, usado por CP3.5 y por CP3.6 en chain_lots.draft) numeraba con el máximo + 1 de todos los CHG de main y de los títulos de los PR abiertos. Por eso la ruta se metió en las series reservadas: 1052, 1055, 1056, 1060, 1063, 1066-1069, 1071, 1073 y 1074 (serie UX), y 1105-1107 y 1109 (serie del despliegue). Reservar con el título no basta: la ruta y una sesión pueden elegir el mismo número antes de que la otra abra su PR.\n\nQué cambia.\n(a) standards/changes/ranges.json (LF_CHG_RANGES_V1): la ruta en 2000-2999 (los PR de bot, con título \"CP3.5: \" o \"CP3.6: \", solo numeran ahí); las series de las sesiones: examen y API 1010-1027 y 1038-1049; programador Claude 1028-1037 (su primera serie, agotada) y 1150-1199 (serie nueva propuesta, a confirmar por el owner); UX 1000-1009 y 1050-1099; despliegue 1100-1149. Los rangos no se solapan. grandfathered: CHG-0921 (#1274) y CHG-0947 (#1322, de la ruta), anunciados en PR abiertos fuera de toda serie, pueden integrarse con su número.\n(b) next_chg toma el máximo + 1 solo dentro del rango de la ruta (2000 si no hay ninguno), sigue saltando los números de los títulos de PR abiertos y, si el rango se agota, se detiene con CP35_CHG_ROUTE_RANGE_EXHAUSTED. El rango se lee del código de control confiable (main), no del árbol de trabajo; si ranges.json no valida, CP35_CHG_RANGES_INVALID.\n(c) standards/tools/chg_ranges.py y changes.py check: solo el CHG que trae el PR se revisa contra los rangos. Uno de la ruta fuera de su rango da CHG_ROUTE_OUTSIDE_RANGE; uno de una persona o sesión dentro del rango de la ruta, CHG_RANGE_RESERVED_FOR_ROUTE; uno fuera de toda serie, CHG_OUTSIDE_DECLARED_SERIES (una sesión nueva se declara primero en ranges.json, con su PR); ranges.json inválido, CHG_RANGES_INVALID. confirm_class_after_commit de la ruta solo tolera CHANGE_CLASS_MISMATCH, así que un CHG de bot fuera de rango se detiene en el bot con C9_CHECK_FAILED, antes de abrir el PR.\n(d) Pruebas: standards/tests/test_chg1065_ranges.py (en el unittest discover del job de estándares): el archivo declara los rangos del owner; solapes y esquema roto no validan; CP3.5 y CP3.6 solo dentro de 2000-2999; las sesiones nunca en el rango de la ruta; series y números sin declarar; los dos PR de la excepción; next_chg da 2000 sobre el main de hoy, salta un 2000 anunciado en un PR abierto, ignora un 1110 de una sesión y se detiene al agotar el rango. test_t17_4_conflict_recovery y test_t17_recovery_watchdog fijaban números del esquema anterior (CHG-0123/0124 y 0121/0122): ahora usan los mismos casos dentro del rango (2123/2124 y 2121/2122). Documentación: standards/README.md, CP3_5.md y CP3_6.md.\n\nRegla 8 (lo que funciona no se quita). Ningún CHG ya integrado cambia: el PR no toca ningún CHG-*.json existente y la prueba comprueba que los integrados nunca se vuelven a revisar (CHG-1052 y CHG-1107, de la ruta en series de sesiones, quedan como están). CAMBIOS.md solo suma la fila de CHG-1065. Lo que hacía next_chg antes: un número libre de main y de los PR abiertos, sin choques con PR abiertos; dependía de los CHG de main y de gh pr list. Se conserva todo, solo acotado al rango. Las rutas de los PR de bot, su contenido, su CHG (esquema, campos, clase alineada por C9), CAMBIOS.md, Política C (integration_proof lee el CHG por su ruta, sin mirar el número) y el Train (expresiones CHG-[0-9]{4,}) no cambian. Con el código anterior, el próximo PR de bot sobre el main de hoy habría tomado CHG-1110, dentro de la serie del despliegue.\n\nEnsayo con PR de bot reales (clon local desechable, sin push; solo lecturas REST de los títulos de los 7 PR abiertos en lugar de gh pr list). Se reprodujeron #1505 (CP3.5, integración verificada nativa req1426frontend5, histórico CHG-1106) y #1503 (CP3.6, registro nativo req1426frontend5, histórico CHG-1105) sobre su main de entonces más este PR, con los generadores reales de la ruta (next_chg, record_change y chain_lots.chg, synchronize, confirm_class_after_commit). Resultado: los dos toman CHG-2000; changes.py check PASS (clase alineada a EDITORIAL, como el original); los bytes del PR de bot fuera de standards/changes y CAMBIOS.md son idénticos a su merge real. Control: con su número histórico, el mismo CHG da CHG_ROUTE_OUTSIDE_RANGE. El ensayo de punta a punta en el entorno real es el primer PR de bot después de integrar este cambio: debe salir con CHG-2000.\n\nMapa de piezas.\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n|---|---|---|---|---|---|\n| next_chg (CP3.5) | CHG de main, gh pr list, ranges.json de main | native_verified_integration.integrate, chain_lots.draft | max + 1 solo en 2000-2999 | mismo nombre y firma; los dos llamadores no cambian | test_chg1065_ranges, test_t17_*, ensayo #1505 |\n| chain_lots.draft (CP3.6) | next_chg, chg(), synchronize, confirm_class_after_commit | barrido CP3.6 (registro, sucesor, H_REPORT, CHAIN_COMPLETE) | nada en su código; recibe números del rango | sin cambios | ensayo #1503, test_chain_lots |\n| changes.py check (C9) | CHG del PR, ranges.json | job de estándares, synchronize/confirm_class de la ruta | revisa el rango del CHG nuevo | un hallazgo más en el mismo informe | test_chg1065_ranges, test_standards |\n| ranges.json | decisión del owner | next_chg, changes.py | nuevo | se cambia solo por PR humano con su CHG | test_chg1065_ranges |\n| Política C (auto_integrate) | CHG del PR por su ruta | Train | nada (no mira el número; no es ruta de bot) | sin cambios | test_auto_integrate (sin cambios) |\n| Train y CAMBIOS.md | CHG-[0-9]{4,}, render | integración | nada; las filas 2000+ van al final | sin cambios | render --check en el ensayo |\n| Sesiones del constructor | su serie | sus PR | declaradas en ranges.json | una sesión nueva se declara antes de numerar | CHG_OUTSIDE_DECLARED_SERIES |\n\nPresupuesto de API: API_CALLS:CHG1065:0 llamadas nuevas por PR de bot (next_chg hace la misma lectura de los PR abiertos que antes; changes.py no llama a la API).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/CP3_5.md",
+      "pilot/orchestrator/CP3_6.md",
+      "pilot/orchestrator/native_verified_integration.py",
+      "pilot/orchestrator/test_t17_4_conflict_recovery.py",
+      "pilot/orchestrator/test_t17_recovery_watchdog.py",
+      "standards/CAMBIOS.md",
+      "standards/README.md",
+      "standards/changes/CHG-1065.json",
+      "standards/changes/ranges.json",
+      "standards/tests/test_chg1065_ranges.py",
+      "standards/tools/changes.py",
+      "standards/tools/chg_ranges.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

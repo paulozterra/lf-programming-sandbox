@@ -482,6 +482,14 @@ def main(argv=None):
         if len(introduced)>1:errors.append("MULTIPLE_CHG_IN_PR")
         if a.cmd=="check":
             errors+=validate_all(records)
+            # CHG-1065: only the CHG this PR introduces is checked against the ranges.
+            import chg_ranges
+            try:
+                ranges=chg_ranges.load(ROOT)
+            except ValueError:
+                errors.append(chg_ranges.INVALID)
+            else:
+                for c in introduced:errors+=chg_ranges.check(ranges,c)
             bpin=json_at(base,"standards/pins.json")
             hpin=json.loads(PINFILE.read_text(encoding="utf8"))
             errors+=check_pins(hpin,bpin)

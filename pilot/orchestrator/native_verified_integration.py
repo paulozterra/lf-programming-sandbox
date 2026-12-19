@@ -261,7 +261,25 @@ def mechanical_derivatives(root: Path, worker_paths: set[str]) -> dict:
     except DerivedGenerationBlocked as exc:
         raise IntegrationBlocked(str(exc)) from exc
 
+CODE_ROOT = Path(__file__).resolve().parents[2]
+
+
+def route_chg_span() -> tuple[int, int]:
+    """CHG-1065: the route's own CHG range, from main's trusted control code."""
+    try:
+        route = json.loads((CODE_ROOT / "standards/changes/ranges.json")
+                           .read_text("utf-8"))["route"]
+        low, high = route["from"], route["to"]
+    except (OSError, ValueError, UnicodeError, KeyError, TypeError):
+        block("CHG_RANGES_INVALID")
+    if not (isinstance(low, int) and isinstance(high, int) and 1 <= low <= high <= 9999):
+        block("CHG_RANGES_INVALID")
+    return low, high
+
+
 def next_chg(root: Path) -> int:
+    # CHG-1065: max+1 only inside the route's range, never in a session's series.
+    low, high = route_chg_span()
     used = [int(p.stem[4:]) for p in (root / "standards/changes").glob("CHG-????.json")]
     # Avoid any CHG already advertised in an open PR (concurrent work).
     pulls = json.loads(command(["gh", "pr", "list", "--repo", REPOSITORY,
@@ -269,7 +287,10 @@ def next_chg(root: Path) -> int:
                                "--json", "title"], cwd=root))
     for pr in pulls:
         used.extend(int(n) for n in CHG.findall(pr.get("title", "")))
-    return max(used + [57]) + 1
+    number = max([n for n in used if low <= n <= high] + [low - 1]) + 1
+    if number > high:
+        block("CHG_ROUTE_RANGE_EXHAUSTED")
+    return number
 
 
 def record_change(root: Path, number: int, task: str,
