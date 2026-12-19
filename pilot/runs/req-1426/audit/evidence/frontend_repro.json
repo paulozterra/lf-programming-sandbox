@@ -1,0 +1,282 @@
+{
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "browser": "chromium (playwright)",
+  "results": [
+    {
+      "case": "POSITIVE_no_validation_on_blur",
+      "kind": "positive",
+      "data": {
+        "afterEmailBlur": {
+          "email_error": 1,
+          "aria_invalid": "true"
+        },
+        "afterPasswordBlur": {
+          "password_error": 1
+        }
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "NEGATIVE_validation_on_submit",
+      "kind": "negative",
+      "data": {
+        "email_error": "Ingresa un correo electrónico válido.",
+        "password_error": "Ingresa tu contraseña.",
+        "focused": "saly-email",
+        "login_requests": 0
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "POSITIVE_no_client_timeout",
+      "kind": "positive",
+      "data": {
+        "waited_ms": 18066,
+        "policy_seconds": 15,
+        "button_text": "Ingresar",
+        "button_disabled": false,
+        "dialog": 1,
+        "requests": 1
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "NEGATIVE_network_failure_shows_network_error",
+      "kind": "negative",
+      "data": {
+        "dialog_text": [
+          "Sin conexión",
+          "Revisa tu conexión e inténtalo de nuevo.",
+          "Entendido"
+        ],
+        "password_after": ""
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "password_toggle",
+      "kind": "check",
+      "data": {
+        "initial_label": "Mostrar contraseña",
+        "shown": {
+          "type": "text",
+          "label": "Ocultar contraseña",
+          "value_same": true
+        },
+        "hidden": {
+          "type": "password",
+          "label": "Mostrar contraseña"
+        }
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "autocomplete",
+      "kind": "check",
+      "data": {
+        "email": "username",
+        "password": "current-password"
+      },
+      "verdict": "OBSERVED"
+    },
+    {
+      "case": "single_flight",
+      "kind": "check",
+      "data": {
+        "requests": 1,
+        "during": {
+          "text": "Ingresando…",
+          "disabled": true,
+          "aria_busy": "true"
+        }
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "error_401_safe_message",
+      "kind": "check",
+      "data": {
+        "text": [
+          "¿Problemas para ingresar?",
+          "No pudimos validar tus datos. Revísalos e inténtalo otra vez.",
+          "Si olvidaste tu contraseña, usa la opción de recuperación.",
+          "Código de referencia: SBX-20261219-DDA920D1",
+          "¿Olvidaste tu contraseña?",
+          "Entendido"
+        ],
+        "buttons": 1,
+        "has_icon": 1,
+        "reference": true,
+        "password_after": "",
+        "focus_in_dialog": true
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "dialog_escape_returns_focus",
+      "kind": "check",
+      "data": {
+        "dialog": 0,
+        "focused": "saly-password"
+      },
+      "verdict": "OBSERVED"
+    },
+    {
+      "case": "third_party_requests",
+      "kind": "check",
+      "data": {
+        "foreign": 0,
+        "api_paths": [
+          "/api/saly/auth/login"
+        ]
+      },
+      "verdict": "OBSERVED"
+    },
+    {
+      "case": "post_login_route_and_storage",
+      "kind": "check",
+      "data": [
+        {
+          "next": "https://evil.example/x",
+          "landed": "/saly-inicio",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "next": "//evil.example",
+          "landed": "/saly-inicio",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "next": "/saly-x/../../evil",
+          "landed": "/saly-inicio",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "next": "/\\evil.example",
+          "landed": "/saly-inicio",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "next": "/otra-ruta",
+          "landed": "/saly-inicio",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "next": "/saly-recuperar",
+          "landed": "/saly-recuperar",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "next": null,
+          "landed": "/saly-inicio",
+          "store": {
+            "session": true,
+            "local_keys": [],
+            "cookie": ""
+          },
+          "cookies": 0,
+          "url_has_token": false
+        },
+        {
+          "case": "already_authenticated_visits_login",
+          "landed": "/saly-inicio"
+        },
+        {
+          "case": "rejected_token_on_inicio",
+          "landed": "/saly-login",
+          "token_left": null
+        }
+      ],
+      "verdict": "OK"
+    },
+    {
+      "case": "theme_resolution",
+      "kind": "check",
+      "data": {
+        "dark_null": "dark",
+        "light_null": "light",
+        "dark_light": "light"
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "viewports_and_touch_targets",
+      "kind": "check",
+      "data": [
+        {
+          "width": 375,
+          "brand_panel_visible": false,
+          "mobile_brand_visible": true,
+          "controls_under_44px": []
+        },
+        {
+          "width": 800,
+          "brand_panel_visible": true,
+          "mobile_brand_visible": false,
+          "controls_under_44px": []
+        },
+        {
+          "width": 1280,
+          "brand_panel_visible": true,
+          "mobile_brand_visible": false,
+          "controls_under_44px": []
+        }
+      ],
+      "verdict": "OK"
+    },
+    {
+      "case": "support_legal_capslock",
+      "kind": "check",
+      "data": {
+        "support_dialog": [
+          "¿Necesitas ayuda?",
+          "El canal oficial de soporte se publicará pronto.",
+          "No compartas códigos ni contraseñas.",
+          "Entendido"
+        ],
+        "legal_url_before": "/saly-login",
+        "legal_url_after": "/saly-login",
+        "caps_note_while_typing": 0,
+        "caps_note_after_blur": 0,
+        "recovery_href": "/saly-recuperar"
+      },
+      "verdict": "OK"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "results": [
+    {
+      "case": "POSITIVE_browser_rules_only_in_backend_lot",
+      "kind": "positive",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ]
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "NEGATIVE_browser_rules_in_frontend_lot",
+      "kind": "negative",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND": [
+          {
+            "lot": "SOL-Cc30c7784b9bd",
+            "area": "CONTRATO",
+            "writes_frontend": false
+          },
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ]
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "frontend_markers",
+      "kind": "observed",
+      "data": {
+        "frontend/src/app/saly-login/page.tsx": {
+          "timeout_markers": {
+            "AbortController": 0,
+            "AbortSignal": 0,
+            "signal:": 0,
+            "setTimeout": 0,
+            "timeout": 0
+          },
+          "blur_markers": [
+            "onBlur={(event) => {",
+            "onBlur={(event) => {"
+          ]
+        },
+        "frontend/src/lib/sbx-saly-login.ts": {
+          "timeout_markers": {
+            "AbortController": 0,
+            "AbortSignal": 1,
+            "signal:": 1,
+            "setTimeout": 0,
+            "timeout": 1
+          },
+          "blur_markers": []
+        }
+      },
+      "verdict": "OBSERVED"
+    }
+  ]
+}

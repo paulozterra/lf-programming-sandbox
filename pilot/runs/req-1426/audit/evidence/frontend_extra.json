@@ -1,0 +1,50 @@
+{
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "browser": "chromium (playwright)",
+  "results": [
+    {
+      "case": "timeout_cut_time",
+      "kind": "measure",
+      "data": {
+        "dialog_after_ms": 15449,
+        "policy_seconds": 15,
+        "text": [
+          "Sin conexión",
+          "Revisa tu conexión e inténtalo de nuevo.",
+          "Entendido"
+        ],
+        "requests": 1,
+        "button_disabled": false
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "gateway_502",
+      "kind": "check",
+      "data": {
+        "text": [
+          "Sin conexión",
+          "Revisa tu conexión e inténtalo de nuevo.",
+          "Entendido"
+        ],
+        "has_reference": false,
+        "requests": 1
+      },
+      "verdict": "OK"
+    },
+    {
+      "case": "gateway_504",
+      "kind": "check",
+      "data": {
+        "text": [
+          "Sin conexión",
+          "Revisa tu conexión e inténtalo de nuevo.",
+          "Entendido"
+        ],
+        "has_reference": false,
+        "requests": 1
+      },
+      "verdict": "OK"
+    }
+  ]
+}

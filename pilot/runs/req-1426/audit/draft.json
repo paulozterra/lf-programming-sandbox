@@ -1,0 +1,633 @@
+{
+  "schema_version": "LF_ROUTE_AUDIT_DRAFT_V1",
+  "evidence": [
+    {
+      "id": "EV-CTRL",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Controlador leído línea a línea en 9b7d87a8: cuerpo fuera de esquema como 401 (67-87, 133), mapeo 200/401/429; en catch (88-95) databaseUnavailable recorre la cadena de causas (147-174: DataAccessResourceFailure, TransientDataAccessResource, RecoverableDataAccess, TransactionException, SQL 08xxx/57P01-03, ConnectException) -> 503 E-NETWORK, lo demás 500; sesión fail-closed (101-119); logout (122-131)."
+    },
+    {
+      "id": "EV-SVC",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Servicio leído línea a línea en 9b7d87a8: sin window-seconds; fallos de credenciales posteriores al último ingreso, en orden y sin ventana (99-109); lockedUntil (249-265) recorre la lista, ignora fallos durante un bloqueo y reinicia al vencer; timingHash = hash configurado o BOOTSTRAP_HASH (60, 120); bcrypt siempre; parámetros @Value app.saly.* con respaldo de la ficha (46-50)."
+    },
+    {
+      "id": "EV-V3",
+      "ref": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Migración V3 (dependencia de lectura): cuentas con índice único lower(email) y CHECK bcrypt, intentos sin contraseña, sesiones con token_hash y una sola activa por cuenta y portal; cuentas ficticias @saly.test."
+    },
+    {
+      "id": "EV-PROPS",
+      "ref": "apps/time-service/src/main/resources/application.properties",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "No define propiedades app.saly.*: rigen los valores de respaldo de @Value; sin app.saly.auth.default-password-bcrypt las cuentas demo conservan el hash sin texto plano."
+    },
+    {
+      "id": "EV-PAGE",
+      "ref": "frontend/src/app/saly-login/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Pantalla /saly-login leída línea a línea en 9b7d87a8: salyEmailMessage/salyPasswordMessage (93-100) usados en submit (204-215) y en onBlur de cada campo (415-417, 453-456); aria-describedby combina error y Bloq Mayús; resto sin cambios respecto de 5a83900a."
+    },
+    {
+      "id": "EV-LIB",
+      "ref": "frontend/src/lib/sbx-saly-login.ts",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Cliente en 9b7d87a8: SALY_LOGIN_TIMEOUT_SECONDS=15 declarado una vez (11), AbortSignal.timeout en POST login (127), 502/504 -> E-NETWORK sin código de referencia (14, 133), catch -> E-NETWORK (152); salyRequestedRoute solo /saly-*."
+    },
+    {
+      "id": "EV-INICIO",
+      "ref": "frontend/src/app/saly-inicio/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Inicio provisional: sin token -> /saly-login?next=/saly-inicio; 401 -> borra token y /saly-login; indisponible -> título y mensaje de red."
+    },
+    {
+      "id": "EV-RECUP",
+      "ref": "frontend/src/app/saly-recuperar/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Vista de referencia de recuperación, fuera de la ficha."
+    },
+    {
+      "id": "EV-GEN",
+      "ref": "frontend/src/lib/api/generated/sbx-saly-login.ts",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Tipos generados del contrato sbx-saly-login en 9b7d87a8 (cambio menor frente a 5a83900a): 401 ante cuerpo fuera de esquema, 503 con la BD no disponible, 500 en lo demás."
+    },
+    {
+      "id": "EV-FICHA",
+      "ref": "analysis/fixtures/sbx_saly_login/effective_rules.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reglas efectivas de la ficha SBX-SALY-LOGIN: config de LOCKOUT (lock_until), FIELD-VALIDATION (on: blur, submit), SERVER-BOUNDARY (503 por BD), ANTIBOT fuera de alcance (in_scope=false)."
+    },
+    {
+      "id": "EV-POL",
+      "ref": "analysis/fixtures/sbx_saly_login/policies.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Políticas: SBX-SALY-LOGIN-P-TIMEOUT 15 s sin reintento con E-NETWORK; SBX-SALY-LOGIN-P-LOCKOUT 5 / 900 s / 900 s."
+    },
+    {
+      "id": "EV-GAPS",
+      "ref": "pilot/runs/req-1426/ficha_gaps.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Brechas de la ficha del pedido: MFA diferido por decisión del owner (14/12/2026)."
+    },
+    {
+      "id": "EV-ANA",
+      "ref": "pilot/runs/req-1426/analysis.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "analysis.json de req-1426 (pedido correctivo sobre la pantalla SBX-SALY-LOGIN; modo SHADOW)."
+    },
+    {
+      "id": "EV-LOTS",
+      "ref": "pilot/runs/req-1426/lots.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reparto de req-1426: CONTRATO (14 requisitos), SOL-002 BACKEND (AUTH-GENERIC-FAILURE, AUTH-SERVER-BOUNDARY, SECURITY-LOCKOUT), SOL-001 FRONTEND (11 requisitos de pantalla, incl. FIELD-VALIDATION y TIMEOUT); lotes de caracterización sin requisitos."
+    },
+    {
+      "id": "EV-BE-RUN",
+      "ref": "pilot/runs/req-1426/audit/evidence/backend_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "HTTP local contra 9b7d87a8: ciclo de sesión, genericidad (inexistente/clave errada/inactiva/sin portal idénticos), umbral 5x401 y 6.º 429, cinco casos de semántica del bloqueo sin ventana (todos OK), sobre del error, entradas hostiles 401 y CORS."
+    },
+    {
+      "id": "EV-BE-T04",
+      "ref": "pilot/runs/req-1426/audit/evidence/backend_timing_cost04.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Con hash configurado de coste 4: mediana 8,0 ms (inexistente) frente a 7,8 ms (clave errada); sin brecha de tiempo."
+    },
+    {
+      "id": "EV-BE-DB",
+      "ref": "pilot/runs/req-1426/audit/evidence/backend_dbdown.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Con Postgres arriba el login responde 401 (control); con Postgres detenido responde 503 SERVICE_UNAVAILABLE SBX-SALY-LOGIN-E-NETWORK con trace_code, sin token; la sesión responde 401 INVALID (fail-closed)."
+    },
+    {
+      "id": "EV-LOGS",
+      "ref": "pilot/runs/req-1426/audit/evidence/backend_log_scan.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "357 líneas de log del servidor: 0 contraseñas, 0 correos; eventos AUTHENTICATED, INVALID_CREDENTIALS, LOCKED, SESSION_REPLACED y LOGOUT, 76 con correlation_id."
+    },
+    {
+      "id": "EV-FE-RUN",
+      "ref": "pilot/runs/req-1426/audit/evidence/frontend_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Chromium contra el export de 9b7d87a8: error al salir del campo en correo y contraseña; envío valida y enfoca; espera cortada con diálogo de red; toggle, autocomplete, single-flight, 401 seguro, ?next=, tema, ventanas y 44 px OK."
+    },
+    {
+      "id": "EV-ST-RUN",
+      "ref": "pilot/runs/req-1426/audit/evidence/static_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Las seis reglas de pantalla (CAPS-LOCK, FIELD-VALIDATION, PASSWORD-MANAGERS, PASSWORD-RUNTIME-ONLY, TIMEOUT, ERROR-SAFE-MESSAGE-FRONTEND) están en el lote FRONTEND SOL-001, que escribe frontend/; marcas onBlur y AbortSignal presentes."
+    },
+    {
+      "id": "EV-BE-SRC",
+      "ref": "pilot/runs/req-1426/audit/evidence/backend_repro.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código de los reproductores HTTP (backend_repro.py, backend_dbdown.py) y sus argumentos."
+    },
+    {
+      "id": "EV-FE-SRC",
+      "ref": "pilot/runs/req-1426/audit/evidence/frontend_repro.mjs",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor de pantalla y su servidor estático local (frontend_server.mjs)."
+    },
+    {
+      "id": "EV-ST-SRC",
+      "ref": "pilot/runs/req-1426/audit/evidence/static_repro.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor estático."
+    },
+    {
+      "id": "EV-TEST",
+      "ref": "apps/time-service/src/test/java/lf/sandbox/time/sbxsalylogin/SolK248c4ac37bd7CharacterizationTest.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Prueba de caracterización (15 @Test) leída: fija el contrato HTTP del login, sesión y logout; solo correos ficticios, sin URLs ni datos reales."
+    },
+    {
+      "id": "EV-CONTRACT",
+      "ref": "contracts/sbx-saly-login.openapi.yaml",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Contrato leído en 9b7d87a8: email/password obligatorios, 401 ante esquema inválido, 429 LOCKED con Retry-After, 503 E-NETWORK; política de bloqueo sin ventana deslizante (sliding_window: false, 86)."
+    },
+    {
+      "id": "EV-VT",
+      "ref": "frontend/visible-tests/sol-k7fe1dd495c3f.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Pruebas visibles del lote FRONTEND leídas: casos de validación al salir del campo, corte a 15 s y gateway; sin datos reales."
+    },
+    {
+      "id": "EV-FE-EXTRA",
+      "ref": "pilot/runs/req-1426/audit/evidence/frontend_extra.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Chromium: el diálogo «Sin conexión» aparece a los 15,4 s con 1 sola petición y el botón habilitado; 502 y 504 muestran E-NETWORK sin código de referencia aunque el cuerpo traiga uno."
+    },
+    {
+      "id": "EV-FE-EXTRA-SRC",
+      "ref": "pilot/runs/req-1426/audit/evidence/frontend_extra.mjs",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reproductor adicional del frontend (corte de espera y gateway), solo contra el export local."
+    }
+  ],
+  "cohort_ref": "pilot/runs/req-1426/audit/cohort_sample.json#/rows",
+  "tasks": {
+    "RULE:SBX-SALY-LOGIN-R-A11Y-INTERACTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: foco visible .saly-focus:focus-visible con contorno de 4 px (page 319), etiquetas <label> y aria-label en todos los controles, diálogo con foco atrapado y Escape devuelve el foco a la contraseña (medido); ningún control visible bajo 44 px en 375, 800 y 1280 px (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: errores de campo, Bloq Mayús y diálogo llevan icono SVG y texto además del color (page 426, 475, 480, 526); el 401 medido muestra icono, título y texto."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUDIT-EVENTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: AUTHENTICATED, INVALID_CREDENTIALS, LOCKED, SESSION_REPLACED y LOGOUT se registran en el servidor con correlation_id (76 líneas medidas, 0 correos)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: la nota se calcula con getModifierState('CapsLock') en keydown/keyup y se quita en blur (page 451-454, 479-481). Chromium sin cabeza no reportó el modificador, así que la aparición no se pudo medir; la desaparición al salir sí (0 notas)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-ST-RUN"
+      ],
+      "reason": "CUMPLE: salir del correo con 'sin-arroba' muestra «Ingresa un correo electrónico válido.» y aria-invalid=true; salir de la contraseña vacía muestra «Ingresa tu contraseña.» (medido; page 415-417, 453-456). Al enviar valida, no envía y enfoca el primer error (medido). F-FE-NO-BLUR-VALIDATION de req-1364 corregido."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-BE-T04"
+      ],
+      "reason": "CUMPLE: inexistente, clave errada, inactiva y sin portal dan el mismo 401, claves y error_code (medido); la identidad inexistente se verifica con el hash configurado (svc 60, 120) y con coste 4 las medianas son 8,0 frente a 7,8 ms (medido). F-SEC-USER-ENUM-TIMING-COST de req-1364 corregido."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: la sesión se guarda con portal SALY_EMPRESAS y solo se valida con ese portal (svc 28, 136, 142, 177, 220); cuenta con portal_empresas=false responde 401 genérico (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: autocomplete=username y current-password (medido); no hay bloqueo de pegado."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: la contraseña vive solo en el estado de React; se vacía tras 401 y tras falla de red (medido); sin storage ni cookies con la contraseña (medido) y 0 apariciones en los logs del servidor."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: el botón alterna type password/text sin cambiar el valor y la etiqueta entre «Mostrar contraseña» y «Ocultar contraseña» (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-DB",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: el navegador no decide el acceso; con Postgres detenido el login responde 503 E-NETWORK con trace_code y sin token, y la sesión 401 (medido; ctrl 88-95, 147-174). F-BE-DB-DOWN-500 de req-1364 corregido."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: tres requestSubmit seguidos -> 1 petición; el botón dice «Ingresando…», disabled y aria-busy=true (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-TIMEOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN",
+        "EV-FE-EXTRA",
+        "EV-POL"
+      ],
+      "reason": "CUMPLE: AbortSignal.timeout(15 s) en POST login (lib 127); con un servicio que no responde el diálogo «Sin conexión» aparece a los 15,4 s, 1 sola petición, botón habilitado y sin reintento (medido). 502/504 -> E-NETWORK sin código (medido). F-FE-NO-CLIENT-TIMEOUT de req-1364 corregido."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DATA-ACCOUNTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V3",
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: tabla propia en V3 (Flyway del mismo servicio) con correo, perfil, estado, portal_empresas y hash bcrypt con CHECK; índice único lower(email); inactiva/sin portal -> 401 genérico (medido); el esquema B2B no se toca."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DATA-ATTEMPTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: cada fallo se guarda con correo normalizado, hora, resultado y correlation_id, sin contraseña (medido); el bloqueo se recalcula desde la tabla en cada intento, así que sobrevive a reinicios, y ya no se libera antes de tiempo (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DATA-SESSIONS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: solo token_hash SHA-256, cuenta, portal, creación, último uso, vencimiento y revocación; reemplazo en la misma transacción (índice único parcial); logout revoca y el token revocado se rechaza con REPLACED/LOGGED_OUT (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DESIGN-TOKENS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-PAGE"
+      ],
+      "reason": "CUMPLE: colores, tipografía y medidas salen de salyTokens (lib salyTokens, desde 19) vía variables CSS; sin colores ni tamaños escritos a mano en la página."
+    },
+    "RULE:SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-FE-EXTRA"
+      ],
+      "reason": "CUMPLE: el error del servidor muestra icono, título, mensaje, botón «Entendido» y «Código de referencia: SBX-…» (medido); las fallas detectadas en el cliente (corte, red, gateway) muestran título, mensaje y botón sin código porque no hubo respuesta del backend, como fija la ficha (gateway_error.reference_code) (medido). Sin detalles técnicos."
+    },
+    "RULE:SBX-SALY-LOGIN-R-ERROR-TRACE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: cada error genera trace_code SBX-AAAAMMDD-XXXXXXXX y correlation_id en el servidor (medido); el cliente no registra ocurrencias (0 peticiones a terceros, medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-INT-LOGIN-API": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-GEN",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: POST /api/saly/auth/login; cuerpo vacío, JSON roto, array, campo faltante, tipo número y correo mal formado -> 401 INVALID_CREDENTIALS (medido); 200 trae session_token y expires_at; los fallos traen outcome, error_code, trace_code y correlation_id. Content-Type text/plain responde 415 (de Spring, fuera del esquema JSON)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: next interno /saly-recuperar se respeta; https://…, //…, /\\…, '..' y rutas fuera de /saly- van a /saly-inicio; quien ya tiene sesión y abre /saly-login va a /saly-inicio (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-INT-SESSION-ISSUE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-INICIO",
+        "EV-SVC",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: token en sessionStorage sbx-saly-session-token, sin cookies, sin localStorage ni en la URL (medido); Bearer en GET /api/saly/auth/session; token rechazado -> se borra y va a /saly-login (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-LINKS-PENDING": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: Soporte abre un aviso informativo; Términos y Privacidad son botones que no navegan (medido); sin direcciones inventadas."
+    },
+    "RULE:SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-LIB",
+        "EV-FICHA"
+      ],
+      "reason": "CUMPLE: servidor con @Value app.saly.* y valores de la ficha como respaldo, validados >0 (svc 46-58); el cliente declara una sola vez SALY_LOGIN_TIMEOUT_SECONDS=15 con unidad, como manda la ficha (ficha:rules/SBX-SALY-LOGIN-R-AUTH-TIMEOUT/config/where), sin otros números de tiempo."
+    },
+    "RULE:SBX-SALY-LOGIN-R-PRIVACY-NO-PII": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LOGS",
+        "EV-FE-RUN",
+        "EV-SVC"
+      ],
+      "reason": "CUMPLE: los logs del servidor no contienen correos ni contraseñas (medido); intentos guardan solo el correo normalizado en la tabla (exigido por DATA-ATTEMPTS); sin analítica ni terceros (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-RECOVERY-ENTRY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: «¿Olvidaste tu contraseña?» enlaza a /saly-recuperar (medido) y en el diálogo de credenciales."
+    },
+    "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: 375 px sin panel lateral y marca arriba; 800 y 1280 px con panel de marca a la izquierda (medido); cortes 767/768/1023/1024 desde salyTokens.viewport."
+    },
+    "RULE:SBX-SALY-LOGIN-R-SECURITY-ANTIBOT": {
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-FICHA"
+      ],
+      "reason": "La ficha la declara fuera de alcance (config.in_scope=false: el proveedor externo no se implementa en el sandbox y la regla no se examina). No hay verificación anti-bot en el código; no se abre hallazgo."
+    },
+    "RULE:SBX-SALY-LOGIN-R-SECURITY-LOCKOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-FICHA",
+        "EV-CONTRACT"
+      ],
+      "reason": "CUMPLE: sin ventana de tiempo (svc 99-109) y recorrido en orden (249-265). Medido: 5x401 y 6.º 429 con Retry-After; primer fallo de hace 17 min con el 5.º de hace 3 min -> 429; bloqueo vencido -> 200; fallos durante el bloqueo no cuentan -> 200; cuatro fallos tras un bloqueo vencido -> el 5.º 401 y el siguiente 429. Valores de @Value con la política como respaldo. F-SEC-LOCKOUT-RELEASED-EARLY de req-1364 corregido."
+    },
+    "RULE:SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: un segundo ingreso revoca el token anterior (401 REPLACED) y un intento fallido no lo revoca (200 tras el 401) (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-THEME-RESOLUTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: Automático/Claro/Oscuro; sin preferencia guardada sigue al sistema (oscuro->dark, claro->light) y la guardada manda (medido); por defecto claro."
+    },
+    "SEC:AUTH-LOCKOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: 5 fallos -> 429 por correo normalizado, persistido y recalculado desde la tabla; desbloqueo exactamente a los 15 min del 5.º fallo, fallos durante el bloqueo ignorados (cinco casos medidos). Sin límite por origen (IP): la ficha no lo pide.",
+      "description": "Autenticación y bloqueo por intentos (umbral, ventana, desbloqueo, por cuenta y por origen)."
+    },
+    "SEC:USER-ENUM": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-BE-T04"
+      ],
+      "reason": "CUMPLE: mismo estado, claves y texto (medido) y misma verificación bcrypt con el hash configurado para la cuenta inexistente; brecha de tiempo de req-1364 cerrada (8,0 frente a 7,8 ms con coste 4, medido).",
+      "description": "Enumeración de usuarios: mismo estado, texto y tiempo para cuenta inexistente y clave errada."
+    },
+    "SEC:PASSWORD-HASH": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: bcrypt con sal (CHECK de formato en V3), verificado con BCryptPasswordEncoder; sin columnas de contraseña en intentos/sesiones y 0 apariciones en logs (medido). El coste depende del hash configurado (ver F-SEC-USER-ENUM-TIMING-COST).",
+      "description": "Hash de contraseñas (algoritmo, sal, costo; nunca en claro ni en logs)."
+    },
+    "SEC:SESSION-TOKENS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-PAGE",
+        "EV-BE-RUN",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: token aleatorio de 32 bytes, guardado como SHA-256; sessionStorage por decisión de la ficha (INT-SESSION-ISSUE), sin cookies; vence a 8 h o 15 min de inactividad; logout y reemplazo revocan (medido).",
+      "description": "Sesiones y tokens: almacenamiento, expiración e invalidación (logout, bloqueo)."
+    },
+    "SEC:REDIRECTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: salyRequestedRoute solo acepta /saly-* sin //, \\, controles, codificaciones ni segmentos punto; cinco cargas externas o ambiguas terminan en /saly-inicio (medido).",
+      "description": "Redirecciones (next, returnTo): solo rutas internas, sin open redirect."
+    },
+    "SEC:SQLI-INPUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: todas las consultas usan parámetros enlazados de JdbcTemplate; correo con comillas -> 401 y las cuentas no cambian (medido); cuerpo validado por tipo, longitud y patrón.",
+      "description": "Inyección SQL (parámetros enlazados) y validación de entrada."
+    },
+    "SEC:XSS-HTML": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-INICIO"
+      ],
+      "reason": "CUMPLE: sin dangerouslySetInnerHTML, innerHTML ni URLs javascript:; el único <style> se arma con tokens constantes; trace_code se filtra por patrón antes de mostrarse (lib 117-121).",
+      "description": "XSS y manejo de HTML en el frontend."
+    },
+    "SEC:CORS-HEADERS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-BE-RUN",
+        "EV-CTRL"
+      ],
+      "reason": "CUMPLE: el pedido no configura CORS; un preflight desde https://evil.example no recibe Access-Control-Allow-Origin (medido). Retry-After solo en 429.",
+      "description": "CORS (orígenes, credenciales) y cabeceras de seguridad que el pedido define o cambia."
+    },
+    "SEC:ERROR-LEAK": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-BE-DB",
+        "EV-FE-EXTRA"
+      ],
+      "reason": "CUMPLE: sobre fijo {outcome,error_code,trace_code,correlation_id} también con la base caída (503, medido); el stack queda solo en el log del servidor; 502/504 de un gateway no se leen (medido).",
+      "description": "Errores que filtren información (stack, SQL, existencia de cuentas, detalles internos)."
+    },
+    "SEC:SECRETS-REAL-DATA": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V3",
+        "EV-SVC",
+        "EV-PROPS"
+      ],
+      "reason": "CUMPLE: solo cuentas ficticias @saly.test y un hash bcrypt sin texto plano conservado; sin credenciales, URLs ni datos de LF; la contraseña demo llega por propiedad externa.",
+      "description": "Secretos o datos reales en el diff del pedido (regla 3 de CLAUDE.md)."
+    }
+  },
+  "findings": [],
+  "checklist": [
+    {
+      "ekb_code": "LF-PE-STEP70-RUN-CLOSED-EKB-ENFORCEMENT-OPEN-20261031-005",
+      "applies": true,
+      "reason": "Las 31 reglas y los 10 ítems SEC tienen su tarea con evidencia en 9b7d87a8; los cinco defectos de req-1364 quedan corregidos (medido) y no hay hallazgos nuevos.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-BE-RUN",
+        "EV-FE-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "IG-M1013-REPOSITORY-REPAIR-POLICY-054",
+      "applies": true,
+      "reason": "Reparto revisado: las reglas de comportamiento de pantalla están en el lote FRONTEND SOL-001 (F-LOTS-BROWSER-RULES-IN-BACKEND de req-1364 resuelto); BACKEND SOL-002 lleva genericidad, frontera del servidor y bloqueo.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-ANA",
+        "EV-ST-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PE10A-ASSERTION-CONTRACT-PASSWHEN-NULL-READY-20261027-001",
+      "applies": true,
+      "reason": "El sobre de fallo trae trace_code en 401/429/503/500 y el 503 del contrato se emite con la base caída (medido).",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-GEN",
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-BE-DB"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PROMO-INDEPENDENT-JUDGE-OWNER-20261114-001",
+      "applies": true,
+      "reason": "Esta auditoría no concede promoción: promotion_authorized=false, modo SHADOW; el auditor no es el constructor.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-ANA"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    }
+  ],
+  "limitations": [
+    "Reproductores locales sobre el commit de cierre 9b7d87a8: jar de Spring Boot y Postgres 16 locales; pantalla del export estático en Chromium (Playwright), no en los navegadores del usuario.",
+    "Tiempos medidos en el equipo del auditor con hash configurado de coste 4 (el caso que daba brecha en req-1364); no se repitió la medición con coste 12, donde ambos caminos ya usaban el mismo hash.",
+    "Bloq Mayús: Chromium sin cabeza no reporta el modificador; la aparición de la nota se juzgó por lectura del código.",
+    "La regla anti-bot está fuera de alcance en la ficha y no se auditó su comportamiento.",
+    "El segundo factor (MFA) está diferido por decisión del owner (ficha_gaps.json) y no forma parte del alcance.",
+    "databaseUnavailable trata cualquier TransactionException como base no disponible (503); un fallo transaccional de otra causa también daría 503 en vez de 500. Sigue siendo fail-closed y no rompe una regla; no se abrió hallazgo.",
+    "Códigos EKB del checklist reutilizados de auditorías previas y validados en vivo por el CI, no por el auditor.",
+    "Modo SHADOW: el informe no bloquea el pedido ni autoriza efectos."
+  ],
+  "unknown_scope": [
+    "Exámenes ciegos del pedido (fuera del repo)",
+    "Prototipos Saly v0.11 (no están en el repo)"
+  ]
+}
