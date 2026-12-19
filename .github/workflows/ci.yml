@@ -473,6 +473,7 @@ jobs:
           python3 -m pytest -q pilot/orchestrator/test_chg1007_ux_closure.py -p no:cacheprovider
           python3 -m pytest -q pilot/test_chg1008_ux_policy_c.py -p no:cacheprovider
           python3 -m pytest -q pilot/orchestrator/test_chg1009_lot_visual_spec.py -p no:cacheprovider
+          python3 -m pytest -q pilot/orchestrator/test_chg1061_ux_enforced.py -p no:cacheprovider
           python3 -m pytest -q pilot/ux/test_chg1054_asset_match.py -p no:cacheprovider
           # CHG-1062: official fonts (Inter, OFL) and prototype captures (mockups).
           python3 -m pilot.workflow_entrypoint pilot/ux/official_fonts.py check

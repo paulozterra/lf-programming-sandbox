@@ -480,12 +480,15 @@ def _visual_stage(folder: Path, slug: str, screen: str, package: dict, lots: dic
     It never changes T7's output in SHADOW mode; a failure of the stage itself
     is one warning line there. In ENFORCED mode a REQUIRED decision stops the
     request with the PG-10 packet, and a stage that cannot decide blocks."""
-    from pilot.ux import t7_stage, visual_ledger
+    from pilot.ux import t7_stage, visual_ledger, visual_lot
+    # CHG-1061: the request's date decides its mode (ENFORCED only after the cut).
+    created = visual_lot.request_date(root, slug)
     try:
         report = t7_stage.evaluate(slug, source, raw, lots,
-                                   registry=visual_ledger.read_registry(root))
+                                   registry=visual_ledger.read_registry(root),
+                                   request_created_at=created)
     except Exception as exc:  # noqa: BLE001 - reported, never silent
-        report = t7_stage.unavailable(slug, exc)
+        report = t7_stage.unavailable(slug, exc, request_created_at=created)
     lines = t7_stage.log_lines(report)
     for line in lines:
         print(line, file=sys.stderr)

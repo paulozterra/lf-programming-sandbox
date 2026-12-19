@@ -250,8 +250,11 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     whole, the rest only where they cite a file the lot reads; every control
     still reads the whole report). Then the advisory material, in this
     order: the request memory (as before, F4.3), then the lowest-ranked EKB
-    entries (listed in ekb_manifest.json). If the rest alone exceeds the
-    budget, the registration stops here, before any commit.
+    entries (listed in ekb_manifest.json). Last, only where the registration
+    used to stop (CHG-1061, context_yield): once more without the code of the
+    other implementation area, with the memory and the EKB back, trimmed again
+    as above. If the rest alone exceeds the budget, the registration stops
+    here, before any commit.
     """
     budget = template["task_spec"].get("max_context_bytes", 240000)
     template_context = list(template["task_spec"].get("context_path_patterns", []))
@@ -259,9 +262,11 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     has_report = sum(1 for p in template_context
                      if isinstance(p, str) and REUSE_REPORT.fullmatch(p)) == 1
     view_extra: dict = {}
+    foreign_extra: dict = {}
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
-        extra = {**memory_extra, **view_extra}   # CHG-1021: the view, when asked for
+        # CHG-1021: the view, when asked for; CHG-1061: the foreign sources out.
+        extra = {**memory_extra, **view_extra, **foreign_extra}
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,
@@ -284,14 +289,29 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         print("API_CALLS:CP34_REUSE_VIEW:0", file=sys.stderr)
         return True
 
-    try:
-        first, first_artifacts = build({}, None, None)
-    except ContextBlocked as exc:
-        # register()'s own estimate refuses even the context without EKB nor memory.
-        if "CONTEXT_BUDGET_EXCEEDED" not in str(exc) or not use_view():
-            raise
-        first, first_artifacts = build({}, None, None)
-    first_view = dict(view_extra)
+    def use_foreign() -> bool:
+        """CHG-1061: once, last, and only if the lot reads such sources."""
+        nonlocal foreign_extra
+        from context_yield import foreign_sources, STATUS
+        if foreign_extra or not foreign_sources(template_context, lot["area"]):
+            return False
+        foreign_extra = {"yield_foreign_sources": True}
+        log(foreign_sources=STATUS)
+        # API budget: decided from the template's paths; no GitHub call.
+        print("API_CALLS:CP34_FOREIGN_SOURCES:0", file=sys.stderr)
+        return True
+
+    while True:
+        try:
+            first, first_artifacts = build({}, None, None)
+            break
+        except ContextBlocked as exc:
+            # register()'s own estimate refuses even the context without EKB
+            # nor memory: the view first (CHG-1021), then, where it used to
+            # stop, the foreign sources (CHG-1061).
+            if "CONTEXT_BUDGET_EXCEEDED" not in str(exc) or not (use_view() or use_foreign()):
+                raise
+    first_view, first_foreign = dict(view_extra), dict(foreign_extra)
     output, artifacts = first, first_artifacts
     # T56: consult the EKB for this lot (area, its skills, its paths). Only
     # a trusted step with the read secret adds ekb.md; it never blocks.
@@ -306,59 +326,75 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     # With the memory first; if the context exceeds the budget, once more
     # without it (the memory is advisory and never blocks a registration).
     memory_extra = {"request_memory": memory} if memory is not None else {}
+    start = (memory_extra, memory_status, ekb, ekb_manifest, ekb_status)
     fixed = None
     # One more round only when the view is used (CHG-1021): every other lot
     # gets exactly the rounds it had before.
     rounds, done = FIT_ROUNDS, 0
-    while done < rounds:
-        done += 1
-        over = None
-        try:
-            if (ekb is None and ekb_manifest is None and not memory_extra
-                    and view_extra == first_view):
-                output, artifacts = first, first_artifacts
-            else:
-                output, artifacts = build(memory_extra, ekb, ekb_manifest)
-            limit = output["task_spec"]["max_context_bytes"]
-            total = worker_context_bytes(root, output["task_spec"], artifacts)
-            log(worker_context_bytes=total, max_context_bytes=limit)
-            over = total - limit
-        except ContextBlocked as exc:
-            # register()'s own, smaller estimate already refuses this context.
-            if "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
-                raise
-        if over is not None and over <= 0:
-            statuses = {"route_ekb": ekb_status, "request_memory": memory_status}
-            if view_extra:
-                statuses["reuse_view"] = "REUSE_VIEW_LOT:CONTEXT_BUDGET"
-            return output, artifacts, statuses
-        if use_view():
-            rounds += 1
-            fixed = None
-            continue
-        if memory_extra:
-            memory_extra, memory_status = {}, "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET"
-            log(request_memory=memory_status)
-            continue
-        if ekb is None:
-            break
-        current = len(ekb) + len(ekb_manifest)
-        if over is None:
-            # Size the trim by both counts of the context without the EKB:
-            # the Worker's and register()'s own (template patterns on disk).
-            if fixed is None:
-                base, base_artifacts = ((first, first_artifacts) if view_extra == first_view
-                                        else build({}, None, None))
-                counted = template_context
+    while True:
+        while done < rounds:
+            done += 1
+            over = None
+            try:
+                if (ekb is None and ekb_manifest is None and not memory_extra
+                        and view_extra == first_view and foreign_extra == first_foreign):
+                    output, artifacts = first, first_artifacts
+                else:
+                    output, artifacts = build(memory_extra, ekb, ekb_manifest)
+                limit = output["task_spec"]["max_context_bytes"]
+                total = worker_context_bytes(root, output["task_spec"], artifacts)
+                log(worker_context_bytes=total, max_context_bytes=limit)
+                over = total - limit
+            except ContextBlocked as exc:
+                # register()'s own, smaller estimate already refuses this context.
+                if "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
+                    raise
+            if over is not None and over <= 0:
+                statuses = {"route_ekb": ekb_status, "request_memory": memory_status}
                 if view_extra:
-                    counted = [p for p in template_context
-                               if not (isinstance(p, str) and REUSE_REPORT.fullmatch(p))]
-                fixed = max(worker_context_bytes(root, base["task_spec"], base_artifacts),
-                            expanded_context_size(root, counted, set(base_artifacts))
-                            + sum(map(len, base_artifacts.values())))
-            over = max(1, fixed + current + EKB_OVERHEAD_BYTES - budget)
-        ekb, ekb_manifest, ekb_status = _render_ekb(found, max_bytes=current - over)
-        log(route_ekb=ekb_status)
+                    statuses["reuse_view"] = "REUSE_VIEW_LOT:CONTEXT_BUDGET"
+                if foreign_extra:
+                    from context_yield import STATUS
+                    statuses["foreign_sources"] = STATUS
+                return output, artifacts, statuses
+            if use_view():
+                rounds += 1
+                fixed = None
+                continue
+            if memory_extra:
+                memory_extra, memory_status = {}, "REQUEST_MEMORY_OMITTED:CONTEXT_BUDGET"
+                log(request_memory=memory_status)
+                continue
+            if ekb is None:
+                break
+            current = len(ekb) + len(ekb_manifest)
+            if over is None:
+                # Size the trim by both counts of the context without the EKB:
+                # the Worker's and register()'s own (template patterns on disk).
+                if fixed is None:
+                    base, base_artifacts = ((first, first_artifacts)
+                                            if view_extra == first_view and foreign_extra == first_foreign
+                                            else build({}, None, None))
+                    counted = template_context
+                    if view_extra:
+                        counted = [p for p in counted
+                                   if not (isinstance(p, str) and REUSE_REPORT.fullmatch(p))]
+                    if foreign_extra:
+                        from context_yield import foreign_sources
+                        gone = set(foreign_sources(template_context, lot["area"]))
+                        counted = [p for p in counted if p not in gone]
+                    fixed = max(worker_context_bytes(root, base["task_spec"], base_artifacts),
+                                expanded_context_size(root, counted, set(base_artifacts))
+                                + sum(map(len, base_artifacts.values())))
+                over = max(1, fixed + current + EKB_OVERHEAD_BYTES - budget)
+            ekb, ekb_manifest, ekb_status = _render_ekb(found, max_bytes=current - over)
+            log(route_ekb=ekb_status)
+        # CHG-1061: where it used to stop, start the fitting again without the
+        # foreign sources, with the memory and the EKB as they first came.
+        if not use_foreign():
+            break
+        memory_extra, memory_status, ekb, ekb_manifest, ekb_status = start
+        rounds, fixed = done + FIT_ROUNDS, None
     blocked("CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES")
 
 

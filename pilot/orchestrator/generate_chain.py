@@ -735,8 +735,10 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         # task that already has real context can exceed max_context_bytes.
         visual_suite=(visual["path"] if visual is not None and lot["area"]=="FRONTEND"
                       and lot.get("lot_kind")!="CHARACTERIZATION" else None)
-        if visual_suite is not None:
-            context_paths.append(visual_suite)
+        # CHG-1061: the suite file is no longer listed in the context: every
+        # case travels, compact, in the lot's especificacion_visual.json
+        # (business_context.visual_material). The file stays in the workspace
+        # and frontend-visual-suite runs it as before.
         if not context_paths:
             context_paths.append("pilot/runs/" + run + "/analysis.json")
         context_paths=sorted(set(context_paths))
@@ -785,7 +787,8 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                              for row in retained_behavior)) if retained_behavior else ""
         if visual_suite is not None:
             behavior_note += ("; criterios visuales medibles de la pantalla: " + visual_suite
-                              + " (cada caso dice tamaño de pantalla y tema)")
+                              + " (todos sus casos, con tamaño de pantalla y tema, en "
+                              ".lf/worker-context/<tarea>/especificacion_visual.json)")
         if affected_tests:
             behavior_note += ("; pruebas afectadas (editables): "
                               + ", ".join(sorted(affected_tests))
