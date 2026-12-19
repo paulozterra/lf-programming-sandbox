@@ -6,13 +6,17 @@ H_REPORT without the programmers, while CP3.7 had published it with the
 on every run and CP3.7 answered REPORT_ALREADY_PRESENT. Now every writer and
 the verifier go through pg37_evidence.closure_report.
 
-Parity on main as it is: for every request with an H_REPORT whose lots are
-all integrated, the report the publication path renders, the one T9
-verifies and the bytes on main are the same. Rule 8: with no programmers the
-report is byte for byte the former render.
+Parity on real data, read pinned to a commit (CHG-0972, pilot/pinned_repo):
+main at 953323f1 (Merge PR #1448), where req-1426 is CHAIN_COMPLETE_CANDIDATE
+with its H_REPORT (#1507, #1511) and T9 still answered
+REQUEST_TERMINAL_EVIDENCE_INVALID. For every request there with an H_REPORT
+and every lot integrated, the report the publication path renders, the one
+T9 verifies and the bytes at that commit are the same. Rule 8: with no
+programmers the report is byte for byte the former render.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -27,74 +31,94 @@ sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 sys.path.insert(0, str(ROOT / "pilot/worker_v08"))
 
 import pg37_publish
+from pilot import pinned_repo
 from pilot.orchestrator import pg37_evidence as ev
 from pilot.orchestrator import programmer_assignment as pa
 from pilot.orchestrator import request_finalize as rf
 
-VIEW = rf.LocalView(ROOT)
-RUNS = ROOT / "pilot/runs"
+# main when req-1426 could not close (Merge PR #1448).
+MAIN_953323F = "953323f1edb40f696255350e2a5299e53baaab21"
+# Every request at that commit with an H_REPORT and all its lots integrated.
+COMPLETE = ("req-825", "req-1005", "req-1095", "req-1201", "req-1226", "req-1364", "req-1426")
 
 
-def _complete():
-    """Requests on main with an H_REPORT and every planned lot integrated."""
-    rows = []
-    for folder in sorted(RUNS.glob("req-*"), key=lambda p: int(p.name[4:])):
-        if not re.fullmatch(r"req-[1-9][0-9]*", folder.name) or not (folder / "H_REPORT.md").is_file():
-            continue
-        ids, merged = rf.lot_registry(VIEW, folder.name)
-        if ids and set(ids) == set(merged):
-            rows.append((folder.name, ids, merged))
-    return rows
+@pytest.fixture(scope="module")
+def pinned(tmp_path_factory):
+    root = pinned_repo.checkout(tmp_path_factory.mktemp("main953323f") / "repo", MAIN_953323F,
+                                paths=(*pinned_repo.REQUEST_PATHS, "pilot/config", "pilot/registry"))
+    return root, rf.LocalView(root)
 
 
-COMPLETE = _complete()
+def _folder(root, request):
+    return root / rf.request_path(request)
 
 
-def _state(request):
-    return json.loads((RUNS / request / "state.json").read_text("utf-8"))
+def _state(root, request):
+    return json.loads((_folder(root, request) / "state.json").read_text("utf-8"))
 
 
-def _assignment(request):
-    return pa.read_bytes(RUNS / request / pa.FILE)
+def _assignment(root, request):
+    return pa.read_bytes(_folder(root, request) / pa.FILE)
 
 
-def test_main_has_the_three_kinds_of_complete_request():
-    names = {request for request, _, _ in COMPLETE}
-    assert "req-1426" in names
-    with_claude = {r for r in names if ev.closure_programmer_rows(r, _assignment(r)) is not None}
-    with_visual = {r for r in names if ev.closure_visual_ledger(_state(r)) is not None}
-    assert "req-1426" in with_claude
-    assert names - with_claude, "a complete request without Claude"
-    assert names - with_visual, "a complete request without a visual ledger"
+def _lots(view, request):
+    ids, merged = rf.lot_registry(view, request)
+    assert ids and set(ids) == set(merged), request
+    return ids, merged
 
 
-@pytest.mark.parametrize("request_id,ids,merged", COMPLETE, ids=[r for r, _, _ in COMPLETE])
-def test_publication_and_t9_render_the_same_report(request_id, ids, merged):
-    rows = rf.evidence_records(VIEW, request_id, ids, merged)
-    published = pg37_publish.folder_report(request_id, rows, RUNS / request_id).encode("utf-8")
-    on_main = (RUNS / request_id / "H_REPORT.md").read_bytes()
+def test_the_pinned_commit_has_exactly_these_complete_requests(pinned):
+    root, view = pinned
+    found = []
+    for folder in (root / "pilot/runs").glob("req-*"):
+        if re.fullmatch(r"req-[1-9][0-9]*", folder.name) and (folder / "H_REPORT.md").is_file():
+            ids, merged = rf.lot_registry(view, folder.name)
+            if ids and set(ids) == set(merged):
+                found.append(folder.name)
+    assert sorted(found) == sorted(COMPLETE)
+
+
+def test_the_three_kinds_of_complete_request(pinned):
+    root, _ = pinned
+    with_claude = {r for r in COMPLETE if ev.closure_programmer_rows(r, _assignment(root, r)) is not None}
+    with_visual = {r for r in COMPLETE if ev.closure_visual_ledger(_state(root, r)) is not None}
+    assert with_claude == {"req-1426"}
+    assert set(COMPLETE) - with_visual, "a complete request without a visual ledger"
+
+
+@pytest.mark.parametrize("request_id", COMPLETE)
+def test_publication_and_t9_render_the_same_report(pinned, request_id):
+    root, view = pinned
+    ids, merged = _lots(view, request_id)
+    rows = rf.evidence_records(view, request_id, ids, merged)
+    published = pg37_publish.folder_report(request_id, rows, _folder(root, request_id)).encode("utf-8")
+    on_main = (_folder(root, request_id) / "H_REPORT.md").read_bytes()
     assert published == on_main
     # T9 accepts exactly those bytes (it raises on any difference).
-    assert rf.verified_report(VIEW, request_id, ids, merged) == __import__("hashlib").sha256(on_main).hexdigest()
+    assert rf.verified_report(view, request_id, ids, merged) == hashlib.sha256(on_main).hexdigest()
 
 
-@pytest.mark.parametrize("request_id,ids,merged", COMPLETE, ids=[r for r, _, _ in COMPLETE])
-def test_rule8_without_programmers_the_report_is_the_former_render(request_id, ids, merged):
-    rows = rf.evidence_records(VIEW, request_id, ids, merged)
-    state = _state(request_id)
+@pytest.mark.parametrize("request_id", COMPLETE)
+def test_rule8_without_programmers_the_report_is_the_former_render(pinned, request_id):
+    root, view = pinned
+    ids, merged = _lots(view, request_id)
+    rows = rf.evidence_records(view, request_id, ids, merged)
+    state = _state(root, request_id)
     former = ev.render(request_id, rows, state.get("rule_ledger"), ev.closure_visual_ledger(state))
-    shared = ev.closure_report(request_id, rows, state, _assignment(request_id))
-    if ev.closure_programmer_rows(request_id, _assignment(request_id)) is None:
+    assignment = _assignment(root, request_id)
+    shared = ev.closure_report(request_id, rows, state, assignment)
+    if ev.closure_programmer_rows(request_id, assignment) is None:
         assert shared == former
     else:
         # The regression: the former T9 render lacked "Programador por lote".
         assert shared != former and "Programador por lote" in shared and "Programador por lote" not in former
 
 
-def test_req1426_closes_with_t9():
-    outcome = rf.terminal_outcome(VIEW, "req-1426")
-    if _state("req-1426").get("stage") in rf.DECIDED or "terminal" in _state("req-1426"):
-        pytest.skip("req-1426 already carries a terminal decision on main")
+def test_req1426_closes_with_t9(pinned):
+    """The real case: at that commit req-1426 was a candidate T9 refused."""
+    root, view = pinned
+    assert _state(root, "req-1426")["stage"] == "CHAIN_COMPLETE_CANDIDATE"
+    outcome = rf.terminal_outcome(view, "req-1426")
     assert outcome is not None and outcome["stage"] == "CHAIN_COMPLETE_VERIFIED"
 
 
