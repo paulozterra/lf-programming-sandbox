@@ -171,9 +171,9 @@ def test_one_sweep_closes_legacy_red_registration_and_regenerates_next_chg(tmp_p
                             "holdout_metadata_path": "t17holdout.json"}}
     standards = tmp_path / "standards/changes"
     standards.mkdir(parents=True)
-    (standards / "CHG-0121.json").write_text("{}\n")
-    # The retired PR had CHG-0122 but was not merged to main.
-    # The next available number is still CHG-0122.
+    (standards / "CHG-2121.json").write_text("{}\n")
+    # The retired PR had CHG-2122 but was not merged to main.
+    # The next available number is still CHG-2122.
     (tmp_path / "pilot/worker_v08/native_tasks").mkdir(parents=True)
     closed = []
 
@@ -188,7 +188,7 @@ def test_one_sweep_closes_legacy_red_registration_and_regenerates_next_chg(tmp_p
             if args[-1] == "headRefName":
                 return json.dumps([{"headRefName": branch}] if pr_open["value"] else [])
         if args[:2] == ("gh", "api"):
-            return json.dumps([{"filename": "standards/changes/CHG-0122.json"},
+            return json.dumps([{"filename": "standards/changes/CHG-2122.json"},
                                {"filename": ".lf/worker-context/t17fake/lf_rules.md"}])
         if args[:3] == ("gh", "pr", "close"):
             assert pr_open["value"]
@@ -257,9 +257,9 @@ def test_one_sweep_closes_legacy_red_registration_and_regenerates_next_chg(tmp_p
         result = chain_lots.process(sweep=True, base_sha=head)
 
     assert closed == [987]
-    assert prepared == [("req-901", "t17fake", 122)]
+    assert prepared == [("req-901", "t17fake", 2122)]
     assert any(x.get("status") == "STALE_REGISTRATION_RETIRED"
                and x["closed_prs"] == [987] for x in result)
     assert any(x.get("status") == "DRAFT_PREPARED"
-               and x["chg"] == "CHG-0122" for x in result)
+               and x["chg"] == "CHG-2122" for x in result)
     assert not any(x.get("status") == "ALREADY_PREPARED" for x in result)

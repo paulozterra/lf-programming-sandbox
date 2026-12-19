@@ -33,6 +33,15 @@ la aprobación efectiva se acredita luego con los metadatos del merge de GitHub.
 No existe estado mutable en el CHG.
 
 Un PR lleva **un CHG**, clase más restrictiva según diff.
+
+**Numeración (CHG-1065, owner 19/12/2026).** `standards/changes/ranges.json` declara
+el rango de la ruta (2000–2999: solo los PR de bot de CP3.5 y CP3.6 numeran ahí,
+con el máximo + 1 dentro del rango) y la serie de cada sesión del constructor.
+`changes.py check` revisa solo el CHG que trae el PR: uno de la ruta (título
+`CP3.5: ` o `CP3.6: `) fuera de su rango da `CHG_ROUTE_OUTSIDE_RANGE`; uno de una
+persona o sesión dentro del rango de la ruta, `CHG_RANGE_RESERVED_FOR_ROUTE`; uno
+fuera de toda serie, `CHG_OUTSIDE_DECLARED_SERIES` (una sesión nueva se declara
+primero, con su PR). Los CHG ya integrados no cambian ni se vuelven a revisar.
 `EDITORIAL` sube patch; `ADDITIVE`, `TIGHTENING`,
 `RELAXING` y `SECURITY` suben minor durante 0.x.
 RELAXING exige `risk` y `compensating_control`, nunca permite dispensar

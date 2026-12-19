@@ -59,7 +59,7 @@ def test_train_failure_requires_bound_pr_and_sha_not_only_red_status():
     log = ('{"event": "local_merge_and_render", "pr": 205, '
            '"head": "' + OLD + '", "main": "' + HEAD + '"}\n'
            'TRAIN_BLOCKED BRANCH_CONFLICT standards/CAMBIOS.md,'
-           'standards/changes/CHG-0123.json')
+           'standards/changes/CHG-2123.json')
     calls = []
 
     def command(*args):
@@ -93,10 +93,10 @@ def test_train_failure_requires_bound_pr_and_sha_not_only_red_status():
 
 
 def test_two_branches_same_chg_first_merges_second_regenerates_same_sweep(tmp_path):
-    """Mocked #206 merged CHG-0123 while bot #205 had the same CHG."""
+    """Mocked #206 merged CHG-2123 while bot #205 had the same CHG."""
     chgs = tmp_path / "standards/changes"
     chgs.mkdir(parents=True)
-    (chgs / "CHG-0123.json").write_text("{}\n", encoding="utf-8")
+    (chgs / "CHG-2123.json").write_text("{}\n", encoding="utf-8")
     (tmp_path / "pilot/worker_v08/native_tasks").mkdir(parents=True)
     row, detail = metadata()
     state = {"open": True}
@@ -171,10 +171,10 @@ def test_two_branches_same_chg_first_merges_second_regenerates_same_sweep(tmp_pa
          patch.object(chain_lots, "admit_registration", return_value=None), \
          patch.object(chain_lots, "prepare_successor", side_effect=prepare):
         outcomes = chain_lots.process(sweep=True, base_sha=HEAD)
-    assert prepared == [124]
+    assert prepared == [2124]
     assert any(x.get("pr") == 205 and x.get("status") ==
                "CONFLICT_REGISTRATION_RETIRED" for x in outcomes)
-    assert any(x.get("chg") == "CHG-0124" and
+    assert any(x.get("chg") == "CHG-2124" and
                x.get("mergeable_state") == "clean" for x in outcomes)
     assert not any(x.get("status") == "ALREADY_PREPARED" for x in outcomes)
     assert any(x[:3] == ("gh", "pr", "close") and

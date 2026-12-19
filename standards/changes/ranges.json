@@ -1,0 +1,33 @@
+{
+  "schema_version": "LF_CHG_RANGES_V1",
+  "decision": "owner 19/12/2026, CHG-1065: la ruta numera solo en su rango; cada sesión del constructor, en su serie",
+  "route": {
+    "id": "ruta",
+    "from": 2000,
+    "to": 2999,
+    "title_prefixes": ["CP3.5: ", "CP3.6: "],
+    "writers": [
+      "pilot/orchestrator/native_verified_integration.py next_chg (CP3.5 y CP3.6)"
+    ]
+  },
+  "series": [
+    {"id": "ux", "from": 1000, "to": 1009,
+     "holder": "sesión UX (historia: CHG-1000 a CHG-1009, cadena de la etapa UX)"},
+    {"id": "examen-api", "from": 1010, "to": 1027,
+     "holder": "sesión del examen y la API"},
+    {"id": "programador-claude", "from": 1028, "to": 1037,
+     "holder": "sesión del programador Claude (historia: su primera serie)"},
+    {"id": "examen-api", "from": 1038, "to": 1049,
+     "holder": "sesión del examen y la API"},
+    {"id": "ux", "from": 1050, "to": 1099,
+     "holder": "sesión UX"},
+    {"id": "despliegue", "from": 1100, "to": 1149,
+     "holder": "sesión del despliegue"},
+    {"id": "programador-claude", "from": 1150, "to": 1199,
+     "holder": "sesión del programador Claude (serie nueva: la 1028-1037 está agotada)"}
+  ],
+  "grandfathered": {
+    "note": "CHG ya anunciados en el título de un PR abierto al entrar este archivo (19/12/2026) que quedan fuera de toda serie: CHG-0921 (#1274, ficha del login) y CHG-0947 (#1322, H_REPORT de req-1306, de la ruta). Pueden integrarse con su número. Los CHG ya integrados nunca se revisan contra los rangos (regla 8).",
+    "numbers": [921, 947]
+  }
+}
