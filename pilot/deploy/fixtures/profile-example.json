@@ -1,0 +1,12 @@
+{
+  "project_id": "example",
+  "deploy": {
+    "units": [
+      {"name": "api", "path": "api", "build": {"context": "api", "dockerfile": "api/Dockerfile"},
+       "platform": "linux/arm64", "port": 8080, "health_path": "/q/health"},
+      {"name": "worker", "path": "worker", "build": {"context": "worker", "dockerfile": "worker/Dockerfile"},
+       "platform": "linux/arm64", "port": 8080, "health_path": "/q/health"}
+    ],
+    "environments": ["dev", "qa", "prod"]
+  }
+}

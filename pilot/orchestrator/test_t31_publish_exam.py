@@ -271,11 +271,15 @@ def _preflight_case(tmp_path, monkeypatch, commands):
     (ref / "src/ok.txt").write_text("ok")
     folder = tmp_path / "runs/req-1/templates"
     folder.mkdir(parents=True)
+    pidfile = tmp_path / "bg.pid"
+    # CHG-1026: a visible command gets the Worker's environment, never the
+    # session's, so the pid file path travels in the argv, not in a variable.
+    for cmd in commands:
+        cmd["argv"] = [arg.replace("os.environ['LF_T31_PIDFILE']", repr(str(pidfile)))
+                       for arg in cmd["argv"]]
     folder.joinpath("t1.task.json").write_text(json.dumps(
         {"task_spec": {"acceptance_commands": commands}}))
     monkeypatch.setattr(pe, "storage_path", lambda key, root: tmp_path / "runs")
-    pidfile = tmp_path / "bg.pid"
-    monkeypatch.setenv("LF_T31_PIDFILE", str(pidfile))
     return work, ref, pidfile
 
 
@@ -672,7 +676,7 @@ def test_visible_commands_get_the_worker_pg_bridge(tmp_path, monkeypatch):
     for key in ("DB_URL", "DB_USERNAME", "DB_PASSWORD"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("PGDATABASE", "ambient")
-    assert pe.visible_env()["PGDATABASE"] == "ambient"            # offline: unchanged
+    assert "PGDATABASE" not in pe.visible_env()                  # CHG-1026: never the session's
     monkeypatch.setenv("DB_URL", "jdbc:postgresql://127.0.0.1:5432/pilot")
     monkeypatch.setenv("DB_USERNAME", "pilot")
     monkeypatch.setenv("DB_PASSWORD", "pilot")
@@ -686,7 +690,7 @@ def test_visible_commands_get_the_worker_pg_bridge(tmp_path, monkeypatch):
     assert pe._visible_command([sys.executable, "-c", probe], tmp_path, 30) == 0
     monkeypatch.setenv("DB_URL", "jdbc:postgresql://db.example.test:5432/pilot")
     env = pe.visible_env()                                       # untrusted: nothing derived
-    assert env["PGHOST"] == "db.example.test" and env["PGDATABASE"] == "ambient"
+    assert "PGHOST" not in env and "PGDATABASE" not in env       # CHG-1026: nor inherited
 
 
 def test_outcome_is_only_reason_and_exit_code():

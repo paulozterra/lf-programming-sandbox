@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1033",
+  "title": "Sucesor req1426backend22 del lote SOL-K248c4ac37bd7 de req-1426 (un intento), con el estado de main restaurado tras el bloqueo fusionado #1465 y su prevalidación de formato",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner del 18/12/2026: primer uso real del programador Claude en req-1426, sucesor de req1426backend2."
+  },
+  "reason": "Pedido del owner del 18/12/2026 (después de integrar la serie #1466-#1470): primer uso real del programador Claude. Se autoriza el sucesor de req1426backend2 (lote SOL-K248c4ac37bd7 de req-1426, BACKEND), que gastó sus tres intentos (corridas de worker-native 50177626618, 50179329436 y 50181148915, ninguna perdonada). El borrador de bloqueo del bot #1465 (head 6c04298a, rama lf/chain-blocked/req-1426-da8822947737) se etiquetó y se fusionó (bde834e8): main dice BLOCKED con CP36_MAX_VERIFIED_ATTEMPTS_EXCEEDED.\n\nHallazgos que deciden la forma del PR: (1) con state.json en BLOCKED, process_one_plan devuelve ALREADY_BLOCKED antes de leer lot_recovery.json, de pedir exámenes, de preparar registros y de los pasos del programador (etiqueta del owner y despertador lf-lot-ready); agregar la fila no reactiva nada. Los sucesores anteriores (req-652 con #791 y req-1005 con #1038) funcionaron porque su borrador de bloqueo nunca se fusionó; (2) retire_recovery_block exigía que el borrador no estuviera fusionado y habría negado LOT_RECOVERY_BLOCK_DRAFT_UNVERIFIED en el barrido del Train; (3) el sucesor de un BACKEND con spotless:check necesita su prevalidación de formato inscrita antes de admitir la propuesta (LOT_RECOVERY_FORMAT_ACTIVATION_REQUIRED, CHG-0768); (4) el owner pidió 3 intentos adicionales. Cuando se abrió este PR la política solo admitía max_additional_attempts = 1; CHG-1035 (#1474, ya en main) admite de 1 a 3 por fila y hace que el Worker (require_available) y CP3.6 respeten el presupuesto de la fila, así que la fila de req1426backend22 lleva 3.\n\nQué cambia: (a) lot_recovery.json, una fila nueva (append-only): req-1426, SOL-K248c4ac37bd7, req1426backend2 → req1426backend22, original_run_ids [50177626618, 50179329436, 50181148915], forgiven_run_ids [], max_additional_attempts 3, blocked_pr 1465, blocked_pr_head 6c04298afb4b78629ddda9ea33d4221d301fa515; (b) pilot/runs/req-1426/state.json vuelve a los bytes exactos previos a #1465 (stage LOTS_PLANNED, sin blocked_lot_ids ni reason_code; lots_sha256 sin cambio); (c) native_format_activation.json inscribe req1426backend22 con el número de este PR (como #911 para req652backend22); (d) chain_lots.retire_recovery_block recibe el state de main: un borrador de bloqueo fusionado se acepta sin cerrar nada solo si main ya no dice BLOCKED (LOTS_PLANNED) y el PR es exactamente el del bot (número, cabeza, rama lf/chain-blocked/<pedido>-<sha12>, base main, autor github-actions[bot], título con el código y estado cerrado); un borrador abierto se sigue cerrando igual; (e) CP3_6.md documenta el caso.\n\nExamen: el sucesor necesita examen nuevo. No reutiliza el de #1462 (exam/req1426backend2): CP3.6 pide el examen de la identidad sucesora (exam-request de req1426backend22), el examinador resuelve la plantilla pública original por la autorización del sucesor y escribe un examen propio; no se copia, altera ni descifra el histórico (CP3_6.md). El sucesor queda fuera de E2, como antes.\n\nMapa de piezas: lot_recovery.json (lo leen CP3.6, el Worker, el examinador, request_lifecycle, blocked_lot y exam_issue_lifecycle; sin cambio de código en lot_recovery.py); state.json de req-1426 (CP3.6); native_format_activation.json (Worker, native_format_activation.select); chain_lots.retire_recovery_block (solo CP3.6, rama TRAIN de la proyección de recuperación). No cambian el Worker, la T40, CP3.5, el Train, la Política C, el examinador ni las piezas del programador Claude.\n\nPresupuesto de API: sin llamadas nuevas. retire_recovery_block hace la misma lectura pulls/<n> de siempre y, con el borrador ya fusionado, ninguna escritura (antes: un cierre). El resto del avance del pedido usa los presupuestos ya medidos de CP3.6, el examinador, el Worker y la rutina (API_CALLS:CP36_PROGRAMMER, PROGRAMMER_ROUTINE).\n\nRegla 8: lo anterior hacía: un borrador de bloqueo abierto se cierra al integrar la recuperación; uno cerrado sin fusionar se deja; uno fusionado se negaba. Se conserva todo; solo se agrega el caso fusionado con main fuera de BLOCKED, que antes no tenía salida. Un pedido BLOCKED en main sigue sin reactivarse solo (ALREADY_BLOCKED va primero, probado). Pruebas: test_chg1033_successor_after_merged_block.py (bloqueo fusionado con main restaurado, sin efectos; con main BLOCKED, sin estado o en otro estado, negado; cada control de identidad; borrador abierto se cierra; cerrado sin fusionar se deja; CP3.6 pasa el estado; la fila del owner; la fila lleva 3 intentos y la política admite de 1 a 3, nunca 0 ni 4; el Worker admite los intentos 1 a 3 del sucesor y rechaza el cuarto; la inscripción de formato). Suites de recuperación y CP3.6 (test_lot_recovery, test_request_lifecycle_suspension, test_chg0982, test_chg0984, test_intervention_report, test_native_format_activation, test_s2_r1) comparadas contra main: sin fallos nuevos. La prueba de CHG-1035 que exigía 1 en todas las filas de main ahora lo exige en las inscritas antes (req-652, req-1005) y admite 3 solo en la fila de req1426backend22. Ensayo real: el propio uso en req-1426 (sucesor, examen, registro y primer intento de Claude), que el owner sigue con los pasos del PR.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/CP3_6.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/lot_recovery.json",
+      "pilot/orchestrator/test_chg1033_successor_after_merged_block.py",
+      "pilot/orchestrator/test_chg1035_successor_budget.py",
+      "pilot/runs/req-1426/state.json",
+      "pilot/worker_v08/native_format_activation.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1472"
+  }
+}

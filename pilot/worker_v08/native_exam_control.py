@@ -233,6 +233,28 @@ def visible_failures(receipt: dict) -> list[str]:
             and isinstance(item.get("name"), str)][:10]
 
 
+VISIBLE_REASONS = ("EXIT_NONZERO", "TIMEOUT", "OUTPUT_LIMIT_EXCEEDED", "COMMAND_START_FAILED")
+
+
+def visible_failure_reasons(receipt: dict) -> list[str]:
+    """CHG-1026: how each command of visible_failures() ended, in the same
+    order, as the vendor executor's fixed reason (one of VISIBLE_REASONS, else
+    OTHER). Never its output, return code or any exam content: the examiner
+    only learns, e.g., that backend-package passed the 32 KB output limit."""
+    attempts = receipt.get("attempts") if isinstance(receipt, dict) else None
+    last = attempts[-1] if isinstance(attempts, list) and attempts else None
+    items = last.get("acceptance") if isinstance(last, dict) else None
+    if not isinstance(items, list):
+        return []
+    reasons = []
+    for item in items:
+        if (isinstance(item, dict) and item.get("status") != "PASS"
+                and isinstance(item.get("name"), str)):
+            reason = str(item.get("reason") or "")
+            reasons.append(next((r for r in VISIBLE_REASONS if reason.startswith(r)), "OTHER"))
+    return reasons[:10]
+
+
 def patch_rejection(receipt: dict) -> str | None:
     """Category and path of a reference patch rejected before any command ran
     (scope/protection), e.g. 'PATCH_REJECTED: cumulative path is protected: x'.
@@ -281,6 +303,7 @@ def run_reference(source: Path, spec, oracle, patch: str, work_parent: Path,
                 visible = run_worker(source, spec, ReferenceClient(patch),
                                      work_parent=work_parent)
             result["visible_failed"] = visible_failures(visible.receipt)
+            result["visible_reasons"] = visible_failure_reasons(visible.receipt)
             result["patch_reason"] = patch_rejection(visible.receipt)
         return result
     except Exception as exc:  # the control itself failed: no evidence either way

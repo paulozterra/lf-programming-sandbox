@@ -1,0 +1,10 @@
+{
+  "holdout_ref": "pilot/holdouts/req1426frontend5.oracle.json.age",
+  "holdout_sha256": "951dd9dbb0e84d58d40cd907951bd2b0d30786c7391f118c525a02b01eaeffc8",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_login (AUTH-CAPS-LOCK, AUTH-FIELD-VALIDATION, AUTH-GENERIC-FAILURE, AUTH-PASSWORD-MANAGERS, AUTH-PASSWORD-RUNTIME-ONLY, AUTH-SERVER-BOUNDARY, AUTH-TIMEOUT, ERROR-SAFE-MESSAGE, ERROR-TRACE, PARAMS-NO-HARDCODED-TIMES, PRIVACY-NO-PII)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "87e836df34378be98d2c73eaf56790300d9b1fffb427e2ff3591e5725887660a",
+  "not_examinable": []
+}

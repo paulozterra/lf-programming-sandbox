@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1035",
+  "title": "El sucesor de un lote agotado tiene hasta 3 intentos: presupuesto por fila en lot_recovery, el Worker y CP3.6",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner 18/12/2026 00:18 (opción B)"
+  },
+  "reason": "Decisión del owner del 18/12/2026 (00:18), opción B, antes de arrancar el sucesor de req1426backend2 con el programador Claude: el sucesor de un lote agotado tiene hasta 3 intentos. Hasta ahora la política de recuperaciones (CHG-0951) solo admitía max_additional_attempts = 1 y una fila con otro valor rechazaba toda la autorización.\n\nQué cambia: (1) lot_recovery: max_additional_attempts admite 1 a 3 por fila (MAX_SUCCESSOR_ATTEMPTS = 3); 0, 4, un texto o un booleano siguen rechazando toda la política. budget(row) da el presupuesto de la fila; schedule_recovery admite una programación nueva solo mientras el sucesor lleve menos corridas que su presupuesto (antes, ninguna); require_available(row, prior) rechaza la corrida que pasaría del presupuesto (require_unused se conserva). append_only ya impide cambiar el presupuesto de una fila inscrita. (2) Worker: native_run_history.admit_attempt usa require_available, así que el intento 2 o 3 de un sucesor con presupuesto 3 se admite y el siguiente se rechaza con LOT_RECOVERY_ATTEMPT_EXHAUSTED (el mismo error de hoy); ningún perdón (forgiveness) renueva el presupuesto inscrito; el sucesor sigue fuera de E2 y sigue necesitando su activación de formato. Hash fijado de native_run_history actualizado en test_s2_r1. (3) CP3.6: effective_terminal_exhaustion ya leía el límite de la fila (native_attempt_guard ya aceptaba 1 a 3); solo se corrige el comentario de _s2_blocked. (4) request_finalize.validate_exhaustion acepta el agotamiento de un sucesor con 1, 2 o 3 intentos (antes el de 3 se confundía con un lote original y no cerraba). (5) CP3_6.md describe el presupuesto por fila.\n\nRegla 8 (lo que funciona no se quita): las recuperaciones ya inscritas (req652backend22 y las demás filas de main) conservan max_additional_attempts = 1 y reproducen lo mismo: misma programación, mismo rechazo del segundo intento, mismo agotamiento en CP3.6 y en el cierre; las pruebas lo fijan fila por fila. Un lote original sigue con 3 intentos y su perdón E2. No cambian native_attempt_guard, programmer_queue (cuenta hasta 3; el Worker y CP3.6 aplican el límite), intervention_report (largos genéricos, hash fijado), failed_lots, chain_contract, PG-37 ni las piezas del examen. Ensayo: las pruebas de admisión del Worker con el historial real (admit_attempt) y CP3.6 con el agotamiento efectivo; el caso real es req1426backend22, cuyo PR (#1472, CHG-1033) pasa a 3 intentos solo después de integrar este cambio y CHG-1034. Limitación del ensayo: el barrido CP3.6 en seco (route-rehearsal.yml, sweep-dry, corrida 50313076109) no comparó los dos lados: el lado ref corre con el GITHUB_TOKEN y hizo 1 llamada contra 469 del lado base, igual que el 08/12 (174 contra 1303). Tampoco pudo repetirse aquí el historial real de req-652 y req-1005: sus pruebas de intento son artefactos que esta sesión no alcanza, y aunque se repitieran no ejercitarían el cambio, porque ninguna fila inscrita tiene presupuesto mayor que 1. El ensayo real es el primer uso: req1426backend22 con su presupuesto de 3.\n\nMapa de piezas: lot_recovery (parse, budget, schedule_recovery, require_available; lo leen chain_lots, native_run_history, request_finalize, intervention_report, programmer_queue); native_run_history (admit_attempt); test_s2_r1 (hash fijado); chain_lots (comentario de _s2_blocked; effective_terminal_exhaustion sin cambio); request_finalize (validate_exhaustion); native_format_activation (comentario); CP3_6.md. Sin cambio: native_attempt_guard, native_run, native_s2_signal, EXAMINADOR_AUTOMATICO.md §3, PG-37, el informe de intervención, programmer_queue, failed_lots.\n\nPresupuesto de API: sin llamadas nuevas por corrida (API_CALLS sin cambio). Peor caso por hora: un sucesor con presupuesto 3 puede pedir hasta 2 corridas más del Worker que hoy, cada una con su publicación S2 de siempre (un comentario por corrida) y las lecturas ya presupuestadas del barrido de CP3.6; nunca más de 3 corridas por sucesor. Cambiar lot_recovery.py invalida una vez la caché del registro de implementados (implemented_registry.REGISTRY_CODE): una reconstrucción local, sin API.\n\nPruebas: test_chg1035_successor_budget.py (37: política 1..3 y valores inválidos, append_only, filas de main en 1, programación y admisión con presupuestos 1 y 3, agotamiento efectivo de CP3.6, formas del cierre, admit_attempt del Worker para los intentos 1, 2, 3 y el rechazo del 4, presupuesto 1 sin cambio). Suites afectadas (recuperación, cierre, chain_lots, S2 R1, formato, historial, lote bloqueado, cuota del barrido, informe de intervención, rutina del programador) comparadas contra main con el mismo intérprete: sin fallas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/CP3_6.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/lot_recovery.py",
+      "pilot/orchestrator/request_finalize.py",
+      "pilot/orchestrator/test_chg1035_successor_budget.py",
+      "pilot/worker_v08/native_format_activation.py",
+      "pilot/worker_v08/native_run_history.py",
+      "pilot/worker_v08/test_s2_r1.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1474"
+  }
+}

@@ -1,0 +1,62 @@
+name: deploy package (paquete de despliegue por pedido completo)
+# CHG-1103: one DEPLOY_HANDOFF_PACKAGE_V2 per complete request, published as a
+# draft PR with only deploy/packages/<req>-<sha12>.json. Isolated: no other
+# workflow waits for it and its failure stops nothing in the chain. It runs when
+# T9 finishes and when the main CI finishes (the package waits for that CI to be
+# green on the main SHA), plus a schedule as a safety net. Never deploys (rule 5).
+run-name: deploy package ${{ github.event.workflow_run.name || github.event_name }}
+on:
+  workflow_run:
+    workflows:
+      - T9 request terminal status and intervention report
+      - ci
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '47 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      request:
+        description: "Only this request (req-N); empty: every new complete request"
+        required: false
+        type: string
+        default: ""
+concurrency:
+  group: deploy-package
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install the pinned validator dependency
+        run: python3 -m pip install --disable-pip-version-check --no-input -r pilot/worker_v08/python_runtime_requirements.txt
+      - name: Bot identity for the package commit
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Package every new complete request whose main CI is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REQUEST: ${{ inputs.request }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          if [ -n "$REQUEST" ]; then
+            python3 -m pilot.workflow_entrypoint pilot/deploy/generate_package.py --publish --request "$REQUEST"
+          else
+            python3 -m pilot.workflow_entrypoint pilot/deploy/generate_package.py --publish
+          fi
