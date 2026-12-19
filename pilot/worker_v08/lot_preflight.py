@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
-from derive_context import denial, MAX_BYTES, MAX_WRITE
+from derive_context import denial, MAX_BYTES, MAX_WRITE, _write_fits as write_scope_fits
 
 # Reuse the exact Worker path-pattern semantics without changing vendor/.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vendor/programming-agent/src"))
@@ -218,7 +218,8 @@ def check_size(root: Path, task: dict, *, prompt: str) -> dict:
     writes = task.get("write_path_patterns")
     if not isinstance(contexts, list) or not isinstance(writes, list):
         blocked("LOTE_DEMASIADO_GRANDE")
-    if len(writes) > MAX_WRITE_FILES:
+    # CHG-1024: MAX_WRITE_FILES files, plus up to twelve reference-view pages.
+    if not write_scope_fits(writes):
         blocked("LOTE_DEMASIADO_GRANDE")
     if not contexts or not writes or len(set(contexts)) != len(contexts) or len(set(writes)) != len(writes):
         blocked("LOTE_CONTEXTO_O_ESCRITURA_INVALIDO")

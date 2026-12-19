@@ -23,6 +23,10 @@
       "reason": "Documento histórico ya generado del pedido (auditoría o lista de brechas); ningún cambio legítimo de estado lo reescribe: un hallazgo nuevo o un cierre agregan otros archivos."
     },
     {
+      "key": "pilot/orchestrator/test_chg1024_route_lists.py::F2::replay_atomize(req-1364)",
+      "reason": "Ya fijado (CHG-1024): el paquete y los átomos salen de pinned_repo.read_json en el commit que selló req-1364 (576f3033) y replay_atomize lee las migraciones con git ls-tree en source_sha; ROOT solo da acceso al historial."
+    },
+    {
       "key": "pilot/orchestrator/test_f43_request_memory.py::F1::pilot/runs/req-1005",
       "reason": "No lee: pasa la ruta de la carpeta a _lot_request_memory con la memoria de pedidos desactivada, que devuelve REQUEST_MEMORY_DISABLED sin abrir nada."
     },

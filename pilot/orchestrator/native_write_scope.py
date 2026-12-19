@@ -26,6 +26,16 @@ class WriteScopeError(ValueError):
     pass
 
 
+def _fits(paths: list) -> bool:
+    """CHG-1024: at most MAX_PATHS files, plus up to twelve page files of the
+    static export (the reference views the planner checked against the
+    ficha); ``frontend_routes.write_scope_fits`` is the one rule."""
+    if len(paths) <= MAX_PATHS:
+        return True
+    from pilot.orchestrator import frontend_routes
+    return frontend_routes.MAX_LOT_FILES == MAX_PATHS and frontend_routes.write_scope_fits(paths)
+
+
 def _safe_path(path: object) -> bool:
     if not isinstance(path, str) or not path or len(path) > 512:
         return False
@@ -42,9 +52,10 @@ def _safe_path(path: object) -> bool:
 
 def validate_write_paths(paths: object, *, area: str | None = None) -> set[str]:
     """Return exactly the given paths or fail closed; no inferred scope expansion."""
-    if (not isinstance(paths, list) or not 1 <= len(paths) <= MAX_PATHS
+    if (not isinstance(paths, list) or not paths
             or any(not _safe_path(p) for p in paths)
-            or len(set(paths)) != len(paths)):
+            or len(set(paths)) != len(paths)
+            or not _fits(paths)):
         raise WriteScopeError("TASK_SCOPE_UNSAFE")
     candidates = (area,) if area is not None else tuple(sorted(AREAS))
     if area is not None and area not in AREAS:
