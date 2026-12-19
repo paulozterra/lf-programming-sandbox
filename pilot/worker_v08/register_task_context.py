@@ -23,6 +23,7 @@ import sys
 from derive_context import derive, ContextBlocked as DeriveBlocked
 from lot_preflight import check_task, LotBlocked
 from holdout_age import holdout_ref, AgeBlocked
+from visible_output_limit import with_visible_limits
 
 ROOT = Path(__file__).resolve().parents[2]
 PINROOT = ROOT / "pilot/lf_profiles_pinned"
@@ -381,7 +382,10 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              ekb_manifest: bytes | None = None,
              request_memory: bytes | None = None,
              reuse_view_requirements: list[str] | None = None,
-             yield_foreign_sources: bool = False) -> tuple[dict, dict[str, bytes]]:
+             yield_foreign_sources: bool = False,
+             visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
+    # CHG-1027: visible_output_limits=False only to replay a registration
+    # written before CHG-1027 (t4_admission, visible_output_limit.limits_applied).
     if not ID.fullmatch(task_name):
         block("TASK_ID_UNSAFE")
     if task_name.lower() in {"ex6", "ex7"}:
@@ -625,6 +629,10 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             if any(c.get("name") == expected_format["name"] for c in commands if isinstance(c, dict)):
                 block("FORMAT_ACCEPTANCE_NAME_COLLISION")
             commands.append(copy.deepcopy(expected_format))
+    if visible_output_limits:
+        # CHG-1027: the commands that run a Maven test suite get its limit;
+        # the template keeps its own (visible_output_limit.py).
+        commands = with_visible_limits(commands)
     existing = expanded_context_size(
         root, [p for p in dest.get("context_path_patterns", [])
                if (reuse_view is None or p != report_refs[0]) and p not in yielded], set(paths))

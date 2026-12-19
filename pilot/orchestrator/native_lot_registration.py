@@ -562,7 +562,11 @@ def export_lot(root: Path, folder: Path, lot: dict, mapped: dict,
     if target.exists() or target.is_symlink():
         blocked("CP34_REQUEST_EXISTS")
     from native_submission_contract import enrich_request
-    target.write_bytes(canonical(enrich_request(request, spec)))
+    # CHG-1028: the contract names the lot's assigned programmer (GPT if none).
+    from pilot.orchestrator.programmer_assignment import author_for, AUTHORS, DEFAULT
+    author = author_for(folder.name, task_name, root=root)
+    target.write_bytes(canonical(enrich_request(request, spec) if author == AUTHORS[DEFAULT]
+                                 else enrich_request(request, spec, author)))
     return request
 
 

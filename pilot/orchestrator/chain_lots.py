@@ -1784,6 +1784,7 @@ def rehearsal_retire_step(request: str, task: str, head: str,
     EXAM_REHEARSAL_LOOP_STOPPED and one deduplicated notice on the request's
     issue (before, the draft stayed silently ALREADY_PREPARED)."""
     from stale_exam import rehearsal_failure, retire_decision
+    from pilot.orchestrator import t40_infra_rerun as t40
     # The 100 most recent PRs: a live request's registration and retire
     # PRs are always among them (full history is not needed here).
     closed_pulls = lambda: json.loads(github_api_raw(  # noqa: E731
@@ -1793,6 +1794,16 @@ def rehearsal_retire_step(request: str, task: str, head: str,
             f"commits/{sha}/check-runs?per_page=100").get("check_runs", []), task)
         if failed is None:
             return None
+        # CHG-1042 (P1): a T40 that failed before the rehearsal itself gets
+        # one relaunch (first attempt that ran jobs only), without retiring
+        # the exam nor spending its budget; while it runs, nothing. Uncached.
+        infra, step, t40_run = t40.check(lambda path: json.loads(github_api_raw(path)),
+                                         failed.get("task_job_id") or failed["job_id"],
+                                         failed["head_sha"])
+        if infra == t40.PENDING:
+            return {"status": "T40_INFRA_RERUN_PENDING", "task": task, "run_id": t40_run["id"]}
+        if infra == t40.RERUN:
+            return t40_infra_rerun_step(request, task, t40_run, step)
         reason = rehearsal_reason(task, failed)
         decision = retire_decision(ROOT, task, dependency_tasks, reason)
     except Exception:
@@ -1802,6 +1813,30 @@ def rehearsal_retire_step(request: str, task: str, head: str,
         return retire_stale_exam(request, task, head, reason=reason)
     exam_notice(request, task, f"{decision} ({reason})")
     return {"status": decision, "reason": reason}
+
+
+def t40_infra_rerun_step(request: str, task: str, t40_run: dict, step: str) -> dict:
+    """CHG-1042 (P1): relaunch the failed jobs of a registration's T40 whose
+    first attempt failed before the rehearsal (rerun-failed-jobs), then one
+    deduplicated line on the request issue. Never retires nor spends budget.
+    If the relaunch cannot be dispatched, nothing this sweep; after
+    RERUN_WINDOW_HOURS the run is no longer relaunched and today's rule acts."""
+    from pilot.orchestrator import t40_infra_rerun as t40
+    outcome = {"task": task, "run_id": t40_run["id"], "failed_step": step}
+    try:
+        require_open(request, lifecycle_api, root=ROOT)
+        run("gh", "api", "-X", "POST", f"repos/{REPO}/{t40.rerun_path(t40_run)}")
+    except (ChainBlocked, RequestStateError, OSError, ValueError):
+        return dict(outcome, status="T40_INFRA_RERUN_NOT_DISPATCHED")
+    try:
+        comments = api_list("issues/" + request[4:] + "/comments")
+        if not t40.already_announced(comments, task, t40_run["id"]):
+            run("gh", "issue", "comment", request[4:], "--repo", REPO, "--body", t40.line(
+                repo=REPO, task=task, run_id=t40_run["id"], step=step, where="registro",
+                attempt=t40_run["run_attempt"]))
+    except (ChainBlocked, OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass  # Visibility only; the relaunch is already dispatched.
+    return dict(outcome, status="T40_INFRA_RERUN_DISPATCHED")
 
 
 def stale_exam_reason_trailer(reason: str) -> str | None:
@@ -2241,7 +2276,11 @@ def publish_legacy_submission_contract(request: str, task: str, head: str) -> di
     old = json.loads(source.read_text("utf-8"))
     spec = json.loads(record_path.read_text("utf-8"))["task_spec"]
     verify_published_pair(ROOT, request, task, old["task_pack_sha256"])
-    if is_current(old, spec):
+    # CHG-1028: current means "names the lot's assigned programmer". With no
+    # assignment (every request today) that is GPT V1, as before.
+    from pilot.orchestrator.programmer_assignment import author_for
+    author = author_for(request, task, root=ROOT)
+    if (is_current(old, spec) if author == "GPT_NATIVE" else is_current(old, spec, author)):
         return None
     branch = f"lf/native-registration/envelope-{task}-{head[:12]}"
     if (pending_draft(f"lf/native-registration/envelope-{task}-")
@@ -2249,7 +2288,8 @@ def publish_legacy_submission_contract(request: str, task: str, head: str) -> di
         return {"status": "SUBMISSION_CONTRACT_PENDING", "task": task}
     def create(root: Path):
         original = (root / relative).read_bytes()
-        updated = canonical(enrich_request(old, spec))
+        updated = canonical(enrich_request(old, spec) if author == "GPT_NATIVE"
+                            else enrich_request(old, spec, author))
         if original == updated:
             return {"status": "SUBMISSION_CONTRACT_CURRENT", "task": task}
         (root / relative).write_bytes(updated)
@@ -2363,7 +2403,9 @@ def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger
             continue
         known.append(validate_record(json.loads(path.read_text("utf-8")), request, lot["id"],
                                      receipt["merge_sha"]))
-    target.write_text(render(request, known, ledger, visual), encoding="utf-8")
+    from pilot.orchestrator.pg37_publish import closure_programmers
+    target.write_text(render(request, known, ledger, visual, closure_programmers(folder)),
+                      encoding="utf-8")
     return [target.relative_to(root).as_posix()]
 
 
@@ -2404,6 +2446,84 @@ def reconcile_complete_chain(request: str, state: dict, lots: dict,
                        f"CHAIN_COMPLETE_CANDIDATE {request}")
         return {"status": "CHAIN_COMPLETE_DRAFT", **review}
     return {"retired_blocked_prs": retired, **worktree(head, branch, prepare)}
+
+
+def programmer_assignment_step(request, lots, bindings, recoveries, completed, head, issue):
+    """CHG-1029: write the owner's per-lot programmer assignment in a draft
+    lf/chain-programmer/<request>-<sha12> (owner-merged, like chain-blocked)."""
+    from pilot.orchestrator import programmer_label
+
+    def write_draft(branch, request_id, value, tasks):
+        def prepare(root: Path):
+            target = storage_path("requests_root", root=root) / request_id / "programmer_assignment.json"
+            target.write_bytes(canonical(value))
+            review = draft(root, branch, request_id, [target.relative_to(root).as_posix()],
+                           "Owner label lf-programmer-claude (admin-verified): programmer "
+                           "assignment of " + ", ".join(tasks) + ". Owner-reviewed Train merge; "
+                           "Policy C never labels it.",
+                           f"PROGRAMMER {request_id} ({', '.join(tasks)})")
+            return review
+        return worktree(head, branch, prepare)
+
+    return programmer_label.step(
+        request, lots, bindings, recoveries, completed, head, issue,
+        api=api, api_list=api_list, runs_listing=_s2_history,
+        pending_draft=pending_draft,
+        remote_branch=lambda branch: bool(run("git", "ls-remote", "--heads", "origin", branch)),
+        write_draft=write_draft, root=ROOT)
+
+
+def programmer_wake_step(request, issue):
+    """CHG-1031: lf-lot-ready on the request issue for a ready Claude lot."""
+    from pilot.orchestrator import programmer_wake
+
+    def edit(number, flag, label):
+        require_open(request, lifecycle_api, root=ROOT)
+        run("gh", "issue", "edit", str(int(number)), "--repo", REPO, flag, label)
+
+    return programmer_wake.step(
+        request, issue, root=ROOT, now=int(time.time()),
+        git=lambda *args: run("git", "-C", str(ROOT), *args), runs_listing=_s2_history,
+        add_label=lambda number, label: edit(number, "--add-label", label),
+        remove_label=lambda number, label: edit(number, "--remove-label", label),
+        # CHG-1039: the same jobs read as T21 (no label while its single
+        # pre-admission relaunch is still possible); 1 real call, only for a
+        # Claude lot whose last run failed less than an hour ago.
+        jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100"))
+
+
+def announce_native_infra_retries(outcomes: list[dict], owners: dict) -> list[dict]:
+    """CHG-1041: one line on the request issue per T21 relaunch (the step
+    that failed, the original run and the new one). Isolated: a failure to
+    write it is reported and never undoes or blocks the relaunch."""
+    from pilot.orchestrator import infra_retry_notice as notice
+    extra = []
+    for row in outcomes:
+        if row.get("status") != "NATIVE_INFRA_RETRY_DISPATCHED":
+            continue
+        task, sha = row["task"], row["proposal_sha"]
+        requests = owners.get(task, set())
+        if len(requests) != 1:
+            extra.append({"task": task, "status": "INFRA_RETRY_NOTICE_SKIPPED",
+                          "reason": "REQUEST_UNRESOLVED"})
+            continue
+        request = next(iter(requests))
+
+        def comment(number, text, request=request):
+            require_open(request, lifecycle_api, root=ROOT)
+            run("gh", "issue", "comment", str(int(number)), "--repo", REPO, "--body", text)
+        try:
+            extra.append(notice.announce(
+                repo=REPO, issue=int(request[4:]), key=f"{task}:{sha}",
+                step=row.get("failed_step") or "?", original_run_id=row["source_run_id"],
+                workflow="worker-native.yml", title=f"lf-native-infra-retry-{task}-{sha}",
+                read=lambda path: json.loads(github_api_raw(path)), comment=comment,
+                sleep=time.sleep))
+        except (ChainBlocked, OSError, ValueError, KeyError, TypeError,
+                subprocess.SubprocessError) as exc:
+            extra.append({"task": task, "status": "INFRA_RETRY_NOTICE_FAILED",
+                          "reason_code": str(exc)[:200]})
+    return outcomes + extra
 
 
 def block_request(request: str, state: dict, result: dict, head: str) -> dict:
@@ -2896,10 +3016,10 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                  filter_task=p2_shadow("R1_WORKER_PENDING", pending_task_live))
              if owners else []),
             ("T20_NATIVE_INFRA",
-             lambda: retry_native_infra(
+             lambda: announce_native_infra_retries(retry_native_infra(
                  head, run, api, REPO, ROOT, allowed_task=attempt_task_live,
                  format_decision=format_recovery.decision,
-                 filter_task=p2_shadow("T20_NATIVE_INFRA", attempt_task_live))),
+                 filter_task=p2_shadow("T20_NATIVE_INFRA", attempt_task_live)), owners)),
             # CHG-0877: native_history_api gives T22 only the runs of live
             # requests whose feedback marker is not yet on the issue.
             ("T22_FEEDBACK",
@@ -3161,7 +3281,7 @@ def _s2_ledgers(lot_ids, bindings: dict, recoveries: dict):
 def _s2_blocked(lot_ids, bindings: dict, recoveries: dict, failures: dict,
                 successor_failures: dict, reason_code, format_tasks=()) -> list[dict]:
     """R1 B6: AGOTADO only for a task whose own verified ledger is exhausted
-    (original: TRIES failures; successor: its single spent attempt). FORMATO
+    (original: TRIES failures; successor: its spent budget, CHG-1035). FORMATO
     only for the task that hit the format limit. A successor never inherits
     its predecessor's outcome."""
     items = []
@@ -3202,11 +3322,18 @@ def _s2_has_convention(request: str, tasks) -> bool:
     return any(exam_convention_v2(ROOT, request, t) for t in tasks if isinstance(t, str))
 
 
-def retire_recovery_block(request, row):
-    """Close the exact superseded bot draft, retaining its branch and evidence."""
+def retire_recovery_block(request, row, state=None):
+    """Close the exact superseded bot draft, retaining its branch and evidence.
+
+    CHG-1033: the block draft may already be merged (the owner persisted the
+    BLOCKED state in main, CP3.6 doc) and later superseded by an owner-reviewed
+    PR that adds the recovery and restores main's ``state.json`` to
+    LOTS_PLANNED. Then there is nothing to close: accepted only when main's
+    state is no longer BLOCKED, with the same identity checks of the draft."""
     number = row["blocked_pr"]
     pr = api(f"pulls/{number}")
-    if (pr.get("number") != number or pr.get("merged") is not False
+    merged = pr.get("merged")
+    if (pr.get("number") != number or type(merged) is not bool
             or pr.get("user", {}).get("login") != "github-actions[bot]"
             or pr.get("base", {}).get("ref") != "main"
             or pr.get("head", {}).get("sha") != row["blocked_pr_head"]
@@ -3214,6 +3341,11 @@ def retire_recovery_block(request, row):
                                 + r"-[0-9a-f]{12}", pr.get("head", {}).get("ref", ""))
             or BLOCK_CODE not in pr.get("title", "")):
         deny("LOT_RECOVERY_BLOCK_DRAFT_UNVERIFIED")
+    if merged:
+        if (not isinstance(state, dict) or state.get("stage") != "LOTS_PLANNED"
+                or pr.get("state") != "closed"):
+            deny("LOT_RECOVERY_BLOCK_DRAFT_UNVERIFIED")
+        return
     if pr.get("state") == "closed":
         return
     if pr.get("state") != "open" or pr.get("draft") is not True:
@@ -3229,8 +3361,16 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
     outcomes = []
     if terminal_intent(state):
         return [{"request": request, "status": "REQUEST_CLOSED"}]
+    # CHG-1029: keep the issue request_state reads anyway, so the owner's
+    # programmer label costs no extra call (programmer_label.step).
+    seen_issue = {}
+    def recording_api(path):
+        value = lifecycle_api(path)
+        if path == "issues/" + request[4:]:
+            seen_issue["issue"] = value
+        return value
     try:
-        current = request_state(request, lifecycle_api, root=ROOT)
+        current = request_state(request, recording_api, root=ROOT)
     except RequestStateError:
         return [{"request": request, "status": "BLOCKED",
                  "reason_code": "REQUEST_STATE_UNRESOLVED"}]
@@ -3298,6 +3438,24 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             format_lots, bindings, recoveries, {}, {}, FORMAT_BLOCK_CODE,
             format_tasks=set(format_exhausted))))
         return outcomes + [{"request":request, **block_request(request,state,result,head)}]
+    if sweep:
+        # CHG-1029: the owner's lf-programmer-claude label (P2). Isolated: a
+        # failure is reported and never holds back the chain.
+        try:
+            outcomes.extend(programmer_assignment_step(
+                request, lots, bindings, recoveries, completed, head, seen_issue.get("issue")))
+        except (ChainBlocked, ValueError, OSError, KeyError, TypeError,
+                subprocess.SubprocessError) as exc:
+            outcomes.append({"request": request, "status": "PROGRAMMER_ASSIGNMENT_BLOCKED",
+                             "reason_code": str(exc)[:200]})
+    # CHG-1031: wake the programmer routine (lf-lot-ready) for a ready lot the
+    # owner assigned to Claude. Isolated; no Claude lot: no call at all.
+    try:
+        outcomes.extend(programmer_wake_step(request, seen_issue.get("issue")))
+    except (ChainBlocked, ValueError, OSError, KeyError, TypeError,
+            subprocess.SubprocessError) as exc:
+        outcomes.append({"request": request, "status": "PROGRAMMER_WAKE_FAILED",
+                         "reason_code": str(exc)[:200]})
     # Only the Train-merged native registration can complete its exam
     # issue. A ciphertext already on main permits draft preparation first.
     if kind == "TRAIN":
@@ -3322,7 +3480,7 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             # Original failures remain authoritative; only scheduling is projected.
             scheduling_failures.pop(lot_id)
             if kind == "TRAIN":
-                retire_recovery_block(request, row)
+                retire_recovery_block(request, row, state)
     result = progress(lots, completed, scheduling_failures, bindings)
     if result["stage"] == "BLOCKED":
         outcomes.extend(s2_lot_verdicts(request, _s2_blocked(

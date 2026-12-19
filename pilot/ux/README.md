@@ -32,7 +32,8 @@ después, sobre el main que traiga los cortes 2 y 3, con un PR por pieza y en el
 
 Propuesta: **una clave nueva**, no la de los exámenes.
 - La rutina UX debe descifrar prototipos y no debe poder leer exámenes (regla 4).
-- El Worker y el examinador, que tienen la clave de los exámenes, no deben ver el prototipo.
+- El Worker y el examinador no deben ver el prototipo. El Worker tiene la clave de los exámenes; el examinador no la
+  necesita (publica sin `--identity`; la ida y vuelta la comprueba T40, CHG-1031) y el programador Claude nunca la tiene.
 - La clave privada vive solo en el entorno privado de la rutina UX, nunca en GitHub Actions: ningún workflow de este
   repo público descifra prototipos.
 

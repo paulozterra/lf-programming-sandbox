@@ -1,0 +1,33 @@
+{
+  "project_id": "sandbox",
+  "deploy": {
+    "project_name": "lf-sandbox",
+    "units": [
+      {
+        "name": "time-service",
+        "path": "apps/time-service",
+        "build": {
+          "context": "apps/time-service",
+          "dockerfile": "apps/time-service/Dockerfile"
+        },
+        "platform": "linux/arm64",
+        "port": 8080,
+        "health_path": "/health"
+      },
+      {
+        "name": "web",
+        "path": "frontend",
+        "build": {
+          "context": "frontend",
+          "dockerfile": "frontend/Dockerfile"
+        },
+        "platform": "linux/arm64",
+        "port": 8080,
+        "health_path": "/"
+      }
+    ],
+    "environments": [
+      "local"
+    ]
+  }
+}

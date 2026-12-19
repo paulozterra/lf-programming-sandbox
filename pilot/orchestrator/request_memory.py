@@ -26,6 +26,11 @@ Validity: each entry is bound to the hash of its rule text in
 ``reglas_negocio.json`` and to its base. If the rule changed, or the base diff
 touches the lot's paths, the entry is HISTORICA (with its reason) and is never
 presented as an obligation. The task's card and the current rule always rule.
+
+CHG-1034: a verdict that names other failed obligations of the same run
+(``other_obligations``) adds them to its entry, each bound to the hash of its
+own rule; only those whose rule is unchanged are presented, and only in a
+VIGENTE entry. An entry without them keeps its bytes.
 """
 from __future__ import annotations
 # Direct-script entrypoint: resolve the trusted repository root from this file.
@@ -274,7 +279,9 @@ def _entry(root: Path, task: str, attempt: int, sha: str, run_id, verdict, visib
            comment_ids: list[int]) -> dict:
     obligation = verdict.get("obligation") if verdict else None
     scope = rule_scope(obligation)
-    rule = rule_hashes(committed_rules(root, task)).get(scope)
+    hashes = rule_hashes(committed_rules(root, task))
+    rule = hashes.get(scope)
+    others = (verdict.get("other_obligations") or []) if verdict else []
     if visible is not None:
         result = visible["result"]
     elif verdict is None:
@@ -291,7 +298,10 @@ def _entry(root: Path, task: str, attempt: int, sha: str, run_id, verdict, visib
             "result": result,
             "base_head_sha": committed_base(root, task),
             "rule_scope": scope, "rule_sha256": rule,
-            "source_comment_ids": sorted(comment_ids)}
+            "source_comment_ids": sorted(comment_ids),
+            **({"other_obligations": [{"obligation": o, "rule_scope": rule_scope(o),
+                                       "rule_sha256": hashes.get(rule_scope(o))}
+                                      for o in others]} if others else {})}
 
 
 # ---------------------------------------------------------------------------
@@ -389,6 +399,11 @@ def render(document: dict, *, target_task: str, original: str, target_rules_raw:
             lines.append("- Obligación: ninguna publicada por S2")
         elif state == VIGENTE:
             lines.append(f"- Obligación publicada por S2: `{entry['obligation']}`")
+            current = [o["obligation"] for o in entry.get("other_obligations", [])
+                       if o["rule_sha256"] == target_rules.get(o["rule_scope"])]
+            if current:
+                lines.append("- Otras obligaciones publicadas por S2 en el mismo intento: "
+                             + ", ".join(f"`{o}`" for o in current))
         else:
             lines.append("- Obligación: no se presenta (entrada HISTORICA)")
         lines.append(f"- Resultado: {entry['result']}")

@@ -1,0 +1,15 @@
+{
+  "holdout_ref": "pilot/holdouts/req1426backend3.oracle.json.age",
+  "holdout_sha256": "e7d89946299a7d0290d367a71d23cfa1e757505a08e9a72f33af3261a0e02d31",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_login (SBX-SALY-LOGIN-R-SECURITY-LOCKOUT, SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE, SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "344a8189a8f138acbd7fc25d08a30a83a80587e75add48b7fea38c159443afea",
+  "not_examinable": [
+    {
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "reason": "REQUIERE_FALLA_INYECTADA"
+    }
+  ]
+}
