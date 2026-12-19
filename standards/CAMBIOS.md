@@ -551,7 +551,7 @@
 | CHG-1040 | ADDITIVE | Inventario de reintentos de infraestructura de la ruta (con medición real y pendientes P1–P12); el vigilante espera el relanzamiento de T21 y avisa si este falla |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1496 |
 | CHG-1041 | ADDITIVE | Una línea en el issue del pedido por cada relanzamiento automático de infraestructura (paso que falló, corrida original y nueva) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1492 |
 | CHG-1042 | ADDITIVE | T40 (registro y PR exam/*): un relanzamiento si falla antes de «Rehearse this authorized task with the original Worker», sin retirar el examen ni gastar su presupuesto (P1 y P2 de REINTENTO_INFRA) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1504 |
-| CHG-1043 | ADDITIVE | T9 verifica el H_REPORT con la misma función que lo publica (programadores incluidos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |
+| CHG-1043 | ADDITIVE | T9 verifica el H_REPORT con la misma función que lo publica (programadores incluidos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1513 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |
