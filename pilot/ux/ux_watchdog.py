@@ -19,6 +19,15 @@ CHG-1011/1012 (API budget, owner 16/12/2026): the open-PR listing is read only
 when some issue is a silence candidate; the UX issue's own alert is posted
 last and carries the requests it covered (``seal``), so a later run reads one
 comment page instead of every request again; ``API_CALLS:UX_WATCHDOG:<n>``.
+
+CHG-1072 (prompt of 19/12/2026): it also covers the open ``UX_REVIEW`` issues
+(label ``ux-review``, opened by T48): one silent for the same hours, without
+``ux-working`` or ``ux-blocked``, gets the alert once on itself (its request
+is already closed, so no request issue is commented). A ``UX_REQUEST`` whose
+visual spec is already in main, complete and for the same prototype
+fingerprint (``ux_issue.satisfied``) is not silent: it prints
+``UX_REQUEST_SATISFIED`` and the routine closes it. Both formats come from
+ux_stage_v1.json. One more read per run: the ux-review listing.
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -34,13 +43,14 @@ import re
 import subprocess
 import sys
 
-from pilot.ux import ux_request
+from pilot.ux import ux_issue, ux_request
 from pilot.github_tokens import gh_read_env
 
 CODE = "UX_RUTINA_SIN_RESPUESTA"
 BOT = "github-actions[bot]"
 FIXTURE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-REQUEST = re.compile(r"^- Pedido: `(req-([1-9][0-9]*))`$", re.M)
+ROOT = ux_issue.ROOT
+KINDS = (ux_request.REQUEST_KIND, ux_request.REVIEW_KIND)
 
 
 def marker(number: int) -> str:
@@ -85,25 +95,42 @@ def _when(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
 
 
+def kind_of(issue: dict, cfg: dict) -> str | None:
+    labels = {x.get("name") for x in issue.get("labels") or [] if isinstance(x, dict)}
+    kinds = [k for k in KINDS if cfg[k]["label"] in labels]
+    return kinds[0] if len(kinds) == 1 else None
+
+
 def silent(issue: dict, open_heads: set[str], now: dt.datetime, cfg: dict) -> str | None:
-    """The ficha of a silent UX request, or None when the routine answered or
-    the silence is still within the configured hours."""
-    prefix = cfg["issue"]["title_prefix"]
-    title = str(issue.get("title", ""))
-    fixture = title[len(prefix):] if title.startswith(prefix) else ""
+    """The ficha of a silent UX request or review, or None when the routine
+    answered or the silence is still within the configured hours."""
+    kind = kind_of(issue, cfg)
+    if kind is None:
+        return None
+    head = ux_request.pattern(cfg, kind, "title", whole=True).fullmatch(str(issue.get("title", "")))
+    fixture = head.group("fixture") if head else ""
     if not FIXTURE.fullmatch(fixture) or (issue.get("user") or {}).get("login") != BOT:
         return None
     labels = {x.get("name") for x in issue.get("labels") or [] if isinstance(x, dict)}
     if cfg["issue"]["working_label"] in labels or cfg["issue"]["blocked_label"] in labels:
         return None
-    if f"lf/ux/{fixture}" in open_heads:
+    if kind == ux_request.REQUEST_KIND and f"lf/ux/{fixture}" in open_heads:
         return None
     if now - _when(issue["created_at"]) < dt.timedelta(hours=cfg["routine_silence_alert_hours"]):
         return None
     return fixture
 
 
-def body(number: int, fixture: str, hours: int) -> str:
+def body(number: int, fixture: str, hours: int, kind: str = ux_request.REQUEST_KIND) -> str:
+    if kind == ux_request.REVIEW_KIND:
+        return "\n".join([
+            marker(number),
+            f"**`{CODE}`**: la revisión UX #{number} (`{fixture}`) lleva más de {hours} h abierta sin que la rutina "
+            "UX la tome (sin `ux-working` y sin `ux-blocked`).",
+            "",
+            "Revisa que la rutina programada esté creada y activa (`pilot/ux/RUTINA_UX.md`) y que valide este issue "
+            "con `pilot.ux.ux_issue` (CHG-1072). El pedido ya cerró: este aviso no lo cambia.",
+        ])
     return "\n".join([
         marker(number),
         f"**`{CODE}`**: la solicitud UX #{number} (`{fixture}`) lleva más de {hours} h abierta sin que la rutina "
@@ -128,13 +155,17 @@ def _posted(repo: str, number: int, sign: str, gh) -> bool:
     return _has(_comments(repo, number, gh), sign)
 
 
-def sweep(repo: str, now: dt.datetime | None = None, gh=_gh, cfg: dict | None = None) -> list[str]:
+def sweep(repo: str, now: dt.datetime | None = None, gh=_gh, cfg: dict | None = None,
+          root=ROOT) -> list[str]:
     cfg = cfg or ux_request.config()
     now = now or dt.datetime.now(dt.timezone.utc)
-    label = cfg["issue"]["label"]
-    issues = [x for x in _flat(gh(["--paginate", "--slurp",
-                                   f"repos/{repo}/issues?state=open&labels={label}&per_page=100"]))
-              if not x.get("pull_request")]
+    issues, seen = [], set()
+    for kind in KINDS:   # CHG-1072: requests and reviews, each with its own format
+        label = cfg[kind]["label"]
+        for x in _flat(gh(["--paginate", "--slurp", f"repos/{repo}/issues?state=open&labels={label}&per_page=100"])):
+            if not x.get("pull_request") and kind_of(x, cfg) == kind and x.get("number") not in seen:
+                seen.add(x.get("number"))
+                issues.append(x)
     if not issues:
         return ["UX_WATCHDOG_NONE"]
     # CHG-1012: the open PRs only matter for an issue that is otherwise silent.
@@ -147,12 +178,20 @@ def sweep(repo: str, now: dt.datetime | None = None, gh=_gh, cfg: dict | None = 
     for issue in sorted(issues, key=lambda x: int(x["number"])):
         number = int(issue["number"])
         fixture = silent(issue, heads, now, cfg)
+        kind = kind_of(issue, cfg)
+        if fixture is not None and kind == ux_request.REQUEST_KIND \
+                and ux_issue.satisfied(root, issue, fixture, cfg) is not None:
+            # CHG-1072: its spec is already in main; the routine closes it.
+            out.append(f"{number}:{ux_issue.SATISFIED}")
+            continue
         if fixture is None:
             out.append(f"{number}:UX_WATCHDOG_OK")
             continue
-        text = body(number, fixture, cfg["routine_silence_alert_hours"])
-        requests = [int(m.group(2)) for m in REQUEST.finditer(str(issue.get("body", "")))
-                    if int(m.group(2)) != number]
+        text = body(number, fixture, cfg["routine_silence_alert_hours"], kind)
+        lines = ux_request.pattern(cfg, kind, "request_line", whole=False).finditer(str(issue.get("body", "")))
+        # A review's request is already closed: only the review gets the alert.
+        requests = [] if kind == ux_request.REVIEW_KIND else \
+            [int(m.group("request")[4:]) for m in lines if int(m.group("request")[4:]) != number]
         own = _comments(repo, number, gh)
         covered = sealed(own, number)
         if covered is not None and set(requests) <= covered:

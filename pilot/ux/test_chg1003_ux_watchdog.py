@@ -85,8 +85,9 @@ def test_chg1012_a_sealed_alert_is_one_comment_page_per_run():
     first = list(gh.reads)
     gh.reads.clear()
     assert ux_watchdog.sweep("o/r", NOW, gh) == ["3009:UX_RUTINA_SIN_RESPUESTA"]
-    # Issue list, open PRs and the UX issue's own comments: no request is read again.
-    assert len(gh.reads) == 3 and len(first) == 7
+    # Issue lists (ux-request and, since CHG-1072, ux-review), open PRs and the UX
+    # issue's own comments: no request is read again.
+    assert len(gh.reads) == 4 and len(first) == 8
     assert all(len(rows) == 1 for rows in gh.comments.values())
     assert "_COVERED:3009:2010,2011" in gh.comments[3009][0]["body"]
 

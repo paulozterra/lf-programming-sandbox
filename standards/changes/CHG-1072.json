@@ -1,0 +1,45 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1072",
+  "title": "Rutina UX: cada issue se valida con el formato de su tipo (ux-request y ux-review), nunca en silencio; vigilante y cierre de ux-request",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "prompt-constructor-ux-review-validacion-20261219.md: la revisión #1512 nunca pasa ux_request.verify_issue"
+  },
+  "reason": "Prompt del owner del 19/12/2026 (prompt-constructor-ux-review-validacion-20261219.md). Primer pedido real de revisión UX: #1512 (UX_REVIEW: sbx_saly_login (req-1426), etiqueta ux-review, abierto por T48). La rutina \"Revisor UX LF (evento)\" despertó dos veces y terminó en ~1 minuto sin comentar.\n\nCAUSA (dos cortes en silencio, comprobados en seco contra el #1512 real):\n1. RUTINA_UX §0 validaba todo issue con ux_request.verify_issue, que solo acepta el formato de ux-request: etiqueta ux-request, título \"UX_REQUEST: <ficha>\" y las líneas \"- Pedido: `req-N`\" / \"- Ficha: `<ficha>`\" con comillas invertidas. T48 abre la revisión con etiqueta ux-review, título \"UX_REVIEW: <ficha> (<pedido>)\" y las líneas sin comillas. Nunca podía pasar.\n2. Aunque pasara, RUTINA_UX §1 detenía todo efecto si request_lifecycle devolvía REQUEST_CLOSED, y una revisión llega siempre con el pedido cerrado: request_lifecycle --request req-1426 da REQUEST_CLOSED (issue #1426 cerrado).\n\nQUÉ CAMBIA:\n- ux_stage_v1.json: el formato de los dos issues vive solo aquí. \"issue\" (ux-request) suma request_line, fixture_line y prototype_line, con los mismos bytes de siempre; \"review_issue\" (nuevo) trae label ux-review, title \"UX_REVIEW: {fixture} ({request})\" y las líneas sin comillas. config() exige ambos bloques completos (UX_STAGE_CONFIG_INVALID).\n- ux_request.py: render, title y pattern leen ese formato. issue() (T7) lo usa al abrir. verify_issue (Política C) hace exactamente las mismas comprobaciones que antes, ahora con el formato de la configuración. verify_review_issue (nuevo) valida la revisión en el formato que escribe T48 (UX_REVIEW_UNVERIFIED).\n- visual_closure.review_title y ux_review_request (T48): título, etiqueta y líneas desde la misma configuración (paridad: el cuerpo que generan para req-1426 es byte a byte el del #1512 real).\n- ux_issue.py (nuevo, para la rutina): python3 -m pilot.ux.ux_issue --number N [--mark] valida un issue según su etiqueta y da UX_ISSUE_OK:<tipo>:<pedido>:<ficha>, UX_REQUEST_SATISFIED:<ficha>:<huella> o UX_ISSUE_UNVERIFIED:<motivo> (STATE, AUTHOR, LABEL, TITLE, BODY, MISMATCH, LEDGER, DUPLICATE). Una revisión además se ata al libro visual de cierre del pedido en main (state.json), que es lo que hizo que T48 la abriera. Con --mark, un problema se comenta una sola vez (marcado) y pone ux-blocked; nunca se termina en silencio. Un fallo de GitHub (UX_ISSUE_GITHUB_FAILED) no escribe nada.\n- RUTINA_UX.md: §0 valida cada issue con ux_issue --mark; el tope de 2 cuenta solo los issues trabajados. §1: en ux-review, REQUEST_CLOSED es el estado esperado y se sigue; solo REQUEST_SUSPENDED o REQUEST_STATE_UNRESOLVED la detienen. §2.5 y §3.5: reglas de cierre.\n- ux_watchdog.py: cubre también las ux-review abiertas (mismas 6 h, sin ux-working ni ux-blocked; el aviso va solo a la revisión, porque su pedido ya cerró) y no avisa por una ux-request cuya especificación ya está en main (UX_REQUEST_SATISFIED).\n\nREGLA DE CIERRE (punto 4 del prompt):\n- ux-request: se cierra cuando main ya tiene la especificación visual de su ficha, válida, completa (visual_spec.completeness vacío) y para la misma huella del prototipo que nombra el issue y la ficha. La siguiente corrida de la rutina lo detecta al validar (UX_REQUEST_SATISFIED) y, con --mark, comenta el código y cierra el issue. Si el prototipo cambia, T7 abre una solicitud nueva.\n- ux-review: la rutina la cierra después de publicar el informe de diferencias (§3.5). T48 nunca reabre una revisión ya hecha, porque lista state=all.\n- #1428: en seco da UX_REQUEST_SATISFIED:sbx_saly_login:31010d6d…, porque la especificación v2 (#1453) ya está en main con la huella e14ab59b…. La primera corrida de la rutina después de integrar esto lo cierra. Hoy, #1428 (17/12) es más antiguo que #1512 y, sin la regla, la rutina lo rederivaba antes de la revisión. No lo cierro a mano sin el sí del owner.\n\nMAPA DE PIEZAS:\n| Pieza | De qué depende | Quién la consume | Qué cambia | Cómo se reconecta | Prueba o ensayo |\n| ux_stage_v1.json (issue, review_issue) | — | ux_request, ux_review_request, visual_closure, ux_issue, ux_watchdog | formato único de los dos issues | los valores de ux-request son los de antes; review_issue reproduce lo que ya escribía T48 | test_the_formats_live_only_in_the_config, test_ux_request_format_is_byte_identical_and_still_validates |\n| ux_request.issue (T7, ux_notice) | configuración | issue UX_REQUEST | lee las líneas de la configuración | mismos bytes | test_ux_request_issue_is_public_safe_and_verifiable (CHG-1000) |\n| ux_request.verify_issue (Política C, auto_integrate.verify_ux_pr, fijado) | configuración | auto_integrate (sin cambios) | mismas comprobaciones, formato desde la configuración | auto_integrate.py no cambia (huella de test_s2_r1 intacta) | test_chg1008_ux_policy_c, test_s2_r1 (huellas) |\n| ux_request.verify_review_issue (nueva) | configuración | ux_issue | pieza nueva | — | test_t48_opens_exactly_the_real_review_and_it_validates |\n| T48: ux_review_request + visual_closure.review_title | configuración, state.json | issue UX_REVIEW, libro visual del H_REPORT | título, etiqueta y líneas desde la configuración | mismos bytes (cuerpo de req-1426 = #1512) | test_chg1007_ux_closure, test_t48_opens_exactly_the_real_review_and_it_validates |\n| ux_issue (nueva) | ux_request, visual_closure, visual_spec, main | rutina UX §0 | validación por tipo, cierre de ux-request satisfecha, comentario y ux-blocked | — | test_each_problem_has_its_reason, test_mark_never_ends_in_silence; en seco con #1512 y #1428 reales |\n| RUTINA_UX.md §0, §1, §2.5, §3.5 | ux_issue, request_lifecycle | la rutina programada (owner) | validar por etiqueta, REQUEST_CLOSED esperado en ux-review, cierres | la rutina lee el procedimiento de main en cada corrida; no cambia la rutina programada | test_the_routine_validates_by_label_and_never_ends_silently; ensayo real con #1512 |\n| ux_watchdog (request-failure-watchdog.yml) | configuración, ux_issue, main | comentarios UX_RUTINA_SIN_RESPUESTA | cubre ux-review; no avisa por una ux-request satisfecha | mismo paso del workflow, sin cambios de permisos | test_chg1003_ux_watchdog, test_watchdog_alerts_a_silent_review_once_only_on_itself |\n| H_REPORT \"Revisión UX\" (visual_closure.render_lines) | libro visual | H_REPORT | ninguno (el título sale igual) | — | test_chg1007_ux_closure |\n| Auditoría, T7, examen, CP3.5/CP3.6 | — | — | ninguno | — | — |\n\nREGLA 8:\n(1) Antes: verify_issue validaba ux-request para Política C y para la rutina; T48 abría la revisión; el vigilante avisaba por las ux-request en silencio.\n(2) Se conserva todo: las ux-request se abren y se validan con los mismos bytes y comprobaciones (auto_integrate.py sin cambios); T48 abre el mismo issue; el vigilante da las mismas alertas para las ux-request. Una sola diferencia: ya no avisa por una ux-request cuya especificación ya está en main, que antes era un aviso falso.\n(3) Ensayo en seco con los issues reales: #1512 da UX_ISSUE_OK:ux-review:req-1426:sbx_saly_login (2 llamadas), y #1428 da UX_REQUEST_SATISFIED. El ensayo real es #1512 después de integrar: el coordinador quita y vuelve a poner ux-review con el sí del owner, y la rutina debe publicar el informe de diferencias.\n\nPRESUPUESTO DE API:\n- ux_watchdog: +1 GET por corrida (lista de ux-review, una página); API_CALLS:UX_WATCHDOG lo cuenta.\n- ux_issue (en la rutina, fuera de Actions): 2 GET por issue de la cola (el issue y una página de abiertos con su etiqueta). Solo con --mark y un problema: 1 GET de comentarios y 1 o 2 escrituras. Imprime API_CALLS:UX_ISSUE:<n>.\n- T48, T7, Política C: sin llamadas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/ux/README.md",
+      "pilot/ux/RUTINA_UX.md",
+      "pilot/ux/test_chg1003_ux_watchdog.py",
+      "pilot/ux/test_chg1072_ux_issue.py",
+      "pilot/ux/ux_issue.py",
+      "pilot/ux/ux_request.py",
+      "pilot/ux/ux_review_request.py",
+      "pilot/ux/ux_stage_v1.json",
+      "pilot/ux/ux_watchdog.py",
+      "pilot/ux/visual_closure.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1072.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1519"
+  }
+}

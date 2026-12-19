@@ -16,6 +16,10 @@
  ],
  "themes": ["LIGHT", "DARK"],
  "default_tolerance_px": 2,
- "issue": {"label": "ux-request", "title_prefix": "UX_REQUEST: ", "working_label": "ux-working", "blocked_label": "ux-blocked"},
+ "issue": {"label": "ux-request", "title_prefix": "UX_REQUEST: ", "working_label": "ux-working", "blocked_label": "ux-blocked",
+  "request_line": "- Pedido: `{request}`", "fixture_line": "- Ficha: `{fixture}`", "prototype_line": "- Huella del prototipo: `{sha}`"},
+ "review_issue": {"label": "ux-review", "title": "UX_REVIEW: {fixture} ({request})",
+  "request_line": "- Pedido: {request}", "fixture_line": "- Ficha: {fixture}"},
+ "issue_formats_change": "CHG-1072: el formato de los dos issues de la rutina UX (etiqueta, título y líneas del cuerpo) vive solo aquí; los abre ux_request.issue (T7) y ux_review_request (T48) y los valida ux_request.verify_issue / verify_review_issue (Política C y la rutina, ux_issue)",
  "routine_silence_alert_hours": 6
 }

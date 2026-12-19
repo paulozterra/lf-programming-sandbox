@@ -43,7 +43,47 @@ def config(path: Path = CONFIG) -> dict:
     if data["mode"] == "ENFORCED" and not (isinstance(data.get(ENFORCED_AFTER), str)
                                            and ISO_UTC.fullmatch(data[ENFORCED_AFTER])):
         raise UxBlocked("UX_STAGE_CONFIG_INVALID")
+    # CHG-1072: the two issue formats are well formed (one place for opener and validator).
+    for kind, fields in FORMAT_FIELDS.items():
+        block = data.get(kind)
+        if not (isinstance(block, dict) and all(isinstance(block.get(f), str) and block[f] for f in fields)):
+            raise UxBlocked("UX_STAGE_CONFIG_INVALID")
     return data
+
+
+# CHG-1072: the format of both UX issues (label, title, body lines) lives only in
+# ux_stage_v1.json: "issue" is the ux-request T7 opens, "review_issue" the
+# ux-review T48 opens. Openers render it and validators parse it from there.
+REQUEST_KIND, REVIEW_KIND = "issue", "review_issue"
+FORMAT_FIELDS = {REQUEST_KIND: ("label", "title_prefix", "request_line", "fixture_line", "prototype_line"),
+                 REVIEW_KIND: ("label", "title", "request_line", "fixture_line")}
+SLOT = re.compile(r"\{(request|fixture|sha)\}")
+SLOT_PATTERN = {"request": r"req-[1-9][0-9]*", "fixture": r"[a-z][a-z0-9_]{0,63}", "sha": r"[0-9a-f]{64}"}
+
+
+def render(cfg: dict, kind: str, field: str, **values) -> str:
+    """One line (or the title) of a UX issue, exactly as its opener writes it."""
+    return SLOT.sub(lambda m: values[m.group(1)], cfg[kind][field])
+
+
+def title(cfg: dict, kind: str, *, fixture: str, request: str = "") -> str:
+    if kind == REQUEST_KIND:
+        return cfg[kind]["title_prefix"] + fixture
+    return render(cfg, kind, "title", fixture=fixture, request=request)
+
+
+def pattern(cfg: dict, kind: str, field: str, *, whole: bool) -> re.Pattern:
+    """The format as a regex with named groups; whole=True for a title,
+    False for one line of the body (multi-line anchors)."""
+    template = cfg[kind]["title_prefix"] + "{fixture}" if (kind, field) == (REQUEST_KIND, "title") \
+        else cfg[kind][field]
+    out, last = [], 0
+    for m in SLOT.finditer(template):
+        out += [re.escape(template[last:m.start()]), f"(?P<{m.group(1)}>{SLOT_PATTERN[m.group(1)]})"]
+        last = m.end()
+    out.append(re.escape(template[last:]))
+    body = "".join(out)
+    return re.compile(body + r"\Z") if whole else re.compile("^" + body + "$", re.M)
 
 
 # CHG-1061 (owner decision 17/12/2026): the stage is mandatory only for the
@@ -133,11 +173,11 @@ def issue(slug: str, fixture: str, contract: dict, decision: dict, cfg: dict | N
     proto = visual_spec.ficha_prototype(contract.get("visual"))
     screen = (contract.get("metadata") or {}).get("screen_code", "")
     lines = [
-        f"- Pedido: `{slug}`",
-        f"- Ficha: `{fixture}`",
+        render(cfg, REQUEST_KIND, "request_line", request=slug),
+        render(cfg, REQUEST_KIND, "fixture_line", fixture=fixture),
         f"- Pantalla: `{screen}`",
         f"- Prototipo: `{proto['ref']}`",
-        f"- Huella del prototipo: `{proto['content_sha256']}`",
+        render(cfg, REQUEST_KIND, "prototype_line", sha=proto["content_sha256"]),
         f"- Motivo: `{decision['reason']}`",
         f"- Modo de la etapa: `{decision['mode']}`",
         "- Huecos de la ficha:" if decision["gaps"] else "- Huecos de la ficha: ninguno",
@@ -148,24 +188,35 @@ def issue(slug: str, fixture: str, contract: dict, decision: dict, cfg: dict | N
         "entran al repositorio.",
         marker(slug, fixture, proto["content_sha256"]),
     ]
-    return {"title": cfg["issue"]["title_prefix"] + fixture, "labels": [cfg["issue"]["label"]],
+    return {"title": title(cfg, REQUEST_KIND, fixture=fixture), "labels": [cfg[REQUEST_KIND]["label"]],
             "body": "\n".join(lines)}
+
+
+def _verify(api, kind: str, slug: str, fixture: str, cfg: dict, code: str) -> int:
+    label = cfg[kind]["label"]
+    wanted = title(cfg, kind, fixture=fixture, request=slug)
+    lines = (render(cfg, kind, "request_line", request=slug), render(cfg, kind, "fixture_line", fixture=fixture))
+    issues = api.pages(f"/issues?state=open&labels={label}", None)
+    if not isinstance(issues, list) or len(issues) >= 100:
+        raise UxBlocked(code)
+    selected = [x for x in issues if isinstance(x, dict) and x.get("state") == "open"
+                and x.get("user", {}).get("login") == "github-actions[bot]"
+                and x.get("title") == wanted
+                and any(lb.get("name") == label for lb in x.get("labels", []))
+                and all(line in x.get("body", "") for line in lines)]
+    if len(selected) != 1:
+        raise UxBlocked(code)
+    return selected[0]["number"]
 
 
 def verify_issue(api, slug: str, fixture: str, cfg: dict | None = None) -> int:
     """The single open, bot-authored UX request for this request and ficha
-    (exam_policy.verify_issue pattern): returns its number or blocks."""
-    cfg = cfg or config()
-    label, title = cfg["issue"]["label"], cfg["issue"]["title_prefix"] + fixture
-    issues = api.pages(f"/issues?state=open&labels={label}", None)
-    if not isinstance(issues, list) or len(issues) >= 100:
-        raise UxBlocked("UX_REQUEST_UNVERIFIED")
-    selected = [x for x in issues if isinstance(x, dict) and x.get("state") == "open"
-                and x.get("user", {}).get("login") == "github-actions[bot]"
-                and x.get("title") == title
-                and any(lb.get("name") == label for lb in x.get("labels", []))
-                and f"- Pedido: `{slug}`" in x.get("body", "")
-                and f"- Ficha: `{fixture}`" in x.get("body", "")]
-    if len(selected) != 1:
-        raise UxBlocked("UX_REQUEST_UNVERIFIED")
-    return selected[0]["number"]
+    (exam_policy.verify_issue pattern): returns its number or blocks.
+    CHG-1072: same checks as before, with the format read from the config."""
+    return _verify(api, REQUEST_KIND, slug, fixture, cfg or config(), "UX_REQUEST_UNVERIFIED")
+
+
+def verify_review_issue(api, slug: str, fixture: str, cfg: dict | None = None) -> int:
+    """CHG-1072: the single open, bot-authored UX review (ux-review, opened by
+    T48) of this closed request and ficha, in the format T48 writes."""
+    return _verify(api, REVIEW_KIND, slug, fixture, cfg or config(), "UX_REVIEW_UNVERIFIED")
