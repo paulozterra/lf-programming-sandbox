@@ -581,8 +581,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # acota el alcance con frontend_routes.write_scope_fits (6 archivos más hasta 12
     # páginas del export, las vistas de referencia) en vez de len(paths) > 6; el
     # resto de la integración no cambia (test_chg1024_route_lists).
+    # CHG-1065 (decisión del owner, 19/12/2026): next_chg numera solo dentro del rango
+    # de la ruta (standards/changes/ranges.json, 2000-2999); el resto de la
+    # integración no cambia (test_chg1065_ranges).
     "pilot/orchestrator/native_verified_integration.py":
-        "6862b0e23d4d1814c569f669015bd153ca368687f3133eb383ac289213d769eb",
+        "533e071986d647f1d6e3123ee328d2480227b4bc31180b9f6c89489320779cfc",
 }
 
 
