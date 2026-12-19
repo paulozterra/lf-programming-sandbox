@@ -577,8 +577,12 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # exactly require_unused); nothing else changes (test_chg1035_successor_budget).
     "pilot/worker_v08/native_run_history.py":
         "c5d2d20f971f12017138d138667d1b92b0f18c25e10c956225140c4d924f8bfc",
+    # CHG-1024 (encargo del owner, 15/12/2026, retomado el 17/12/2026): allowed_paths
+    # acota el alcance con frontend_routes.write_scope_fits (6 archivos más hasta 12
+    # páginas del export, las vistas de referencia) en vez de len(paths) > 6; el
+    # resto de la integración no cambia (test_chg1024_route_lists).
     "pilot/orchestrator/native_verified_integration.py":
-        "5e2c55527aaf4d2d22201ce041b8d3a868c038da02e4d986c5d7912ff5a4457c",
+        "6862b0e23d4d1814c569f669015bd153ca368687f3133eb383ac289213d769eb",
 }
 
 

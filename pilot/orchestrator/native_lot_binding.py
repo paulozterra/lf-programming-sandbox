@@ -162,7 +162,10 @@ def real_write_paths(root: Path, area: str, paths: list[str], *,
         if not base.is_dir() or base.is_symlink():
             raise NativeLotBlocked("CP34_PROJECT_ROOT_MISSING")
         result.append(path)
-    if len(set(result)) != len(result) or len(result) > 6:
+    # CHG-1024: six files, plus up to twelve page files (reference views the
+    # planner already checked against the ficha).
+    from pilot.orchestrator import frontend_routes
+    if len(set(result)) != len(result) or not frontend_routes.write_scope_fits(result):
         raise NativeLotBlocked("CP34_WRITE_SCOPE_INVALID")
     return sorted(result)
 

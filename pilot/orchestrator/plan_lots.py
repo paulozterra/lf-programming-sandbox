@@ -101,6 +101,19 @@ def topo(lots):
     return result
 
 
+def _reference_views_fit(package, atom) -> bool:
+    """CHG-1024: a FRONTEND atom may carry, besides its six files, the
+    reference views (PROVISIONAL pages) its own rules declare."""
+    if atom.get("area") != "FRONTEND":
+        return False
+    from pilot.orchestrator import frontend_routes
+    try:
+        provisional = frontend_routes.provisional_pages(package, atom.get("requirement_ids") or [])
+    except frontend_routes.RouteBlocked:
+        return False
+    return frontend_routes.write_scope_fits(atom["paths"], provisional)
+
+
 def _inputs(package, fixture):
     if (not isinstance(fixture, dict) or
             fixture.get("schema_version") not in ("CP33_SIMULATED_INPUTS_V1", "T1_ATOMIZED_INPUTS_V1") or
@@ -151,7 +164,7 @@ def _inputs(package, fixture):
         if sid in referenced and not generated:
             blocked("LOTES_SCOPE_DUPLICADO")
         referenced.add(sid)
-        if generated and len(a["paths"]) > 6:
+        if generated and len(a["paths"]) > 6 and not _reference_views_fit(package, a):
             blocked("ATOM_WRITE_SCOPE_EXCEEDS_SIX")
     if set(scopes)!=referenced:
         blocked("LOTES_COBERTURA_INCOMPLETA")
