@@ -31,7 +31,9 @@ from pilot.github_tokens import gh_read_env
 
 BOT = "github-actions[bot]"
 SLUG = re.compile(r"req-[1-9][0-9]*\Z")
-REVIEW_LABEL = "ux-review"
+# CHG-1072: label and body lines come from the single format in ux_stage_v1.json
+# ("review_issue"), the same one ux_request.verify_review_issue validates.
+REVIEW_LABEL = ux_request.config()[ux_request.REVIEW_KIND]["label"]
 CLOSED_STAGES = frozenset({"CHAIN_COMPLETE_CANDIDATE", "CHAIN_COMPLETE_VERIFIED", "CLOSED_FINALIZED"})
 
 
@@ -81,11 +83,14 @@ def pending(root: Path, only: set[str] | None = None) -> list[dict]:
     return out
 
 
-def body(ledger: dict) -> str:
+def body(ledger: dict, cfg: dict | None = None) -> str:
+    cfg = cfg or ux_request.config()
+    kind = ux_request.REVIEW_KIND
     rows = "\n".join(f"- `{r['requirement_code']}`: {r['criteria']} criterios, {r['state']}"
                      for r in ledger["requirements"]) or "- (sin especificación visual al cierre)"
-    return (f"- Pedido: {ledger['request']}\n- Ficha: {ledger['fixture']}\n"
-            f"- Pantalla: {ledger['screen']}\n- Especificación visual: `{ledger['spec_sha256']}`\n"
+    return (ux_request.render(cfg, kind, "request_line", request=ledger["request"]) + "\n"
+            + ux_request.render(cfg, kind, "fixture_line", fixture=ledger["fixture"]) + "\n"
+            + f"- Pantalla: {ledger['screen']}\n- Especificación visual: `{ledger['spec_sha256']}`\n"
             f"- Prototipo (huella): `{ledger['prototype_content_sha256']}`\n"
             f"- Estado al cierre: `{ledger['state']}`\n\n"
             "Revisión UX después de integrar el FRONTEND (CHG-1007). La rutina UX mide la página integrada y la "

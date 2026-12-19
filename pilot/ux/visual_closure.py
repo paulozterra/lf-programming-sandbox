@@ -35,7 +35,6 @@ SHADOW = "SIN_COMPUERTA:SOMBRA"
 NO_LOT = "PENDIENTE:SIN_LOTE"
 NO_SPEC = "PENDIENTE:SIN_ESPECIFICACION"
 STATES = frozenset({WITH_GATE, SHADOW, NO_LOT})
-REVIEW_PREFIX = "UX_REVIEW: "
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 REQ = re.compile(r"[A-Z][A-Z0-9-]{1,120}-VR-[A-Z0-9-]{1,80}\Z")
 FIXTURE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
@@ -44,7 +43,8 @@ KEYS = {"schema_version", "request", "fixture", "screen", "spec_sha256", "protot
 
 
 def review_title(fixture: str, request: str) -> str:
-    return f"{REVIEW_PREFIX}{fixture} ({request})"
+    # CHG-1072: the review issue's title comes from the single format in ux_stage_v1.json.
+    return ux_request.title(ux_request.config(), ux_request.REVIEW_KIND, fixture=fixture, request=request)
 
 
 def _json(path: Path) -> dict | None:

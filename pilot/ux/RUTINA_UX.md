@@ -31,9 +31,26 @@ gh issue list --state open --label ux-review --json number,title,labels,body >> 
 
 - **Sin issues:** terminar sin hacer nada más ("sin trabajo UX"). Es el caso normal.
 - **Issues que no se tocan:** los que tienen `ux-working` (en curso) o `ux-blocked` (esperan al owner).
-- **Tope:** como máximo 2 issues por corrida, el más antiguo primero.
-- **Validar el issue:** antes de usarlo, con `pilot.ux.ux_request.verify_issue`. Tiene que estar abierto, ser de
-  `github-actions[bot]` y traer las líneas `- Pedido:` y `- Ficha:`.
+- **Validar cada issue según su etiqueta (CHG-1072)**, del más antiguo al más nuevo, antes de usarlo:
+
+  ```bash
+  python3 -m pilot.ux.ux_issue --number <n> --mark
+  ```
+
+  El formato de los dos tipos vive solo en `pilot/ux/ux_stage_v1.json`: `issue` para `ux-request` (lo abre T7, con
+  las líneas entre comillas invertidas) y `review_issue` para `ux-review` (lo abre T48, `UX_REVIEW: <ficha>
+  (<pedido>)`, con las líneas sin comillas). El validador nunca se adivina a mano. Imprime una línea:
+  - `UX_ISSUE_OK:<tipo>:<pedido>:<ficha>` (salida 0): se trabaja (sección 2 para `ux-request`, 3 para `ux-review`).
+  - `UX_REQUEST_SATISFIED:<ficha>:<huella>` (salida 3): la especificación de esa ficha ya está en main, completa y
+    para la misma huella del prototipo. **Regla de cierre de una `ux-request`:** con `--mark` el validador comenta
+    el código una vez y cierra el issue. No se deriva de nuevo.
+  - `UX_ISSUE_UNVERIFIED:<motivo>` (salida 1; motivos `STATE`, `AUTHOR`, `LABEL`, `TITLE`, `BODY`, `MISMATCH`,
+    `LEDGER`, `DUPLICATE`): con `--mark` el validador comenta el código una vez y pone `ux-blocked`. **Nunca se
+    termina en silencio:** el owner ve por qué la rutina no lo tomó.
+  - `UX_ISSUE_GITHUB_FAILED` (salida 2): no se escribe nada; la próxima corrida lo reintenta y el vigilante
+    (`UX_RUTINA_SIN_RESPUESTA`) avisa si sigue sin respuesta.
+- **Tope:** como máximo 2 issues trabajados (`UX_ISSUE_OK`) por corrida. Los que se cierran o se bloquean al validar
+  no cuentan.
 
 ## 0.1 Entorno
 
@@ -68,8 +85,12 @@ test -n "$PILOT_PROTOTYPE_AGE_KEY" || exit 1   # UX_ENV_NOT_READY:prototype-key
 ## 1. Reclamar
 
 1. Antes de cada efecto (etiquetar, comentar, publicar, abrir un PR), correr
-   `python3 pilot/orchestrator/request_lifecycle.py --request <req>`. Si devuelve `REQUEST_SUSPENDED`,
-   `REQUEST_CLOSED` o `REQUEST_STATE_UNRESOLVED`, terminar sin publicar nada.
+   `python3 pilot/orchestrator/request_lifecycle.py --request <req>`:
+   - **`ux-request`:** si devuelve `REQUEST_SUSPENDED`, `REQUEST_CLOSED` o `REQUEST_STATE_UNRESOLVED`, terminar sin
+     publicar nada (como hasta ahora).
+   - **`ux-review` (CHG-1072):** la revisión llega siempre con el pedido ya cerrado, así que `REQUEST_CLOSED` es el
+     estado esperado y se sigue. Solo `REQUEST_SUSPENDED` o `REQUEST_STATE_UNRESOLVED` la detienen, sin publicar
+     nada; el vigilante avisa si la revisión queda más de 6 h sin respuesta.
 2. Poner `ux-working` y comentar "Rutina UX: derivando la especificación visual" (o "revisando el resultado").
 
 ## 2. Solicitud `ux-request`: derivar la especificación visual
@@ -263,7 +284,8 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
    - los requisitos visuales y cuántos criterios tiene cada uno;
    - qué requisitos cambiaron respecto de la versión anterior (`visual_spec.changed_requirements`): los que no
      cambiaron se reutilizan y los que cambiaron se reprograman.
-5. Comentar el enlace en el issue y quitar `ux-working`.
+5. Comentar el enlace en el issue y quitar `ux-working`. La solicitud queda abierta hasta que su especificación
+   entra a main; la corrida siguiente la cierra al validarla (`UX_REQUEST_SATISFIED`, sección 0, CHG-1072).
 
 ## 3. Solicitud `ux-review`: revisión después de integrar el FRONTEND
 
@@ -280,6 +302,8 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
    `UX_REVIEW: <fixture> (<req>)`, que abre T48 (`audit-request.yml`, CHG-1007) cuando el pedido cierra con libro
    visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente; lo que falte entra como
    insumo de la siguiente versión de la ficha (una nueva solicitud `ux-request`).
+   Después, quitar `ux-working` y cerrar el issue (`gh issue close <n> --reason completed`): T48 nunca reabre una
+   revisión ya hecha y el vigilante no avisa por un issue cerrado (CHG-1072).
 6. Reparto con el auditor:
    - **El auditor** mira reglas, comportamiento y seguridad (`RULE:<código>`).
    - **La revisión UX** mira solo los requisitos visuales (`REQ-<pantalla>-VR-*`).
