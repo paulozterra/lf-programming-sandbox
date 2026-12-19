@@ -577,4 +577,5 @@
 | CHG-1105 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1503 |
 | CHG-1106 | EDITORIAL | CP3.5: integración verificada nativa req1426frontend5 (run 50399654303) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1505 |
 | CHG-1107 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1507 |
+| CHG-1108 | ADDITIVE | CI deploy-images: el build de la imagen de time-service resuelve Maven por el espejo T57 y el job solo construye cuando cambian sus entradas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1509 |
 | CHG-1109 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1511 |
