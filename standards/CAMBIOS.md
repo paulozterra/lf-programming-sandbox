@@ -573,7 +573,7 @@
 | CHG-1069 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1481 |
 | CHG-1070 | EDITORIAL | Arreglo de CHG-1065: la prueba T17 de ramas generadas usa un CHG de la ruta dentro de su rango |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1517 |
 | CHG-1071 | EDITORIAL | CP3.5: integración verificada nativa req1426backend22 (run 50357867863) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1483 |
-| CHG-1072 | ADDITIVE | Rutina UX: cada issue se valida con el formato de su tipo (ux-request y ux-review), nunca en silencio; vigilante y cierre de ux-request |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |
+| CHG-1072 | ADDITIVE | Rutina UX: cada issue se valida con el formato de su tipo (ux-request y ux-review), nunca en silencio; vigilante y cierre de ux-request |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1519 |
 | CHG-1073 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1488 |
 | CHG-1074 | EDITORIAL | CP3.5: integración verificada nativa req1426backend3 (run 50381322462) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1489 |
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
