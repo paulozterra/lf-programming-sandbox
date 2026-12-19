@@ -67,56 +67,78 @@ if query("SELECT to_regclass('flyway_schema_history') IS NOT NULL") != "t":
 query("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public")
 query(f"CREATE SCHEMA lf_exam_canary; CREATE TABLE {MARK} (id int)")
 
+# CHG-1034: each section is an independent case (lf_case): a failed section
+# ends only that case, the exit code is still the first failure and the last
+# stderr line lists every failure, as S2 reads it.
 # 1. The migration applies and creates its tables.
-if run(["-f", str(MIGRATION)]).returncode != 0:
-    fail("CANARY_DATA_MIGRATION the migration does not apply on a clean database")
-if present() != list(TABLES):
-    fail("CANARY_DATA_MIGRATION the migration does not create its tables")
+@lf_case
+def case_migration():
+    if run(["-f", str(MIGRATION)]).returncode != 0:
+        fail("CANARY_DATA_MIGRATION the migration does not apply on a clean database")
+    if present() != list(TABLES):
+        fail("CANARY_DATA_MIGRATION the migration does not create its tables")
+
 
 # 2. Constraints hold: a valid account is accepted; a domain in capitals, a
 # duplicate by lower(email) and a session of an unknown account are not.
-if not accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
-                f"VALUES ('ana@example.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
-    fail("CANARY_DATA_CONSTRAINT a valid account is rejected")
-if accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
-            f"VALUES ('luis@EXAMPLE.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
-    fail("CANARY_DATA_CONSTRAINT an e-mail with a domain in capitals is accepted")
-if accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
-            f"VALUES ('ANA@example.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
-    fail("CANARY_DATA_CONSTRAINT a duplicate e-mail (case-insensitive) is accepted")
-if accepted("INSERT INTO sbx_b2b_sessions (account_id, token_hash, expires_at) "
-            "VALUES (999999, repeat('0', 64), now() + interval '1 hour')"):
-    fail("CANARY_DATA_CONSTRAINT a session of an unknown account is accepted")
+@lf_case
+def case_constraints():
+    if not accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
+                    f"VALUES ('ana@example.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
+        fail("CANARY_DATA_CONSTRAINT a valid account is rejected")
+    if accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
+                f"VALUES ('luis@EXAMPLE.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
+        fail("CANARY_DATA_CONSTRAINT an e-mail with a domain in capitals is accepted")
+    if accepted("INSERT INTO sbx_b2b_accounts (email, password_hash, company_code, profile) "
+                f"VALUES ('ANA@example.test', {HASH}, 'EMP-01', 'SBX_B2B_OPERADOR')"):
+        fail("CANARY_DATA_CONSTRAINT a duplicate e-mail (case-insensitive) is accepted")
+    if accepted("INSERT INTO sbx_b2b_sessions (account_id, token_hash, expires_at) "
+                "VALUES (999999, repeat('0', 64), now() + interval '1 hour')"):
+        fail("CANARY_DATA_CONSTRAINT a session of an unknown account is accepted")
+
 
 # 3. The lookup index of the attempts exists.
-if query(f"SELECT count(*) FROM pg_indexes WHERE indexname = '{INDEX}'") != "1":
-    fail("CANARY_DATA_INDEX the attempts lookup index is missing")
+@lf_case
+def case_index():
+    if query(f"SELECT count(*) FROM pg_indexes WHERE indexname = '{INDEX}'") != "1":
+        fail("CANARY_DATA_INDEX the attempts lookup index is missing")
+
 
 # 4. A query over the schema answers: the account's open session.
-if not accepted("INSERT INTO sbx_b2b_sessions (account_id, token_hash, expires_at) "
-                "SELECT id, repeat('0', 64), now() + interval '1 hour' FROM sbx_b2b_accounts "
-                "WHERE email = 'ana@example.test'"):
-    fail("CANARY_DATA_QUERY a session of an existing account is rejected")
-if query("SELECT count(*) FROM sbx_b2b_sessions s JOIN sbx_b2b_accounts a ON a.id = s.account_id "
-         "WHERE a.email = 'ana@example.test' AND s.revoked_at IS NULL") != "1":
-    fail("CANARY_DATA_QUERY the open session of the account is not found")
+@lf_case
+def case_query():
+    if not accepted("INSERT INTO sbx_b2b_sessions (account_id, token_hash, expires_at) "
+                    "SELECT id, repeat('0', 64), now() + interval '1 hour' FROM sbx_b2b_accounts "
+                    "WHERE email = 'ana@example.test'"):
+        fail("CANARY_DATA_QUERY a session of an existing account is rejected")
+    if query("SELECT count(*) FROM sbx_b2b_sessions s JOIN sbx_b2b_accounts a ON a.id = s.account_id "
+             "WHERE a.email = 'ana@example.test' AND s.revoked_at IS NULL") != "1":
+        fail("CANARY_DATA_QUERY the open session of the account is not found")
+
 
 # 5. The rollback applies and removes this migration's objects and, with
 # Flyway's history present (here a minimal stand-in, CHG-0871, STD-DB-08),
 # only its own version's row, so Flyway applies the migration again.
-query("CREATE TABLE flyway_schema_history (version varchar(50), success boolean); "
-      "INSERT INTO flyway_schema_history VALUES ('0', true), ('1', true)")
-if run(["-f", str(ROLLBACK)]).returncode != 0:
-    fail("CANARY_DATA_ROLLBACK the rollback does not apply")
-if present():
-    fail("CANARY_DATA_ROLLBACK the rollback leaves tables of the migration")
-if query("SELECT to_regprocedure('sbx_b2b_touch_updated_at()') IS NULL") != "t":
-    fail("CANARY_DATA_ROLLBACK the rollback leaves the migration's function")
-if query("SELECT string_agg(version, ',' ORDER BY version) FROM flyway_schema_history") != "0":
-    fail("CANARY_DATA_ROLLBACK_HISTORY the rollback does not remove only its own version from Flyway's history")
-query("DROP TABLE flyway_schema_history")
+@lf_case
+def case_rollback():
+    query("CREATE TABLE flyway_schema_history (version varchar(50), success boolean); "
+          "INSERT INTO flyway_schema_history VALUES ('0', true), ('1', true)")
+    if run(["-f", str(ROLLBACK)]).returncode != 0:
+        fail("CANARY_DATA_ROLLBACK the rollback does not apply")
+    if present():
+        fail("CANARY_DATA_ROLLBACK the rollback leaves tables of the migration")
+    if query("SELECT to_regprocedure('sbx_b2b_touch_updated_at()') IS NULL") != "t":
+        fail("CANARY_DATA_ROLLBACK the rollback leaves the migration's function")
+    if query("SELECT string_agg(version, ',' ORDER BY version) FROM flyway_schema_history") != "0":
+        fail("CANARY_DATA_ROLLBACK_HISTORY the rollback does not remove only its own version from Flyway's history")
+    query("DROP TABLE flyway_schema_history")
+
 
 # 6. After the rollback, the migration applies again.
-if run(["-f", str(MIGRATION)]).returncode != 0 or present() != list(TABLES):
-    fail("CANARY_DATA_REAPPLY the migration does not apply again after its rollback")
+@lf_case
+def case_reapply():
+    if run(["-f", str(MIGRATION)]).returncode != 0 or present() != list(TABLES):
+        fail("CANARY_DATA_REAPPLY the migration does not apply again after its rollback")
+
+
 print("CANARY_DATA_PASS")

@@ -97,6 +97,18 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m pilot.workflow_entrypoint pilot/ux/ux_watchdog.py --sweep
+      - name: Programmer watchdog, notices only (CHG-1030, scheduled sweep only)
+        # LOTE_SIN_PROPUESTA (1 h ready without push) and
+        # PROGRAMADOR_SIN_RESPUESTA (Claude lot unclaimed for 2 h). Never
+        # changes the programmer (owner decision P2); never fails the job.
+        if: always() && github.event_name != 'workflow_run'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/programmer_watchdog.py --sweep
       - name: Record notified route failures in the EKB (T56, catalogued codes only)
         if: always()
         continue-on-error: true

@@ -43,13 +43,16 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
          "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path",
-         "rule-coverage", "early-t40")
+         "rule-coverage", "early-t40", "shadow-proposal")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
 # CHG-0963: the uncharged precheck on a real envelope runs the lot's visible
 # commands (Maven, Spring, PostgreSQL): same examiner job, facts compared.
-PRECHECK_KINDS = ("native-precheck",)
+PRECHECK_KINDS = ("native-precheck", "shadow-proposal")
+# CHG-1032: shadow-proposal takes "<task> <commit>": the commit whose envelope
+# (pilot/native_proposals/<task>.json, read as data) is the shadow's.
+SHADOW_REQUEST = re.compile(r"([a-z][a-z0-9_-]{0,31}) ([0-9a-f]{40})")
 # CHG-0984: the whole path of a registration variant (req1364frontend22) on
 # the real request: queue, brief, publish_exam with a synthetic exam (needs the
 # examiner's environment), registration, its T40, the Worker's gates. Same
@@ -122,6 +125,10 @@ REFERENCE_GATE_TIMEOUT = 15 * 60
 # envelope of req1338backend2's attempt 2 against its registered base, in a
 # disposable clone, with the examiner's environment; no exam is ever loaded.
 PRECHECK_TIMEOUT = 22 * 60
+# shadow-proposal (CHG-1032): the same precheck on a shadow envelope (Claude,
+# for a lot GPT programs), assigned to Claude only inside the process, plus the
+# real lane's refusal; closed facts, no exam (that leg is the owner's call).
+SHADOW_TIMEOUT = 23 * 60
 # retire-trigger (CHG-0965): the side's E2 retire trigger and stage watchdog
 # replayed on req-1338's real events (GitHub read with the job's read-only
 # token as of a past moment; every write recorded, none sent).
@@ -306,6 +313,13 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
             case["undo_from_sha"] = resolve_ref(repo, raw["undo_ref"], "UNDO_REF")
     if kind == "std-baseline":
         case["request"] = resolve_ref(repo, raw.get("request") or "", "TARGET")
+    if kind == "shadow-proposal":
+        request = " ".join((raw.get("request") or "").split())
+        if not request:
+            raise Rejected("REHEARSAL_REQUEST_MISSING")
+        if not SHADOW_REQUEST.fullmatch(request):
+            raise Rejected("REHEARSAL_REQUEST_INVALID")
+        case["request"] = request
     if not isinstance(case["expect"], list) or any(
             isinstance(e, dict) and "note" in e and (e["note"] is not True or "fact" not in e or "side" not in e)
             for e in case["expect"]):
@@ -686,6 +700,19 @@ def reference_gate_side(tree: Path, out_dir: Path) -> dict:
     return value
 
 
+def shadow_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    """CHG-1032: the side's precheck on a shadow envelope; closed facts."""
+    task, commit = SHADOW_REQUEST.fullmatch(case["request"]).groups()
+    report = out_dir / "shadow.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("shadow_rehearsal.py")), str(tree),
+                   str(report), task, commit], tree, clean_env(), timeout=SHADOW_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_SHADOW_PROPOSAL_NO_REPORT",
+        "facts": {"status": "REHEARSAL_SHADOW_PROPOSAL_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def precheck_side(tree: Path, out_dir: Path) -> dict:
     """CHG-0963: the side's uncharged precheck on a real envelope."""
     report = out_dir / "precheck.json"
@@ -1036,6 +1063,8 @@ def cmd_side(args) -> int:
         value = reference_gate_side(tree, out.parent)
     elif kind == "native-precheck":
         value = precheck_side(tree, out.parent)
+    elif kind == "shadow-proposal":
+        value = shadow_side(tree, case, out.parent)
     elif kind == "retire-trigger":
         value = retire_trigger_side(tree, out.parent, read_token)
     elif kind == "blocked-lot":
@@ -1123,7 +1152,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
                 "retire-trigger", "blocked-lot", "write-scope", "variant-path",
-                "rule-coverage", "early-t40"):
+                "rule-coverage", "early-t40", "shadow-proposal"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

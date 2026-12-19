@@ -38,6 +38,11 @@ V1_1_SHA256 = "b29a293c2945827043dc07d160a43f789153c6c45e27cfe0a0d759cb7e79b885"
 # CHG-1051: sha256 of the document the owner approved P3.5's extension in
 # (prompt-constructor-ficha-login-v6-4-20261216.md, 6112 bytes, 16/12/2026).
 APPROVED_V1_2_SHA256 = "44b575002f2cf7cc2b93eaeebc58dcbf095e1cd2e335ab93d5f4fc6757dffe2d"
+V1_2 = "analysis/profile/sandbox_technical_profile_v1_2.json"
+V1_2_SHA256 = "8ad1eed8a2e957bafd338aa58a0e5fa9764fa8baba5ddfa3b96a9fac3b7bd165"
+# CHG-1058: sha256 of the document with the owner's decisions of 17/12/2026
+# (decision-owner-home-y-visual-20261217.md, 2682 bytes): P3.4 and P3.9.
+APPROVED_V1_3_SHA256 = "5829b4266f972d879f191f4a4129b21e6adf15b4141feec93fc30cf7587d04fd"
 
 
 def _doc() -> dict:
@@ -62,14 +67,14 @@ def test_profile_is_current_and_its_view_is_the_approved_text():
     raw = (ROOT / tp.PATH).read_bytes()
     assert pin == {"schema_version": tp.PIN_VERSION, "path": tp.PATH,
                    "sha256": hashlib.sha256(raw).hexdigest(),
-                   "profile": "sandbox_technical_profile_v1_2", "version": "1.2"}
+                   "profile": "sandbox_technical_profile_v1_3", "version": "1.3"}
     doc = _doc()
     view = (ROOT / tp.VIEW_PATH).read_bytes()
     assert view == tp.render(doc)
     assert hashlib.sha256(view).hexdigest() == doc["approved_text"]["view_sha256"]
-    assert doc["approved_text"]["sha256"] == APPROVED_V1_2_SHA256
-    assert doc["approved_text"]["bytes"] == 6112
-    assert doc["approved_text"]["base"] == "perfil-tecnico-sandbox-v1.1-aprobado-20261214.md"
+    assert doc["approved_text"]["sha256"] == APPROVED_V1_3_SHA256
+    assert doc["approved_text"]["bytes"] == 2682
+    assert doc["approved_text"]["base"] == "prompt-constructor-ficha-login-v6-4-20261216.md"
     assert doc["content_sha256"] == tp.content_sha256(doc)
     assert tp.main(["--check"]) == 0
 
@@ -126,7 +131,7 @@ def test_v1_2_changes_only_p35_and_keeps_its_text():
     """CHG-1051 (owner, 16/12/2026): P3.5 is extended, never rewritten: a 502 or
     504 reaching the client is the ficha's network error, with no reference code.
     The other 5xx points (P2.11: 503; P3.6: unknown code) do not change."""
-    v11, v12 = json.loads((ROOT / V1_1).read_text("utf-8")), _doc()
+    v11, v12 = json.loads((ROOT / V1_1).read_text("utf-8")), json.loads((ROOT / V1_2).read_text("utf-8"))
     for key in ("schema_version", "status", "approved_by", "preamble", "sections"):
         assert v12[key] == v11[key], key
     assert v12["title"] == ("Perfil técnico del sandbox v1.2 · APROBADO por el owner (13/12/2026; "
@@ -139,19 +144,60 @@ def test_v1_2_changes_only_p35_and_keeps_its_text():
     assert "502 o 504" in p35["text"] and "sin código de referencia" in p35["text"]
     assert p35["approved_on"] == "2026-12-16" and p35["origin_classes"] == ["REV", "OWNER"]
     lines_old = (ROOT / tp.VERSIONS[V1_1][1]).read_bytes().splitlines()
-    lines_new = (ROOT / tp.VIEW_PATH).read_bytes().splitlines()
+    lines_new = (ROOT / tp.VERSIONS[V1_2][1]).read_bytes().splitlines()
     assert len(lines_old) == len(lines_new)
     changed = [b for a, b in zip(lines_old, lines_new) if a != b]
     assert changed[0] == ("# " + v12["title"]).encode("utf-8")
     assert [x.split(b" | ", 1)[0] for x in changed[1:]] == [b"| P3.5"]
 
 
+def test_v1_2_stays_in_the_repository_and_verifiable():
+    """CHG-1058: requests admitted with v1.2 keep that pin (rule 8)."""
+    pin, reason = tp.check(ROOT, path=V1_2)
+    assert reason is None
+    assert pin == {"schema_version": tp.PIN_VERSION, "path": V1_2, "sha256": V1_2_SHA256,
+                   "profile": "sandbox_technical_profile_v1_2", "version": "1.2"}
+    v12 = json.loads((ROOT / V1_2).read_text("utf-8"))
+    assert v12["approved_text"]["sha256"] == APPROVED_V1_2_SHA256
+    assert (ROOT / tp.VERSIONS[V1_2][1]).read_bytes() == tp.render(v12)
+
+
+def test_v1_3_changes_p34_and_adds_p39():
+    """CHG-1058 (owner, 17/12/2026): P3.4's "Vista de referencia" links by
+    session (to the default route with one, to the product's login without one,
+    never to itself); P3.9 is new: the client logs out even when the server does
+    not confirm it. Nothing else changes."""
+    v12, v13 = json.loads((ROOT / V1_2).read_text("utf-8")), _doc()
+    for key in ("schema_version", "status", "approved_by", "preamble", "sections"):
+        assert v13[key] == v12[key], key
+    assert v13["title"] == ("Perfil técnico del sandbox v1.3 · APROBADO por el owner (13/12/2026; "
+                            "P2.1 y P2.2 corregidos el 14/12/2026; P3.5 ampliado el 16/12/2026; "
+                            "P3.4 y P3.9 el 17/12/2026)")
+    old, new = {p["id"]: p for p in v12["points"]}, {p["id"]: p for p in v13["points"]}
+    assert [k for k in new if k not in old] == ["P3.9"]
+    assert list(new).index("P3.9") == list(new).index("P3.8") + 1
+    assert sorted(k for k in old if old[k] != new[k]) == ["P3.4"]
+    p34, p39 = new["P3.4"], new["P3.9"]
+    assert p34["text"].startswith('Una ruta de destino que aún no existe muestra una página "Vista de referencia"')
+    assert '"Ir a Inicio"' in p34["text"] and '"Volver al inicio de sesión"' in p34["text"]
+    assert "Nunca enlaza a la misma página" in p34["text"]
+    assert p34["origin_classes"] == ["REV", "OWNER"] and p34["approved_on"] == "2026-12-17"
+    assert "5xx o 401" in p39["text"] and "borra igual el token" in p39["text"] and "P2.7" in p39["text"]
+    assert p39["origin_classes"] == ["OWNER"] and p39["approved_on"] == "2026-12-17"
+    lines_old = (ROOT / tp.VERSIONS[V1_2][1]).read_bytes().splitlines()
+    lines_new = (ROOT / tp.VIEW_PATH).read_bytes().splitlines()
+    added = [x for x in lines_new if x not in lines_old]
+    assert [x.split(b" | ", 1)[0] for x in added[1:]] == [b"| P3.4", b"| P3.9"]
+    assert added[0] == ("# " + v13["title"]).encode("utf-8") and len(lines_new) == len(lines_old) + 1
+
+
 def test_one_record_per_point_with_text_origin_and_approval_date():
     doc = _doc()
     ids = [p["id"] for p in doc["points"]]
     assert ids == ([f"P1.{i}" for i in range(1, 15)] + [f"P2.{i}" for i in range(1, 13)]
-                   + [f"P3.{i}" for i in range(1, 9)] + ["P4"])
-    assert {p["id"] for p in doc["points"] if p["approved_on"] != "2026-12-13"} == {"P2.1", "P2.2", "P3.5"}
+                   + [f"P3.{i}" for i in range(1, 10)] + ["P4"])
+    assert {p["id"] for p in doc["points"] if p["approved_on"] != "2026-12-13"} == {
+        "P2.1", "P2.2", "P3.4", "P3.5", "P3.9"}
     assert doc["approved_by"] == "OWNER" and doc["status"] == "APROBADO"
     for point in doc["points"]:
         assert point["section"] == point["id"].split(".")[0]

@@ -1,0 +1,39 @@
+{
+  "schema_version": "DEPLOY_HANDOFF_PACKAGE_V2",
+  "project": "lf-sandbox",
+  "identity": {
+    "repo": "paulozterra/lf-programming-sandbox",
+    "commit_sha": "5b28cc55b4c5380340a6515489325423c2640f10",
+    "pr": 1260,
+    "chg": "CHG-0910",
+    "merged_at": "2026-12-10T03:04:16Z",
+    "package_sha256": "<la calcula el generador>"
+  },
+  "units": [
+    {"name": "time-service", "changed": true, "platform": "linux/arm64",
+     "build": {"context": "apps/time-service", "dockerfile": null}},
+    {"name": "web", "changed": false, "platform": "linux/arm64",
+     "build": {"context": "frontend", "dockerfile": null}}
+  ],
+  "runtime": {
+    "time-service": {
+      "port": 8080, "health_path": null,
+      "env": [
+        {"name": "DB_URL", "type": "url", "secret": true, "secret_ref": "lf-sandbox/time-service/db_url"},
+        {"name": "DB_USERNAME", "type": "string", "secret": true, "secret_ref": "lf-sandbox/time-service/db_username"},
+        {"name": "DB_PASSWORD", "type": "string", "secret": true, "secret_ref": "lf-sandbox/time-service/db_password"},
+        {"name": "APP_AUTH_DEFAULT_USERNAME", "type": "string", "secret": false},
+        {"name": "APP_AUTH_DEFAULT_PASSWORD_BCRYPT", "type": "string", "secret": true, "secret_ref": "lf-sandbox/time-service/demo_password"}
+      ]
+    }
+  },
+  "database": {"migrations": []},
+  "app_resources": {"changed": false},
+  "quality": {"ci_status": "success",
+              "ci_run": "https://github.com/paulozterra/lf-programming-sandbox/actions/runs/48461494191",
+              "integration_tests": "passed"},
+  "external_config": [],
+  "risk": {"level": "low", "breaking_changes": [],
+           "rollback": "Redesplegar la imagen anterior de time-service; este merge no trae migraciones.",
+           "maintenance_window": false}
+}

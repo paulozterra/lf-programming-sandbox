@@ -33,6 +33,12 @@ Este repo es el entorno de calificación de la Fase 2 (Programación). **No es p
    `frontend/public/brand/saly/` la foto de fondo del login de Saly (`SBX-SALY-ASSET-LOGIN-BG`, generada con IA por el
    equipo para el proyecto), tal cual, extraída del prototipo cifrado por la rutina UX en su PR. No se agregan otros
    fondos ni ilustraciones.
+   Excepción conocida (decisión del owner, 17/12/2026, CHG-1062): la fuente Inter (licencia OFL) se guarda en el
+   frontend (`frontend/public/fonts/`), tal cual, junto con su licencia, tomada solo de su distribución oficial
+   (`pilot/ux/official_fonts.json`), nunca del prototipo.
+   Excepción conocida (decisión del owner, 17/12/2026, CHG-1062): la rutina UX guarda capturas PNG de los prototipos en
+   `analysis/fixtures/<ficha>/mockups/` con su índice, solo como referencia visual. Nunca el HTML de los prototipos,
+   sus fuentes ni otros activos. El PR que las trae o las cambia entra con la etiqueta del owner.
 4. El oráculo de las pruebas ciegas vive fuera de este repo; no buscarlo ni reconstruirlo.
 5. Nada se despliega en la nube. Floci emula AWS en local; ningún endpoint de AWS en el código.
 6. Terminado = probado: el CI de este repo es la verificación; si no corrió, no está listo.

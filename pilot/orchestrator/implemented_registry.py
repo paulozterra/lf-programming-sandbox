@@ -466,6 +466,8 @@ REGISTRY_CODE = (
     "pilot/orchestrator/lot_recovery.py",
     "pilot/orchestrator/rule_fingerprint.py",
     "pilot/tools/maven_watch.py",
+    "pilot/ux/official_fonts.json",   # CHG-1062: read by visual_spec (FONT assets)
+    "pilot/ux/official_fonts.py",
     "pilot/ux/visual_ledger.py",
     "pilot/ux/visual_spec.py",
     "pilot/worker_v08/github_network_retry.py",

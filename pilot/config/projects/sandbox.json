@@ -197,5 +197,74 @@
     "pilot/runs",
     "pilot/worker_v08/native_tasks",
     "supabase/migrations"
-  ]
+  ],
+  "deploy": {
+    "schema_version": "LF_PROJECT_DEPLOY_V1",
+    "project_name": "lf-sandbox",
+    "units": [
+      {
+        "name": "time-service",
+        "path": "apps/time-service",
+        "build": {
+          "context": "apps/time-service",
+          "dockerfile": "apps/time-service/Dockerfile"
+        },
+        "platform": "linux/arm64",
+        "port": 8080,
+        "health_path": "/health",
+        "env": [
+          {
+            "name": "DB_URL",
+            "type": "url",
+            "secret": true,
+            "secret_ref": "lf-sandbox/time-service/db_url"
+          },
+          {
+            "name": "DB_USERNAME",
+            "type": "string",
+            "secret": true,
+            "secret_ref": "lf-sandbox/time-service/db_username"
+          },
+          {
+            "name": "DB_PASSWORD",
+            "type": "string",
+            "secret": true,
+            "secret_ref": "lf-sandbox/time-service/db_password"
+          },
+          {
+            "name": "APP_AUTH_DEFAULT_USERNAME",
+            "type": "string",
+            "secret": false
+          },
+          {
+            "name": "APP_AUTH_DEFAULT_PASSWORD_BCRYPT",
+            "type": "string",
+            "secret": true,
+            "secret_ref": "lf-sandbox/time-service/demo_password"
+          }
+        ]
+      },
+      {
+        "name": "web",
+        "path": "frontend",
+        "build": {
+          "context": "frontend",
+          "dockerfile": "frontend/Dockerfile"
+        },
+        "platform": "linux/arm64",
+        "port": 8080,
+        "health_path": "/",
+        "env": []
+      }
+    ],
+    "migrations": {
+      "tool": "flyway",
+      "path": "apps/time-service/src/main/resources/db/migration",
+      "unit": "time-service"
+    },
+    "environments": [
+      "local"
+    ],
+    "trigger": "workflow_dispatch"
+  }
 }

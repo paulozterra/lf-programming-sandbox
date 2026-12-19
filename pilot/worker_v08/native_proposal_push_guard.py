@@ -111,6 +111,13 @@ def validate_proposal_only(control: Path, proposal_sha: str, *, main_sha: str | 
         raise ProposalPushBlocked("NATIVE_PUSH_JSON_INVALID") from exc
     if not isinstance(obj, dict):
         raise ProposalPushBlocked("NATIVE_PUSH_JSON_OBJECT_REQUIRED")
+    # CHG-1029: one author per lot. An admitted programmer that is not the
+    # one the owner assigned to this lot on trusted main is refused before
+    # the Worker, without charge. Any other author keeps today's path (the
+    # Worker's NATIVE_AUTHOR_INVALID).
+    author = obj.get("author")
+    if author in ("GPT_NATIVE", "CLAUDE_NATIVE") and author != _assigned_author(control, task):
+        raise ProposalPushBlocked("NATIVE_AUTHOR_MISMATCH")
     # T38: a patch that cannot be applied to the registered base never reaches
     # the Worker, so it cannot spend an attempt. Checked against an index built
     # from the base tree; nothing from the proposal is executed or checked out.
@@ -124,6 +131,19 @@ def validate_proposal_only(control: Path, proposal_sha: str, *, main_sha: str | 
             raise ProposalPushBlocked("NATIVE_PUSH_PATCH_NOT_APPLICABLE")
     return {"proposal_commit_sha": proposal_sha, "base_commit_sha": base,
             "proposal_path": path, "task": task, "scope_valid": True}
+
+def _assigned_author(control: Path, task: str) -> str:
+    """The lot's programmer from the trusted main checkout (control)."""
+    root = str(Path(__file__).resolve().parents[2])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from pilot.orchestrator.programmer_assignment import AssignmentError, assigned_author
+    from pilot.orchestrator.request_lifecycle import RequestStateError
+    try:
+        return assigned_author(task, root=control)
+    except (AssignmentError, RequestStateError) as exc:
+        raise ProposalPushBlocked("NATIVE_AUTHOR_ASSIGNMENT_UNRESOLVED") from exc
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()

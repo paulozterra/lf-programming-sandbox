@@ -1,0 +1,16 @@
+{
+  "schema_version": "LF_PROGRAMMER_ROUTINE_V1",
+  "change": "CHG-1031",
+  "routine": "Programador LF",
+  "wake_label": "lf-lot-ready",
+  "owner_label": "lf-programmer-claude",
+  "daily_attempt_cap": 12,
+  "max_lots_at_once": 2,
+  "exam_first": true,
+  "claim_window_minutes": 90,
+  "claim_settle_seconds": 10,
+  "forbidden_env": ["PILOT_HOLDOUT_AGE_KEY", "PILOT_PROTOTYPE_AGE_KEY"],
+  "sparse_excludes": ["/pilot/holdouts/", "/pilot/runs/*/claude_meta/"],
+  "git_identity": {"name": "LF Programador Claude", "email": "programador-claude@lf-sandbox.invalid"},
+  "github_identity": {"expected_login": null, "provisional": "owner"}
+}

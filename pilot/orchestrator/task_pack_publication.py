@@ -176,5 +176,8 @@ def regenerate_pack_from_registered_base(root: Path, request: str, task: str,
     if produced != expected:
         block("TASK_PACK_HASH_MISMATCH")
     from native_submission_contract import enrich_request
-    companion.write_bytes(canonical(enrich_request(meta, spec)))
+    from pilot.orchestrator.programmer_assignment import author_for, AUTHORS, DEFAULT
+    author = author_for(request, task, root=root)
+    companion.write_bytes(canonical(enrich_request(meta, spec) if author == AUTHORS[DEFAULT]
+                                    else enrich_request(meta, spec, author)))
     return verify_published_pair(root, request, task, expected)
