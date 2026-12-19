@@ -1,0 +1,31 @@
+{
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "lots": "pilot/runs/req-1426/lots.json",
+  "browser_rules": [
+    "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+    "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND"
+  ],
+  "control_rules": [
+    "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND"
+  ],
+  "frontend_prefix": "frontend/",
+  "frontend_files": [
+    "frontend/src/app/saly-login/page.tsx",
+    "frontend/src/lib/sbx-saly-login.ts"
+  ],
+  "timeout_markers": [
+    "AbortController",
+    "AbortSignal",
+    "signal:",
+    "setTimeout",
+    "timeout"
+  ],
+  "blur_validation_markers": [
+    "onBlur"
+  ]
+}

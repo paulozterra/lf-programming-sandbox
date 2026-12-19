@@ -1,0 +1,24 @@
+{
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "log_lines": 357,
+  "password_occurrences": 0,
+  "wrong_password_occurrences": 0,
+  "email_occurrences": {
+    "checker@saly.test": 0,
+    "maker@saly.test": 0,
+    "inactivo@saly.test": 0,
+    "no-existe@saly.test": 0,
+    "bloqueo-ficticio@saly.test": 0,
+    "sin-portal@saly.test": 0
+  },
+  "any_at_saly_test": 0,
+  "audit_events": {
+    "AUTHENTICATED": 11,
+    "INVALID_CREDENTIALS": 51,
+    "LOCKED": 4,
+    "LOGOUT": 3,
+    "SESSION_REPLACED": 7
+  },
+  "audit_lines_with_correlation": 76,
+  "verdict": "OK"
+}

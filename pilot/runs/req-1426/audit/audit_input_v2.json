@@ -1,0 +1,90 @@
+{
+  "acceptance_criteria": [
+    "RULE:SBX-SALY-LOGIN-R-A11Y-INTERACTION :: Foco visible, uso con teclado, etiquetas en todos los controles y área táctil mínima de 44 px.",
+    "RULE:SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY :: Errores y avisos llevan icono y texto además del color.",
+    "RULE:SBX-SALY-LOGIN-R-AUDIT-EVENTS :: Ingresos exitosos, fallos, bloqueos, reemplazo de sesión y cierre de sesión se auditan en el servidor con identificador de correlación.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK :: Mientras se escribe la contraseña con Bloq Mayús activo aparece una nota bajo el campo; desaparece al salir del campo.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION :: Cada campo se valida al salir de él y al enviar. Si hay errores no se envía nada y el foco va al primer campo con error.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE :: Ante credenciales inválidas, cuenta inexistente, inactiva o sin permiso en el portal, se muestra el mismo mensaje y se tarda lo mismo; nunca se dice qué dato falló.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL :: El usuario usa el mismo correo y contraseña en todos los portales de Saly, pero cada portal tiene su propia sesión y sus propios permisos; entrar a uno no da acceso a otro.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS :: Se permite pegar y autocompletar: el correo usa autocomplete=username y la contraseña autocomplete=current-password.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY :: La contraseña no se guarda en el navegador, registros, analítica ni grabaciones. Tras un intento fallido el campo se vacía.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE :: Un botón con ojo alterna la contraseña entre visible y oculta, sin cambiar el valor; su etiqueta accesible cambia entre «Mostrar contraseña» y «Ocultar contraseña».",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY :: El navegador nunca valida credenciales por sí mismo; ante cualquier falla del servicio no se concede acceso.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT :: Mientras hay un intento en curso, el botón muestra «Ingresando…», queda deshabilitado y se ignoran envíos repetidos.",
+    "RULE:SBX-SALY-LOGIN-R-AUTH-TIMEOUT :: Si el servicio no responde en el tiempo de la política, se muestra el error de conexión y no se reintenta solo.",
+    "RULE:SBX-SALY-LOGIN-R-DATA-ACCOUNTS :: Las cuentas que pueden entrar al portal viven en la base del sandbox (migraciones Flyway del mismo servicio). Cada cuenta guarda correo, perfil, estado y si tiene acceso al portal Empresas; la contraseña solo como hash. El correo es único sin distinguir mayúsculas. Cuentas inactivas, restringidas o sin acceso al portal se tratan como credenciales inválidas hacia afuera. No se toca el login B2B existente.",
+    "RULE:SBX-SALY-LOGIN-R-DATA-ATTEMPTS :: Cada intento fallido se registra con la cuenta o el correo normalizado, la hora, el resultado y el correlation id; nunca la contraseña. El bloqueo temporal se calcula desde ese registro y sobrevive a reinicios.",
+    "RULE:SBX-SALY-LOGIN-R-DATA-SESSIONS :: La sesión emitida se registra (solo el hash del token, la cuenta, el portal, creación, último uso, vencimiento y revocación). Al autenticar se revoca la sesión activa anterior de la misma cuenta y portal en la misma transacción. Cerrar sesión revoca el registro; un token revocado o vencido se rechaza.",
+    "RULE:SBX-SALY-LOGIN-R-DESIGN-TOKENS :: Colores, tipografía y medidas salen de los tokens de la ficha; nada escrito a mano.",
+    "RULE:SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE :: Cada error muestra título, mensaje y botón, más un código de referencia; nunca detalles técnicos.",
+    "RULE:SBX-SALY-LOGIN-R-ERROR-TRACE :: El servidor registra cada error y genera un trace_code y un correlation_id; el cliente no registra ocurrencias.",
+    "RULE:SBX-SALY-LOGIN-R-INT-LOGIN-API :: El formulario envía correo y contraseña a POST /api/saly/auth/login. En el contrato, email y password son obligatorios (schema_required); toda petición que no cumpla el esquema la responde el servidor como credenciales inválidas (401), nunca con un error de esquema (400 o 422). Con AUTHENTICATED la respuesta trae el session_token y su vencimiento; en los demás casos, el resultado, el identificador de correlación y, si falla, el código de error de la ficha y su trace_code. Campos vacíos o mal formados se tratan como credenciales inválidas.",
+    "RULE:SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE :: Tras autenticar se vuelve a la ruta interna pedida antes del login (?next=); si no hay o no es interna, se va a Inicio (/saly-inicio). Nunca a una ruta externa. Quien ya tiene sesión válida y entra al login va directo a Inicio.",
+    "RULE:SBX-SALY-LOGIN-R-INT-SESSION-ISSUE :: Con AUTHENTICATED el servidor emite la sesión del portal Empresas y devuelve su session_token. El navegador lo guarda en sessionStorage (clave sbx-saly-session-token) y lo envía en cada llamada protegida como Authorization: Bearer <token>; nunca en cookies, URL ni registros. Todas las pantallas protegidas de Saly aceptan esa misma sesión y la validan con el mismo servicio; si la rechazan, responden 401 con el motivo y el navegador borra el token y va a /saly-login.",
+    "RULE:SBX-SALY-LOGIN-R-LINKS-PENDING :: Términos, Privacidad y Soporte no tienen destino oficial todavía: Soporte abre un aviso informativo y los legales no navegan. No se inventan direcciones.",
+    "RULE:SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES :: Duraciones, esperas, bloqueos y vencimientos se leen de parámetros centrales con unidad y valor seguro si faltan.",
+    "RULE:SBX-SALY-LOGIN-R-PRIVACY-NO-PII :: Analítica, registros y errores no reciben el correo ni la contraseña.",
+    "RULE:SBX-SALY-LOGIN-R-RECOVERY-ENTRY :: «¿Olvidaste tu contraseña?» lleva a /saly-recuperar, flujo aparte que no forma parte de esta ficha.",
+    "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS :: Móvil hasta 767 px (marca arriba, sin panel lateral), tableta de 768 a 1023 px y escritorio desde 1024 px (panel de marca a la izquierda y formulario a la derecha).",
+    "RULE:SBX-SALY-LOGIN-R-SECURITY-ANTIBOT :: Se aplica primero una verificación anti-bot invisible; solo ante riesgo se muestra un desafío.",
+    "RULE:SBX-SALY-LOGIN-R-SECURITY-LOCKOUT :: Igual que en el login B2B: antes de verificar la contraseña, el servidor recorre en orden los fallos de credenciales ya guardados del correo posteriores al último ingreso exitoso, sin ventana de tiempo. Cada 5 fallos seguidos fijan un bloqueo hasta 15 minutos después del quinto; los fallos ocurridos durante un bloqueo no cuentan, y al terminar el bloqueo la cuenta vuelve a cero. Si en este momento hay un bloqueo vigente, responde 429 LOCKED sin verificar la contraseña, con el aviso de acceso limitado. Si no, verifica la contraseña y un fallo responde 401 y se guarda. Así, el quinto fallo todavía responde 401 y el bloqueo rige desde el intento siguiente. Los valores salen de la política, no del código; son provisionales (decisión del owner del 14/12/2026) y Análisis los puede cambiar después.",
+    "RULE:SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL :: Un login exitoso reemplaza, sin preguntar, la sesión anterior del mismo usuario en el mismo portal. Un intento fallido no la reemplaza.",
+    "RULE:SBX-SALY-LOGIN-R-THEME-RESOLUTION :: El selector «Apariencia» ofrece Automático, Claro y Oscuro. Se aplica la preferencia guardada; si no hay, la del sistema; si tampoco, claro."
+  ],
+  "authority_refs": [
+    {
+      "expected_sha256": "537c72f5dfa53e05cadf9843bae3750aa994a9a9891bb0d38c6dba00832e0c5b",
+      "resolution_status": "DECLARED_ONLY",
+      "resolved_revision": "9b7d87a826ecf19477e81690713d23d844a95f57",
+      "uri": "github://paulozterra/lf-programming-sandbox@9b7d87a826ecf19477e81690713d23d844a95f57/pilot/runs/req-1426/analysis.json"
+    },
+    {
+      "expected_sha256": "dcfbe3d72d67dfbc590d744b5c96a8ac18dc6aa4e72e9c3d5d77844ce1f0bcec",
+      "resolution_status": "DECLARED_ONLY",
+      "resolved_revision": "9b7d87a826ecf19477e81690713d23d844a95f57",
+      "uri": "github://paulozterra/lf-programming-sandbox@9b7d87a826ecf19477e81690713d23d844a95f57/pilot/runs/req-1426/lots.json"
+    }
+  ],
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "consumer_targets": [
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+    "apps/time-service/src/test/java/lf/sandbox/time/sbxsalylogin/SolK248c4ac37bd7CharacterizationTest.java",
+    "frontend/src/app/saly-login/page.tsx",
+    "frontend/src/lib/sbx-saly-login.ts"
+  ],
+  "entrypoints": [
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+    "apps/time-service/src/test/java/lf/sandbox/time/sbxsalylogin/SolK248c4ac37bd7CharacterizationTest.java",
+    "contracts/sbx-saly-login.openapi.yaml",
+    "frontend/src/app/saly-login/page.tsx",
+    "frontend/src/lib/sbx-saly-login.ts",
+    "frontend/visible-tests/sol-k7fe1dd495c3f.json"
+  ],
+  "evidence_destination": "pilot/runs/req-1426/audit",
+  "freshness_budget_ms": null,
+  "ig_execution_required": false,
+  "new_e2e_requested": false,
+  "objective": "Auditar la implementación integrada del pedido req-1426 contra su ficha (reglas) y sus contratos, leyendo el código real en 9b7d87a826ec.",
+  "performance_budget_ms": null,
+  "read_scope": [
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+    "apps/time-service/src/test/java/lf/sandbox/time/sbxsalylogin/SolK248c4ac37bd7CharacterizationTest.java",
+    "contracts/sbx-saly-login.openapi.yaml",
+    "frontend/src/app/saly-login/page.tsx",
+    "frontend/src/lib/sbx-saly-login.ts",
+    "frontend/visible-tests/sol-k7fe1dd495c3f.json",
+    "pilot/runs/req-1426/analysis.json",
+    "pilot/runs/req-1426/lots.json"
+  ],
+  "repository": "paulozterra/lf-programming-sandbox",
+  "sample_n": 1,
+  "schema_version": "LF_DEEP_AUDIT_INPUT_V2",
+  "write_scope": [
+    "TEST_LOCAL",
+    "UPDATE_DRAFT_PR"
+  ]
+}

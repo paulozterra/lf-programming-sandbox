@@ -1,0 +1,98 @@
+{
+  "base_url": "http://127.0.0.1:18080",
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "psql": [
+    "psql",
+    "-h",
+    "127.0.0.1",
+    "-p",
+    "55432",
+    "-U",
+    "pilot",
+    "-d",
+    "pilot",
+    "-At",
+    "-c"
+  ],
+  "active_email": "checker@saly.test",
+  "active_email_variant": "  CHECKER@Saly.Test ",
+  "second_email": "maker@saly.test",
+  "inactive_email": "inactivo@saly.test",
+  "missing_email": "no-existe@saly.test",
+  "lock_email": "bloqueo-ficticio@saly.test",
+  "drift_email": "maker@saly.test",
+  "no_portal_email": "sin-portal@saly.test",
+  "wrong_password": "Clave-Errada-9",
+  "sqli_email": "x'or'1'='1@saly.test",
+  "malformed_email": "sin-arroba",
+  "evil_origin": "https://evil.example",
+  "timing_rounds": 12,
+  "max_failures": 5,
+  "trace_pattern": "^SBX-[0-9]{8}-[A-Z0-9]{8}$",
+  "lock_seconds": 900,
+  "no_portal_profile": "SBX-SALY-PROFILE-LIMITED",
+  "lock_cases": [
+    {
+      "name": "lock_active_first_failure_older_than_15min",
+      "offsets_min": [
+        17,
+        14,
+        13,
+        12,
+        3
+      ],
+      "password": "correct",
+      "expect_status": 429
+    },
+    {
+      "name": "lock_expired_counter_reset",
+      "offsets_min": [
+        40,
+        38,
+        36,
+        34,
+        32
+      ],
+      "password": "correct",
+      "expect_status": 200
+    },
+    {
+      "name": "failures_during_lock_do_not_count",
+      "offsets_min": [
+        40,
+        39,
+        38,
+        37,
+        36,
+        30,
+        29,
+        28,
+        27
+      ],
+      "password": "correct",
+      "expect_status": 200
+    },
+    {
+      "name": "four_failures_after_expired_lock_fifth_is_401",
+      "offsets_min": [
+        40,
+        39,
+        38,
+        37,
+        36,
+        20,
+        19,
+        18,
+        17
+      ],
+      "password": "wrong",
+      "expect_status": 401
+    },
+    {
+      "name": "sixth_after_new_fifth_is_429",
+      "offsets_min": null,
+      "password": "correct",
+      "expect_status": 429
+    }
+  ]
+}
