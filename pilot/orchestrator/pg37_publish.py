@@ -5,6 +5,7 @@ import argparse,json,os,subprocess
 from pathlib import Path
 import chain_lots
 from pilot.orchestrator.request_lifecycle import request_state, RequestStateError, OPEN, inactive_reason, require_open
+import pg37_evidence
 from pg37_evidence import generate,render,canonical,digest,validate_record
 from pilot.config.project_config import storage_path
 
@@ -99,32 +100,38 @@ def replace_drafts(request,old,info,head):
           "sin etiqueta; requiere revisión del owner antes de etiquetarlo.")
   chain_lots.run("gh","pr","comment",url,"--repo",chain_lots.REPO,"--body",note)
  return [d["number"] for d in old]
+def _state(folder):
+ path=folder/"state.json"
+ if path.is_symlink() or not path.is_file():return None
+ return json.loads(path.read_text("utf-8"))
+def _cp37(function,*args):
+ # CHG-1043: the shared inputs keep CP3.7's own error codes.
+ try:return function(*args)
+ except ValueError as exc:
+  if str(exc)=="REPORT_RULE_LEDGER_INVALID":raise ValueError("CP37_RULE_LEDGER_INVALID") from None
+  if str(exc)=="REPORT_VISUAL_LEDGER_INVALID":raise ValueError("CP37_VISUAL_LEDGER_INVALID") from None
+  raise
 def closure_ledger(folder):
  """CHG-0911: the closure rule ledger CHAIN_COMPLETE stored in state.json
  (new requests only); the H_REPORT shows it rule by rule."""
- path=folder/"state.json"
- if path.is_symlink() or not path.is_file():return None
- ledger=json.loads(path.read_text("utf-8")).get("rule_ledger")
- if ledger is not None:
-  from pilot.orchestrator.rule_ledger import valid_snapshot
-  if not valid_snapshot(ledger):raise ValueError("CP37_RULE_LEDGER_INVALID")
- return ledger
+ return _cp37(pg37_evidence.closure_rule_ledger,_state(folder))
 def closure_visual(folder):
  """CHG-1007: the closure visual ledger CHAIN_COMPLETE stored in state.json."""
- path=folder/"state.json"
- if path.is_symlink() or not path.is_file():return None
- from pilot.ux.visual_closure import from_state
- try:return from_state(json.loads(path.read_text("utf-8")))
- except ValueError:raise ValueError("CP37_VISUAL_LEDGER_INVALID")
+ return _cp37(pg37_evidence.closure_visual_ledger,_state(folder))
 def closure_programmers(folder):
  """CHG-1028: the request's programmer assignment for the H_REPORT, only when
  some lot is or was Claude's (None otherwise: the report does not change)."""
  from pilot.orchestrator import programmer_assignment as pa
  request=folder.name
  if not pa.REQUEST.fullmatch(request):return None
- value=pa.read_file(folder/pa.FILE,request)
- if value is None or not pa.any_claude(request,value=value):return None
- return {"tasks":value["tasks"],"history":pa.history_by_task(request,value=value)}
+ return pg37_evidence.closure_programmer_rows(request,pa.read_bytes(folder/pa.FILE))
+def folder_report(request,rows,folder):
+ """CHG-1043: the H_REPORT of a request folder, by the one shared function
+ (pg37_evidence.closure_report) that T9 also verifies with."""
+ from pilot.orchestrator import programmer_assignment as pa
+ assignment=pa.read_bytes(folder/pa.FILE) if pa.REQUEST.fullmatch(request) else None
+ return _cp37(lambda *args:pg37_evidence.closure_report(*args,render_report=render),
+              request,rows,_state(folder),assignment)
 def report_progress(root,request,lots,completed):
  """Reuse exact existing per-lot evidence. A foreign/malformed report is not
  permission to overwrite historical bytes, even on an open issue.
@@ -147,7 +154,7 @@ def report_progress(root,request,lots,completed):
   row=validate_record(json.loads(path.read_text("utf-8")),request,lot["id"],sha)
   known[lot["id"]]=row
  existing=target.read_bytes() if target.exists() else None
- if existing is not None and existing!=render(request,list(known.values()),closure_ledger(folder),closure_visual(folder),closure_programmers(folder)).encode("utf-8"):
+ if existing is not None and existing!=folder_report(request,list(known.values()),folder).encode("utf-8"):
   raise ValueError("CP37_EXISTING_REPORT_UNRESOLVED")
  return folder,known,missing,existing is not None and not missing
 
@@ -223,9 +230,7 @@ def reconcile(source_run_id,*,root=ROOT,evidence_generator=generate,publisher=No
     if ((not old and chain_lots.pending_draft(f"lf/evidence/{request}-"))
         or chain_lots.run("git","ls-remote","--heads","origin",branch)):
      results.append({"request":request,"status":"REPORT_DRAFT_ALREADY_PRESENT"});continue
-    summary=render(request,records,closure_ledger(storage_path("requests_root",root=root)/request),
-                   closure_visual(storage_path("requests_root",root=root)/request),
-                   closure_programmers(storage_path("requests_root",root=root)/request))
+    summary=folder_report(request,records,storage_path("requests_root",root=root)/request)
     if old:
      # CHG-0851: regenerate by content, not by base.
      wanted=report_files(root,request,new,summary)

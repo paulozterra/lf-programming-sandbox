@@ -134,6 +134,11 @@ def read(request: str, *, root: Path = ROOT) -> dict | None:
 
 def read_file(path: Path, request: str) -> dict | None:
     """``read`` for a known request folder file (no storage lookup)."""
+    return parse(read_bytes(path), request)
+
+
+def read_bytes(path: Path) -> bytes | None:
+    """CHG-1043: the raw file of a request folder, or None when there is none."""
     path = Path(path)
     if path.is_symlink() or path.parent.is_symlink():
         _deny("SYMLINK")
@@ -142,8 +147,19 @@ def read_file(path: Path, request: str) -> dict | None:
     if not path.is_file():
         _deny("NOT_A_FILE")
     try:
-        value = json.loads(path.read_text("utf-8"))
-    except (OSError, UnicodeError, ValueError):
+        return path.read_bytes()
+    except OSError:
+        _deny("JSON")
+
+
+def parse(raw: bytes | None, request: str) -> dict | None:
+    """CHG-1043: the validated assignment from its raw bytes (a working tree
+    or a pinned main revision), None when there is no file."""
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (AttributeError, UnicodeError, ValueError):
         _deny("JSON")
     return validate(value, request)
 

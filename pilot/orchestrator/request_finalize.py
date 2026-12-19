@@ -255,19 +255,19 @@ def evidence_records(view, slug, ids, merged):
 def closure_ledger(view, slug):
     """CHG-0911: the closure rule ledger CHAIN_COMPLETE stored in state.json
     (new requests only), or None. A malformed one is never rendered."""
-    from pilot.orchestrator.rule_ledger import valid_snapshot
-    ledger = read_state(view, slug).get("rule_ledger")
-    if ledger is not None and not valid_snapshot(ledger):
+    from pilot.orchestrator.pg37_evidence import closure_rule_ledger
+    try:
+        return closure_rule_ledger(read_state(view, slug))
+    except ValueError:
         deny()
-    return ledger
 
 
 def closure_visual(view, slug):
     """CHG-1007: the closure visual ledger CHAIN_COMPLETE stored in state.json,
     or None. A malformed one is never rendered."""
-    from pilot.ux.visual_closure import from_state
+    from pilot.orchestrator.pg37_evidence import closure_visual_ledger
     try:
-        return from_state(read_state(view, slug))
+        return closure_visual_ledger(read_state(view, slug))
     except ValueError:
         deny()
 
@@ -284,9 +284,17 @@ def new_request(view, slug):
 
 
 def verified_report(view, slug, ids, merged):
-    from pilot.orchestrator.pg37_evidence import render
-    expected = render(slug, evidence_records(view, slug, ids, merged),
-                      closure_ledger(view, slug), closure_visual(view, slug)).encode("utf-8")
+    """CHG-1043: the H_REPORT on main must be exactly the one shared report
+    (pg37_evidence.closure_report) that CP3.7 and CP3.6 write: evidence rows,
+    rule and visual ledgers and, when some lot is or was Claude's, the
+    programmers ("Programador por lote")."""
+    from pilot.orchestrator.pg37_evidence import ASSIGNMENT_FILE, closure_report
+    rows = evidence_records(view, slug, ids, merged)
+    try:
+        expected = closure_report(slug, rows, read_state(view, slug), view.read(
+            request_path(slug) + "/" + ASSIGNMENT_FILE)).encode("utf-8")
+    except ValueError:
+        deny()
     if view.read(request_path(slug) + "/H_REPORT.md") != expected:
         deny()
     return hashlib.sha256(expected).hexdigest()
