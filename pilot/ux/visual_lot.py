@@ -5,20 +5,21 @@ The UX routine's PR writes, in the ficha, ``visual_spec.json`` and
 from the spec's GATE criteria; CI checks they agree, ``visual_tests
 --check-fichas``). A FRONTEND lot of that screen then gets:
 
-* the suite in its context (GPT sees the cases, with the screen size and the
-  theme in each case id, from the first attempt), and
+* every case of the suite, compact, in its ``especificacion_visual.json``
+  (CHG-1061; CHG-1006 listed the suite file itself in the context: the same
+  cases, about twice the bytes), so GPT sees them, with the screen size and
+  the theme, from the first attempt; the file stays in the workspace, and
 * one more acceptance command, ``frontend-visual-suite``: the pinned
   ``playwright_gate.py --suite-file <ficha>/visual_tests.json
   --mutation-check``, which measures the real page (box sizes and computed
   styles per screen size and theme). The precheck and the visible feedback
   run the same commands.
 
-Only when the stage is ENFORCED and the request was created after
-``applies_to_requests_created_after``: in SHADOW (today) and for requests
-created before the cutoff, ``binding`` is None and every template is byte
-for byte what it was (CP3.6 regenerates pending lots with the same
-answer). With ENFORCED and no cutoff, nothing is added either: the owner
-sets both together.
+Only when the stage is ENFORCED for the request (CHG-1061:
+``ux_request.effective_mode``, a request created after
+``enforced_for_requests_created_after``): in SHADOW and for requests created
+before the cut, ``binding`` is None and every template is byte for byte what
+it was (CP3.6 regenerates pending lots with the same answer).
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ COMMAND = "frontend-visual-suite"
 GATE = "pilot/worker_v08/playwright_gate.py"
 
 
-def _request_date(root: Path, run: str) -> str | None:
+def request_date(root: Path, run: str) -> str | None:
     from pilot.config.project_config import storage_path
     meta = storage_path("requests_root", root=Path(root)) / run / "request_meta.json"
     try:
@@ -44,11 +45,13 @@ def _request_date(root: Path, run: str) -> str | None:
 def binding(root: Path, run: str, cfg: dict | None = None) -> dict | None:
     """{"fixture", "path", "cases"} for the FRONTEND lots of ``run``, or None."""
     cfg = cfg or ux_request.config()
-    cutoff = cfg.get("applies_to_requests_created_after")
-    if cfg.get("mode") != "ENFORCED" or not cutoff:
+    # CHG-1061: only a request whose stage is ENFORCED (created after the cut),
+    # never one the stage calls LEGACY (applies_to_requests_created_after).
+    created = request_date(root, run)
+    legacy = cfg.get("applies_to_requests_created_after")
+    if legacy and (not created or created <= str(legacy)):
         return None
-    created = _request_date(root, run)
-    if not created or created <= str(cutoff):
+    if ux_request.effective_mode(cfg, created) != "ENFORCED":
         return None
     from pilot.config.project_config import storage_path
     from analysis.host.request_catalog import resolve

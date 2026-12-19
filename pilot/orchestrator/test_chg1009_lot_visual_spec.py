@@ -62,8 +62,7 @@ def _lot(root):
 def _gated(task_spec):
     spec = copy.deepcopy(task_spec)
     spec["acceptance_commands"].append(dict(GATE))
-    spec["context_path_patterns"] = sorted(set(spec["context_path_patterns"] + [SUITE]))
-    return spec
+    return spec   # CHG-1061: the suite file is no longer a context path
 
 
 def test_every_lot_without_the_visual_suite_is_byte_identical(pinned):
@@ -85,22 +84,37 @@ def test_gated_frontend_lot_gets_the_spec_beside_pantalla(pinned):
     doc = json.loads(after["especificacion_visual.json"])
     raw = (pinned / FICHA / "visual_spec.json").read_bytes()
     spec = json.loads(raw)
-    assert doc["schema_version"] == "LF_LOT_VISUAL_SPEC_V1" and doc["area"] == "FRONTEND"
+    assert doc["schema_version"] == "LF_LOT_VISUAL_SPEC_V2" and doc["area"] == "FRONTEND"
     assert doc["spec_sha256"] == hashlib.sha256(raw).hexdigest() and doc["suite_path"] == SUITE
     assert doc["spec"] == {k: v for k, v in spec.items() if k != "criteria"}  # verbatim, criteria in the suite
     assert doc["criteria_in_suite"] == len(spec["criteria"]) > 0
     assert {"composition", "scale", "components", "hooks", "assets", "requirements"} <= set(doc["spec"])
     assert len(after["especificacion_visual.json"]) <= bc.VISUAL_MAX_BYTES
+    # CHG-1061: every case of the suite, compact, with nothing left out.
+    suite_raw = (pinned / SUITE).read_bytes()
+    suite = json.loads(suite_raw)
+    assert doc["suite_sha256"] == hashlib.sha256(suite_raw).hexdigest()
+    assert doc["suite"]["path"] == {c["path"] for c in suite["cases"]}.pop()
+    assert doc["suite"]["covers"] == suite["covers"] and doc["suite"]["cases"] == len(suite["cases"])
+    codes = {(v["width"], v["height"]): v["code"] for v in spec["viewports"]}
+    flat = {row["id"]: (selector, row) for selector, rows in doc["suite"]["by_selector"].items()
+            for row in rows}
+    assert len(flat) == len(suite["cases"])
+    for case in suite["cases"]:
+        selector, row = flat[case["id"]]
+        assert selector == case["selector"] and row["color_scheme"] == case["color_scheme"]
+        assert row["viewport"] == codes[(case["viewport"]["width"], case["viewport"]["height"])]
+        assert (row.get("css"), row.get("box")) == (case.get("css"), case.get("box"))
+    assert b"\n  " not in after["especificacion_visual.json"]             # written compact
 
 
 def test_budget_of_the_saly_login_frontend_lot(pinned):
-    """The stored registration on main plus the suite (CHG-1006) and this spec
-    stays under the template's max_context_bytes."""
+    """The stored registration on main plus this material (spec and every case
+    of the suite, CHG-1061) stays under the template's max_context_bytes."""
     reqs, task_spec = _lot(pinned)
     added = bc.material(pinned, RUN, reqs, "FRONTEND", task_spec=_gated(task_spec))["especificacion_visual.json"]
     stored = sum(len(pinned_repo.show(p, MAIN)) for p in pinned_repo.files(f".lf/worker-context/{TASK}/", MAIN))
-    suite = len((pinned / SUITE).read_bytes())
-    assert stored + suite + len(added) < task_spec["max_context_bytes"], (stored, suite, len(added))
+    assert stored + len(added) < task_spec["max_context_bytes"], (stored, len(added))
 
 
 def test_missing_stale_or_unsafe_spec_fails_closed(pinned, tmp_path):

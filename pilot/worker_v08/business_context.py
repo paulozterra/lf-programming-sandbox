@@ -131,7 +131,8 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str,
     visual = visual_material(Path(root), task_spec, slug, area)
     if visual is not None:
         out["especificacion_visual.json"] = visual
-    return {name: (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    return {name: (visual_bytes(doc) if name == "especificacion_visual.json" else
+                   (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"))
             for name, doc in out.items()}
 
 
@@ -195,9 +196,11 @@ def deferred_material(package: dict, slug: str, area: str) -> dict | None:
 VISUAL_NOTE = ("Especificación visual de la pantalla (CHG-1009), derivada del prototipo privado: composición por "
                "tamaño de pantalla y tema, escala, anatomía y estados de cada componente, ganchos data-sbx-el, "
                "activos y requisitos visuales. Es obligatoria como pantalla.json: usar estos valores tal cual y "
-               "poner en cada elemento su gancho data-sbx-el. Los criterios medibles (con su tolerancia) están en "
-               "suite_path y corren como pruebas visibles (frontend-visual-suite). Un activo cuyo approval no es "
-               "APPROVED no se usa: va su fallback.")
+               "poner en cada elemento su gancho data-sbx-el. Los criterios medibles (con su tolerancia) son los "
+               "casos de suite: todos, agrupados por selector, con tamaño de pantalla y tema; corren como pruebas "
+               "visibles (frontend-visual-suite, archivo suite_path) sobre la página real. Un activo cuyo approval "
+               "no es APPROVED no se usa: va su fallback.")
+VISUAL_SCHEMA = "LF_LOT_VISUAL_SPEC_V2"
 VISUAL_MAX_BYTES = 48_000
 
 
@@ -238,12 +241,39 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
     if suite_file.read_bytes() != expected:
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_DESALINEADA")
     import hashlib
-    doc = {"schema_version": "LF_LOT_VISUAL_SPEC_V1", "note": VISUAL_NOTE, "run": slug, "area": area,
+    cases = json.loads(expected.decode("utf-8"))
+    doc = {"schema_version": VISUAL_SCHEMA, "note": VISUAL_NOTE, "run": slug, "area": area,
            "fixture": spec["fixture"], "spec_path": spec_path.as_posix(),
            "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
+           "suite_sha256": hashlib.sha256(expected).hexdigest(),
            "criteria_in_suite": len(spec["criteria"]),
-           "spec": {k: v for k, v in spec.items() if k != "criteria"}}
-    size = len(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8"))
-    if size > VISUAL_MAX_BYTES:
+           "spec": {k: v for k, v in spec.items() if k != "criteria"},
+           "suite": _compact_suite(cases, spec)}
+    if len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
     return doc
+
+
+def _compact_suite(suite: dict, spec: dict) -> dict:
+    """CHG-1061: every case of the visible suite, grouped by selector, with
+    the screen size named by its spec code. Nothing is left out: each case
+    keeps its id, theme, computed styles and box with tolerance; only the
+    repeated page path and the derived_from note are not repeated."""
+    codes = {(v["width"], v["height"]): v["code"] for v in spec["viewports"]}
+    paths = sorted({c["path"] for c in suite["cases"]})
+    by_selector: dict = {}
+    for case in suite["cases"]:
+        size = (case["viewport"]["width"], case["viewport"]["height"])
+        if size not in codes or len(paths) != 1:
+            _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+        row = {"id": case["id"], "viewport": codes[size], "color_scheme": case["color_scheme"]}
+        row.update({k: case[k] for k in ("css", "box") if k in case})
+        by_selector.setdefault(case["selector"], []).append(row)
+    return {"path": paths[0], "covers": suite["covers"], "cases": len(suite["cases"]),
+            "by_selector": by_selector}
+
+
+def visual_bytes(doc: dict) -> bytes:
+    """CHG-1061: the visual material is written compact (no indentation)."""
+    return (json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            + "\n").encode("utf-8")

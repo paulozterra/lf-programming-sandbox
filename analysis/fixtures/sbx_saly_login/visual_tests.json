@@ -26,7 +26,7 @@
     "width": 560,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0164,VC-0165,VC-0166,VC-0167,VC-0168"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0164,VC-0165,VC-0166,VC-0167,VC-0168"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-brand-copy",
@@ -47,7 +47,7 @@
     "width": 560,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0022,VC-0023,VC-0024,VC-0025,VC-0026"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0022,VC-0023,VC-0024,VC-0025,VC-0026"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-brand-copy",
@@ -68,7 +68,7 @@
     "width": 317,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0452,VC-0453,VC-0454,VC-0455,VC-0456"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0452,VC-0453,VC-0454,VC-0455,VC-0456"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-brand-copy",
@@ -89,7 +89,7 @@
     "width": 356,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0310,VC-0311,VC-0312,VC-0313,VC-0314"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0310,VC-0311,VC-0312,VC-0313,VC-0314"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-credential-icons",
@@ -111,7 +111,7 @@
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0208,VC-0209,VC-0210,VC-0211,VC-0212,VC-0213"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0208,VC-0209,VC-0210,VC-0211,VC-0212,VC-0213"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-credential-icons",
@@ -133,7 +133,7 @@
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0064,VC-0065,VC-0066,VC-0067,VC-0068,VC-0069"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0064,VC-0065,VC-0066,VC-0067,VC-0068,VC-0069"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-credential-icons",
@@ -155,7 +155,7 @@
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0759,VC-0760,VC-0761,VC-0762,VC-0763,VC-0764"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0759,VC-0760,VC-0761,VC-0762,VC-0763,VC-0764"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-credential-icons",
@@ -177,7 +177,7 @@
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0627,VC-0628,VC-0629,VC-0630,VC-0631,VC-0632"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0627,VC-0628,VC-0629,VC-0630,VC-0631,VC-0632"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-credential-icons",
@@ -199,7 +199,7 @@
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0496,VC-0497,VC-0498,VC-0499,VC-0500,VC-0501"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0496,VC-0497,VC-0498,VC-0499,VC-0500,VC-0501"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-credential-icons",
@@ -221,7 +221,7 @@
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0352,VC-0353,VC-0354,VC-0355,VC-0356,VC-0357"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0352,VC-0353,VC-0354,VC-0355,VC-0356,VC-0357"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-email",
@@ -245,7 +245,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0190,VC-0191,VC-0192,VC-0193,VC-0194,VC-0195,VC-0196,VC-0197"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0190,VC-0191,VC-0192,VC-0193,VC-0194,VC-0195,VC-0196,VC-0197"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-email",
@@ -268,7 +268,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0048,VC-0049,VC-0050,VC-0051,VC-0052,VC-0053,VC-0054"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0048,VC-0049,VC-0050,VC-0051,VC-0052,VC-0053,VC-0054"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-email",
@@ -292,7 +292,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0741,VC-0742,VC-0743,VC-0744,VC-0745,VC-0746,VC-0747,VC-0748"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0741,VC-0742,VC-0743,VC-0744,VC-0745,VC-0746,VC-0747,VC-0748"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-email",
@@ -315,7 +315,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0611,VC-0612,VC-0613,VC-0614,VC-0615,VC-0616,VC-0617"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0611,VC-0612,VC-0613,VC-0614,VC-0615,VC-0616,VC-0617"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-email",
@@ -339,7 +339,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0478,VC-0479,VC-0480,VC-0481,VC-0482,VC-0483,VC-0484,VC-0485"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0478,VC-0479,VC-0480,VC-0481,VC-0482,VC-0483,VC-0484,VC-0485"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-email",
@@ -362,7 +362,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0336,VC-0337,VC-0338,VC-0339,VC-0340,VC-0341,VC-0342"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0336,VC-0337,VC-0338,VC-0339,VC-0340,VC-0341,VC-0342"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-header-context",
@@ -383,7 +383,7 @@
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0158,VC-0159,VC-0160,VC-0161,VC-0162"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0158,VC-0159,VC-0160,VC-0161,VC-0162"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-header-context",
@@ -404,7 +404,7 @@
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0016,VC-0017,VC-0018,VC-0019,VC-0020"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0016,VC-0017,VC-0018,VC-0019,VC-0020"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-header-context",
@@ -425,7 +425,7 @@
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0446,VC-0447,VC-0448,VC-0449,VC-0450"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0446,VC-0447,VC-0448,VC-0449,VC-0450"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-header-context",
@@ -446,7 +446,7 @@
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0304,VC-0305,VC-0306,VC-0307,VC-0308"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0304,VC-0305,VC-0306,VC-0307,VC-0308"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-heading",
@@ -467,7 +467,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0178,VC-0179,VC-0180,VC-0181,VC-0182"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0178,VC-0179,VC-0180,VC-0181,VC-0182"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-heading",
@@ -488,7 +488,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0036,VC-0037,VC-0038,VC-0039,VC-0040"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0036,VC-0037,VC-0038,VC-0039,VC-0040"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-heading",
@@ -509,7 +509,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0729,VC-0730,VC-0731,VC-0732,VC-0733"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0729,VC-0730,VC-0731,VC-0732,VC-0733"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-heading",
@@ -530,7 +530,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0599,VC-0600,VC-0601,VC-0602,VC-0603"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0599,VC-0600,VC-0601,VC-0602,VC-0603"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-heading",
@@ -551,7 +551,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0466,VC-0467,VC-0468,VC-0469,VC-0470"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0466,VC-0467,VC-0468,VC-0469,VC-0470"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-heading",
@@ -572,7 +572,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0324,VC-0325,VC-0326,VC-0327,VC-0328"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0324,VC-0325,VC-0326,VC-0327,VC-0328"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-layout",
@@ -595,7 +595,7 @@
     "width": 1440,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0143,VC-0144,VC-0145,VC-0146,VC-0147,VC-0148,VC-0149"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0143,VC-0144,VC-0145,VC-0146,VC-0147,VC-0148,VC-0149"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-layout",
@@ -618,7 +618,7 @@
     "width": 1440,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0001,VC-0002,VC-0003,VC-0004,VC-0005,VC-0006,VC-0007"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0001,VC-0002,VC-0003,VC-0004,VC-0005,VC-0006,VC-0007"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-layout",
@@ -640,7 +640,7 @@
     "width": 390,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0706,VC-0707,VC-0708,VC-0709,VC-0710,VC-0711"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0706,VC-0707,VC-0708,VC-0709,VC-0710,VC-0711"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-layout",
@@ -662,7 +662,7 @@
     "width": 390,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0577,VC-0578,VC-0579,VC-0580,VC-0581,VC-0582"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0577,VC-0578,VC-0579,VC-0580,VC-0581,VC-0582"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-layout",
@@ -685,7 +685,7 @@
     "width": 834,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0431,VC-0432,VC-0433,VC-0434,VC-0435,VC-0436,VC-0437"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0431,VC-0432,VC-0433,VC-0434,VC-0435,VC-0436,VC-0437"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-layout",
@@ -708,7 +708,7 @@
     "width": 834,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0289,VC-0290,VC-0291,VC-0292,VC-0293,VC-0294,VC-0295"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0289,VC-0290,VC-0291,VC-0292,VC-0293,VC-0294,VC-0295"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-logo",
@@ -730,7 +730,7 @@
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0151,VC-0152,VC-0153,VC-0154,VC-0155,VC-0156"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0151,VC-0152,VC-0153,VC-0154,VC-0155,VC-0156"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-logo",
@@ -752,7 +752,7 @@
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0009,VC-0010,VC-0011,VC-0012,VC-0013,VC-0014"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0009,VC-0010,VC-0011,VC-0012,VC-0013,VC-0014"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-logo",
@@ -775,7 +775,7 @@
     "width": 105,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0713,VC-0714,VC-0715,VC-0716,VC-0717,VC-0718,VC-0719"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0713,VC-0714,VC-0715,VC-0716,VC-0717,VC-0718,VC-0719"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-logo",
@@ -797,7 +797,7 @@
     "width": 72,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0584,VC-0585,VC-0586,VC-0587,VC-0588,VC-0589"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0584,VC-0585,VC-0586,VC-0587,VC-0588,VC-0589"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-logo",
@@ -819,7 +819,7 @@
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0439,VC-0440,VC-0441,VC-0442,VC-0443,VC-0444"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0439,VC-0440,VC-0441,VC-0442,VC-0443,VC-0444"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-logo",
@@ -841,7 +841,7 @@
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0297,VC-0298,VC-0299,VC-0300,VC-0301,VC-0302"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0297,VC-0298,VC-0299,VC-0300,VC-0301,VC-0302"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-password",
@@ -865,7 +865,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0199,VC-0200,VC-0201,VC-0202,VC-0203,VC-0204,VC-0205,VC-0206"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0199,VC-0200,VC-0201,VC-0202,VC-0203,VC-0204,VC-0205,VC-0206"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-password",
@@ -888,7 +888,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0056,VC-0057,VC-0058,VC-0059,VC-0060,VC-0061,VC-0062"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0056,VC-0057,VC-0058,VC-0059,VC-0060,VC-0061,VC-0062"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-password",
@@ -912,7 +912,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0750,VC-0751,VC-0752,VC-0753,VC-0754,VC-0755,VC-0756,VC-0757"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0750,VC-0751,VC-0752,VC-0753,VC-0754,VC-0755,VC-0756,VC-0757"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-password",
@@ -935,7 +935,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0619,VC-0620,VC-0621,VC-0622,VC-0623,VC-0624,VC-0625"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0619,VC-0620,VC-0621,VC-0622,VC-0623,VC-0624,VC-0625"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-password",
@@ -959,7 +959,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0487,VC-0488,VC-0489,VC-0490,VC-0491,VC-0492,VC-0493,VC-0494"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0487,VC-0488,VC-0489,VC-0490,VC-0491,VC-0492,VC-0493,VC-0494"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-password",
@@ -982,7 +982,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0344,VC-0345,VC-0346,VC-0347,VC-0348,VC-0349,VC-0350"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0344,VC-0345,VC-0346,VC-0347,VC-0348,VC-0349,VC-0350"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-password-visibility",
@@ -1004,7 +1004,7 @@
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0215,VC-0216,VC-0217,VC-0218,VC-0219,VC-0220"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0215,VC-0216,VC-0217,VC-0218,VC-0219,VC-0220"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-password-visibility",
@@ -1026,7 +1026,7 @@
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0071,VC-0072,VC-0073,VC-0074,VC-0075,VC-0076"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0071,VC-0072,VC-0073,VC-0074,VC-0075,VC-0076"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-password-visibility",
@@ -1048,7 +1048,7 @@
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0766,VC-0767,VC-0768,VC-0769,VC-0770,VC-0771"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0766,VC-0767,VC-0768,VC-0769,VC-0770,VC-0771"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-password-visibility",
@@ -1070,7 +1070,7 @@
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0634,VC-0635,VC-0636,VC-0637,VC-0638,VC-0639"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0634,VC-0635,VC-0636,VC-0637,VC-0638,VC-0639"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-password-visibility",
@@ -1092,7 +1092,7 @@
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0503,VC-0504,VC-0505,VC-0506,VC-0507,VC-0508"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0503,VC-0504,VC-0505,VC-0506,VC-0507,VC-0508"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-password-visibility",
@@ -1114,7 +1114,7 @@
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0359,VC-0360,VC-0361,VC-0362,VC-0363,VC-0364"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0359,VC-0360,VC-0361,VC-0362,VC-0363,VC-0364"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-privacy",
@@ -1135,7 +1135,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0250,VC-0251,VC-0252,VC-0253,VC-0254"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0250,VC-0251,VC-0252,VC-0253,VC-0254"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-privacy",
@@ -1156,7 +1156,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0106,VC-0107,VC-0108,VC-0109,VC-0110"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0106,VC-0107,VC-0108,VC-0109,VC-0110"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-privacy",
@@ -1177,7 +1177,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0801,VC-0802,VC-0803,VC-0804,VC-0805"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0801,VC-0802,VC-0803,VC-0804,VC-0805"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-privacy",
@@ -1198,7 +1198,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0669,VC-0670,VC-0671,VC-0672,VC-0673"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0669,VC-0670,VC-0671,VC-0672,VC-0673"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-privacy",
@@ -1219,7 +1219,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0538,VC-0539,VC-0540,VC-0541,VC-0542"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0538,VC-0539,VC-0540,VC-0541,VC-0542"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-privacy",
@@ -1240,7 +1240,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0394,VC-0395,VC-0396,VC-0397,VC-0398"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0394,VC-0395,VC-0396,VC-0397,VC-0398"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-recovery-link",
@@ -1262,7 +1262,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0222,VC-0223,VC-0224,VC-0225,VC-0226,VC-0227"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0222,VC-0223,VC-0224,VC-0225,VC-0226,VC-0227"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-recovery-link",
@@ -1284,7 +1284,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0078,VC-0079,VC-0080,VC-0081,VC-0082,VC-0083"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0078,VC-0079,VC-0080,VC-0081,VC-0082,VC-0083"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-recovery-link",
@@ -1306,7 +1306,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0773,VC-0774,VC-0775,VC-0776,VC-0777,VC-0778"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0773,VC-0774,VC-0775,VC-0776,VC-0777,VC-0778"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-recovery-link",
@@ -1328,7 +1328,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0641,VC-0642,VC-0643,VC-0644,VC-0645,VC-0646"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0641,VC-0642,VC-0643,VC-0644,VC-0645,VC-0646"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-recovery-link",
@@ -1350,7 +1350,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0510,VC-0511,VC-0512,VC-0513,VC-0514,VC-0515"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0510,VC-0511,VC-0512,VC-0513,VC-0514,VC-0515"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-recovery-link",
@@ -1372,7 +1372,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0366,VC-0367,VC-0368,VC-0369,VC-0370,VC-0371"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0366,VC-0367,VC-0368,VC-0369,VC-0370,VC-0371"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-submit",
@@ -1396,7 +1396,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0229,VC-0230,VC-0231,VC-0232,VC-0233,VC-0234,VC-0235,VC-0236"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0229,VC-0230,VC-0231,VC-0232,VC-0233,VC-0234,VC-0235,VC-0236"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-submit",
@@ -1420,7 +1420,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0085,VC-0086,VC-0087,VC-0088,VC-0089,VC-0090,VC-0091,VC-0092"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0085,VC-0086,VC-0087,VC-0088,VC-0089,VC-0090,VC-0091,VC-0092"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-submit",
@@ -1444,7 +1444,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0780,VC-0781,VC-0782,VC-0783,VC-0784,VC-0785,VC-0786,VC-0787"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0780,VC-0781,VC-0782,VC-0783,VC-0784,VC-0785,VC-0786,VC-0787"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-submit",
@@ -1468,7 +1468,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0648,VC-0649,VC-0650,VC-0651,VC-0652,VC-0653,VC-0654,VC-0655"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0648,VC-0649,VC-0650,VC-0651,VC-0652,VC-0653,VC-0654,VC-0655"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-submit",
@@ -1492,7 +1492,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0517,VC-0518,VC-0519,VC-0520,VC-0521,VC-0522,VC-0523,VC-0524"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0517,VC-0518,VC-0519,VC-0520,VC-0521,VC-0522,VC-0523,VC-0524"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-submit",
@@ -1516,7 +1516,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0373,VC-0374,VC-0375,VC-0376,VC-0377,VC-0378,VC-0379,VC-0380"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0373,VC-0374,VC-0375,VC-0376,VC-0377,VC-0378,VC-0379,VC-0380"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-subtitle",
@@ -1537,7 +1537,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0184,VC-0185,VC-0186,VC-0187,VC-0188"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0184,VC-0185,VC-0186,VC-0187,VC-0188"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-subtitle",
@@ -1558,7 +1558,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0042,VC-0043,VC-0044,VC-0045,VC-0046"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0042,VC-0043,VC-0044,VC-0045,VC-0046"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-subtitle",
@@ -1579,7 +1579,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0735,VC-0736,VC-0737,VC-0738,VC-0739"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0735,VC-0736,VC-0737,VC-0738,VC-0739"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-subtitle",
@@ -1600,7 +1600,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0605,VC-0606,VC-0607,VC-0608,VC-0609"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0605,VC-0606,VC-0607,VC-0608,VC-0609"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-subtitle",
@@ -1621,7 +1621,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0472,VC-0473,VC-0474,VC-0475,VC-0476"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0472,VC-0473,VC-0474,VC-0475,VC-0476"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-subtitle",
@@ -1642,7 +1642,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0330,VC-0331,VC-0332,VC-0333,VC-0334"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0330,VC-0331,VC-0332,VC-0333,VC-0334"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-support",
@@ -1663,7 +1663,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0238,VC-0239,VC-0240,VC-0241,VC-0242"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0238,VC-0239,VC-0240,VC-0241,VC-0242"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-support",
@@ -1684,7 +1684,7 @@
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0094,VC-0095,VC-0096,VC-0097,VC-0098"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0094,VC-0095,VC-0096,VC-0097,VC-0098"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-support",
@@ -1705,7 +1705,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0789,VC-0790,VC-0791,VC-0792,VC-0793"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0789,VC-0790,VC-0791,VC-0792,VC-0793"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-support",
@@ -1726,7 +1726,7 @@
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0657,VC-0658,VC-0659,VC-0660,VC-0661"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0657,VC-0658,VC-0659,VC-0660,VC-0661"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-support",
@@ -1747,7 +1747,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0526,VC-0527,VC-0528,VC-0529,VC-0530"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0526,VC-0527,VC-0528,VC-0529,VC-0530"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-support",
@@ -1768,7 +1768,7 @@
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0382,VC-0383,VC-0384,VC-0385,VC-0386"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0382,VC-0383,VC-0384,VC-0385,VC-0386"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-terms",
@@ -1789,7 +1789,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0244,VC-0245,VC-0246,VC-0247,VC-0248"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0244,VC-0245,VC-0246,VC-0247,VC-0248"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-terms",
@@ -1810,7 +1810,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0100,VC-0101,VC-0102,VC-0103,VC-0104"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0100,VC-0101,VC-0102,VC-0103,VC-0104"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-terms",
@@ -1831,7 +1831,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0795,VC-0796,VC-0797,VC-0798,VC-0799"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0795,VC-0796,VC-0797,VC-0798,VC-0799"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-terms",
@@ -1852,7 +1852,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0663,VC-0664,VC-0665,VC-0666,VC-0667"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0663,VC-0664,VC-0665,VC-0666,VC-0667"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-terms",
@@ -1873,7 +1873,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0532,VC-0533,VC-0534,VC-0535,VC-0536"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0532,VC-0533,VC-0534,VC-0535,VC-0536"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-terms",
@@ -1894,7 +1894,7 @@
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0388,VC-0389,VC-0390,VC-0391,VC-0392"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0388,VC-0389,VC-0390,VC-0391,VC-0392"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-theme-selector",
@@ -1917,7 +1917,7 @@
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0170,VC-0171,VC-0172,VC-0173,VC-0174,VC-0175,VC-0176"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0170,VC-0171,VC-0172,VC-0173,VC-0174,VC-0175,VC-0176"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-theme-selector",
@@ -1940,7 +1940,7 @@
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0028,VC-0029,VC-0030,VC-0031,VC-0032,VC-0033,VC-0034"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0028,VC-0029,VC-0030,VC-0031,VC-0032,VC-0033,VC-0034"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-theme-selector",
@@ -1963,7 +1963,7 @@
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0721,VC-0722,VC-0723,VC-0724,VC-0725,VC-0726,VC-0727"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0721,VC-0722,VC-0723,VC-0724,VC-0725,VC-0726,VC-0727"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-theme-selector",
@@ -1986,7 +1986,7 @@
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0591,VC-0592,VC-0593,VC-0594,VC-0595,VC-0596,VC-0597"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0591,VC-0592,VC-0593,VC-0594,VC-0595,VC-0596,VC-0597"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-theme-selector",
@@ -2009,7 +2009,7 @@
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0458,VC-0459,VC-0460,VC-0461,VC-0462,VC-0463,VC-0464"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0458,VC-0459,VC-0460,VC-0461,VC-0462,VC-0463,VC-0464"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-theme-selector",
@@ -2032,7 +2032,7 @@
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v1: VC-0316,VC-0317,VC-0318,VC-0319,VC-0320,VC-0321,VC-0322"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0316,VC-0317,VC-0318,VC-0319,VC-0320,VC-0321,VC-0322"
   }
  ]
 }
