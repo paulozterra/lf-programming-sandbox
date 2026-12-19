@@ -1784,6 +1784,7 @@ def rehearsal_retire_step(request: str, task: str, head: str,
     EXAM_REHEARSAL_LOOP_STOPPED and one deduplicated notice on the request's
     issue (before, the draft stayed silently ALREADY_PREPARED)."""
     from stale_exam import rehearsal_failure, retire_decision
+    from pilot.orchestrator import t40_infra_rerun as t40
     # The 100 most recent PRs: a live request's registration and retire
     # PRs are always among them (full history is not needed here).
     closed_pulls = lambda: json.loads(github_api_raw(  # noqa: E731
@@ -1793,6 +1794,16 @@ def rehearsal_retire_step(request: str, task: str, head: str,
             f"commits/{sha}/check-runs?per_page=100").get("check_runs", []), task)
         if failed is None:
             return None
+        # CHG-1042 (P1): a T40 that failed before the rehearsal itself gets
+        # one relaunch (first attempt that ran jobs only), without retiring
+        # the exam nor spending its budget; while it runs, nothing. Uncached.
+        infra, step, t40_run = t40.check(lambda path: json.loads(github_api_raw(path)),
+                                         failed.get("task_job_id") or failed["job_id"],
+                                         failed["head_sha"])
+        if infra == t40.PENDING:
+            return {"status": "T40_INFRA_RERUN_PENDING", "task": task, "run_id": t40_run["id"]}
+        if infra == t40.RERUN:
+            return t40_infra_rerun_step(request, task, t40_run, step)
         reason = rehearsal_reason(task, failed)
         decision = retire_decision(ROOT, task, dependency_tasks, reason)
     except Exception:
@@ -1802,6 +1813,30 @@ def rehearsal_retire_step(request: str, task: str, head: str,
         return retire_stale_exam(request, task, head, reason=reason)
     exam_notice(request, task, f"{decision} ({reason})")
     return {"status": decision, "reason": reason}
+
+
+def t40_infra_rerun_step(request: str, task: str, t40_run: dict, step: str) -> dict:
+    """CHG-1042 (P1): relaunch the failed jobs of a registration's T40 whose
+    first attempt failed before the rehearsal (rerun-failed-jobs), then one
+    deduplicated line on the request issue. Never retires nor spends budget.
+    If the relaunch cannot be dispatched, nothing this sweep; after
+    RERUN_WINDOW_HOURS the run is no longer relaunched and today's rule acts."""
+    from pilot.orchestrator import t40_infra_rerun as t40
+    outcome = {"task": task, "run_id": t40_run["id"], "failed_step": step}
+    try:
+        require_open(request, lifecycle_api, root=ROOT)
+        run("gh", "api", "-X", "POST", f"repos/{REPO}/{t40.rerun_path(t40_run)}")
+    except (ChainBlocked, RequestStateError, OSError, ValueError):
+        return dict(outcome, status="T40_INFRA_RERUN_NOT_DISPATCHED")
+    try:
+        comments = api_list("issues/" + request[4:] + "/comments")
+        if not t40.already_announced(comments, task, t40_run["id"]):
+            run("gh", "issue", "comment", request[4:], "--repo", REPO, "--body", t40.line(
+                repo=REPO, task=task, run_id=t40_run["id"], step=step, where="registro",
+                attempt=t40_run["run_attempt"]))
+    except (ChainBlocked, OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass  # Visibility only; the relaunch is already dispatched.
+    return dict(outcome, status="T40_INFRA_RERUN_DISPATCHED")
 
 
 def stale_exam_reason_trailer(reason: str) -> str | None:
@@ -2450,7 +2485,45 @@ def programmer_wake_step(request, issue):
         request, issue, root=ROOT, now=int(time.time()),
         git=lambda *args: run("git", "-C", str(ROOT), *args), runs_listing=_s2_history,
         add_label=lambda number, label: edit(number, "--add-label", label),
-        remove_label=lambda number, label: edit(number, "--remove-label", label))
+        remove_label=lambda number, label: edit(number, "--remove-label", label),
+        # CHG-1039: the same jobs read as T21 (no label while its single
+        # pre-admission relaunch is still possible); 1 real call, only for a
+        # Claude lot whose last run failed less than an hour ago.
+        jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100"))
+
+
+def announce_native_infra_retries(outcomes: list[dict], owners: dict) -> list[dict]:
+    """CHG-1041: one line on the request issue per T21 relaunch (the step
+    that failed, the original run and the new one). Isolated: a failure to
+    write it is reported and never undoes or blocks the relaunch."""
+    from pilot.orchestrator import infra_retry_notice as notice
+    extra = []
+    for row in outcomes:
+        if row.get("status") != "NATIVE_INFRA_RETRY_DISPATCHED":
+            continue
+        task, sha = row["task"], row["proposal_sha"]
+        requests = owners.get(task, set())
+        if len(requests) != 1:
+            extra.append({"task": task, "status": "INFRA_RETRY_NOTICE_SKIPPED",
+                          "reason": "REQUEST_UNRESOLVED"})
+            continue
+        request = next(iter(requests))
+
+        def comment(number, text, request=request):
+            require_open(request, lifecycle_api, root=ROOT)
+            run("gh", "issue", "comment", str(int(number)), "--repo", REPO, "--body", text)
+        try:
+            extra.append(notice.announce(
+                repo=REPO, issue=int(request[4:]), key=f"{task}:{sha}",
+                step=row.get("failed_step") or "?", original_run_id=row["source_run_id"],
+                workflow="worker-native.yml", title=f"lf-native-infra-retry-{task}-{sha}",
+                read=lambda path: json.loads(github_api_raw(path)), comment=comment,
+                sleep=time.sleep))
+        except (ChainBlocked, OSError, ValueError, KeyError, TypeError,
+                subprocess.SubprocessError) as exc:
+            extra.append({"task": task, "status": "INFRA_RETRY_NOTICE_FAILED",
+                          "reason_code": str(exc)[:200]})
+    return outcomes + extra
 
 
 def block_request(request: str, state: dict, result: dict, head: str) -> dict:
@@ -2943,10 +3016,10 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                  filter_task=p2_shadow("R1_WORKER_PENDING", pending_task_live))
              if owners else []),
             ("T20_NATIVE_INFRA",
-             lambda: retry_native_infra(
+             lambda: announce_native_infra_retries(retry_native_infra(
                  head, run, api, REPO, ROOT, allowed_task=attempt_task_live,
                  format_decision=format_recovery.decision,
-                 filter_task=p2_shadow("T20_NATIVE_INFRA", attempt_task_live))),
+                 filter_task=p2_shadow("T20_NATIVE_INFRA", attempt_task_live)), owners)),
             # CHG-0877: native_history_api gives T22 only the runs of live
             # requests whose feedback marker is not yet on the issue.
             ("T22_FEEDBACK",

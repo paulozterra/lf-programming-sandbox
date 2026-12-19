@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1041",
+  "title": "Una línea en el issue del pedido por cada relanzamiento automático de infraestructura (paso que falló, corrida original y nueva)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 4."
+  },
+  "reason": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 4 de 5: visibilidad. Cada relanzamiento automático deja una línea corta en el issue del pedido, con el paso que falló, la corrida original y la nueva, para que el owner lo vea sin preguntar. Se apila sobre CHG-1039 (#1491) y CHG-1038 (#1490).\n\nQué entra:\n(1) pilot/orchestrator/infra_retry_notice.py, nuevo y genérico (también lo usa el punto 3, CHG-1040). Escribe la línea con el marcador <!-- LF_INFRA_RETRY:<clave> --> y el texto «Relanzamiento automático por infraestructura (sin cobrar intento): falló «<paso>» en <corrida original>; nueva corrida: <corrida nueva>.». Busca la corrida nueva por su run-name exacto en el listado de dispatch del workflow: como mucho 3 lecturas sin caché, con 4 s y 8 s entre ellas. Si todavía no aparece, la línea nombra el run-name.\n(2) chain_lots.announce_native_infra_retries envuelve la fase T20_NATIVE_INFRA. Por cada NATIVE_INFRA_RETRY_DISPATCHED (con failed_step de CHG-1038), comprueba en vivo que el pedido siga abierto (require_open) y comenta con gh issue comment. Está aislado: un fallo queda como INFRA_RETRY_NOTICE_FAILED y nunca deshace ni frena el relanzamiento; los resultados de T21 quedan intactos. Si la tarea tiene más de un pedido, no comenta (INFRA_RETRY_NOTICE_SKIPPED).\n\nLa línea se escribe una sola vez, porque el relanzamiento ya es único por SHA (el libro de T21), y no se leen comentarios. Si el relanzamiento vuelve a fallar, el aviso es el de siempre (PEDIDO_WORKER_FALLIDO, sin cambios).\n\nRegla 8: agrega y no sustituye. T21, su libro, request_failure_notify y los avisos de siempre no cambian.\n\nEnsayo: con el caso real (req1426backend3, 50377212738 → 50381322462, ya relanzado a mano), la prueba fija la línea exacta que se habría escrito. Este PR no publica nada real; el primer uso real será el próximo relanzamiento de T21.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Prueba |\n| infra_retry_notice | listado de dispatch del workflow, comentario | CP3.6 (T21) y el punto 3 | nuevo | test_chg1041 |\n| chain_lots.announce_native_infra_retries | owners, require_open, github_api_raw (sin caché), run | fase T20_NATIVE_INFRA | nuevo, envuelve la fase | test_chg1041 |\n| native_infra_retry (T21) | — | — | sin cambio (usa failed_step de CHG-1038) | test_t21 |\n| request_failure_notify | — | watchdog | sin cambio | — |\n| programmer_wake, programmer_watchdog, programmer_claim | — | — | sin cambio | — |\n| bot_ci_retry, exam_t40_failure, train_handoff | — | — | sin cambio aquí (punto 3) | — |\n| intervention_report y hashes de test_s2_r1 | — | — | no se tocan | test_s2_r1 |\n\nPresupuesto de API: por relanzamiento (como mucho uno por SHA), de 1 a 3 lecturas del listado, las lecturas en vivo de require_open y 1 comentario. Sin relanzamientos, 0. Peor caso por hora: unas 6 llamadas por cada SHA que falle antes de la admisión en esa hora.\n\nPruebas: fallan localmente 9 pruebas de T15 y de CP3.6, pero son las mismas 9 en main con un clon de historial completo, porque leen el historial real de git. No es un efecto de este cambio; el CI es la verificación.\n\nRegla 4: no se leen exámenes ni se tocan vendor/, secretos ni protecciones.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/infra_retry_notice.py",
+      "pilot/orchestrator/test_chg1041_infra_retry_notice.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1041.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1492"
+  }
+}

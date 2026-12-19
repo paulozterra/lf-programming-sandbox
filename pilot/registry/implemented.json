@@ -1412,8 +1412,116 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+          "sha256": "c6af6dd10899a11a4cec8e4af3af3a2928109857a5a66ca06bee9dbc6921cacb"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+          "sha256": "701b5c1466a12d9a859ded48c3cf386761dfb920f6b444c75c0a0b60e572e0fe"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c",
+      "reasons": [],
+      "request": "req-1426",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "REQ-SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE": "4b28cbb08a426d91847b8ba572f8b45da96a2d56e2fc18b3ffbb626e1918d9bd",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY": "a14838298ac8923d38f20770268e1643a22d2b95f4add399ca31a523a8da4867",
+        "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT": "6f4258c91e897eac662c98e0536bdf529347f022f19cdc804623531671d5bd59"
+      },
+      "status": "ATTESTED"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "e4b4d3769b943347f870064edf0576f5f7b48bb0514b2ab40ffd21f0f3f7a557"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "d2846b8214ea349cecfebc7d8cf95fcb383fb44f20b9cd920328e79edfe4eefc"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "9b7d87a826ecf19477e81690713d23d844a95f57",
+      "projected_rule_codes": [
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "SBX-SALY-LOGIN-R-PRIVACY-NO-PII"
+      ],
+      "reasons": [],
+      "request": "req-1426",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES-FRONTEND",
+        "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+        "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+        "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+        "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE",
+        "SBX-SALY-LOGIN-R-ERROR-TRACE",
+        "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES",
+        "SBX-SALY-LOGIN-R-PRIVACY-NO-PII"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK": "37dd278f87f7e425370b3da6876c29d01ee6eb1f0eab3c6840ce646e377aeb20",
+        "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": "2f791d8fa50a601ff84149b5a8ed39a442beddb8700024e6af277c1258e84ff4",
+        "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE": "4b28cbb08a426d91847b8ba572f8b45da96a2d56e2fc18b3ffbb626e1918d9bd",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS": "d1ac179a05c7e31d736900c5046dc11da31d47efc5b3d477a0165a06520ac571",
+        "SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY": "977262ded897a5799e40e09b04a3545998f1f58cf7b4437cb45d485a3afa62bb",
+        "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY": "a14838298ac8923d38f20770268e1643a22d2b95f4add399ca31a523a8da4867",
+        "SBX-SALY-LOGIN-R-AUTH-TIMEOUT": "5607e04132b8ec0b37f87308bf5df1ecd863dc6db3a2c36532d5ee3458b3dc1e",
+        "SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE": "e03b4ae28b970a9b6e1869ff24fb7000f39533890f0541586c3b4fa040c76c58",
+        "SBX-SALY-LOGIN-R-ERROR-TRACE": "58aea8c725534b84d31c2489c81eebeaeb47fa273fbd670cc553e83afd73060b",
+        "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES": "496b1c94beb5a0614e7696df242bd1e321c9e15a7c7d402a01e95eaa8430661d",
+        "SBX-SALY-LOGIN-R-PRIVACY-NO-PII": "5d06e55285ccb1e53a6b495a256e4d22b98171afd461d5113868f80c106b59b9"
+      },
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "1c4439591ac3938b91880452a4fbff72b14763d5"
+  "source_main_sha": "9b7d87a826ecf19477e81690713d23d844a95f57"
 }
