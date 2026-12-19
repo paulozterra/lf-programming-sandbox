@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1070",
+  "title": "Arreglo de CHG-1065: la prueba T17 de ramas generadas usa un CHG de la ruta dentro de su rango",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "CI de push de main 796fd555 en rojo tras integrar CHG-1065 (#1514)"
+  },
+  "reason": "Arreglo de CHG-1065 (#1514, integrado por el owner en 796fd555). El CI de push de main en 796fd555 falló en «estándares» por pilot/orchestrator/test_t17_generated_standards.py::test_generated_branch_matches_real_diff_and_official_checks[integration] y [registration]: la prueba arma una rama generada (de bot) sintética con un CHG sintético CHG-9998 titulado «T17 prueba sintetica de rama generada» y corre changes.py check sobre un clon de main. Desde CHG-1065 ese CHG queda fuera de toda serie declarada (CHG_OUTSIDE_DECLARED_SERIES). En el CI del PR #1514 la prueba pasó porque el clon toma el changes.py de origin/main, que todavía no tenía el control de rangos; por eso no se vio antes de integrar. Consecuencia: main en rojo y CP3.6 detenido con CP36_BASE_NO_VERDE (corridas 50449629155 y 50449675013).\n\nQué cambia: el CHG sintético de la prueba pasa a ser lo que representa, un CHG de la ruta: CHG-2998, dentro del rango de la ruta (2000-2999), con título «CP3.6: T17 prueba sintetica de rama generada». No cambia el código de la ruta ni changes.py ni ranges.json.\n\nComprobación: sobre main 796fd555, la prueba falla (2 fallos) sin el arreglo y pasa con él (6 de 6). Revisé las demás pruebas y ensayos que corren changes.py check sobre un CHG sintético: solo esta lo hace (test_t20_main_update y test_native_verified_integration simulan el comando; exam_withdrawal solo lista la ruta del CHG). El único trabajo rojo del CI de main era «estándares».\n\nRegla 8: ningún CHG integrado cambia; la prueba sigue comprobando lo mismo (rama generada con diff real y chequeos oficiales). Presupuesto de API: API_CALLS:CHG1070:0.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/test_t17_generated_standards.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1070.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1517"
+  }
+}
