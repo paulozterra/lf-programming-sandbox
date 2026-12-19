@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1108",
+  "title": "CI deploy-images: el build de la imagen de time-service resuelve Maven por el espejo T57 y el job solo construye cuando cambian sus entradas",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido urgente del owner del 18/12: el job deploy images (CHG-1102) falla seguido por Maven Central (429) dentro del build y rompió el CI de #1504, #1496 y del cierre de req-1426 (#1508)."
+  },
+  "reason": "CAUSA: el job deploy-images (CHG-1102) construye apps/time-service/Dockerfile. Su etapa Maven corre dentro de Docker y resolvía contra Maven Central, que devolvía 429 Too Many Requests: \"Non-resolvable parent POM ... spring-boot-starter-parent:4.1.1\". El resto del CI ya usa el espejo T57 (CHG-0238) fuera de Docker, pero el build de la imagen no lo usaba. Además, el job corría en cada PR, incluidos los que no tocan las imágenes, como el cierre de req-1426.\n\nQUÉ CAMBIA (solo el job deploy-images de ci.yml):\n- Un paso nuevo construye en el runner una base local, lf-ci/maven-t57:3.9.11-eclipse-temurin-21. Es la misma imagen maven:3.9.11-eclipse-temurin-21 más el settings.xml de T57, copiado byte a byte del paso T57 del job backend: el espejo de Google con Central como respaldo.\n- Los dos docker build de time-service usan --build-context maven:3.9.11-eclipse-temurin-21=docker-image://lf-ci/maven-t57:..., un contexto con nombre de BuildKit que reemplaza la imagen base de la etapa de build.\n- Los Dockerfiles, el perfil y las imágenes finales no cambian. Ronald y cualquiera que construya fuera del CI siguen usando el Dockerfile tal cual.\n- Un paso nuevo decide si el job debe construir. Construye si, desde la base, cambió algo bajo apps/ o frontend/, un Dockerfile o un .dockerignore, o el propio bloque deploy-images de ci.yml. La base es:\n  - en un pull_request, el merge-base con la base del PR;\n  - en un push, before;\n  - en un workflow_dispatch sobre main, el primer padre;\n  - en un workflow_dispatch sobre otra rama, el merge-base con origin/main.\n- Si no hay cambios, todos los pasos se saltan y el job termina en success, así que no rompe los needs de wake-route-watchdog. Si la base no se puede leer, construye.\n- El checkout del job pasa a fetch-depth 0 para poder comparar.\n\nENSAYO:\n- Local, con la base T57 y, solo en local, la CA y el proxy de la sesión: la etapa de build del Dockerfile real resolvió sus 1157 artefactos desde google-maven-central y ninguno desde central (contado en los _remote.repositories).\n- Las imágenes completas linux/arm64 y linux/amd64 salen iguales que antes: misma plataforma, LABEL lf.deploy.platform=linux/arm64, usuario 1000 y entrypoint.\n- Una prueba mínima comprueba que el contexto con nombre reemplaza la base (marca 1 con el contexto, 0 sin él).\n- El paso de decisión se probó con casos reales:\n  - este cambio, como PR contra main: construye (cambia el job);\n  - el PR de CHG-1100, que solo toca pilot/: se salta;\n  - CHG-1102, que toca apps/ y frontend/: construye;\n  - push con before en ceros: construye;\n  - workflow_dispatch sobre la rama de CHG-1100: se salta.\n- El settings.xml del paso nuevo es idéntico al del paso T57 del job backend (comparado con yaml).\n- Políticas de workflows: entorno de jobs sin violaciones; comandos python solo con el hallazgo previo de worker-pilot. Las 104 pruebas de pilot/standards que leen workflows dan 1912 pasan; sus 7 fallas (test_t31_publish_exam y test_s2_signal) son las mismas que en main sin este cambio.\n- En el entorno real: el CI de este PR corre el job completo (cambia su bloque). El salto solo se verá en los PR posteriores a la integración.\n\nREGLA 8:\n- Antes, el job construía y probaba las dos imágenes en cada corrida del CI y dependía de Maven Central y de Docker Hub.\n- Se conserva: cuando cambian las entradas de las imágenes o el job, se construye lo mismo (arm64 declarado y real, más amd64) y se prueban /health, /api/time, OpenAPI, el usuario, curl, las rutas del frontend y el 404.\n- Se retira, por decisión del owner en este pedido: la construcción en los PR que no tocan esas entradas. En ellos el job pasa sin construir.\n- Docker Hub sigue igual para las imágenes base.\n- El resto del CI no cambia.\n\nMAPA DE PIEZAS:\n- Perfil y project_config, T9 y request_finalize, chain_lots y CP3.6, el Train y Política C, el registro de implementaciones, docker/compose.yaml, el generador del paquete (CHG-1103) y el informe de intervención: sin cambio.\n- ci.yml: solo el job deploy-images.\n- Pruebas visibles y exámenes publicados: no se tocan ni se leen.\n\nPRESUPUESTO DE API: API_CALLS:CHG1108:0. El paso de decisión usa solo git local; el único tráfico es el del espejo T57, una vez por corrida que construye.\n\nREGLA 3/4/5: nada de LF ni de Saly, sin secretos, sin endpoints de AWS ni despliegue. No se leen exámenes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1108.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1509"
+  }
+}

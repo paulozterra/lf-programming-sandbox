@@ -574,6 +574,16 @@ jobs:
           path: ${{ runner.temp }}/native-private/public/attempt-proof.json
           if-no-files-found: ignore
           retention-days: 90
+      # CHG-1028: who wrote the charged attempt, apart from the proof whose
+      # shape native_attempt_guard reads (GPT_NATIVE or CLAUDE_NATIVE).
+      - name: Upload CI-generated attempt author (CHG-1028)
+        if: ${{ always() && (steps.worker.outcome == 'success' || steps.worker.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-attempt-author
+          path: ${{ runner.temp }}/native-private/public/attempt-author.json
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Upload CI-generated signed NO_ATTEMPT marker for forgivable pre-attempt refusal
         if: ${{ always() && (steps.format.outcome == 'failure' || steps.worker.outcome == 'success' || steps.worker.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

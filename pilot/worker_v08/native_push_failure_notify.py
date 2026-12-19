@@ -81,6 +81,20 @@ def notify(control, branch, sha, code):
            if isinstance(c, dict) and (c.get("user") or {}).get("login") == "github-actions[bot]"):
         return "NATIVE_PUSH_ALERT_ALREADY_SENT"
     expected = "pilot/native_proposals/" + task + ".json"
+    if code == "NATIVE_AUTHOR_MISMATCH":
+        # CHG-1029: the lot belongs to the other programmer (owner label).
+        body = (marker + "\nWorker push rechazado: " + code + ". "
+                "El campo author de " + expected + " no es el programador asignado a este lote. "
+                "El owner asigna el programador por lote con la etiqueta lf-programmer-claude "
+                "(pilot/runs/req-" + str(number) + "/programmer_assignment.json; sin archivo, "
+                "o sin esta tarea en él, el lote es de GPT_NATIVE). "
+                "No se ejecutó el Worker y NO se cobró intento. No compitas por el lote: "
+                "si no es tuyo, déjalo.")
+        stop = lifecycle()
+        if stop:
+            return stop
+        command("gh", "issue", "comment", str(number), "--repo", REPO, "--body", body)
+        return "NATIVE_PUSH_ALERT_COMMENTED"
     if code == "NATIVE_PUSH_PATCH_NOT_APPLICABLE":
         body = (marker + "\nWorker push rechazado: " + code + ". "
                 "El campo proposal.patch de " + expected + " no se aplica con "

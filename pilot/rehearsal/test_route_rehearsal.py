@@ -1454,3 +1454,238 @@ def test_early_t40_ci_copy_stays_while_a_step_runs_only_on_pull_request(tmp_path
                         {"name": "pr", "if": "github.event_name == 'pull_request'"},
                         {"run": "echo", "if": "github.event_name == 'push'"}]}}}
     assert tool.pull_request_only(synthetic) == ["A", "b › pr"]
+
+
+# ------------------------------------------------- CHG-1032: shadow-proposal
+
+import shadow_rehearsal as sr  # noqa: E402
+
+SHADOW_TASK = "req1338backend2"
+SHADOW_COMMIT = "0e1e1e43c8e83891d6973d65040bbfed3beb7d06"
+
+
+def test_shadow_proposal_runs_in_the_examiner_job_without_secrets(monkeypatch, tmp_path):
+    """CHG-1032: the shadow's precheck runs the lot's visible commands (the
+    examiner's environment), isolated, with no token, closed facts."""
+    assert "shadow-proposal" in rr.KINDS and "shadow-proposal" in rr.PRECHECK_KINDS
+    assert "shadow-proposal" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+    assert "shadow-proposal" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_SHADOW_PROPOSAL_DONE",
+                                             "facts": {"status": "REHEARSAL_SHADOW_PROPOSAL_DONE",
+                                                       "exam_leg": sr.EXAM_LEG}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("GH_TOKEN", "x")
+    value = rr.shadow_side(tmp_path, {"request": f"{SHADOW_TASK} {SHADOW_COMMIT}"}, tmp_path)
+    assert value["facts"]["exam_leg"] == "PENDIENTE_DECISION_OWNER"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("shadow_rehearsal.py")
+    assert seen["argv"][5:] == [SHADOW_TASK, SHADOW_COMMIT]
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.SHADOW_TIMEOUT < 25 * 60   # inside the examiner step's 25 min
+    diff = rr.diff_sides("shadow-proposal", {"facts": {"shadow_support": "ABSENT"}},
+                         {"facts": {"shadow_support": "PRESENT"}})
+    assert diff["changed"] == ["shadow_support"]
+
+
+def test_plan_sends_shadow_proposal_to_the_examiner_job_only(monkeypatch, tmp_path):
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    case = {"id": "dispatch", "kind": "shadow-proposal", "base_sha": "a" * 40, "ref_sha": "b" * 40,
+            "request": f"{SHADOW_TASK} {SHADOW_COMMIT}"}
+    monkeypatch.setattr(rr, "plan", lambda root, env: [case])
+    assert rr.cmd_plan(None) == 0
+    outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
+    assert json.loads(outputs["examiner_cases"]) == [case]
+    assert json.loads(outputs["side_cases"]) == [] and json.loads(outputs["chromium_cases"]) == []
+
+
+@pytest.mark.parametrize("request_text, code", [
+    ("", "REHEARSAL_REQUEST_MISSING"),
+    (SHADOW_TASK, "REHEARSAL_REQUEST_INVALID"),
+    (f"{SHADOW_TASK} {SHADOW_COMMIT[:12]}", "REHEARSAL_REQUEST_INVALID"),
+    (f"../x {SHADOW_COMMIT}", "REHEARSAL_REQUEST_INVALID"),
+    (f"{SHADOW_TASK} {SHADOW_COMMIT} extra", "REHEARSAL_REQUEST_INVALID"),
+    (f"{SHADOW_TASK};id {SHADOW_COMMIT}", "REHEARSAL_REQUEST_INVALID"),
+])
+def test_shadow_request_is_a_task_and_a_full_commit(repo, request_text, code):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, kind="shadow-proposal", request=request_text)
+    assert exc.value.code == code
+
+
+def test_shadow_request_is_normalized(repo):
+    case = _case(repo, kind="shadow-proposal", request=f"  {SHADOW_TASK}   {SHADOW_COMMIT} ")
+    assert case["request"] == f"{SHADOW_TASK} {SHADOW_COMMIT}"
+
+
+@pytest.mark.parametrize("pattern, value, hit", [
+    ("lf/native-proposal/**", "lf/native-proposal/req1x", True),
+    ("lf/native-proposal/**", "lf/shadow-proposal/req1x", False),
+    ("lf/*", "lf/shadow-proposal/req1x", False),
+    ("lf/**", "lf/shadow-proposal/req1x", True),
+    ("**", "lf/shadow-proposal/req1x", True),
+    ("main", "main", True),
+    ("pilot/native_proposals/*.json", "pilot/native_proposals/req1x.json", True),
+])
+def test_shadow_trigger_globs_follow_github(pattern, value, hit):
+    assert sr._glob(pattern, value) is hit
+
+
+def test_shadow_trigger_filters_negation_and_paths(tmp_path):
+    flows = tmp_path / "wf"
+    flows.mkdir()
+    (flows / "neg.yml").write_text("on:\n  push:\n    branches: ['lf/**', '!lf/shadow-proposal/**']\n")
+    (flows / "all.yml").write_text("on: push\n")
+    (flows / "tags.yml").write_text("on:\n  push:\n    tags: ['v*']\n")
+    (flows / "ign.yml").write_text("on:\n  push:\n    branches-ignore: ['lf/shadow-proposal/**']\n")
+    (flows / "paths.yml").write_text("on:\n  push:\n    paths: ['frontend/**']\n")
+    (flows / "list.yml").write_text("on: [push, pull_request]\n")
+    branch, path = "lf/shadow-proposal/req1x", "pilot/native_proposals/req1x.json"
+    assert sr.push_triggers(flows, branch, path) == ["all.yml", "list.yml"]
+
+
+def test_no_workflow_of_the_repository_reacts_to_a_shadow_branch():
+    """CHG-1032 (#1454 §5): nothing reacts to lf/shadow-proposal/* (not the
+    Worker trigger nor the push guard it runs, not the precheck); the real
+    lane's branches still fire their own trigger (control)."""
+    flows, path = ROOT / ".github/workflows", sr.envelope_path("req1x")
+    assert sr.push_triggers(flows, "lf/shadow-proposal/req1x", path) == []
+    assert sr.push_triggers(flows, "lf/native-proposal/req1x", path) == ["worker-native-trigger.yml"]
+    assert sr.push_triggers(flows, "lf/native-precheck/req1x", path) == [
+        "worker-native-precheck-trigger.yml"]
+
+
+class _FakeAssignment:
+    FILE = "programmer_assignment.json"
+
+    @staticmethod
+    def assigned_author(task, *, root=None):
+        return "GPT_NATIVE"
+
+
+def _fake_precheck(assignment, calls):
+    """The side's precheck as far as the shadow needs it: the author check
+    reads the assignment module at call time, as native_precheck does."""
+    class Side:
+        @staticmethod
+        def run(control, source, proposal, private, task, run_id, sha):
+            envelope = json.loads((proposal / sr.envelope_path(task)).read_text())
+            assigned = assignment.assigned_author(task, root=control)
+            calls.append({"assigned": assigned, "author": envelope["author"], "sha": sha})
+            report = {"status": "FAIL", "error": None, "charged": False, "attempt_registered": False,
+                      "hidden_exam": "NOT_RUN", "envelope": {"status": "NOT_RUN"},
+                      "reuse_gate": {"status": "NOT_RUN"}, "rule_gate": {"status": "NOT_RUN", "violations": []},
+                      "worker_visible": {"status": "NOT_RUN"}, "commands": []}
+            if envelope["author"] != assigned:
+                report["envelope"] = {"status": "FAIL", "reason": "NATIVE_AUTHOR_MISMATCH"}
+                return report
+            private.mkdir(parents=True)
+            report.update(status="PASS", envelope={"status": "PASS", "reason": "ENVELOPE_AND_SCOPE_VALID"},
+                          reuse_gate={"status": "PASS"},
+                          rule_gate={"status": "PASS", "violations": []},
+                          worker_visible={"status": "PASS"},
+                          commands=[{"name": "backend-package", "status": "PASS",
+                                     "stdout": "SHADOW-OUTPUT-NEVER-IN-FACTS", "stderr": ""}])
+            return report
+    return Side
+
+
+def _shadow_tree(tmp_path, author):
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    _git(tree, "init", "-q", "-b", "main")
+    _git(tree, "config", "user.email", "t@example.invalid")
+    _git(tree, "config", "user.name", "t")
+    (tree / ".github/workflows").mkdir(parents=True)
+    (tree / ".github/workflows/w.yml").write_text("on:\n  push:\n    branches: ['lf/native-proposal/**']\n")
+    reg = tree / f"pilot/worker_v08/native_tasks/{SHADOW_TASK}.json"
+    reg.parent.mkdir(parents=True)
+    (tree / "pilot/runs/req-1338").mkdir(parents=True)
+    (tree / "pilot/runs/req-1338/keep.txt").write_text("x\n")
+    _git(tree, "add", ".")
+    _git(tree, "commit", "-q", "-m", "base")
+    base = _git(tree, "rev-parse", "HEAD")
+    reg.write_text(json.dumps({"task_spec": {"base_head_sha": base}}))
+    _git(tree, "add", ".")
+    _git(tree, "commit", "-q", "-m", "registration")
+    env = tree / sr.envelope_path(SHADOW_TASK)
+    env.parent.mkdir(parents=True)
+    env.write_text(json.dumps({"author": author, "proposal": {"patch": "SHADOW-PATCH-NEVER-IN-FACTS"},
+                               "proposal_sha256": "0" * 64, "task_pack_sha256": "1" * 64}))
+    _git(tree, "add", ".")
+    _git(tree, "commit", "-q", "-m", "envelope")
+    commit = _git(tree, "rev-parse", "HEAD")
+    _git(tree, "reset", "-q", "--hard", "HEAD~1")   # the envelope commit is on no checkout
+    return tree, commit
+
+
+@pytest.mark.parametrize("author, source", [("CLAUDE_NATIVE", "SHADOW"),
+                                            ("GPT_NATIVE", "STAND_IN_RELABELED")])
+def test_shadow_leg_passes_while_the_real_lane_refuses_it(monkeypatch, tmp_path, author, source):
+    tree, commit = _shadow_tree(tmp_path, author)
+    calls = []
+    monkeypatch.setattr(sr, "load_side", lambda t: (_fake_precheck(_FakeAssignment, calls), _FakeAssignment))
+    facts = sr.run(tree, SHADOW_TASK, commit)
+    assert facts["status"] == "REHEARSAL_SHADOW_PROPOSAL_DONE"
+    assert facts["envelope_source"] == source and facts["real_assignment"] == "GPT_NATIVE"
+    # Real lane first: the lot's own assignment refuses it before any command.
+    assert facts["real_lane"] == {"status": "FAIL", "envelope": "FAIL",
+                                  "envelope_reason": "NATIVE_AUTHOR_MISMATCH", "commands_run": 0}
+    assert [c["assigned"] for c in calls] == ["GPT_NATIVE", "CLAUDE_NATIVE"]
+    assert all(c["author"] == "CLAUDE_NATIVE" and c["sha"] == commit for c in calls)
+    # The patch is undone: the real module is the same after the run.
+    assert _FakeAssignment.assigned_author(SHADOW_TASK) == "GPT_NATIVE"
+    assert facts["shadow"]["status"] == "PASS" and facts["shadow"]["commands"] == ["backend-package:PASS"]
+    assert facts["shadow"]["hidden_exam"] == "NOT_RUN" and facts["shadow"]["charged"] is False
+    assert facts["exam_leg"] == "PENDIENTE_DECISION_OWNER"
+    assert facts["workflows_on_shadow_branch"] == []
+    assert facts["workflows_on_native_branch"] == ["w.yml"]
+    assert facts["assignment_files_unchanged"] is True and facts["tree_clean"] is True
+    assert facts["attempt_files_left"] == []
+    text = json.dumps(facts)
+    assert "NEVER-IN-FACTS" not in text   # closed: no output, no patch
+
+
+def test_shadow_of_a_lot_claude_already_programs_is_refused(monkeypatch, tmp_path):
+    tree, commit = _shadow_tree(tmp_path, "CLAUDE_NATIVE")
+
+    class Claude(_FakeAssignment):
+        @staticmethod
+        def assigned_author(task, *, root=None):
+            return "CLAUDE_NATIVE"
+    calls = []
+    monkeypatch.setattr(sr, "load_side", lambda t: (_fake_precheck(Claude, calls), Claude))
+    facts = sr.run(tree, SHADOW_TASK, commit)
+    assert facts["status"] == "REHEARSAL_SHADOW_LOT_NOT_GPT" and calls == []
+
+
+def test_shadow_on_a_side_without_the_assignment_runs_nothing(monkeypatch, tmp_path):
+    tree, commit = _shadow_tree(tmp_path, "CLAUDE_NATIVE")
+    monkeypatch.setattr(sr, "load_side", lambda t: (None, None))
+    facts = sr.run(tree, SHADOW_TASK, commit)
+    assert facts["shadow_support"] == "ABSENT" and "shadow" not in facts
+    assert facts["status"] == "REHEARSAL_SHADOW_PROPOSAL_DONE" and facts["tree_clean"] is True
+
+
+def test_shadow_main_reports_errors_as_facts(tmp_path):
+    out = tmp_path / "out.json"
+    assert sr.main([str(tmp_path), str(out), "BAD TASK", "x"]) == 0
+    value = json.loads(out.read_text())
+    assert value["status"] == "REHEARSAL_SHADOW_PROPOSAL_ERROR"
+    assert value["facts"]["error"].startswith("ValueError:SHADOW_CASE_INVALID")
+    assert set(value) == {"status", "facts"}
+
+
+def test_shadow_self_test_case_pins_the_closed_facts():
+    cases = json.loads((ROOT / "pilot/rehearsal/self_test_cases.json").read_text())["cases"]
+    [case] = [c for c in cases if c["kind"] == "shadow-proposal"]
+    assert case["request"] == f"{SHADOW_TASK} {SHADOW_COMMIT}"
+    ref = {e["fact"]: e.get("equals") for e in case["expect"] if e["side"] == "ref"}
+    assert ref["exam_leg"] == "PENDIENTE_DECISION_OWNER"
+    assert ref["workflows_on_shadow_branch"] == []
+    assert ref["envelope_source"] == "STAND_IN_RELABELED"

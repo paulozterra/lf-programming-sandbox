@@ -558,10 +558,25 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     "pilot/auto_integrate.py": "56eff6072e62dddc5103fbd96f89d182c7183e9c4d2af730a0e8df7fe7924e45",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+    # CHG-1027 (owner, 17/12/2026: raise the visible output limit of the
+    # test-suite commands): F1C accepts a registered command equal to the
+    # template's or to it with that limit (visible_output_limit.same_command);
+    # nothing else changes (test_chg1027_visible_output_limit).
+    # CHG-1028 (owner, 17/12/2026: Claude as a per-lot programmer): actor
+    # PROGRAMADOR_CLAUDE by its own git identity, and F1C accepts the
+    # submission contract of either admitted author (V1 GPT byte for byte,
+    # V2 Claude); nothing else changes (test_chg1028_true_author).
+    # CHG-1029 (owner, 17/12/2026: owner label per lot): the owner-merged
+    # draft lf/chain-programmer/<req>-<sha12> belongs to its request, like
+    # chain-blocked; nothing else changes (test_chg1029_owner_label).
     "pilot/orchestrator/intervention_report.py":
-        "d868b8f0599be49135e70dc172d941d2c11539b801c0a72c6182b84033b5b5f9",
+        "d90bbdb4b52e1dc8b240a89f2f03a462a430e79e96a49ea069e368d076f14506",
+    # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
+    # Worker admits a successor attempt while its effective attempts stay
+    # under its row's budget (lot_recovery.require_available; with budget 1,
+    # exactly require_unused); nothing else changes (test_chg1035_successor_budget).
     "pilot/worker_v08/native_run_history.py":
-        "7e18085df2a60fec95740873a077f15fd95c3e331a0837ea055a2a9439c2a001",
+        "c5d2d20f971f12017138d138667d1b92b0f18c25e10c956225140c4d924f8bfc",
     "pilot/orchestrator/native_verified_integration.py":
         "5e2c55527aaf4d2d22201ce041b8d3a868c038da02e4d986c5d7912ff5a4457c",
 }

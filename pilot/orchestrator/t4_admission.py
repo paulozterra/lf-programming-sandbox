@@ -184,6 +184,7 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
         if str(worker) not in sys.path:
             sys.path.insert(0, str(worker))
         from register_task_context import register
+        from visible_output_limit import limits_applied
         with tempfile.TemporaryDirectory(prefix="lf-t47-legacy-") as temp:
             historical = Path(temp) / "checkout"
             subprocess.run(["git", "-C", str(root), "worktree", "add",
@@ -274,7 +275,9 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     **({"ekb_markdown": ekb} if ekb is not None else {}),
                     **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}),
                     **({"request_memory": request_memory} if request_memory is not None else {}),
-                    **({"reuse_view_requirements": reuse_view} if reuse_view is not None else {}))
+                    **({"reuse_view_requirements": reuse_view} if reuse_view is not None else {}),
+                    # CHG-1027: replayed with the limit rule it was registered with.
+                    visible_output_limits=limits_applied(registered))
                 return rebuilt.get("task_spec") == registered
             finally:
                 subprocess.run(["git", "-C", str(root), "worktree", "remove",

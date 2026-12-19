@@ -1,0 +1,5 @@
+{
+  "schema_version": "LF_DEPLOY_PACKAGE_GENERATOR_V1",
+  "note": "CHG-1103: pedidos completos antes de que existiera el generador. No se empaquetan solos (su SHA ya no es el de su cierre); se pueden generar en seco con --dry-run.",
+  "baseline_requests": ["req-825", "req-1005", "req-1095", "req-1201", "req-1226", "req-1364"]
+}

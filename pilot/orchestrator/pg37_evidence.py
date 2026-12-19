@@ -213,7 +213,16 @@ def render_ledger(ledger):
   lines.append(f"| {r['rule_code']} | {r['state']} | {', '.join(r['lots']) or '-'} | {exams} | {'; '.join(r['pending']) or '-'} |")
  lines+=["","Reglas no examinables (foco de la auditoría): "+("; ".join(f"`{f['requirement_id']}` ({f['reason']}, {f['lot']})" for f in ledger["audit_focus"]) or "ninguna")+".",""]
  return lines
-def render(request,rows,ledger=None,visual=None):
+def render_programmers(programmers):
+ """CHG-1028: who programmed each lot, only when the owner assigned some lot
+ to Claude; without it the report is byte for byte the one it always was."""
+ lines=["## Programador por lote","","Sin fila: GPT (`GPT_NATIVE`), el programador por defecto. Asignación del owner en `programmer_assignment.json`.","","| Tarea | Lote | Programador | Desde | Cambios |","|---|---|---|---|---|"]
+ for task,row in sorted(programmers["tasks"].items()):
+  changes="; ".join(f"{c['at']} {c['from']}→{c['to']} ({c['requested_by']})" for c in programmers["history"].get(task,[])) or "-"
+  lines.append(f"| `{task}` | {row['lot_id']} | {'Claude' if row['programmer']=='claude' else 'GPT'} | {row['since']} | {changes} |")
+ lines.append("")
+ return lines
+def render(request,rows,ledger=None,visual=None,programmers=None):
  lines=[f"# H_REPORT — {request}","","Evidencia candidata sin autoridad productiva ni admisión real de Testing.","","| Lote | Merge | Etapas | Estado |","|---|---|---|---|"]
  for r in rows:
   blocked=sum(x["status"]=="BLOCKED" for x in r["stages"].values())
@@ -243,5 +252,7 @@ def render(request,rows,ledger=None,visual=None):
   # CHG-1007: the closure visual ledger (screens with a prototype only).
   from pilot.ux.visual_closure import render_lines
   lines+=render_lines(visual)
+ if programmers is not None:
+  lines+=render_programmers(programmers)
  lines+=["## Límites","", "No se ejecutan oráculos ocultos, Supabase productivo ni Testing real. La ausencia de entradas originales permanece BLOCKED.", ""]
  return "\n".join(lines)

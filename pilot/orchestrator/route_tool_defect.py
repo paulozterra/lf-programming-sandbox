@@ -436,12 +436,15 @@ def prove_preacceptance(task: str, run_ids: list[int], current_control: str, rea
         if request.get("task_name") != task or request.get("base_head_sha") != base:
             deny("REQUEST_IDENTITY_MISMATCH")
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vendor/programming-agent/src"))
-        from native_proposal_client import read_proposal_envelope
+        from native_proposal_client import ADMITTED_AUTHORS, read_proposal_envelope
         with tempfile.TemporaryDirectory(prefix="t37-envelope-") as tmp:
             envelope = Path(tmp) / "proposal.json"
             envelope.write_bytes(raw_envelope)
             validated = read_proposal_envelope(envelope)
-        if validated.get("author") != "GPT_NATIVE" or validated.get("task_pack_sha256") != request.get("task_pack_sha256"):
+        # CHG-1028: the replayed attempt keeps the author the Worker admitted
+        # (any admitted programmer; the assignment was checked when it ran).
+        if (validated.get("author") not in ADMITTED_AUTHORS
+                or validated.get("task_pack_sha256") != request.get("task_pack_sha256")):
             deny("PROPOSAL_PACK_MISMATCH")
         proof = _artifact_json(REPO, token, run_id)
         if (not isinstance(proof, dict) or set(proof) != {"task_id", "run_id", "attempt", "task_pack_sha256"}

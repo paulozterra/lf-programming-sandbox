@@ -121,9 +121,12 @@ def admit(root: Path, task: str) -> dict:
     # command, never silently remove or replace a generated acceptance.
     # Only resolve the formatter when the registration differs from the
     # generated acceptance (a non-BACKEND project never needs Maven).
-    if commands != expected:
+    # CHG-1027: a registration may carry the test-suite output limit.
+    from pilot.worker_v08.visible_output_limit import with_visible_limits
+    if commands != expected and commands != with_visible_limits(expected):
         formatter = format_command()
-        if formatter is None or commands != expected + [formatter]:
+        if formatter is None or commands not in (expected + [formatter],
+                                                 with_visible_limits(expected + [formatter])):
             block("API_LOT_GENERATED_ACCEPTANCE_DRIFT")
     for key in ("task_id", "objective"):
         if registered.get(key) != template.get(key):

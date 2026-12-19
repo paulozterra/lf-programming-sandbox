@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1039",
+  "title": "El despertador y el vigilante del programador esperan el relanzamiento de infraestructura: sin lf-lot-ready ni aviso mientras T21 pueda relanzar la última propuesta",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 2; caso real req1426backend3 (barrido 50377786261)."
+  },
+  "reason": "Encargo del owner del 18/12/2026 (prompt-constructor-reintento-automatico-infra-20261218.md), punto 2 de 5: el despertador del programador no pelea con el reintento. Se apila sobre CHG-1038 (#1490).\n\nCaso real: req1426backend3. La corrida 50377212738 falló antes de la admisión. El barrido CP3.6 50377786261 (20:03) quitó y volvió a poner lf-lot-ready (PROGRAMMER_WAKE_RELABELED). La rutina del programador despertó y terminó sin reclamar, porque su reclamo del intento 1 seguía vigente.\n\nRegla: mientras haya un relanzamiento de infraestructura pendiente o posible para la última propuesta del lote, el lote no está listo. Eso significa que no se pone lf-lot-ready, no avisa programmer_watchdog y no se pide otra propuesta al programador (GPT o Claude). El intento y el reclamo siguen siendo los mismos.\n\nQué entra:\n(1) native_infra_retry.retry_pending: el relanzamiento es posible cuando se cumplen todas estas condiciones: la última corrida terminada es la automática de un SHA; falló antes de la admisión (pre_admission_failure de CHG-1038); no existe lf-native-infra-retry-<tarea>-<sha> ni una corrida posterior del mismo SHA; y terminó hace menos de RETRY_GRACE_SECONDS (1 h). Hace 1 lectura de jobs, solo dentro de esa hora. El relanzamiento pendiente (en cola o corriendo) ya era una corrida en vuelo para readiness, porque RUN_TASK incluye infra-retry.\n(2) programmer_watchdog.readiness acepta now y read_jobs opcionales; sin ellos hace lo mismo que antes.\n(3) programmer_wake.step recibe jobs, y chain_lots.programmer_wake_step le pasa la misma ruta que lee T21 (actions/runs/<id>/jobs?per_page=100). La caché del barrido no guarda esa ruta (solo listados, artefactos y archivos fijados), así que es una lectura real.\n(4) El vigilante no lee nada nuevo: la gracia no es mayor que LOT_HOURS, así que ninguno de sus avisos puede caer dentro. Una prueba lo comprueba.\n(5) MODO_CONTINUO.md (lo sigue GPT y también la rutina de Claude): si la corrida falló antes de la admisión, la ruta la relanza sola. No hay que reenviar ni cambiar la rama: es el mismo intento y el mismo reclamo. Si vuelve a fallar, llega el aviso de siempre.\n\nUna espera nunca queda sin fin. Si T21 no relanza en 1 h (por ejemplo, porque la validación de la propuesta lo rechaza) o si el relanzamiento vuelve a fallar, el lote queda listo como hoy: el despertador etiqueta y el vigilante avisa. La cola de la rutina (programmer_queue) ya trataba como waiting_verdict un push sin veredicto, así que no cambia.\n\nRegla 8: sin read_jobs, readiness y el despertador hacen lo mismo que antes. Las pruebas de CHG-1030 y CHG-1031 pasan sin cambios.\n\nEnsayo real en seco: req-1426, historia real anterior al relanzamiento manual, a las 20:03:31. Con el código de main da PROGRAMMER_WAKE_RELABELED (remove y add de lf-lot-ready), que es lo que pasó. Con CHG-1039 da PROGRAMMER_WAKE_NOTHING_READY, sin etiquetas. Con la historia actual (el relanzamiento manual 50381322462 terminó en success) da NOTHING_READY.\n\nMapa de piezas:\n| Pieza | De qué depende | Quién la usa | Qué cambia | Prueba |\n| native_infra_retry.retry_pending | pre_admission_failure (CHG-1038), libro de run-name | readiness | nuevo | test_chg1039 |\n| programmer_watchdog.readiness | listado del Worker | despertador, vigilante | now y read_jobs opcionales | test_chg1030, test_chg1039 |\n| programmer_wake.step | readiness | CP3.6 | jobs opcional; cuenta la lectura | test_chg1031, test_chg1039 |\n| chain_lots.programmer_wake_step | api | CP3.6 | pasa jobs | test_chg1039 (cableado) |\n| programmer_watchdog.sweep | — | request-failure-watchdog | sin cambio de código | test_chg1039 (gracia ≤ LOT_HOURS) |\n| programmer_claim, programmer_queue | — | rutina | sin cambio | test_chg1031 |\n| native_infra_retry (T21), native_format_recovery, worker-native.yml | — | — | sin cambio aquí | test_t21 |\n| bot_ci_retry, exam_t40_failure, train_handoff, request_failure_notify | — | — | sin cambio | — |\n| intervention_report y hashes de test_s2_r1 | — | — | no se tocan | test_s2_r1 |\n\nPresupuesto de API: en el despertador hay +1 lectura real de jobs por corrida de CP3.6 (evento o barrido), solo cuando la última corrida de un lote de Claude falló hace menos de 1 h. Cuenta en API_CALLS:CP36_PROGRAMMER. En el vigilante, 0. Peor caso por hora: unas 6 llamadas por lote de Claude con una falla reciente (una por corrida de CP3.6 dentro de esa hora; hoy, unos 4 a 6 barridos por hora con actividad). Sin falla reciente, 0. Propuesta sin implementar: cachear en el barrido los jobs de una corrida terminada (son inmutables), para que T21 y el despertador compartan la lectura.\n\nRegla 4: no se leen exámenes ni se tocan vendor/, secretos ni protecciones.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/MODO_CONTINUO.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/native_infra_retry.py",
+      "pilot/orchestrator/programmer_wake.py",
+      "pilot/orchestrator/programmer_watchdog.py",
+      "pilot/orchestrator/test_chg1039_infra_retry_wait.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1039.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1491"
+  }
+}

@@ -7,6 +7,12 @@ export const SALY_RECOVERY_ROUTE = "/saly-recuperar";
 export const SALY_SESSION_KEY = "sbx-saly-session-token";
 export const SALY_THEME_KEY = "sbx-saly-theme";
 
+// SBX-SALY-LOGIN-P-TIMEOUT: the only waiting time of the login client, declared once (seconds).
+export const SALY_LOGIN_TIMEOUT_SECONDS = 15;
+const MILLISECONDS_PER_SECOND = 1000;
+// A proxy or gateway between the browser and the backend answers these; the backend never does.
+const GATEWAY_STATUSES: readonly number[] = [502, 504];
+
 const api = createClient<paths>({ baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "" });
 
 // SBX_SALY_DS_V1: values from the registered Saly design sheet.
@@ -118,10 +124,13 @@ export async function salyAuthenticate(email: string, password: string): Promise
   try {
     const { response, data, error } = await api.POST("/api/saly/auth/login", {
       body: { email: email.trim().toLowerCase(), password },
+      signal: AbortSignal.timeout(SALY_LOGIN_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND),
     });
     if (response.status === 200 && data?.outcome === "AUTHENTICATED" && data.session_token) {
       return { ok: true, data };
     }
+    // The gateway body does not follow the contract: it is never used and there is no reference code.
+    if (GATEWAY_STATUSES.includes(response.status)) return { ok: false, code: "SBX-SALY-LOGIN-E-NETWORK" };
     const serverError = error as { error_code?: unknown; trace_code?: unknown } | undefined;
     const fallback: SalyErrorCode =
       response.status === 401

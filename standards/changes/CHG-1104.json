@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1104",
+  "title": "Despliegue: pilot/deploy/README.md con el contrato v2, cómo lo consume la plantilla de Ronald, el sandbox solo local y los pendientes",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner prompt-constructor-salida-despliegue-v2-20261218.md, punto 5."
+  },
+  "reason": "QUÉ CAMBIA: pilot/deploy/README.md, solo documentación. Cubre:\n- el contrato DEPLOY_HANDOFF_PACKAGE_V2: sus bloques, los huecos PACKAGE_GAP, las reglas además del esquema, la validación contra el perfil y cómo validar o recalcular package_sha256 a mano;\n- la sección deploy del perfil;\n- el generador: cuándo corre, qué escribe, su idempotencia, sus líneas DEPLOY_PACKAGE_* y API_CALLS, y el modo en seco;\n- cómo lo consume la plantilla de Ronald: APP_REPO es este repo; el paquete es el nombre del archivo sin .json, leído de deploy/packages/ en main; se dispara con workflow_dispatch o con el tag deploy/<entorno>/<nombre>; el recibo queda como artefacto receipt;\n- el sandbox solo en local (regla 5);\n- los pendientes: dónde vuelve el recibo DEPLOY_RECEIPT_V1 (lo responde Ronald), llevar deploy a la especificación multiproyecto para Saly, y la decisión de Política C sobre lf/deploy-package/ (PR de CHG-1103).\n\nENSAYO: no hay código. Los comandos y nombres del documento se comprobaron contra package_v2.py y generate_package.py de CHG-1100 y CHG-1103: los argumentos y las líneas DEPLOY_PACKAGE_* existen, y el modo en seco corrió con req-1226 y req-1426. Los enlaces relativos apuntan a archivos de pilot/deploy/.\n\nREGLA 8: nada que funciona cambia; es un archivo nuevo.\n\nMAPA DE PIEZAS: el perfil y project_config, T9 y request_finalize, chain_lots y CP3.6, el Train y Política C, el registro de implementaciones, ci.yml, docker/compose.yaml, las pruebas visibles, los exámenes publicados y el informe de intervención quedan sin cambio. El documento solo describe CHG-1100 a 1103.\n\nPRESUPUESTO DE API: API_CALLS:CHG1104:0.\n\nREGLA 3/4: el documento no nombra los repos privados de Ronald ni de Saly y no trae datos reales. Los secret_ref son de ejemplo (lf-sandbox/...). No se leen exámenes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/deploy/README.md",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1104.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1501"
+  }
+}

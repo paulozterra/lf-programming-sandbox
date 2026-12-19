@@ -168,7 +168,62 @@ def _worker_title_task(run: dict) -> str | None:
         task = m.group(1)
     elif (m := re.fullmatch(r"lf-native-auto-lf/native-proposal/([a-z][a-z0-9_-]{0,31})-[0-9a-f]{40}", title)):
         task = m.group(1)
+    elif (m := INFRA_RETRY_TITLE.fullmatch(title)):
+        # CHG-1040: T21's relaunch is notified like any Worker run ("si
+        # vuelve a fallar, que avise como hoy").
+        task = m.group(1)
     return task
+
+
+# CHG-1040 (owner, 18/12/2026): T21 relaunches once a Worker run that failed
+# before the admission. Its run-name is the relaunch ledger.
+INFRA_RETRY_TITLE = re.compile(r"lf-native-infra-retry-([a-z][a-z0-9_-]{0,31})-([0-9a-f]{40})")
+AUTO_TITLE = re.compile(r"lf-native-auto-lf/native-proposal/([a-z][a-z0-9_-]{0,31})-([0-9a-f]{40})")
+INFRA_RELAUNCHED = "RUTA_INFRA_RELANZADA"
+INFRA_PENDING = "RUTA_INFRA_RELANZAMIENTO_PENDIENTE"
+
+
+def infra_retry_deferral(api, run: dict, jobs: list[dict], now: datetime | None = None) -> str | None:
+    """CHG-1040: hold the notice of an automatic Worker run that failed
+    before the admission while T21 relaunches it (or still can).
+
+    * a relaunch ``lf-native-infra-retry-<task>-<sha>`` exists: the original
+      is not notified (CHG-1041 already wrote its line on the issue); the
+      relaunch, if it fails, is notified as always;
+    * no relaunch yet and the run ended less than RETRY_GRACE_SECONDS ago:
+      not yet (a later sweep looks again);
+    * otherwise None: notified exactly as before.
+
+    Classified by step position only (native_infra_retry.pre_admission_failure).
+    One extra read (the Worker run listing), only for such a run."""
+    if (route_name(run) != "LF Worker native (trusted workflow_run or manual, no API)"
+            or run.get("event") != "workflow_run" or run.get("conclusion") != "failure"):
+        return None
+    match = AUTO_TITLE.fullmatch(str(run.get("display_title") or ""))
+    if match is None or not isinstance(jobs, list) or len(jobs) != 1:
+        return None
+    try:
+        from pilot.orchestrator.native_infra_retry import RETRY_GRACE_SECONDS, pre_admission_failure
+    except Exception:  # never block a notice on the classifier
+        return None
+    if pre_admission_failure(jobs[0]) is None:
+        return None
+    task, sha = match.groups()
+    listing = api.api("GET", "/actions/workflows/worker-native.yml/runs?per_page=100")
+    rows = listing.get("workflow_runs") if isinstance(listing, dict) else None
+    if not isinstance(rows, list):
+        return None
+    if any(isinstance(row, dict) and row.get("event") == "workflow_dispatch"
+           and row.get("display_title") == f"lf-native-infra-retry-{task}-{sha}" for row in rows):
+        return INFRA_RELAUNCHED
+    try:
+        ended = datetime.fromisoformat(str(run.get("updated_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    now = now or datetime.now(timezone.utc)
+    if timedelta(0) <= now - ended < timedelta(seconds=RETRY_GRACE_SECONDS):
+        return INFRA_PENDING
+    return None
 
 
 def task_stage_issue(run: dict) -> int | None:
@@ -1086,6 +1141,9 @@ def check_run(api: Github, run: dict) -> str:
             latest = max(eligible, key=lambda r: (r.get("created_at", ""), r.get("id", 0)), default=None)
             run = dict(run, failure_code="BASE_NO_VERDE",
                        main_ci_url=(latest or {}).get("html_url"))
+    deferred = infra_retry_deferral(api, run, jobs_obj.get("jobs", []))
+    if deferred is not None:
+        return deferred
     outcome = emit(api, run, jobs_obj.get("jobs", []))
     if outcome == "RUTA_NO_ISSUE_ASSOCIATION":
         fallback = notify_global_cp36_sweep(api, run)
@@ -1221,6 +1279,9 @@ def simulate(api, run_id: int) -> dict:
     number = task_stage_issue(run)
     if number is None:
         return {"mode": "SIMULACION", "run_id": run_id, "result": "RUTA_NO_ISSUE_ASSOCIATION"}
+    # CHG-1040: whether the notice waits for (or was replaced by) T21's
+    # relaunch; reported, the rest of the simulation is unchanged.
+    deferral = infra_retry_deferral(api, run, jobs)
     run = dict(run, head_branch=f"lf/request/req-{number}")
     hit = notification(run, jobs)
     if hit is None:
@@ -1237,7 +1298,7 @@ def simulate(api, run_id: int) -> dict:
     return {"mode": "SIMULACION", "run_id": run_id, "issue": number, "task": task,
             "code": code, "s1_defect_type": defect, "s1_reason": why,
             "body": body, "ekb_candidate": ekb_code, "info": info,
-            "already_notified_in_issue": already, "writes": []}
+            "already_notified_in_issue": already, "infra_retry_deferral": deferral, "writes": []}
 
 
 SOURCE_WAIT_SECONDS = 240

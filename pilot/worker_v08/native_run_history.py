@@ -288,7 +288,7 @@ def _collect_prior(repository, token, task, run_id, sha, results, *,
     ):
         raise ValueError("NATIVE_ROUTE_RETRY_NOT_ATTESTED")
     if strict:
-        # No further forgiveness may renew this one-use successor budget.
+        # No further forgiveness may renew the owner-enrolled successor budget.
         migration, examiner_defects = None, {}
     prior: list[dict] = []
     route_defect_run_ids: list[int] = []
@@ -398,7 +398,7 @@ def admit_attempt(
                             branch=proposal_branch,
                             allow_legacy_manual=False)):
         raise ValueError("NATIVE_CURRENT_RUN_NOT_ATTESTED")
-    from pilot.orchestrator.lot_recovery import for_successor, verify_original, require_unused
+    from pilot.orchestrator.lot_recovery import for_successor, verify_original, require_available
     control = Path(__file__).resolve().parents[2]
     recovery = for_successor(control, task)
     if recovery:
@@ -411,7 +411,8 @@ def admit_attempt(
         repository, token, task, run_id, sha, results, event=event,
         attempt=attempt, route_retry=route_retry, current=current, strict=bool(recovery))
     if recovery:
-        require_unused(prior)
+        # CHG-1035: the successor's own budget (1 to 3) from its row.
+        require_available(recovery, prior)
     computed = len(prior) + 1
     if computed > 3:
         raise ValueError("NATIVE_ATTEMPT_LIMIT_EXCEEDED")

@@ -8,6 +8,7 @@ the original proposal branch and encrypted exam remain untouched.
 from __future__ import annotations
 
 from pilot.orchestrator.request_lifecycle import RequestStateError
+from pilot.orchestrator.programmer_assignment import ADMITTED_AUTHORS
 # Resolve the trusted repository package when executed as a script.
 import sys as _project_sys
 from pathlib import Path as _project_Path
@@ -239,7 +240,11 @@ def prepare_repair(head, run, api, repo, root, evidence, worktree, draft,
         if original_meta.get("task_pack_sha256") != evidence["legacy_pack"]:
             raise ValueError("ROUTE_DEFECT_LEGACY_REQUEST_DRIFT")
         original_meta["task_pack_sha256"] = current_pack
-        req.write_bytes(canonical(enrich_request(original_meta, fixed["task_spec"])))
+        from pilot.orchestrator.programmer_assignment import author_for, AUTHORS, DEFAULT
+        author = author_for(request, task, root=checkout)
+        req.write_bytes(canonical(enrich_request(original_meta, fixed["task_spec"])
+                                  if author == AUTHORS[DEFAULT] else
+                                  enrich_request(original_meta, fixed["task_spec"], author)))
         marker = migration(task, original, fixed, evidence["legacy_pack"],
                            current_pack, evidence["run_id"], evidence["sha"],
                            evidence["base"])
@@ -356,7 +361,9 @@ def replay_corrected(head, run, api, repo: str, root: Path,
             continue
         if (not isinstance(envelope, dict)
                 or set(envelope) != {"task_pack_sha256", "proposal_sha256", "proposal", "author"}
-                or envelope.get("author") != "GPT_NATIVE"
+                # CHG-1028: any admitted programmer; the Worker checked the
+                # assignment when this same SHA ran (attempts are kept, P6).
+                or envelope.get("author") not in ADMITTED_AUTHORS
                 or not isinstance(envelope.get("proposal"), dict)
                 or hashlib.sha256(json.dumps(
                     envelope["proposal"], sort_keys=True, separators=(",", ":"),

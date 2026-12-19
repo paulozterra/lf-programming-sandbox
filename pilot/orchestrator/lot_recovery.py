@@ -1,4 +1,9 @@
-"""Owner-enrolled, append-only continuation of an exhausted native lot."""
+"""Owner-enrolled, append-only continuation of an exhausted native lot.
+
+CHG-1035 (owner, 18/12/2026): ``max_additional_attempts`` is the successor's
+budget, from 1 to MAX_SUCCESSOR_ATTEMPTS (3, the limit of any task). Every
+row enrolled before (budget 1) reads and behaves exactly as before.
+"""
 from __future__ import annotations
 
 import json
@@ -16,6 +21,7 @@ SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 FIELDS = {"request_id", "lot_id", "original_task", "successor_task",
           "original_run_ids", "forgiven_run_ids", "max_additional_attempts",
           "blocked_pr", "blocked_pr_head"}
+MAX_SUCCESSOR_ATTEMPTS = 3
 
 
 def require(condition):
@@ -52,7 +58,7 @@ def parse(raw):
                 and forgiven == sorted(set(forgiven))
                 and not set(spent) & set(forgiven)
                 and type(row["max_additional_attempts"]) is int
-                and row["max_additional_attempts"] == 1
+                and 1 <= row["max_additional_attempts"] <= MAX_SUCCESSOR_ATTEMPTS
                 and type(row["blocked_pr"]) is int and row["blocked_pr"] > 0
                 and isinstance(row["blocked_pr_head"], str)
                 and SHA40.fullmatch(row["blocked_pr_head"]))
@@ -110,8 +116,16 @@ def for_successor(root, task):
 def schedule_recovery(row, original, successor):
     """Use a separate scheduling projection, not a rewrite of the ledger."""
     require(original == row["original_run_ids"])
-    require(isinstance(successor, list) and len(successor) <= 1)
-    return not successor
+    limit = budget(row)
+    require(isinstance(successor, list) and len(successor) <= limit)
+    return len(successor) < limit
+
+
+def budget(row) -> int:
+    """CHG-1035: the successor's enrolled budget (1 to 3)."""
+    limit = row.get("max_additional_attempts") if isinstance(row, dict) else None
+    require(type(limit) is int and 1 <= limit <= MAX_SUCCESSOR_ATTEMPTS)
+    return limit
 
 
 def verify_original(row, prior, forgiven, runs):
@@ -131,6 +145,14 @@ def verify_original(row, prior, forgiven, runs):
 
 def require_unused(prior):
     if prior:
+        raise ValueError("LOT_RECOVERY_ATTEMPT_EXHAUSTED")
+
+
+def require_available(row, prior):
+    """CHG-1035: the Worker admits a successor attempt only while its own
+    effective attempts stay under the enrolled budget. With budget 1 this is
+    exactly require_unused."""
+    if not isinstance(prior, list) or len(prior) >= budget(row):
         raise ValueError("LOT_RECOVERY_ATTEMPT_EXHAUSTED")
 
 
