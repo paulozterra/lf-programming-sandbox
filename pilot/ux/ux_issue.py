@@ -98,7 +98,9 @@ def identity(issue: dict, kind: str, cfg: dict) -> tuple[str, str]:
 
 def _ledger_ok(root: Path, request: str, fixture: str, title: str) -> bool:
     try:
-        state = json.loads((Path(root) / "pilot/runs" / request / "state.json").read_text("utf-8"))
+        from pilot.config.project_config import storage_path
+        base = storage_path("requests_root", root=Path(root))
+        state = json.loads((base / request / "state.json").read_text("utf-8"))
         ledger = visual_closure.from_state(state)
     except (OSError, ValueError):
         return False
