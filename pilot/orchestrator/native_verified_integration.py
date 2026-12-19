@@ -15,6 +15,7 @@ import os
 from pathlib import Path, PurePosixPath
 from generated_branch_standards import synchronize
 from native_write_scope import validate_write_paths, WriteScopeError
+import frontend_routes
 from native_derived_generation import generate as generate_derivatives, DerivedGenerationBlocked, generated_root as _derived_generated_root
 import re
 import subprocess
@@ -180,7 +181,10 @@ def allowed_paths(reg: dict) -> tuple[str, set[str]]:
     base = spec.get("base_head_sha")
     paths = spec.get("write_path_patterns")
     if (not isinstance(base, str) or not SHA40.fullmatch(base)
-            or not isinstance(paths, list) or not paths or len(paths) > 6):
+            or not isinstance(paths, list) or not paths
+            or not all(isinstance(p, str) for p in paths)
+            or not frontend_routes.write_scope_fits(paths)):
+        # CHG-1024: six files, plus up to twelve page files (reference views).
         block("TASK_SCOPE_INVALID")
     try:
         safe = validate_write_paths(paths)
