@@ -993,11 +993,95 @@ jobs:
     name: deploy images (Dockerfile y health)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # CHG-1108: the Maven stage of apps/time-service/Dockerfile resolves
+      # through the T57 mirror (Maven Central answered 429 inside the image
+      # build). A named build context replaces its base image with the same
+      # image plus the T57 settings.xml: the Dockerfiles and the images do not
+      # change.
+      MAVEN_BASE_CONTEXT: --build-context maven:3.9.11-eclipse-temurin-21=docker-image://lf-ci/maven-t57:3.9.11-eclipse-temurin-21
     steps:
       - uses: actions/checkout@v5
-      - name: Build linux/arm64 images (declared platform)
+        with:
+          fetch-depth: 0
+      # CHG-1108: build and probe the images only when their inputs change:
+      # apps/**, frontend/**, a Dockerfile or .dockerignore, or this job.
+      # Otherwise every step is skipped and the job passes. If the base
+      # commit cannot be read, the job runs.
+      - name: Decide whether the image inputs changed (CHG-1108)
+        id: inputs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          docker build --platform linux/arm64 -t lf-sbx/time-service:arm64 apps/time-service
+          set -uo pipefail
+          job_block() {
+            git show "$1:.github/workflows/ci.yml" 2>/dev/null \
+              | awk '/^  deploy-images:$/{f=1; print; next} f && /^  [A-Za-z0-9_-]+:$/{exit} f'
+          }
+          case "$EVENT_NAME" in
+            pull_request) base="$PR_BASE_SHA" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) if [ "$REF_NAME" = main ]; then base="$(git rev-parse -q --verify HEAD^1)"; else base="$(git merge-base origin/main HEAD)"; fi ;;
+          esac
+          run=true
+          if [ -n "${base:-}" ] && git cat-file -e "$base^{commit}" 2>/dev/null && base="$(git merge-base "$base" HEAD)"; then
+            changed="$(git diff --name-only "$base" HEAD)"
+            if ! grep -Eq '^(apps|frontend)/|(^|/)(Dockerfile|\.dockerignore)$' <<<"$changed" \
+                && [ "$(job_block "$base")" = "$(job_block HEAD)" ]; then
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "DEPLOY_IMAGES_RUN=$run base=${base:-none}"
+      - name: Maven base image with the T57 mirror (CHG-1108)
+        if: steps.inputs.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          context="$RUNNER_TEMP/maven-t57"
+          mkdir -p "$context"
+          cat > "$context/settings.xml" <<'XML'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+            <profiles>
+              <profile>
+                <id>lf-maven-mirror</id>
+                <properties>
+                  <aether.remoteRepositoryFilter.prefixes>false</aether.remoteRepositoryFilter.prefixes>
+                </properties>
+                <repositories>
+                  <repository>
+                    <id>google-maven-central</id>
+                    <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>false</enabled></snapshots>
+                  </repository>
+                </repositories>
+                <pluginRepositories>
+                  <pluginRepository>
+                    <id>google-maven-central</id>
+                    <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>false</enabled></snapshots>
+                  </pluginRepository>
+                </pluginRepositories>
+              </profile>
+            </profiles>
+            <activeProfiles>
+              <activeProfile>lf-maven-mirror</activeProfile>
+            </activeProfiles>
+          </settings>
+          XML
+          printf '%s\n' 'FROM maven:3.9.11-eclipse-temurin-21' \
+            'COPY settings.xml /usr/share/maven/conf/settings.xml' > "$context/Dockerfile"
+          docker build -t lf-ci/maven-t57:3.9.11-eclipse-temurin-21 "$context"
+          docker run --rm lf-ci/maven-t57:3.9.11-eclipse-temurin-21 \
+            grep -q maven-central.storage-download.googleapis.com /usr/share/maven/conf/settings.xml
+      - name: Build linux/arm64 images (declared platform)
+        if: steps.inputs.outputs.run == 'true'
+        run: |
+          docker build --platform linux/arm64 $MAVEN_BASE_CONTEXT -t lf-sbx/time-service:arm64 apps/time-service
           docker build --platform linux/arm64 -t lf-sbx/web:arm64 frontend
           for image in lf-sbx/time-service:arm64 lf-sbx/web:arm64; do
             platform=$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')
@@ -1006,10 +1090,12 @@ jobs:
             test "$platform" = linux/arm64 && test "$label" = linux/arm64
           done
       - name: Build runner-platform images
+        if: steps.inputs.outputs.run == 'true'
         run: |
-          docker build -t lf-sbx/time-service:ci apps/time-service
+          docker build $MAVEN_BASE_CONTEXT -t lf-sbx/time-service:ci apps/time-service
           docker build -t lf-sbx/web:ci frontend
       - name: time-service answers /health without data and keeps /api/time
+        if: steps.inputs.outputs.run == 'true'
         run: |
           docker network create lfsbx
           docker run -d --name lfsbx-pg --network lfsbx -e POSTGRES_DB=pilot -e POSTGRES_USER=pilot -e POSTGRES_PASSWORD=ci-only postgres:17.11
@@ -1024,6 +1110,7 @@ jobs:
           test "$(docker inspect lfsbx-ts --format '{{.Config.User}}')" = 1000
           docker exec lfsbx-ts curl --version | head -1
       - name: web serves the static export and its health (/)
+        if: steps.inputs.outputs.run == 'true'
         run: |
           docker run -d --name lfsbx-web -p 127.0.0.1:18081:8080 lf-sbx/web:ci
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:18081/ && break; sleep 1; done
@@ -1032,10 +1119,11 @@ jobs:
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/no-such-page)" = 404
           docker exec lfsbx-web curl --version | head -1
-      - if: always()
+      - if: always() && steps.inputs.outputs.run == 'true'
         run: |
           docker logs lfsbx-ts 2>&1 | tail -40 || true
           docker rm -f lfsbx-ts lfsbx-web lfsbx-pg || true
+
 
   examiner-canary:
     # CHG-0756: one real exam per area through publish_exam (doctor, visible
