@@ -2388,7 +2388,7 @@ def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger
                    visual: dict | None = None) -> list[str]:
     """CHG-0911: the H_REPORT with the closure ledger, when the report exists
     (CP3.7 regenerates it the same way from state.json afterwards)."""
-    from pilot.orchestrator.pg37_evidence import render, validate_record
+    from pilot.orchestrator.pg37_evidence import validate_record
     folder = storage_path("requests_root", root=root) / request
     target = folder / "H_REPORT.md"
     if target.is_symlink() or not target.is_file():
@@ -2403,9 +2403,12 @@ def closure_report(root: Path, request: str, lots: dict, completed: dict, ledger
             continue
         known.append(validate_record(json.loads(path.read_text("utf-8")), request, lot["id"],
                                      receipt["merge_sha"]))
-    from pilot.orchestrator.pg37_publish import closure_programmers
-    target.write_text(render(request, known, ledger, visual, closure_programmers(folder)),
-                      encoding="utf-8")
+    # CHG-1043: the one shared report (pg37_evidence.closure_report) from the
+    # state.json just written, the same inputs T9 verifies with later.
+    from pilot.orchestrator.pg37_publish import closure_ledger, closure_visual, folder_report
+    if (closure_ledger(folder), closure_visual(folder)) != (ledger, visual):
+        deny("CHAIN_COMPLETE_REPORT_INPUTS_DRIFT")
+    target.write_text(folder_report(request, known, folder), encoding="utf-8")
     return [target.relative_to(root).as_posix()]
 
 
@@ -2601,8 +2604,14 @@ def terminal_candidate_state(request, lots, state, bindings, head, result, numbe
     path = request_path(request) + "/H_REPORT.md"
     empty_report = None
     if not merged and view.read(path) is None:
-        from pilot.orchestrator.pg37_evidence import render
-        empty_report = render(request, [], state.get("rule_ledger")).encode("utf-8")
+        # CHG-1043: the same shared report T9 verifies (ledger, visual and
+        # programmers), never a hand-picked subset of its inputs.
+        from pilot.orchestrator.pg37_evidence import ASSIGNMENT_FILE, closure_report
+        try:
+            empty_report = closure_report(request, [], state, view.read(
+                request_path(request) + "/" + ASSIGNMENT_FILE)).encode("utf-8")
+        except ValueError:
+            deny("TERMINAL_REPORT_INPUTS_INVALID")
         report_sha = hashlib.sha256(empty_report).hexdigest()
     else:
         report_sha = verified_report(view, request, ids, merged)

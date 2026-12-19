@@ -222,6 +222,38 @@ def render_programmers(programmers):
   lines.append(f"| `{task}` | {row['lot_id']} | {'Claude' if row['programmer']=='claude' else 'GPT'} | {row['since']} | {changes} |")
  lines.append("")
  return lines
+ASSIGNMENT_FILE="programmer_assignment.json"
+def closure_rule_ledger(state):
+ """CHG-0911: the closure rule ledger CHAIN_COMPLETE stored in state.json, or None."""
+ from pilot.orchestrator.rule_ledger import valid_snapshot
+ ledger=(state or {}).get("rule_ledger")
+ if ledger is not None and not valid_snapshot(ledger):raise ValueError("REPORT_RULE_LEDGER_INVALID")
+ return ledger
+def closure_visual_ledger(state):
+ """CHG-1007: the closure visual ledger stored in state.json, or None."""
+ from pilot.ux.visual_closure import from_state
+ try:return from_state(state or None)
+ except ValueError:raise ValueError("REPORT_VISUAL_LEDGER_INVALID") from None
+def closure_programmer_rows(request,raw):
+ """CHG-1028: the request's programmer assignment (raw bytes of
+ programmer_assignment.json, None when absent), only when some lot is or was
+ Claude's; None otherwise, so the report does not change."""
+ from pilot.orchestrator import programmer_assignment as pa
+ if not isinstance(request,str) or not pa.REQUEST.fullmatch(request):return None
+ value=pa.parse(raw,request)
+ if value is None or not pa.any_claude(request,value=value):return None
+ return {"tasks":value["tasks"],"history":pa.history_by_task(request,value=value)}
+def closure_report(request,rows,state,assignment,*,render_report=None):
+ """CHG-1043: the one way to produce a request's H_REPORT from its evidence
+ rows, its state.json (dict, None when absent) and the raw bytes of its
+ programmer_assignment.json (None when absent). CP3.7 (publish and existing
+ check), CP3.6 (closure and empty terminal report) and T9 (verified_report)
+ all call it, so the report they write and the one T9 verifies cannot drift
+ apart again (req-1426: T9 rendered it without the programmers)."""
+ # render_report: only CP3.7 passes its module's render, the seam its tests
+ # replace; the inputs are always these three.
+ return (render_report or render)(request,rows,closure_rule_ledger(state),closure_visual_ledger(state),
+                                  closure_programmer_rows(request,assignment))
 def render(request,rows,ledger=None,visual=None,programmers=None):
  lines=[f"# H_REPORT — {request}","","Evidencia candidata sin autoridad productiva ni admisión real de Testing.","","| Lote | Merge | Etapas | Estado |","|---|---|---|---|"]
  for r in rows:
