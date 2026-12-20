@@ -811,6 +811,18 @@ class SolK248c4ac37bd7CharacterizationTest {
     }
 
     @Test
+    // un cuerpo sin Content-Type JSON tampoco es un error de esquema: 401 genérico, nunca 415
+    @DisplayName("REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY (Content-Type)")
+    void loginWithoutJsonContentTypeIsInvalidCredentials() throws Exception {
+        String email = activeAccount("ctype");
+        String body = json(email, password);
+        assertInvalidCredentials(mvc.perform(post(LOGIN).content(body)).andReturn());
+        assertInvalidCredentials(
+                mvc.perform(post(LOGIN).contentType(MediaType.TEXT_PLAIN).content(body)).andReturn());
+        assertThat(attempts(email.toLowerCase(Locale.ROOT))).isEmpty();
+    }
+
+    @Test
     // un login exitoso reemplaza la sesión anterior; uno fallido no
     @DisplayName("REQ-SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL")
     void singleSessionPerPortal() throws Exception {
