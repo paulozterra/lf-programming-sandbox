@@ -50,7 +50,8 @@ def step(request: str, issue, *, root: Path, now: int, git, runs_listing, add_la
         refs = {ref: when for ref, (_, when) in commits.items()}
         runs = None
         if any(max(refs.get("lf/native-proposal/" + lot["task"], 0),
-                   refs.get("lf/native-precheck/" + lot["task"], 0)) >= lot["registered"] for lot in lots):
+                   refs.get("lf/native-precheck/" + lot["task"], 0)) >= lot["registered"]
+               and not wd.passed(lot["task"], refs) for lot in lots):  # CHG-1150: a passed lot needs no runs
             calls += 1
             runs = wd.runs_by_task(runs_listing() if callable(runs_listing) else runs_listing)
         def read_jobs(run_id):
