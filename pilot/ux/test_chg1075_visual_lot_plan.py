@@ -14,10 +14,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 
+from pilot import pinned_repo  # noqa: E402
 from pilot.worker_v08 import characterization_covers as covers  # noqa: E402
 from pilot.worker_v08 import playwright_gate as gate  # noqa: E402
 
 TASK = "req1520frontend3"
+# main before CHG-1075 (CHG-0972: real request data is read pinned): req-1520 with its three
+# templates and req1520frontend3 registered, not integrated; the ficha with its visual spec v2.
+PIN = "b3459c71ba89c31dbd7dc9b5616c40a324df63c0"
 SPEC = json.loads((ROOT / "analysis/fixtures/sbx_saly_login/visual_spec.json").read_text("utf-8"))
 FILES = {"sol-kd0d74397d39f": "frontend/visible-tests/sol-kd0d74397d39f.json",
          "sol-k7fe1dd495c3f": "frontend/visible-tests/sol-k7fe1dd495c3f.json"}
@@ -86,15 +90,21 @@ def test_spec_values_are_pending_for_the_visual_lot(case_id):
     gate.check_case(case)
 
 
-def test_pending_cases_are_required_for_the_lot_and_postponed_elsewhere():
+@pytest.fixture(scope="module")
+def pinned(tmp_path_factory):
+    """The whole tree at PIN (code under test is this tree's; data is PIN's)."""
+    return pinned_repo.checkout(tmp_path_factory.mktemp("pin") / "repo", PIN, paths=None)
+
+
+def test_pending_cases_are_required_for_the_lot_and_postponed_elsewhere(pinned):
     pending = [c for key in FILES for c in cases_of(key).values() if "pending_lot" in c]
     assert sorted(c["id"] for c in pending) == sorted(SPEC_CASES)
+    assert gate.lot_integrated(pinned, TASK) is False
     for case in pending:
-        assert gate.pending_reason(case, ("task", TASK), ROOT) is None
-        assert gate.pending_reason(case, ("unknown", None), ROOT) is None
-        if gate.lot_integrated(ROOT, TASK) is False:
-            assert gate.pending_reason(case, ("main", None), ROOT) == "MAIN_ANTES_DEL_LOTE"
-            assert gate.pending_reason(case, ("task", "req1426frontend4"), ROOT) == "OTRA_TAREA:req1426frontend4"
+        assert gate.pending_reason(case, ("task", TASK), pinned) is None
+        assert gate.pending_reason(case, ("unknown", None), pinned) is None
+        assert gate.pending_reason(case, ("main", None), pinned) == "MAIN_ANTES_DEL_LOTE"
+        assert gate.pending_reason(case, ("task", "req1426frontend4"), pinned) == "OTRA_TAREA:req1426frontend4"
 
 
 def test_characterization_files_keep_their_coverage():
@@ -138,22 +148,22 @@ def test_characterization_objective_and_command_only_with_a_visual_spec():
 
 # --- the examiner's brief ------------------------------------------------------
 def brief_args(request, task):
-    spec = json.loads((ROOT / f"pilot/runs/{request}/templates/{task}.task.json").read_text("utf-8"))["task_spec"]
+    spec = pinned_repo.read_json(f"pilot/runs/{request}/templates/{task}.task.json", PIN)["task_spec"]
     paths = sorted(spec["write_path_patterns"])
-    lot = next(x for x in json.loads((ROOT / f"pilot/runs/{request}/lots.json").read_text("utf-8"))["lots"]
+    lot = next(x for x in pinned_repo.read_json(f"pilot/runs/{request}/lots.json", PIN)["lots"]
                if sorted(x["write_paths"]) == paths)
     ids = (lot["characterized_requirement_ids"] if lot.get("lot_kind") == "CHARACTERIZATION"
            else lot["requirement_ids"])
     return paths, ids
 
 
-def test_brief_of_the_visual_lot_carries_the_spec_and_the_instruction(tmp_path):
+def test_brief_of_the_visual_lot_carries_the_spec_and_the_instruction(tmp_path, pinned):
     from pilot.orchestrator import examiner_brief as eb
     from pilot.worker_v08.business_context import visual_bytes, visual_material
     paths, ids = brief_args("req-1520", TASK)
-    brief = eb.build_brief(ROOT, "req-1520", TASK, paths, ids)
-    spec = json.loads((ROOT / "pilot/runs/req-1520/templates" / f"{TASK}.task.json").read_text("utf-8"))
-    doc = visual_material(ROOT, spec["task_spec"], "req-1520", "FRONTEND")
+    brief = eb.build_brief(pinned, "req-1520", TASK, paths, ids)
+    spec = pinned_repo.read_json(f"pilot/runs/req-1520/templates/{TASK}.task.json", PIN)
+    doc = visual_material(pinned, spec["task_spec"], "req-1520", "FRONTEND")
     assert brief["visual_spec"] == {"file": "especificacion_visual.json", "spec_path": doc["spec_path"],
                                     "spec_sha256": doc["spec_sha256"], "suite_path": doc["suite_path"],
                                     "suite_sha256": doc["suite_sha256"], "suite_cases": 92,
@@ -164,7 +174,7 @@ def test_brief_of_the_visual_lot_carries_the_spec_and_the_instruction(tmp_path):
     assert "--show-visible-failure" in text and "no** examina lo visual" in text
     out = tmp_path / "out"
     argv = ["examiner_brief.py", "--request", "req-1520", "--task", TASK, "--write-paths", json.dumps(paths),
-            "--requirement-ids", json.dumps(ids), "--out", str(out)]
+            "--requirement-ids", json.dumps(ids), "--out", str(out), "--root", str(pinned)]
     old = sys.argv
     try:
         sys.argv = argv
@@ -176,24 +186,24 @@ def test_brief_of_the_visual_lot_carries_the_spec_and_the_instruction(tmp_path):
 
 @pytest.mark.parametrize("request_id,task", [("req-1520", "req1520backend1"), ("req-1520", "req1520frontend2"),
                                              ("req-1426", "req1426frontend4")])
-def test_briefs_without_the_visual_gate_have_no_visual_section(request_id, task):
+def test_briefs_without_the_visual_gate_have_no_visual_section(request_id, task, pinned):
     from pilot.orchestrator import examiner_brief as eb
     paths, ids = brief_args(request_id, task)
-    brief = eb.build_brief(ROOT, request_id, task, paths, ids)
+    brief = eb.build_brief(pinned, request_id, task, paths, ids)
     assert "visual_spec" not in brief
     assert "Lote visual" not in eb.render_md(brief)
 
 
-def test_publish_exam_hint_only_for_a_visual_lot(capsys):
+def test_publish_exam_hint_only_for_a_visual_lot(capsys, pinned):
     from pilot.orchestrator import publish_exam as pe
-    assert pe.visual_hint(ROOT, "req-1520", TASK, "EXAM_REFERENCE_EMPTY")
-    assert pe.visual_hint(ROOT, "req-1520", TASK,
+    assert pe.visual_hint(pinned, "req-1520", TASK, "EXAM_REFERENCE_EMPTY")
+    assert pe.visual_hint(pinned, "req-1520", TASK,
                           "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visual-suite:OUTPUT_LIMIT_EXCEEDED")
-    assert pe.visual_hint(ROOT, "req-1520", TASK, "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visible-suite")
+    assert pe.visual_hint(pinned, "req-1520", TASK, "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visible-suite")
     err = capsys.readouterr().err
     assert err.count("EXAM_HINT_LOTE_VISUAL") == 3
-    assert not pe.visual_hint(ROOT, "req-1520", TASK, "EXAM_CASE_UNDERIVABLE:FV:CITA_NO_EXACTA")
-    assert not pe.visual_hint(ROOT, "req-1520", TASK, "EXAM_REFERENCE_FAILS_VISIBLE:frontend-build")
-    assert not pe.visual_hint(ROOT, "req-1520", "req1520backend1", "EXAM_REFERENCE_EMPTY")
-    assert not pe.visual_hint(ROOT, "req-1520", "nope1", "EXAM_REFERENCE_EMPTY")
+    assert not pe.visual_hint(pinned, "req-1520", TASK, "EXAM_CASE_UNDERIVABLE:FV:CITA_NO_EXACTA")
+    assert not pe.visual_hint(pinned, "req-1520", TASK, "EXAM_REFERENCE_FAILS_VISIBLE:frontend-build")
+    assert not pe.visual_hint(pinned, "req-1520", "req1520backend1", "EXAM_REFERENCE_EMPTY")
+    assert not pe.visual_hint(pinned, "req-1520", "nope1", "EXAM_REFERENCE_EMPTY")
     assert capsys.readouterr().err == ""
