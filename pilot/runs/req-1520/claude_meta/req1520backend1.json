@@ -1,0 +1,10 @@
+{
+  "holdout_ref": "pilot/holdouts/req1520backend1.oracle.json.age",
+  "holdout_sha256": "29f90f2f6bd5b386a5122703fd3e5286478d0044dac6ffaf4bc55b0e4e24b9fb",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_login (SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE, SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY, SBX-SALY-LOGIN-R-SECURITY-LOCKOUT)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "c0c0eb910228e4034a2e9e2ec9fa74a29109ec56539d39e028520904af45b369",
+  "not_examinable": []
+}
