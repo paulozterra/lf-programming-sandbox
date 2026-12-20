@@ -1,0 +1,458 @@
+{
+  "covers": [
+    "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+    "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT",
+    "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+    "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+    "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING",
+    "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND",
+    "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+    "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+    "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION"
+  ],
+  "cases": [
+    {
+      "id": "req1520-char-a11y-label-email",
+      "path": "/saly-login",
+      "selector": "label[for='saly-email']",
+      "text": "Correo electrónico",
+      "count": 1,
+      "css": {
+        "font-size": "14px",
+        "font-weight": "600"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-label-password",
+      "path": "/saly-login",
+      "selector": "label[for='saly-password']",
+      "text": "Contraseña",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-label-theme",
+      "path": "/saly-login",
+      "selector": "label[for='saly-theme']",
+      "text": "Apariencia",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-touch-email",
+      "path": "/saly-login",
+      "selector": "input#saly-email.saly-focus",
+      "count": 1,
+      "css": {
+        "min-height": "44px",
+        "border-top-left-radius": "12px"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-touch-toggle",
+      "path": "/saly-login",
+      "selector": "button.saly-visibility.saly-focus",
+      "count": 1,
+      "css": {
+        "min-width": "44px",
+        "min-height": "44px"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-touch-cta",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit'].saly-cta",
+      "text": "Ingresar",
+      "css": {
+        "min-height": "44px"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-touch-support",
+      "path": "/saly-login",
+      "selector": "button.saly-text-button.saly-focus",
+      "css": {
+        "min-height": "44px"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-no-color-only-idle",
+      "path": "/saly-login",
+      "selector": "[role='alert']",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-a11y-no-color-only-dialog",
+      "path": "/saly-login",
+      "selector": "[role='alertdialog']",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-caps-lock-note-absent",
+      "path": "/saly-login",
+      "selector": "#saly-caps-note",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-caps-lock-password-field",
+      "path": "/saly-login",
+      "selector": "input#saly-password[type='password'][name='password'][required]",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-generic-failure-no-field-message",
+      "path": "/saly-login",
+      "selector": "#saly-email-error, #saly-password-error",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-generic-failure-recovery",
+      "path": "/saly-login",
+      "selector": "form.saly-form a.saly-link[href='/saly-recuperar']",
+      "text": "¿Olvidaste tu contraseña?",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-password-managers-email",
+      "path": "/saly-login",
+      "selector": "input#saly-email[type='email'][autocomplete='username']",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-password-managers-password",
+      "path": "/saly-login",
+      "selector": "input#saly-password[autocomplete='current-password']",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-password-runtime-only-field",
+      "path": "/saly-login",
+      "selector": "input#saly-password[type='password'][name='password']:not([value='x'])",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-password-runtime-only-no-storage-form",
+      "path": "/saly-login",
+      "selector": "form.saly-form:not([action]):not([method])",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-password-toggle-hidden",
+      "path": "/saly-login",
+      "selector": "button.saly-visibility[type='button'][aria-label='Mostrar contraseña'][aria-pressed='false']",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-password-toggle-no-hide-label",
+      "path": "/saly-login",
+      "selector": "button.saly-visibility[aria-label='Ocultar contraseña']",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-server-boundary-novalidate",
+      "path": "/saly-login",
+      "selector": "form.saly-form[novalidate]",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-server-boundary-no-access-without-server",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit']",
+      "text": "Ingresar",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-single-flight-idle",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit'][aria-busy='false']:not([disabled])",
+      "text": "Ingresar",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-single-flight-not-disabled-at-rest",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit'][disabled]",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-design-tokens-page",
+      "path": "/saly-login",
+      "selector": "main.saly-page",
+      "count": 1,
+      "css": {
+        "font-family": "Inter, sans-serif",
+        "color": "rgb(8, 22, 49)",
+        "background-color": "rgb(255, 255, 255)"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-design-tokens-heading",
+      "path": "/saly-login",
+      "selector": "header h1",
+      "text": "Iniciar sesión",
+      "count": 1,
+      "css": {
+        "font-size": "22px",
+        "font-weight": "700",
+        "line-height": "30px"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-design-tokens-cta",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit'].saly-cta",
+      "css": {
+        "background-color": "rgb(0, 130, 0)",
+        "color": "rgb(255, 255, 255)",
+        "border-top-left-radius": "12px"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-design-tokens-field",
+      "path": "/saly-login",
+      "selector": "input#saly-email",
+      "css": {
+        "border-top-width": "4px",
+        "padding-left": "48px",
+        "background-color": "rgb(255, 255, 255)"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-design-tokens-subtitle",
+      "path": "/saly-login",
+      "selector": "header p",
+      "text": "Accede al portal de Saly Empresas.",
+      "css": {
+        "font-size": "16px",
+        "line-height": "24px",
+        "color": "rgb(92, 101, 119)"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-error-safe-message-none-at-load",
+      "path": "/saly-login",
+      "selector": "[role='alertdialog']",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-error-trace-none-at-load",
+      "path": "/saly-login",
+      "selector": ".saly-dialog strong",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-ERROR-TRACE-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-int-login-api-form",
+      "path": "/saly-login",
+      "selector": "form.saly-form input[name='email'][type='email'][required]",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-int-login-api-password",
+      "path": "/saly-login",
+      "selector": "form.saly-form input[name='password'][required]",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-INT-LOGIN-API-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-int-session-issue-no-token-shows-form",
+      "path": "/saly-login",
+      "selector": "form.saly-form",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-INT-SESSION-ISSUE-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-int-post-login-route-next",
+      "path": "/saly-login?next=/saly-inicio",
+      "selector": "header h1",
+      "text": "Iniciar sesión",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-links-pending-footer-buttons",
+      "path": "/saly-login",
+      "selector": "footer.saly-footer button.saly-text-button[type='button']",
+      "count": 2,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-links-pending-no-anchors",
+      "path": "/saly-login",
+      "selector": "footer.saly-footer a",
+      "count": 0,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-links-pending-terms",
+      "path": "/saly-login",
+      "selector": "footer.saly-footer button.saly-text-button",
+      "text": "Términos y condiciones",
+      "css": {
+        "text-decoration-line": "underline"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-LINKS-PENDING: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-params-no-hardcoded-idle-submit",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit']",
+      "text": "Ingresar",
+      "css": {
+        "opacity": "1"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-privacy-no-pii-placeholder",
+      "path": "/saly-login",
+      "selector": "input#saly-email[placeholder='usuario@empresa.com']",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-privacy-no-pii-password-placeholder",
+      "path": "/saly-login",
+      "selector": "input#saly-password[placeholder='Ingresa tu contraseña']",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-PRIVACY-NO-PII-FRONTEND: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-recovery-entry",
+      "path": "/saly-login",
+      "selector": "a.saly-link[href='/saly-recuperar']",
+      "text": "¿Olvidaste tu contraseña?",
+      "count": 1,
+      "css": {
+        "min-height": "44px",
+        "text-decoration-line": "underline"
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RECOVERY-ENTRY: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-viewport-desktop-columns",
+      "path": "/saly-login",
+      "selector": ".saly-shell",
+      "css": {
+        "display": "grid",
+        "grid-template-columns": "720px 720px"
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-viewport-tablet-padding",
+      "path": "/saly-login",
+      "selector": ".saly-brand-panel",
+      "css": {
+        "padding-left": "24px"
+      },
+      "viewport": {
+        "width": 800,
+        "height": 1000
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-viewport-mobile-stack",
+      "path": "/saly-login",
+      "selector": ".saly-shell",
+      "css": {
+        "display": "flex"
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-viewport-mobile-brand",
+      "path": "/saly-login",
+      "selector": ".saly-mobile-brand",
+      "count": 1,
+      "css": {
+        "display": "flex"
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-theme-light",
+      "path": "/saly-login",
+      "selector": "main.saly-page[data-theme='light']",
+      "count": 1,
+      "css": {
+        "background-color": "rgb(255, 255, 255)"
+      },
+      "color_scheme": "light",
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-theme-dark",
+      "path": "/saly-login",
+      "selector": "main.saly-page[data-theme='dark']",
+      "count": 1,
+      "css": {
+        "background-color": "rgb(17, 27, 43)",
+        "color": "rgb(241, 245, 249)"
+      },
+      "color_scheme": "dark",
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION: caracterizacion del comportamiento existente"
+    },
+    {
+      "id": "req1520-char-theme-selector",
+      "path": "/saly-login",
+      "selector": "select#saly-theme",
+      "text": "Automático",
+      "count": 1,
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-THEME-RESOLUTION: caracterizacion del comportamiento existente"
+    }
+  ]
+}
