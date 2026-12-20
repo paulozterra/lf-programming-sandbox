@@ -311,7 +311,17 @@ def _item(name, argv, timeout=600):
     return {"name":name,"argv":argv,"timeout_seconds":timeout,"max_output_bytes":32000}
 
 
-def _characterization_objective(lot, requirement_by_id):
+# CHG-1075 (owner decision 20/12/2026): on a screen with a visual spec the
+# visual values (styles and boxes) belong to the spec's suite; a FRONTEND
+# characterization pins behavior only, or it blocks the lot that implements
+# the spec. Appended only then: every other template stays byte for byte.
+CHARACTERIZATION_NO_VISUAL = (". La pantalla tiene especificación visual ({suite}): sus valores visuales los mide"
+                              " esa suite; los casos de esta caracterización no usan css ni box (estilos ni"
+                              " cajas), solo selector, text, title, count y viewport; characterization-covers"
+                              " lo comprueba (--sin-visual)")
+
+
+def _characterization_objective(lot, requirement_by_id, visual_suite=None):
     rules = "; ".join(
         r + (": " + requirement_by_id[r]["outcome"]
              if isinstance(requirement_by_id.get(r, {}).get("outcome"), str) else "")
@@ -338,7 +348,8 @@ def _characterization_objective(lot, requirement_by_id):
             + ": casos JSON declarativos para playwright_gate.py (claves id, path, selector, text, title,"
             " count, css, box, viewport; cada caso con al menos una aserción concreta; los de css/box deben"
             " fallar si ese valor cambia) que pasen contra la app actual; campo covers con exactamente: "
-            + ", ".join(lot["characterized_requirement_ids"]) + ". Reglas a conservar: " + rules)
+            + ", ".join(lot["characterized_requirement_ids"]) + ". Reglas a conservar: " + rules
+            + (CHARACTERIZATION_NO_VISUAL.format(suite=visual_suite) if visual_suite else ""))
 
 
 def _characterization_scope_ok(lot, paths, suite_root):
@@ -800,7 +811,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             "source_snapshot_sha256":"<FILL_AT_REGISTRATION>",
             "max_attempts":1,"allow_deletions":False,"max_changed_files":len(paths),
             "max_context_bytes":200000,"max_patch_bytes":60000,
-            "objective":(_characterization_objective(lot, requirement_by_id)
+            "objective":(_characterization_objective(lot, requirement_by_id,
+                                                     visual["path"] if visual is not None
+                                                     and lot["area"] == "FRONTEND" else None)
                          if characterization else
                          "Aplicar exclusivamente dependencias y configuración de la allowlist T3"
                          if lot["area"]=="INFRA" else
@@ -811,7 +824,8 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             "protected_path_patterns":protected,
             "acceptance_commands":(acceptance(lot["area"],paths,run=run) + [
                 _item("characterization-covers",["lf-python","pilot/worker_v08/characterization_covers.py",
-                      "--suite-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"])],120)]
+                      "--suite-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"])]
+                      + (["--sin-visual"] if visual is not None else []),120)]
                 if characterization and lot["area"] != "BACKEND" else
                 # CHG-0960: mvn package runs the new test against the current
                 # code; the covers check pins its ids and reused routes.

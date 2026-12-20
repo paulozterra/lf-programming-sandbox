@@ -25,7 +25,12 @@ class CoverageBlocked(ValueError):
     pass
 
 
-def check(root: Path, suite_file: str, required: list[str]) -> int:
+def check(root: Path, suite_file: str, required: list[str], no_visual: bool = False) -> int:
+    """CHG-1075 (owner decision 20/12/2026): with ``no_visual`` (the screen has
+    a visual spec, generate_chain passes --sin-visual) no case may pin a style
+    (css) or a box: the screen's visual suite owns those values, and a
+    characterization that pins them blocks the lot that implements the spec.
+    Behavior is pinned with selector, text, title, count and viewport."""
     from pilot.worker_v08.playwright_gate import BrowserBlocked, check_case
     rel = Path(suite_file)
     if rel.is_absolute() or ".." in rel.parts or rel.suffix != ".json":
@@ -54,6 +59,10 @@ def check(root: Path, suite_file: str, required: list[str]) -> int:
             check_case(case)
     except BrowserBlocked as exc:
         raise CoverageBlocked(str(exc)) from exc
+    if no_visual:
+        pinned = [case["id"] for case in cases if "css" in case or "box" in case]
+        if pinned:
+            raise CoverageBlocked("CARACTERIZACION_VISUAL_FIJADA:" + ",".join(pinned[:10]))
     return len(cases)
 
 
@@ -115,9 +124,13 @@ def main() -> int:
     target.add_argument("--test-file")
     parser.add_argument("--requires", required=True)
     parser.add_argument("--endpoints")
+    parser.add_argument("--sin-visual", action="store_true",
+                        help="CHG-1075: the screen has a visual spec; no case may pin css or box")
     args = parser.parse_args()
     try:
         if args.test_file is not None:
+            if args.sin_visual:
+                raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
             count = check_java(args.root, args.test_file,
                                [r for r in args.requires.split(",") if r],
                                [e for e in (args.endpoints or "").split(",") if e])
@@ -125,7 +138,7 @@ def main() -> int:
             raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
         else:
             count = check(args.root, args.suite_file,
-                          [r for r in args.requires.split(",") if r])
+                          [r for r in args.requires.split(",") if r], no_visual=args.sin_visual)
     except CoverageBlocked as exc:
         print(str(exc), file=sys.stderr)
         return 1

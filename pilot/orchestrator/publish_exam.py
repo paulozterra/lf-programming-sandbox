@@ -933,6 +933,39 @@ VISIBLE_DIAGNOSTIC = None
 DIAGNOSTIC_TAIL_BYTES = 64 * 1024
 
 
+# CHG-1075 (owner decision 20/12/2026): in a lot that runs the screen's visual
+# suite the reference implements the visual spec even when main already meets
+# the lot's rules (req-1520, #1540). The verdict code stays as it is (stdout);
+# the hint goes to the examiner's private session only (stderr) and carries no
+# exam content: what to do, never which case failed or what the exam checks.
+VISUAL_HINT_CODES = ("EXAM_REFERENCE_EMPTY", "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visual-suite",
+                     "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visible-suite")
+VISUAL_HINT = ("EXAM_HINT_LOTE_VISUAL: este lote corre frontend-visual-suite. La referencia implementa la "
+               "especificación visual (especificacion_visual.json del brief) dentro de las rutas de escritura, "
+               "con un gancho data-sbx-el por elemento, aunque las reglas del lote ya se cumplan en main; los "
+               "casos visibles con pending_lot de esta tarea también son obligatorios. --show-visible-failure "
+               "muestra en tu sesión qué caso falla, con lo esperado y lo observado. El examen oculto no examina "
+               "lo visual. Ver EXAMINADOR_AUTOMATICO.md §3.")
+
+
+def visual_hint(root: Path, request: str, task: str, code: str) -> bool:
+    """Print VISUAL_HINT (stderr) for a visual lot's empty or visibly failing
+    reference. Anything unreadable prints nothing: the verdict never changes."""
+    if not any(code == c or code.startswith(c + ":") for c in VISUAL_HINT_CODES):
+        return False
+    try:
+        from pilot.ux import visual_ledger
+        folder = storage_path("requests_root", root=root) / request
+        spec = json.loads((folder / "templates" / f"{public_task(root, request, task)}.task.json")
+                          .read_text("utf-8"))["task_spec"]
+        if visual_ledger.gated_suite(spec) is None:
+            return False
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    print(VISUAL_HINT, file=sys.stderr)
+    return True
+
+
 def show_visible_failure(argv: list, ended: str, tail: str) -> None:
     """CHG-1026 (--show-visible-failure): the examiner's own reference output,
     for its private session only; publish_exam's verdict never depends on it."""
@@ -1605,6 +1638,7 @@ def main() -> int:
                else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
         print(str(exc))
+        visual_hint(ROOT, a.request, a.task, str(exc))
         return 1
     print(json.dumps({"status": "EXAM_READY_TO_PUBLISH", "task": a.task,
                       "mutants_killed": len(results) - 1,
