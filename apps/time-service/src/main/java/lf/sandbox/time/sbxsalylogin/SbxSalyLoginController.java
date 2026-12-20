@@ -29,10 +29,10 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.RecoverableDataAccessException;
 import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,7 +63,7 @@ public class SbxSalyLoginController {
     @ApiResponse(responseCode = "429", content = @Content(schema = @Schema(implementation = SalyLoginFailure.class)))
     @ApiResponse(responseCode = "503", content = @Content(schema = @Schema(implementation = SalyLoginFailure.class)))
     @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = SalyLoginFailure.class)))
-    @PostMapping(value = "/api/saly/auth/login", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping("/api/saly/auth/login")
     public ResponseEntity<?> login(@RequestBody(required = false) Map<String, Object> body) {
         String correlationId = UUID.randomUUID().toString();
         if (body == null
@@ -129,7 +129,9 @@ public class SbxSalyLoginController {
         return ResponseEntity.noContent().build();
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
+    // A missing or non-JSON Content-Type is also a request outside the schema: INVALID_CREDENTIALS, never 415.
+    // The mapping does not declare `consumes`: a mismatch there is rejected before this controller's handlers apply.
+    @ExceptionHandler({HttpMessageNotReadableException.class, HttpMediaTypeNotSupportedException.class})
     public ResponseEntity<?> invalidBody() {
         return loginError(
                 401,
