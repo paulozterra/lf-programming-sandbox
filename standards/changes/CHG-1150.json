@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1150",
+  "title": "Un lote cuyo último intento pasó deja de ser trabajo del programador Claude",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner 20/12/2026 (prompt-constructor-cola-programador-lote-aprobado-20261220)"
+  },
+  "reason": "Causa: programmer_watchdog.candidates solo saca un lote cuando entra al registro de lo implementado, y programmer_queue.lot_state contaba los intentos gastados por LF_NATIVE_VISIBLE_FEEDBACK sin mirar si el último pasó. Entre la integración y el registro, el lote volvía a pending con el intento siguiente: en req-1520 (20/12/2026) req1520backend1 y req1520frontend2 pasaron en el intento 1 (integraciones #1534 y #1535), pero el registro #1539 entró más de una hora después y la rutina los reclamó de nuevo (intento 2), gastó 4 de los 12 intentos del día y ocupó los 2 cupos. Arreglo: una sola regla, programmer_watchdog.passed(task, refs, comments): el lote pasó si existe su rama lf/native-integration/<tarea>-run-<id> o si el veredicto S2 canónico del bot (native_s2_signal.parse_verdict) de su último intento dice NINGUNO. Basta cualquiera. Fuente: la rama la abre CP3.5 solo desde un PASS nativo verificado, sigue después del merge del Train y CP3.6 ya la usa (pending_lot_integrations) para no pedir más trabajo; se lee con el mismo git ls-remote de las ramas de propuesta. El S2 cubre el hueco si la rama falta o se borró y viene en los comentarios que la cola ya lee; solo cuenta el del bot, canónico byte a byte. La usan: la cola (estado nuevo passed, que no es pending ni in_progress ni ocupa max_lots_at_once; también el pase del intento 3 con revisión humana), el reclamo (CLAIM_PASSED:<señal>, código 3: dejar el lote), el vigilante del programador (readiness da None y el barrido no avisa LOTE_SIN_PROPUESTA ni PROGRAMADOR_SIN_RESPUESTA) y el despertador de CP3.6 (programmer_wake, que no pone lf-lot-ready). Regla 8: un intento fallido sigue pending con el intento siguiente, un lote bloqueado sigue blocked, la cuota del día se cuenta igual. Mapa de piezas: programmer_queue, programmer_watchdog (candidates, readiness, sweep), programmer_claim, programmer_wake; CP3.6 (chain_lots, que pone lf-lot-ready a través de programmer_wake) y CP3.5/Política C (crean la rama de integración) no cambian; implemented_registry y programmer_v1.json (cuota y cupos) no cambian; PROGRAMADOR_AUTOMATICO.md nombra passed y CLAIM_PASSED; la instrucción de la tarea programada (RUTINA_PROGRAMADOR.md) solo remite a PROGRAMADOR_AUTOMATICO.md de main y no cambia; test_s2_r1 no fija ninguno de estos archivos. Presupuesto de API: sin llamadas nuevas. La rama de integración va en el mismo git ls-remote (protocolo git); el S2 sale de los comentarios ya leídos; la cola sigue en 2 llamadas (API_CALLS:PROGRAMMER_ROUTINE sin cambio), el reclamo en las suyas más un git ls-remote. El vigilante y el despertador dejan de leer la lista de corridas del Worker cuando el único lote con push ya pasó (una llamada menos). Ensayo real (programmer_queue.build con datos de main fijos al commit, comentarios y ramas cortados a la hora): req-1520 con main 522f33fd a las 17:25Z: con el código de main backend1 in_progress intento 2 y frontend2 pending intento 2; con el cambio los dos passed (intento 1, NATIVE_INTEGRATION; cada señal sola también lo da). Con main b3459c71 (registro ya entró) los dos salen de la cola en ambos códigos. req1426backend22 tras su intento 1 fallido (main 9ac88832, 18/12 17:56Z): pending intento 2 en ambos; tras pasar el intento 2 (18:30Z) main le ofrecía el intento 3 y el cambio lo da passed. Prueba: test_chg1150_lot_passed.py. Número: primero libre de la serie 1150-1199.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/PROGRAMADOR_AUTOMATICO.md",
+      "pilot/orchestrator/programmer_claim.py",
+      "pilot/orchestrator/programmer_queue.py",
+      "pilot/orchestrator/programmer_wake.py",
+      "pilot/orchestrator/programmer_watchdog.py",
+      "pilot/orchestrator/test_chg1150_lot_passed.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

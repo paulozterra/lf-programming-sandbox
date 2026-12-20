@@ -13,7 +13,13 @@ and git, plus the request issue's comments:
 * ``waiting_verdict``: a proposal was pushed after the last verdict and the
   push guard did not refuse it: the Worker will answer (the run retires);
 * ``blocked``: ``LF_NATIVE_LOT_BLOCKED`` for the task, 3 attempts spent, or an
-  exhaustion draft newer than the lot (only the owner reopens it).
+  exhaustion draft newer than the lot (only the owner reopens it);
+* ``passed`` (CHG-1150): its last attempt passed (``programmer_watchdog.passed``:
+  its native integration branch exists or the bot's S2 verdict says
+  ``NINGUNO``), attempt 3 with human review included. It is no longer the
+  programmer's work while the implemented registry catches up (that took more
+  than an hour on req-1520): never ``pending``, never ``in_progress`` and never
+  one of the ``max_lots_at_once``. Its ``attempt`` is the one that passed.
 
 Quota rules (P7): the exam always goes first (with an open ``exam-request``
 issue that is not ``examiner-blocked``, nothing is pending this run; only the
@@ -81,6 +87,9 @@ def lot_state(lot: dict, comments: list[dict], head: tuple[str, int] | None,
            "attempt": spent + 1}
     if any(m.group(1) == task for c in bot for m in LOT_BLOCKED.finditer(str(c.get("body", "")))):
         return dict(row, state="blocked", reason="LF_NATIVE_LOT_BLOCKED")
+    signal = wd.passed(task, refs, comments)
+    if signal is not None:
+        return dict(row, state="passed", attempt=max(spent, 1), reason=signal)
     if spent >= 3:
         return dict(row, state="blocked", reason="ATTEMPTS_SPENT")
     blocked = max([t for ref, t in refs.items() if ref.startswith("lf/chain-blocked/" + lot["request"] + "-")]
@@ -108,7 +117,7 @@ def build(root: Path, *, now: int, git, gh_read, request: str | None = None, cfg
         if not pa.REQUEST.fullmatch(request):
             raise ValueError("PROGRAMMER_QUEUE_REQUEST_INVALID")
     out = {"schema_version": SCHEMA, "pending": [], "in_progress": [], "waiting_verdict": [],
-           "blocked": [], "notices": [], "quota": {"cap": cfg["daily_attempt_cap"], "used": 0,
+           "blocked": [], "passed": [], "notices": [], "quota": {"cap": cfg["daily_attempt_cap"], "used": 0,
                                                    "exhausted": False},
            "exam_first": {"pending_exams": 0}}
     # Requests that have or had a Claude lot carry today's claims (quota).
