@@ -23,6 +23,7 @@ import sys
 import urllib.request
 
 from pilot.worker_v08.github_network_retry import transport_read
+from pilot.orchestrator.registry_citation import supersedes
 
 SHA40 = re.compile(r"[a-f0-9]{40}\Z")
 MERGE = re.compile(r"Merge PR #([1-9][0-9]*) via sandbox-train\Z")
@@ -307,8 +308,9 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
 def _cites(root: Path, newer: dict, older: dict, rule: str) -> bool:
     """CHG-0883: the later lot's own reuse assessment, read at its Train merge,
     names `older` as the registered implementation of `rule` that one of its
-    obligations EXTENDs (a reopening by an audit finding records it in
-    reused_evidence), and `older`'s merge is an ancestor of the later one."""
+    obligations programs again (EXTEND; a reopening by an audit finding records
+    it in reused_evidence; CHG-1044: also BUILD_NEW, and any citation kind of
+    registry_citation), and `older`'s merge is an ancestor of the later one."""
     runs = storage()["requests_root"].rstrip("/")
     report = json_at(root, newer["merge_sha"],
                      f"{runs}/{newer['request']}/reuse_assessment.json")
@@ -316,18 +318,13 @@ def _cites(root: Path, newer: dict, older: dict, rule: str) -> bool:
     if not isinstance(rows, list):
         return False
     ids = set(newer.get("requirement_ids") or [])
-    cited = False
-    for row in rows:
-        if (not isinstance(row, dict) or row.get("decision") != "EXTEND"
-                or row.get("requirement_id") not in ids
-                or not isinstance(row.get("evidence"), dict)):
-            continue
-        evidence = row["evidence"]
-        source = evidence.get("reused_evidence", evidence)
-        if (isinstance(source, dict) and source.get("kind") == "registered_rule"
-                and source.get("key") == rule
-                and source.get("merge_sha") == older["merge_sha"]):
-            cited = True
+    # CHG-1044: every kind that cites a registered entry of the same rule
+    # (registry_citation, shared with the writers), not only "registered_rule":
+    # a correction of a rule whose content changed cites it as
+    # "registered_rule_content_changed" (CHG-0978), and a DATA rule whose
+    # content changed is programmed again as BUILD_NEW (a new migration).
+    cited = any(isinstance(row, dict) and row.get("requirement_id") in ids
+                and supersedes(row, rule, older["merge_sha"]) for row in rows)
     if not cited or older["merge_sha"] == newer["merge_sha"]:
         return False
     done = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor",
@@ -464,6 +461,7 @@ REGISTRY_CODE = (
     "pilot/ekb/route_ekb.py",
     "pilot/orchestrator/implemented_registry.py",
     "pilot/orchestrator/lot_recovery.py",
+    "pilot/orchestrator/registry_citation.py",   # CHG-1044
     "pilot/orchestrator/rule_fingerprint.py",
     "pilot/tools/maven_watch.py",
     "pilot/ux/official_fonts.json",   # CHG-1062: read by visual_spec (FONT assets)
