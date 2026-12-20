@@ -20,10 +20,10 @@
       "selector": "main.saly-page[data-theme='light']",
       "count": 1,
       "css": {
-        "background-color": "rgb(255, 255, 255)",
         "color": "rgb(8, 22, 49)"
       },
-      "color_scheme": "light"
+      "color_scheme": "light",
+      "derived_from": "caracterizacion; CHG-1075: background-color rgb(255, 255, 255) se quita; lo mide la suite visual (LAYOUT claro: rgb(16, 31, 39) en escritorio y tableta, VC-0007,VC-0149; en móvil no se mide)"
     },
     {
       "id": "saly-characterization-brand-desktop",
@@ -55,9 +55,9 @@
       "count": 1,
       "text": "Iniciar sesión",
       "css": {
-        "font-size": "22px",
         "font-weight": "700"
-      }
+      },
+      "derived_from": "caracterizacion; CHG-1075: font-size 22px se quita; lo mide la suite visual (HEADING 32px en escritorio y tableta, 28px en móvil, VC-0037,VC-0179,VC-0325,VC-0467,VC-0600,VC-0730)"
     },
     {
       "id": "saly-characterization-email-label",
@@ -125,9 +125,7 @@
       "path": "/saly-login",
       "selector": "form.saly-form",
       "count": 1,
-      "css": {
-        "gap": "24px"
-      }
+      "derived_from": "caracterizacion; CHG-1075: gap 24px se quita; la composición de la especificación (MAIN gap_px 18 en escritorio y tableta, 20 en móvil) lo define y lo revisa la revisión UX"
     },
     {
       "id": "saly-characterization-recovery-route",

@@ -57,10 +57,19 @@
       "selector": "input#saly-email.saly-focus",
       "count": 1,
       "css": {
-        "min-height": "44px",
-        "border-top-left-radius": "12px"
+        "min-height": "44px"
       },
-      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente"
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION: caracterizacion del comportamiento existente; CHG-1075: border-top-left-radius 12px pasa al caso req1520-char-a11y-touch-email-spec-radius"
+    },
+    {
+      "id": "req1520-char-a11y-touch-email-spec-radius",
+      "path": "/saly-login",
+      "selector": "input#saly-email.saly-focus",
+      "css": {
+        "border-top-left-radius": "10px"
+      },
+      "derived_from": "visual_spec SBX-SALY-LOGIN v2: EMAIL border-radius 10px (VC-0054,VC-0197,VC-0342,VC-0485,VC-0617,VC-0748); antes 12px (CHG-1075)",
+      "pending_lot": "req1520frontend3"
     },
     {
       "id": "req1520-char-a11y-touch-toggle",
@@ -213,11 +222,19 @@
       "selector": "main.saly-page",
       "count": 1,
       "css": {
-        "font-family": "Inter, sans-serif",
-        "color": "rgb(8, 22, 49)",
-        "background-color": "rgb(255, 255, 255)"
+        "color": "rgb(8, 22, 49)"
       },
-      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente; CHG-1075: font-family pasa al caso req1520-char-design-tokens-page-spec-font; background-color rgb(255, 255, 255) se quita, lo mide la suite visual (LAYOUT: rgb(16, 31, 39) en escritorio y tableta, VC-0007,VC-0149,VC-0295,VC-0437)"
+    },
+    {
+      "id": "req1520-char-design-tokens-page-spec-font",
+      "path": "/saly-login",
+      "selector": "main.saly-page",
+      "css": {
+        "font-family": "Inter, system-ui, sans-serif"
+      },
+      "derived_from": "visual_spec SBX-SALY-LOGIN v2: LAYOUT font-family (VC-0008,VC-0150,VC-0296,VC-0438,VC-0583,VC-0712); antes 'Inter, sans-serif' (CHG-1075)",
+      "pending_lot": "req1520frontend3"
     },
     {
       "id": "req1520-char-design-tokens-heading",
@@ -226,11 +243,9 @@
       "text": "Iniciar sesión",
       "count": 1,
       "css": {
-        "font-size": "22px",
-        "font-weight": "700",
-        "line-height": "30px"
+        "font-weight": "700"
       },
-      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente; CHG-1075: font-size 22px y line-height 30px se quitan; los mide la suite visual (HEADING 32px/38.4px en escritorio y tableta, 28px/34px en móvil, VC-0037,VC-0039,VC-0600,VC-0602)"
     },
     {
       "id": "req1520-char-design-tokens-cta",
@@ -238,10 +253,19 @@
       "selector": "form.saly-form button[type='submit'].saly-cta",
       "css": {
         "background-color": "rgb(0, 130, 0)",
-        "color": "rgb(255, 255, 255)",
-        "border-top-left-radius": "12px"
+        "color": "rgb(255, 255, 255)"
       },
-      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente"
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS: caracterizacion del comportamiento existente; CHG-1075: border-top-left-radius 12px pasa al caso req1520-char-design-tokens-cta-spec-radius"
+    },
+    {
+      "id": "req1520-char-design-tokens-cta-spec-radius",
+      "path": "/saly-login",
+      "selector": "form.saly-form button[type='submit'].saly-cta",
+      "css": {
+        "border-top-left-radius": "14px"
+      },
+      "derived_from": "visual_spec SBX-SALY-LOGIN v2: SUBMIT border-radius 14px (VC-0092,VC-0236,VC-0380,VC-0524,VC-0655,VC-0787); antes 12px (CHG-1075)",
+      "pending_lot": "req1520frontend3"
     },
     {
       "id": "req1520-char-design-tokens-field",
@@ -374,27 +398,24 @@
       "path": "/saly-login",
       "selector": ".saly-shell",
       "css": {
-        "display": "grid",
-        "grid-template-columns": "720px 720px"
+        "display": "grid"
       },
       "viewport": {
         "width": 1440,
         "height": 900
       },
-      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente"
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente; CHG-1075: grid-template-columns '720px 720px' se quita; la composición de la especificación (BRAND_PANEL 792 px en x 0, MAIN 488 px en x 872) la define y la revisa la revisión UX"
     },
     {
       "id": "req1520-char-viewport-tablet-padding",
       "path": "/saly-login",
       "selector": ".saly-brand-panel",
-      "css": {
-        "padding-left": "24px"
-      },
       "viewport": {
         "width": 800,
         "height": 1000
       },
-      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente"
+      "derived_from": "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS: caracterizacion del comportamiento existente; CHG-1075: padding-left 24px se quita; la composición de la especificación (BRAND_PANEL en tableta, padding 26 px en claro y 41.7 px en oscuro) lo define; queda que el panel de marca existe y se ve en tableta (count 1)",
+      "count": 1
     },
     {
       "id": "req1520-char-viewport-mobile-stack",
