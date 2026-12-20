@@ -1256,7 +1256,21 @@
         "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT": "31474a953576002a224402a3b0eebf6971a12defc7051c8e4ba9323626e564e2",
         "SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL": "14a77995b2797f3d59c4c0aa601330915c770da980d80b76e577e3985f628197"
       },
-      "status": "ATTESTED"
+      "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE"
+        },
+        {
+          "merge_sha": "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY"
+        },
+        {
+          "merge_sha": "d7e52f940ad29e2c2f75d13c3d5d16b0f8a50a6c",
+          "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT"
+        }
+      ]
     },
     {
       "area": "FRONTEND",
@@ -1523,5 +1537,5 @@
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "9b7d87a826ecf19477e81690713d23d844a95f57"
+  "source_main_sha": "ab5ff12c253ac12b4a7129b04f4c3019c7603646"
 }
