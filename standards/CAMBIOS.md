@@ -599,4 +599,4 @@
 | CHG-2005 | EDITORIAL | CP3.5: integración verificada nativa req1520backend1 (run 50649840045) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1534 |
 | CHG-2006 | EDITORIAL | CP3.5: integración verificada nativa req1520frontend2 (run 50650807324) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1535 |
 | CHG-2009 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1547 |
-| CHG-2010 | EDITORIAL | CP3.5: integración verificada nativa req1520frontend3 (run 50734188504) |  | paulozterra |  |
+| CHG-2010 | EDITORIAL | CP3.5: integración verificada nativa req1520frontend3 (run 50734188504) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1548 |
