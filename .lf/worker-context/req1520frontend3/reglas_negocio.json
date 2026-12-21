@@ -1,0 +1,78 @@
+{
+  "area": "FRONTEND",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "Cada campo se valida al salir de él y al enviar. Si hay errores no se envía nada y el foco va al primer campo con error."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9409"
+      ],
+      "outcome": "Cada campo se valida al salir de él y al enviar. Si hay errores no se envía nada y el foco va al primer campo con error.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "rules": [
+        {
+          "categoria": "UX",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+          "source_ref": "supabase://lf_ops.reglas/9409",
+          "source_status": "VIGENTE",
+          "titulo": "Validación de campos",
+          "valor_config": {
+            "focus_first_invalid": true,
+            "obligation_areas": [
+              "FRONTEND"
+            ],
+            "on": [
+              "blur",
+              "submit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "acceptance_checks": [
+        "Si el servicio no responde en el tiempo de la política, se muestra el error de conexión y no se reintenta solo."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9407"
+      ],
+      "outcome": "Si el servicio no responde en el tiempo de la política, se muestra el error de conexión y no se reintenta solo.",
+      "requirement_id": "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "rules": [
+        {
+          "categoria": "SECURITY",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+          "source_ref": "supabase://lf_ops.reglas/9407",
+          "source_status": "VIGENTE",
+          "titulo": "Tiempo máximo del intento",
+          "valor_config": {
+            "client": "el navegador corta la espera de POST /api/saly/auth/login a los timeout_seconds de la política (15 s), con AbortSignal; al cortar muestra el error de conexión E-NETWORK, deja el formulario habilitado y no reintenta",
+            "gateway_error": {
+              "body": "no se lee: no sigue el contrato ni trae trace_code",
+              "form": "igual que al cortar la espera: queda habilitado y no se reintenta",
+              "http_status": [
+                502,
+                504
+              ],
+              "origin": "un proxy o gateway entre el navegador y el backend; el backend nunca los responde y el contrato no los declara",
+              "profile": "P3.5 (perfil técnico del sandbox v1.2)",
+              "reference_code": "ninguno: no llegó del backend",
+              "shows": "SBX-SALY-LOGIN-E-NETWORK"
+            },
+            "obligation_areas": [
+              "FRONTEND"
+            ],
+            "policy": "SBX-SALY-LOGIN-P-TIMEOUT",
+            "where": "el valor se declara una sola vez como constante con nombre en el cliente del login (no hay parámetros centrales en el navegador del sandbox); no hay otros números de tiempo en la lógica"
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1520",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
