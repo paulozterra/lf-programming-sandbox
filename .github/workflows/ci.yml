@@ -437,6 +437,10 @@ jobs:
       # CHG-1103: the package of a complete request (synthetic git, fake GitHub).
       - name: CHG-1103 deploy package generator (offline)
         run: python3 -m pytest -q pilot/deploy/test_chg1103_generate_package.py -p no:cacheprovider
+      # CHG-1110: Policy C's closure gate (evidence, chain-complete, deploy
+      # package) on the real closures of req-1520 and req-1426, pinned.
+      - name: CHG-1110 Policy C closure gate (real closures pinned, offline)
+        run: python3 -m pytest -q pilot/test_chg1110_closure_policy.py -p no:cacheprovider
       # CHG-1000: the UX stage pieces (visual spec SBX_VISUAL_SPEC_V1, encrypted
       # prototype store, visible-test generator, applicability rule, UX PR
       # policy, review report). age from the same SHA-256 pinned tarball as
