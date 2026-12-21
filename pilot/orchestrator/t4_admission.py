@@ -59,8 +59,9 @@ def require_green_base(sha: str, fetch) -> None:
 def examinable_requirements(lot: dict):
     """Requirements a lot's exam and worker context are bound to: its own, or,
     for a characterization lot (implements none), the ones it pins.
-    CHG-1112: the Worker's context stays exactly this; the exam also covers
-    the reused rules whose files the lot rewrites (exam_requirements)."""
+    CHG-1112: the exam also covers the reused rules whose files the lot
+    rewrites (exam_requirements); their text reaches the Worker apart, in
+    reglas_negocio.json (business_context, reexamined_ids)."""
     if lot.get("lot_kind") == "CHARACTERIZATION":
         return lot.get("characterized_requirement_ids")
     return lot.get("requirement_ids")
@@ -290,6 +291,10 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}),
                     **({"request_memory": request_memory} if request_memory is not None else {}),
                     **({"reuse_view_requirements": reuse_view} if reuse_view is not None else {}),
+                    # CHG-1112: replayed with the reused rules it re-examines.
+                    **({"reexamined_requirement_ids": lot["reexamined_requirement_ids"]}
+                       if requirements is not None and "reexamined_requirement_ids" in lot
+                       else {}),
                     # CHG-1027: replayed with the limit rule it was registered with.
                     visible_output_limits=limits_applied(registered))
                 return rebuilt.get("task_spec") == registered

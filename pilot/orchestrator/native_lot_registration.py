@@ -267,6 +267,10 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
         # CHG-1021: the view, when asked for; CHG-1061: the foreign sources out.
         extra = {**memory_extra, **view_extra, **foreign_extra}
+        # CHG-1112: the text of the reused rules the lot's exam examines again
+        # (absent field: the same registration as before).
+        if "reexamined_requirement_ids" in lot:
+            extra["reexamined_requirement_ids"] = lot["reexamined_requirement_ids"]
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,

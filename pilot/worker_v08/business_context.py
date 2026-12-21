@@ -62,16 +62,34 @@ def _contract_sections(package: dict) -> dict:
     return node
 
 
+REEXAMINED_FILE = "reglas_reexaminadas.json"
+REEXAMINED_NOTE = ("CHG-1112: reglas que ya se cumplían con el código reutilizado y que este "
+                   "lote reescribe (sus archivos están en tu escritura). Su examen las vuelve a "
+                   "examinar: deben seguir cumpliéndose tal cual; no las cambies ni las quites.")
+
+
 def material(root: Path, slug: str, requirement_ids: list[str], area: str,
-             task_spec: dict | None = None) -> dict:
+             task_spec: dict | None = None,
+             reexamined_ids: list[str] | None = None) -> dict:
     """Return {name: bytes} for the lot, or {} when the run has no A9 package.
     ``task_spec`` (the lot's registered template) only adds the screen's
-    visual spec when the lot runs the visual suite (CHG-1009)."""
+    visual spec when the lot runs the visual suite (CHG-1009).
+    ``reexamined_ids`` (CHG-1112, the lot's reexamined_requirement_ids) adds
+    reglas_reexaminadas.json: compact, the text of the reused rules the lot's
+    exam examines again. A file of its own, so every other file stays
+    byte-identical and it can travel by reference (CHG-1049) when the lot
+    does not fit. None: the same files as before."""
     if area not in SECTIONS:
         _fail("CONTEXTO_NEGOCIO_AREA_INVALIDA")
     if (not isinstance(requirement_ids, list) or not requirement_ids
             or any(not isinstance(r, str) or not REQ.fullmatch(r) for r in requirement_ids)):
         _fail("CONTEXTO_NEGOCIO_REQUISITOS_INVALIDOS")
+    if reexamined_ids is not None and (
+            not isinstance(reexamined_ids, list) or not reexamined_ids
+            or any(not isinstance(r, str) or not REQ.fullmatch(r) for r in reexamined_ids)
+            or len(set(reexamined_ids)) != len(reexamined_ids)
+            or set(reexamined_ids) & set(requirement_ids)):
+        _fail("CONTEXTO_NEGOCIO_REEXAMINADAS_INVALIDAS")
     file = storage_path("requests_root", root=Path(root)) / slug / "analysis.json"
     if not file.exists():
         return {}
@@ -113,6 +131,29 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str,
                  "Son obligatorias y prevalecen sobre cualquier suposición; "
                  "las reglas técnicas (STD-*) están en lf_rules.md."),
         "run": slug, "area": area, "requirements": items}}
+    if reexamined_ids is not None:
+        # CHG-1112: compact (the statement and its checks, no values or
+        # sources): the lot's context has no room for the full entries.
+        again = []
+        for rid in reexamined_ids:
+            req = by_id.get(rid)
+            if req is None:
+                _fail("CONTEXTO_NEGOCIO_REQUISITO_AUSENTE:" + rid)
+            source = req.get("source_requirement_id")
+            titles = sorted({r.get("titulo") for r in rules if isinstance(r, dict)
+                             and isinstance(r.get("titulo"), str)
+                             and (r.get("requirement_id") == rid
+                                  or (source and r.get("rule_code") == source))})
+            outcome = req.get("outcome")
+            if not isinstance(outcome, str) or not outcome.strip():
+                _fail("CONTEXTO_NEGOCIO_REEXAMINADA_SIN_TEXTO:" + rid)
+            checks = [c for c in req.get("acceptance_checks", [])
+                      if isinstance(c, str) and c != outcome]
+            again.append({"requirement_id": rid, "rule_code": source, "titulos": titles,
+                          "outcome": outcome, "acceptance_checks": checks})
+        out[REEXAMINED_FILE] = {"schema_version": "LF_LOT_REEXAMINED_RULES_V1",
+                                "note": REEXAMINED_NOTE, "run": slug, "area": area,
+                                "requirements": again}
     sections = _contract_sections(package)
     wanted = {k: sections[k] for k in SECTIONS[area] if k in sections}
     if wanted:

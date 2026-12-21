@@ -219,3 +219,71 @@ def test_pg06_replays_a_receipt_with_the_policy():
 def test_worker_objective_names_the_rules_only_when_there_are_some():
     source = (ROOT / "pilot/orchestrator/generate_chain.py").read_text("utf-8")
     assert 'if lot.get("reexamined_requirement_ids") else ""' in source
+
+
+# --- the Worker receives the text of what is examined again (#1564, punto 2) --------
+
+def _business(tmp_path, reexamined=None):
+    import business_context as bc
+    run = tmp_path / REQUESTS / REQ
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "analysis.json").write_text(json.dumps(real("analysis.json")), "utf-8")
+    lot = next(x for x in real("lots.json")["lots"] if x["id"] == "SOL-001")
+    extra = {} if reexamined is None else {"reexamined_ids": reexamined}
+    return bc, lot, bc.material(tmp_path, REQ, lot["requirement_ids"], "FRONTEND", **extra)
+
+
+def test_the_worker_gets_the_text_of_every_reexamined_rule(tmp_path):
+    lots, package = real("lots.json")["lots"], real("analysis.json")
+    found = ra.rewritten_reuse(with_policy(real("reuse_assessment.json")), lots, package)
+    ids = [row["requirement_id"] for row in found["SOL-001"]]
+    bc, lot, before = _business(tmp_path)
+    _, _, after = _business(tmp_path, ids)
+    again = json.loads(after.pop(bc.REEXAMINED_FILE))
+    # A file of its own: every other file, the lot's own rules included, is byte-identical.
+    assert after == before and again["schema_version"] == "LF_LOT_REEXAMINED_RULES_V1"
+    by_id = {r["requirement_id"]: r for r in package["requirements"]}
+    assert [r["requirement_id"] for r in again["requirements"]] == ids
+    for row in again["requirements"]:
+        assert row["outcome"] == by_id[row["requirement_id"]]["outcome"] and row["outcome"].strip()
+        assert set(row) == {"requirement_id", "rule_code", "titulos", "outcome", "acceptance_checks"}
+    assert AUDIT_RULES <= {r["requirement_id"] for r in again["requirements"]}
+    # Compact: the 21 rules cost ~10 KB, not the ~28 KB of full entries.
+    assert len(_business(tmp_path, ids)[2][bc.REEXAMINED_FILE]) < 11_000
+
+
+def test_no_field_adds_no_file(tmp_path):
+    bc, lot, before = _business(tmp_path)
+    assert bc.REEXAMINED_FILE not in before
+
+
+@pytest.mark.parametrize("bad", [[], ["x"], ["REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY"] * 2,
+                                 "REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY"])
+def test_a_malformed_reexamined_list_stops_the_registration(tmp_path, bad):
+    import business_context as bc
+    with pytest.raises(bc.BusinessContextBlocked, match="REEXAMINADAS_INVALIDAS"):
+        _business(tmp_path, bad)
+
+
+def test_a_rule_of_the_lot_is_never_repeated_as_reexamined(tmp_path):
+    import business_context as bc
+    lot = next(x for x in real("lots.json")["lots"] if x["id"] == "SOL-001")
+    with pytest.raises(bc.BusinessContextBlocked, match="REEXAMINADAS_INVALIDAS"):
+        _business(tmp_path, [lot["requirement_ids"][0]])
+
+
+def test_registration_and_t4_replay_pass_the_field():
+    registration = (ROOT / "pilot/orchestrator/native_lot_registration.py").read_text("utf-8")
+    assert 'extra["reexamined_requirement_ids"] = lot["reexamined_requirement_ids"]' in registration
+    replay = (ROOT / "pilot/orchestrator/t4_admission.py").read_text("utf-8")
+    assert '{"reexamined_requirement_ids": lot["reexamined_requirement_ids"]}' in replay
+    register = (ROOT / "pilot/worker_v08/register_task_context.py").read_text("utf-8")
+    assert "business_material, reexamined_ids=list(reexamined_requirement_ids))" in register
+
+
+# --- a lot may rewrite the file of a rule it examines again (#1564, punto 1) -------
+
+def test_generate_chain_lets_the_lot_write_a_file_of_a_reexamined_rule():
+    source = (ROOT / "pilot/orchestrator/generate_chain.py").read_text("utf-8")
+    assert ('in lot.get("reexamined_requirement_ids", []))' in source
+            and "matching or in_scope or reexamined):" in source)

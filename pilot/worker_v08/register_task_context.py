@@ -382,6 +382,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              ekb_manifest: bytes | None = None,
              request_memory: bytes | None = None,
              reuse_view_requirements: list[str] | None = None,
+             reexamined_requirement_ids: list[str] | None = None,
              yield_foreign_sources: bool = False,
              visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
     # CHG-1027: visible_output_limits=False only to replay a registration
@@ -557,6 +558,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             slug = run_slug(spec.get("context_path_patterns", []))
             if slug is not None:
                 # CHG-1009: the template lets a gated FRONTEND lot carry its visual spec.
+                if reexamined_requirement_ids is not None:
+                    # CHG-1112: the reused rules the lot's exam examines again travel too.
+                    import functools
+                    business_material = functools.partial(
+                        business_material, reexamined_ids=list(reexamined_requirement_ids))
                 business = business_material(root, slug, list(requirement_ids), area, task_spec=spec)
         except BusinessContextBlocked as exc:
             block(str(exc))
