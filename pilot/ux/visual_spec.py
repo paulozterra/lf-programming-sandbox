@@ -27,7 +27,8 @@ SPEC_FILE = "visual_spec.json"
 VIEWPORT_CODES = ("DESKTOP", "TABLET", "MOBILE")
 THEMES = ("LIGHT", "DARK")
 STATES = ("DEFAULT", "HOVER", "FOCUS", "ACTIVE", "DISABLED", "PROCESSING",
-          "INVALID", "FIELD_ERROR", "GENERAL_ERROR", "LOCKED", "OPEN", "SELECTED", "EMPTY")
+          "INVALID", "FIELD_ERROR", "GENERAL_ERROR", "LOCKED", "OPEN", "SELECTED", "EMPTY",
+          "NETWORK_ERROR", "UNEXPECTED_ERROR")
 ASSET_KINDS = ("IMAGE", "FONT")
 APPROVALS = ("APPROVED", "PENDING_OWNER")
 # CHG-1053: where an asset file comes from: already in the repository, or
@@ -36,9 +37,28 @@ APPROVALS = ("APPROVED", "PENDING_OWNER")
 ASSET_ORIGINS = ("REPO", "PROTOTYPE", "OFFICIAL")
 ASSET_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".woff2")
 ASSET_MAX_BYTES = 2_000_000
-CRITERION_KINDS = ("BOX", "CSS")
+CRITERION_KINDS = ("BOX", "CSS", "FONT", "ASSET", "ALPHA", "REL", "SHAPE", "FIT")
 BOX_PROPERTIES = ("width", "height", "x", "y")
 CHECKS = ("GATE", "REVIEW")
+# CHG-1077 (owner 21/12/2026): what the spec defines is enforced. A state the
+# visible gate reaches with the spec's own "states" setup (a deterministic
+# answer of the contract's API, fills and clicks) is GATE like DEFAULT; the
+# anatomy of a component is measured part by part ("part", hook
+# data-sbx-part="<element>:<part>"), against other parts ("REL"), with the
+# veil's opacity ("ALPHA"), the requested font ("FONT"), the approved asset the
+# element shows ("ASSET"), circles ("SHAPE") and, at the edges of each screen
+# size the ficha defines ("edge_viewports"), that nothing leaves the window
+# ("FIT"). REVIEW is only for what cannot be measured deterministically, and
+# says why ("review_reason").
+REL_PROPERTIES = ("left", "right", "top", "bottom", "center_x", "center_y", "width",
+                  "center_x_right", "center_y_top", "above")
+REVIEW_REASONS = ("CAPTURE_ONLY", "NEEDS_REAL_BACKEND", "TIMING_OR_ANIMATION", "PLATFORM_RENDERING")
+STATE_INPUTS = ("VALID_EMAIL", "VALID_PASSWORD", "INVALID_EMAIL", "EMPTY")
+STATE_STEPS = ("mock", "hold", "fill", "click", "wait", "hover", "focus", "pause")
+HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+EDGE_CODE = re.compile(r"EDGE_[0-9]{3,4}\Z")
+FONT_NAME = re.compile(r"[A-Za-z0-9 _-]{1,64}\Z")
+PART_ATTRIBUTE = "data-sbx-part"
 SCALE_KEYS = ("type", "space", "radius", "shadow", "color")
 
 CODE = re.compile(r"SBX-[A-Z0-9]+(?:-[A-Z0-9]+)*\Z")
@@ -69,10 +89,10 @@ MIN_LEAK_LENGTH = 12
 
 TOP_KEYS = {"schema_version", "screen", "fixture", "route", "spec_version", "prototype", "derived",
             "viewports", "themes", "hooks", "scale", "composition", "components", "assets",
-            "excluded_elements", "requirements", "criteria", "mockups"}
+            "excluded_elements", "requirements", "criteria", "mockups", "states", "edge_viewports"}
 # CHG-1062: "mockups" references the ficha's prototype captures
 # (analysis/fixtures/<fixture>/mockups/index.json) by the index's sha256.
-OPTIONAL_TOP = {"excluded_elements", "mockups"}
+OPTIONAL_TOP = {"excluded_elements", "mockups", "states", "edge_viewports"}
 
 
 class SpecInvalid(ValueError):
@@ -101,9 +121,37 @@ def _keys(obj, required: set, optional: set = frozenset()) -> bool:
     return isinstance(obj, dict) and required <= set(obj) <= required | set(optional)
 
 
-def hook_selector(spec: dict, element: str) -> str:
-    """The selector the real page must expose for an element of the spec."""
+def hook_selector(spec: dict, element: str, part: str | None = None) -> str:
+    """The selector the real page must expose for an element of the spec
+    (CHG-1077: or for one part of its anatomy, data-sbx-part="<element>:<part>")."""
+    if part is not None:
+        return f'[{spec["hooks"]["part_attribute"]}="{element}:{part}"]'
     return f'[{spec["hooks"]["attribute"]}="{element}"]'
+
+
+def selector_element(spec: dict, selector) -> str | None:
+    """The element a suite case's selector measures: its own hook or one part
+    of its anatomy ("<element>:<part>"); None for any other selector. The lot
+    split (CHG-1047) groups cases by it, so a part travels with its element."""
+    if not isinstance(selector, str):
+        return None
+    hooks = spec.get("hooks") or {}
+    for attribute in (hooks.get("attribute"), hooks.get("part_attribute")):
+        prefix = f'[{attribute}="'
+        if attribute and selector.startswith(prefix) and selector.endswith('"]'):
+            element, sep, part = selector[len(prefix):-2].partition(":")
+            if attribute == hooks.get("part_attribute") and not (sep and LABEL.fullmatch(part)):
+                return None
+            if attribute == hooks.get("attribute") and sep:
+                return None
+            return element if CODE.fullmatch(element) else None
+    return None
+
+
+def target_selector(spec: dict, target: str) -> str:
+    """A state step's target: "<element>" or "<element>:<part>"."""
+    element, _, part = target.partition(":")
+    return hook_selector(spec, element, part or None)
 
 
 # --- validation ----------------------------------------------------------------
@@ -138,7 +186,8 @@ def validate(spec) -> list[str]:
             or not isinstance(proto.get("content_sha256"), str) or not SHA256.fullmatch(proto["content_sha256"])):
         add("SPEC_PROTOTYPE")
     derived = spec["derived"]
-    if (not _keys(derived, {"routine", "date"}, {"browser", "ux_request"})
+    if (not _keys(derived, {"routine", "date"}, {"browser", "ux_request", "revision"})
+            or ("revision" in derived and not CHG.fullmatch(str(derived["revision"])))
             or derived.get("routine") != "SBX_UX_ROUTINE_V1"
             or not isinstance(derived.get("date"), str) or not DATE.fullmatch(derived["date"])
             or not all(isinstance(derived.get(k), str) and 0 < len(derived[k]) <= 80
@@ -163,8 +212,11 @@ def validate(spec) -> list[str]:
         add("SPEC_THEMES")
         themes = []
     hooks = spec["hooks"]
-    if not _keys(hooks, {"attribute"}) or hooks.get("attribute") != "data-sbx-el":
+    if (not _keys(hooks, {"attribute"}, {"part_attribute"}) or hooks.get("attribute") != "data-sbx-el"
+            or hooks.get("part_attribute", PART_ATTRIBUTE) != PART_ATTRIBUTE):
         add("SPEC_HOOKS")
+    edges = _validate_edges(spec.get("edge_viewports", []), codes, add)
+    states = _validate_states(spec.get("states", []), add)
     _validate_scale(spec["scale"], themes, add)
     _validate_composition(spec["composition"], codes, themes, add)
     _validate_components(spec["components"], add)
@@ -180,7 +232,14 @@ def validate(spec) -> list[str]:
                 or not isinstance(row.get("reason"), str) or not row["reason"].strip():
             add("SPEC_EXCLUDED_ELEMENTS")
     req_codes = _validate_requirements(spec["requirements"], spec.get("screen"), add)
-    _validate_criteria(spec["criteria"], spec.get("screen"), codes, themes, req_codes, add)
+    anatomy = {c["element"]: set(c["anatomy"]) for c in spec["components"]
+               if isinstance(c, dict) and isinstance(c.get("anatomy"), list) and "element" in c} \
+        if isinstance(spec["components"], list) else {}
+    assets = {a.get("code"): a for a in spec["assets"] if isinstance(a, dict)} \
+        if isinstance(spec["assets"], list) else {}
+    _validate_criteria(spec["criteria"], spec.get("screen"), codes, themes, req_codes, add,
+                       edges=edges, states=states, anatomy=anatomy, assets=assets,
+                       parts="part_attribute" in (hooks if isinstance(hooks, dict) else {}))
     err.extend(public_safety(spec))
     return sorted(set(err))
 
@@ -334,7 +393,12 @@ def _validate_components(components, add) -> None:
         seen.add(comp["element"])
         names = []
         for state in comp["states"]:
-            if (not _keys(state, {"state"}, {"description", "styles"}) or state["state"] not in STATES
+            if (not _keys(state, {"state"}, {"description", "styles", "review_reason", "variants"})
+                    or state["state"] not in STATES
+                    or ("review_reason" in state and state["review_reason"] not in REVIEW_REASONS)
+                    or ("variants" in state and not (isinstance(state["variants"], list) and state["variants"]
+                                                     and all(v in STATES and v != "DEFAULT"
+                                                             for v in state["variants"])))
                     or ("styles" in state and not (isinstance(state["styles"], dict) and all(
                         CSS_PROPERTY.fullmatch(str(k)) and isinstance(v, str) and CSS_VALUE.fullmatch(v)
                         for k, v in state["styles"].items())))):
@@ -416,6 +480,49 @@ def asset_problems(root: Path, spec: dict) -> list[str]:
     return problems
 
 
+EXCEPTION_HEAD = re.compile(r"Excepción conocida \(decisión del owner, [0-9/]+, (?:[A-Z0-9]+, )?(CHG-[0-9]{4})")
+ASSET_CODE_IN_TEXT = re.compile(r"SBX-[A-Z0-9-]*ASSET-[A-Z0-9-]*[A-Z0-9]")
+
+
+def owner_exceptions(root: Path) -> dict[str, set[str]]:
+    """CHG-1077: the owner's rule 3 exceptions in CLAUDE.md: the CHG that
+    each one cites first (its decision) and the asset codes it names."""
+    try:
+        text = (Path(root) / "CLAUDE.md").read_text("utf-8")
+    except OSError:
+        return {}
+    found: dict[str, set[str]] = {}
+    pieces = text.split("Excepción conocida")
+    for piece in pieces[1:]:
+        head = EXCEPTION_HEAD.match("Excepción conocida" + piece)
+        if head:
+            found.setdefault(head.group(1), set()).update(ASSET_CODE_IN_TEXT.findall(piece))
+    return found
+
+
+def approval_problems(root: Path, spec: dict) -> list[str]:
+    """CHG-1077 (owner decision 21/12/2026, point 2): an asset is APPROVED
+    exactly when an owner exception of CLAUDE.md allows it, and its
+    approval_ref is that exception's CHG. An exception that names the asset's
+    code makes it APPROVED with that CHG (a PENDING_OWNER left behind is
+    stale); an APPROVED asset cites an exception that exists. Who changes the
+    state: the owner's exception PR (its CI fails until the spec says
+    APPROVED) or the UX routine, which reads these exceptions (RUTINA_UX 2.4).
+    The file itself (same sha256) is asset_problems'."""
+    if not (Path(root) / "CLAUDE.md").is_file():
+        return []   # a synthetic root (tests) has no rules to check against
+    exceptions = owner_exceptions(root)
+    named = {code: chg for chg, codes in exceptions.items() for code in codes}
+    problems = []
+    for asset in spec.get("assets") or []:
+        code, ref = str(asset.get("code")), asset.get("approval_ref")
+        if code in named and (asset.get("approval") != "APPROVED" or ref != named[code]):
+            problems.append(f"VISUAL_ASSET_APPROVAL_STALE:{code}:{named[code]}")
+        elif asset.get("approval") == "APPROVED" and ref not in exceptions:
+            problems.append(f"VISUAL_ASSET_APPROVAL_UNKNOWN:{code}:{ref}")
+    return problems
+
+
 def _public_asset_path(path: str) -> bool:
     """An approved asset lives in the public folder of the FRONTEND component
     of the project (pilot/config), e.g. <root>/public/brand/..."""
@@ -441,14 +548,129 @@ def _validate_requirements(rows, screen, add) -> set:
     return codes
 
 
-def _validate_criteria(rows, screen, codes, themes, req_codes, add) -> None:
+def _validate_edges(rows, codes, add) -> dict:
+    """CHG-1077: the borders of each screen size of the ficha (e.g. 767/768 and
+    1023/1024), where only FIT criteria are measured."""
+    out = {}
+    if not isinstance(rows, list):
+        add("SPEC_EDGE_VIEWPORTS")
+        return out
+    for row in rows:
+        if (not _keys(row, {"code", "width", "height", "layout"}, {"description"})
+                or not EDGE_CODE.fullmatch(str(row["code"])) or row["layout"] not in codes
+                or not _int(row["width"], 200, 4000) or not _int(row["height"], 200, 4000)
+                or row["code"] in out or row["code"] != f"EDGE_{row['width']}"):
+            add("SPEC_EDGE_VIEWPORTS")
+            continue
+        out[row["code"]] = row
+    return out
+
+
+def _step_target_ok(value) -> bool:
+    element, sep, part = str(value).partition(":")
+    return bool(CODE.fullmatch(element)) and (not sep or bool(LABEL.fullmatch(part)))
+
+
+def _validate_states(rows, add) -> set:
+    """CHG-1077: how the visible gate reaches each state of the integrated page,
+    data only: the contract's answers (mock/hold), symbolic inputs (no data of
+    people), clicks and waits on hooks."""
+    out = set()
+    if not isinstance(rows, list):
+        add("SPEC_STATES")
+        return out
+    for row in rows:
+        if (not _keys(row, {"state", "setup"}, {"description"}) or row["state"] not in STATES
+                or row["state"] == "DEFAULT" or row["state"] in out
+                or not isinstance(row["setup"], list) or not 0 < len(row["setup"]) <= 12):
+            add("SPEC_STATES")
+            continue
+        ok = True
+        for step in row["setup"]:
+            if not isinstance(step, dict) or len(step) != 1 or next(iter(step)) not in STATE_STEPS:
+                ok = False
+                break
+            kind, value = next(iter(step.items()))
+            if kind in ("mock", "hold"):
+                need = {"method", "path", "status"} if kind == "mock" else {"method", "path"}
+                extra = {"outcome", "error_code", "trace_code"} if kind == "mock" else set()
+                ok = (_keys(value, need, extra) and value["method"] in HTTP_METHODS
+                      and bool(ROUTE.fullmatch(str(value["path"])))
+                      and (kind == "hold" or _int(value["status"], 100, 599))
+                      and ("outcome" not in value or bool(LABEL.fullmatch(str(value["outcome"]))))
+                      and ("error_code" not in value or bool(CODE.fullmatch(str(value["error_code"]))))
+                      and ("trace_code" not in value or bool(CODE.fullmatch(str(value["trace_code"])))))
+            elif kind == "fill":
+                ok = (_keys(value, {"target", "input"}) and _step_target_ok(value["target"])
+                      and value["input"] in STATE_INPUTS)
+            elif kind == "pause":
+                ok = _int(value, 1, 2000)
+            else:
+                ok = _step_target_ok(value)
+            if not ok:
+                break
+        if not ok:
+            add("SPEC_STATE_SETUP:" + str(row["state"]))
+            continue
+        out.add(row["state"])
+    return out
+
+
+def _validate_kind(row, cid, add, assets) -> None:
+    kind, prop, expected = row["kind"], row["property"], row["expected"]
+    if kind == "BOX":
+        if prop not in BOX_PROPERTIES or not _num(expected, -10000, 10000) \
+                or not _num(row.get("tolerance_px"), 0, 50):
+            add("SPEC_CRITERION_BOX:" + cid)
+    elif kind == "CSS":
+        if not CSS_PROPERTY.fullmatch(str(prop)) or not isinstance(expected, str) \
+                or not CSS_VALUE.fullmatch(expected) or "tolerance_px" in row:
+            # CSS is compared exactly, as the visible gate does.
+            add("SPEC_CRITERION_CSS:" + cid)
+    elif kind == "FONT":
+        if prop != "font-family" or not isinstance(expected, str) or not FONT_NAME.fullmatch(expected) \
+                or "tolerance_px" in row:
+            add("SPEC_CRITERION_FONT:" + cid)
+    elif kind == "ASSET":
+        asset = assets.get(expected) if isinstance(expected, str) else None
+        if prop != "background-image" or asset is None or asset.get("kind") != "IMAGE" \
+                or "tolerance_px" in row:
+            add("SPEC_CRITERION_ASSET:" + cid)
+    elif kind == "ALPHA":
+        if prop != "background" or not _keys(expected, {"min", "max"}) \
+                or not _num(expected.get("min"), 0, 1) or not _num(expected.get("max"), 0, 1) \
+                or expected["min"] > expected["max"] or "tolerance_px" in row:
+            add("SPEC_CRITERION_ALPHA:" + cid)
+    elif kind == "REL":
+        anchor = row.get("anchor")
+        if (prop not in REL_PROPERTIES or not _keys(anchor, {"element"}, {"part"})
+                or not CODE.fullmatch(str(anchor.get("element")))
+                or ("part" in anchor and not LABEL.fullmatch(str(anchor["part"])))
+                or not _num(row.get("tolerance_px"), 0, 50)
+                or (prop == "above" and expected is not True)
+                or (prop != "above" and not _num(expected, -10000, 10000))):
+            add("SPEC_CRITERION_REL:" + cid)
+    elif kind == "SHAPE":
+        if prop != "round" or expected is not True or "tolerance_px" in row:
+            add("SPEC_CRITERION_SHAPE:" + cid)
+    elif kind == "FIT":
+        if prop != "inside_viewport" or expected is not True or "tolerance_px" in row:
+            add("SPEC_CRITERION_FIT:" + cid)
+    if kind != "REL" and "anchor" in row:
+        add("SPEC_CRITERION_ANCHOR:" + cid)
+
+
+def _validate_criteria(rows, screen, codes, themes, req_codes, add, *, edges=None, states=None,
+                       anatomy=None, assets=None, parts=False) -> None:
+    edges, states, anatomy, assets = edges or {}, states or set(), anatomy or {}, assets or {}
     if not isinstance(rows, list) or not rows:
         add("SPEC_CRITERIA")
         return
     ids, used = set(), set()
     for row in rows:
         if not _keys(row, {"id", "requirement", "element", "viewport", "theme", "state", "kind",
-                           "property", "expected", "check"}, {"tolerance_px", "description"}):
+                           "property", "expected", "check"},
+                     {"tolerance_px", "description", "part", "anchor", "review_reason"}):
             add("SPEC_CRITERION")
             continue
         cid = str(row["id"])
@@ -460,23 +682,25 @@ def _validate_criteria(rows, screen, codes, themes, req_codes, add) -> None:
         if row["requirement"] not in req_codes:
             add("SPEC_CRITERION_REQUIREMENT:" + cid)
         used.add(row["requirement"])
-        if not CODE.fullmatch(str(row["element"])) or row["viewport"] not in codes \
+        if not CODE.fullmatch(str(row["element"])) or row["viewport"] not in (*codes, *edges) \
                 or row["theme"] not in themes or row["state"] not in STATES \
                 or row["kind"] not in CRITERION_KINDS or row["check"] not in CHECKS:
             add("SPEC_CRITERION:" + cid)
             continue
-        if row["kind"] == "BOX":
-            if row["property"] not in BOX_PROPERTIES or not _num(row["expected"], -10000, 10000) \
-                    or not _num(row.get("tolerance_px"), 0, 50):
-                add("SPEC_CRITERION_BOX:" + cid)
-        else:
-            if not CSS_PROPERTY.fullmatch(str(row["property"])) or not isinstance(row["expected"], str) \
-                    or not CSS_VALUE.fullmatch(row["expected"]) or "tolerance_px" in row:
-                # CSS is compared exactly, as the visible gate does.
-                add("SPEC_CRITERION_CSS:" + cid)
-        if row["check"] == "GATE" and row["state"] != "DEFAULT":
-            # The visible gate only loads the page; other states go to the review.
+        _validate_kind(row, cid, add, assets)
+        if row["viewport"] in edges and (row["kind"] != "FIT" or row["state"] != "DEFAULT"):
+            add("SPEC_CRITERION_EDGE:" + cid)
+        for part in [row.get("part"), (row.get("anchor") or {}).get("part")]:
+            if part is None:
+                continue
+            owner = row["element"] if part == row.get("part") else (row.get("anchor") or {}).get("element")
+            if not parts or not LABEL.fullmatch(str(part)) or part not in anatomy.get(owner, set()):
+                add("SPEC_CRITERION_PART:" + cid)
+        if row["check"] == "GATE" and row["state"] != "DEFAULT" and row["state"] not in states:
+            # CHG-1077: a state is enforceable when the spec says how to reach it.
             add("SPEC_CRITERION_GATE_STATE:" + cid)
+        if "review_reason" in row and (row["check"] != "REVIEW" or row["review_reason"] not in REVIEW_REASONS):
+            add("SPEC_CRITERION_REVIEW_REASON:" + cid)
     if req_codes - used:
         add("SPEC_REQUIREMENT_WITHOUT_CRITERIA:" + ",".join(sorted(req_codes - used)))
 
@@ -611,7 +835,31 @@ def completeness(spec: dict | None, contract: dict) -> list[str]:
     for comp in spec["components"]:
         if "DEFAULT" not in {s["state"] for s in comp["states"]}:
             gaps.append("VISUAL_SPEC_COMPONENT_DEFAULT_MISSING:" + comp["element"])
+    gaps += enforcement_gaps(spec)
     return sorted(set(gaps))
+
+
+def enforcement_gaps(spec: dict) -> list[str]:
+    """CHG-1077 (owner 21/12/2026): every state a component defines has GATE
+    criteria (the spec's "states" say how the gate reaches it), unless it says
+    why it cannot be measured deterministically; and every REVIEW criterion
+    says why it is not GATE. A spec with these gaps is not ready: the UX stage
+    asks the routine to derive it again."""
+    gaps = []
+    gated = {(c["element"], c["state"]) for c in spec["criteria"] if c["check"] == "GATE"}
+    for comp in spec["components"]:
+        for state in comp["states"]:
+            if state["state"] == "DEFAULT" or "review_reason" in state:
+                continue
+            # A state with variants (the dialog open by each kind of error) is
+            # enforced through each of them.
+            for name in state.get("variants") or [state["state"]]:
+                if (comp["element"], name) not in gated:
+                    gaps.append(f"VISUAL_SPEC_STATE_WITHOUT_GATE:{comp['element']}:{name}")
+    unexplained = [c["id"] for c in spec["criteria"] if c["check"] == "REVIEW" and "review_reason" not in c]
+    if unexplained:
+        gaps.append(f"VISUAL_SPEC_REVIEW_WITHOUT_REASON:{len(unexplained)}")
+    return gaps
 
 
 # --- requirements and fingerprints ---------------------------------------------

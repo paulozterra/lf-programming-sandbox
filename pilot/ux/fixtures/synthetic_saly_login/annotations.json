@@ -112,21 +112,6 @@
    "states": [
     {
      "state": "DEFAULT"
-    },
-    {
-     "state": "HOVER",
-     "description": "Fondo un tono más oscuro"
-    },
-    {
-     "state": "FOCUS",
-     "description": "Anillo de foco visible de 2 px"
-    },
-    {
-     "state": "PROCESSING",
-     "description": "Etiqueta de progreso y botón deshabilitado"
-    },
-    {
-     "state": "DISABLED"
     }
    ]
   },
@@ -141,13 +126,6 @@
    "states": [
     {
      "state": "DEFAULT"
-    },
-    {
-     "state": "FOCUS"
-    },
-    {
-     "state": "FIELD_ERROR",
-     "description": "Borde y mensaje de error bajo el campo"
     }
    ]
   },
@@ -163,12 +141,6 @@
    "states": [
     {
      "state": "DEFAULT"
-    },
-    {
-     "state": "FOCUS"
-    },
-    {
-     "state": "FIELD_ERROR"
     }
    ]
   },
@@ -190,7 +162,10 @@
     },
     {
      "state": "OPEN",
-     "description": "Centrado en la ventana, sobre velo"
+     "description": "Centrado en la ventana, sobre velo",
+     "variants": [
+      "GENERAL_ERROR"
+     ]
     }
    ]
   }
@@ -245,5 +220,19 @@
  },
  "region_hooks": {
   "CARD": "SBX-SALY-LOGIN-EL-LAYOUT"
- }
+ },
+ "states_setup": [
+  {
+   "state": "GENERAL_ERROR",
+   "description": "Diálogo de error abierto desde el botón principal",
+   "setup": [
+    {
+     "click": "SBX-SALY-LOGIN-EL-SUBMIT"
+    },
+    {
+     "wait": "SBX-SALY-LOGIN-EL-ERROR-DIALOG"
+    }
+   ]
+  }
+ ]
 }

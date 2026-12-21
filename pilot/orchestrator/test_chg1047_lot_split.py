@@ -243,15 +243,26 @@ def test_a_part_gets_its_own_components_and_cases_whole():
     import business_context as bc
     from pilot.ux import visual_lot
     whole = bc.visual_material(ROOT, {"acceptance_commands": [
-        {"name": "frontend-visual-suite", "argv": visual_lot.command(SUITE_PATH)}]}, "r", "FRONTEND")
+        {"name": "frontend-visual-suite", "argv": visual_lot.command(SUITE_PATH)}]}, "r", "FRONTEND",
+        capped=False)       # CHG-1077: the whole login suite travels by reference (CHG-1049)
     own = [P + "EL-EMAIL", P + "EL-PASSWORD"]
     part = bc.visual_material(ROOT, {"acceptance_commands": [{"name": "frontend-visual-suite", "argv":
-                                     visual_lot.command(SUITE_PATH, own, own)}]}, "r", "FRONTEND")
+                                     visual_lot.command(SUITE_PATH, own, own)}]}, "r", "FRONTEND",
+                              capped=False)
     assert "part" not in whole and part["part"]["elements"] == own
     selectors = {f'[data-sbx-el="{e}"]' for e in own}
-    assert set(part["suite"]["by_selector"]) == selectors
-    for sel in selectors:      # every case of the part's elements, unchanged
-        assert part["suite"]["by_selector"][sel] == whole["suite"]["by_selector"][sel]
+    if part["schema_version"] == bc.VISUAL_SCHEMA_FULL:
+        # CHG-1077: the full form carries the cases verbatim; a part of an
+        # element's anatomy ([data-sbx-part="E:PART"]) goes with its element.
+        from pilot.ux import visual_spec
+        spec = json.loads((ROOT / SUITE_PATH).parent.joinpath(visual_spec.SPEC_FILE).read_text("utf-8"))
+        mine = [c for c in whole["suite"]["cases"] if visual_spec.selector_element(spec, c["selector"]) in own]
+        assert part["suite"]["cases"] == mine and mine
+        assert selectors <= {c["selector"] for c in mine}
+    else:
+        assert set(part["suite"]["by_selector"]) == selectors
+        for sel in selectors:      # every case of the part's elements, unchanged
+            assert part["suite"]["by_selector"][sel] == whole["suite"]["by_selector"][sel]
     for entry in part["spec"]["composition"]:
         assert [e for r in entry["regions"] for e in r["elements"]] == own
         assert "MAIN" not in entry["other_regions"] and "FOOTER" in entry["other_regions"]

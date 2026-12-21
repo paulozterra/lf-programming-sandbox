@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from pilot.ux import mockups, official_fonts, ux_policy, visual_spec, visual_tests
+from pilot.ux import spec_testing
 
 ROOT = Path(__file__).resolve().parents[2]
 PINNED = "81eeb87e53eefe013c36b16079ff3f4c4f651164"   # main with the login spec (#1430)
@@ -32,7 +33,9 @@ def _pinned(rel: str) -> bytes:
 
 @pytest.fixture(scope="module")
 def base_spec() -> dict:
-    return json.loads(_pinned(f"{FOLDER}/visual_spec.json"))
+    # CHG-1077: the pinned spec v2 is not ready under the new rule; these tests
+    # are about the PR's class, so they read it as a ready spec.
+    return spec_testing.as_enforceable(json.loads(_pinned(f"{FOLDER}/visual_spec.json")))
 
 
 @pytest.fixture(scope="module")

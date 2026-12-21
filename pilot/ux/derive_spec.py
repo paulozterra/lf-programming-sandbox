@@ -17,7 +17,18 @@ Annotations (SBX_UX_ANNOTATIONS_V1):
  "region_hooks": {"CARD": "<element that is the region>"},   (only these regions get criteria)
  "components": [... as in the spec ...], "assets": [...], "excluded_elements": [...],
  "box_properties": {"element": ["width", "height"], "region": ["width", "x"], "<code>": ["width", "x"]},
- "tolerance_px": {"default": 2, "<element>": 4}}
+ "tolerance_px": {"default": 2, "<element>": 4},
+ CHG-1077 (owner 21/12/2026: what the spec defines is enforced), all optional:
+ "states_setup": [{"state": "GENERAL_ERROR", "setup": [...]}],   spec "states": how the gate reaches
+                  each state in the integrated page (visual_spec._validate_states); a measured state
+                  with a setup is GATE, one without is REVIEW with "review_reasons"[state]
+ "review_reasons": {"<STATE>": "TIMING_OR_ANIMATION" | ...},
+ "relations": [{"element", "part"?, "anchor": {"element", "part"?}, "properties": ["center_x", "top",
+                "above", ...], "tolerance_px": n}],              REL criteria, values measured
+ "veils": [{"element", "part"?, "tolerance": 0.1}],                 ALPHA criteria, measured +- tolerance
+ "round": [{"element", "part"?}],                                   SHAPE criteria (only if measured round)
+ "edges": [{"code": "EDGE_1024", "width", "height", "layout"}],    spec "edge_viewports" (the ficha's cuts)
+ "fit_elements": ["<element>", ...]}                                FIT criteria at every edge and theme
 """
 from __future__ import annotations
 
@@ -34,8 +45,10 @@ PX = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)px\Z")
 CSS_CRITERIA = {"element": ("font-size", "font-weight", "line-height", "color", "background-color",
                             "border-radius", "box-shadow"),
                 "region": ("background-color", "border-radius", "box-shadow", "padding-top", "padding-left")}
+# CHG-1077: an anatomy part also fixes its alignment (a centered title).
+CSS_CRITERIA["part"] = CSS_CRITERIA["element"] + ("text-align",)
 NEUTRAL = {"background-color": ("rgba(0, 0, 0, 0)", "transparent"), "border-radius": ("0px",),
-           "box-shadow": ("none",)}
+           "box-shadow": ("none",), "text-align": ("start",)}
 
 
 class DeriveBlocked(ValueError):
@@ -171,32 +184,104 @@ def derive(*, measurements: dict, annotations: dict, contract: dict, fixture: st
 
     measured = {(s["code"], s["viewport"], s["theme"], s["state"]) for s in samples
                 if s.get("visible") and s["target"] == "element"}
+    setups = {r["state"] for r in annotations.get("states_setup", [])}
+    reasons = annotations.get("review_reasons", {})
+    edge_codes = {e["code"] for e in annotations.get("edges", [])}
+    region_hooks = annotations.get("region_hooks", {})
+    by_key = {(s["code"], s["viewport"], s["theme"], s["state"]): s for s in samples if s.get("visible")}
     for s in samples:
-        if not s.get("visible"):
+        if not s.get("visible") or s["viewport"] in edge_codes:
             continue
         code = s["code"]
-        req = owner.get(code, fallback)
-        element = code if s["target"] == "element" else annotations.get("region_hooks", {}).get(code)
+        part = code.split(":", 1)[1] if s["target"] == "part" else None
+        element = (code if s["target"] == "element" else code.split(":", 1)[0] if part
+                   else region_hooks.get(code))
         if element is None:
             continue   # a region without an element of the ficha has no hook to test
+        req = owner.get(code, owner.get(element, fallback))
         if s["target"] == "region" and (element, s["viewport"], s["theme"], s["state"]) in measured:
             continue   # the element itself was measured: no duplicate criteria
-        check = "GATE" if s["state"] == "DEFAULT" and s["target"] == "element" else "REVIEW"
+        # CHG-1077: a state is GATE when the spec says how the gate reaches it.
+        gated = s["state"] == "DEFAULT" or s["state"] in setups
+        check = "GATE" if gated else "REVIEW"
         base = {"requirement": req, "element": element, "viewport": s["viewport"], "theme": s["theme"],
-                "state": s["state"], "check": check}
+                "state": s["state"], "check": check, **({"part": part} if part else {}),
+                **({} if gated or s["state"] not in reasons else {"review_reason": reasons[s["state"]]})}
         for prop in box_props.get(code, box_props.get(s["target"], [])):
             add(**base, kind="BOX", property=prop, expected=_num(round(s["rect"][prop])),
                 tolerance_px=tol.get(code, tol.get("default", 2)))
         for prop in CSS_CRITERIA[s["target"]]:
             value = s["styles"].get(prop, "")
-            if s["target"] == "element" and value in NEUTRAL.get(prop, ()):
+            if s["target"] != "region" and value in NEUTRAL.get(prop, ()):
                 continue   # an absent background, radius or shadow is not a criterion
             if value and visual_spec.CSS_VALUE.fullmatch(value):
                 add(**base, kind="CSS", property=prop, expected=value)
         if s["target"] == "element" and s["state"] == "DEFAULT":
-            value = s["styles"].get("font-family", "")
-            if value and visual_spec.CSS_VALUE.fullmatch(value):
-                add(**{**base, "check": "REVIEW"}, kind="CSS", property="font-family", expected=value)
+            # CHG-1077: the font the page asks for (its first family) is GATE.
+            family = s["styles"].get("font-family", "").split(",")[0].strip().strip("'\"").strip()
+            if family and visual_spec.FONT_NAME.fullmatch(family):
+                add(**base, kind="FONT", property="font-family", expected=family)
+        if s["target"] == "region" and s["state"] == "DEFAULT" \
+                and s["styles"].get("background-image") == "IMAGE":
+            asset = annotations.get("region_attrs", {}).get(code, {}).get("background")
+            if asset and visual_spec.CODE.fullmatch(asset):
+                add(**base, kind="ASSET", property="background-image", expected=asset)
+    for rel in annotations.get("relations", []):
+        code = rel["element"] + (":" + rel["part"] if rel.get("part") else "")
+        anchor = rel["anchor"]["element"] + (":" + rel["anchor"]["part"] if rel["anchor"].get("part") else "")
+        for (c, vp, theme, state), s in sorted(by_key.items()):
+            other = by_key.get((anchor, vp, theme, state))
+            if c != code or other is None or vp in edge_codes or not (state == "DEFAULT" or state in setups):
+                continue
+            a, b = s["rect"], other["rect"]
+            values = {"left": a["x"] - b["x"], "right": a["x"] + a["width"] - b["x"] - b["width"],
+                      "top": a["y"] - b["y"], "bottom": a["y"] + a["height"] - b["y"] - b["height"],
+                      "center_x": a["x"] + a["width"] / 2 - b["x"] - b["width"] / 2,
+                      "center_y": a["y"] + a["height"] / 2 - b["y"] - b["height"] / 2,
+                      "width": a["width"] - b["width"],
+                      "center_x_right": a["x"] + a["width"] / 2 - b["x"] - b["width"],
+                      "center_y_top": a["y"] + a["height"] / 2 - b["y"]}
+            for prop in rel["properties"]:
+                if prop == "above":
+                    if a["y"] + a["height"] > b["y"]:
+                        raise DeriveBlocked("UX_RELATION_NOT_MEASURED:" + code)
+                    value = True
+                else:
+                    value = _num(round(values[prop], 1))
+                add(requirement=owner.get(rel["element"], fallback), element=rel["element"], viewport=vp,
+                    theme=theme, state=state, check="GATE", **({"part": rel["part"]} if rel.get("part") else {}),
+                    kind="REL", property=prop, expected=value, anchor=dict(rel["anchor"]),
+                    tolerance_px=rel["tolerance_px"])
+    for veil in annotations.get("veils", []):
+        code = veil["element"] + (":" + veil["part"] if veil.get("part") else "")
+        for (c, vp, theme, state), s in sorted(by_key.items()):
+            if c != code or s.get("alpha") is None or vp in edge_codes \
+                    or not (state == "DEFAULT" or state in setups):
+                continue
+            low, high = max(0, s["alpha"] - veil["tolerance"]), min(1, s["alpha"] + veil["tolerance"])
+            add(requirement=owner.get(veil["element"], fallback), element=veil["element"], viewport=vp,
+                theme=theme, state=state, check="GATE", **({"part": veil["part"]} if veil.get("part") else {}),
+                kind="ALPHA", property="background", expected={"min": round(low, 2), "max": round(high, 2)})
+    for shape in annotations.get("round", []):
+        code = shape["element"] + (":" + shape["part"] if shape.get("part") else "")
+        for (c, vp, theme, state), s in sorted(by_key.items()):
+            if c != code or vp in edge_codes or not (state == "DEFAULT" or state in setups):
+                continue
+            radius = s["styles"].get("border-top-left-radius", "0px")
+            w, h = s["rect"]["width"], s["rect"]["height"]
+            px = _px(radius)
+            if abs(w - h) <= 1.5 and ((radius.endswith("%") and float(radius[:-1]) >= 50)
+                                      or (px is not None and px >= min(w, h) / 2 - 1)):
+                add(requirement=owner.get(shape["element"], fallback), element=shape["element"], viewport=vp,
+                    theme=theme, state=state, check="GATE",
+                    **({"part": shape["part"]} if shape.get("part") else {}),
+                    kind="SHAPE", property="round", expected=True)
+    for edge in annotations.get("edges", []):
+        for theme in measurements["themes"]:
+            for element in annotations.get("fit_elements", []):
+                add(requirement=owner.get(element, fallback), element=element, viewport=edge["code"],
+                    theme=theme, state="DEFAULT", check="GATE", kind="FIT", property="inside_viewport",
+                    expected=True)
     spec = {
         "schema_version": visual_spec.SCHEMA, "screen": screen, "fixture": fixture,
         "route": contract["context"]["route"], "spec_version": spec_version,
@@ -204,13 +289,20 @@ def derive(*, measurements: dict, annotations: dict, contract: dict, fixture: st
         "derived": {"routine": "SBX_UX_ROUTINE_V1", "date": date,
                     **({"browser": browser} if browser else {}), **({"ux_request": ux_request} if ux_request else {})},
         "viewports": measurements["viewports"], "themes": measurements["themes"],
-        "hooks": {"attribute": "data-sbx-el"}, "scale": _scale(samples), "composition": composition,
+        "hooks": {"attribute": "data-sbx-el",
+                  **({"part_attribute": visual_spec.PART_ATTRIBUTE}
+                     if any(s["target"] == "part" for s in samples) else {})},
+        "scale": _scale([s for s in samples if s["viewport"] not in edge_codes]), "composition": composition,
         "components": annotations.get("components", []), "assets": annotations.get("assets", []),
         "requirements": [{"code": r["code"], "title": r["title"]} for r in annotations["requirements"]],
         "criteria": criteria,
     }
     if annotations.get("excluded_elements"):
         spec["excluded_elements"] = annotations["excluded_elements"]
+    if annotations.get("states_setup"):
+        spec["states"] = annotations["states_setup"]
+    if annotations.get("edges"):
+        spec["edge_viewports"] = annotations["edges"]
     used = {c["requirement"] for c in criteria}
     spec["requirements"] = [r for r in spec["requirements"] if r["code"] in used]
     return spec

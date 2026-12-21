@@ -22,7 +22,8 @@ TASK = "req1520frontend3"
 # main before CHG-1075 (CHG-0972: real request data is read pinned): req-1520 with its three
 # templates and req1520frontend3 registered, not integrated; the ficha with its visual spec v2.
 PIN = "b3459c71ba89c31dbd7dc9b5616c40a324df63c0"
-SPEC = json.loads((ROOT / "analysis/fixtures/sbx_saly_login/visual_spec.json").read_text("utf-8"))
+# CHG-1077: the spec as it was at PIN (CHG-0972: never the live ficha, which moves on).
+SPEC = pinned_repo.read_json("analysis/fixtures/sbx_saly_login/visual_spec.json", PIN)
 FILES = {"sol-kd0d74397d39f": "frontend/visible-tests/sol-kd0d74397d39f.json",
          "sol-k7fe1dd495c3f": "frontend/visible-tests/sol-k7fe1dd495c3f.json"}
 
