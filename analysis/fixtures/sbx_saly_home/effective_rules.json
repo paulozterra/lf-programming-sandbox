@@ -15,22 +15,23 @@
         "session_store": "sbx_saly_session",
         "issuer": "SBX-SALY-LOGIN",
         "transport": {
-          "login_returns": "session_token (solo con outcome AUTHENTICATED)",
-          "token": "opaco, aleatorio de al menos 32 bytes, base64url",
-          "client_storage": {
-            "storage": "sessionStorage",
-            "key": "sbx-saly-session-token"
-          },
-          "request_header": "Authorization: Bearer <session_token>",
+          "defined_by": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE",
+          "login_ficha_version": "v6.4",
+          "profile_ref": "P3.1",
+          "covers": [
+            "token",
+            "client_storage",
+            "request_header",
+            "cookies",
+            "token_in_url_or_query",
+            "token_in_logs"
+          ],
           "protected_operations": [
             "GET /api/saly/auth/session",
             "POST /api/saly/auth/logout",
             "GET /api/saly/context",
             "GET /api/saly/home"
           ],
-          "cookies": "DENY",
-          "token_in_url_or_query": "DENY",
-          "token_in_logs": "DENY",
           "rejection": {
             "http_status": 401,
             "body": {
@@ -44,10 +45,10 @@
         "first_call": "GET /api/saly/auth/session",
         "on_missing_token": "/saly-login",
         "rejection_to_error": {
-          "REPLACED": "SBX-SALY-HOME-E-SESSION-REPLACED",
           "MISSING": "SBX-SALY-HOME-E-SESSION-EXPIRED",
           "INVALID": "SBX-SALY-HOME-E-SESSION-EXPIRED",
           "EXPIRED": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+          "REPLACED": "SBX-SALY-HOME-E-SESSION-EXPIRED",
           "LOGGED_OUT": "SBX-SALY-HOME-E-SESSION-EXPIRED"
         },
         "show_data_before_check": false,
@@ -58,7 +59,7 @@
         ]
       },
       "categoria": "api",
-      "descripcion": "Inicio solo se muestra con una sesión válida emitida por el login de Saly (SBX-SALY-LOGIN-R-INT-SESSION-ISSUE). Al entrar lee el token de sessionStorage (sbx-saly-session-token) y lo envía como Authorization: Bearer <token> en cada llamada. Sin token, va directo a /saly-login. Si una llamada responde 401, borra el token y muestra el aviso que corresponde al motivo: REPLACED muestra SBX-SALY-HOME-E-SESSION-REPLACED; MISSING, INVALID, EXPIRED o LOGGED_OUT muestran SBX-SALY-HOME-E-SESSION-EXPIRED. No se muestran datos antes de validar la sesión."
+      "descripcion": "Inicio solo se muestra con una sesión válida emitida por el login de Saly (SBX-SALY-LOGIN-R-INT-SESSION-ISSUE). Al entrar lee el token de sessionStorage (sbx-saly-session-token) y lo envía como Authorization: Bearer <token> en cada llamada. Sin token, va directo a /saly-login. Si una llamada responde 401, borra el token y muestra el aviso que corresponde al motivo: MISSING, INVALID, EXPIRED, REPLACED o LOGGED_OUT muestran SBX-SALY-HOME-E-SESSION-EXPIRED. No se muestran datos antes de validar la sesión."
     },
     {
       "code": "SBX-SALY-HOME-R-INT-CONTEXT-API",
@@ -99,13 +100,26 @@
           }
         },
         "errors": {
-          "401": "SESSION_TRANSPORT.rejection",
+          "401": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE.transport.rejection (ficha del login v6.4)",
           "500": "SBX-SALY-HOME-E-UNEXPECTED"
         },
         "origin": "SANDBOX_PROPOSAL",
         "obligation_areas": [
           "BACKEND",
           "FRONTEND"
+        ],
+        "contract_profile_refs": [
+          "P1.1",
+          "P1.2",
+          "P1.3",
+          "P1.4",
+          "P1.5",
+          "P1.7",
+          "P1.9",
+          "P1.10",
+          "P1.12",
+          "P1.13",
+          "P1.14"
         ]
       },
       "categoria": "api",
@@ -169,7 +183,7 @@
           "recent_operations_max": 3
         },
         "errors": {
-          "401": "SESSION_TRANSPORT.rejection",
+          "401": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE.transport.rejection (ficha del login v6.4)",
           "403": {
             "body": {
               "error_code": "SBX-SALY-HOME-E-FORBIDDEN",
@@ -196,6 +210,19 @@
         "obligation_areas": [
           "BACKEND",
           "FRONTEND"
+        ],
+        "contract_profile_refs": [
+          "P1.1",
+          "P1.2",
+          "P1.3",
+          "P1.4",
+          "P1.5",
+          "P1.7",
+          "P1.9",
+          "P1.10",
+          "P1.12",
+          "P1.13",
+          "P1.14"
         ]
       },
       "categoria": "api",
@@ -215,6 +242,10 @@
           "CLEAR_SCOPE_DATA",
           "RECALC_MENU",
           "GO_HOME"
+        ],
+        "obligation_areas": [
+          "BACKEND",
+          "FRONTEND"
         ]
       },
       "categoria": "UX",
@@ -423,10 +454,33 @@
       "source_ref": "supabase://lf_ops.reglas/9463",
       "config": {
         "placeholder_title": "Vista de referencia",
-        "back_label": "Volver a Inicio"
+        "missing_destination_routes": [
+          "/saly-colaboradores",
+          "/saly-colaboradores/carga",
+          "/saly-colaboradores/bajas",
+          "/saly-adelantos",
+          "/saly-autorizaciones",
+          "/saly-pagos",
+          "/saly-reportes",
+          "/saly-historial"
+        ],
+        "profile_ref": "P3.4",
+        "link_with_session": {
+          "label": "Ir a Inicio",
+          "route": "/saly-inicio"
+        },
+        "link_without_session": {
+          "label": "Volver al inicio de sesión",
+          "route": "/saly-login"
+        },
+        "self_link": "DENY",
+        "replaced_by": "el pedido propio de cada módulo",
+        "obligation_areas": [
+          "FRONTEND"
+        ]
       },
       "categoria": "UX",
-      "descripcion": "Los destinos del menú y de los accesos que aún no existen muestran una página «Vista de referencia» con un enlace para volver a Inicio; no ejecutan operaciones."
+      "descripcion": "Los destinos del menú y de los accesos que aún no existen muestran una página «Vista de referencia» con un enlace según la sesión: con sesión, «Ir a Inicio»; sin sesión, «Volver al inicio de sesión». Nunca enlazan a la misma página y no ejecutan operaciones."
     },
     {
       "code": "SBX-SALY-HOME-R-SESSION-IDLE",
@@ -485,7 +539,15 @@
         "obligation_areas": [
           "BACKEND",
           "FRONTEND"
-        ]
+        ],
+        "client_on_failure": {
+          "profile_ref": "P3.9"
+        },
+        "reached_from": {
+          "element": "SBX-SALY-HOME-EL-PROFILE",
+          "opens": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+          "owner_decision_date": "2026-12-17"
+        }
       },
       "categoria": "SECURITY",
       "descripcion": "Desde «Mi perfil», «Cerrar sesión» invalida en el servidor (POST /api/saly/auth/logout) solo la sesión del portal actual y lleva a /saly-login. «Cerrar todas las sesiones» y «Cambiar contraseña» se muestran como vista de referencia."
@@ -533,7 +595,18 @@
           "system",
           "light",
           "dark"
-        ]
+        ],
+        "order": [
+          "USER_PREFERENCE",
+          "SYSTEM",
+          "LIGHT"
+        ],
+        "storage": {
+          "kind": "localStorage",
+          "key": "sbx-saly-theme"
+        },
+        "shared_with": "SBX-SALY-LOGIN-R-THEME-RESOLUTION",
+        "profile_ref": "P3.7"
       },
       "categoria": "THEME",
       "descripcion": "Selector de tema en la barra superior (Automático, Claro, Oscuro); preferencia guardada, luego sistema, luego claro."
@@ -549,13 +622,14 @@
         "mobile_max": 767,
         "tablet": [
           768,
-          1050
+          1023
         ],
-        "desktop_min": 1051,
-        "drawer_max": 900
+        "desktop_min": 1024,
+        "drawer_max": 900,
+        "same_as": "SBX-SALY-LOGIN-R-RESP-VIEWPORTS"
       },
       "categoria": "RESPONSIVE",
-      "descripcion": "Móvil hasta 767 px, tableta de 768 a 1050 px y escritorio desde 1051 px. Hasta 900 px el menú es un cajón; en móvil la tabla de operaciones se muestra como lista con etiquetas."
+      "descripcion": "Móvil hasta 767 px, tableta de 768 a 1023 px y escritorio desde 1024 px (los mismos del login). Hasta 900 px el menú es un cajón; en móvil la tabla de operaciones se muestra como lista con etiquetas."
     },
     {
       "code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",

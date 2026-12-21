@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1151",
+  "title": "Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner 20/12/2026 (prompt-constructor ficha del Home de Saly v2)"
+  },
+  "reason": "Ficha SBX-SALY-HOME v2 para el pedido `implementa SBX-SALY-HOME` (sin crear el pedido), con las decisiones del owner del 15/12 y del 17/12/2026. Cada cambio de comportamiento va en el config de una regla con su referencia al perfil v1.3, para que cambie su huella de contenido (CHG-0978); la direct y la effective quedan iguales. Cambios: (1) R-PLACEHOLDER-MODULES declara missing_destination_routes con las 8 vistas de referencia (/saly-colaboradores, /carga, /bajas, /saly-adelantos, /saly-autorizaciones, /saly-pagos, /saly-reportes, /saly-historial; P3.4: con sesión 'Ir a Inicio', sin sesión 'Volver al inicio de sesión', nunca a sí misma). (2) decision_asof.deferred con DIFERIDO:SBX-SALY-HOME:SESSION-IDLE y SESSION-REPLACED (forma CHG-0955, como el MFA del login); el error E-SESSION-EXPIRED deja de nombrar R-SESSION-IDLE y todo rechazo de sesión (MISSING, INVALID, EXPIRED, REPLACED, LOGGED_OUT) muestra E-SESSION-EXPIRED: un 401 sigue borrando el token y yendo a /saly-login. (3) R-RESP-VIEWPORTS con los tamaños del login (767, 768-1023, 1024) y el cajón hasta 900 sin cambio. (4) R-THEME-RESOLUTION comparte la del login (localStorage sbx-saly-theme, preferencia, sistema, claro; P3.7). (5) R-INT-SESSION-REQUIRED remite el transporte a SBX-SALY-LOGIN-R-INT-SESSION-ISSUE (ficha del login v6.4, P3.1) y conserva protected_operations y rejection, que lee el checklist; R-INT-CONTEXT-API y R-INT-HOME-API citan P1.x. (6) «Perfil y ajustes» abre «Mi perfil»: R-LOGOUT.reached_from (EL-PROFILE abre EL-PROFILE-DIALOG). El elemento conserva NO_FUNCTIONAL_DESTINATION con el diálogo como objetivo, como «Abrir menú» con el cajón: el vocabulario cerrado no tiene 'abrir elemento' y su huella fija documentos históricos (analysis/host/test_ficha_checklist), así que no se toca. (7) R-LOGOUT.client_on_failure remite a P3.9. (8) R-CONTEXT-SELECTION declara obligation_areas BACKEND y FRONTEND: un campo la nombra y el análisis la daba solo a BACKEND, así que T7 se detenía con REGLA_DE_PANTALLA_FUERA_DEL_FRONTEND (CHG-0971), también en main con la v1; su propio texto reparte el trabajo (listas autorizadas del servidor, reinicio al cambiar en la pantalla). derived_from suma la línea v2 (20/12/2026) y SOURCE_PIN.json se recalcula. Las referencias al prototipo no cambian. Sin textos nuevos de LF (regla 3). Verbo: implementa. La página /saly-inicio es del login (req-1364) y ninguna entrada ATTESTED del registro apunta a SBX-SALY-HOME, así que A1 clasifica CREATE (implementation_state NEW); en T7 el verbo solo decide la etapa UX (IMPLEMENTA_CON_PROTOTIPO). Ensayo en un clon de main con el cambio, con el selector desechable local: A1-A9 da INTAKE_ACCEPTED, READY_CANDIDATE, sin decisions_pending, con los dos diferidos solo en deferred_items y 21 reglas. T7 (ENFORCED) da T7_UX REQUIRED IMPLEMENTA_CON_PROTOTIPO y pausa con ESPERANDO_ESPECIFICACION_VISUAL, con el libro en 23 de 23 cubiertas (21 por lote y 2 diferidas por el owner) y sin pendientes; en SHADOW planifica 4 lotes (DATA V4/U4, CONTRATO sbx-saly-home.openapi.yaml, BACKEND SbxSalyHomeController/Service, FRONTEND con /saly-inicio, las 8 páginas provisionales y lib/sbx-saly-home.ts), con el alcance de escritura y las rutas en OK. Medida CHG-1046 del lote FRONTEND: 119 878 de 200 000 bytes (LOWER_BOUND: falta lo que escribe el contrato); quedan los 13 avisos rol_no_clasificado de antes y el inventario de brechas no cambia. Mapa de piezas: cambian solo la ficha (con su SOURCE_PIN) y la prueba nueva; no cambian el perfil v1.3, technical_profile, A1-A9, ficha_readiness ni su vocabulario, rule_fingerprint, reuse_assessment, rule_ledger, frontend_routes, front_bindings, el brief FRONTEND, t7_stage, prototype_store ni la ficha del login. Presupuesto de API: sin llamadas nuevas. Prueba: pilot/orchestrator/test_chg1151_home_v2.py, en el CI. Huecos para el owner, en el PR: logout que ya es del login, área táctil de 44 px, tamaño de la especificación visual frente al tope de 48 KB del material visual y al de 200 KB del contexto, y elementos sin rol.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/fixtures/sbx_saly_home/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_home/decision_asof.json",
+      "analysis/fixtures/sbx_saly_home/direct_rules.json",
+      "analysis/fixtures/sbx_saly_home/effective_rules.json",
+      "analysis/fixtures/sbx_saly_home/screen_contract.json",
+      "pilot/orchestrator/test_chg1151_home_v2.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}
