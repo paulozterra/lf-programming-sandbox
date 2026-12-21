@@ -1,0 +1,219 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "results": [
+    {
+      "case": "BEFORE_base_commit",
+      "data": [
+        {
+          "width": 390,
+          "scroll_width": 390,
+          "card_left_width_height": [
+            0,
+            390,
+            779
+          ],
+          "copy": [
+            0,
+            0,
+            0
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 32.5,
+          "recovery_landed": "/saly-login"
+        },
+        {
+          "width": 768,
+          "scroll_width": 806,
+          "card_left_width_height": [
+            400,
+            406,
+            621
+          ],
+          "copy": [
+            26,
+            356,
+            60
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 32.5,
+          "recovery_landed": "/saly-login"
+        },
+        {
+          "width": 834,
+          "scroll_width": 834,
+          "card_left_width_height": [
+            414,
+            406,
+            621
+          ],
+          "copy": [
+            26,
+            356,
+            60
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 32.5,
+          "recovery_landed": "/saly-login"
+        },
+        {
+          "width": 1024,
+          "scroll_width": 1280,
+          "card_left_width_height": [
+            792,
+            488,
+            647
+          ],
+          "copy": [
+            72,
+            560,
+            103
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 0,
+          "recovery_landed": "/saly-login"
+        },
+        {
+          "width": 1180,
+          "scroll_width": 1280,
+          "card_left_width_height": [
+            792,
+            488,
+            647
+          ],
+          "copy": [
+            72,
+            560,
+            103
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 32.5,
+          "recovery_landed": "/saly-login"
+        },
+        {
+          "width": 1440,
+          "scroll_width": 1440,
+          "card_left_width_height": [
+            872,
+            488,
+            647
+          ],
+          "copy": [
+            72,
+            560,
+            103
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 32.5,
+          "recovery_landed": "/saly-login"
+        }
+      ]
+    },
+    {
+      "case": "AFTER_proposed_css",
+      "data": [
+        {
+          "width": 390,
+          "scroll_width": 390,
+          "card_left_width_height": [
+            0,
+            390,
+            779
+          ],
+          "copy": [
+            0,
+            0,
+            0
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 44.5,
+          "recovery_landed": "/saly-recuperar"
+        },
+        {
+          "width": 768,
+          "scroll_width": 768,
+          "card_left_width_height": [
+            362,
+            406,
+            621
+          ],
+          "copy": [
+            26,
+            310,
+            90
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 44.5,
+          "recovery_landed": "/saly-recuperar"
+        },
+        {
+          "width": 834,
+          "scroll_width": 834,
+          "card_left_width_height": [
+            414,
+            406,
+            621
+          ],
+          "copy": [
+            26,
+            348,
+            60
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 44.5,
+          "recovery_landed": "/saly-recuperar"
+        },
+        {
+          "width": 1024,
+          "scroll_width": 1024,
+          "card_left_width_height": [
+            536,
+            488,
+            647
+          ],
+          "copy": [
+            72,
+            392,
+            205
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 44.5,
+          "recovery_landed": "/saly-recuperar"
+        },
+        {
+          "width": 1180,
+          "scroll_width": 1180,
+          "card_left_width_height": [
+            692,
+            488,
+            647
+          ],
+          "copy": [
+            72,
+            548,
+            154
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 44.5,
+          "recovery_landed": "/saly-recuperar"
+        },
+        {
+          "width": 1440,
+          "scroll_width": 1440,
+          "card_left_width_height": [
+            872,
+            488,
+            647
+          ],
+          "copy": [
+            72,
+            560,
+            103
+          ],
+          "theme_wrap_h": 34,
+          "theme_effective_h": 44.5,
+          "recovery_landed": "/saly-recuperar"
+        }
+      ]
+    }
+  ]
+}
