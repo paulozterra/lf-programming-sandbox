@@ -27,6 +27,7 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     accepted_risk_notes,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
     stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
+    stored_foreign_service, FOREIGN_SERVICE_POLICY,
     stored_rule_equivalence)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
@@ -151,12 +152,20 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     if not equivalence_present and decision_gate and equivalence_mode == "ENFORCED" \
             and content is not None:
         equivalence = content_equivalence.policy(base_sha)
+    # CHG-1111 (owner decision 21/12/2026): a new request reuses, read-only,
+    # a service another screen already implements (contract, controller and
+    # registry agree) and stops if its ficha declares it otherwise. A stored
+    # receipt keeps what it recorded; one without the policy is replayed as is.
+    foreign_present, foreign = stored_foreign_service(root, slug)
+    if not foreign_present and decision_gate:
+        foreign = dict(FOREIGN_SERVICE_POLICY)
     proofs = []
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
                              finding_policy=policy, schema_index=schema,
                              technical_profile=profile, rule_content=content,
-                             rule_equivalence=equivalence, equivalence_sink=proofs)
+                             rule_equivalence=equivalence, equivalence_sink=proofs,
+                             foreign_service=foreign)
     if decision_gate and equivalence is not None and proofs:
         for line in content_equivalence.enforced_lines(proofs[0]):
             print(line, file=sys.stderr)

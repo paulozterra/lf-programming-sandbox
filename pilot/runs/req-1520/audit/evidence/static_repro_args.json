@@ -1,0 +1,41 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "lots": "pilot/runs/req-1520/lots.json",
+  "browser_rules": [
+    "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+  ],
+  "control_rules": [
+    "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+    "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+  ],
+  "frontend_prefix": "frontend/",
+  "frontend_files": [
+    "frontend/src/app/saly-login/page.tsx",
+    "frontend/src/lib/sbx-saly-login.ts"
+  ],
+  "timeout_markers": [
+    "AbortController",
+    "AbortSignal",
+    "signal:",
+    "setTimeout",
+    "timeout"
+  ],
+  "blur_validation_markers": [
+    "onBlur"
+  ],
+  "coverage": {
+    "tests": "frontend/visible-tests/sol-kd0d74397d39f.json",
+    "page": "frontend/src/app/saly-login/page.tsx",
+    "previous_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+    "layout_rules": [
+      "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+      "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+      "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS"
+    ],
+    "control_rules": [
+      "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+    ]
+  }
+}
