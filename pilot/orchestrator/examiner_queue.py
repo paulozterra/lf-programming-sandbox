@@ -9,6 +9,19 @@ exists. It never opens encrypted material.
 Output (stdout, JSON): {"schema_version": "LF_EXAMINER_QUEUE_V1",
 "pending": [{"issue", "task", "request", "lot", "write_paths", "requirement_ids"}],
 "blocked": [...], "in_flight": [...], "stale": [...]}\n``stale``: the task is no longer planned (no matching template on main) or its\nrequest issue is closed; the examiner never writes exams for those.
+
+CHG-1045: a task labelled ``examiner-working`` is no longer in flight forever.
+With ``claim_comments`` (the CLI passes it), the queue reads that issue's
+comments (one call, only for working tasks) and applies
+``examiner_claim.claim_status``: a claim without a signal of life for more
+than 90 minutes, once the route announced it (examiner_claim_watchdog), is
+offered again in ``pending`` (``claim_expired``, ``expired_claim``,
+``rounds_spent``); after two announced expiries in a round it goes to
+``claim_expired_limit`` (the owner decides). An expiry not announced yet stays
+``in_flight``: the notice is the cut that makes the old session leave. A live claim, a claim
+posted before this procedure (no liveness marker) and a task without a claim
+comment stay ``in_flight``. Prints ``API_CALLS:EXAMINER_QUEUE_CLAIMS:<n>`` on
+stderr.
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -22,6 +35,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = _project_Path(__file__).resolve().parents[2]
@@ -128,12 +142,17 @@ def request_number(slug: str) -> int:
 
 def build_queue(issues: list, open_prs: list, root: Path = ROOT,
                 open_requests: set[int] | None = None,
-                suspended_requests: set[int] | None = None) -> dict:
-    """open_requests: numbers of request issues still open (None = not checked)."""
+                suspended_requests: set[int] | None = None,
+                claim_comments=None, now=None) -> dict:
+    """open_requests: numbers of request issues still open (None = not checked).
+    claim_comments: CHG-1045, issue number -> its comments, called only for a
+    task labelled examiner-working (None: such a task stays in_flight, as
+    before CHG-1045). now: an aware datetime (default: the current time)."""
     if not isinstance(issues, list) or not isinstance(open_prs, list):
         raise QueueBlocked("EXAMINER_QUEUE_UNVERIFIED")
     seen: dict[str, dict] = {}
     pending, blocked, in_flight, duplicates, stale, suspended = [], [], [], [], [], []
+    expired_limit = []
     for issue in issues:
         row = parse_request(issue)
         if row is None:
@@ -159,7 +178,23 @@ def build_queue(issues: list, open_prs: list, root: Path = ROOT,
         if row.pop("blocked"):
             blocked.append(row)
         elif working:
-            in_flight.append(row)
+            claim = _claim(row, claim_comments, now)
+            if claim is None or (claim["status"] == "EXPIRED" and not claim.get("announced")):
+                # Live, legacy, not read, or expired but not announced yet:
+                # the route's notice (every 10 min) is the cut that makes the
+                # old session leave; until then nobody else takes it.
+                in_flight.append(row)
+            elif claim["status"] == "EXPIRED":
+                # CHG-1045: the route announced the expiry; the next run takes
+                # it again, going on from the vueltas already spent.
+                extra = {"claim_expired": True, "expired_claim": claim.get("expired_claim"),
+                         "rounds_spent": claim["rounds_spent"]}
+                if pr_in_flight(open_prs, row["task"]):
+                    extra["exam_pr_open"] = True
+                pending.append(dict(row, **extra))
+            else:
+                expired_limit.append(dict(row, expired_claim=claim.get("expired_claim"),
+                                          rounds_spent=claim["rounds_spent"]))
         elif pr_in_flight(open_prs, row["task"]):
             # CHG-1026: `exam-retry` with the exam PR still open means its T40
             # failed (the route's exam_t40_failure step, or the owner): the
@@ -179,7 +214,23 @@ def build_queue(issues: list, open_prs: list, root: Path = ROOT,
             "in_flight": sorted(in_flight, key=key),
             "stale": sorted(stale, key=key),
             "suspended": sorted(suspended, key=key),
+            "claim_expired_limit": sorted(expired_limit, key=key),
             "duplicates": sorted(set(duplicates))}
+
+
+def _claim(row: dict, claim_comments, now) -> dict | None:
+    """CHG-1045: the claim status of a working task when it is EXPIRED or
+    EXPIRED_LIMIT; None keeps it in_flight (live, legacy, no claim comment,
+    comments not read)."""
+    if claim_comments is None or type(row.get("issue")) is not int:
+        return None
+    from datetime import datetime, timezone
+    from pilot.orchestrator.examiner_claim import claim_status
+    comments = claim_comments(row["issue"])
+    if not isinstance(comments, list):
+        raise QueueBlocked("EXAMINER_QUEUE_UNVERIFIED")
+    status = claim_status(comments, row["task"], now or datetime.now(timezone.utc))
+    return status if status["status"] in ("EXPIRED", "EXPIRED_LIMIT") else None
 
 
 def _gh_pages(path: str) -> list:
@@ -222,8 +273,18 @@ def main() -> int:
                 open_requests.add(request_number(slug))
             elif state in (SUSPENDING, SUSPENDED):
                 suspended_requests.add(request_number(slug))
-        print(json.dumps(build_queue(issues, prs, args.root, open_requests, suspended_requests),
-                         ensure_ascii=False, indent=1))
+        claim_calls = [0]
+
+        def claim_comments(number):
+            # CHG-1045: only for tasks labelled examiner-working.
+            claim_calls[0] += 1
+            return _gh_pages(f"repos/{args.repo}/issues/{number}/comments?per_page=100")
+        try:
+            queue = build_queue(issues, prs, args.root, open_requests, suspended_requests,
+                                claim_comments=claim_comments)
+        finally:
+            print(f"API_CALLS:EXAMINER_QUEUE_CLAIMS:{claim_calls[0]}", file=sys.stderr)
+        print(json.dumps(queue, ensure_ascii=False, indent=1))
     except (QueueBlocked, subprocess.CalledProcessError, ValueError) as exc:
         print(json.dumps({"status": "EXAMINER_QUEUE_UNVERIFIED",
                           "detail": str(exc).splitlines()[0][:200]}))
