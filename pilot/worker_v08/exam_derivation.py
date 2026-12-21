@@ -310,6 +310,10 @@ def lot_for_task(root: Path, request: str, task_spec: dict) -> dict:
         raise DerivationError("EXAM_DERIVATION_CONTEXT_UNRESOLVED") from None
     scope = sorted(task_spec.get("write_path_patterns") or [])
     rows = [lot for lot in lots if isinstance(lot, dict) and sorted(lot.get("write_paths") or []) == scope]
+    if len(rows) > 1:
+        # CHG-1047: the parts of a split lot share its write paths.
+        from pilot.orchestrator.lot_split import narrow, task_of_spec
+        rows = narrow(root, request, task_of_spec(task_spec), rows)
     if len(rows) != 1:
         raise DerivationError("EXAM_DERIVATION_CONTEXT_UNRESOLVED")
     return rows[0]

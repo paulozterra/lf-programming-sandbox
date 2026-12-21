@@ -307,6 +307,60 @@ def lot_digest(lot: dict) -> str:
     return hashlib.sha256(_canonical(lot)).hexdigest()
 
 
+# --- consumers that find a lot by its write paths -----------------------------
+
+TASK_ID_PREFIX = "LF-WORKER-NATIVE-"
+FAMILY_SUFFIX = re.compile(r"(?:[2-9]|[1-9][0-9]+)\Z")
+
+
+def task_of_spec(task_spec: dict) -> str | None:
+    """The task name a template's ``task_id`` carries (LF-WORKER-NATIVE-<TASK>)."""
+    task_id = task_spec.get("task_id") if isinstance(task_spec, dict) else None
+    if not isinstance(task_id, str) or not task_id.startswith(TASK_ID_PREFIX):
+        return None
+    return task_id[len(TASK_ID_PREFIX):].lower() or None
+
+
+def narrow(root, request: str, task: str | None, rows: list[dict]) -> list[dict]:
+    """The parts of a split lot share its write paths, so a consumer that
+    finds "the lot whose write paths are the task's" gets one row per part.
+    With more than one row, keep the one the task is bound to in the request's
+    chain plan (successors and variants resolve to their lot task first, as
+    everywhere else). One row or none: unchanged, so a request without a
+    split resolves exactly as before. Any doubt returns ``rows`` unchanged and
+    the caller keeps its own "not exactly one" code. Reads files only."""
+    if len(rows) < 2 or not isinstance(task, str):
+        return rows
+    try:
+        from pilot.config.project_config import storage_path
+        from pilot.orchestrator.lot_recovery import public_task
+        root = Path(root)
+        bound = public_task(root, request, task)
+        folder = storage_path("requests_root", root=root) / request
+        candidates = [folder / "chain_plan.json",
+                      storage_path("chain_plans_root", root=root) / (request + ".json")]
+        path = next(p for p in candidates if p.is_file() and not p.is_symlink())
+        plan = json.loads(path.read_text("utf-8"))
+        ids = [b.get("lot_id") for b in plan.get("bindings") or []
+               if isinstance(b, dict) and b.get("task_name") == bound]
+    except Exception:  # noqa: BLE001 - the caller keeps its own code
+        return rows
+    if len(ids) != 1:
+        return rows
+    return [row for row in rows if row.get("id") == ids[0]]
+
+
+def task_name_collision(names: list[str]) -> str | None:
+    """A task name that another one extends with a family suffix (the
+    variant/successor rule, ``frontend1`` and ``frontend12``): splitting
+    must not create one, or a variant could resolve to the wrong lot."""
+    for a in names:
+        for b in names:
+            if a != b and b.startswith(a) and FAMILY_SUFFIX.fullmatch(b[len(a):]):
+                return b
+    return None
+
+
 # --- the part's visual material ----------------------------------------------
 
 def part_material(spec: dict, cases: list[dict], elements: list[str]) -> tuple[dict, list[dict]]:

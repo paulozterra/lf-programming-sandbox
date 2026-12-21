@@ -321,6 +321,12 @@ def split_request(root: Path, run: str, lots: dict, rows: dict[str, dict]) -> di
                 continue
             entry = lot_split.split_entry(lot, parts, line("T7_CONTEXT_FIT", rows[lot_id]))
             doc, plan = _rewrite(root, run, original, accepted + [entry])
+            clash = lot_split.task_name_collision(
+                [b["task_name"] for b in (plan.get("plan") or plan)["bindings"]])
+            if clash is not None:
+                # A variant or successor name (task + suffix) must stay unique.
+                lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:K{k}:NOMBRE_DE_TAREA_AMBIGUO:{clash}")
+                continue
             measured = t7_rows(root, run, doc, plan, only={p["id"] for p in parts})
             fits = all(measured.get(p["id"], {}).get("verdict") == FITS for p in parts)
             lines += [line(f"T7_CONTEXT_SPLIT:K{k}", row) for row in measured.values()]

@@ -362,3 +362,58 @@ def test_t7_splits_only_in_enforced_and_stops_with_the_packet(monkeypatch, capsy
     monkeypatch.setattr(cf, "t7_rows", lambda *a, **k: (_ for _ in ()).throw(OSError("x")))
     with pytest.raises(t7_entry.EntryBlocked, match="CONTEXTO_LOTE_INDETERMINADO"):
         t7_entry._context_fit(ROOT, "req-1", {"lots": []}, {"bindings": []}, halt={})
+
+
+# --- consumers that find a lot by its write paths (CHG-1047) -----------------
+
+def _split_request_tree(tmp_path):
+    folder = tmp_path / "pilot" / "runs" / "req-9"
+    (folder / "templates").mkdir(parents=True)
+    lots = [{"id": "SOL-003P1", "area": "FRONTEND", "write_paths": ["frontend/src/app/x/page.tsx"],
+             "requirement_ids": ["REQ-A"]},
+            {"id": "SOL-003P2", "area": "FRONTEND", "write_paths": ["frontend/src/app/x/page.tsx"],
+             "requirement_ids": ["REQ-B"]}]
+    (folder / "lots.json").write_text(json.dumps({"lots": lots}))
+    plan = {"request_id": "req-9", "bindings": [
+        {"lot_id": "SOL-003P1", "task_name": "req9frontend1",
+         "template_path": "pilot/runs/req-9/templates/req9frontend1.task.json"},
+        {"lot_id": "SOL-003P2", "task_name": "req9frontend2",
+         "template_path": "pilot/runs/req-9/templates/req9frontend2.task.json"}]}
+    (folder / "chain_plan.json").write_text(json.dumps(plan))
+    return lots
+
+
+def test_narrow_keeps_the_bound_part_and_leaves_single_rows_alone(tmp_path, monkeypatch):
+    from pilot.orchestrator import lot_recovery
+    monkeypatch.setattr(lot_recovery, "public_task", lambda root, request, task, lot=None: task)
+    lots = _split_request_tree(tmp_path)
+    assert ls.narrow(tmp_path, "req-9", "req9frontend2", lots) == [lots[1]]
+    assert ls.narrow(tmp_path, "req-9", "req9frontend1", lots) == [lots[0]]
+    # one row (every request without a split): unchanged object
+    assert ls.narrow(tmp_path, "req-9", "req9frontend2", lots[:1]) == lots[:1]
+    # unknown task: unchanged, the caller keeps its own "not exactly one" code
+    assert ls.narrow(tmp_path, "req-9", "req9data7", lots) == lots
+    assert ls.narrow(tmp_path, "req-9", None, lots) == lots
+
+
+def test_task_of_spec_and_name_collision():
+    assert ls.task_of_spec({"task_id": "LF-WORKER-NATIVE-REQ9FRONTEND2"}) == "req9frontend2"
+    assert ls.task_of_spec({"task_id": "OTHER"}) is None
+    assert ls.task_name_collision(["req9frontend1", "req9frontend12"]) == "req9frontend12"
+    assert ls.task_name_collision(["req9frontend1", "req9frontend2", "req9data3"]) is None
+    # 10 is not a family suffix of 1 ("0" is not one)
+    assert ls.task_name_collision(["req9frontend1", "req9frontend10"]) is None
+
+
+def test_consumers_that_match_write_paths_narrow_by_binding():
+    """examiner_brief, publish_exam (two sites), exam_derivation and
+    native_s2_signal all go through ls.narrow (read-only source check)."""
+    root = Path(__file__).resolve().parents[2]
+    for rel, needle in (("pilot/orchestrator/examiner_brief.py", "narrow(root, request, task, rows)"),
+                        ("pilot/orchestrator/publish_exam.py", "narrow_split_rows(root, request, task, rows)"),
+                        ("pilot/worker_v08/exam_derivation.py", "narrow(root, request, task_of_spec(task_spec), rows)"),
+                        ("pilot/worker_v08/native_s2_signal.py", "narrow(control, request, task, rows)")):
+        text = (root / rel).read_text("utf-8")
+        assert needle in text, rel
+    assert (root / "pilot/orchestrator/publish_exam.py").read_text("utf-8").count(
+        "rows = narrow_split_rows(root, request, task, rows)") == 2
