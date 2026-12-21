@@ -115,6 +115,14 @@ La sonda tiene el formato `SBX_UX_PROBE_V1` (docstring de `pilot/ux/measure.py`)
 - **Estados:** uno por cada estado visible de la ficha que el prototipo muestre (`FIELD_ERROR`, `GENERAL_ERROR`,
   `LOCKED`, `PROCESSING`…), con las acciones para llegar a él y los elementos que se miden en ese estado.
 - **Tema:** `media` si el prototipo sigue `prefers-color-scheme`; si no, el atributo que lo cambia.
+- **Partes (CHG-1077):** la anatomía de cada componente que tiene partes (el diálogo: `SCRIM`, `PANEL`, `ICON`,
+  `TITLE`, `MESSAGE`, `CLOSE_X`, `SECONDARY_LINK`, `PRIMARY_ACTION`) va en `parts`, con su selector en el prototipo,
+  como `"<elemento>:<PARTE>"`. Se miden como los elementos.
+- **Estados de interacción (CHG-1077):** `HOVER` y `FOCUS` se alcanzan con las acciones `hover` y `focus` (o
+  `press: Tab`); `DISABLED`, con la acción que lo produce en el prototipo.
+- **Bordes de pantalla (CHG-1077):** `edges` lleva los cortes de la ficha (`direct_rules`: el último ancho de móvil,
+  el primero y el último de tableta y el primero de escritorio; por ejemplo `EDGE_767`, `EDGE_768`, `EDGE_1023` y
+  `EDGE_1024`). Ahí solo cuentan las cajas: qué se sale de la ventana.
 
 ### 2.3 Medir (privado)
 
@@ -176,7 +184,47 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
   - `fallback` es opcional: solo describe qué mostrar si el archivo no carga.
   - El CI (`visual_tests --check-fichas`, chequeo requerido) exige que cada archivo declarado esté con su sha256, y
     que ningún archivo de `frontend/public/` quede sin una ficha que lo declare.
+- **Aprobación de un activo (CHG-1077, decisión del owner del 21/12/2026).** Un activo está `APPROVED` exactamente
+  cuando una excepción del owner en `CLAUDE.md` lo permite, y su `approval_ref` es el CHG de esa excepción (el que
+  la excepción cita primero). Si una excepción nombra el código del activo (como la del 17/12/2026 para
+  `SBX-SALY-ASSET-LOGIN-BG`, CHG-1053), el activo va `APPROVED` con ese CHG, nunca `PENDING_OWNER`. La rutina lee
+  esas excepciones al derivar; si el owner agrega una después, su propio PR de la excepción pone el activo en
+  `APPROVED`. El CI lo exige (`visual_tests --check-fichas`): `VISUAL_ASSET_APPROVAL_STALE` si queda
+  `PENDING_OWNER` con la excepción puesta, `VISUAL_ASSET_APPROVAL_UNKNOWN` si cita un CHG que no es de una
+  excepción. El archivo, con su sha256, lo sigue exigiendo `asset_problems`.
 - **`excluded_elements`:** los elementos que el prototipo no muestra, con su motivo.
+- **Lo que se obliga (CHG-1077, decisión del owner del 21/12/2026): cada estado o variante que la especificación
+  define tiene casos GATE.** `REVIEW` queda solo para lo que de verdad no es determinista, y cada criterio REVIEW
+  dice por qué (`review_reason`). Con eso, en las anotaciones:
+  - `states_setup`: cómo llega la prueba a cada estado en la página integrada, con pasos que no dependen del
+    prototipo (`visual_spec._validate_states`):
+    - **estados de servidor** (`GENERAL_ERROR`, `NETWORK_ERROR`, `UNEXPECTED_ERROR`…): un `mock` determinista de la
+      API del contrato (`{"method", "path", "status", "outcome"?, "error_code"?}`, con los códigos del contrato de la
+      ficha; nunca un texto), el llenado (`fill` con `VALID_EMAIL`, `VALID_PASSWORD`, `INVALID_EMAIL` o `EMPTY`), el
+      clic que envía y la espera al elemento;
+    - `PROCESSING`: `hold` (la respuesta no llega), el llenado, el clic y una pausa corta;
+    - `FIELD_ERROR`: enviar vacío y esperar la parte de error del campo;
+    - `HOVER` y `FOCUS`: `hover` o `focus` sobre el elemento.
+    Un estado medido con `states_setup` sale GATE; uno sin él sale REVIEW con su motivo en `review_reasons`.
+  - `review_reasons`: `{"<ESTADO>": "TIMING_OR_ANIMATION" | "NEEDS_REAL_BACKEND" | "PLATFORM_RENDERING" |
+    "CAPTURE_ONLY"}`. Ejemplo: `LOCKED` necesita la cabecera `Retry-After`, que el mock no da: `NEEDS_REAL_BACKEND`.
+  - **Anatomía** (`relations`, `veils`, `round`): qué tiene que detectar la prueba de cada componente. Para el
+    diálogo, como mínimo:
+    - el ícono arriba y centrado respecto del título (`relations`: `center_x` respecto del panel, `top` y
+      `above` respecto del título), con su círculo (`round`) y el color de fondo (estilo medido);
+    - la alineación (`text-align`) y el color del título y del mensaje (estilos medidos de cada parte);
+    - el × con su posición (`center_x_right` y `center_y_top` respecto del panel);
+    - la opacidad del velo (`veils`, con una tolerancia de 0,1);
+    - el ancho del botón respecto del panel (`left` y `right` respecto del panel).
+    `derive_spec` frena con `UX_RELATION_NOT_MEASURED` si una relación `above` no se cumple en lo medido.
+  - **Bordes** (`edges`, `fit_elements`): en cada borde de la ficha, la composición y los controles principales
+    (selector de tema, campos y botón) caben en la ventana: criterio `FIT`, "nada se sale de la ventana y el control
+    se ve completo".
+  - **Fuente:** la familia se vuelve criterio GATE (`FONT`, la primera familia de `font-family`), y la foto de fondo
+    criterio `ASSET` (la región que la usa la muestra de verdad).
+- **Ganchos de las partes:** la especificación declara `"hooks": {"attribute": "data-sbx-el", "part_attribute":
+  "data-sbx-part"}`; cada parte medida se busca en la página integrada como
+  `[data-sbx-part="<elemento>:<PARTE>"]`.
 
 #### 2.4.1 Fuentes: solo la distribución oficial (CHG-1062)
 
@@ -217,7 +265,12 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
     activos;
   - el control de fugas, que compara los textos libres de la especificación con los del prototipo.
 - **Si derivar falla:** se corrigen las anotaciones o la sonda. Nunca se relaja el control.
-- **Al generar las pruebas visibles**, el segundo comando debe generarlas sin error.
+- **Al generar las pruebas visibles**, el segundo comando debe generarlas sin error y sin pasar de 200 casos
+  (`VISUAL_TEST_TOO_MANY_CASES`). Si se pasa, se agrupan criterios en menos estados o temas (por ejemplo, la
+  geometría del diálogo en un solo tema y solo los colores en el otro); nunca se quitan estados.
+- **Completa (CHG-1077):** `visual_spec.completeness` también exige que cada estado de cada componente tenga casos
+  GATE (`VISUAL_SPEC_STATE_WITHOUT_GATE`) y que cada REVIEW tenga su motivo (`VISUAL_SPEC_REVIEW_WITHOUT_REASON`).
+  Mientras falte, la etapa UX de la T7 sigue esperando la especificación.
 - **Antes del PR**, se revisa a mano que los criterios tengan sentido. Las tolerancias se ajustan solo en las
   anotaciones (`tolerance_px`), nunca en los valores medidos.
 

@@ -141,7 +141,15 @@ def weak_cases(cases) -> list[dict]:
 
 
 def _gate_cases(gates, cases):
-    return [gates["new"].check_case(copy.deepcopy(c)) for c in cases]
+    """CHG-1077: only what the gate before CHG-1076 understood. A spec derived
+    today also has states with their steps and FONT/REL/... assertions, which
+    that gate does not run: cases with steps are left out and the new
+    assertions are removed (they have their own tests, test_chg1077)."""
+    new = gates["new"]
+    old_keys = [{k: v for k, v in c.items() if k not in new.NEW_ASSERTIONS}
+                for c in cases if "setup" not in c]
+    return [new.check_case(copy.deepcopy(c)) for c in old_keys if c.get("css") or c.get("box") or c.get("text")
+            or "count" in c or "title" in c]
 
 
 def test_synthetic_faithful_page_same_verdicts(gates, browser):

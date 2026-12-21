@@ -35,18 +35,71 @@ CAPTURE_TOLERANCE = 0.02     # share of pixels that may differ before a capture 
 
 def _index(measurements: dict) -> dict:
     return {(s["code"], s["viewport"], s["theme"], s["state"]): s for s in measurements["samples"]
-            if s["target"] == "element"}
+            if s["target"] in ("element", "part")}
+
+
+def _code(element: str, part: str | None) -> str:
+    return element + (":" + part if part else "")
+
+
+def _new_kind(c: dict, sample: dict, seen: dict, widths: dict) -> tuple | None:
+    """CHG-1077: (observed, code) when a FONT/ASSET/ALPHA/REL/SHAPE/FIT
+    criterion does not hold in the measured result, else None."""
+    st, rect = sample.get("styles", {}), sample["rect"]
+    if c["kind"] == "FONT":
+        got = st.get("font-family", "").split(",")[0].strip().strip("'\"").strip()
+        return None if got.lower() == c["expected"].lower() else (got, "UX_FONT_DIFFERS")
+    if c["kind"] == "ASSET":   # the measure only says whether there is an image (paths stay private)
+        return None if st.get("background-image") == "IMAGE" else (st.get("background-image"), "UX_ASSET_MISSING")
+    if c["kind"] == "ALPHA":
+        got = sample.get("alpha")
+        ok = got is not None and c["expected"]["min"] <= got <= c["expected"]["max"]
+        return None if ok else (got, "UX_ALPHA_DIFFERS")
+    if c["kind"] == "SHAPE":
+        w, h, radius = rect["width"], rect["height"], st.get("border-top-left-radius", "0px")
+        px = PX.fullmatch(radius)
+        ok = abs(w - h) <= 1.5 and ((radius.endswith("%") and float(radius[:-1]) >= 50)
+                                    or (px is not None and float(px.group(1)) >= min(w, h) / 2 - 1))
+        return None if ok else (f"{w}x{h} r={radius}", "UX_SHAPE_DIFFERS")
+    if c["kind"] == "FIT":
+        width = widths.get(c["viewport"])
+        ok = width is not None and rect["x"] >= -1 and rect["x"] + rect["width"] <= width + 1
+        return None if ok else (f"{rect['x']}..{rect['x'] + rect['width']} de {width}", "UX_OUTSIDE_VIEWPORT")
+    other = seen.get((_code(c["anchor"]["element"], c["anchor"].get("part")), c["viewport"], c["theme"], c["state"]))
+    if other is None or not other.get("visible"):
+        return ("NO_VISIBLE", "UX_ELEMENT_MISSING")
+    a, b = rect, other["rect"]
+    values = {"left": a["x"] - b["x"], "right": a["x"] + a["width"] - b["x"] - b["width"],
+              "top": a["y"] - b["y"], "bottom": a["y"] + a["height"] - b["y"] - b["height"],
+              "center_x": a["x"] + a["width"] / 2 - b["x"] - b["width"] / 2,
+              "center_y": a["y"] + a["height"] / 2 - b["y"] - b["height"] / 2,
+              "width": a["width"] - b["width"],
+              "center_x_right": a["x"] + a["width"] / 2 - b["x"] - b["width"],
+              "center_y_top": a["y"] + a["height"] / 2 - b["y"]}
+    if c["property"] == "above":
+        ok = a["y"] + a["height"] <= b["y"] + c["tolerance_px"]
+        return None if ok else (round(a["y"] + a["height"] - b["y"], 1), "UX_RELATION_DIFFERS")
+    got = round(values[c["property"]], 1)
+    return None if abs(got - c["expected"]) <= c["tolerance_px"] else (got, "UX_RELATION_DIFFERS")
 
 
 def compare_criteria(spec: dict, measurements: dict) -> list[dict]:
     """One row per criterion that does not hold in the measured result."""
     seen = _index(measurements)
+    widths = {v["code"]: v["width"] for v in list(spec["viewports"]) + list(spec.get("edge_viewports", []))}
     rows = []
     for c in spec["criteria"]:
-        sample = seen.get((c["element"], c["viewport"], c["theme"], c["state"]))
+        sample = seen.get((_code(c["element"], c.get("part")), c["viewport"], c["theme"], c["state"]))
         base = {k: c[k] for k in ("id", "requirement", "element", "viewport", "theme", "state", "property")}
+        if c.get("part"):
+            base["part"] = c["part"]
         if sample is None or not sample.get("visible"):
             rows.append({**base, "expected": c["expected"], "observed": "NO_VISIBLE", "code": "UX_ELEMENT_MISSING"})
+            continue
+        if c["kind"] not in ("BOX", "CSS"):
+            miss = _new_kind(c, sample, seen, widths)
+            if miss is not None:
+                rows.append({**base, "expected": c["expected"], "observed": miss[0], "code": miss[1]})
             continue
         if c["kind"] == "BOX":
             got = sample["rect"][c["property"]]

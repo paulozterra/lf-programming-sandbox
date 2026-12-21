@@ -54,7 +54,8 @@ def check_path(path: str) -> str:
 
 
 CASE_KEYS = {"id", "path", "selector", "text", "title", "count", "css", "box",
-             "viewport", "derived_from", "pending_lot", "color_scheme"}
+             "viewport", "derived_from", "pending_lot", "color_scheme",
+             "setup", "font", "asset", "alpha", "relative", "round", "inside_viewport"}
 # CHG-0761: "derived_from" is a provenance note (e.g. the contract token a
 # corrected value comes from). Data only: never asserted, never executed.
 # "pending_lot" names the native task whose lot implements the case (see
@@ -71,6 +72,102 @@ BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 MAX_CASES = 200
+# CHG-1077 (owner 21/12/2026: what the visual spec defines must be enforceable).
+# All optional; a case without them is checked exactly as before.
+# - "setup": declarative steps, data only, that bring the page to a state
+#   before the assertions (an open dialog, a field error, processing). A step is
+#   one of {"mock": {method, path, status[, json]}} (a deterministic answer of a
+#   local API path, e.g. the contract's error; the real backend is never needed),
+#   {"hold": {method, path}} (the request never answers: processing state),
+#   {"fill": {selector, value}}, {"click": sel}, {"wait": sel}, {"hover": sel},
+#   {"focus": sel}, {"pause": ms} (at most 2000: lets a state change render).
+# - "font": the first family of the computed font-family (the font the page asks
+#   for, e.g. "Inter"), case-insensitive, quotes ignored.
+# - "asset": a public path (e.g. /brand/x.jpg) that the element renders as its
+#   CSS background-image (or as an <img> src).
+# - "alpha": {"min", "max"}: effective opacity of the element's background
+#   (background alpha times its own and its ancestors' opacity): a veil.
+# - "relative": up to 4 {"selector", "tolerance_px", <keys>}: the element's box
+#   against an anchor's box. Keys: left, right, top, bottom, center_x, center_y,
+#   width (element minus anchor, same edge, in px), center_x_right (element's
+#   center minus the anchor's right edge), center_y_top (element's center minus
+#   the anchor's top edge) and "above": true (the element ends above the
+#   anchor's top).
+# - "round": true: a circle (square box, radius of at least half its side).
+# - "inside_viewport": true: the element is fully inside the window width and
+#   the page has no horizontal overflow (vertical scrolling is normal).
+SETUP_STEPS = ("mock", "hold", "fill", "click", "wait", "hover", "focus", "pause")
+SETUP_MAX_STEPS = 12
+HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+RELATIVE_KEYS = ("left", "right", "top", "bottom", "center_x", "center_y", "width",
+                 "center_x_right", "center_y_top")
+FONT_NAME = re.compile(r"[A-Za-z0-9 _-]{1,64}\Z")
+
+
+def _selector_ok(value) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= 512
+
+
+def check_setup(setup) -> None:
+    if not isinstance(setup, list) or not 0 < len(setup) <= SETUP_MAX_STEPS:
+        raise BrowserBlocked("BROWSER_CASE_INVALID")
+    for step in setup:
+        if not isinstance(step, dict) or len(step) != 1 or next(iter(step)) not in SETUP_STEPS:
+            raise BrowserBlocked("BROWSER_CASE_INVALID")
+        kind, value = next(iter(step.items()))
+        if kind in ("mock", "hold"):
+            keys = {"method", "path", "status", "json"} if kind == "mock" else {"method", "path"}
+            required = {"method", "path", "status"} if kind == "mock" else {"method", "path"}
+            if (not isinstance(value, dict) or not required <= set(value) <= keys
+                    or value["method"] not in HTTP_METHODS or "?" in str(value["path"])):
+                raise BrowserBlocked("BROWSER_CASE_INVALID")
+            check_path(value["path"])
+            if kind == "mock" and not (type(value["status"]) is int and 100 <= value["status"] <= 599):
+                raise BrowserBlocked("BROWSER_CASE_INVALID")
+            if "json" in value and (not isinstance(value["json"], dict)
+                                    or len(json.dumps(value["json"])) > 2048):
+                raise BrowserBlocked("BROWSER_CASE_INVALID")
+        elif kind == "fill":
+            if (not isinstance(value, dict) or set(value) != {"selector", "value"}
+                    or not _selector_ok(value["selector"]) or not isinstance(value["value"], str)
+                    or len(value["value"]) > 128):
+                raise BrowserBlocked("BROWSER_CASE_INVALID")
+        elif kind == "pause":
+            if not (type(value) is int and 0 < value <= 2000):
+                raise BrowserBlocked("BROWSER_CASE_INVALID")
+        elif not _selector_ok(value):
+            raise BrowserBlocked("BROWSER_CASE_INVALID")
+
+
+def _check_new_assertions(case: dict) -> None:
+    if "setup" in case:
+        check_setup(case["setup"])
+    if "font" in case and not (isinstance(case["font"], str) and FONT_NAME.fullmatch(case["font"])):
+        raise BrowserBlocked("BROWSER_CASE_INVALID")
+    if "asset" in case:
+        check_path(case["asset"])
+        if "?" in case["asset"] or len(case["asset"]) > 200 or case["asset"] == "/":
+            raise BrowserBlocked("BROWSER_CASE_INVALID")
+    alpha = case.get("alpha")
+    if alpha is not None and (not isinstance(alpha, dict) or set(alpha) != {"min", "max"}
+                              or not _number(alpha["min"], 0, 1) or not _number(alpha["max"], 0, 1)
+                              or alpha["min"] > alpha["max"]):
+        raise BrowserBlocked("BROWSER_CASE_INVALID")
+    relative = case.get("relative")
+    if relative is not None:
+        if not isinstance(relative, list) or not 0 < len(relative) <= 4:
+            raise BrowserBlocked("BROWSER_CASE_INVALID")
+        for rel in relative:
+            if (not isinstance(rel, dict) or not _selector_ok(rel.get("selector"))
+                    or not set(rel) <= {"selector", "tolerance_px", "above", *RELATIVE_KEYS}
+                    or not _number(rel.get("tolerance_px"), 0, 50)
+                    or any(not _number(rel[k], -10000, 10000) for k in RELATIVE_KEYS if k in rel)
+                    or ("above" in rel and rel["above"] is not True)
+                    or not any(k in rel for k in (*RELATIVE_KEYS, "above"))):
+                raise BrowserBlocked("BROWSER_CASE_INVALID")
+    for key in ("round", "inside_viewport"):
+        if key in case and case[key] is not True:
+            raise BrowserBlocked("BROWSER_CASE_INVALID")
 
 
 def _number(value, low, high):
@@ -105,7 +202,9 @@ def check_case(case) -> dict:
             or any(k in box and not _number(box[k], -10000, 10000) for k in BOX_POSITION)
             or ("tolerance_px" in box and not _number(box["tolerance_px"], 0, 50))):
         raise BrowserBlocked("BROWSER_CASE_INVALID")
-    if not any(k in case for k in ("text", "title", "count")) and not css and not box:
+    _check_new_assertions(case)
+    if (not any(k in case for k in ("text", "title", "count", "font", "asset", "alpha", "relative",
+                                    "round", "inside_viewport")) and not css and not box):
         # Visibility alone does not characterize behavior.
         raise BrowserBlocked("BROWSER_CASE_WITHOUT_ASSERTION")
     if "color_scheme" in case and case["color_scheme"] not in COLOR_SCHEMES:
@@ -180,7 +279,9 @@ def load_suite_file(root: Path, suite_file: str) -> list[dict]:
 # filter that keeps no case, or names a malformed element, denies. Without
 # them the whole suite runs, exactly as before.
 ELEMENT = re.compile(r"SBX-[A-Z0-9-]{1,96}\Z")
-HOOK = re.compile(r'\[[a-z][a-z-]{0,47}="(SBX-[A-Z0-9-]{1,96})"\]\Z')
+# CHG-1077: a case on one part of an element's anatomy ([data-sbx-part=
+# "<element>:<PART>"]) belongs to that element.
+HOOK = re.compile(r'\[[a-z][a-z-]{0,47}="(SBX-[A-Z0-9-]{1,96})(?::[A-Z][A-Z0-9_]{0,47})?"\]\Z')
 
 
 def element_list(raw: str | None) -> list[str] | None:
@@ -321,19 +422,28 @@ def _short(value, limit: int = 80) -> str:
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-def case_mismatches(page, case: dict, timeout_ms: int) -> list[dict]:
+def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> list[dict]:
     """CHG-0761: every assertion of one case that does not hold, as
     (property, expected, observed). Same checks, order and early stops as
-    before (count, visibility, then text/title/css/box); empty if it passes."""
-    if case.get("viewport"):
-        page.set_viewport_size(case["viewport"])
-    _color_scheme(page, case)
-    response = page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
-                         wait_until="domcontentloaded", timeout=timeout_ms)
-    # Only the HTTP status, a fixed number, never page content: it tells a
-    # page that did not render (e.g. 500) from an element that is missing.
-    status = getattr(response, "status", None)
-    http = f" (HTTP {status})" if type(status) is int and status != 200 else ""
+    before (count, visibility, then text/title/css/box); empty if it passes.
+    CHG-1077 ``reuse``: a case with "setup" measures the page the previous case
+    with the same page, viewport, scheme and setup left in that state."""
+    http = ""
+    if not reuse:
+        if case.get("viewport"):
+            page.set_viewport_size(case["viewport"])
+        _color_scheme(page, case)
+        _unroute(page)
+        response = page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
+                             wait_until="domcontentloaded", timeout=timeout_ms)
+        # Only the HTTP status, a fixed number, never page content: it tells a
+        # page that did not render (e.g. 500) from an element that is missing.
+        status = getattr(response, "status", None)
+        http = f" (HTTP {status})" if type(status) is int and status != 200 else ""
+        if "setup" in case:
+            failed = run_setup(page, case["setup"], timeout_ms)
+            if failed:
+                return [failed]
     found = page.locator(case["selector"])
     if "count" in case:
         if case["count"] == 0:
@@ -374,6 +484,170 @@ def _miss(prop: str, expected, observed) -> dict:
     return {"property": prop, "expected": _short(expected), "observed": _short(observed)}
 
 
+# --- CHG-1077: setup steps (states) --------------------------------------------
+_ROUTED: dict[int, bool] = {}
+_HELD: dict[int, list] = {}
+
+
+def _unroute(page) -> None:
+    """Drop the answers a previous case's setup registered (only if any); a
+    request a "hold" kept waiting is aborted first, so no handler is left
+    pending (a cancelled one only logs noise)."""
+    for route in _HELD.pop(id(page), []):
+        try:
+            route.abort()
+        except Exception:
+            pass
+    if _ROUTED.pop(id(page), False):
+        page.unroute_all(behavior="ignoreErrors")
+
+
+def _answer(step_kind: str, value: dict, page=None):
+    method, path = value["method"], value["path"]
+
+    def handler(route):
+        request = route.request
+        if request.method != method or urlparse(request.url).path != path:
+            return route.fallback()
+        if step_kind == "hold":
+            # not answered while the case measures: the page stays waiting
+            # (processing); _unroute aborts it before the next case
+            _HELD.setdefault(id(page), []).append(route)
+            return None
+        if "json" in value:
+            return route.fulfill(status=value["status"], content_type="application/json",
+                                 body=json.dumps(value["json"]))
+        return route.fulfill(status=value["status"], body="")
+    return handler
+
+
+def run_setup(page, setup: list[dict], timeout_ms: int) -> dict | None:
+    """Bring the loaded page to the case's state. None, or the failed step."""
+    try:
+        page.wait_for_load_state("networkidle", timeout=timeout_ms)
+    except Exception:
+        pass   # a page that keeps a connection open: the steps still wait for their targets
+    for index, step in enumerate(setup):
+        kind, value = next(iter(step.items()))
+        try:
+            if kind in ("mock", "hold"):
+                page.route("**/*", _answer(kind, value, page))
+                _ROUTED[id(page)] = True
+            elif kind == "fill":
+                page.locator(value["selector"]).first.fill(value["value"], timeout=timeout_ms)
+            elif kind == "click":
+                page.locator(value).first.click(timeout=timeout_ms)
+            elif kind == "wait":
+                page.locator(value).first.wait_for(state="visible", timeout=timeout_ms)
+            elif kind == "hover":
+                page.locator(value).first.hover(timeout=timeout_ms)
+            elif kind == "focus":
+                page.locator(value).first.focus(timeout=timeout_ms)
+            elif kind == "pause":
+                page.wait_for_timeout(value)
+        except Exception as exc:
+            return _miss("setup", f"paso {index + 1}: {kind}", type(exc).__name__)
+    return None
+
+
+FONT_JS = """(el) => getComputedStyle(el).getPropertyValue('font-family')"""
+ASSET_JS = """(el, p) => {
+  const bg = getComputedStyle(el).getPropertyValue('background-image');
+  if (bg.includes(p)) return true;
+  if (el.tagName === 'IMG') {
+    try { return decodeURIComponent(el.currentSrc || el.src).includes(p); } catch (e) { return false; }
+  }
+  return false;
+}"""
+ALPHA_JS = """(el) => {
+  const m = getComputedStyle(el).getPropertyValue('background-color').match(/rgba?\\(([^)]*)\\)/);
+  if (!m) return null;
+  const parts = m[1].split(/[\\s,\\/]+/).filter(Boolean);
+  let a = parts.length > 3 ? parseFloat(parts[3]) : 1;
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) a *= parseFloat(getComputedStyle(n).opacity);
+  return Math.round(a * 1000) / 1000;
+}"""
+ROUND_JS = """(el) => {
+  const r = el.getBoundingClientRect();
+  return {w: r.width, h: r.height, r: getComputedStyle(el).getPropertyValue('border-top-left-radius')};
+}"""
+FIT_JS = """(el) => {
+  const r = el.getBoundingClientRect(), d = document.documentElement;
+  return {left: r.left, right: r.right, vw: d.clientWidth, scroll: d.scrollWidth};
+}"""
+
+
+def _first_family(value: str) -> str:
+    return str(value).split(",")[0].strip().strip("'\"").strip().lower()
+
+
+def _is_round(shape: dict) -> bool:
+    w, h, radius = shape["w"], shape["h"], str(shape["r"]).split()[0] if shape["r"] else "0px"
+    if w <= 0 or abs(w - h) > 1.5:
+        return False
+    if radius.endswith("%"):
+        return float(radius[:-1]) >= 50
+    return radius.endswith("px") and float(radius[:-2]) >= min(w, h) / 2 - 1
+
+
+def _relative_misses(page, rect, rel: dict, timeout_ms: int) -> list[dict]:
+    anchor = page.locator(rel["selector"]).first
+    try:
+        anchor.wait_for(state="visible", timeout=timeout_ms)
+        other = anchor.bounding_box()
+    except Exception:
+        other = None
+    name = "relative:" + _short(rel["selector"], 60)
+    if rect is None or other is None:
+        return [_miss(name, "ancla visible", "no visible")]
+    edges = {"left": rect["x"] - other["x"],
+             "right": (rect["x"] + rect["width"]) - (other["x"] + other["width"]),
+             "top": rect["y"] - other["y"],
+             "bottom": (rect["y"] + rect["height"]) - (other["y"] + other["height"]),
+             "center_x": (rect["x"] + rect["width"] / 2) - (other["x"] + other["width"] / 2),
+             "center_y": (rect["y"] + rect["height"] / 2) - (other["y"] + other["height"] / 2),
+             "width": rect["width"] - other["width"],
+             "center_x_right": (rect["x"] + rect["width"] / 2) - (other["x"] + other["width"]),
+             "center_y_top": (rect["y"] + rect["height"] / 2) - other["y"]}
+    tol, misses = rel["tolerance_px"], []
+    for key in RELATIVE_KEYS:
+        if key in rel and abs(edges[key] - rel[key]) > tol:
+            misses.append(_miss(f"{name}:{key}", f"{rel[key]} ± {tol}", round(edges[key], 1)))
+    if rel.get("above") and rect["y"] + rect["height"] > other["y"] + tol:
+        misses.append(_miss(f"{name}:above", "termina arriba del ancla",
+                            f"{round(rect['y'] + rect['height'] - other['y'], 1)} px debajo"))
+    return misses
+
+
+def _new_misses(page, case: dict, item, timeout_ms: int) -> list[dict]:
+    misses = []
+    if "font" in case:
+        got = item.evaluate(FONT_JS)
+        if _first_family(got) != case["font"].lower():
+            misses.append(_miss("font", case["font"], got))
+    if "asset" in case and not item.evaluate(ASSET_JS, case["asset"]):
+        misses.append(_miss("asset", case["asset"], "no lo muestra como fondo ni imagen"))
+    if "alpha" in case:
+        got = item.evaluate(ALPHA_JS)
+        if got is None or not case["alpha"]["min"] <= got <= case["alpha"]["max"]:
+            misses.append(_miss("alpha", f"{case['alpha']['min']} a {case['alpha']['max']}", got))
+    if case.get("relative"):
+        rect = item.bounding_box()
+        for rel in case["relative"]:
+            misses.extend(_relative_misses(page, rect, rel, timeout_ms))
+    if case.get("round"):
+        shape = item.evaluate(ROUND_JS)
+        if not _is_round(shape):
+            misses.append(_miss("round", "círculo", f"{round(shape['w'], 1)}x{round(shape['h'], 1)} r={shape['r']}"))
+    if case.get("inside_viewport"):
+        fit = item.evaluate(FIT_JS)
+        if fit["left"] < -1 or fit["right"] > fit["vw"] + 1 or fit["scroll"] > fit["vw"] + 1:
+            misses.append(_miss("inside_viewport", f"dentro de {fit['vw']} px",
+                                f"izq {round(fit['left'], 1)} der {round(fit['right'], 1)} "
+                                f"desborde {fit['scroll']}"))
+    return misses
+
+
 def _loaded_mismatches(page, case: dict, item, timeout_ms: int) -> list[dict]:
     misses = []
     if "text" in case:
@@ -398,7 +672,12 @@ def _loaded_mismatches(page, case: dict, item, timeout_ms: int) -> list[dict]:
             got = None if rect is None else round(rect[key], 1)
             if got is None or abs(got - box[key]) > tol:
                 misses.append(_miss("box:" + key, f"{box[key]} ± {tol}", got))
+    if any(k in case for k in NEW_ASSERTIONS):
+        misses.extend(_new_misses(page, case, item, timeout_ms))
     return misses
+
+
+NEW_ASSERTIONS = ("font", "asset", "alpha", "relative", "round", "inside_viewport")
 
 
 def _assert_loaded(page, case: dict, item, timeout_ms: int) -> None:
@@ -437,8 +716,12 @@ def mutations(case: dict) -> list[dict]:
             # at width:100% on a phone) keeps its used size when only the size
             # changes, so a discriminating case was reported NOT_MUTABLE. With
             # flex-shrink fixed the size mutation applies as before.
-            result.append({"flex-shrink": ["0", "0.0001"], key: [target],
-                           "min-" + key: [target], "max-" + key: [target]})
+            # CHG-1077: max-<size> before the size. A box capped by
+            # max-width: 100% (a dialog on a phone) kept its used size when
+            # only the size was set, so MUTATION_JS saw no change and the case
+            # was reported NOT_MUTABLE. The page ends mutated exactly as before.
+            result.append({"flex-shrink": ["0", "0.0001"], "max-" + key: [target], key: [target],
+                           "min-" + key: [target]})
     # CHG-1000: a position moves with the individual translate property (it
     # replaces any translate the page sets), farther than any tolerance.
     shift = 120
@@ -446,7 +729,34 @@ def mutations(case: dict) -> list[dict]:
         result.append({"translate": [f"{shift}px", f"-{shift}px"]})
     if "y" in box:
         result.append({"translate": [f"0px {shift}px", f"0px -{shift}px"]})
-    return result
+    # CHG-1077: one mutation per new assertion, each farther than its tolerance.
+    if "font" in case:
+        result.append({"font-family": ["monospace", "serif"]})
+    if "asset" in case:
+        result.append({"background-image": ["none"]})
+    if "alpha" in case:
+        if case["alpha"]["max"] < 1:
+            result.append({"background-color": ["rgb(1, 2, 3)"], "opacity": ["1", "0.999"]})
+        else:
+            result.append({"background-color": ["rgba(0, 0, 0, 0)", "rgba(1, 2, 3, 0)"]})
+    for rel in case.get("relative") or []:
+        if any(k in rel for k in RELATIVE_KEYS if k != "width") or rel.get("above"):
+            result.append({"translate": [f"{shift}px {shift}px", f"-{shift}px {shift}px"]})
+        if "width" in rel:
+            result.append({"flex-shrink": ["0", "0.0001"], "max-width": ["1777px"], "width": ["1777px"],
+                           "min-width": ["1777px"]})
+    if case.get("round"):
+        result.append({"border-radius": ["0px", "1px"]})
+    if case.get("inside_viewport"):
+        result.append({"translate": ["4000px", "-4000px"]})
+    # The same mutation twice proves nothing more.
+    unique, seen = [], set()
+    for mutation in result:
+        key = json.dumps(mutation, sort_keys=True)
+        if key not in seen:
+            seen.add(key)
+            unique.append(mutation)
+    return unique
 
 
 # CHG-1076: the mutation check runs in the page the case just passed in and
@@ -474,8 +784,12 @@ RESTORE_JS = """(el, attr) => {
 
 
 def _load_item(page, case: dict, timeout_ms: int):
+    if "setup" in case:
+        _unroute(page)
     page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
               wait_until="domcontentloaded", timeout=timeout_ms)
+    if "setup" in case and run_setup(page, case["setup"], timeout_ms):
+        raise BrowserBlocked("BROWSER_CASE_SETUP_FAILED:" + case["id"])
     item = page.locator(case["selector"]).first
     item.wait_for(state="visible", timeout=timeout_ms)
     return item
@@ -502,13 +816,15 @@ def _discriminates_fresh(page, case: dict, timeout_ms: int, plan: list[dict]) ->
             raise BrowserBlocked(verdict)
 
 
-def discriminates(page, case: dict, timeout_ms: int, item=None) -> None:
+def discriminates(page, case: dict, timeout_ms: int, item=None) -> bool:
     """Re-run a passing case under each mutation; it must fail every time.
     ``item``: the case's element in the page it just passed in (run_suite);
-    without it the page is loaded first, as before."""
+    without it the page is loaded first, as before. Returns whether the page
+    is left as the case found it (CHG-1077: the next case with the same
+    setup can measure it without loading it again)."""
     plan = mutations(case)
     if not plan:
-        return
+        return True
     probe = {"props": sorted({prop for mutation in plan for prop in mutation} | set(case.get("css", {}))),
              "text": "text" in case, "title": "title" in case}
     if item is None:
@@ -520,10 +836,11 @@ def discriminates(page, case: dict, timeout_ms: int, item=None) -> None:
             baseline = item.evaluate(SNAPSHOT_JS, probe)
         if _mutation_verdict(page, case, item, mutation, timeout_ms):
             _discriminates_fresh(page, case, timeout_ms, plan[index:])
-            return
+            return False
         item.evaluate(RESTORE_JS, baseline["attr"])
         if item.evaluate(SNAPSHOT_JS, probe) != baseline:
             item = None
+    return item is not None
 
 
 # CHG-0761: the suite runs every case (it used to stop at the first failure)
@@ -535,30 +852,45 @@ REPORT_MAX_CHARS = 3200   # the Worker's feedback excerpt is the last 4000 chars
 def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[list[dict], int]:
     """Failures of every case, in suite order, and how many were not run."""
     failures, deadline = [], time.monotonic() + SUITE_BUDGET_SECONDS
+    ready = None   # CHG-1077: (page key) of a setup state the page is still in
     for index, case in enumerate(cases):
         if time.monotonic() > deadline:
+            _unroute(page)
             return failures, len(cases) - index
+        key = (json.dumps([case.get("path", "/"), case.get("viewport"), case.get("color_scheme"),
+                           case["setup"]], sort_keys=True) if "setup" in case else None)
+        reuse = key is not None and key == ready
+        ready = None
         where = {"id": case["id"], "path": case.get("path", "/"),
                  "selector": _short(case["selector"], 160),
                  "viewport": (f"{case['viewport']['width']}x{case['viewport']['height']}"
                               if case.get("viewport") else "default")
                  + (f" {case['color_scheme']}" if case.get("color_scheme") else "")}
         try:
-            misses = case_mismatches(page, case, timeout_ms)
+            misses = (case_mismatches(page, case, timeout_ms, reuse=True) if reuse
+                      else case_mismatches(page, case, timeout_ms))
         except BrowserBlocked:
             raise
         except Exception as exc:
             misses = [_miss("navigation", "página cargada", type(exc).__name__)]
+            key = None
         if misses:
             failures.extend({**where, **miss, "code": "BROWSER_ASSERTION_FAILED:" + case["id"]}
                             for miss in misses)
+            if not any(m["property"] in ("setup", "navigation") for m in misses):
+                ready = key
             continue
-        if mutate and (case.get("css") or case.get("box")):
+        clean = True
+        if mutate and (case.get("css") or case.get("box") or any(k in case for k in NEW_ASSERTIONS)):
             try:
-                discriminates(page, case, timeout_ms, page.locator(case["selector"]).first)
+                clean = discriminates(page, case, timeout_ms, page.locator(case["selector"]).first)
             except BrowserBlocked as exc:
+                clean = False
                 failures.append({**where, **_miss("mutation-check", "falla con cada mutación", str(exc)),
                                  "code": str(exc)})
+        if clean:
+            ready = key
+    _unroute(page)
     return failures, 0
 
 

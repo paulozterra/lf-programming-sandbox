@@ -123,6 +123,14 @@ def write(tree: Path, fixture: str, size: str) -> dict:
     choices = range(1, MAX_PER + 1) if size == "auto" else [int(size)]
     for per in choices:
         spec = build(template, contract, screen, regions, per, visual_spec.SCHEMA)
+        if hasattr(visual_spec, "enforcement_gaps"):
+            # CHG-1077: in a tree that enforces every declared state, the
+            # invented HOVER/FOCUS (no GATE criteria) say why they are not
+            # measured. Older trees (CHG-1200 pins) keep the same bytes.
+            for comp in spec["components"]:
+                for state in comp["states"]:
+                    if state["state"] != "DEFAULT":
+                        state["review_reason"] = "CAPTURE_ONLY"
         spec["fixture"] = fixture
         text = json.dumps(spec, ensure_ascii=False, indent=2) + "\n"
         if size != "auto" or len(text.encode("utf-8")) >= target or per == MAX_PER:
