@@ -1547,7 +1547,17 @@
         "SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES": "496b1c94beb5a0614e7696df242bd1e321c9e15a7c7d402a01e95eaa8430661d",
         "SBX-SALY-LOGIN-R-PRIVACY-NO-PII": "5d06e55285ccb1e53a6b495a256e4d22b98171afd461d5113868f80c106b59b9"
       },
-      "status": "ATTESTED"
+      "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION"
+        },
+        {
+          "merge_sha": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+          "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+        }
+      ]
     },
     {
       "area": "BACKEND",
@@ -1614,8 +1624,51 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/saly/auth/session",
+        "POST /api/saly/auth/login",
+        "POST /api/saly/auth/logout"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/saly-login/page.tsx",
+          "sha256": "1111e0c69b52f31e84bb4e3d7df81be4baf812151f653a02b2d92bc188168708"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-login.ts",
+          "sha256": "dda0cf3e18e4e324a53be9f277427eba21e58e5cb5015f0affc6bb944e266b70"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+      "reasons": [],
+      "request": "req-1520",
+      "requirement_ids": [
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+      ],
+      "rule_codes": [
+        "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+        "SBX-SALY-LOGIN-R-AUTH-TIMEOUT"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": "2f791d8fa50a601ff84149b5a8ed39a442beddb8700024e6af277c1258e84ff4",
+        "SBX-SALY-LOGIN-R-AUTH-TIMEOUT": "5607e04132b8ec0b37f87308bf5df1ecd863dc6db3a2c36532d5ee3458b3dc1e"
+      },
+      "status": "ATTESTED",
+      "visual_fingerprints": {
+        "SBX-SALY-LOGIN-VR-BRAND": "0818c71cc7213473f284bccfac2327fee41b8ae21a2ff907eef674a41e02f90a",
+        "SBX-SALY-LOGIN-VR-CONTROLS": "3d1793655500b27b19864ac001a85879a468c8e00dd9e93e52d71f49e5fa8db7",
+        "SBX-SALY-LOGIN-VR-DIALOG": "8ae4fdcd24f09b965174f0f995de038797145d0548fa67a7351ae34f0e460214",
+        "SBX-SALY-LOGIN-VR-LAYOUT": "16584fa30d2fc452e02caafff646789f70c0a4013373f8de85aa06efda710e2f",
+        "SBX-SALY-LOGIN-VR-LINKS": "da59ab4c11060bd48119967f3f2064a3a73b1995c3c5a7fd9526095e11a8ae9c",
+        "SBX-SALY-LOGIN-VR-TYPE": "0253871dd9a2384ad58614503b1b9a4fd61acaa4d9a67f967f1ee3f39d1e5177"
+      }
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "522f33fdab8eaf46237891c76b3c98465f3bdc00"
+  "source_main_sha": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab"
 }
