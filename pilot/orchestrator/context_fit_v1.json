@@ -1,5 +1,7 @@
 {
   "schema_version": "LF_CONTEXT_FIT_V1",
   "decision": "owner 20/12/2026 (PG-04 C6, PG-07 C3): un lote que no cabe se vuelve a partir; CHG-1046 trae la medida única en sombra",
-  "mode": "SHADOW"
+  "decision_enforced": "owner 21/12/2026: se adelantan las fases 2 y 3; el FRONTEND se parte por componente; si ni así cabe, decide el owner (CHG-1047)",
+  "mode": "ENFORCED",
+  "enforced_for_requests_created_after": "2026-12-22T00:00:00Z"
 }

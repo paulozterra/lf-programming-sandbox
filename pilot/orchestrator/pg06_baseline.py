@@ -1193,7 +1193,9 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
         if (fixture["target_binding"]["base_head_sha"]!=s1
                 or pg05.get("target_binding")!={**fixture["target_binding"],"source_attested":False}):
             fail("PLAN_TARGET_DRIFT")
-        result["capture_lot_ids"]=sorted(_solution_lots(lots["lots"],pg05))
+        # CHG-1047: the solutions are the plan's before a context split.
+        from pilot.orchestrator.lot_split import unsplit
+        result["capture_lot_ids"]=sorted(_solution_lots(unsplit(lots)["lots"],pg05))
         # Detect additions, deletions and reversions even when no packet was
         # present in the sealed legacy plan. No retroactive backfill.
         for sid in bindings:
@@ -1230,8 +1232,10 @@ def historical_inputs(root,request,rev,*,lot_id=None,merge_sha=None,api=None,arc
             if old!=frozen or old!=latest or _changes(root,source_revision,rev,path):
                 fail("PACKET_LEGACY_DRIFT_OR_LATE")
             if old is not None:
-                projected,_=project_original_packet(decode(old),next(l for l in lots["lots"] if l["id"]==sid),
-                                                    pg05,context,lots["lots"])
+                from pilot.orchestrator.lot_split import unsplit as _unsplit
+                solution_lots=_unsplit(lots)["lots"]
+                projected,_=project_original_packet(decode(old),next(l for l in solution_lots if l["id"]==sid),
+                                                    pg05,context,solution_lots)
                 if projected!=packet:
                     fail("PACKET_LAYOUT_CONFLICT")
             if old is not None and source_revision!=s1 and tree_blob(root,origin["parents"][1],path,optional=True)!=old:

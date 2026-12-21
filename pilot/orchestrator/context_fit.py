@@ -57,13 +57,31 @@ SCHEMA = "LF_CONTEXT_FIT_V1"
 FITS, EXCEEDS, UNMEASURED = "FITS", "EXCEEDS", "UNMEASURED"
 EXACT, LOWER_BOUND = "EXACT", "LOWER_BOUND"
 EXCEEDED_CODES = ("CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES", "CONTEXT_BUDGET_EXCEEDED")
+# CHG-1047: the lot's visual material over its own cap (business_context,
+# VISUAL_MAX_BYTES) is the same stop: the lot's material does not fit.
+VISUAL_EXCEEDS = "CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE"
+SHADOW, ENFORCED = "SHADOW", "ENFORCED"
 
 
 def policy(path: Path = POLICY_PATH) -> dict:
     data = json.loads(Path(path).read_text("utf-8"))
-    if data.get("schema_version") != SCHEMA or data.get("mode") not in ("SHADOW",):
+    if data.get("schema_version") != SCHEMA or data.get("mode") not in (SHADOW, ENFORCED):
+        raise ValueError("CONTEXT_FIT_POLICY_INVALID")
+    if data["mode"] == ENFORCED and not isinstance(data.get("enforced_for_requests_created_after"), str):
         raise ValueError("CONTEXT_FIT_POLICY_INVALID")
     return data
+
+
+def effective_mode(root: Path, run: str, cfg: dict | None = None) -> str:
+    """CHG-1047: ENFORCED only for a request created after the policy's cut
+    (its request_meta.json date, as the UX stage); every other request,
+    and any request in flight when this was integrated, stays in SHADOW."""
+    cfg = cfg or policy()
+    if cfg["mode"] != ENFORCED:
+        return SHADOW
+    from pilot.ux.visual_lot import request_date
+    created = request_date(root, run)
+    return ENFORCED if created and created > cfg["enforced_for_requests_created_after"] else SHADOW
 
 
 def _git(root: Path, *args: str, data: bytes | None = None) -> str:
@@ -116,7 +134,10 @@ def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
                 # register()'s own estimate refuses first on a large excess
                 # ("REGISTER_CONTEXT_BLOCK:CONTEXT_BUDGET_EXCEEDED", #1431):
                 # the same stop, with no Worker count to report.
-                over = code in EXCEEDED_CODES or "CONTEXT_BUDGET_EXCEEDED" in code
+                over = (code in EXCEEDED_CODES or "CONTEXT_BUDGET_EXCEEDED" in code
+                        or VISUAL_EXCEEDS in code)
+                if VISUAL_EXCEEDS in code:
+                    row["reason"] = VISUAL_EXCEEDS
                 row["verdict"] = EXCEEDS if over else UNMEASURED
                 if row["verdict"] == UNMEASURED:
                     # The code and its first detail (a path or a sub-code); never content.
@@ -212,29 +233,118 @@ def pending_writes(lot: dict, lots: dict, integrated: set[str]) -> tuple[str, ..
                          if isinstance(path, str)}))
 
 
-def t7_report(root: Path, run: str, lots: dict, chain: dict) -> list[str]:
-    """T7 (a NEW request, after its templates exist): every lot measured on
-    the tree T7 leaves, as main will be once the plan is integrated; a lot
-    with dependencies, with what they will write still empty (LOWER_BOUND).
+def t7_rows(root: Path, run: str, lots: dict, chain: dict,
+            only: set[str] | None = None) -> dict[str, dict]:
+    """{lot id: measure row} of every lot (or of ``only``) on the tree T7
+    leaves, as main will be once the plan is integrated; a lot with
+    dependencies, with what they will write still empty (LOWER_BOUND).
     Nothing is written to the repository."""
     policy()
     bindings = {b["lot_id"]: b for b in chain["plan"]["bindings"]} if "plan" in chain else {
         b["lot_id"]: b for b in chain["bindings"]}
-    rows: dict[str, str] = {}
+    rows: dict[str, dict] = {}
     groups: dict[tuple[str, ...], list[dict]] = {}
     for lot in lots["lots"]:
-        if lot["id"] in bindings:
+        if lot["id"] in bindings and (only is None or lot["id"] in only):
             groups.setdefault(pending_writes(lot, lots, set()), []).append(lot)
     for placeholders, members in sorted(groups.items()):
         with snapshot(root, placeholders) as tree:
             for lot in members:
                 binding = bindings[lot["id"]]
                 template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
-                rows[lot["id"]] = line("T7_CONTEXT_FIT", measure(
-                    tree, run, lot, binding["task_name"], template))
-    out = [rows[lot["id"]] for lot in lots["lots"] if lot["id"] in rows]
+                rows[lot["id"]] = measure(tree, run, lot, binding["task_name"], template)
+    return {lot["id"]: rows[lot["id"]] for lot in lots["lots"] if lot["id"] in rows}
+
+
+def t7_report(root: Path, run: str, lots: dict, chain: dict) -> list[str]:
+    """T7 (a NEW request, after its templates exist): the lines of t7_rows."""
+    out = [line("T7_CONTEXT_FIT", row) for row in t7_rows(root, run, lots, chain).values()]
     out.append("API_CALLS:T7_CONTEXT_FIT:0")
     return out
+
+
+def _rewrite(root: Path, run: str, original: dict[str, bytes], splits: list[dict]):
+    """The request's plan as T7 wrote it, with ``splits`` applied, and its
+    chain regenerated; the templates of a discarded candidate are removed."""
+    from pilot.config.project_config import storage_path
+    from pilot.orchestrator import generate_chain, plan_lots
+    folder = storage_path("requests_root", run, root=Path(root))
+    for name, raw in original.items():
+        (folder / name).write_bytes(raw)
+    lots = plan_lots.write_split(Path(root), run, splits) if splits else json.loads(original["lots.json"])
+    # The chain this T7 run generated (a NEW request: nothing else wrote it)
+    # is generated again for the plan as it now is.
+    previous = storage_path("chain_plans_root", root=Path(root)) / (run + ".json")
+    old = json.loads(previous.read_text("utf-8"))
+    for binding in old["bindings"]:
+        file = Path(root) / binding["template_path"]
+        if file.is_file() and not file.is_symlink():
+            file.unlink()
+    previous.unlink()
+    plan = generate_chain.generate(root, run, lots)
+    return lots, plan
+
+
+def split_request(root: Path, run: str, lots: dict, rows: dict[str, dict]) -> dict:
+    """CHG-1047 (ENFORCED, a NEW request in T7): every lot that does not fit
+    is split again (lot_split) with the fewest parts that all fit, measured
+    with the same assembler as CP3.4 (each part, exact or lower bound as
+    any lot). A lot that cannot be split, or whose split never fits with
+    every part, is returned in ``insufficient`` (REPARTO_INSUFICIENTE: the
+    owner decides); the plan then stays as T7 wrote it. API: no call."""
+    from pilot.config.project_config import storage_path
+    from pilot.orchestrator import lot_split
+    from pilot.ux import visual_lot, visual_spec
+    folder = storage_path("requests_root", run, root=Path(root))
+    original = {name: (folder / name).read_bytes() for name in ("lots.json", "state.json")}
+    package = json.loads((folder / "analysis.json").read_text("utf-8"))
+    by_id = {lot["id"]: lot for lot in lots["lots"]}
+    over = [lot_id for lot_id, row in rows.items() if row.get("verdict") == EXCEEDS]
+    visual = visual_lot.binding(Path(root), run) if over else None
+    accepted, insufficient, lines = [], [], []
+    for lot_id in over:
+        lot = by_id[lot_id]
+        if not lot_split.splittable(lot, visual):
+            insufficient.append({"lot_id": lot_id, "area": lot.get("area"), "reason": "NO_DIVISIBLE",
+                                 "measure": line("T7_CONTEXT_FIT", rows[lot_id])})
+            lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:NO_DIVISIBLE")
+            continue
+        ficha = Path(root) / Path(visual["path"]).parent
+        spec = visual_spec.load(ficha / visual_spec.SPEC_FILE)
+        suite = json.loads((Path(root) / visual["path"]).read_text("utf-8"))
+        contract = json.loads((ficha / "screen_contract.json").read_text("utf-8")).get("contract") or {}
+        found = None
+        for k in range(2, min(len(lot_split.components(spec)), lot_split.MAX_PARTS) + 1):
+            parts = lot_split.candidate(lot, k, package=package, contract=contract, spec=spec, suite=suite)
+            if parts is None:
+                lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:K{k}:SIN_PARTICION_VALIDA")
+                continue
+            entry = lot_split.split_entry(lot, parts, line("T7_CONTEXT_FIT", rows[lot_id]))
+            doc, plan = _rewrite(root, run, original, accepted + [entry])
+            clash = lot_split.task_name_collision(
+                [b["task_name"] for b in (plan.get("plan") or plan)["bindings"]])
+            if clash is not None:
+                # A variant or successor name (task + suffix) must stay unique.
+                lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:K{k}:NOMBRE_DE_TAREA_AMBIGUO:{clash}")
+                continue
+            measured = t7_rows(root, run, doc, plan, only={p["id"] for p in parts})
+            fits = all(measured.get(p["id"], {}).get("verdict") == FITS for p in parts)
+            lines += [line(f"T7_CONTEXT_SPLIT:K{k}", row) for row in measured.values()]
+            if fits:
+                found = entry
+                break
+        if found is None:
+            insufficient.append({"lot_id": lot_id, "area": lot.get("area"), "reason": "NINGUN_REPARTO_CABE",
+                                 "measure": line("T7_CONTEXT_FIT", rows[lot_id])})
+            lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:NINGUN_REPARTO_CABE")
+        else:
+            accepted.append(found)
+            lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:OK:" + ",".join(
+                f"{p['id']}={'+'.join(p['components'])}" for p in found["parts"]))
+    doc, plan = _rewrite(root, run, original, [] if insufficient else accepted)
+    lines.append("API_CALLS:T7_CONTEXT_SPLIT:0")
+    return {"splits": [] if insufficient else accepted, "insufficient": insufficient,
+            "lines": lines, "lots": doc, "plan": plan}
 
 
 def cp36_line(root: Path, run: str, lot: dict, binding: dict, integrated: set[str]) -> list[str]:

@@ -376,3 +376,31 @@ def test_review_compares_the_new_kinds():
     codes = {row["id"]: row["code"] for row in ux_review.compare_criteria(spec, measured)}
     assert codes == {"VC-1": "UX_RELATION_DIFFERS", "VC-2": "UX_SHAPE_DIFFERS", "VC-3": "UX_ALPHA_DIFFERS",
                      "VC-4": "UX_FONT_DIFFERS", "VC-5": "UX_OUTSIDE_VIEWPORT"}
+
+
+# --- CHG-1077 x CHG-1047: a part of an element's anatomy splits with it --------
+
+def test_selector_element_owns_parts_and_nothing_else():
+    from pilot.ux import visual_spec as vs
+    spec = {"hooks": {"attribute": "data-sbx-el", "part_attribute": "data-sbx-part"}}
+    assert vs.selector_element(spec, '[data-sbx-el="SBX-A-EL-X"]') == "SBX-A-EL-X"
+    assert vs.selector_element(spec, '[data-sbx-part="SBX-A-EL-X:CLOSE"]') == "SBX-A-EL-X"
+    for bad in ('[data-sbx-el="SBX-A-EL-X:CLOSE"]', '[data-sbx-part="SBX-A-EL-X"]',
+                '[data-sbx-part="SBX-A-EL-X:close"]', '.x', None, '[data-other="SBX-A-EL-X"]'):
+        assert vs.selector_element(spec, bad) is None
+
+
+def test_split_part_material_and_gate_filter_keep_part_cases():
+    from pilot.orchestrator import lot_split
+    from pilot.worker_v08 import playwright_gate as gate
+    spec = {"hooks": {"attribute": "data-sbx-el", "part_attribute": "data-sbx-part"},
+            "composition": [], "components": [{"element": "SBX-A-EL-X"}, {"element": "SBX-A-EL-Y"}]}
+    cases = [{"id": "x", "selector": '[data-sbx-el="SBX-A-EL-X"]'},
+             {"id": "xc", "selector": '[data-sbx-part="SBX-A-EL-X:CLOSE"]'},
+             {"id": "y", "selector": '[data-sbx-el="SBX-A-EL-Y"]'}]
+    _, own = lot_split.part_material(spec, cases, ["SBX-A-EL-X"])
+    assert [c["id"] for c in own] == ["x", "xc"]
+    assert lot_split.component_bytes(spec, {"cases": cases}, ["SBX-A-EL-X"]) > \
+        lot_split.component_bytes(spec, {"cases": cases[:1]}, ["SBX-A-EL-X"])
+    assert [c["id"] for c in gate.filter_elements(cases, ["SBX-A-EL-X"])] == ["x", "xc"]
+    assert [c["id"] for c in gate.filter_elements(cases, ["SBX-A-EL-Y"])] == ["y"]

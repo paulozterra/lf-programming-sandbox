@@ -202,6 +202,10 @@ VISUAL_NOTE = ("Especificación visual de la pantalla (CHG-1009), derivada del p
                "visibles (frontend-visual-suite, archivo suite_path) sobre la página real. Un activo cuyo approval "
                "no es APPROVED no se usa: va su fallback.")
 VISUAL_SCHEMA = "LF_LOT_VISUAL_SPEC_V2"
+VISUAL_PART_NOTE = ("Este lote es una parte de la pantalla (CHG-1047, reparto por componente): aquí van tus "
+                    "componentes (composición, anatomía y sus casos medibles, completos); los demás se nombran "
+                    "en other_regions. La prueba visual corre los casos de gate_elements: los tuyos y los de las "
+                    "partes anteriores, que ya pasan en main y no debes romper.")
 VISUAL_MAX_BYTES = 48_000
 # CHG-1077: the V3 form (states, dialog anatomy, edges) of a screen; the lot
 # itself must still fit max_context_bytes (context_fit, CP3.4).
@@ -238,11 +242,12 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
     from pilot.ux import visual_ledger, visual_spec, visual_tests
     try:
-        suite = visual_ledger.gated_suite(task_spec)
+        scope = visual_ledger.gate_scope(task_spec)
     except (AttributeError, TypeError):
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
-    if suite is None:
+    if scope is None:
         return None
+    suite = scope["suite"]
     spec_path = Path(suite).parent / visual_spec.SPEC_FILE
     spec_file, suite_file = root / spec_path, root / suite
     if any(p.is_symlink() or not p.is_file() for p in (spec_file, suite_file)):
@@ -262,6 +267,19 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_DESALINEADA")
     import hashlib
     cases = json.loads(expected.decode("utf-8"))
+    shown = {k: v for k, v in spec.items() if k != "criteria"}
+    part = {}
+    if scope["part_elements"] is not None:
+        # CHG-1047: a part of a lot split by component: its own components and
+        # their cases; the earlier parts' cases run as regression (on main).
+        from pilot.orchestrator import lot_split
+        known = {e for _, members in lot_split.components(spec) for e in members}
+        if not set(scope["part_elements"]) <= known:
+            _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+        shown, own = lot_split.part_material(spec, cases["cases"], scope["part_elements"])
+        cases = {**cases, "cases": own}
+        part = {"part": {"note": VISUAL_PART_NOTE, "elements": list(scope["part_elements"]),
+                         "gate_elements": scope["elements"] or "ALL"}}
     v3 = any(k in case for case in cases["cases"] for k in NEW_CASE_KEYS)
     doc = {"schema_version": VISUAL_SCHEMA_V3 if v3 else VISUAL_SCHEMA,
            "note": VISUAL_NOTE + (VISUAL_NOTE_V3 if v3 else ""), "run": slug, "area": area,
@@ -269,7 +287,7 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
            "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
            "suite_sha256": hashlib.sha256(expected).hexdigest(),
            "criteria_in_suite": len(spec["criteria"]),
-           "spec": {k: v for k, v in spec.items() if k != "criteria"},
+           "spec": shown, **part,
            "suite": _compact_suite_v3(cases, spec) if v3 else _compact_suite(cases, spec)}
     if len(visual_bytes(doc)) > (VISUAL_MAX_BYTES_V3 if v3 else VISUAL_MAX_BYTES):
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")

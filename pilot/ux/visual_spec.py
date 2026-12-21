@@ -129,6 +129,25 @@ def hook_selector(spec: dict, element: str, part: str | None = None) -> str:
     return f'[{spec["hooks"]["attribute"]}="{element}"]'
 
 
+def selector_element(spec: dict, selector) -> str | None:
+    """The element a suite case's selector measures: its own hook or one part
+    of its anatomy ("<element>:<part>"); None for any other selector. The lot
+    split (CHG-1047) groups cases by it, so a part travels with its element."""
+    if not isinstance(selector, str):
+        return None
+    hooks = spec.get("hooks") or {}
+    for attribute in (hooks.get("attribute"), hooks.get("part_attribute")):
+        prefix = f'[{attribute}="'
+        if attribute and selector.startswith(prefix) and selector.endswith('"]'):
+            element, sep, part = selector[len(prefix):-2].partition(":")
+            if attribute == hooks.get("part_attribute") and not (sep and LABEL.fullmatch(part)):
+                return None
+            if attribute == hooks.get("attribute") and sep:
+                return None
+            return element if CODE.fullmatch(element) else None
+    return None
+
+
 def target_selector(spec: dict, target: str) -> str:
     """A state step's target: "<element>" or "<element>:<part>"."""
     element, _, part = target.partition(":")

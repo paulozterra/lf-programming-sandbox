@@ -248,6 +248,33 @@ def routes(package: dict, lots: dict, *, root: Path | None = None) -> list[dict]
     return out
 
 
+SPLIT_CLASSIFICATION = "REPARTO_INSUFICIENTE"
+SPLIT_REASON_TEXT = {
+    "NO_DIVISIBLE": ("solo se reparte por componente un lote FRONTEND de una pantalla con especificación "
+                     "visual; este no lo es"),
+    "NINGUN_REPARTO_CABE": ("ningún reparto por componente deja todas sus partes dentro del presupuesto: lo de "
+                            "toda la pantalla ya no cabe"),
+}
+
+
+def split_decisions(screen: str, insufficient: list[dict]) -> list[dict]:
+    """CHG-1047: a lot whose context does not fit and cannot be split so that
+    every part fits: the owner decides (PG-04 C6 / PG-07 C3)."""
+    result = []
+    for row in insufficient:
+        result.append({
+            "code": f"REQUIRES_DECISION:{screen}:REPARTO#{row['lot_id']}",
+            "classification": SPLIT_CLASSIFICATION,
+            "question": (f"El contexto del lote {row['area']} `{row['lot_id']}` no cabe en su presupuesto "
+                         f"(`{row['measure']}`) y {SPLIT_REASON_TEXT[row['reason']]}. ¿Cómo se sigue?"),
+            "options": ["RECORTAR_EL_ALCANCE_EN_LA_FICHA", "REPARTO_MANUAL_DEL_OWNER",
+                        "REFERENCIA_BAJO_DEMANDA_DE_LO_COMUN"],
+            "origin": {"ficha_path": "ficha:", "source_refs": []},
+            "file": row["lot_id"],
+        })
+    return sorted(result, key=lambda d: d["code"])
+
+
 def route_decisions(screen: str, found: list[dict]) -> list[dict]:
     """The BLOQUEA decisions of the routes no FRONTEND lot may publish."""
     result = []
