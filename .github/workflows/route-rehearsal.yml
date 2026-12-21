@@ -66,6 +66,12 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # to) through the uncharged precheck with the lot assigned to Claude only
 # inside the process, plus the real lane's refusal of it; closed facts (verdicts
 # only), examiner job, no token, never an exam (that leg is the owner's call).
+# CHG-1200 adds request_date and visual_spec (t7-dry, t7-remark,
+# context-split: the request's date, so a rehearsal takes the path of a request
+# created after a cut, and a synthetic visual specification for its ficha in
+# the throwaway tree; empty keeps every rehearsal as before) and context-split:
+# the side's context measure and split in T7, CP3.6 (before the exam request)
+# and the CP3.4 net, two T7 runs in disposable clones, offline, no token.
 # A PR that changes the rehearsal tool reruns the known cases of
 # pilot/rehearsal/self_test_cases.json (the only pull_request use).
 # Never a trigger of CP3.6, policy C, the Train or the watchdog (none lists
@@ -86,9 +92,9 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40, shadow-proposal]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40, shadow-proposal, context-split]
       request:
-        description: "t7-dry and t7-remark: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure; shadow-proposal: <task> <40-hex commit of lf/shadow-proposal/<task>>"
+        description: "t7-dry, t7-remark and context-split: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure; shadow-proposal: <task> <40-hex commit of lf/shadow-proposal/<task>>"
         required: false
         type: string
         default: ""
@@ -112,6 +118,16 @@ on:
         required: false
         type: string
         default: "1300"
+      request_date:
+        description: "t7-dry, t7-remark, context-split (CHG-1200): request date, YYYY-MM-DDTHH:MM:SSZ or now; empty: 2026-12-07T00:00:00Z (T7 kinds, as before) or now (context-split)"
+        required: false
+        type: string
+        default: ""
+      visual_spec:
+        description: "t7-dry, t7-remark, context-split (CHG-1200): synthetic (the size of the login's) or synthetic:<1-12 criteria per element and view>; empty: none"
+        required: false
+        type: string
+        default: ""
       notes:
         description: Short free text for the summary
         required: false
@@ -166,6 +182,8 @@ jobs:
           INPUT_UNDO_REF: ${{ inputs.undo_ref }}
           INPUT_MAX_CALLS: ${{ inputs.max_calls }}
           INPUT_NOTES: ${{ inputs.notes }}
+          INPUT_REQUEST_DATE: ${{ inputs.request_date }}
+          INPUT_VISUAL_SPEC: ${{ inputs.visual_spec }}
         run: python3 -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py plan
 
   # Base side: main code only (the base commit is checked to be on main). The
