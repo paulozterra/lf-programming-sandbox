@@ -563,7 +563,8 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # labeled keeps the owner-label path (evaluate_human_labeled, rule 8); every
     # other family unchanged (pilot/test_chg1110_closure_policy.py,
     # pilot/test_policy_c_human_conflict.py).
-    "pilot/auto_integrate.py": "a82ba39c864071caae9b57bfe8bd526f0739bf2cfe8d84ee51599a96dfc858b6",
+    # Merged with CHG-1048 (Policy C accepts the plan-split draft of CP3.6).
+    "pilot/auto_integrate.py": "e85b9bd90b817471dc4d63ac061d98d2400f2ab6e081ff28b52a88c197656199",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     # CHG-1027 (owner, 17/12/2026: raise the visible output limit of the

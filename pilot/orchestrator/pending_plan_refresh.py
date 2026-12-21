@@ -167,3 +167,90 @@ def refresh(root: Path, request: str, completed: dict, *,
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
     return sorted(writes)
+
+
+def split(root: Path, request: str, completed: dict, entry: dict) -> list[str]:
+    """CHG-1048: the published plan with one pending lot split again
+    (lot_split.add_split, parts after the first at the end of the plan), its
+    pending templates and chain plans regenerated with the current generator,
+    as ``refresh`` does. Return the repository paths rewritten.
+
+    Never a completed lot or a part (a split is never chained), and every task
+    already planned keeps its name: the split lot's task becomes part 1, the
+    other parts get new tasks after the last one (PLAN_SPLIT_IDENTITY_CHANGED
+    otherwise). The caller (CP3.6) publishes the result as the T26 auxiliary
+    plan PR, so it enters main through Policy C and the Train."""
+    from pilot.orchestrator import lot_split
+    root = Path(root)
+    folder = storage_path("requests_root", root=root) / request
+    lots = _read(folder / "lots.json")
+    state = _read(folder / "state.json")
+    if state.get("lots_sha256") != hashlib.sha256(canonical(lots)).hexdigest():
+        raise PlanRefreshBlocked("PLAN_REFRESH_LOTS_SHA_DRIFT")
+    by_id = {lot["id"]: lot for lot in lots["lots"]}
+    target = by_id.get(entry.get("lot_id"))
+    if target is None or entry["lot_id"] in completed or target.get("split_of"):
+        raise PlanRefreshBlocked("PLAN_SPLIT_LOT_INVALID")
+    try:
+        split_doc = lot_split.add_split(lots, entry)
+    except lot_split.SplitBlocked as exc:
+        raise PlanRefreshBlocked("PLAN_SPLIT_INVALID:" + str(exc)) from None
+    done = set(completed)
+    pending = {lot["id"] for lot in split_doc["lots"]} - done
+    refreshed = dict(split_doc, lots=with_affected_tests(root, request, split_doc["lots"],
+                                                        only_ids=pending))
+    for before in lots["lots"]:
+        if before["id"] in done and before not in refreshed["lots"]:
+            raise PlanRefreshBlocked("PLAN_REFRESH_COMPLETED_LOT_CHANGED")
+    import generate_chain
+    drift = {path for proof in completed.values()
+             for path in proof.get("expected_files", []) if isinstance(path, str)}
+    try:
+        result = generate_chain.generate(str(root), request, refreshed,
+                                         persist=False, allow_source_drift=drift,
+                                         completed=completed)
+    except ProjectConfigError:
+        raise
+    except ValueError as exc:
+        raise PlanRefreshBlocked("PLAN_REFRESH_GENERATION_FAILED:"
+                                 + str(exc).split(":", 1)[0]) from None
+    stored = storage_path("chain_plans_root", root=root) / (request + ".json")
+    published = folder / "chain_plan.json"
+    old_plan = _read(published if published.is_file() else stored)
+    before = {b["lot_id"]: b["task_name"] for b in old_plan["bindings"]}
+    after = {b["lot_id"]: b["task_name"] for b in result["plan"]["bindings"]}
+    first = lot_split.part_id(entry["lot_id"], 1)
+    renamed = {**before, first: before.get(entry["lot_id"])}
+    renamed.pop(entry["lot_id"], None)
+    if any(after.get(lot_id) != task for lot_id, task in renamed.items()):
+        raise PlanRefreshBlocked("PLAN_SPLIT_IDENTITY_CHANGED")
+    if lot_split.task_name_collision(list(after.values())) is not None:
+        raise PlanRefreshBlocked("PLAN_SPLIT_TASK_NAME_AMBIGUOUS")
+    writes: dict[str, bytes] = {}
+    for lot in refreshed["lots"]:
+        if lot["id"] in done:
+            continue
+        binding = next(b for b in result["plan"]["bindings"] if b["lot_id"] == lot["id"])
+        path = binding["template_path"]
+        current = root / path
+        old = _read(current) if current.exists() else None
+        new = result["templates"][path]
+        if old is not None and old["task_spec"].get("task_id") != new["task_spec"].get("task_id"):
+            raise PlanRefreshBlocked("PLAN_REFRESH_IDENTITY_CHANGED")
+        if old != new:
+            writes[path] = generate_chain.canonical(new)
+    writes[f"pilot/runs/{request}/lots.json"] = canonical(refreshed)
+    writes[f"pilot/runs/{request}/state.json"] = canonical(
+        dict(state, lots_sha256=hashlib.sha256(canonical(refreshed)).hexdigest(),
+             **({"lot_count": len(refreshed["lots"])} if "lot_count" in state else {})))
+    for plan_rel in (f"pilot/runs/{request}/chain_plan.json",
+                     f"pilot/orchestrator/chain_plans/{request}.json"):
+        if (root / plan_rel).exists():
+            writes[plan_rel] = generate_chain.canonical(result["plan"])
+    for path, content in sorted(writes.items()):
+        target_path = root / path
+        if target_path.is_symlink():
+            raise PlanRefreshBlocked("PLAN_REFRESH_OUTPUT_SYMLINK")
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_bytes(content)
+    return sorted(writes)

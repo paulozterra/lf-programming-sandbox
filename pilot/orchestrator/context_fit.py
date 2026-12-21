@@ -357,6 +357,98 @@ def cp36_line(root: Path, run: str, lot: dict, binding: dict, integrated: set[st
     return [line("CP36_CONTEXT_FIT", row), "API_CALLS:CP36_CONTEXT_FIT:0"]
 
 
+def _commit_tree(tree: Path, message: str) -> None:
+    """Commit what was written in a snapshot clone and point its main there,
+    as ``snapshot`` does (CP3.4 measures a committed base main contains)."""
+    _git(tree, "add", "--all")
+    _git(tree, "-c", "user.name=context-fit", "-c", "user.email=context-fit@invalid",
+         "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+         "--allow-empty", "-m", message)
+    measured = _git(tree, "rev-parse", "HEAD")
+    for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+        _git(tree, "update-ref", ref, measured)
+
+
+def published_split(root: Path, run: str, lot: dict, binding: dict, completed: dict,
+                    prefix: str = "CP36_CONTEXT_FIT") -> dict:
+    """CHG-1048 (ENFORCED request, a PUBLISHED plan): the lot measured exactly
+    on ``root``'s main with its integrated dependencies (``completed``). When
+    it does not fit, the fewest parts that all fit, each one measured on a
+    disposable clone where the split plan (pending_plan_refresh.split, parts
+    after the first at the end of the plan) is committed; a part whose
+    predecessor part is not integrated is a lower bound, as in T7.
+
+    {"verdict": FITS | UNMEASURED | "SPLIT" | "INSUFFICIENT", "lines": [...],
+     "entry": the split (SPLIT), "reason": NO_DIVISIBLE | NINGUN_REPARTO_CABE}.
+    Nothing is written to ``root``. API: no call."""
+    from pilot.orchestrator import lot_split
+    from pilot.orchestrator.pending_plan_refresh import split as plan_split, PlanRefreshBlocked
+    from pilot.ux import visual_lot, visual_spec
+    policy()
+    integrated = set(completed)
+    with snapshot(root) as tree:
+        template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
+        row = measure(tree, run, lot, binding["task_name"], template, integrated=integrated)
+    lines = [line(prefix, row)]
+    if row["verdict"] != EXCEEDS:
+        return {"verdict": row["verdict"], "lines": lines + [f"API_CALLS:{prefix}:0"]}
+    visual = visual_lot.binding(Path(root), run)
+    if not lot_split.splittable(lot, visual):
+        lines.append(f"{prefix}:SPLIT:{lot['id']}:NO_DIVISIBLE")
+        return {"verdict": "INSUFFICIENT", "reason": "NO_DIVISIBLE", "row": row,
+                "lines": lines + [f"API_CALLS:{prefix}:0"]}
+    from pilot.config.project_config import storage_path
+    folder = storage_path("requests_root", run, root=Path(root))
+    package = json.loads((folder / "analysis.json").read_text("utf-8"))
+    ficha = Path(root) / Path(visual["path"]).parent
+    spec = visual_spec.load(ficha / visual_spec.SPEC_FILE)
+    suite = json.loads((Path(root) / visual["path"]).read_text("utf-8"))
+    contract = json.loads((ficha / "screen_contract.json").read_text("utf-8")).get("contract") or {}
+    for k in range(2, min(len(lot_split.components(spec)), lot_split.MAX_PARTS) + 1):
+        parts = lot_split.candidate(lot, k, package=package, contract=contract, spec=spec, suite=suite)
+        if parts is None:
+            lines.append(f"{prefix}:SPLIT:{lot['id']}:K{k}:SIN_PARTICION_VALIDA")
+            continue
+        entry = lot_split.split_entry(lot, parts, line(prefix, row), append=True)
+        with snapshot(root) as tree:
+            try:
+                plan_split(Path(tree), run, completed, entry)
+            except PlanRefreshBlocked as exc:
+                lines.append(f"{prefix}:SPLIT:{lot['id']}:K{k}:{str(exc)[:80]}")
+                continue
+            lots = json.loads((storage_path("requests_root", run, root=Path(tree))
+                               / "lots.json").read_text("utf-8"))
+            plans = [storage_path("requests_root", run, root=Path(tree)) / "chain_plan.json",
+                     storage_path("chain_plans_root", root=Path(tree)) / (run + ".json")]
+            chain = json.loads(next(p for p in plans if p.is_file()).read_text("utf-8"))
+            ids = {p["id"] for p in parts}
+            # What a part's earlier parts will write, still empty (LOWER_BOUND).
+            for rel in sorted({path for part in lots["lots"] if part["id"] in ids
+                               for path in pending_writes(part, lots, integrated)}):
+                target = Path(tree) / rel
+                if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(b"")
+            _commit_tree(Path(tree), "context-fit: split plan of the measured tree")
+            bindings = {b["lot_id"]: b for b in chain["bindings"]}
+            measured = {}
+            for part in lots["lots"]:
+                if part["id"] in ids:
+                    tb = bindings[part["id"]]
+                    tpl = json.loads((Path(tree) / tb["template_path"]).read_text("utf-8"))
+                    measured[part["id"]] = measure(tree, run, part, tb["task_name"], tpl,
+                                                   integrated=integrated)
+        lines += [line(f"{prefix}:SPLIT:K{k}", r) for r in measured.values()]
+        if len(measured) == len(parts) and all(r["verdict"] == FITS for r in measured.values()):
+            lines.append(f"{prefix}:SPLIT:{lot['id']}:OK:" + ",".join(
+                f"{p['id']}={'+'.join(p['components'])}" for p in parts))
+            return {"verdict": "SPLIT", "entry": entry, "row": row,
+                    "lines": lines + [f"API_CALLS:{prefix}:0"]}
+    lines.append(f"{prefix}:SPLIT:{lot['id']}:NINGUN_REPARTO_CABE")
+    return {"verdict": "INSUFFICIENT", "reason": "NINGUN_REPARTO_CABE", "row": row,
+            "lines": lines + [f"API_CALLS:{prefix}:0"]}
+
+
 def main(argv=None) -> int:
     """Rehearsal: ``context_fit.py <run>`` measures every lot of a stored
     request on this checkout (read only)."""
