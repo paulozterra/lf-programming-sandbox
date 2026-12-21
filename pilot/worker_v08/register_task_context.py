@@ -383,6 +383,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              request_memory: bytes | None = None,
              reuse_view_requirements: list[str] | None = None,
              yield_foreign_sources: bool = False,
+             reference_material: list[str] | None = None,
              visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
     # CHG-1027: visible_output_limits=False only to replay a registration
     # written before CHG-1027 (t4_admission, visible_output_limit.limits_applied).
@@ -557,8 +558,25 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             slug = run_slug(spec.get("context_path_patterns", []))
             if slug is not None:
                 # CHG-1009: the template lets a gated FRONTEND lot carry its visual spec.
-                business = business_material(root, slug, list(requirement_ids), area, task_spec=spec)
+                if "especificacion_visual.json" in (reference_material or []):
+                    # CHG-1049: the visual spec's cap only while it is in the context.
+                    business = business_material(root, slug, list(requirement_ids), area,
+                                                 task_spec=spec, visual_capped=False)
+                else:
+                    business = business_material(root, slug, list(requirement_ids), area, task_spec=spec)
         except BusinessContextBlocked as exc:
+            block(str(exc))
+    # CHG-1049: only when the plan marks the lot (no split fits): the named
+    # screen-wide material leaves the model's context for an exact reference.
+    # The file stays, byte for byte, under referencias/ in the same folder
+    # (protected, out of context_path_patterns); referencias.json, in the
+    # context, gives its path, size and sha256. Absent -> identical to before.
+    referenced: dict[str, bytes] = {}
+    if reference_material is not None:
+        from context_references import split_material, ReferencesInvalid
+        try:
+            business, referenced = split_material(business, reference_material)
+        except ReferencesInvalid as exc:
             block(str(exc))
     names = ["profile.md", "skills.md", "protocolo.md"]
     if reuse_markdown is not None:
@@ -566,6 +584,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     if reuse_view is not None:
         names.append("reutilizacion_lote.json")
     names.extend(sorted(business))
+    references_raw = None
+    if referenced:
+        from context_references import index_bytes, reference_path
+        references_raw = index_bytes(task_name, referenced)
+        names.append("referencias.json")
     # T56: known errors from the EKB, looked up by a trusted step (already
     # sanitised). Absent → byte-identical to registrations before T56.
     if ekb_markdown is not None:
@@ -662,6 +685,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                            **({"reutilizacion_lote.json": digest(reuse_view)}
                               if reuse_view is not None else {}),
                            **{k: digest(v) for k, v in sorted(business.items())},
+                           **({"referencias.json": digest(references_raw)}
+                              if references_raw is not None else {}),
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
                            **({"ekb_manifest.json": digest(ekb_manifest)}
                               if ekb_manifest is not None else {}),
@@ -680,6 +705,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
            if reuse_changes else {}),
         # CHG-1061: what the model did not read (absent when nothing yielded).
         **({"context_yielded_foreign_sources": yielded} if yielded else {}),
+        # CHG-1049: the material the model reads by exact reference.
+        **({"context_references": [{"name": k, "path": reference_path(task_name, k),
+                                    "sha256": digest(referenced[k]), "bytes": len(referenced[k])}
+                                   for k in reference_material if k in referenced]}
+           if referenced else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},
         "production_authority": False,
@@ -691,6 +721,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     if reuse_view is not None:
         values.append(reuse_view)
     values.extend(business[k] for k in sorted(business))
+    if references_raw is not None:
+        values.append(references_raw)
     if ekb_markdown is not None:
         values.append(ekb_markdown)
     if ekb_manifest is not None:
@@ -705,6 +737,12 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     cap = min(budget, dest.get("max_context_bytes", budget))
     if existing + sum(map(len, artifacts.values())) > cap:
         block("CONTEXT_BUDGET_EXCEEDED")
+    # CHG-1049: committed with the registration, never in the context.
+    assert_generated_context_clean({reference_path(task_name, k): v for k, v in referenced.items()})
+    for name, raw in sorted(referenced.items()):
+        artifacts[reference_path(task_name, name)] = raw
+        if reference_path(task_name, name) not in protected:
+            protected.append(reference_path(task_name, name))
     dest["context_path_patterns"] = context
     dest["protected_path_patterns"] = protected
     dest["acceptance_commands"] = commands

@@ -189,10 +189,15 @@ def split(root: Path, request: str, completed: dict, entry: dict) -> list[str]:
         raise PlanRefreshBlocked("PLAN_REFRESH_LOTS_SHA_DRIFT")
     by_id = {lot["id"]: lot for lot in lots["lots"]}
     target = by_id.get(entry.get("lot_id"))
-    if target is None or entry["lot_id"] in completed or target.get("split_of"):
+    # CHG-1049: an entry with "material" marks a lot (a part too) that reads
+    # the screen-wide material by exact reference; no lot is added or moved.
+    reference = "material" in entry
+    if (target is None or entry["lot_id"] in completed
+            or (target.get("split_of") and not reference)):
         raise PlanRefreshBlocked("PLAN_SPLIT_LOT_INVALID")
     try:
-        split_doc = lot_split.add_split(lots, entry)
+        split_doc = (lot_split.add_reference(lots, entry) if reference
+                     else lot_split.add_split(lots, entry))
     except lot_split.SplitBlocked as exc:
         raise PlanRefreshBlocked("PLAN_SPLIT_INVALID:" + str(exc)) from None
     done = set(completed)
@@ -219,9 +224,11 @@ def split(root: Path, request: str, completed: dict, entry: dict) -> list[str]:
     old_plan = _read(published if published.is_file() else stored)
     before = {b["lot_id"]: b["task_name"] for b in old_plan["bindings"]}
     after = {b["lot_id"]: b["task_name"] for b in result["plan"]["bindings"]}
-    first = lot_split.part_id(entry["lot_id"], 1)
-    renamed = {**before, first: before.get(entry["lot_id"])}
-    renamed.pop(entry["lot_id"], None)
+    renamed = dict(before)
+    if not reference:
+        first = lot_split.part_id(entry["lot_id"], 1)
+        renamed = {**before, first: before.get(entry["lot_id"])}
+        renamed.pop(entry["lot_id"], None)
     if any(after.get(lot_id) != task for lot_id, task in renamed.items()):
         raise PlanRefreshBlocked("PLAN_SPLIT_IDENTITY_CHANGED")
     if lot_split.task_name_collision(list(after.values())) is not None:
