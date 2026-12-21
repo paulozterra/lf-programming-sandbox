@@ -257,3 +257,19 @@ def test_t4_and_f1c_know_the_references():
     assert '"yield_foreign_sources": True' in t4
     f1c = _src("pilot/orchestrator/intervention_report.py")
     assert 'receipt.get("context_references")' in f1c and 'context + "referencias/"' in f1c
+
+
+def test_the_visual_caps_only_while_the_spec_is_in_the_context():
+    bc = _src("pilot/worker_v08/business_context.py")
+    assert "if capped and len(visual_bytes(doc)) > VISUAL_MAX_BYTES:" in bc
+    rtc = _src("pilot/worker_v08/register_task_context.py")
+    assert '"especificacion_visual.json" in (reference_material or [])' in rtc
+    assert "task_spec=spec, visual_capped=False)" in rtc
+    brief = _src("pilot/orchestrator/examiner_brief.py")
+    assert 'capped=not by_reference' in brief and 'capped=not brief["visual_spec"].get("by_reference")' in brief
+
+
+def test_visual_material_without_the_cap_is_the_same_document(monkeypatch):
+    import business_context as bc
+    monkeypatch.setattr(bc, "VISUAL_MAX_BYTES", 10)
+    assert bc.visual_material(ROOT, None, "req-9", "FRONTEND", capped=False) is None   # no gate: unchanged

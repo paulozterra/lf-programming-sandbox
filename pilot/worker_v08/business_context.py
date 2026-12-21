@@ -63,7 +63,7 @@ def _contract_sections(package: dict) -> dict:
 
 
 def material(root: Path, slug: str, requirement_ids: list[str], area: str,
-             task_spec: dict | None = None) -> dict:
+             task_spec: dict | None = None, *, visual_capped: bool = True) -> dict:
     """Return {name: bytes} for the lot, or {} when the run has no A9 package.
     ``task_spec`` (the lot's registered template) only adds the screen's
     visual spec when the lot runs the visual suite (CHG-1009)."""
@@ -128,7 +128,7 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str,
     deferred = deferred_material(package, slug, area)
     if deferred is not None:
         out["diferido.json"] = deferred
-    visual = visual_material(Path(root), task_spec, slug, area)
+    visual = visual_material(Path(root), task_spec, slug, area, capped=visual_capped)
     if visual is not None:
         out["especificacion_visual.json"] = visual
     return {name: (visual_bytes(doc) if name == "especificacion_visual.json" else
@@ -208,7 +208,8 @@ VISUAL_PART_NOTE = ("Este lote es una parte de la pantalla (CHG-1047, reparto po
 VISUAL_MAX_BYTES = 48_000
 
 
-def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) -> dict | None:
+def visual_material(root: Path, task_spec: dict | None, slug: str, area: str, *,
+                    capped: bool = True) -> dict | None:
     """CHG-1009 (owner decision 16/12/2026, row 16): the lot's visual spec,
     only for a FRONTEND lot whose registered template runs the screen's visual
     suite (frontend-visual-suite, CHG-1006: ENFORCED stage and a request after
@@ -267,7 +268,9 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
            "criteria_in_suite": len(spec["criteria"]),
            "spec": shown, **part,
            "suite": _compact_suite(cases, spec)}
-    if len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
+    # CHG-1049: the cap protects the model's context; a spec read by exact
+    # reference (capped=False, only for a lot the plan marks) is not in it.
+    if capped and len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
     return doc
 

@@ -558,7 +558,12 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             slug = run_slug(spec.get("context_path_patterns", []))
             if slug is not None:
                 # CHG-1009: the template lets a gated FRONTEND lot carry its visual spec.
-                business = business_material(root, slug, list(requirement_ids), area, task_spec=spec)
+                if "especificacion_visual.json" in (reference_material or []):
+                    # CHG-1049: the visual spec's cap only while it is in the context.
+                    business = business_material(root, slug, list(requirement_ids), area,
+                                                 task_spec=spec, visual_capped=False)
+                else:
+                    business = business_material(root, slug, list(requirement_ids), area, task_spec=spec)
         except BusinessContextBlocked as exc:
             block(str(exc))
     # CHG-1049: only when the plan marks the lot (no split fits): the named
