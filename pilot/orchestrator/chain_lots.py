@@ -1424,7 +1424,9 @@ def _context_fit_gate(request: str, binding: dict, lot: dict,
         return None
     for out in result["lines"]:
         print(out, file=sys.stderr)
-    if result["verdict"] == "SPLIT":
+    if result["verdict"] in ("SPLIT", "REFERENCES"):
+        # CHG-1049: REFERENCES publishes the plan marking the lot that reads
+        # the screen-wide material by exact reference, in the same way.
         return publish_context_split(request, binding, completed, head, result["entry"])
     if result["verdict"] == "INSUFFICIENT":
         return context_split_insufficient(request, task, lot, result)
@@ -1462,7 +1464,9 @@ def context_net(request: str, binding: dict, lot: dict, completed: dict, head: s
         return None
     for out in result["lines"]:
         print(out, file=sys.stderr)
-    if result["verdict"] == "SPLIT":
+    if result["verdict"] in ("SPLIT", "REFERENCES"):
+        # CHG-1049: REFERENCES publishes the plan marking the lot that reads
+        # the screen-wide material by exact reference, in the same way.
         return publish_context_split(request, binding, completed, head, result["entry"])
     if result["verdict"] == "INSUFFICIENT":
         return context_split_insufficient(request, binding["task_name"], lot, result)
@@ -1494,6 +1498,16 @@ def publish_context_split(request: str, binding: dict, completed: dict, head: st
             changed = plan_split(root, request, completed, entry)
         except PlanRefreshBlocked as exc:
             deny(str(exc))
+        if "material" in entry:
+            # CHG-1049: no split fits; same lot, same task, same rules.
+            review = draft(root, branch, request, changed,
+                           f"CHG-1049: el lote {entry['lot_id']} ({task}) no cabe en su contexto "
+                           "medido sobre main y ningún reparto cabe; lee por referencia exacta "
+                           f"({'+'.join(entry['material'])}): el registro los deja tal cual en "
+                           "main y en el contexto solo su ruta y sha256. Las reglas, la tarea y "
+                           "el examen no cambian.",
+                           f"exact references for {entry['lot_id']}")
+            return {"status": "PLAN_REFERENCES_DRAFT", "task": task, "paths": changed, **review}
         parts = ",".join(p["id"] for p in entry["parts"])
         review = draft(root, branch, request, changed,
                        f"CHG-1048: el lote {entry['lot_id']} ({task}) no cabe en su contexto "

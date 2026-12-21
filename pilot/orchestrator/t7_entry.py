@@ -249,8 +249,9 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     does not fit is split again here (context_fit.split_request), before any
     exam or attempt exists; the plan, its templates and its chain are written
     again with the parts. A lot that cannot be split so that every part fits
-    stops the request with the PG-10 packet (REPARTO_INSUFICIENTE: the owner
-    decides). Returns the plan and chain T7 goes on with."""
+    reads the screen-wide material by exact reference if that fits (CHG-1049);
+    otherwise it stops the request with the PG-10 packet (REPARTO_INSUFICIENTE:
+    the owner decides). Returns the plan and chain T7 goes on with."""
     from pilot.orchestrator import context_fit
     try:
         mode = context_fit.effective_mode(root, slug)

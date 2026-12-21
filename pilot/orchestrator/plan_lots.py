@@ -1300,7 +1300,7 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
     return document
 
 
-def write_split(root: Path, run: str, splits: list) -> dict:
+def write_split(root: Path, run: str, splits: list, references: list = ()) -> dict:
     """CHG-1047: T7, for a NEW request whose plan it just wrote: the same plan
     with ``splits`` applied (lot_split.apply), and its state. Only the plan
     this T7 run wrote, before anything consumes it: a stored plan that is
@@ -1316,7 +1316,8 @@ def write_split(root: Path, run: str, splits: list) -> dict:
             or state.get("lots_sha256")!=hashlib.sha256(output.read_bytes()).hexdigest()):
         blocked("LOTES_REPARTO_NO_PERMITIDO")
     try:
-        document=lot_split.apply(stored,splits)
+        # CHG-1049: and the lots that read screen material by exact reference.
+        document=lot_split.apply(stored,splits,list(references))
     except lot_split.SplitBlocked as exc:
         blocked(str(exc))
     future=canonical(document)

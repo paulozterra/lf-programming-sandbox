@@ -569,8 +569,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1029 (owner, 17/12/2026: owner label per lot): the owner-merged
     # draft lf/chain-programmer/<req>-<sha12> belongs to its request, like
     # chain-blocked; nothing else changes (test_chg1029_owner_label).
+    # CHG-1049 (owner, 21/12/2026: exact references on demand): F1C binds the
+    # material read by reference (referencias/) to the receipt's own list;
+    # nothing else changes (test_chg1049_context_references).
     "pilot/orchestrator/intervention_report.py":
-        "d90bbdb4b52e1dc8b240a89f2f03a462a430e79e96a49ea069e368d076f14506",
+        "c12e594c3b236609a5ca1b8afd030a40089dd0e0e1aadfdcb2b6939894cb0831",
     # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
     # Worker admits a successor attempt while its effective attempts stay
     # under its row's budget (lot_recovery.require_available; with budget 1,
