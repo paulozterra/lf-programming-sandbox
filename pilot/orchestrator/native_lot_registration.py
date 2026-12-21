@@ -324,8 +324,12 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             # register()'s own estimate refuses even the context without EKB
             # nor memory: the view first (CHG-1021), then, where it used to
             # stop, the foreign sources (CHG-1061), then the references (CHG-1049).
-            if "CONTEXT_BUDGET_EXCEEDED" not in str(exc) or not (
-                    use_view() or use_foreign() or use_references()):
+            # CHG-1049: for a lot that reads its visual spec by reference, the
+            # spec's own cap (it protects the context) is the same kind of stop.
+            over = "CONTEXT_BUDGET_EXCEEDED" in str(exc) or (
+                "CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE" in str(exc)
+                and "especificacion_visual.json" in (lot.get("context_references") or []))
+            if not over or not (use_view() or use_foreign() or use_references()):
                 raise
     first_view, first_foreign = dict(view_extra), dict(foreign_extra)
     first_reference = dict(reference_extra)

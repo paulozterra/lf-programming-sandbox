@@ -273,3 +273,24 @@ def test_visual_material_without_the_cap_is_the_same_document(monkeypatch):
     import business_context as bc
     monkeypatch.setattr(bc, "VISUAL_MAX_BYTES", 10)
     assert bc.visual_material(ROOT, None, "req-9", "FRONTEND", capped=False) is None   # no gate: unchanged
+
+
+def test_the_visual_cap_follows_the_cascade_only_for_a_lot_marked_with_it(monkeypatch):
+    calls = []
+
+    def register(template, *, reference_material=None, **_):
+        calls.append(reference_material)
+        if not reference_material:
+            raise nlr.ContextBlocked("REGISTER_CONTEXT_BLOCK:CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
+        return {"task_spec": {"max_context_bytes": 200000, "context_path_patterns": []}}, {G + "receipt.json": b"{}"}
+    monkeypatch.setattr(nlr, "register", register)
+    monkeypatch.setattr(nlr, "worker_context_bytes", lambda *a: 1000)
+    monkeypatch.setattr(nlr, "examinable_requirements", lambda lot: ["REQ-A"])
+    monkeypatch.setattr(nlr, "_lot_request_memory", lambda *a: (None, "REQUEST_MEMORY_DISABLED"))
+    with pytest.raises(nlr.ContextBlocked):
+        _run({lot_split.REFERENCES_KEY: ["pantalla.json"]})        # the spec stays in the context
+    assert calls == [None]
+    calls.clear()
+    _, _, statuses = _run({lot_split.REFERENCES_KEY: ["pantalla.json", "especificacion_visual.json"]})
+    assert calls[-1] == ["pantalla.json", "especificacion_visual.json"]
+    assert statuses["context_references"] == "CONTEXT_REFERENCES:pantalla.json+especificacion_visual.json"
