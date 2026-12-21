@@ -28,8 +28,10 @@ What this module decides, and nothing else:
   ``plan_lots`` reproduces the same bytes; ``unsplit`` gives PG-06 the plan
   its solutions were computed on.
 
-CHG-1112: a lot's ``reexamined_requirement_ids`` stay only on its last part,
-and ``candidate`` weighs them there.
+CHG-1112: a lot's ``reexamined_requirement_ids`` stay on EVERY part: the
+parts share the lot's files, so each part rewrites the files those reused
+rules depend on and examines them again; ``candidate`` weighs their text in
+every part.
 
 Parts: ``<lot>P<i>`` (``SOL-003P1``...), the original lot's fields with their
 own ``requirement_ids``, ``visual_elements`` (own) and ``visual_gate_elements``
@@ -180,8 +182,8 @@ def candidate(lot: dict, k: int, *, package: dict, contract: dict, spec: dict,
     regions = requirement_regions(lot, package, contract, spec)
     weight = [component_bytes(spec, suite, members) for _, members in comps]
     req_weight = {rid: requirement_bytes(package, rid) for rid in lot["requirement_ids"]}
-    # CHG-1112: the reused rules the lot examines again go to the last part
-    # (the one that runs the whole suite); their text weighs there.
+    # CHG-1112: every part rewrites the lot's files, so every part examines
+    # the reused rules again; their text weighs in every part.
     again = sum(requirement_bytes(package, rid) for rid in lot.get(REEXAMINED_KEY) or [])
     best = None
     for cuts in itertools.combinations(range(1, n), k - 1):
@@ -195,7 +197,7 @@ def candidate(lot: dict, k: int, *, package: dict, contract: dict, spec: dict,
         if any(not rows for rows in owned):
             continue
         cost = max(sum(weight[c] for c in groups[g]) + sum(req_weight[r] for r in owned[g])
-                   + (again if g == k - 1 else 0)
+                   + again
                    for g in range(k))
         key = (cost, cuts)
         if best is None or key < best[0]:
@@ -238,8 +240,8 @@ def split_entry(lot: dict, parts: list[dict], reason: str, *, append: bool = Fal
 # so, here, so plan_lots replays it (PG-06) like a split.
 REFERENCE_MATERIAL = ("pantalla.json", "especificacion_visual.json",
                       # CHG-1112 (owner, 21/12/2026): the text of the reused rules
-                      # the lot's exam examines again, last; its list (code and
-                      # title) always stays in the context.
+                      # the lot's (or part's) exam examines again, last; its list
+                      # (code and title) always stays in the context.
                       "reglas_reexaminadas.json")
 REFERENCES_KEY = "context_references"
 REEXAMINED_KEY = "reexamined_requirement_ids"
@@ -308,10 +310,8 @@ def apply(document: dict, splits: list[dict], references: list[dict] | tuple = (
                             "visual_components": list(part["components"]),
                             "visual_elements": list(part["elements"]),
                             **({"visual_gate_elements": list(gate)} if i < k else {})})
-                if i < k:
-                    # CHG-1112: only the last part examines the reused rules
-                    # again (it runs the whole suite on the final files).
-                    row.pop(REEXAMINED_KEY, None)
+                # CHG-1112: the part keeps the lot's reexamined_requirement_ids:
+                # it rewrites the same files, so it examines those rules again.
                 (tail if i > 1 and entry.get("placement") == PLACEMENT_APPEND else out).append(row)
             continue
         deps = lot.get("depends_on") or []

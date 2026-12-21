@@ -291,42 +291,105 @@ def test_generate_chain_lets_the_lot_write_a_file_of_a_reexamined_rule():
 
 # --- with CHG-1047/1048/1049 (owner, 21/12/2026) ------------------------------------
 
+# The login's ficha (visual spec, suite and screen contract) pinned to main
+# a8056ecf (CHG-1077/1078 integrated), so a later change of the ficha does not
+# move these tests (CHG-0972). The package and lots are the ones of CHG-1047's
+# tests, built here.
+MAIN_A8056EC = "a8056ecf54300de54c39b6498149cbdd7868b2f5"
+LOGIN = "analysis/fixtures/sbx_saly_login"
+SPLIT_P = "SBX-SALY-LOGIN-"
+
+
 def _split_fixture():
-    sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
-    import test_chg1047_lot_split as t47
     from pilot.orchestrator import lot_split as ls
-    return t47, ls
+    spec = pinned_repo.read_json(f"{LOGIN}/visual_spec.json", MAIN_A8056EC)
+    suite = pinned_repo.read_json(f"{LOGIN}/visual_tests.json", MAIN_A8056EC)
+    contract = pinned_repo.read_json(f"{LOGIN}/screen_contract.json", MAIN_A8056EC)["contract"]
+    reqs, applicable = [], []
+    for suffix, rule in {"SCREEN": None, "TOGGLE": SPLIT_P + "R-AUTH-PASSWORD-TOGGLE",
+                         "SUBMIT": SPLIT_P + "R-AUTH-SINGLE-FLIGHT",
+                         "LINKS": SPLIT_P + "R-LINKS-PENDING"}.items():
+        code = rule or SPLIT_P + "R-" + suffix
+        reqs.append({"requirement_id": "REQ-" + SPLIT_P + "R-" + suffix, "source_requirement_id": code})
+        applicable.append({"rule_code": code, "titulo": "t " + suffix, "source_ref": "x://" + suffix})
+    package = {"requirements": reqs, "applicable_rules": applicable}
+    front = {"id": "SOL-003", "area": "FRONTEND", "depends_on": ["SOL-002"],
+             "requirement_ids": [r["requirement_id"] for r in reqs],
+             "write_paths": ["frontend/src/app/saly-login/page.tsx",
+                             "frontend/src/app/saly-recuperar/page.tsx"],
+             "characterized_by": "SOL-009"}
+    doc = {"schema_version": "CP33_LOTS_CANDIDATE_V1",
+           "lots": [{"id": "SOL-002", "area": "BACKEND", "depends_on": [],
+                     "requirement_ids": ["REQ-B"], "write_paths": ["S.java"]},
+                    copy.deepcopy(front),
+                    {"id": "SOL-004", "area": "FRONTEND", "depends_on": ["SOL-003"],
+                     "requirement_ids": ["REQ-Z"], "write_paths": ["z.tsx"]}],
+           "topological_order": ["SOL-002", "SOL-003", "SOL-004"], "pg06_source_inputs": {"k": 1}}
+    kw = {"package": package, "contract": contract, "spec": spec, "suite": suite}
+    return ls, doc, front, kw
 
 
-def test_only_the_last_part_examines_the_reused_rules_again_and_unsplit_is_exact():
-    t47, ls = _split_fixture()
+def test_the_split_fixture_is_pinned_not_read_from_the_live_ficha():
+    source = Path(__file__).read_text("utf-8")
+    fixture = source[source.index("def _split_fixture"):source.index("def test_the_split_fixture_is_pinned")]
+    assert "test_chg1047_lot_split" not in fixture and "read_text" not in fixture
+    assert fixture.count("MAIN_A8056EC)") == 3
+
+
+def test_every_part_examines_the_reused_rules_again_and_unsplit_is_exact():
+    # Owner (#1564, after CHG-1077/1078): every part rewrites the lot's files
+    # (saly-login/page.tsx, saly-recuperar/page.tsx), so every part examines
+    # the rules that reuse them again, not only the last one.
+    ls, doc, front, kw = _split_fixture()
     again = ["REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY"]
-    doc = t47._doc()
     doc["lots"][1][ls.REEXAMINED_KEY] = list(again)
     front = doc["lots"][1]
     for k in (2, 3):
-        parts = ls.candidate(front, k, package=t47.PACKAGE, contract=t47.CONTRACT,
-                             spec=t47.SPEC, suite=t47.SUITE)
+        parts = ls.candidate(front, k, **kw)
         split = ls.apply(doc, [ls.split_entry(front, parts, "T7_CONTEXT_FIT:x")])
         rows = [lot for lot in split["lots"] if lot.get("split_of") == "SOL-003"]
-        assert [lot.get(ls.REEXAMINED_KEY) for lot in rows] == [None] * (k - 1) + [again]
+        assert len(rows) == k
+        assert [lot.get(ls.REEXAMINED_KEY) for lot in rows] == [again] * k
+        assert all(lot["write_paths"] == front["write_paths"] for lot in rows)
         assert ls.unsplit(split) == doc
         assert ls.reapply(doc, split) == split
+    # A lot without the field splits as before: no part gets it.
+    plain = copy.deepcopy(doc)
+    plain["lots"][1].pop(ls.REEXAMINED_KEY)
+    parts = ls.candidate(plain["lots"][1], 2, **kw)
+    split = ls.apply(plain, [ls.split_entry(plain["lots"][1], parts, "T7_CONTEXT_FIT:x")])
+    assert not any(ls.REEXAMINED_KEY in lot for lot in split["lots"])
 
 
-def test_the_split_weighs_the_reexamined_rules_on_the_last_part():
-    t47, ls = _split_fixture()
-    front = copy.deepcopy(t47.FRONT)
-    plain = ls.candidate(front, 2, package=t47.PACKAGE, contract=t47.CONTRACT, spec=t47.SPEC, suite=t47.SUITE)
-    # Heavy rules examined again on the last part move the cut earlier (or keep it), never later.
-    package = copy.deepcopy(t47.PACKAGE)
+def test_the_split_weighs_the_reexamined_rules_in_every_part(monkeypatch):
+    ls, _, front, kw = _split_fixture()
+    front = copy.deepcopy(front)
+    package = copy.deepcopy(kw["package"])
     package["requirements"].append({"requirement_id": "REQ-SBX-SALY-LOGIN-R-HEAVY",
                                     "source_requirement_id": "SBX-SALY-LOGIN-R-HEAVY",
                                     "outcome": "x" * 400_000})
+    kw = dict(kw, package=package)
+    plain = ls.candidate(front, 2, **kw)
+    # The same text weighs in every part, so it never moves the cut (before,
+    # weighed on the last part only, it pushed the cut earlier).
     front[ls.REEXAMINED_KEY] = ["REQ-SBX-SALY-LOGIN-R-HEAVY"]
-    heavy = ls.candidate(front, 2, package=package, contract=t47.CONTRACT, spec=t47.SPEC, suite=t47.SUITE)
-    assert len(heavy[-1]["components"]) <= len(plain[-1]["components"])
-    assert heavy != plain
+    assert ls.candidate(front, 2, **kw) == plain
+    # And it is counted in each part's cost: record what candidate sums.
+    heavy = ls.requirement_bytes(package, "REQ-SBX-SALY-LOGIN-R-HEAVY")
+    seen = []
+    real_max = max
+
+    def spy(values, *a, **k):
+        values = list(values)
+        if not a and not k:  # the cost; max(..., default=0) picks a part index
+            seen.append(values)
+        return real_max(values, *a, **k)
+    monkeypatch.setattr(ls, "max", spy, raising=False)
+    ls.candidate(front, 2, **kw)
+    costs = [v for v in seen if len(v) == 2 and all(isinstance(x, int) for x in v)]
+    assert costs and all(min(v) >= heavy for v in costs)
+    source = Path(ls.__file__).read_text("utf-8")
+    assert "if g == k - 1" not in source and "row.pop(REEXAMINED_KEY" not in source
 
 
 def test_reference_options_add_the_reexamined_rules_only_for_a_lot_that_has_them():
