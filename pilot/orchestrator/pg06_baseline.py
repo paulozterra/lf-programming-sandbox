@@ -882,6 +882,20 @@ def _historical_source_view(root,sha,dest):
     return ledger
 
 
+def _view_contracts(root,sha,dest):
+    """CHG-1111: the versioned OpenAPI contracts of ``sha`` (public, like the
+    source roots) in the historical view, for a receipt that recorded the
+    other-screen service policy: T7 compared them. Older receipts never call it."""
+    from pilot.audit.historical_evidence import tree_blob
+    names=[n for n in git(root,"ls-tree","-r","--name-only",sha,"--","contracts").splitlines()
+           if re.fullmatch(r"contracts/[A-Za-z0-9_.-]+\.openapi\.yaml",n)]
+    for name in names:
+        target=Path(dest)/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(tree_blob(root,sha,name))
+    return names
+
+
 def _view_migration_version(atomize):
     """CHG-0848: atomize._next_version counts the migrations of `root` and also
     of the code checkout running it (atomize.HERE.parents[1]). When T7 sealed
@@ -1010,13 +1024,7 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
             foreign=ledger.get("foreign_service") if isinstance(ledger,dict) else None
             if foreign is not None:
                 from pilot.orchestrator.reuse_assessment import ReuseBlocked,foreign_service_input
-                # The versioned contracts T7 compared, at the source commit
-                # (public, like the source roots); only for such a receipt.
-                for name in git(root,"ls-tree","-r","--name-only",source_sha,"--","contracts").splitlines():
-                    if re.fullmatch(r"contracts/[A-Za-z0-9_.-]+\.openapi\.yaml",name):
-                        target=historical/name
-                        target.parent.mkdir(parents=True,exist_ok=True)
-                        target.write_bytes(tree_blob(root,source_sha,name))
+                _view_contracts(root,source_sha,historical)
                 try:
                     foreign=foreign_service_input(historical,package,foreign)
                 except ReuseBlocked:

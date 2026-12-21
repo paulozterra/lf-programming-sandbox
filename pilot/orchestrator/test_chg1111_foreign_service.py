@@ -27,6 +27,7 @@ from pilot.orchestrator.reuse_assessment import (FOREIGN_SERVICE_EVIDENCE, FOREI
                                                  foreign_service_input, index,
                                                  stored_foreign_service)
 
+ROOT = Path(__file__).resolve().parents[2]
 REQUESTS = pinned_repo.storage_roots()[0]
 # main once #1553 (CHG-1151, the Home ficha v2 with the owner's answers) was integrated
 MAIN_2B856F0 = "2b856f022e222c7df38cb311e77aef9805b66e3d"
@@ -281,3 +282,24 @@ def test_t7_gives_the_policy_only_to_a_new_request():
     assert "foreign_present, foreign = stored_foreign_service(root, slug)" in source
     assert "if not foreign_present and decision_gate:" in source
     assert "foreign_service=foreign)" in source
+
+
+def test_pg06_replays_the_decision_on_its_historical_view(tree, before, tmp_path):
+    """PG-06 replays a receipt with the policy on its partial source view:
+    with the contracts of the source commit materialized, the decision is the
+    one T7 took on the whole tree (the view alone has no unregistered contract)."""
+    from pilot.orchestrator import pg06_baseline
+    root, _ = tree
+    package, deps = before
+    view = tmp_path / "view"
+    view.mkdir()
+    registry = pg06_baseline._historical_source_view(ROOT, MAIN_2B856F0, view)
+    assert registry == _registry()
+    names = pg06_baseline._view_contracts(ROOT, MAIN_2B856F0, view)
+    assert CONTRACT in names
+    for name in names:
+        assert (view / name).read_bytes() == pinned_repo.show(name, MAIN_2B856F0)
+    replay = assess(index(view), package["requirements"], registry=registry, root=view,
+                    declared_dependencies=deps,
+                    foreign_service=foreign_service_input(view, package, dict(FOREIGN_SERVICE_POLICY)))
+    assert replay == _run(tree, package, deps)
