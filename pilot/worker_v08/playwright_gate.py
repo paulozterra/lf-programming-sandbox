@@ -172,6 +172,44 @@ def load_suite_file(root: Path, suite_file: str) -> list[dict]:
     return cases
 
 
+# CHG-1047: a lot split by component (pilot/orchestrator/lot_split.py) runs
+# the suite of its components only: ``--elements`` (its own elements and the
+# earlier parts', already passing on main) keeps the cases whose selector is
+# one of those elements' hooks; ``--part-elements`` (its own) only tells the
+# lot's context which cases are its own, and must be among the run's. A
+# filter that keeps no case, or names a malformed element, denies. Without
+# them the whole suite runs, exactly as before.
+ELEMENT = re.compile(r"SBX-[A-Z0-9-]{1,96}\Z")
+HOOK = re.compile(r'\[[a-z][a-z-]{0,47}="(SBX-[A-Z0-9-]{1,96})"\]\Z')
+
+
+def element_list(raw: str | None) -> list[str] | None:
+    if raw is None:
+        return None
+    items = raw.split(",")
+    if not items or any(not ELEMENT.fullmatch(x) for x in items) or len(set(items)) != len(items):
+        raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
+    return items
+
+
+def filter_elements(cases: list[dict], elements: list[str] | None,
+                    part_elements: list[str] | None = None) -> list[dict]:
+    """The cases of ``elements`` (all of them when None), see above."""
+    if part_elements is not None and elements is not None and not set(part_elements) <= set(elements):
+        raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
+    if elements is None:
+        return cases
+    wanted = set(elements)
+    kept = []
+    for case in cases:
+        hook = HOOK.fullmatch(case.get("selector", ""))
+        if hook and hook.group(1) in wanted:
+            kept.append(case)
+    if not kept:
+        raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_UNMATCHED")
+    return kept
+
+
 # --- CHG-0761: cases pending for a lot ---------------------------------------
 # A visible case corrected to the contract of a lot that is not integrated yet
 # (e.g. 560 px for req1005frontend22 while main still measures 512) carries
@@ -760,6 +798,8 @@ def main() -> int:
     parser.add_argument("--suite-file", help="CHG-1006: a ficha's visual_tests.json")
     parser.add_argument("--mutation-check", action="store_true",
                         help="each css/box case must fail under in-page mutations")
+    parser.add_argument("--elements", help="CHG-1047: run only these elements' cases")
+    parser.add_argument("--part-elements", help="CHG-1047: the lot's own elements (context only)")
     parser.add_argument("--text")
     parser.add_argument("--title")
     parser.add_argument("--timeout-ms", type=int, default=15000)
@@ -770,6 +810,11 @@ def main() -> int:
         if args.suite is not None or args.suite_file is not None:
             cases = (load_suite(args.root, args.suite) if args.suite is not None
                      else load_suite_file(args.root, args.suite_file))
+            if args.elements is not None or args.part_elements is not None:
+                if args.suite_file is None:
+                    raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
+                cases = filter_elements(cases, element_list(args.elements),
+                                        element_list(args.part_elements))
             if not cases:
                 print("BROWSER_SUITE_NO_CASES")
                 return 0

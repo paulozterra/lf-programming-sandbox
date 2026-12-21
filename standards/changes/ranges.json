@@ -24,7 +24,9 @@
     {"id": "despliegue", "from": 1100, "to": 1149,
      "holder": "sesión del despliegue"},
     {"id": "programador-claude", "from": 1150, "to": 1199,
-     "holder": "sesión del programador Claude (serie nueva: la 1028-1037 está agotada)"}
+     "holder": "sesión del programador Claude (serie nueva: la 1028-1037 está agotada)"},
+    {"id": "examen-api", "from": 1200, "to": 1249,
+     "holder": "sesión del examen y la API (serie nueva: la 1038-1049 está agotada; decisión del owner 21/12/2026)"}
   ],
   "grandfathered": {
     "note": "CHG ya anunciados en el título de un PR abierto al entrar este archivo (19/12/2026) que quedan fuera de toda serie: CHG-0921 (#1274, ficha del login) y CHG-0947 (#1322, H_REPORT de req-1306, de la ruta). Pueden integrarse con su número. Los CHG ya integrados nunca se revisan contra los rangos (regla 8).",

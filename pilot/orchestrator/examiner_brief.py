@@ -40,9 +40,14 @@ def _json(path: Path):
     return json.loads(path.read_text("utf-8"))
 
 
-def lot_for(lots: dict, write_paths: list[str]) -> dict:
+def lot_for(lots: dict, write_paths: list[str], *, root=None, request: str | None = None,
+            task: str | None = None) -> dict:
     rows = [lot for lot in lots.get("lots", []) if isinstance(lot, dict)
             and sorted(lot.get("write_paths") or []) == sorted(write_paths)]
+    if root is not None and request is not None:
+        # CHG-1047: the parts of a split lot share its write paths.
+        from pilot.orchestrator.lot_split import narrow
+        rows = narrow(root, request, task, rows)
     if len(rows) != 1:
         raise BriefBlocked("EXAMINER_BRIEF_LOT_UNRESOLVED")
     return rows[0]
@@ -333,13 +338,14 @@ VISUAL_INSTRUCTION = (
     "Ver EXAMINADOR_AUTOMATICO.md §3.")
 
 
-def visual_for(root: Path, spec: dict, request: str, area: str | None) -> dict | None:
+def visual_for(root: Path, spec: dict, request: str, area: str | None, *,
+               capped: bool = True) -> dict | None:
     """The lot's especificacion_visual.json (CHG-1009), or None for a lot
     without the visual gate. A spec that is missing, invalid, stale against
     its suite or too large blocks the brief, as it blocks GPT's context."""
     from pilot.worker_v08.business_context import BusinessContextBlocked, visual_material
     try:
-        return visual_material(Path(root), spec, request, str(area))
+        return visual_material(Path(root), spec, request, str(area), capped=capped)
     except BusinessContextBlocked as exc:
         raise BriefBlocked("EXAMINER_BRIEF_VISUAL_SPEC:" + str(exc)) from None
 
@@ -359,7 +365,7 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         raise BriefBlocked("EXAMINER_BRIEF_TEMPLATE_INVALID")
     if sorted(spec.get("write_path_patterns") or []) != sorted(write_paths):
         raise BriefBlocked("EXAMINER_BRIEF_SCOPE_MISMATCH")
-    lot = lot_for(_json(folder / "lots.json"), write_paths)
+    lot = lot_for(_json(folder / "lots.json"), write_paths, root=root, request=request, task=task)
     public_task(root, request, task, lot=lot.get("id"))
     bound = _lot_rules(lot)
     if (not isinstance(bound, list) or not all(isinstance(r, str) for r in bound)
@@ -377,7 +383,10 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
     existing = {rel: _read_small(root, rel) for rel in write_paths
                 if _read_small(root, rel) is not None}
     deferred = deferred_for(folder)
-    visual = visual_for(root, spec, request, lot.get("area"))
+    # CHG-1049: a lot that reads its visual spec by exact reference: the same
+    # spec, without the context's cap (the examiner reads it as GPT does).
+    by_reference = "especificacion_visual.json" in (lot.get("context_references") or [])
+    visual = visual_for(root, spec, request, lot.get("area"), capped=not by_reference)
     return {
         "schema_version": "LF_EXAMINER_BRIEF_V1",
         "issue": issue, "request": request, "task": task,
@@ -415,7 +424,8 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         **({"visual_spec": {"file": VISUAL_FILE, "spec_path": visual["spec_path"],
                             "spec_sha256": visual["spec_sha256"], "suite_path": visual["suite_path"],
                             "suite_sha256": visual["suite_sha256"], "suite_cases": visual["suite"]["cases"],
-                            "criteria_in_suite": visual["criteria_in_suite"]}} if visual else {}),
+                            "criteria_in_suite": visual["criteria_in_suite"],
+                            **({"by_reference": True} if by_reference else {})}} if visual else {}),
         "existing_write_path_content": existing,
         "publish": {
             "command": ["python3", "pilot/orchestrator/publish_exam.py",
@@ -536,7 +546,8 @@ def main() -> int:
             from pilot.worker_v08.business_context import visual_bytes
             template = _json(storage_path("requests_root", root=args.root) / args.request / "templates"
                              / f"{public_task(args.root, args.request, args.task)}.task.json")
-            doc = visual_for(args.root, template["task_spec"], args.request, brief["area"])
+            doc = visual_for(args.root, template["task_spec"], args.request, brief["area"],
+                             capped=not brief["visual_spec"].get("by_reference"))
             (out / VISUAL_FILE).write_bytes(visual_bytes(doc))
         (out / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=1), "utf-8")
         (out / "brief.md").write_text(render_md(brief), "utf-8")

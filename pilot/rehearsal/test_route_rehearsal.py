@@ -1689,3 +1689,148 @@ def test_shadow_self_test_case_pins_the_closed_facts():
     assert ref["exam_leg"] == "PENDIENTE_DECISION_OWNER"
     assert ref["workflows_on_shadow_branch"] == []
     assert ref["envelope_source"] == "STAND_IN_RELABELED"
+
+
+# ------------------------------------------------- CHG-1200: date, visual, context-split
+
+import context_split_rehearsal as csr  # noqa: E402
+import synthetic_visual_spec as svs  # noqa: E402
+
+
+@pytest.mark.parametrize("raw, code", [
+    ({"kind": "registry-diff", "request_date": "2026-12-23T00:00:00Z"}, "REHEARSAL_DATE_NOT_APPLICABLE"),
+    ({"kind": "t7-dry", "request": "modifica SBX-X", "request_date": "2026-12-23"}, "REHEARSAL_DATE_INVALID"),
+    ({"kind": "t7-dry", "request": "modifica SBX-X", "request_date": "2026-13-01T00:00:00Z"},
+     "REHEARSAL_DATE_INVALID"),
+    ({"kind": "t7-dry", "request": "modifica SBX-X", "request_date": "$(date)"}, "REHEARSAL_DATE_INVALID"),
+    ({"kind": "sweep-dry", "visual_spec": "synthetic"}, "REHEARSAL_VISUAL_NOT_APPLICABLE"),
+    ({"kind": "t7-dry", "request": "modifica SBX-X", "visual_spec": "synthetic:13"}, "REHEARSAL_VISUAL_INVALID"),
+    ({"kind": "t7-dry", "request": "modifica SBX-X", "visual_spec": "real"}, "REHEARSAL_VISUAL_INVALID"),
+    ({"kind": "context-split"}, "REHEARSAL_REQUEST_MISSING"),
+    ({"kind": "context-split", "request": "implementa $(id)"}, "REHEARSAL_REQUEST_INVALID"),
+])
+def test_chg1200_date_visual_and_context_split_rejections(repo, raw, code):
+    with pytest.raises(rr.Rejected) as exc:
+        _case(repo, **raw)
+    assert exc.value.code == code
+
+
+def test_chg1200_without_the_new_inputs_a_case_is_exactly_as_before(repo):
+    """Rule 8: no new key, so every rehearsal already run reproduces the same case and facts."""
+    for kind in ("t7-dry", "t7-remark"):
+        case = _case(repo, kind=kind, request="modifica SBX-X")
+        assert "request_date" not in case and "visual_spec" not in case
+    assert rr.T7_DATE == "2026-12-07T00:00:00Z"
+
+
+def test_chg1200_date_and_visual_reach_the_case(repo):
+    case = _case(repo, kind="t7-dry", request="implementa SBX-X", request_date="2026-12-23T00:00:00Z",
+                 visual_spec="synthetic")
+    assert case["request_date"] == "2026-12-23T00:00:00Z" and case["visual_spec"] == "synthetic"
+    now = _case(repo, kind="context-split", request="implementa SBX-X", request_date="now",
+                visual_spec="synthetic:10")
+    assert rr.REQUEST_DATE.fullmatch(now["request_date"]) and now["visual_spec"] == "synthetic:10"
+    assert "context-split" in rr.SELECTOR_KINDS and "context-split" in rr.DATE_KINDS
+    env = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main",
+           "INPUT_KIND": "context-split", "INPUT_REF": "lf/feature", "INPUT_REQUEST": "implementa SBX-X",
+           "INPUT_REQUEST_DATE": "2026-12-23T00:00:00Z", "INPUT_VISUAL_SPEC": "synthetic"}
+    [planned] = rr.plan(repo["path"], env)
+    assert planned["request_date"] == "2026-12-23T00:00:00Z" and planned["visual_spec"] == "synthetic"
+
+
+def test_chg1200_workflow_passes_the_new_inputs_through_the_environment():
+    doc = _workflow()
+    inputs = _on(doc)["workflow_dispatch"]["inputs"]
+    assert inputs["request_date"]["default"] == "" and inputs["visual_spec"]["default"] == ""
+    env = next(s for s in doc["jobs"]["plan"]["steps"] if s.get("id") == "plan")["env"]
+    assert env["INPUT_REQUEST_DATE"] == "${{ inputs.request_date }}"
+    assert env["INPUT_VISUAL_SPEC"] == "${{ inputs.visual_spec }}"
+
+
+def test_chg1200_execute_keeps_whole_matching_lines():
+    run = rr.execute([sys.executable, "-c", "import sys\nfor i in range(3000): print('x'*10, file=sys.stderr)\n"
+                      "print('T7_CONTEXT_FIT:a:b:1/2:FITS:EXACT', file=sys.stderr)\n"
+                      "for i in range(3000): print('y'*10, file=sys.stderr)"],
+                     ROOT, rr.clean_env(), keep=rr.T7_ROUTE_LINE)
+    assert run["kept_lines"] == ["T7_CONTEXT_FIT:a:b:1/2:FITS:EXACT"]
+    assert "kept_lines" not in rr.execute([sys.executable, "-c", "pass"], ROOT, rr.clean_env())
+
+
+def _ficha_tree(tmp_path):
+    for rel in ("analysis/fixtures/sbx_saly_home", "analysis/fixtures/sbx_saly_login"):
+        (tmp_path / rel).mkdir(parents=True)
+    for name in ("screen_contract.json", "elements.json"):
+        (tmp_path / "analysis/fixtures/sbx_saly_home" / name).write_bytes(
+            (ROOT / "analysis/fixtures/sbx_saly_home" / name).read_bytes())
+    (tmp_path / svs.TEMPLATE).write_bytes((ROOT / svs.TEMPLATE).read_bytes())
+    return tmp_path
+
+
+def test_chg1200_synthetic_visual_spec_is_valid_and_the_login_size(tmp_path):
+    from pilot.ux import visual_spec, visual_tests
+    tree = _ficha_tree(tmp_path)
+    facts = svs.write(tree, "sbx_saly_home", "auto")
+    assert facts["status"] == "VISUAL_SYNTHETIC_WRITTEN"
+    assert facts["spec_bytes"] >= facts["login_spec_bytes"] == (ROOT / svs.TEMPLATE).stat().st_size
+    assert facts["regions"] == {"BACKGROUND": 1, "HEADER": 7, "SIDEBAR": 9, "MAIN": 17, "OVERLAY": 4}
+    folder = tree / "analysis/fixtures/sbx_saly_home"
+    spec = visual_spec.load(folder / visual_spec.SPEC_FILE)
+    contract = json.loads((folder / "screen_contract.json").read_text("utf-8"))["contract"]
+    assert visual_spec.validate(spec) == [] and visual_spec.completeness(spec, contract) == []
+    assert (tree / visual_tests.ficha_suite_path("sbx_saly_home")).read_text("utf-8") == \
+        visual_tests.suite_text(visual_tests.generate(spec))
+    # never over a specification the ficha already has
+    assert svs.write(tree, "sbx_saly_home", "auto")["status"] == "VISUAL_SPEC_PRESENT"
+
+
+def test_chg1200_synthetic_visual_spec_fixed_size_and_generic_regions(tmp_path):
+    tree = _ficha_tree(tmp_path)
+    assert svs.write(tree, "sbx_saly_home", "10")["criteria"] == 1170     # the local rehearsal's size
+    codes = [f"SBX-Y-EL-{i}" for i in range(9)]
+    regions = svs.regions_for("sbx_unknown", codes)
+    assert list(regions) == ["HEADER", "MAIN", "SIDEBAR", "OVERLAY"]
+    assert [c for members in regions.values() for c in members] == codes
+    with pytest.raises(ValueError):
+        svs.regions_for("sbx_saly_home", codes)
+    assert svs.write(tree, "../x", "auto")["status"] == "VISUAL_SYNTHETIC_FAILED:FIXTURE_INVALID"
+
+
+def test_chg1200_context_split_picks_the_lots_t7_reports_as_not_fitting():
+    lines = ["T7_CONTEXT_FIT:req1frontend4:SOL-003:?/200000:EXCEEDS:LOWER_BOUND:CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE",
+             "T7_CONTEXT_FIT:req1frontend4:SOL-004:?/200000:UNMEASURED:LOWER_BOUND:REGISTER_CONTEXT_BLOCK:"
+             "CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE",
+             "T7_CONTEXT_FIT:req1backend3:SOL-002:82126/200000:FITS:LOWER_BOUND",
+             "T7_CONTEXT_FIT:req1backend5:SOL-005:?/200000:UNMEASURED:LOWER_BOUND:T1_AREA_INVALID"]
+    assert [m.group(1) for x in lines for m in [csr.EXCEEDS.match(x)] if m] == ["SOL-003", "SOL-004"]
+
+
+def test_chg1200_context_split_integrates_dependencies_with_stubs(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "keep.java").write_text("class Keep {}\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x")
+    lots = {"lots": [{"id": "A", "write_paths": ["keep.java", "new/V4__x.sql", "new/x.bin"]},
+                     {"id": "B", "depends_on": ["A"], "write_paths": ["b.tsx"]},
+                     {"id": "C", "depends_on": ["B"], "write_paths": ["c.tsx"]}]}
+    assert csr.closure(lots, "C") == ["B", "A"]
+    completed = csr.integrate(tmp_path, lots, ["A"])
+    assert completed["A"]["expected_files"] == ["keep.java", "new/V4__x.sql", "new/x.bin"]
+    assert (tmp_path / "keep.java").read_text() == "class Keep {}\n"
+    assert (tmp_path / "new/V4__x.sql").read_text().startswith("-- LF rehearsal CHG-1200")
+    assert (tmp_path / "new/x.bin").read_text() == ""
+
+
+def test_chg1200_context_split_facts_are_compact():
+    result = {"fixture": "sbx_saly_home", "visual": {"status": "VISUAL_SYNTHETIC_WRITTEN", "per": 7,
+                                                     "criteria": 819, "spec_bytes": 1, "login_spec_bytes": 1},
+              "legs": {"A": {"t7": {"status": "LOTS_PLANNED", "blocked": "", "date": "d", "lots": ["L"],
+                                    "split": [], "lines": ["T7_UX:SATISFIED:X:ENFORCED", "T7_BLOCKED:X"]},
+                             "cp36": [{"lot": "L", "mode": "ENFORCED", "verdict": "FITS",
+                                       "lines": ["CP36_CONTEXT_FIT:t:L:1/2:FITS:EXACT", "API_CALLS:CP36_CONTEXT_FIT:0"]}],
+                             "cp34": [], "applied": []}}}
+    facts = csr.facts(result)
+    assert facts["A_t7"]["context"] == ["T7_UX:SATISFIED:X:ENFORCED"]
+    assert facts["A_cp36"] == [{"lot": "L", "mode": "ENFORCED", "verdict": "FITS",
+                                "lines": ["CP36_CONTEXT_FIT:t:L:1/2:FITS:EXACT"]}]
+    assert "A_cp34" not in facts and "A_applied" not in facts
+    assert rr.diff_sides("context-split", {"facts": facts}, {"facts": facts})["changed"] == []

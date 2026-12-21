@@ -63,13 +63,18 @@ def _contract_sections(package: dict) -> dict:
 
 
 REEXAMINED_FILE = "reglas_reexaminadas.json"
+REEXAMINED_LIST = "reglas_reexaminadas_lista.json"
+REEXAMINED_LIST_NOTE = ("CHG-1112: el lote no cupo con el texto de estas reglas en el contexto; "
+                        "aquí va su lista (código y título) y el texto completo está en "
+                        "reglas_reexaminadas.json por referencia (ver referencias.json). Léelo: "
+                        "su examen las vuelve a examinar y deben seguir cumpliéndose tal cual.")
 REEXAMINED_NOTE = ("CHG-1112: reglas que ya se cumplían con el código reutilizado y que este "
                    "lote reescribe (sus archivos están en tu escritura). Su examen las vuelve a "
                    "examinar: deben seguir cumpliéndose tal cual; no las cambies ni las quites.")
 
 
 def material(root: Path, slug: str, requirement_ids: list[str], area: str,
-             task_spec: dict | None = None,
+             task_spec: dict | None = None, *, visual_capped: bool = True,
              reexamined_ids: list[str] | None = None) -> dict:
     """Return {name: bytes} for the lot, or {} when the run has no A9 package.
     ``task_spec`` (the lot's registered template) only adds the screen's
@@ -169,12 +174,29 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str,
     deferred = deferred_material(package, slug, area)
     if deferred is not None:
         out["diferido.json"] = deferred
-    visual = visual_material(Path(root), task_spec, slug, area)
+    visual = visual_material(Path(root), task_spec, slug, area, capped=visual_capped)
     if visual is not None:
         out["especificacion_visual.json"] = visual
     return {name: (visual_bytes(doc) if name == "especificacion_visual.json" else
                    (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"))
             for name, doc in out.items()}
+
+
+def reexamined_list(raw: bytes) -> bytes:
+    """CHG-1112 (owner, 21/12/2026): when reglas_reexaminadas.json goes by
+    reference (CHG-1049), the context keeps its list: each rule's code and
+    titles, derived from those same bytes."""
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+        rows = [{"requirement_id": r["requirement_id"], "rule_code": r["rule_code"],
+                 "titulos": r["titulos"]} for r in doc["requirements"]]
+    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+        _fail("CONTEXTO_NEGOCIO_REEXAMINADAS_INVALIDAS")
+    if doc.get("schema_version") != "LF_LOT_REEXAMINED_RULES_V1" or not rows:
+        _fail("CONTEXTO_NEGOCIO_REEXAMINADAS_INVALIDAS")
+    out = {"schema_version": "LF_LOT_REEXAMINED_RULES_LIST_V1", "note": REEXAMINED_LIST_NOTE,
+           "run": doc.get("run"), "area": doc.get("area"), "requirements": rows}
+    return (json.dumps(out, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
 UNDEFINED_NOTE = ("Esto no lo define la ficha: lo decides tú; no se examina. Elige una solución "
@@ -242,10 +264,15 @@ VISUAL_NOTE = ("Especificación visual de la pantalla (CHG-1009), derivada del p
                "visibles (frontend-visual-suite, archivo suite_path) sobre la página real. Un activo cuyo approval "
                "no es APPROVED no se usa: va su fallback.")
 VISUAL_SCHEMA = "LF_LOT_VISUAL_SPEC_V2"
+VISUAL_PART_NOTE = ("Este lote es una parte de la pantalla (CHG-1047, reparto por componente): aquí van tus "
+                    "componentes (composición, anatomía y sus casos medibles, completos); los demás se nombran "
+                    "en other_regions. La prueba visual corre los casos de gate_elements: los tuyos y los de las "
+                    "partes anteriores, que ya pasan en main y no debes romper.")
 VISUAL_MAX_BYTES = 48_000
 
 
-def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) -> dict | None:
+def visual_material(root: Path, task_spec: dict | None, slug: str, area: str, *,
+                    capped: bool = True) -> dict | None:
     """CHG-1009 (owner decision 16/12/2026, row 16): the lot's visual spec,
     only for a FRONTEND lot whose registered template runs the screen's visual
     suite (frontend-visual-suite, CHG-1006: ENFORCED stage and a request after
@@ -259,11 +286,12 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
     from pilot.ux import visual_ledger, visual_spec, visual_tests
     try:
-        suite = visual_ledger.gated_suite(task_spec)
+        scope = visual_ledger.gate_scope(task_spec)
     except (AttributeError, TypeError):
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
-    if suite is None:
+    if scope is None:
         return None
+    suite = scope["suite"]
     spec_path = Path(suite).parent / visual_spec.SPEC_FILE
     spec_file, suite_file = root / spec_path, root / suite
     if any(p.is_symlink() or not p.is_file() for p in (spec_file, suite_file)):
@@ -283,14 +311,29 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_DESALINEADA")
     import hashlib
     cases = json.loads(expected.decode("utf-8"))
+    shown = {k: v for k, v in spec.items() if k != "criteria"}
+    part = {}
+    if scope["part_elements"] is not None:
+        # CHG-1047: a part of a lot split by component: its own components and
+        # their cases; the earlier parts' cases run as regression (on main).
+        from pilot.orchestrator import lot_split
+        known = {e for _, members in lot_split.components(spec) for e in members}
+        if not set(scope["part_elements"]) <= known:
+            _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+        shown, own = lot_split.part_material(spec, cases["cases"], scope["part_elements"])
+        cases = {**cases, "cases": own}
+        part = {"part": {"note": VISUAL_PART_NOTE, "elements": list(scope["part_elements"]),
+                         "gate_elements": scope["elements"] or "ALL"}}
     doc = {"schema_version": VISUAL_SCHEMA, "note": VISUAL_NOTE, "run": slug, "area": area,
            "fixture": spec["fixture"], "spec_path": spec_path.as_posix(),
            "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
            "suite_sha256": hashlib.sha256(expected).hexdigest(),
            "criteria_in_suite": len(spec["criteria"]),
-           "spec": {k: v for k, v in spec.items() if k != "criteria"},
+           "spec": shown, **part,
            "suite": _compact_suite(cases, spec)}
-    if len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
+    # CHG-1049: the cap protects the model's context; a spec read by exact
+    # reference (capped=False, only for a lot the plan marks) is not in it.
+    if capped and len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
     return doc
 

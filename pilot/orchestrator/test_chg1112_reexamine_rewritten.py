@@ -287,3 +287,79 @@ def test_generate_chain_lets_the_lot_write_a_file_of_a_reexamined_rule():
     source = (ROOT / "pilot/orchestrator/generate_chain.py").read_text("utf-8")
     assert ('in lot.get("reexamined_requirement_ids", []))' in source
             and "matching or in_scope or reexamined):" in source)
+
+
+# --- with CHG-1047/1048/1049 (owner, 21/12/2026) ------------------------------------
+
+def _split_fixture():
+    sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
+    import test_chg1047_lot_split as t47
+    from pilot.orchestrator import lot_split as ls
+    return t47, ls
+
+
+def test_only_the_last_part_examines_the_reused_rules_again_and_unsplit_is_exact():
+    t47, ls = _split_fixture()
+    again = ["REQ-SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY"]
+    doc = t47._doc()
+    doc["lots"][1][ls.REEXAMINED_KEY] = list(again)
+    front = doc["lots"][1]
+    for k in (2, 3):
+        parts = ls.candidate(front, k, package=t47.PACKAGE, contract=t47.CONTRACT,
+                             spec=t47.SPEC, suite=t47.SUITE)
+        split = ls.apply(doc, [ls.split_entry(front, parts, "T7_CONTEXT_FIT:x")])
+        rows = [lot for lot in split["lots"] if lot.get("split_of") == "SOL-003"]
+        assert [lot.get(ls.REEXAMINED_KEY) for lot in rows] == [None] * (k - 1) + [again]
+        assert ls.unsplit(split) == doc
+        assert ls.reapply(doc, split) == split
+
+
+def test_the_split_weighs_the_reexamined_rules_on_the_last_part():
+    t47, ls = _split_fixture()
+    front = copy.deepcopy(t47.FRONT)
+    plain = ls.candidate(front, 2, package=t47.PACKAGE, contract=t47.CONTRACT, spec=t47.SPEC, suite=t47.SUITE)
+    # Heavy rules examined again on the last part move the cut earlier (or keep it), never later.
+    package = copy.deepcopy(t47.PACKAGE)
+    package["requirements"].append({"requirement_id": "REQ-SBX-SALY-LOGIN-R-HEAVY",
+                                    "source_requirement_id": "SBX-SALY-LOGIN-R-HEAVY",
+                                    "outcome": "x" * 400_000})
+    front[ls.REEXAMINED_KEY] = ["REQ-SBX-SALY-LOGIN-R-HEAVY"]
+    heavy = ls.candidate(front, 2, package=package, contract=t47.CONTRACT, spec=t47.SPEC, suite=t47.SUITE)
+    assert len(heavy[-1]["components"]) <= len(plain[-1]["components"])
+    assert heavy != plain
+
+
+def test_reference_options_add_the_reexamined_rules_only_for_a_lot_that_has_them():
+    from pilot.orchestrator import context_fit as cf
+    from pilot.orchestrator import lot_split as ls
+    lot = {"id": "SOL-001", "area": "FRONTEND", "requirement_ids": ["REQ-A"]}
+    assert cf.reference_options(lot) == [["pantalla.json"], ["pantalla.json", "especificacion_visual.json"]]
+    options = cf.reference_options(dict(lot, **{ls.REEXAMINED_KEY: ["REQ-B"]}))
+    assert options[:2] == cf.reference_options(lot) and options[2:] == [
+        ["pantalla.json", "reglas_reexaminadas.json"],
+        ["pantalla.json", "especificacion_visual.json", "reglas_reexaminadas.json"]]
+    assert all(ls._valid_reference(ls.reference_entry("SOL-001", o, "x")) for o in options)
+
+
+def test_by_reference_the_text_leaves_and_its_list_stays(tmp_path):
+    import context_references as cr
+    lots, package = real("lots.json")["lots"], real("analysis.json")
+    found = ra.rewritten_reuse(with_policy(real("reuse_assessment.json")), lots, package)
+    ids = [row["requirement_id"] for row in found["SOL-001"]]
+    bc, lot, business = _business(tmp_path, ids)
+    kept, referenced = cr.split_material(business, ["pantalla.json", bc.REEXAMINED_FILE])
+    assert set(referenced) == {"pantalla.json", bc.REEXAMINED_FILE} and "reglas_negocio.json" in kept
+    listed = json.loads(bc.reexamined_list(referenced[bc.REEXAMINED_FILE]))
+    assert [r["requirement_id"] for r in listed["requirements"]] == ids
+    assert all(set(r) == {"requirement_id", "rule_code", "titulos"} for r in listed["requirements"])
+    assert all(r["titulos"] for r in listed["requirements"])
+    # The lot's own rules never go by reference.
+    with pytest.raises(cr.ReferencesInvalid):
+        cr.split_material(business, ["reglas_negocio.json"])
+    index = cr.index_bytes("req1520frontend3", referenced)
+    assert cr.stored_material(index) == ["pantalla.json", bc.REEXAMINED_FILE]
+
+
+def test_register_keeps_the_list_when_the_text_goes_by_reference():
+    register = (ROOT / "pilot/worker_v08/register_task_context.py").read_text("utf-8")
+    assert "business[REEXAMINED_LIST] = reexamined_list(referenced[REEXAMINED_FILE])" in register

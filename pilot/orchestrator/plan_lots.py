@@ -1295,6 +1295,15 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
             sources["composition_status"]=old_sources["composition_status"]
             sources["composition_reason"]=old_sources["composition_reason"]
         document["pg06_source_inputs"]=sources
+    # CHG-1047: a stored plan T7 split again (a lot whose context did not
+    # fit) replays with the same split; a plan without one is unchanged.
+    if existing.exists():
+        from pilot.orchestrator import lot_split
+        try:
+            document=lot_split.reapply(document,json.loads(existing.read_text("utf-8")))
+        except (lot_split.SplitBlocked,ValueError,KeyError,TypeError):
+            blocked("LOTES_OUTPUT_DRIFT")
+        lots=document["lots"]
     state_next=dict(state,stage="LOTS_PLANNED",lots_sha256=hashlib.sha256(canonical(document)).hexdigest(),
                     lot_count=len(lots),production_authority=False,
                     handoff_allowed=False,downstream_authorized=False,
@@ -1317,6 +1326,33 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         with temp.open("xb") as f:
             f.write(next_bytes)
         temp.replace(folder/"state.json")
+    return document
+
+
+def write_split(root: Path, run: str, splits: list, references: list = ()) -> dict:
+    """CHG-1047: T7, for a NEW request whose plan it just wrote: the same plan
+    with ``splits`` applied (lot_split.apply), and its state. Only the plan
+    this T7 run wrote, before anything consumes it: a stored plan that is
+    already split, or a state that is not LOTS_PLANNED for it, is refused."""
+    from pilot.orchestrator import lot_split
+    folder=storage_path("requests_root", run, root=root)
+    output,state_file=folder/"lots.json",folder/"state.json"
+    if any(p.is_symlink() or not p.is_file() for p in (output,state_file)):
+        blocked("LOTES_ENTRADA_FALTANTE")
+    stored=json.loads(output.read_text("utf-8"))
+    state=json.loads(state_file.read_text("utf-8"))
+    if ("context_split" in stored or state.get("stage")!="LOTS_PLANNED"
+            or state.get("lots_sha256")!=hashlib.sha256(output.read_bytes()).hexdigest()):
+        blocked("LOTES_REPARTO_NO_PERMITIDO")
+    try:
+        # CHG-1049: and the lots that read screen material by exact reference.
+        document=lot_split.apply(stored,splits,list(references))
+    except lot_split.SplitBlocked as exc:
+        blocked(str(exc))
+    future=canonical(document)
+    state_next=dict(state,lots_sha256=hashlib.sha256(future).hexdigest(),lot_count=len(document["lots"]))
+    output.write_bytes(future)
+    state_file.write_bytes(canonical(state_next))
     return document
 
 

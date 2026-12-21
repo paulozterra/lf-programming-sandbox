@@ -34,10 +34,12 @@ def _git(root: Path, *args: str) -> str:
 
 # ------------------------------------------------------------------ policy
 
-def test_policy_is_shadow_and_fails_closed_on_anything_else(tmp_path):
-    assert cf.policy()["mode"] == "SHADOW"
+def test_policy_fails_closed_on_anything_else(tmp_path):
+    # CHG-1047: ENFORCED needs its cut (requests created after it).
+    assert cf.policy()["mode"] in ("SHADOW", "ENFORCED")
     for doc in ({"schema_version": "X", "mode": "SHADOW"},
                 {"schema_version": cf.SCHEMA, "mode": "ENFORCED"},
+                {"schema_version": cf.SCHEMA, "mode": "OTHER"},
                 {"schema_version": cf.SCHEMA}):
         path = tmp_path / "p.json"
         path.write_text(json.dumps(doc), "utf-8")
@@ -136,11 +138,13 @@ def test_snapshot_of_a_clean_tree_is_its_head(tmp_path):
 def test_t7_measures_only_a_new_request_and_never_fails(monkeypatch, capsys):
     import t7_entry
     source = inspect.getsource(t7_entry)
-    assert "if not planned_before:\n        _context_fit(root, slug, lots, chain)" in source
-    monkeypatch.setattr(cf, "t7_report", lambda *a: (_ for _ in ()).throw(OSError("x")))
+    assert "if not planned_before:\n        lots, chain = _context_fit(root, slug, lots, chain, halt=" in source
+    monkeypatch.setattr(cf, "t7_rows", lambda *a, **k: (_ for _ in ()).throw(OSError("x")))
     summary = []
     monkeypatch.setattr(t7_entry, "_summary", lambda lines: summary.extend(lines))
-    t7_entry._context_fit(ROOT, RUN, {"lots": []}, {"bindings": []})
+    # req-1520 was created before CHG-1047's cut: SHADOW, never a gate.
+    assert cf.effective_mode(ROOT, RUN) == cf.SHADOW
+    assert t7_entry._context_fit(ROOT, RUN, {"lots": []}, {"bindings": []}) == ({"lots": []}, {"bindings": []})
     err = capsys.readouterr().err.splitlines()
     assert err == ["T7_CONTEXT_FIT:UNAVAILABLE:OSError", "API_CALLS:T7_CONTEXT_FIT:0"]
     assert summary == ["T7_CONTEXT_FIT:UNAVAILABLE:OSError"]
@@ -149,7 +153,9 @@ def test_t7_measures_only_a_new_request_and_never_fails(monkeypatch, capsys):
 def test_cp36_notice_comes_before_the_issue_and_never_changes_it(monkeypatch, capsys):
     import chain_lots
     source = inspect.getsource(chain_lots.request_missing_exam)
-    assert source.index("_context_fit_notice(request, binding, lot)") < source.index('"issue", "create"')
+    # CHG-1048: the gate (which, in SHADOW, is this notice) comes before the issue.
+    assert source.index("gate = _context_fit_gate(request, binding, lot,") < source.index('"issue", "create"')
+    assert "_context_fit_notice(request, binding, lot)" in inspect.getsource(chain_lots._context_fit_gate)
     seen = {}
 
     def fake(root, run, lot, binding, integrated):

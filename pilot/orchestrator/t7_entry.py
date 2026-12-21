@@ -248,25 +248,62 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         _visible_contract(root, slug, code, package, lots, base_sha)
     chain = generate_chain.generate(root, slug, lots)
     if not planned_before:
-        _context_fit(root, slug, lots, chain)
+        lots, chain = _context_fit(root, slug, lots, chain, halt=dict(
+            folder=folder, screen=code, package=package, source=source, base_sha=base_sha,
+            entries_before=entries_before))
     write_analysis_report(root, slug, source)
     _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
 
 
-def _context_fit(root: Path, slug: str, lots: dict, chain: dict) -> None:
+def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict | None = None):
     """CHG-1046 (SHADOW): every lot of a NEW request measured with the CP3.4
     assembler (context_fit), once its templates exist. Only reported; a
-    failure of the measure itself is one line. A stored plan is not measured."""
+    failure of the measure itself is one line. A stored plan is not measured.
+
+    CHG-1047 (ENFORCED, a request created after the policy's cut): a lot that
+    does not fit is split again here (context_fit.split_request), before any
+    exam or attempt exists; the plan, its templates and its chain are written
+    again with the parts. A lot that cannot be split so that every part fits
+    reads the screen-wide material by exact reference if that fits (CHG-1049);
+    otherwise it stops the request with the PG-10 packet (REPARTO_INSUFICIENTE:
+    the owner decides). Returns the plan and chain T7 goes on with."""
+    from pilot.orchestrator import context_fit
     try:
-        from pilot.orchestrator import context_fit
-        lines = context_fit.t7_report(root, slug, lots, chain)
-    except Exception as exc:  # noqa: BLE001 - reported, never silent, never a gate
+        mode = context_fit.effective_mode(root, slug)
+    except Exception:  # noqa: BLE001 - an unreadable policy only reports, as before
+        mode = context_fit.SHADOW
+    try:
+        rows = context_fit.t7_rows(root, slug, lots, chain)
+    except Exception as exc:  # noqa: BLE001 - reported, never silent
         lines = ["T7_CONTEXT_FIT:UNAVAILABLE:" + type(exc).__name__, "API_CALLS:T7_CONTEXT_FIT:0"]
+        for line in lines:
+            print(line, file=sys.stderr)
+        _summary(lines[:1])
+        if halt is not None and mode == context_fit.ENFORCED:
+            # ENFORCED: a plan whose lots were not measured does not go on.
+            raise EntryBlocked("CONTEXTO_LOTE_INDETERMINADO") from exc
+        return lots, chain
+    lines = [context_fit.line("T7_CONTEXT_FIT", row) for row in rows.values()]
+    lines.append("API_CALLS:T7_CONTEXT_FIT:0")
     for line in lines:
         print(line, file=sys.stderr)
     _summary([line for line in lines if not line.startswith("API_CALLS:")])
+    if (halt is None or mode != context_fit.ENFORCED
+            or not any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values())):
+        return lots, chain
+    result = context_fit.split_request(root, slug, lots, rows)
+    for line in result["lines"]:
+        print(line, file=sys.stderr)
+    _summary([line for line in result["lines"] if not line.startswith(("API_CALLS:", "T7_CONTEXT_SPLIT:K"))])
+    if result["insufficient"]:
+        from pilot.orchestrator import write_scope
+        _halt(halt["folder"], slug, halt["package"],
+              write_scope.split_decisions(halt["screen"], result["insufficient"]),
+              source=halt["source"], root=root, base_sha=halt["base_sha"],
+              entries_before=halt["entries_before"])
+    return result["lots"], result["plan"]
 
 
 def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: dict,

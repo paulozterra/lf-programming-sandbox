@@ -140,7 +140,8 @@ def lot_data_migration(lot):
 
 
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
-               data_chain=None, data_flyway=False, data_migration=None, visual_suite=None):
+               data_chain=None, data_flyway=False, data_migration=None, visual_suite=None,
+               visual_elements=None, visual_part_elements=None):
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -192,7 +193,8 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         if visual_suite is not None:
             # CHG-1006: the screen's visual suite (ENFORCED stage only).
             from pilot.ux import visual_lot
-            result.append(item(visual_lot.COMMAND,visual_lot.command(visual_suite),420))
+            result.append(item(visual_lot.COMMAND,visual_lot.command(
+                visual_suite,visual_elements,visual_part_elements),420))
         if has_contract:
             if client is None:
                 raise ValueError("T2_GENERATED_CLIENT_NOT_CONFIGURED")
@@ -804,7 +806,18 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                 if [t for t in row["protected_tests"] if t not in affected_tests]
                                 else "")
                              for row in retained_behavior)) if retained_behavior else ""
-        if visual_suite is not None:
+        if visual_suite is not None and "split_of" in lot:
+            # CHG-1047: a part of a lot split by component.
+            behavior_note += ("; parte " + str(lot["split_part"]) + " de " + str(lot["split_parts"])
+                              + " del lote " + lot["split_of"] + " (reparto por componente, CHG-1047): "
+                              "componentes " + ", ".join(lot["visual_components"])
+                              + "; criterios visuales medibles de esos componentes: " + visual_suite
+                              + " (sus casos, en .lf/worker-context/<tarea>/especificacion_visual.json"
+                              + ("; también corren, sin romperse, los de las partes anteriores)"
+                                 if lot["split_part"] > 1 and "visual_gate_elements" in lot else
+                                 "; corre la prueba visual completa de la pantalla)"
+                                 if "visual_gate_elements" not in lot else ")"))
+        elif visual_suite is not None:
             behavior_note += ("; criterios visuales medibles de la pantalla: " + visual_suite
                               + " (todos sus casos, con tamaño de pantalla y tema, en "
                               ".lf/worker-context/<tarea>/especificacion_visual.json)")
@@ -851,6 +864,10 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                 acceptance(lot["area"],paths,run=run,module=module,
                                              has_contract=bool(dependency_contract),
                                              **({"visual_suite":visual_suite} if visual_suite else {}),
+                                             # CHG-1047: a part runs its components' cases.
+                                             **({"visual_elements":lot.get("visual_gate_elements"),
+                                                 "visual_part_elements":lot["visual_elements"]}
+                                                if visual_suite and "split_of" in lot else {}),
                                              skeleton_path=(skeleton_template.format(module=module)
                                                             if module and skeleton_template else None),
                                              infra_dependencies=lot.get("infra_missing_dependencies"),

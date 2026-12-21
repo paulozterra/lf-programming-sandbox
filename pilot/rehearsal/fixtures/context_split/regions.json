@@ -1,0 +1,18 @@
+{
+  "schema_version": "LF_REHEARSAL_VISUAL_REGIONS_V1",
+  "note": "CHG-1200: regiones SINTÉTICAS para la especificación visual de ensayo (synthetic_visual_spec.py). Solo códigos de elementos de la ficha del sandbox; el reparto por componente las usa como componentes. Una ficha sin fila aquí reparte sus elementos, en el orden de la ficha, en cuatro regiones genéricas.",
+  "fixtures": {
+    "sbx_saly_home": {
+      "BACKGROUND": ["LAYOUT"],
+      "HEADER": ["LOGO", "HEADER-CONTEXT", "CORPORATION-SELECTOR", "COMPANY-SELECTOR", "THEME-SELECTOR",
+                 "PROFILE", "MOBILE-MENU"],
+      "SIDEBAR": ["SIDEBAR", "NAV-HOME", "NAV-PEOPLE", "NAV-ADVANCES", "NAV-APPROVALS", "NAV-PAYMENTS",
+                  "NAV-REPORTS", "SIDEBAR-COLLAPSE", "SUPPORT"],
+      "MAIN": ["HEADING", "SCOPE-LABEL", "ATTENTION-HEADING", "ATTENTION-CARD", "ATTENTION-LINK",
+               "QUICK-HEADING", "QUICK-PEOPLE", "QUICK-UPLOAD", "QUICK-OFFBOARD", "QUICK-APPROVALS",
+               "QUICK-PAYMENTS", "QUICK-REPORTS", "RECENT-HEADING", "RECENT-TABLE", "RECENT-LINK",
+               "SECTION-ERROR", "SECTION-RETRY"],
+      "OVERLAY": ["PROFILE-DIALOG", "PROFILE-CHANGE-PASSWORD", "PROFILE-LOGOUT", "PROFILE-LOGOUT-ALL"]
+    }
+  }
+}

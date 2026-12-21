@@ -589,6 +589,11 @@ def time_budget(visible_seconds: float, hidden_seconds: float) -> None:
         raise ExamBlocked("EXAM_TIME_BUDGET_EXCEEDED")
 
 
+def narrow_split_rows(root: Path, request: str, task: str, rows: list) -> list:
+    from pilot.orchestrator.lot_split import narrow
+    return narrow(root, request, task, rows)
+
+
 def lot_row(root: Path, request: str, task: str) -> dict:
     folder = storage_path("requests_root", root=root) / request
     try:
@@ -599,6 +604,8 @@ def lot_row(root: Path, request: str, task: str) -> dict:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED") from None
     scope = sorted(spec.get("write_path_patterns") or [])
     rows = [lot for lot in lots if isinstance(lot, dict) and sorted(lot.get("write_paths") or []) == scope]
+    # CHG-1047: the parts of a split lot share its write paths.
+    rows = narrow_split_rows(root, request, task, rows)
     if len(rows) != 1:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED")
     return rows[0]
@@ -1056,6 +1063,8 @@ def check_trace_lot(root: Path, request: str, task: str, trace: dict) -> None:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED") from None
     scope = sorted(spec.get("write_path_patterns") or [])
     rows = [lot for lot in lots if isinstance(lot, dict) and sorted(lot.get("write_paths") or []) == scope]
+    # CHG-1047: the parts of a split lot share its write paths.
+    rows = narrow_split_rows(root, request, task, rows)
     if len(rows) != 1:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED")
     lot = rows[0]
