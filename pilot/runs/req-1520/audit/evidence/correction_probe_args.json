@@ -1,0 +1,7 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "site": "http://127.0.0.1:13000",
+  "route": "/saly-login",
+  "viewports": [[390, 844], [768, 1024], [834, 1112], [1024, 768], [1180, 820], [1440, 900]],
+  "css": "main .saly-brand-copy { max-width: 100%; } main .saly-select { height: 44px; margin-block: -6px; } @media (min-width: 768px) { main .saly-shell { grid-template-columns: minmax(0, 400px) minmax(406px, 1fr); } } @media (min-width: 1024px) { main .saly-shell { grid-template-columns: minmax(0, 792px) minmax(488px, 1fr); } }"
+}

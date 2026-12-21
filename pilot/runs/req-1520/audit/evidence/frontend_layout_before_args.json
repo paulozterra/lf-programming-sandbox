@@ -1,0 +1,116 @@
+{
+  "base_commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+  "site": "http://127.0.0.1:13001",
+  "route": "/saly-login",
+  "recovery_route": "/saly-recuperar",
+  "session_key": "sbx-saly-session-token",
+  "overflow_viewports": [
+    [
+      768,
+      1024
+    ],
+    [
+      1024,
+      768
+    ],
+    [
+      1100,
+      800
+    ],
+    [
+      1180,
+      820
+    ],
+    [
+      1279,
+      800
+    ]
+  ],
+  "control_viewports": [
+    [
+      390,
+      844
+    ],
+    [
+      767,
+      1024
+    ],
+    [
+      834,
+      1112
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1440,
+      900
+    ]
+  ],
+  "touch_viewport": [
+    390,
+    844
+  ],
+  "touch_min": 44,
+  "touch_positive": "theme_selector",
+  "touch_selectors": [
+    [
+      "theme_selector",
+      "#saly-theme"
+    ],
+    [
+      "email",
+      "#saly-email"
+    ],
+    [
+      "password",
+      "#saly-password"
+    ],
+    [
+      "visibility",
+      ".saly-visibility"
+    ],
+    [
+      "recovery",
+      "form a[href*=saly-recuperar]"
+    ],
+    [
+      "submit",
+      "button[type=submit]"
+    ],
+    [
+      "support",
+      "section > button.saly-text-button"
+    ],
+    [
+      "terms",
+      "footer button:nth-of-type(1)"
+    ],
+    [
+      "privacy",
+      "footer button:nth-of-type(2)"
+    ]
+  ],
+  "click_points": [
+    0.3,
+    0.5,
+    0.7
+  ],
+  "session_wait_ms": 20000,
+  "touch_tolerance": 1,
+  "click_viewports": [
+    [
+      390,
+      844
+    ],
+    [
+      834,
+      1112
+    ],
+    [
+      1440,
+      900
+    ]
+  ]
+}

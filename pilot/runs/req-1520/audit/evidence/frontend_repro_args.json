@@ -1,0 +1,38 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "site": "http://127.0.0.1:13000",
+  "active_email": "limitado@saly.test",
+  "fresh_email": "nadie-ficticio@saly.test",
+  "wrong_password": "Clave-Errada-9",
+  "invalid_email": "sin-arroba",
+  "session_key": "sbx-saly-session-token",
+  "theme_key": "sbx-saly-theme",
+  "timeout_policy_seconds": 15,
+  "timeout_wait_seconds": 18,
+  "bad_next": [
+    "https://evil.example/x",
+    "//evil.example",
+    "/saly-x/../../evil",
+    "/\\evil.example",
+    "/otra-ruta"
+  ],
+  "good_next": "/saly-recuperar",
+  "viewports": [
+    [
+      375,
+      800
+    ],
+    [
+      800,
+      900
+    ],
+    [
+      1280,
+      900
+    ]
+  ],
+  "gateway_statuses": [
+    502,
+    504
+  ]
+}

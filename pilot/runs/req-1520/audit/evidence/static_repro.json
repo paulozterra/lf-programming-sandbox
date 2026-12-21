@@ -1,0 +1,248 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "results": [
+    {
+      "case": "POSITIVE_browser_rules_only_in_backend_lot",
+      "kind": "positive",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": [
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT": [
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ]
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "NEGATIVE_browser_rules_in_frontend_lot",
+      "kind": "negative",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": [
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ],
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT": [
+          {
+            "lot": "SOL-001",
+            "area": "FRONTEND",
+            "writes_frontend": true
+          }
+        ]
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "frontend_markers",
+      "kind": "observed",
+      "data": {
+        "frontend/src/app/saly-login/page.tsx": {
+          "timeout_markers": {
+            "AbortController": 0,
+            "AbortSignal": 0,
+            "signal:": 0,
+            "setTimeout": 0,
+            "timeout": 0
+          },
+          "blur_markers": [
+            "onBlur={(event) => {",
+            "onBlur={(event) => {"
+          ]
+        },
+        "frontend/src/lib/sbx-saly-login.ts": {
+          "timeout_markers": {
+            "AbortController": 0,
+            "AbortSignal": 1,
+            "signal:": 1,
+            "setTimeout": 0,
+            "timeout": 1
+          },
+          "blur_markers": []
+        }
+      },
+      "verdict": "OBSERVED"
+    },
+    {
+      "case": "POSITIVE_layout_rules_without_exam_lot",
+      "kind": "positive",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-RESP-VIEWPORTS": {
+          "page_rewritten": true,
+          "exam_lots": [],
+          "characterization_cases": [
+            {
+              "selector": ".saly-shell",
+              "viewport": {
+                "width": 1440,
+                "height": 900
+              },
+              "css": {
+                "display": "grid"
+              }
+            },
+            {
+              "selector": ".saly-brand-panel",
+              "viewport": {
+                "width": 800,
+                "height": 1000
+              },
+              "css": null
+            },
+            {
+              "selector": ".saly-shell",
+              "viewport": {
+                "width": 390,
+                "height": 844
+              },
+              "css": {
+                "display": "flex"
+              }
+            },
+            {
+              "selector": ".saly-mobile-brand",
+              "viewport": {
+                "width": 390,
+                "height": 844
+              },
+              "css": {
+                "display": "flex"
+              }
+            }
+          ]
+        },
+        "REQ-SBX-SALY-LOGIN-R-A11Y-INTERACTION": {
+          "page_rewritten": true,
+          "exam_lots": [],
+          "characterization_cases": [
+            {
+              "selector": "label[for='saly-email']",
+              "viewport": null,
+              "css": {
+                "font-size": "14px",
+                "font-weight": "600"
+              }
+            },
+            {
+              "selector": "label[for='saly-password']",
+              "viewport": null,
+              "css": null
+            },
+            {
+              "selector": "label[for='saly-theme']",
+              "viewport": null,
+              "css": null
+            },
+            {
+              "selector": "input#saly-email.saly-focus",
+              "viewport": null,
+              "css": {
+                "min-height": "44px"
+              }
+            },
+            {
+              "selector": "button.saly-visibility.saly-focus",
+              "viewport": null,
+              "css": {
+                "min-width": "44px",
+                "min-height": "44px"
+              }
+            },
+            {
+              "selector": "form.saly-form button[type='submit'].saly-cta",
+              "viewport": null,
+              "css": {
+                "min-height": "44px"
+              }
+            },
+            {
+              "selector": "button.saly-text-button.saly-focus",
+              "viewport": null,
+              "css": {
+                "min-height": "44px"
+              }
+            }
+          ]
+        },
+        "REQ-SBX-SALY-LOGIN-R-DESIGN-TOKENS": {
+          "page_rewritten": true,
+          "exam_lots": [],
+          "characterization_cases": [
+            {
+              "selector": "main.saly-page",
+              "viewport": null,
+              "css": {
+                "color": "rgb(8, 22, 49)"
+              }
+            },
+            {
+              "selector": "header h1",
+              "viewport": null,
+              "css": {
+                "font-weight": "700"
+              }
+            },
+            {
+              "selector": "form.saly-form button[type='submit'].saly-cta",
+              "viewport": null,
+              "css": {
+                "background-color": "rgb(0, 130, 0)",
+                "color": "rgb(255, 255, 255)"
+              }
+            },
+            {
+              "selector": "input#saly-email",
+              "viewport": null,
+              "css": {
+                "border-top-width": "4px",
+                "padding-left": "48px",
+                "background-color": "rgb(255, 255, 255)"
+              }
+            },
+            {
+              "selector": "header p",
+              "viewport": null,
+              "css": {
+                "font-size": "16px",
+                "line-height": "24px",
+                "color": "rgb(92, 101, 119)"
+              }
+            }
+          ]
+        }
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_changed_rules_with_exam_lot",
+      "kind": "negative",
+      "data": {
+        "REQ-SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": {
+          "page_rewritten": true,
+          "exam_lots": [
+            "SOL-001"
+          ],
+          "characterization_cases": []
+        },
+        "REQ-SBX-SALY-LOGIN-R-AUTH-TIMEOUT": {
+          "page_rewritten": true,
+          "exam_lots": [
+            "SOL-001"
+          ],
+          "characterization_cases": []
+        }
+      },
+      "verdict": "CONTROL_OK"
+    }
+  ]
+}
