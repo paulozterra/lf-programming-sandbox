@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1111",
+  "title": "T7 reutiliza, solo lectura, el servicio que otra pantalla ya implementa",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 21/12/2026 (prompt-constructor-reutilizar-servicio-otra-pantalla-20261221, PG-03 C4 reutilización vinculante): en el ensayo de la ficha del Home v2 (#1553, CHG-1151) T7 marcó BUILD_NEW POST /api/saly/auth/logout, que ya implementa el login."
+  },
+  "reason": "Qué cambia. Una regla de la ficha que declara un servicio (método y ruta, leídos como los lee el checklist de la ficha y CHG-0975: ficha_request_readiness._services) que main ya sirve para OTRA pantalla deja de construirse: su obligación BACKEND pasa a REUSE_AS_IS, solo lectura, con evidencia `implemented_service_other_screen`. Causa del caso real: las obligaciones de A9 no llevan campo `endpoint`, así que el cruce por endpoint del registro (registered_endpoint_new_rule) nunca se activaba desde T7 y el logout del Home salía BUILD_NEW. Regla única, dentro de reuse_assessment.assess (no un mecanismo paralelo): va después de la dependencia declarada (inventory.json#dependencies, T7.2, la palabra de la ficha manda) y antes del registro por regla. Fuentes, las tres deben coincidir y nunca por nombre: (1) el contrato OpenAPI versionado que sirve la operación (exactamente uno en contracts/*.openapi.yaml); (2) el mapeo del controlador en el índice de código (exactamente un archivo); (3) el registro de implementados: una entrada ATTESTED BACKEND con la operación en `endpoints` cuyos archivos tienen ese controlador, y una CONTRATO cuyos archivos tienen ese contrato, verificadas con _verified_context (deriva o linaje T41). 'Otra pantalla': los códigos de regla de esas entradas BACKEND y los x-requirement-ids de la operación en el contrato nombran pantallas, y ninguna es la de la regla; un dueño que no se puede leer detiene. Compatibilidad: contract_ficha.compare (CHG-0975) de lo que la ficha declara de esa operación contra ese contrato; cualquier diferencia detiene. Códigos: REUTILIZACION_SERVICIO_INCOMPATIBLE:<op>:<contrato>:<diferencias>, REUTILIZACION_SERVICIO_INDETERMINADA:<op>:{PANTALLA|CONTROLADOR|CONTRATO|REGISTRO|REGISTRO_CONTRATO|FICHA}, REUTILIZACION_SERVICIO_PARCIAL:<regla>:<ops> (una regla que declara un servicio existente y otro nuevo), REUTILIZACION_INDETERMINADA:SERVICIO_POLITICA. Un servicio nuevo (en ninguna fuente) o de la misma pantalla sigue la decisión de siempre. La fila reutilizada lleva reused_endpoints (el esqueleto del contrato ya prohíbe redeclararla: DUPLICA_COMPONENTE_EXISTENTE), el controlador como reuse_context (los lotes BACKEND de la pantalla lo reciben protegido) y en la evidencia el contrato con su sha256, las pantallas proveedoras y las entradas del registro. Ningún tipo de evidencia nuevo entra en registry_citation (no cita una entrada propia, no la reemplaza). Mapa de piezas: reuse_assessment (assess, write_assessment, foreign_service_input, stored_foreign_service, declared_services): cambia; content_equivalence (CHG-1020): no cambia, solo trata evidencias de contenido cambiado; vista del lote (CHG-1021, reuse_view): no cambia, la fila viaja como las demás; declared_dependencies y reuse_component_signature: no cambian y van primero; implemented_registry: no cambia, solo se lee; t7_entry: da la política solo a un pedido nuevo (decision_gate) y guarda `foreign_service` en el recibo; plan_lots y generate_chain: no cambian (la fila REUSE_AS_IS se trata como cualquier reúso: sin lote BACKEND para la obligación, el controlador protegido en el contexto, reused_endpoints en el esqueleto); análisis A1-A9: no cambia; contrato contra ficha (CHG-0975): se reutiliza su comparación, no cambia; control CHG-0971 (regla de pantalla fuera del frontend): no cambia, la obligación FRONTEND de la regla sigue en su lote; libro de reglas (CHG-0944, rule_ledger): un reúso de este tipo en un recibo con la política cuenta como cobertura (CUBIERTA:REUSO_SERVICIO_DE_OTRA_PANTALLA, o LOTE_Y_... con su lote FRONTEND); sin la política sigue PENDIENTE:REUSO_SIN_HUELLA; PG-06 (pg06_baseline): reproduce la política de un recibo que la tiene, con los contratos del commit de origen materializados en su vista (_view_contracts), y fija contract_ficha.py entre sus productores (test_pg37_evidence lo agrega a su repositorio sintético, como CHG-1020 con content_equivalence); el examinador y la compuerta del Worker leen el mismo recibo (native_run._reuse_gate, control T40) y ven la dependencia como reutilizada; ANALYSIS_REUSE_IGNORED no existe en el repo; test_s2_r1 no fija ninguno de estos archivos. Regla 8: los pedidos ya planificados, cerrados incluidos, tienen recibo sin `foreign_service` y se reproducen sin la regla nueva (prueba sobre todos los recibos de main en 2b856f02); un servicio realmente nuevo sigue BUILD_NEW (GET /api/saly/context y GET /api/saly/home del Home); el login no cambia (req-1364, req-1426 y req-1520 dan el mismo resultado con y sin la política: el servicio es de su propia pantalla). Ensayo real con route-rehearsal.yml t7-dry `implementa SBX-SALY-HOME`, base main 2b856f0, sobre la rama de ensayo claude/quirky-fermi-ohxrjk-ensayo-1111 (ficha del Home antes de su corrección, 485778dc): A (código de main) LOTS_PLANNED con 4 lotes, igual que main (run 50843317525); B (este cambio sin el ajuste del libro) REQUIRES_DECISION por PENDIENTE:REUSO_SIN_HUELLA de R-LOGOUT (run 50843328652), de ahí el ajuste del libro; B' (este cambio) LOTS_PLANNED con 4 lotes y las mismas 15 rutas de escritura (run 50844930713). Con la ficha corregida (rama del PR) el resultado es idéntico a main (runs 50843435403 y 50844935262) y `modifica SBX-SALY-LOGIN` también (runs 50843365922 y 50844939521). El detalle por obligación queda en el artefacto de cada run; como el proxy de esta sesión no deja bajar artefactos, se repitió T7 con el selector desechable local sobre los mismos commits: en A el logout es BUILD_NEW y va en el lote BACKEND (SOL-002, SbxSalyHomeController) y en el CONTRATO del Home; en B' es REUSE_AS_IS con el contrato sbx-saly-login.openapi.yaml, SbxSalyLoginController y las entradas del registro de req-1520 (BACKEND) y req-1426 (CONTRATO), sale del lote BACKEND, el esqueleto del contrato del Home lo marca como reutilizado y el libro da CUBIERTA:LOTE_Y_REUSO_SERVICIO_DE_OTRA_PANTALLA. La reproducción de T7 de req-1520 (cerrado) se detiene igual en main y en la rama (F4_A9_OUTPUT_DRIFT, la ficha cambió desde entonces). Presupuesto de API: sin llamadas nuevas (todo se lee del árbol). Prueba: pilot/orchestrator/test_chg1111_foreign_service.py, en el CI.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/rule_ledger.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1111_foreign_service.py",
+      "pilot/orchestrator/test_pg37_evidence.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1111.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
