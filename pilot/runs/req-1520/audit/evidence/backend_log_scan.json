@@ -1,0 +1,17 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "log_lines": 329,
+  "local_password_hits": 0,
+  "wrong_password_hits": 0,
+  "email_hits": 0,
+  "bcrypt_hits": 0,
+  "events": {
+    "AUTHENTICATED": 11,
+    "INVALID_CREDENTIALS": 60,
+    "LOCKED": 4,
+    "SESSION_REPLACED": 7,
+    "LOGOUT": 3
+  },
+  "lines_with_correlation_id": 174,
+  "stack_traces": 8
+}

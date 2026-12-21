@@ -1,0 +1,132 @@
+{
+  "base_url": "http://127.0.0.1:18080",
+  "path": "/api/saly/auth/login",
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "cases": [
+    {
+      "name": "NEGATIVE_well_formed_unknown_account",
+      "kind": "negative",
+      "body_json": "{\"email\":\"nadie@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "NEGATIVE_malformed_email_without_at",
+      "kind": "negative",
+      "body_json": "{\"email\":\"sin-arroba\",\"password\":\"x\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "POSITIVE_email_with_nul_character",
+      "kind": "positive",
+      "body_json": "{\"email\":\"na\\u0000die@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "POSITIVE_email_with_lone_surrogate",
+      "kind": "positive",
+      "body_json": "{\"email\":\"na\\ud800die@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "POSITIVE_email_254_grows_when_lowercased",
+      "kind": "positive",
+      "body_json": "{\"email\":\"\\u0130@fill254@@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "password_with_nul",
+      "kind": "positive",
+      "body_json": "{\"email\":\"checker@saly.test\",\"password\":\"Clave\\u0000\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "password_over_72_bytes",
+      "kind": "positive",
+      "body_json": "{\"email\":\"nadie2@saly.test\",\"password\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "content_type_missing",
+      "kind": "positive",
+      "body_json": "{\"email\":\"nadie@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {},
+      "expect_status": 401
+    },
+    {
+      "name": "content_type_form",
+      "kind": "positive",
+      "body_json": "email=a&password=b",
+      "headers": {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "content_type_malformed",
+      "kind": "positive",
+      "body_json": "{\"email\":\"nadie@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "no valido"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "content_type_bad_charset",
+      "kind": "positive",
+      "body_json": "{\"email\":\"nadie@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "application/json; charset=nope"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "POSITIVE_content_type_multipart_without_boundary",
+      "kind": "positive",
+      "body_json": "{\"email\":\"nadie@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "multipart/form-data"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "content_type_multipart_with_boundary",
+      "kind": "positive",
+      "body_json": "--b\r\nContent-Disposition: form-data; name=\"email\"\r\n\r\na\r\n--b--\r\n",
+      "headers": {
+        "Content-Type": "multipart/form-data; boundary=b"
+      },
+      "expect_status": 401
+    },
+    {
+      "name": "accept_text_plain",
+      "kind": "observed",
+      "body_json": "{\"email\":\"nadie@saly.test\",\"password\":\"Clave-Errada-9\"}",
+      "headers": {
+        "Content-Type": "application/json",
+        "Accept": "text/plain"
+      },
+      "expect_status": 401
+    }
+  ]
+}
