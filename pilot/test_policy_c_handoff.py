@@ -66,7 +66,8 @@ def check_coverage(ci: dict, policy: dict, rules=BRANCH_RULES) -> list[str]:
                     if kind == "registration" else
                     [prefix + "req186backend2-" + "d" * 12]
                     if kind == "exam-retire" else
-                    [prefix + suffix for suffix in ("a", "a" * 12, "req-1", "1")])
+                    # CHG-1110: closure families are <req>-<sha12>.
+                    [prefix + suffix for suffix in ("a", "a" * 12, "req-1", "1", "req-1-" + "a" * 12)])
         examples = [b for b in examples if re.fullmatch(pattern, b)]
         if (not wired or not examples or
                 not all(accepted_branch_kind(branch) == kind
