@@ -574,12 +574,13 @@ def _validate_states(rows, add) -> set:
             kind, value = next(iter(step.items()))
             if kind in ("mock", "hold"):
                 need = {"method", "path", "status"} if kind == "mock" else {"method", "path"}
-                extra = {"outcome", "error_code"} if kind == "mock" else set()
+                extra = {"outcome", "error_code", "trace_code"} if kind == "mock" else set()
                 ok = (_keys(value, need, extra) and value["method"] in HTTP_METHODS
                       and bool(ROUTE.fullmatch(str(value["path"])))
                       and (kind == "hold" or _int(value["status"], 100, 599))
                       and ("outcome" not in value or bool(LABEL.fullmatch(str(value["outcome"]))))
-                      and ("error_code" not in value or bool(CODE.fullmatch(str(value["error_code"])))))
+                      and ("error_code" not in value or bool(CODE.fullmatch(str(value["error_code"]))))
+                      and ("trace_code" not in value or bool(CODE.fullmatch(str(value["trace_code"])))))
             elif kind == "fill":
                 ok = (_keys(value, {"target", "input"}) and _step_target_ok(value["target"])
                       and value["input"] in STATE_INPUTS)

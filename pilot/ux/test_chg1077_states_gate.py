@@ -87,7 +87,8 @@ def enforced(spec: dict) -> dict:
             {"fill": {"target": S + "PASSWORD", "input": "VALID_PASSWORD"}}, {"click": S + "SUBMIT"}]
     spec["states"] = [
         {"state": "GENERAL_ERROR", "setup": [{"mock": {**LOGIN_API, "status": 401, "outcome": "INVALID_CREDENTIALS",
-                                                       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS"}}]
+                                                       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+                                                       "trace_code": "SBX-20261221-UXGATE01"}}]
          + fill + [{"wait": DIALOG}]},
         {"state": "NETWORK_ERROR", "setup": [{"mock": {**LOGIN_API, "status": 502}}] + fill + [{"wait": DIALOG}]},
         {"state": "PROCESSING", "setup": [{"hold": dict(LOGIN_API)}] + fill + [{"pause": 300}]},
@@ -209,7 +210,8 @@ def test_generated_suite_runs_states_and_new_assertions_in_the_gate(synthetic):
     assert icon["selector"] == f'[data-sbx-part="{DIALOG}:ICON"]'
     assert icon["round"] is True and {"center_x": 0} .items() <= icon["relative"][0].items()
     assert icon["setup"][0] == {"mock": {**LOGIN_API, "status": 401, "json": {
-        "outcome": "INVALID_CREDENTIALS", "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS", **visual_tests.MOCK_TRACE}}}
+        "outcome": "INVALID_CREDENTIALS", "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "trace_code": "SBX-20261221-UXGATE01", "correlation_id": visual_tests.MOCK_CORRELATION}}}
     assert icon["setup"][1] == {"fill": {"selector": f'[data-sbx-el="{S}EMAIL"]',
                                          "value": visual_tests.INPUT_VALUES["VALID_EMAIL"]}}
     assert by_id["ux-sbx-saly-login-desktop-light-network-error-error-dialog-scrim"]["alpha"] == {"min": 0.39,

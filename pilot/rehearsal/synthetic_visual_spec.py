@@ -69,9 +69,10 @@ def build(template: dict, contract: dict, screen: str, regions: dict, per: int, 
                          "regions": [{"region": name, "elements": members}
                                      for name, members in regions.items()]}
                         for c in template["composition"]],
+        # CHG-1077: a declared state needs GATE criteria; the invented
+        # criteria are DEFAULT only, so the components declare DEFAULT only.
         "components": [{"element": code, "anatomy": ["CONTAINER", "LABEL"],
-                        "states": [{"state": "DEFAULT"}, {"state": "HOVER", "description": "Tono mas oscuro"},
-                                   {"state": "FOCUS", "description": "Anillo de foco visible"}]}
+                        "states": [{"state": "DEFAULT"}]}
                        for members in regions.values() for code in members],
         "assets": [a for a in template["assets"] if a.get("origin") == "REPO"],
         "requirements": [{"code": f"{screen}-VR-{name}", "title": f"Region {name.lower()} (sintetica)"}

@@ -35,7 +35,9 @@ MAX_CASES = 200          # CHG-1077: the gate's cap for one suite file (it was 1
 # (never data of people): a reserved domain (.test) and an invented password.
 INPUT_VALUES = {"VALID_EMAIL": "usuario.prueba@sbx.test", "VALID_PASSWORD": "Clave-Prueba-2026",
                 "INVALID_EMAIL": "usuario-sin-arroba", "EMPTY": ""}
-MOCK_TRACE = {"trace_code": "SBX-20261221-UXGATE01", "correlation_id": "sbx-ux-gate"}
+# The mock's correlation id; its trace_code (the contract's shape) comes from
+# the spec's own state setup, as data, never from this code (T2 guard).
+MOCK_CORRELATION = "sbx-ux-gate"
 NEW_KINDS = ("FONT", "ASSET", "ALPHA", "REL", "SHAPE", "FIT")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 
@@ -90,7 +92,8 @@ def setup_steps(spec: dict, state: str) -> list[dict]:
             if "error_code" in value or "outcome" in value:
                 mock["json"] = {**({"outcome": value["outcome"]} if "outcome" in value else {}),
                                 **({"error_code": value["error_code"]} if "error_code" in value else {}),
-                                **MOCK_TRACE}
+                                **({"trace_code": value["trace_code"]} if "trace_code" in value else {}),
+                                "correlation_id": MOCK_CORRELATION}
             steps.append({"mock": mock})
         elif kind == "hold":
             steps.append({"hold": {"method": value["method"], "path": value["path"]}})

@@ -13509,7 +13509,8 @@
       "path": "/api/saly/auth/login",
       "status": 401,
       "outcome": "INVALID_CREDENTIALS",
-      "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS"
+      "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+      "trace_code": "SBX-20261221-UXGATE01"
      }
     },
     {
@@ -13573,7 +13574,8 @@
       "path": "/api/saly/auth/login",
       "status": 500,
       "outcome": "UNEXPECTED",
-      "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED"
+      "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+      "trace_code": "SBX-20261221-UXGATE01"
      }
     },
     {
