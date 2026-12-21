@@ -926,18 +926,21 @@
     },
     {
      "state": "HOVER",
-     "description": "Fondo verde un tono más oscuro"
+     "description": "Fondo verde un tono más oscuro",
+     "review_reason": "CAPTURE_ONLY"
     },
     {
      "state": "FOCUS",
-     "description": "Anillo de foco visible"
+     "description": "Anillo de foco visible",
+     "review_reason": "CAPTURE_ONLY"
     },
     {
      "state": "PROCESSING",
      "description": "Etiqueta de progreso y botón deshabilitado, mismo tamaño"
     },
     {
-     "state": "DISABLED"
+     "state": "DISABLED",
+     "review_reason": "CAPTURE_ONLY"
     }
    ]
   },
@@ -954,7 +957,8 @@
      "state": "DEFAULT"
     },
     {
-     "state": "FOCUS"
+     "state": "FOCUS",
+     "review_reason": "CAPTURE_ONLY"
     },
     {
      "state": "FIELD_ERROR",
@@ -976,7 +980,8 @@
      "state": "DEFAULT"
     },
     {
-     "state": "FOCUS"
+     "state": "FOCUS",
+     "review_reason": "CAPTURE_ONLY"
     },
     {
      "state": "FIELD_ERROR",
@@ -995,7 +1000,8 @@
      "state": "DEFAULT"
     },
     {
-     "state": "FOCUS"
+     "state": "FOCUS",
+     "review_reason": "CAPTURE_ONLY"
     }
    ]
   },
