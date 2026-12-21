@@ -599,6 +599,7 @@
 | CHG-1110 | ADDITIVE | Política C integra sola el cierre del pedido (evidencia, pedido completo y paquete de despliegue) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1558 |
 | CHG-1111 | ADDITIVE | T7 reutiliza, solo lectura, el servicio que otra pantalla ya implementa |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1560 |
 | CHG-1112 | ADDITIVE | Una regla reutilizada vuelve a examinarse en el lote que reescribe sus archivos |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1564 |
+| CHG-1113 | ADDITIVE | Catálogo de errores de la ruta: siete códigos con las lecciones del 07/12 al 21/12 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1200 | EDITORIAL | route-rehearsal: fecha del pedido y especificación visual sintética en t7-dry, y tipo context-split para el reparto en T7, CP3.6 y la red de CP3.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1565 |

@@ -1634,6 +1634,250 @@
           "PLANIFICACION"
         ]
       }
+    },
+    "LOTE_CONTEXTO_EXCEDE": {
+      "categoria": "PLANNING",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Architect",
+        "DevOps"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Un lote no cabe en el contexto del programador y la cadena se frena al registrarlo",
+      "descripcion": "T7 armaba los lotes por solución y por área sin medir su contexto. Recién el registro (CP3.4) descubría que un lote pasaba el presupuesto de 200 000 bytes y frenaba, cuando el examinador ya había escrito su examen. El caso real fue un lote FRONTEND que llevaba la especificación visual completa de la pantalla. Desde CHG-1046 a CHG-1049 la ruta mide cada lote con la misma función de CP3.4: lo parte por componente en T7 o en CP3.6 antes de pedir su examen; si ningún reparto cabe, lleva el material de toda la pantalla por referencia exacta; si ni así cabe, decide el owner.",
+      "patron": "Un lote FRONTEND con especificación visual mide más de 200 000 bytes (CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE o CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES) y la cadena se detiene en el registro del lote",
+      "causa_raiz": "La planificación no medía el contexto que cada lote iba a necesitar; el tamaño se conocía recién al armar el contexto del programador, cuando ya no quedaba forma de repartir",
+      "prevencion": "Medir cada lote con la misma función de CP3.4 en T7, y otra vez en CP3.6 con sus dependencias integradas. Si no cabe, partirlo por componente (nunca por cantidad de archivos ni truncando material) o llevar pantalla.json y especificacion_visual.json por referencia exacta (ruta y sha256). Las reglas propias del lote nunca van por referencia. Si nada cabe, REPARTO_INSUFICIENTE y decide el owner",
+      "validacion": "test_chg1046_context_fit.py, test_chg1047_lot_split.py, test_chg1048_context_split_cp36.py y test_chg1049_context_references.py; ensayo context-split de route-rehearsal.yml (PR #1545, #1559, #1562 y #1563)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION",
+          "REGISTRO"
+        ]
+      }
+    },
+    "REUSO_REESCRITO_SIN_REEXAMEN": {
+      "categoria": "PLANNING",
+      "severidad": "High",
+      "lifecycle_phase": "construction",
+      "consumer_role": [
+        "Architect",
+        "Judge"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "SILENT",
+      "titulo": "Una regla dada por reutilizada tal cual depende de un archivo que el lote reescribe y nadie la vuelve a examinar",
+      "descripcion": "T7 marcaba REUSE_AS_IS una regla ya implementada (misma huella) aunque un lote del pedido reescribiera el archivo que la sostiene. Quedaba cubierta por reuso y el examen del lote no la miraba; la auditoría del pedido la encontró incumplida (F-LOTS-LAYOUT-RULES-NOT-REEXAMINED). En un pedido que modifica el login, la misma situación frenaba la cadena con REUTILIZACION_INDETERMINADA. Al partir el lote por contexto, si solo la última parte volvía a examinar esas reglas, las otras partes, que reescriben los mismos archivos, volvían a frenar.",
+      "patron": "Hallazgo de auditoría sobre una regla con estado de reuso en el libro de reglas, en un archivo que un lote del pedido escribió; o REUTILIZACION_INDETERMINADA en la generación de la cadena sobre un archivo que una regla reutiliza",
+      "causa_raiz": "La decisión de reuso se tomaba por la huella de la regla sin cruzarla con las rutas de escritura de los lotes: dar algo por cumplido porque ya estaba no considera que el lote lo reescribe",
+      "prevencion": "Cruzar cada regla REUSE_AS_IS con las rutas de escritura de cada lote de su área (su reuse_context en el recibo de T7). La regla se vuelve a examinar en ese lote y, si el lote se parte, en cada parte que reescribe sus archivos. El programador recibe su texto (reglas_reexaminadas.json; por referencia solo si no cabe, y siempre con su lista de código y título en el contexto). El libro la deja CUBIERTA:REUSO_REEXAMINADO_EN_EL_LOTE",
+      "validacion": "test_chg1112_reexamine_rewritten.py; ensayos t7-dry y context-split de route-rehearsal.yml con req-1520 y con un pedido que modifica el login (PR #1564)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route",
+          "Examiner"
+        ],
+        "phase": [
+          "PLANIFICACION",
+          "EXAMEN"
+        ]
+      }
+    },
+    "SERVICIO_DUPLICADO_OTRA_PANTALLA": {
+      "categoria": "PLANNING",
+      "severidad": "Medium",
+      "lifecycle_phase": "construction",
+      "consumer_role": [
+        "Architect"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "PROCESS_DEPENDENT",
+      "titulo": "Se planifica construir un servicio que otra pantalla ya implementa",
+      "descripcion": "La ficha de una pantalla declara un servicio (método y ruta) que main ya sirve para otra pantalla, y T7 lo planificaba BUILD_NEW: un lote BACKEND lo habría construido otra vez. Caso real: el cierre de sesión que ya implementa el login aparecía en la ficha del Home. El cruce por endpoint del registro nunca se activaba, porque las obligaciones del análisis no llevan ese campo.",
+      "patron": "Plan de T7 con una obligación BACKEND BUILD_NEW cuyo método y ruta ya están en un contrato versionado y en el registro de implementados de otra pantalla",
+      "causa_raiz": "La reutilización miraba las reglas de la misma pantalla, y el cruce por endpoint dependía de un campo que las obligaciones no traen",
+      "prevencion": "En la evaluación de reutilización, una regla que declara un servicio que main ya sirve para otra pantalla pasa a REUSE_AS_IS de solo lectura (evidencia implemented_service_other_screen) cuando coinciden el contrato OpenAPI, el registro de implementados y la ficha, nunca por nombre. La dependencia declarada en la ficha sigue mandando",
+      "validacion": "test_chg1111_foreign_service.py (PR #1560)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "PLANIFICACION"
+        ]
+      }
+    },
+    "CRITERIO_VISUAL_SOLO_REVIEW": {
+      "categoria": "EXAMINER",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "Judge",
+        "Architect"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Un criterio visual queda solo en revisión, no se exige y la implementación sale distinta del prototipo",
+      "descripcion": "La especificación visual de la pantalla tenía cerca de un tercio de sus criterios en REVIEW (fuente, estados de error y de proceso) y ninguna prueba obligaba a cumplirlos, aunque ninguno era de verdad no determinista. Con la suite visual en verde, la revisión UX del pedido dio DIFFERS: el diálogo de error salió como otra pantalla (velo opaco, ícono a la izquierda, sin botón de cerrar, borde y ancho distintos), un botón con otra fuente, la foto de fondo sin usar y la tarjeta fuera de la ventana en anchos intermedios.",
+      "patron": "Revisión UX DIFFERS en elementos cuyos criterios figuran en la especificación con nivel REVIEW o sin estado medible, con la suite visual en verde",
+      "causa_raiz": "REVIEW se usaba como valor por defecto y no como excepción justificada: lo que la especificación definía no se convertía en un criterio obligatorio de la suite visual",
+      "prevencion": "Lo que la especificación visual define se obliga a cumplir (GATE): estados con mocks de la API, anatomía del diálogo, bordes de pantalla, fuente y activos aprobados. REVIEW solo con un motivo declarado; un estado sin criterio medible detiene la etapa UX hasta que la especificación lo resuelva",
+      "validacion": "pilot/ux/test_chg1077_states_gate.py; revisión UX del pedido (PR #1555) y PR #1566",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route",
+          "Examiner"
+        ],
+        "phase": [
+          "ANALISIS",
+          "EXAMEN"
+        ]
+      }
+    },
+    "RECLAMO_EXAMINADOR_HUERFANO": {
+      "categoria": "EXAMINER",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "DevOps",
+        "Judge"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "SILENT",
+      "titulo": "El reclamo del examinador queda huérfano sin señal de vida y el pedido se frena sin aviso",
+      "descripcion": "Al tomar una solicitud de examen, el examinador la marca como en trabajo y la cola deja de ofrecerla. El reclamo no vencía: si la sesión moría (corte, límite o error del entorno), la tarea quedaba tomada para siempre y el pedido se detenía sin ninguna señal hasta que el owner la liberaba a mano. Entre el reclamo y el PR del examen no había ninguna señal de vida visible.",
+      "patron": "Solicitud de examen marcada en trabajo durante más de una hora, sin comentarios nuevos ni PR, y la cola del examinador sin tareas disponibles",
+      "causa_raiz": "El reclamo se diseñó para resolver la carrera entre dos corridas que toman la misma solicitud, no para vencer; faltaban un latido de la sesión y una retoma",
+      "prevencion": "El examinador deja una señal de vida por vuelta; la ruta avisa a los 90 minutos sin señal y retoma la tarea sola. Un reclamo sin latido nunca bloquea un pedido de forma indefinida",
+      "validacion": "test_chg1045_claim_expiry.py (PR #1543)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "ANY"
+        ],
+        "tool": [
+          "ANY"
+        ],
+        "role": [
+          "Route",
+          "Examiner"
+        ],
+        "phase": [
+          "EXAMEN",
+          "OPERACION"
+        ]
+      }
+    },
+    "CIERRE_PEDIDO_ETIQUETA_MANUAL": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "Medium",
+      "lifecycle_phase": "governance",
+      "consumer_role": [
+        "DevOps"
+      ],
+      "root_cause_family": "R5_EROSION_PROCESO",
+      "detectability": "PROCESS_DEPENDENT",
+      "titulo": "El cierre del pedido depende de etiquetas que el owner pone a mano",
+      "descripcion": "Los borradores que cierran un pedido (evidencia, pedido completo y paquete de despliegue) solo entraban a main cuando el owner les ponía la etiqueta. Con todo en verde, el pedido quedaba abierto esperando a una persona. Al automatizarlo, el camino de la etiqueta manual sigue en uso y tiene que quedar igual: la primera versión lo rompió y el Train frenó el cambio.",
+      "patron": "Borradores de cierre del bot con CI verde que esperan horas sin integrarse; pedido con todos sus lotes integrados que no llega a cerrarse",
+      "causa_raiz": "La política de autointegración no reconocía las familias de borradores de cierre: la única vía era la etiqueta del owner",
+      "prevencion": "La política C integra sola los borradores de cierre cuando una verificación con código de main confirma el CI verde en el commit exacto, el pedido vigente, que el PR solo toca sus rutas y que el registro de implementados está completo. El camino de la etiqueta del owner se conserva igual (regla 8) y sus pruebas pasan sin cambiar sus expectativas",
+      "validacion": "pilot/test_chg1110_closure_policy.py y pilot/test_policy_c_human_conflict.py (PR #1558)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "INTEGRACION"
+        ]
+      }
+    },
+    "CHECKS_SOLO_PRIMERA_PAGINA": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "DevOps",
+        "Auditor"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "SILENT",
+      "titulo": "Un vigilante del CI lee solo la primera página de checks y da un verde falso",
+      "descripcion": "Un vigilante esperaba el CI de un PR leyendo sin paginar los checks del commit en la API de GitHub. El commit tenía 154 checks, casi todos de un ensayo; la primera página solo traía jobs verdes y el informe dio verde, aunque el CI normal del PR, con el job de estándares, no estaba entre lo leído. El Train frenó el PR después por un check fallido.",
+      "patron": "Informe de CI verde que no nombra el workflow ci ni el job de estándares, en un commit con más de 100 checks; después el Train frena con CHECK_FAILED",
+      "causa_raiz": "La lectura de la API no paginaba (30 por página por defecto, 100 como máximo) ni comprobaba que estuvieran todos los workflows esperados con su conclusión",
+      "prevencion": "Leer todas las páginas (per_page=100 y page=N hasta una página vacía; no confiar en una paginación automática) y, por cada workflow esperado, exigir su corrida sobre el commit exacto con conclusión success. El informe nombra el workflow ci y el job de estándares",
+      "validacion": "Informe del vigilante con la corrida del workflow ci sobre el head exacto y el job de estándares en success (PR #1558)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI",
+          "OPERACION"
+        ]
+      }
     }
   }
 }

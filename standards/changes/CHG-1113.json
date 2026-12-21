@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1113",
+  "title": "Catálogo de errores de la ruta: siete códigos con las lecciones del 07/12 al 21/12",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del coordinador del 21/12/2026 (prompt-constructor-ekb-lecciones-20261221): el EKB de la ruta no da de alta códigos desde el 02/12 y el catálogo no cambia desde el 07/12 (CHG-0873)."
+  },
+  "reason": "Qué cambia. El catálogo de la ruta (pilot/ekb/route_error_catalog.json) pasa de 48 a 55 códigos: uno por cada lección del 07/12 al 21/12, con el mismo formato y los mismos campos que las entradas existentes y texto propio y derivado (regla 3 y su excepción T56): LOTE_CONTEXTO_EXCEDE (un lote no cabe en el contexto: se parte por componente o va por referencia; CHG-1046 a 1049), REUSO_REESCRITO_SIN_REEXAMEN (regla reutilizada cuyo archivo el lote reescribe, que se vuelve a examinar en cada parte; CHG-1112, hallazgo F-LOTS-LAYOUT-RULES-NOT-REEXAMINED de req-1520), SERVICIO_DUPLICADO_OTRA_PANTALLA (CHG-1111), CRITERIO_VISUAL_SOLO_REVIEW (CHG-1077, revisión UX #1555), RECLAMO_EXAMINADOR_HUERFANO (CHG-1045), CIERRE_PEDIDO_ETIQUETA_MANUAL (CHG-1110) y CHECKS_SOLO_PRIMERA_PAGINA (vigilante sin paginar que dio un verde falso en #1558). No se duplica ninguna lección ya cubierta: GH_CHECK_STUCK_INPROGRESS_SUCCESS (inconsistencia de GitHub), BRANCH_CONFLICT, MODIFY_RETAINED_BEHAVIOR_UNPROTECTED (caracterización, no reexamen) y WATCHDOG_DROPS_REQUEST_FAILURE (etiqueta del vigilante, no del cierre) tratan otros fallos. La lección del Train con la etiqueta de un PR en conflicto no se agrega todavía: la confirma otra sesión. La evidencia es solo una referencia (PR, CHG o lote) y se da al registrar; el texto pasa validate_entry e is_clean del writer gobernado. Nada se registra en el EKB en este cambio: con el PR en main, el coordinador despacha route-ekb-register.yml por código, con el sí del owner. Regla 8. Las 48 entradas existentes quedan byte a byte iguales y en el mismo orden (los códigos nuevos van al final). Los códigos nuevos llevan rol Route o Examiner, nunca Builder, así que el lookup del lote (route_ekb.py, ekb.md) selecciona exactamente los mismos códigos que antes para BACKEND, FRONTEND, DATA, CONTRATO e INFRA; una vez registradas, las filas llegan a la ruta por la búsqueda de texto de siempre. test_f46_ekb_codes.py solo cambia su conteo (48 a 55), como en CHG-0791, CHG-0795 y CHG-0873; test_t56_route_ekb.py, test_t56_phase2.py y test_chg0893_ekb_budget.py pasan sin cambios. Prueba nueva: pilot/ekb/test_chg1113_ekb_lessons.py (catálogo de main fijado a 6044117f, CHG-0972), en ci.yml. Presupuesto de API: 0 llamadas en la ruta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_chg1113_ekb_lessons.py",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1113.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
