@@ -329,19 +329,18 @@ def test_an_approval_must_cite_an_owner_exception(v2, tmp_path):
 
 # --- the lot's material ------------------------------------------------------------------
 
-def test_lot_material_v3_carries_every_case_once(synthetic):
+def test_lot_material_full_form_carries_every_case_verbatim(synthetic):
+    """Owner decision (21/12/2026): no compact rewriting for a suite with
+    states; every case as the gate runs it, steps and part hooks included."""
     spec = enforced(synthetic)
     suite = visual_tests.generate(spec)
-    compact = business_context._compact_suite_v3(suite, spec)
-    keys = [compact["case_id_prefix"] + key for rows in compact["by_selector"].values() for key in rows]
-    assert sorted(keys) == sorted(c["id"] for c in suite["cases"])
-    assert set(compact["state_steps"]) == {"GENERAL_ERROR", "NETWORK_ERROR", "PROCESSING"}
-    assert compact["hook_prefix"] == S
-    assert "ERROR-DIALOG:ICON" in compact["by_selector"]
-    row = compact["by_selector"]["ERROR-DIALOG:ICON"]["desktop-light-general-error-error-dialog-icon"]
-    assert {"tolerance_px": 4, "center_x": 0, "anchor": "ERROR-DIALOG"} in row["relative"]
-    text = json.dumps(compact)
-    assert "setup" not in text and "data-sbx" not in text
+    assert any(k in case for case in suite["cases"] for k in business_context.NEW_CASE_KEYS)
+    full = business_context._full_suite(suite)
+    assert full == {"path": suite["cases"][0]["path"], "covers": suite["covers"], "cases": suite["cases"]}
+    assert {c["id"] for c in full["cases"]} == {c["id"] for c in suite["cases"]}
+    assert any("setup" in c for c in full["cases"])
+    assert any(c["selector"] == f'[data-sbx-part="{S}ERROR-DIALOG:ICON"]' for c in full["cases"])
+    assert not hasattr(business_context, "_compact_suite_v3")         # the V3 form is gone
 
 
 # --- the UX review ----------------------------------------------------------------------
