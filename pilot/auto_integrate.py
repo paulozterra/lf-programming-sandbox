@@ -31,6 +31,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generated_ci_selection import latest_executed_checks
 from native_registration_family import is_native_registration
+from pilot.closure_policy import FAMILIES as CLOSURE_FAMILIES, KINDS as CLOSURE_KINDS
 
 REPOSITORY = "paulozterra/lf-programming-sandbox"
 BOT = "github-actions[bot]"
@@ -68,8 +69,21 @@ BRANCH_RULES = (
     # CHG-1008 (owner-approved 16/12/2026): the UX routine's visual spec PR
     # (pilot/ux/ux_policy.py), like exam with exam_policy.
     ("ux", "lf/ux/", r"lf/ux/[a-z][a-z0-9_]{0,63}"),
+    # CHG-1110 (owner decision 21/12/2026): a request's closure drafts
+    # (evidence, chain-complete, deploy-package), verified by closure_policy.
+    *CLOSURE_FAMILIES,
 )
 BOT_BRANCH_PREFIXES = tuple(item[1] for item in BRANCH_RULES)
+
+
+def owner_labeled_closure(pr) -> bool:
+    """CHG-1110: a closure-family PR (evidence, chain-complete, deploy
+    package) that already carries ready-to-merge. Policy C's automatic path
+    leaves it to evaluate_labeled_closure: the owner-label path, exactly as
+    before CHG-1110, unless Policy C itself labeled a verified draft (R4)."""
+    return (isinstance(pr, dict)
+            and accepted_branch_kind((pr.get("head") or {}).get("ref", "")) in CLOSURE_KINDS
+            and READY_LABEL in {x.get("name") for x in pr.get("labels") or [] if isinstance(x, dict)})
 
 
 def accepted_branch_kind(branch: str) -> str | None:
@@ -117,6 +131,10 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
     branch = pr["head"].get("ref", "")
     generated = branch.startswith(("lf/generated-t7/", "lf/implemented-registry/"))
     kind = accepted_branch_kind(branch)
+    if owner_labeled_closure(pr):
+        # CHG-1110 (rule 8): a closure draft the owner labeled keeps the path it
+        # had before Policy C knew these families (evaluate_human_labeled).
+        kind = None
     examiner = kind in ("exam", "ux")
     if pr.get("user", {}).get("login") != BOT and not examiner:
         block("PR_AUTHOR_NOT_BOT" if generated else "PR_UNTRUSTED")
@@ -158,6 +176,12 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
         from pilot.orchestrator.stale_exam import exam_paths
         if (request is None or f"pilot/holdouts/{task}.oracle.json.age" not in paths
                 or not set(paths) <= set(exam_paths(request, task))):
+            block("PR_PATH_NOT_ALLOWED")
+    elif kind in CLOSURE_KINDS:
+        from pilot.closure_policy import ClosureBlocked, split_paths
+        try:
+            split_paths(branch, paths)
+        except ClosureBlocked:
             block("PR_PATH_NOT_ALLOWED")
     elif kind == "request":
         slug = branch.split("/")[-1]
@@ -746,6 +770,40 @@ def verify_issue_request(api, pr, paths):
             block("PEDIDO_CONTENIDO_MODIFICADO")
 
 
+class _CountedApi:
+    """Counts the GitHub calls of one closure check (API_CALLS line)."""
+
+    def __init__(self, api):
+        self.api, self.calls = api, 0
+
+    def request(self, *args, **kwargs):
+        self.calls += 1
+        return self.api.request(*args, **kwargs)
+
+    def pages(self, *args, **kwargs):
+        rows = self.api.pages(*args, **kwargs)
+        self.calls += len(rows) // 100 + 1
+        return rows
+
+
+def verify_closure(api, pr, paths, kind):
+    """CHG-1110: a request's closure PR is labeled only when closure_policy
+    verifies it on trusted main; otherwise the code goes to the request's
+    issue once (waiting codes excepted) and Policy C blocks with it."""
+    from pilot import closure_policy
+    root = _repository_root_on_path()
+    counted, history = _CountedApi(api), [0]
+    try:
+        closure_policy.verify(counted, pr, paths, kind, root=root, calls=history)
+    except closure_policy.ClosureBlocked as exc:
+        try:
+            closure_policy.notify(counted, pr, kind, str(exc))
+        finally:
+            print(f"API_CALLS:POLICY_C_CLOSURE:{counted.calls + history[0]}", file=sys.stderr, flush=True)
+        block(str(exc))
+    print(f"API_CALLS:POLICY_C_CLOSURE:{counted.calls + history[0]}", file=sys.stderr, flush=True)
+
+
 def comment_once(api, pr_number):
     comments = api.pages(f"/issues/{pr_number}/comments", None)
     if any(isinstance(row, dict) and row.get("body") == HUMAN_COMMENT
@@ -1044,6 +1102,36 @@ def registered_plan_needs_owner(branch):
         block("REGISTERED_PLAN_REQUIRES_OWNER")
 
 
+def _policy_c_closure_verified(api, number) -> bool:
+    """True only when the PR is a closure draft that closure_policy verifies
+    on trusted main right now. Read-only: nothing is said on the issue."""
+    from pilot import closure_policy
+    try:
+        pr = api.request("GET", f"/pulls/{number}")
+        kind = accepted_branch_kind((pr.get("head") or {}).get("ref", ""))
+        if kind not in CLOSURE_KINDS or pr.get("user", {}).get("login") != BOT:
+            return False
+        closure_policy.verify(api, pr, pr_files(api, number), kind,
+                              root=_repository_root_on_path())
+    except (PolicyBlocked, closure_policy.ClosureBlocked):
+        return False
+    return True
+
+
+def evaluate_labeled_closure(api, number):
+    """CHG-1110 (rule 8): a closure draft that already carries ready-to-merge.
+    The bot's own label on a draft closure_policy still verifies is Policy C's
+    automatic decision and keeps R4 (labeled_train_recovery), as in the other
+    families. Every other label (the owner's, or a bot label on a draft that
+    does not verify) takes the owner-label path unchanged
+    (evaluate_human_labeled, pilot/test_policy_c_human_conflict.py)."""
+    last = _last_ready_label(api, number)
+    if (last is not None and (last.get("actor") or {}).get("login", "") == BOT
+            and _policy_c_closure_verified(api, number)):
+        return labeled_train_recovery(api, number)
+    return evaluate_human_labeled(api, number)
+
+
 def labeled_bot_pr(api, number, kind, branch):
     """A Policy C family bot PR that already carries ready-to-merge.
     T42: an owner's label on an integration PR dispatches the Train once.
@@ -1087,6 +1175,8 @@ def evaluate_one(api, number):
         return labeled_bot_pr(api, number, kind, pr["head"].get("ref"))
     if kind == "registration":
         registered_plan_needs_owner(pr["head"].get("ref", ""))
+    if kind in CLOSURE_KINDS:
+        verify_closure(api, pr, paths, kind)
     if kind in ("generated-t7", "implemented-registry"):
         verify_generated_content(api, pr, paths, kind)
     if ux is not None and ux.get("integration") != "AUTO":
@@ -1161,6 +1251,7 @@ def run(api, trigger, *, numbers=None, scheduled=False):
         verify_trigger(trigger)
     candidates = numbers
     human = []
+    closure = set()
     if candidates is None:
         pulls = api.pages("/pulls?state=open", None)
         candidates = [row["number"] for row in pulls
@@ -1169,10 +1260,13 @@ def run(api, trigger, *, numbers=None, scheduled=False):
                       and (row.get("user", {}).get("login") == BOT
                            or row.get("head", {}).get("ref", "").startswith(("lf/exam/", "lf/ux/")))
                       and accepted_branch_kind(
-                          row.get("head", {}).get("ref", "")) is not None]
+                          row.get("head", {}).get("ref", "")) is not None
+                      and not owner_labeled_closure(row)]
         # CHG-0834: human PRs with ready-to-merge (only the sweep lists them).
         human = [row["number"] for row in pulls if human_labeled_candidate(row)
                  and row["number"] not in candidates]
+        closure = {row["number"] for row in pulls if owner_labeled_closure(row)
+                   and row.get("number") in human}
     output = []
     for number in candidates:
         try:
@@ -1182,7 +1276,8 @@ def run(api, trigger, *, numbers=None, scheduled=False):
         output.append({"pr": number, "decision": result})
     for number in human:
         try:
-            result = evaluate_human_labeled(api, number)
+            result = (evaluate_labeled_closure(api, number) if number in closure
+                      else evaluate_human_labeled(api, number))
         except PolicyBlocked as exc:
             result = "BLOCKED:" + str(exc)
         output.append({"pr": number, "decision": result})

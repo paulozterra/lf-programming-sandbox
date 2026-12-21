@@ -119,8 +119,10 @@ El generador es [`generate_package.py`](generate_package.py) y lo corre el workf
    - El `package_sha256` canónico.
 4. Lo valida contra el esquema y el perfil.
 5. Abre un PR en **borrador** en la rama `lf/deploy-package/<req>-<sha12>`, con un solo archivo:
-   `deploy/packages/<req>-<sha12>.json`. No le pone etiquetas: el owner decide `ready-to-merge`. El paquete entra a
-   main por el Train, como cualquier PR.
+   `deploy/packages/<req>-<sha12>.json`. No le pone etiquetas él mismo: lo integra Política C (CHG-1110) cuando
+   el pedido está cerrado por T9 y el paquete es el que `generate_package.py` regenera en ese commit, con el mismo CI
+   de main citado. Si algo no cuadra, Política C dice el código en el pedido y el owner puede etiquetarlo a mano.
+   El paquete entra a main por el Train, como cualquier PR.
 6. Comenta en el issue del pedido el nombre del paquete, el PR, el sha256 y sus `PACKAGE_GAP`.
 
 ### Idempotencia
@@ -190,6 +192,3 @@ El sandbox **nunca** se despliega en la nube: es la regla 5, y no hay ningún en
   corrida, y este repo no lo lee.
 - **Llevar `deploy` a la especificación multiproyecto** para Saly: la sección ya es genérica, pero el perfil de Saly y
   su alta en la especificación multiproyecto quedan por hacer, sin datos reales en este repo (regla 3).
-- **Política C para `lf/deploy-package/`**: el owner decide en el PR de CHG-1103 entre dos opciones:
-  - seguir etiquetando a mano;
-  - agregar la familia con un control de regeneración idéntica.
