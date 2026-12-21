@@ -411,20 +411,81 @@ def mutations(case: dict) -> list[dict]:
     return result
 
 
-def discriminates(page, case: dict, timeout_ms: int) -> None:
-    """Re-run a passing case under each mutation; it must fail every time."""
-    for mutation in mutations(case):
-        page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
-                  wait_until="domcontentloaded", timeout=timeout_ms)
-        item = page.locator(case["selector"]).first
-        item.wait_for(state="visible", timeout=timeout_ms)
-        if not item.evaluate(MUTATION_JS, mutation):
-            raise BrowserBlocked("BROWSER_CASE_NOT_MUTABLE:" + case["id"])
-        try:
-            _assert_loaded(page, case, item, timeout_ms)
-        except BrowserBlocked:
-            continue
-        raise BrowserBlocked("BROWSER_CASE_NOT_DISCRIMINATING:" + case["id"])
+# CHG-1076: the mutation check runs in the page the case just passed in and
+# undoes each mutation, instead of loading the page again for every mutation
+# (the visual suite of the login went from 647 navigations to 92). The page
+# must come back exactly: same style attribute, same DOM (a hash of the whole
+# document), same scroll, and the same computed value of every property the
+# case asserts or a mutation touches, and the same box. Otherwise the next
+# mutation runs on a freshly loaded page, as before. A case that the in-page
+# check would reject is checked again on fresh pages, as before, and only that
+# verdict counts: the in-page path never fails a case the old one passes.
+SNAPSHOT_JS = """(el, a) => {
+  const s = getComputedStyle(el), r = el.getBoundingClientRect();
+  const html = document.documentElement.outerHTML;
+  let h = 0;
+  for (let i = 0; i < html.length; i++) h = (Math.imul(h, 31) + html.charCodeAt(i)) | 0;
+  return {attr: el.getAttribute('style'), css: a.props.map(p => s.getPropertyValue(p)),
+          box: [r.x, r.y, r.width, r.height], scroll: [window.scrollX, window.scrollY],
+          html: [html.length, h], text: a.text ? el.innerText : null,
+          title: a.title ? document.title : null};
+}"""
+RESTORE_JS = """(el, attr) => {
+  if (attr === null) el.removeAttribute('style'); else el.setAttribute('style', attr);
+}"""
+
+
+def _load_item(page, case: dict, timeout_ms: int):
+    page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
+              wait_until="domcontentloaded", timeout=timeout_ms)
+    item = page.locator(case["selector"]).first
+    item.wait_for(state="visible", timeout=timeout_ms)
+    return item
+
+
+def _mutation_verdict(page, case: dict, item, mutation: dict, timeout_ms: int) -> str | None:
+    """None if the case fails under the mutation (it discriminates), else the
+    code that rejects it."""
+    if not item.evaluate(MUTATION_JS, mutation):
+        return "BROWSER_CASE_NOT_MUTABLE:" + case["id"]
+    try:
+        _assert_loaded(page, case, item, timeout_ms)
+    except BrowserBlocked:
+        return None
+    return "BROWSER_CASE_NOT_DISCRIMINATING:" + case["id"]
+
+
+def _discriminates_fresh(page, case: dict, timeout_ms: int, plan: list[dict]) -> None:
+    """Before CHG-1076: each mutation on a freshly loaded page."""
+    for mutation in plan:
+        item = _load_item(page, case, timeout_ms)
+        verdict = _mutation_verdict(page, case, item, mutation, timeout_ms)
+        if verdict:
+            raise BrowserBlocked(verdict)
+
+
+def discriminates(page, case: dict, timeout_ms: int, item=None) -> None:
+    """Re-run a passing case under each mutation; it must fail every time.
+    ``item``: the case's element in the page it just passed in (run_suite);
+    without it the page is loaded first, as before."""
+    plan = mutations(case)
+    if not plan:
+        return
+    probe = {"props": sorted({prop for mutation in plan for prop in mutation} | set(case.get("css", {}))),
+             "text": "text" in case, "title": "title" in case}
+    if item is None:
+        item = _load_item(page, case, timeout_ms)
+    baseline = item.evaluate(SNAPSHOT_JS, probe)
+    for index, mutation in enumerate(plan):
+        if item is None:
+            item = _load_item(page, case, timeout_ms)
+            baseline = item.evaluate(SNAPSHOT_JS, probe)
+        if _mutation_verdict(page, case, item, mutation, timeout_ms):
+            _discriminates_fresh(page, case, timeout_ms, plan[index:])
+            return
+        item.evaluate(RESTORE_JS, baseline["attr"])
+        if item.evaluate(SNAPSHOT_JS, probe) != baseline:
+            item = None
 
 
 # CHG-0761: the suite runs every case (it used to stop at the first failure)
@@ -456,7 +517,7 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
             continue
         if mutate and (case.get("css") or case.get("box")):
             try:
-                discriminates(page, case, timeout_ms)
+                discriminates(page, case, timeout_ms, page.locator(case["selector"]).first)
             except BrowserBlocked as exc:
                 failures.append({**where, **_miss("mutation-check", "falla con cada mutación", str(exc)),
                                  "code": str(exc)})

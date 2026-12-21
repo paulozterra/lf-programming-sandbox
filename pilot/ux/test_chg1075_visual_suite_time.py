@@ -9,8 +9,8 @@ Next dev server as the gate does and drives Chromium for several minutes.
 
 What is measured is the cost the gate pays for a page that passes: every case
 of sbx_saly_login's visual_tests.json navigated and measured
-(case_mismatches) and, for each css/box case, every mutation re-navigated
-(discriminates), with the gate's own context routes. The page is main's real
+(case_mismatches) and, for each css/box case, every mutation (discriminates,
+in the page just loaded since CHG-1076), with the gate's own context routes. The page is main's real
 login page; its elements receive their data-sbx-el hooks at run time, so no
 case waits for a missing hook. Nothing here implements the visual spec: the
 values do not have to match (a mismatch costs the same navigations), and no
@@ -18,7 +18,8 @@ page is written to the repository.
 
 Each budget below is a separate test so the rehearsal's failed count gives the
 time band: with N budgets failing, the suite took at least the N-th smallest
-budget. The 240 s one is the owner's 20 % margin on SUITE_BUDGET_SECONDS.
+budget. CHG-1076: the target is 150 s, half of SUITE_BUDGET_SECONDS (owner,
+20/12/2026); before CHG-1076 the 240 s one was the 20 % margin.
 """
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITE = "analysis/fixtures/sbx_saly_login/visual_tests.json"
-BUDGETS = (60, 90, 120, 150, 180, 210, 240, 270, 300)
+BUDGETS = (30, 45, 60, 75, 90, 120, 150, 210, 300)   # CHG-1076: the target is half of 300 s
 ENABLED = (os.environ.get("LF_VISUAL_SUITE_TIME") == "1"
            or (os.environ.get("GITHUB_ACTIONS") == "true"
                and os.environ.get("GITHUB_JOB") in ("base", "ref")))
@@ -78,12 +79,20 @@ HOOK_SCRIPT = """(hooks) => {
 _measured: dict = {}
 
 
+def browsers_path() -> None:
+    """The gate's browser folder, set BEFORE Playwright starts its driver (the
+    driver reads it once at start; CHG-1076: set later, the first launch after
+    the install below still looked in the default folder)."""
+    if not os.environ.get("LF_VISUAL_SUITE_TIME_CHROMIUM"):
+        from pilot.worker_v08 import playwright_gate as gate
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = gate.BROWSERS_DIR
+
+
 def _browser(p):
     path = os.environ.get("LF_VISUAL_SUITE_TIME_CHROMIUM")
     if path:
         return p.chromium.launch(headless=True, executable_path=path)
-    from pilot.worker_v08 import playwright_gate as gate
-    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = gate.BROWSERS_DIR
+    browsers_path()
     try:
         return p.chromium.launch(headless=True)
     except Exception:
@@ -109,6 +118,7 @@ def measure() -> dict:
                             "--port", str(gate.FRONTEND_PORT)], ROOT)
     try:
         gate.wait_local(gate.FRONTEND_PORT, frontend, name="FRONTEND")
+        browsers_path()
         with sync_playwright() as p:
             browser = _browser(p)
             try:
@@ -117,20 +127,23 @@ def measure() -> dict:
                               else route.abort("blockedbyclient"))
                 context.add_init_script(script=f"({HOOK_SCRIPT})({__import__('json').dumps(HOOKS)})")
                 page = context.new_page()
+                loads = []
+                page.on("domcontentloaded", lambda _: loads.append(1))
                 # The dev server compiles the route on its first request; the
                 # gate pays that inside its budget too, so it is counted.
                 started = time.monotonic()
-                navigations = 0
                 for case in cases:
                     gate.case_mismatches(page, case, 15000)
-                    navigations += 1
                     if case.get("css") or case.get("box"):
+                        # As run_suite does for a passing case (CHG-1076: in
+                        # the page just loaded); a value that does not match
+                        # costs the same work.
                         try:
-                            gate.discriminates(page, case, 15000)
+                            gate.discriminates(page, case, 15000, page.locator(case["selector"]).first)
                         except gate.BrowserBlocked:
-                            pass      # a value that does not match costs the same navigations
-                        navigations += len(gate.mutations(case))
+                            pass
                 seconds = time.monotonic() - started
+                navigations = len(loads)
                 context.close()
             finally:
                 browser.close()
