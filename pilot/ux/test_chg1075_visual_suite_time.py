@@ -79,12 +79,20 @@ HOOK_SCRIPT = """(hooks) => {
 _measured: dict = {}
 
 
+def browsers_path() -> None:
+    """The gate's browser folder, set BEFORE Playwright starts its driver (the
+    driver reads it once at start; CHG-1076: set later, the first launch after
+    the install below still looked in the default folder)."""
+    if not os.environ.get("LF_VISUAL_SUITE_TIME_CHROMIUM"):
+        from pilot.worker_v08 import playwright_gate as gate
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = gate.BROWSERS_DIR
+
+
 def _browser(p):
     path = os.environ.get("LF_VISUAL_SUITE_TIME_CHROMIUM")
     if path:
         return p.chromium.launch(headless=True, executable_path=path)
-    from pilot.worker_v08 import playwright_gate as gate
-    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = gate.BROWSERS_DIR
+    browsers_path()
     try:
         return p.chromium.launch(headless=True)
     except Exception:
@@ -110,6 +118,7 @@ def measure() -> dict:
                             "--port", str(gate.FRONTEND_PORT)], ROOT)
     try:
         gate.wait_local(gate.FRONTEND_PORT, frontend, name="FRONTEND")
+        browsers_path()
         with sync_playwright() as p:
             browser = _browser(p)
             try:

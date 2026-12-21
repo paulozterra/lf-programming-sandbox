@@ -69,6 +69,7 @@ def gates(tmp_path_factory):
 def browser():
     from playwright.sync_api import sync_playwright
     from pilot.ux import test_chg1075_visual_suite_time as timing
+    timing.browsers_path()
     with sync_playwright() as p:
         b = timing._browser(p)
         try:
