@@ -16,9 +16,10 @@ The lot's view of the T7 report (CHG-1021) and the other area's sources
 order. So ``FITS`` here means CP3.4 will not stop for the context on this
 same tree, and ``EXCEEDS`` means it will, even dropping every optional part.
 
-The tree is measured as it is committed (the Worker counts tracked files):
-``snapshot`` adds what a T7 run wrote and did not commit yet to a disposable
-worktree, so the measured repository is never touched.
+The tree is measured as CP3.4 will see it: ``snapshot`` turns what a T7 run
+wrote and did not commit yet into one commit of a disposable shared clone
+whose own main points to it (main once the plan PR is integrated), so the
+measured repository is never touched.
 
 Exactness: a lot whose dependencies are already on the measured tree is
 measured exactly (``EXACT``). For a lot that depends on lots still to be
@@ -118,7 +119,8 @@ def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
                 over = code in EXCEEDED_CODES or "CONTEXT_BUDGET_EXCEEDED" in code
                 row["verdict"] = EXCEEDS if over else UNMEASURED
                 if row["verdict"] == UNMEASURED:
-                    row["reason"] = code.split(":", 1)[0][:80]
+                    # The code and its first detail (a path or a sub-code); never content.
+                    row["reason"] = ":".join(code.split(":")[:2])[:120]
     finally:
         if saved is not None:
             os.environ["LF_REQUEST_MEMORY"] = saved
@@ -129,10 +131,17 @@ def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
 
 
 @contextlib.contextmanager
-def snapshot(root: Path):
-    """A disposable worktree of ``root`` at HEAD, with what ``root`` changed
-    and did not commit, staged as intent-to-add (what the Worker would count
-    once committed). ``root`` and its index are never touched."""
+def snapshot(root: Path, placeholders: tuple[str, ...] = ()):
+    """``root``'s HEAD plus what ``root`` changed and did not commit, as the
+    main CP3.4 will register on once that change is integrated (T7's plan
+    PR): a disposable shared clone where that change is one local commit and
+    the clone's own ``main`` / ``origin/main`` point to it (CP3.4 measures a
+    committed base that main contains, lot_preflight.base_tree). Nothing of
+    ``root`` changes: not its files, its index, its refs nor its config.
+
+    ``placeholders``: files a lot's dependencies will write that do not exist
+    yet, created EMPTY in the clone (a lower bound: their path counts, their
+    content will only add bytes). Never a file that already exists."""
     root = Path(root)
     head = _git(root, "rev-parse", "HEAD")
     # Not _git: its strip() would eat the leading blank of the first " M" entry.
@@ -142,11 +151,17 @@ def snapshot(root: Path):
     entries = [e for e in changed.split("\0") if e]
     temp = Path(tempfile.mkdtemp(prefix="lf-context-fit-"))
     work = temp / "w"
-    _git(root, "worktree", "add", "--detach", "--quiet", str(work), head)
     try:
-        added = []
+        subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(root), str(work)],
+                       check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
+        _git(work, "checkout", "--quiet", "--detach", head)
+        skip = False
         for entry in entries:
+            if skip:        # the origin path of a staged rename/copy (-z order)
+                skip = False
+                continue
             status, rel = entry[:2], entry[3:]
+            skip = status[0] in "RC"
             source, target = root / rel, work / rel
             if "D" in status:
                 if target.exists():
@@ -156,14 +171,22 @@ def snapshot(root: Path):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
-            if status == "??":
-                added.append(rel)
-        if added:
-            _git(work, "add", "--intent-to-add", "--", *sorted(added))
+        for rel in sorted(set(placeholders)):
+            target = work / rel
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"")
+                entries.append("?? " + rel)
+        if entries:
+            _git(work, "add", "--all")
+            _git(work, "-c", "user.name=context-fit", "-c", "user.email=context-fit@invalid",
+                 "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+                 "--allow-empty", "-m", "context-fit: uncommitted change of the measured tree")
+        measured = _git(work, "rev-parse", "HEAD")
+        for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+            _git(work, "update-ref", ref, measured)
         yield work
     finally:
-        subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(work)],
-                       capture_output=True, timeout=120)
         shutil.rmtree(temp, ignore_errors=True)
 
 
@@ -174,21 +197,42 @@ def line(prefix: str, row: dict) -> str:
             f"{row['verdict']}:{row['exactness']}{tail}")
 
 
+def pending_writes(lot: dict, lots: dict, integrated: set[str]) -> tuple[str, ...]:
+    """What the lot's dependencies not yet integrated (transitively) will
+    write: the placeholders of its lower-bound measure."""
+    by_id = {item["id"]: item for item in lots["lots"]}
+    seen, todo = set(), [d for d in lot.get("depends_on") or [] if isinstance(d, str)]
+    while todo:
+        dep = todo.pop()
+        if dep in seen or dep in integrated or dep not in by_id:
+            continue
+        seen.add(dep)
+        todo.extend(d for d in by_id[dep].get("depends_on") or [] if isinstance(d, str))
+    return tuple(sorted({path for dep in seen for path in by_id[dep].get("write_paths") or []
+                         if isinstance(path, str)}))
+
+
 def t7_report(root: Path, run: str, lots: dict, chain: dict) -> list[str]:
     """T7 (a NEW request, after its templates exist): every lot measured on
-    the tree T7 leaves. Nothing is written to the repository."""
+    the tree T7 leaves, as main will be once the plan is integrated; a lot
+    with dependencies, with what they will write still empty (LOWER_BOUND).
+    Nothing is written to the repository."""
     policy()
     bindings = {b["lot_id"]: b for b in chain["plan"]["bindings"]} if "plan" in chain else {
         b["lot_id"]: b for b in chain["bindings"]}
-    out = []
-    with snapshot(root) as tree:
-        for lot in lots["lots"]:
-            binding = bindings.get(lot["id"])
-            if binding is None:
-                continue
-            template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
-            out.append(line("T7_CONTEXT_FIT", measure(tree, run, lot, binding["task_name"],
-                                                      template)))
+    rows: dict[str, str] = {}
+    groups: dict[tuple[str, ...], list[dict]] = {}
+    for lot in lots["lots"]:
+        if lot["id"] in bindings:
+            groups.setdefault(pending_writes(lot, lots, set()), []).append(lot)
+    for placeholders, members in sorted(groups.items()):
+        with snapshot(root, placeholders) as tree:
+            for lot in members:
+                binding = bindings[lot["id"]]
+                template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
+                rows[lot["id"]] = line("T7_CONTEXT_FIT", measure(
+                    tree, run, lot, binding["task_name"], template))
+    out = [rows[lot["id"]] for lot in lots["lots"] if lot["id"] in rows]
     out.append("API_CALLS:T7_CONTEXT_FIT:0")
     return out
 
@@ -214,7 +258,11 @@ def main(argv=None) -> int:
     from pilot.config.project_config import storage_path
     folder = storage_path("requests_root", a.run, root=a.root)
     lots = json.loads((folder / "lots.json").read_text("utf-8"))
-    chain = json.loads((folder / "chain_plan.json").read_text("utf-8"))
+    # T7 writes the chain plan to the chain plans root; a published request
+    # also keeps it in its folder.
+    stored = [storage_path("chain_plans_root", root=a.root) / (a.run + ".json"),
+              folder / "chain_plan.json"]
+    chain = json.loads(next(p for p in stored if p.is_file()).read_text("utf-8"))
     for text in t7_report(a.root, a.run, lots, chain):
         print(text)
     return 0

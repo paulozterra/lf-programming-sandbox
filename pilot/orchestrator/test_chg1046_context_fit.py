@@ -52,6 +52,31 @@ def test_exactness_needs_every_dependency_on_the_measured_tree():
     assert cf.exactness({"depends_on": ["A", "B"]}, {"A", "B"}) == cf.EXACT
 
 
+def test_pending_writes_are_what_unintegrated_dependencies_will_write():
+    lots = {"lots": [{"id": "D", "depends_on": [], "write_paths": ["db/V4.sql"]},
+                     {"id": "C", "depends_on": [], "write_paths": ["api.yaml"]},
+                     {"id": "B", "depends_on": ["D", "C"], "write_paths": ["S.java"]},
+                     {"id": "F", "depends_on": ["B"], "write_paths": ["page.tsx"]}]}
+    front = lots["lots"][3]
+    assert cf.pending_writes(front, lots, set()) == ("S.java", "api.yaml", "db/V4.sql")
+    assert cf.pending_writes(front, lots, {"B"}) == ()
+    assert cf.pending_writes(lots["lots"][0], lots, set()) == ()
+
+
+def test_a_placeholder_never_replaces_an_existing_file(tmp_path):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "kept.txt").write_text("k", "utf-8")
+    _git(repo, "add", "kept.txt")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "k")
+    with cf.snapshot(repo, ("kept.txt", "dep/new.sql")) as tree:
+        assert (tree / "kept.txt").read_text("utf-8") == "k"
+        assert (tree / "dep/new.sql").read_bytes() == b""
+        assert "dep/new.sql" in _git(tree, "ls-files").splitlines()
+    assert not (repo / "dep").exists()
+
+
 def test_line_format():
     row = {"task": "req9frontend3", "lot_id": "SOL-1", "bytes": 171310,
            "max_context_bytes": 200000, "verdict": cf.FITS, "exactness": cf.LOWER_BOUND}
@@ -63,29 +88,47 @@ def test_line_format():
 
 # ---------------------------------------------------------------- snapshot
 
-def test_snapshot_counts_uncommitted_files_and_never_touches_the_repository(tmp_path):
+def test_snapshot_commits_the_uncommitted_change_in_a_clone_and_never_touches_the_repository(tmp_path):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    ident = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+    _git(repo, *ident, "commit", "-q", "--allow-empty", "-m", "base")
+    (repo / "kept.txt").write_text("k", "utf-8")
+    (repo / "gone.txt").write_text("g", "utf-8")
+    _git(repo, "add", "kept.txt", "gone.txt")
+    _git(repo, *ident, "commit", "-q", "-m", "k")
+    (repo / "kept.txt").write_text("changed", "utf-8")
+    (repo / "gone.txt").unlink()
+    (repo / "new").mkdir()
+    (repo / "new/plan.json").write_text("{}", "utf-8")
+
+    def state():
+        return (_git(repo, "status", "--porcelain"), _git(repo, "rev-parse", "HEAD"),
+                (repo / ".git/index").read_bytes(), (repo / ".git/config").read_bytes(),
+                _git(repo, "for-each-ref"))
+    before = state()
+    with cf.snapshot(repo) as tree:
+        assert (tree / "kept.txt").read_text("utf-8") == "changed"
+        assert not (tree / "gone.txt").exists()
+        assert _git(tree, "status", "--porcelain") == ""
+        assert set(_git(tree, "ls-files").splitlines()) == {"kept.txt", "new/plan.json"}
+        head = _git(tree, "rev-parse", "HEAD")
+        assert _git(tree, "rev-parse", "HEAD^") == before[1]
+        for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+            assert _git(tree, "rev-parse", ref) == head
+    assert not tree.exists()
+    assert state() == before
+
+
+def test_snapshot_of_a_clean_tree_is_its_head(tmp_path):
     repo = tmp_path / "r"
     repo.mkdir()
     _git(repo, "init", "-q")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q",
          "--allow-empty", "-m", "base")
-    (repo / "kept.txt").write_text("k", "utf-8")
-    _git(repo, "add", "kept.txt")
-    _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "k")
-    (repo / "kept.txt").write_text("changed", "utf-8")
-    (repo / "new").mkdir()
-    (repo / "new/plan.json").write_text("{}", "utf-8")
-    before = (_git(repo, "status", "--porcelain"), _git(repo, "rev-parse", "HEAD"),
-              (repo / ".git/index").read_bytes())
     with cf.snapshot(repo) as tree:
-        assert (tree / "kept.txt").read_text("utf-8") == "changed"
-        listed = _git(tree, "ls-files", "--cached").splitlines()
-        assert "new/plan.json" in listed and "kept.txt" in listed
-        assert _git(tree, "rev-parse", "HEAD") == before[1]
-    assert not tree.exists()
-    assert (_git(repo, "status", "--porcelain"), _git(repo, "rev-parse", "HEAD"),
-            (repo / ".git/index").read_bytes()) == before
-    assert "lf-context-fit" not in _git(repo, "worktree", "list")
+        assert _git(tree, "rev-parse", "HEAD") == _git(repo, "rev-parse", "HEAD")
 
 
 # ------------------------------------------------------ shadow: never a gate
