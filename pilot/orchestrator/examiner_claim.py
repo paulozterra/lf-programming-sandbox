@@ -30,15 +30,31 @@ already listed. Reads only public comments, never an exam.
 API budget (LF-ROUTE-GITHUB-ACTIONS-API-QUOTA): one call per 100 comments of
 the issue (exam-request issues have a handful), once per claim, at most two
 claims per examiner run. Prints API_CALLS:EXAMINER_CLAIM:<n> on stderr.
+
+CHG-1045: a claim that nobody works on expires. A claim posted under this
+procedure carries LIVENESS_MARKER; the examiner then posts one ALIVE comment
+at the start of each round (vuelta) of the task, and checks with
+``--still-holds`` that the claim is still its own before each round, before
+publishing and before blocking. ``claim_status`` (shared by the queue and the
+route watchdog) says whether the current claim is alive: more than
+EXPIRY_MINUTES without a signal (the claim or its ALIVE comments) is EXPIRED;
+the route announces it once on the issue (EXPIRED_MARK, not a terminal: the
+round and its spent vueltas go on) and the queue offers the task again. After
+MAX_RETAKES announced expiries in a round, the next one is EXPIRED_LIMIT: the
+owner decides. A claim without LIVENESS_MARKER (posted before this procedure)
+never expires, as before. Only comments of trusted accounts count (author
+association OWNER, MEMBER or COLLABORATOR; the route bot for its own
+comments): anyone can comment on a public issue.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 REPO = "paulozterra/lf-programming-sandbox"
 BOT = "github-actions[bot]"
@@ -50,6 +66,17 @@ WINDOW_SECONDS = 1800
 SETTLE_SECONDS = 10
 PER_PAGE = 100
 MAX_PAGES = 10
+
+# CHG-1045: claim expiry (señal de vida).
+LIVENESS_MARKER = "<!-- LF_EXAMINER_LIVENESS_V1 -->"
+ALIVE = "Examinador automático: sigue trabajando"
+ALIVE_MARK = re.compile(r"<!-- LF_EXAMINER_ALIVE:([a-z][a-z0-9_-]{0,31}):([1-9]) -->")
+EXPIRED_MARK = re.compile(r"<!-- LF_EXAMINER_CLAIM_EXPIRED:([a-z][a-z0-9_-]{0,31}):([0-9]+) -->")
+LIMIT_MARK = re.compile(r"<!-- LF_EXAMINER_CLAIM_EXPIRED_LIMIT:([a-z][a-z0-9_-]{0,31}):([0-9]+) -->")
+EXPIRY_MINUTES = 90
+MAX_RETAKES = 2
+MAX_ROUNDS = 3
+TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
 def _when(row: dict) -> datetime:
@@ -95,6 +122,135 @@ def decide(comments: list, own_id: int, window: int = WINDOW_SECONDS) -> str:
     return "CLAIM_WON"
 
 
+def _key(row: dict) -> tuple:
+    return (_when(row), int(row["id"]))
+
+
+def _login(row: dict) -> str | None:
+    return (row.get("user") or {}).get("login")
+
+
+def _trusted(row: dict) -> bool:
+    return row.get("author_association") in TRUSTED and _login(row) != BOT
+
+
+def _bot(row: dict) -> bool:
+    return _login(row) == BOT
+
+
+def _round(rows: list) -> list:
+    """The comments of the current round: after the last terminal comment of
+    a trusted account (blocked, published) or of the route bot (E2)."""
+    start = -1
+    for index, row in enumerate(rows):
+        if _starts(row, TERMINAL) and (_trusted(row) or _bot(row)):
+            start = index
+    return rows[start + 1:]
+
+
+def _marks(row: dict, pattern, task: str) -> list:
+    """The route bot's marks of `pattern` for `task` in one comment."""
+    if not _bot(row):
+        return []
+    return [m for m in pattern.finditer(str(row.get("body") or "")) if m.group(1) == task]
+
+
+def claim_status(comments: list, task: str, now: datetime,
+                 expiry_minutes: int = EXPIRY_MINUTES) -> dict:
+    """CHG-1045: the state of the current claim of `task` from its issue's
+    public comments. status is one of:
+
+      LIVE           the holder posted a signal less than expiry_minutes ago;
+      LEGACY         the holder's claim has no LIVENESS_MARKER: never expires;
+      NO_CLAIM       no claim in the round (label put by hand?): as before;
+      EXPIRED        no signal for more than expiry_minutes (announced False:
+                     the route has not said so yet), or announced and not
+                     retaken yet (announced True, holder None);
+      EXPIRED_LIMIT  it expired again after MAX_RETAKES announced expiries
+                     (or its limit notice is out): the owner decides.
+
+    The route's notices cut the round into segments: a claim before the last
+    notice never holds the task again. holder: the comment id of the earliest
+    trusted claim after the last notice; last_signal: ISO time of its last
+    signal (the claim, or a later ALIVE or claim comment of the same
+    account); rounds_spent: vueltas known to be spent (the highest ALIVE
+    round started in the round, minus one: the interrupted one is not
+    counted); retakes: expiries announced since the owner's last decision (a
+    limit notice); expired_claim: the claim an EXPIRED or EXPIRED_LIMIT
+    refers to."""
+    try:
+        rows = sorted((r for r in comments if isinstance(r, dict)), key=_key)
+    except (KeyError, TypeError, ValueError):
+        return {"status": "NO_CLAIM", "reason": "COMMENTS_INVALID", "holder": None,
+                "rounds_spent": 0, "retakes": 0}
+    rows = _round(rows)
+    cuts = [r for r in rows if _marks(r, EXPIRED_MARK, task) or _marks(r, LIMIT_MARK, task)]
+    last_limit = max((i for i, r in enumerate(cuts) if _marks(r, LIMIT_MARK, task)), default=-1)
+    retakes = sum(1 for r in cuts[last_limit + 1:] if _marks(r, EXPIRED_MARK, task))
+    rounds = [int(m.group(2)) for r in rows if _trusted(r)
+              for m in ALIVE_MARK.finditer(str(r.get("body") or "")) if m.group(1) == task]
+    out = {"rounds_spent": max(0, max(rounds, default=0) - 1), "retakes": retakes}
+    segment = [r for r in rows if not cuts or _key(r) > _key(cuts[-1])]
+    claims = [r for r in segment if _trusted(r) and _starts(r, CLAIM)]
+    if not claims:
+        if cuts:
+            limit = _marks(cuts[-1], LIMIT_MARK, task)
+            mark = (limit or _marks(cuts[-1], EXPIRED_MARK, task))[-1]
+            return {**out, "status": "EXPIRED_LIMIT" if limit else "EXPIRED", "holder": None,
+                    "expired_claim": int(mark.group(2)), "announced": True}
+        return {**out, "status": "NO_CLAIM", "holder": None}
+    holder = claims[0]
+    out["holder"] = int(holder["id"])
+    if LIVENESS_MARKER not in str(holder.get("body") or ""):
+        return {**out, "status": "LEGACY"}
+    signals = [holder] + [r for r in segment if _key(r) > _key(holder) and _trusted(r)
+                          and _login(r) == _login(holder) and _starts(r, (ALIVE, CLAIM))]
+    last = max(_when(r) for r in signals)
+    out["last_signal"] = last.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if now - last <= timedelta(minutes=expiry_minutes):
+        return {**out, "status": "LIVE"}
+    return {**out, "status": "EXPIRED_LIMIT" if retakes >= MAX_RETAKES else "EXPIRED",
+            "expired_claim": out["holder"], "announced": False}
+
+
+def still_holds(comments: list, own_id: int, task: str) -> str:
+    """CHG-1045: HOLD while `own_id` is the claim that holds the task;
+    otherwise LOST:<why> (EXPIRED: the route announced an expiry after it;
+    RETAKEN: another claim holds it; CLOSED: a terminal comment ended the
+    round; NOT_FOUND; COMMENTS_INVALID). The examiner runs it (CLI
+    ``--still-holds``) after each ALIVE signal, before publishing and before
+    blocking, and on LOST leaves the task without touching anything. The CLI
+    answers UNVERIFIED:GITHUB_READ (exit 2) when it cannot read: the examiner
+    repeats it once and, if it still cannot, stops without publishing."""
+    try:
+        rows = sorted((r for r in comments if isinstance(r, dict)), key=_key)
+        own = next((r for r in rows if int(r["id"]) == own_id), None)
+    except (KeyError, TypeError, ValueError):
+        return "LOST:COMMENTS_INVALID"
+    if own is None:
+        return "LOST:NOT_FOUND"
+    later = [r for r in rows if _key(r) > _key(own)]
+    if any(_starts(r, TERMINAL) and (_trusted(r) or _bot(r)) for r in later):
+        return "LOST:CLOSED"
+    # Any expiry the route announced after this claim ends it: its own, or
+    # the holder's when this claim had lost the race (it never holds again).
+    if any(_marks(r, EXPIRED_MARK, task) or _marks(r, LIMIT_MARK, task) for r in later):
+        return "LOST:EXPIRED"
+    status = claim_status(rows, task, datetime.max.replace(tzinfo=timezone.utc) - timedelta(days=1))
+    holder = status.get("holder")
+    if holder is not None and holder != own_id:
+        return "LOST:RETAKEN"
+    return "HOLD"
+
+
+def alive_body(task: str, round_number: int) -> str:
+    """The examiner's signal at the start of round `round_number` (no exam content)."""
+    if not (1 <= round_number <= MAX_ROUNDS):
+        raise ValueError("ROUND_INVALID")
+    return (f"{ALIVE} (vuelta {round_number}/{MAX_ROUNDS}).\n"
+            f"<!-- LF_EXAMINER_ALIVE:{task}:{round_number} -->")
+
+
 def _comments(repo: str, issue: int) -> tuple[list, int]:
     rows, calls = [], 0
     for page in range(1, MAX_PAGES + 1):
@@ -117,7 +273,22 @@ def main(argv=None) -> int:
     p.add_argument("--comment-id", type=int, required=True)
     p.add_argument("--repo", default=REPO)
     p.add_argument("--settle", type=int, default=SETTLE_SECONDS)
+    p.add_argument("--still-holds", action="store_true",
+                   help="CHG-1045: is --comment-id (own claim) still the holder? (needs --task)")
+    p.add_argument("--task")
     a = p.parse_args(argv)
+    if a.still_holds:
+        if not a.task or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", a.task):
+            p.error("--still-holds needs --task")
+        calls = 0
+        try:
+            comments, calls = _comments(a.repo, a.issue)
+            verdict = still_holds(comments, a.comment_id, a.task)
+        except (subprocess.SubprocessError, OSError, ValueError):
+            verdict = "UNVERIFIED:GITHUB_READ"
+        print(f"API_CALLS:EXAMINER_CLAIM:{calls}", file=sys.stderr)
+        print(json.dumps({"issue": a.issue, "comment_id": a.comment_id, "verdict": verdict}))
+        return 0 if verdict == "HOLD" else 3 if verdict.startswith("LOST") else 2
     time.sleep(max(0, min(a.settle, 60)))
     calls = 0
     try:

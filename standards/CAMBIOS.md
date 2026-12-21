@@ -553,6 +553,7 @@
 | CHG-1042 | ADDITIVE | T40 (registro y PR exam/*): un relanzamiento si falla antes de «Rehearse this authorized task with the original Worker», sin retirar el examen ni gastar su presupuesto (P1 y P2 de REINTENTO_INFRA) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1504 |
 | CHG-1043 | ADDITIVE | T9 verifica el H_REPORT con la misma función que lo publica (programadores incluidos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1513 |
 | CHG-1044 | ADDITIVE | El registro reconoce como reemplazo la corrección de una regla cuyo contenido cambió: los tipos de cita del registro en un solo lugar, con paridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1522 |
+| CHG-1045 | ADDITIVE | El reclamo del examinador vence: señal de vida por vuelta, aviso de la ruta a los 90 minutos sin señal y retoma automática |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |

@@ -33,7 +33,9 @@ JOBS = {   # (workflow, job) -> the only steps that receive LF_GH_READ_TOKEN
                                                  # CHG-1015: the UX silence alert reads with it too.
                                                  "UX routine silence alert (CHG-1003, scheduled sweep only)",
                                                  # CHG-1030: the programmer watchdog reads with it too.
-                                                 "Programmer watchdog, notices only (CHG-1030, scheduled sweep only)"},
+                                                 "Programmer watchdog, notices only (CHG-1030, scheduled sweep only)",
+                                                 # CHG-1045: the examiner claim expiry notice reads with it too.
+                                                 "Examiner claim expiry notice (CHG-1045, scheduled sweep only)"},
     ("r1-reconcile.yml", "wake"): {"Inspect CP3.6 queue and dispatch current-main sweep only when stale"},
     ("train-handoff.yml", "route"): {"Validate Train merger, dispatch ci.yml on exact main, gate next stage"},
     ("train-handoff.yml", "watch"): {"Wait for exactly the expected next workflow or report stalled stage"},

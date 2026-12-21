@@ -18,6 +18,8 @@ El clon debe tener historial completo: `lot_recovery.py` (CHG-0634) exige un rep
 - `stale`: solicitudes de tareas ya no planificadas o de pedidos cerrados. **Nunca** se examinan. Se informan en el resumen final, no se tocan.
 - `in_flight` (PR `exam/<task>` abierto o etiqueta `examiner-working`) y `blocked` (`examiner-blocked`): no se tocan.
 - **Excepción (CHG-1026):** una solicitud con `exam-retry` cuyo PR `exam/<task>` sigue abierto aparece en `pending` con `"exam_pr_open": true`: la T40 de ese PR falló. Se corrige **en la misma rama** (§5), no se abre otro PR.
+- **Reclamo vencido (CHG-1045):** una tarea `examiner-working` cuyo reclamo no dio señal de vida en más de 90 minutos, y cuyo vencimiento ya anunció la ruta (`EXAMINADOR_RECLAMO_VENCIDO`), aparece en `pending` con `"claim_expired": true`, `"expired_claim"` (el reclamo vencido) y `"rounds_spent"` (vueltas ya gastadas). Se retoma como dice §1.1. Si además trae `"exam_pr_open": true`, se sigue **en la misma rama** `exam/<task>`.
+- `claim_expired_limit` (CHG-1045): el reclamo venció otra vez después de dos retomas automáticas en la vuelta (`EXAMINADOR_RECLAMO_VENCIDO_TOPE`). **No se toca**: decide el owner, como con `examiner-blocked`. Se informa en el resumen (§7).
 - Como máximo **2 tareas por corrida**, en el orden de la cola (las demás quedan para la hora siguiente).
 
 ## 0.1 Entorno del examinador (obligatorio, antes de escribir nada)
@@ -51,12 +53,12 @@ bash pilot/orchestrator/examiner_env.sh    # idempotente; termina en EXAMINER_EN
 
 D22: desde un checkout de main vigente, con `GITHUB_REPOSITORY` apuntando al repositorio y `GH_TOKEN` autorizado para lectura, ejecutar `python3 pilot/orchestrator/request_lifecycle.py --request <req>` antes de reclamar, etiquetar, comentar, publicar archivos, abrir PR o despachar CI. Repetir justo antes de cada efecto, incluso tras una espera. Si devuelve `REQUEST_SUSPENDED`, `REQUEST_CLOSED` o `REQUEST_STATE_UNRESOLVED` (con o sin sufijo `:<CAUSA>`, p. ej. `REQUEST_STATE_UNRESOLVED:GITHUB_5XX`), terminar sin publicación ni reintento. Una reserva ya existente no autoriza continuar; el owner debe coordinar su drenaje. La rutina externa debe adoptar este procedimiento antes de acreditar SUSPENDED.
 
-Poner la etiqueta `examiner-working` al issue (evita que otra corrida la tome), quitar `exam-retry` si la tiene y comentar: "Examinador automático: escribiendo el examen".
+Poner la etiqueta `examiner-working` al issue (evita que otra corrida la tome), quitar `exam-retry` si la tiene y comentar: "Examinador automático: escribiendo el examen", con la marca de señal de vida `<!-- LF_EXAMINER_LIVENESS_V1 -->` en la línea siguiente (CHG-1045, §1.1).
 
 **Comprobar el reclamo (CHG-1022, obligatorio, antes del brief).** La etiqueta no basta: la rutina de evento arranca una corrida por cada etiqueta, y dos corridas que leyeron la cola a la vez reclaman la misma tarea (caso #1431, 17/12: dos comentarios "escribiendo el examen", a las 06:19:00 y a las 06:19:34). Por eso el comentario se publica con `gh api` para obtener su id y, con ese id, se ejecuta la comprobación:
 
 ```bash
-cid=$(gh api repos/paulozterra/lf-programming-sandbox/issues/<n>/comments -f body="Examinador automático: escribiendo el examen" --jq .id)
+cid=$(gh api repos/paulozterra/lf-programming-sandbox/issues/<n>/comments -f body="$(printf 'Examinador automático: escribiendo el examen\n<!-- LF_EXAMINER_LIVENESS_V1 -->')" --jq .id)
 python3 pilot/orchestrator/examiner_claim.py --issue <n> --comment-id "$cid"
 ```
 
@@ -67,6 +69,38 @@ Espera 10 s, lee una vez los comentarios del issue (1 llamada) y responde:
 - `CLAIM_UNVERIFIED:<causa>` (código 2): no se pudo comprobar (lectura fallida, comentario propio ausente). Repetir la comprobación una sola vez; si sigue igual, dejar la tarea sin tocar etiquetas y anotarlo en el resumen (§7). La corrida horaria la retoma.
 
 La vuelta actual empieza después del último comentario terminal de la tarea: "Examinador automático: tarea bloqueada", "Examinador automático: examen publicado" (§5) o "Examen retirado (E2)" de la ruta. Solo compiten los reclamos de la misma cuenta dentro de esa vuelta y de los 30 minutos anteriores, y gana el más antiguo.
+
+### 1.1 Señal de vida y reclamo vencido (CHG-1045)
+
+El reclamo vence: si la sesión que reclamó muere (corte de la sesión, límite, error del entorno), la tarea ya no queda `examiner-working` para siempre. Para que la ruta distinga una sesión viva de una muerta, la sesión da **señal de vida**, sin contenido del examen:
+
+- **El reclamo** lleva la marca `<!-- LF_EXAMINER_LIVENESS_V1 -->` (§1). Es la primera señal. Guardar `cid` toda la sesión.
+- **Al empezar cada vuelta** `k` (1, 2 o 3) de la tarea, antes de escribir o corregir nada, comentar el texto de `examiner_claim.alive_body(<task>, k)` y, justo después, comprobar que el reclamo sigue siendo propio:
+
+  ```bash
+  body=$(python3 -c "from pilot.orchestrator.examiner_claim import alive_body; print(alive_body('<task>', <k>))")
+  gh api repos/paulozterra/lf-programming-sandbox/issues/<n>/comments -f body="$body" --jq .id
+  python3 pilot/orchestrator/examiner_claim.py --issue <n> --comment-id "$cid" --still-holds --task <task>
+  ```
+
+- **Si un paso se alarga** (doctor, ensayo, espera de la T40), repetir el comentario de la misma vuelta `k` para que no pasen más de **45 minutos** entre dos señales.
+- **Antes de publicar (§5) y antes de bloquear (§6)**, volver a correr `--still-holds`.
+
+`--still-holds` hace 1 lectura, sin espera, y responde:
+
+- `HOLD` (código 0): seguir.
+- `LOST:<causa>` (código 3): la ruta anunció que el reclamo venció (`EXPIRED`), otra corrida lo tiene (`RETAKEN`) o la vuelta se cerró (`CLOSED`). **Dejar la tarea**: no publicar, no empujar, no tocar etiquetas, no comentar. Anotarlo en el resumen (§7).
+- `UNVERIFIED:GITHUB_READ` (código 2): repetir una vez; si sigue igual, terminar la tarea sin publicar. Si la sesión ya no puede dar señal, el reclamo vence solo y otra corrida lo retoma.
+
+**Vencimiento.** Un reclamo con la marca vence si pasan más de **90 minutos** sin señal (el reclamo, un comentario de señal de vida o un reclamo nuevo de la misma cuenta). El vigilante de la ruta (`request-failure-watchdog.yml`, cada 10 minutos, `examiner_claim_watchdog.py`) lo anuncia una sola vez en el issue con `EXAMINADOR_RECLAMO_VENCIDO`, sin contenido, y pone `exam-retry`, que despierta la rutina de evento. Ese aviso no es terminal: la vuelta y sus vueltas gastadas siguen. Hasta el aviso, la cola sigue mostrando la tarea en `in_flight`: el aviso es el corte que hace que la sesión anterior, si seguía viva, se retire en su próxima comprobación. Un reclamo **sin** la marca (publicado antes de CHG-1045) nunca vence.
+
+**Retomar un reclamo vencido** (`"claim_expired": true` en la cola):
+
+1. Reclamar como en §1, con la marca y la comprobación `CLAIM_WON`. La etiqueta `examiner-working` ya está; se quita `exam-retry`.
+2. Seguir en la vuelta `rounds_spent + 1`. La vuelta interrumpida no cuenta: de ella no hay resultado. Las vueltas gastadas se saben por los comentarios de señal de vida del issue; si la sesión anterior no dio ninguna, `rounds_spent` es 0.
+3. Lo que escribió la sesión anterior se perdió con ella: el examen se escribe de nuevo desde §2. Si hay PR `exam/<task>` abierto (`"exam_pr_open": true`), se corrige en esa rama, como en §5.
+
+**Tope.** Tras dos retomas automáticas en la misma vuelta, un tercer vencimiento lo anuncia la ruta con `EXAMINADOR_RECLAMO_VENCIDO_TOPE`, sin `exam-retry`. La tarea pasa a `claim_expired_limit` y decide el owner: quitar `examiner-working` y poner `exam-retry`, como con `examiner-blocked`. Esa decisión reinicia la cuenta de retomas.
 
 Disparo: la rutina de evento reacciona a un issue `exam-request` **abierto** (examen nuevo) y a un issue **etiquetado** `exam-retry` (reintento). La ruta pone `exam-retry` cuando se integra un retiro E2 y cuando falla la T40 del PR `exam/<task>` (CHG-1026); el owner la pone al desbloquear un `examiner-blocked`. La corrida horaria es solo respaldo.
 
@@ -237,7 +271,7 @@ Un examen ya publicado sin derivación por caso (legado, CHG-0916) sigue valiend
 
 ## 5. Publicar
 
-Rama `exam/<task>` desde `main` con exactamente `pilot/holdouts/<task>.oracle.json.age`, `pilot/holdouts/<task>.reference.json.age` y `pilot/runs/<req>/claude_meta/<task>.json`. Commit `exam(<task>): examen oculto <ÁREA> (cifrado)`. PR a `main` con la etiqueta `ready-to-merge`: el ensayo T40 (`exam-rehearsal.yml`) corre la referencia con el Worker real y el Train integra. Comentar en el issue "Examinador automático: examen publicado en el PR #<n>." y quitar `examiner-working`.
+Rama `exam/<task>` desde `main` con exactamente `pilot/holdouts/<task>.oracle.json.age`, `pilot/holdouts/<task>.reference.json.age` y `pilot/runs/<req>/claude_meta/<task>.json`. Commit `exam(<task>): examen oculto <ÁREA> (cifrado)`. PR a `main` con la etiqueta `ready-to-merge`: el ensayo T40 (`exam-rehearsal.yml`) corre la referencia con el Worker real y el Train integra. Antes de crear la rama, comprobar `--still-holds` (§1.1); con `LOST`, no publicar. Comentar en el issue "Examinador automático: examen publicado en el PR #<n>." y quitar `examiner-working`.
 
 **Esperar la T40 (CHG-1026, obligatorio).** La sesión no termina al abrir el PR. En req-1426 el examinador terminó al publicar (#1460, 20:35) y la T40 falló a las 20:38 sin que nadie la corrigiera. Después de comentar:
 
@@ -246,17 +280,17 @@ python3 pilot/orchestrator/examiner_t40_wait.py --pr <n> --task <task>   # hasta
 ```
 
 - `T40_PASS`: terminar; el Train integra.
-- `T40_FAIL:<línea>`: la línea trae solo códigos y nombres de comandos. Corregir **en la misma rama** `exam/<task>` (cuenta dentro de las 3 vueltas): reproducir con `--show-visible-failure`, corregir, volver a correr `publish_exam.py`, empujar el commit nuevo, volver a poner `ready-to-merge` en el PR (la ruta lo quitó) y esperar de nuevo.
+- `T40_FAIL:<línea>`: la línea trae solo códigos y nombres de comandos. **Primero volver a reclamar (CHG-1045):** la ruta puso `exam-retry` al fallar la T40 y eso despierta otra corrida para la misma tarea. Reclamar como en §1 (etiqueta `examiner-working`, comentario con la marca, `CLAIM_WON`); con `CLAIM_LOST`, dejar la corrección a la otra corrida. Después, comentar la señal de vida de la vuelta que empieza (la siguiente a la última `LF_EXAMINER_ALIVE` del issue) y corregir **en la misma rama** `exam/<task>` (cuenta dentro de las 3 vueltas): reproducir con `--show-visible-failure`, corregir, volver a correr `publish_exam.py`, empujar el commit nuevo, volver a poner `ready-to-merge` en el PR (la ruta lo quitó) y esperar de nuevo.
 - `T40_SUPERSEDED`: el PR tiene otro commit; esperar el de ese commit.
 - `T40_PENDING`: la T40 no terminó en 30 minutos. Terminar sin más: si falla, la ruta (`exam_t40_failure.py`) quita `ready-to-merge`, comenta y pone `exam-retry`, y eso despierta otra corrida.
 
 ## 6. Si no se logra
 
-Tras 3 vueltas sin éxito: etiqueta `examiner-blocked` en el issue, quitar `examiner-working`, comentario con el último código de bloqueo (sin contenido del examen). Es el único caso que requiere al owner, que al decidir quita `examiner-blocked` y pone `exam-retry`.
+Tras 3 vueltas sin éxito, y con `--still-holds` en `HOLD` (§1.1): etiqueta `examiner-blocked` en el issue, quitar `examiner-working`, comentario con el último código de bloqueo (sin contenido del examen). Es el único caso que requiere al owner, que al decidir quita `examiner-blocked` y pone `exam-retry`.
 
 ## 7. Resumen de la corrida
 
-Una línea por tarea: `task → PR #n` o `task → examiner-blocked (<código>)`, más la lista `stale` si no está vacía.
+Una línea por tarea: `task → PR #n`, `task → examiner-blocked (<código>)` o `task → reclamo perdido (<causa>)` (CHG-1045), más las listas `stale` y `claim_expired_limit` si no están vacías.
 
 ## 6.1 Retiro de un examen no derivable (decisión del owner, CHG-0919)
 Cuando el owner concluye, con evidencia y sin contenido del examen en el repo, que un examen publicado exige lo que la ficha no define, el camino es gobernado y no se edita el historial a mano:

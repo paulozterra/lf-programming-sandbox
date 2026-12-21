@@ -109,6 +109,19 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/programmer_watchdog.py --sweep
+      - name: Examiner claim expiry notice (CHG-1045, scheduled sweep only)
+        # EXAMINADOR_RECLAMO_VENCIDO: an examiner-working claim without a
+        # signal of life for 90 min is announced once and gets exam-retry
+        # (wakes the examiner routine); after two retakes in a round the owner
+        # decides. Never removes a label; never fails the job.
+        if: always() && github.event_name != 'workflow_run'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/examiner_claim_watchdog.py --sweep
       - name: Record notified route failures in the EKB (T56, catalogued codes only)
         if: always()
         continue-on-error: true
