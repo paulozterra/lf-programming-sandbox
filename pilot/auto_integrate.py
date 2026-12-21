@@ -31,6 +31,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generated_ci_selection import latest_executed_checks
 from native_registration_family import is_native_registration
+from pilot.closure_policy import FAMILIES as CLOSURE_FAMILIES, KINDS as CLOSURE_KINDS
 
 REPOSITORY = "paulozterra/lf-programming-sandbox"
 BOT = "github-actions[bot]"
@@ -68,6 +69,9 @@ BRANCH_RULES = (
     # CHG-1008 (owner-approved 16/12/2026): the UX routine's visual spec PR
     # (pilot/ux/ux_policy.py), like exam with exam_policy.
     ("ux", "lf/ux/", r"lf/ux/[a-z][a-z0-9_]{0,63}"),
+    # CHG-1110 (owner decision 21/12/2026): a request's closure drafts
+    # (evidence, chain-complete, deploy-package), verified by closure_policy.
+    *CLOSURE_FAMILIES,
 )
 BOT_BRANCH_PREFIXES = tuple(item[1] for item in BRANCH_RULES)
 
@@ -158,6 +162,12 @@ def eligible_pr(pr, paths, repo=REPOSITORY, api=None):
         from pilot.orchestrator.stale_exam import exam_paths
         if (request is None or f"pilot/holdouts/{task}.oracle.json.age" not in paths
                 or not set(paths) <= set(exam_paths(request, task))):
+            block("PR_PATH_NOT_ALLOWED")
+    elif kind in CLOSURE_KINDS:
+        from pilot.closure_policy import ClosureBlocked, split_paths
+        try:
+            split_paths(branch, paths)
+        except ClosureBlocked:
             block("PR_PATH_NOT_ALLOWED")
     elif kind == "request":
         slug = branch.split("/")[-1]
@@ -746,6 +756,40 @@ def verify_issue_request(api, pr, paths):
             block("PEDIDO_CONTENIDO_MODIFICADO")
 
 
+class _CountedApi:
+    """Counts the GitHub calls of one closure check (API_CALLS line)."""
+
+    def __init__(self, api):
+        self.api, self.calls = api, 0
+
+    def request(self, *args, **kwargs):
+        self.calls += 1
+        return self.api.request(*args, **kwargs)
+
+    def pages(self, *args, **kwargs):
+        rows = self.api.pages(*args, **kwargs)
+        self.calls += len(rows) // 100 + 1
+        return rows
+
+
+def verify_closure(api, pr, paths, kind):
+    """CHG-1110: a request's closure PR is labeled only when closure_policy
+    verifies it on trusted main; otherwise the code goes to the request's
+    issue once (waiting codes excepted) and Policy C blocks with it."""
+    from pilot import closure_policy
+    root = _repository_root_on_path()
+    counted, history = _CountedApi(api), [0]
+    try:
+        closure_policy.verify(counted, pr, paths, kind, root=root, calls=history)
+    except closure_policy.ClosureBlocked as exc:
+        try:
+            closure_policy.notify(counted, pr, kind, str(exc))
+        finally:
+            print(f"API_CALLS:POLICY_C_CLOSURE:{counted.calls + history[0]}", file=sys.stderr, flush=True)
+        block(str(exc))
+    print(f"API_CALLS:POLICY_C_CLOSURE:{counted.calls + history[0]}", file=sys.stderr, flush=True)
+
+
 def comment_once(api, pr_number):
     comments = api.pages(f"/issues/{pr_number}/comments", None)
     if any(isinstance(row, dict) and row.get("body") == HUMAN_COMMENT
@@ -1087,6 +1131,8 @@ def evaluate_one(api, number):
         return labeled_bot_pr(api, number, kind, pr["head"].get("ref"))
     if kind == "registration":
         registered_plan_needs_owner(pr["head"].get("ref", ""))
+    if kind in CLOSURE_KINDS:
+        verify_closure(api, pr, paths, kind)
     if kind in ("generated-t7", "implemented-registry"):
         verify_generated_content(api, pr, paths, kind)
     if ux is not None and ux.get("integration") != "AUTO":
