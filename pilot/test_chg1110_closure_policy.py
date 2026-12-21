@@ -404,14 +404,69 @@ def test_waiting_codes_are_not_commented(checkouts, tmp_path_factory, monkeypatc
 
 
 def test_owner_label_keeps_the_owner_path(checkouts, tmp_path_factory, monkeypatch):
+    """Rule 8: a closure draft the owner labeled is not Policy C's: the sweep
+    sends it to evaluate_human_labeled and the event path answers as before
+    CHG-1110 (no family: PR_BRANCH_NOT_ALLOWED), never re-verifying it."""
     pr, paths, api = case(E1551)
     api.pr = {**pr, "labels": [{"name": ai.READY_LABEL}]}
     monkeypatch.setattr(ai, "pr_files", lambda api_, number: paths)
-    from pilot.orchestrator import request_lifecycle
-    monkeypatch.setattr(request_lifecycle, "require_pr_open", lambda branch, paths, reader: None)
-    monkeypatch.setattr(ai, "labeled_bot_pr", lambda api_, number, kind, branch: f"OWNER_PATH:{kind}")
     monkeypatch.setattr(cp, "verify", lambda *a, **k: pytest.fail("labeled PR is not re-verified"))
-    assert ai.evaluate_one(api, 1551) == "OWNER_PATH:evidence"
+    assert ai.owner_labeled_closure(api.pr) and not ai.owner_labeled_closure(pr)
+    with pytest.raises(ai.PolicyBlocked, match="PR_BRANCH_NOT_ALLOWED"):
+        ai.evaluate_one(api, 1551)
+
+
+class LabeledApi(Api):
+    """Api plus the label history and the Train runs (R4's reads)."""
+    def __init__(self, files, actor, **kwargs):
+        super().__init__(files, **kwargs)
+        self.events = [{"event": "labeled", "label": {"name": ai.READY_LABEL},
+                        "actor": {"login": actor}, "created_at": "2026-12-21T00:00:00Z"}]
+
+    def pages(self, path, field, **kwargs):
+        if re.fullmatch(r"/issues/[0-9]+/events", path):
+            return copy.deepcopy(self.events)
+        return super().pages(path, field, **kwargs)
+
+    def request(self, method, path, data=None):
+        if method == "GET" and path.startswith("/actions/workflows/sandbox-train.yml/runs"):
+            return {"workflow_runs": []}
+        return super().request(method, path, data)
+
+
+def labeled(checkouts, factory, monkeypatch, merge, actor, alter=None):
+    pr, paths, api = case(merge, alter=alter)
+    api = LabeledApi(api.files, actor, run=api.run)
+    api.pr = {**pr, "labels": [{"name": ai.READY_LABEL}]}
+    root = main_at(checkouts, factory, parents(merge)[0])
+    monkeypatch.setattr(chain_lots, "ROOT", root)
+    monkeypatch.setattr(chain_lots, "api", offline_pulls(root))
+    monkeypatch.setattr(ai, "_repository_root_on_path", lambda: root)
+    monkeypatch.setattr(ai, "evaluate_human_labeled", lambda api_, number: "OWNER_LABEL_PATH")
+    return api
+
+
+def test_policy_c_own_label_on_a_verified_closure_keeps_r4(checkouts, tmp_path_factory, monkeypatch):
+    """Policy C labeled a verified draft and its Train never ran (cancelled or
+    lost dispatch): R4 re-dispatches it, as in the other families."""
+    api = labeled(checkouts, tmp_path_factory, monkeypatch, E1551, ai.BOT)
+    assert ai.evaluate_labeled_closure(api, 1551) == "TRAIN_REDISPATCHED_MISSING"
+    assert [w[0] for w in api.writes] == ["/actions/workflows/sandbox-train.yml/dispatches"]
+
+
+def test_any_other_label_on_a_closure_takes_the_owner_path(checkouts, tmp_path_factory, monkeypatch):
+    """The owner's label, or a bot label on a draft that no longer verifies,
+    goes to evaluate_human_labeled as before CHG-1110, saying nothing."""
+    api = labeled(checkouts, tmp_path_factory, monkeypatch, E1551, "owner-admin")
+    monkeypatch.setattr(cp, "verify", lambda *a, **k: pytest.fail("owner label is not re-verified"))
+    assert ai.evaluate_labeled_closure(api, 1551) == "OWNER_LABEL_PATH"
+    assert api.writes == []
+    monkeypatch.undo()
+    def alter(path, raw):
+        return raw + b"\nx\n" if path.endswith("/H_REPORT.md") else raw
+    api = labeled(checkouts, tmp_path_factory, monkeypatch, E1551, ai.BOT, alter=alter)
+    assert ai.evaluate_labeled_closure(api, 1551) == "OWNER_LABEL_PATH"
+    assert api.writes == []
 
 
 def test_other_cp36_drafts_keep_their_owner_text():
