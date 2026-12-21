@@ -160,7 +160,7 @@
       "source_ref": "supabase://lf_ops.reglas/9466",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9966",
       "categoria": "SECURITY",
-      "descripcion": "Desde «Mi perfil», «Cerrar sesión» invalida en el servidor (POST /api/saly/auth/logout) solo la sesión del portal actual y lleva a /saly-login. «Cerrar todas las sesiones» y «Cambiar contraseña» se muestran como vista de referencia."
+      "descripcion": "Desde «Mi perfil», «Cerrar sesión» invalida en el servidor con la operación del login que el Home reutiliza (POST /api/saly/auth/logout) solo la sesión del portal actual y lleva a /saly-login. «Cerrar todas las sesiones» y «Cambiar contraseña» se muestran como vista de referencia."
     },
     {
       "code": "SBX-SALY-HOME-R-SUPPORT-PENDING",
@@ -220,7 +220,7 @@
       "source_ref": "supabase://lf_ops.reglas/9472",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9972",
       "categoria": "ACCESSIBILITY",
-      "descripcion": "Foco visible, teclado, etiquetas, área táctil de 44 px; al navegar el foco va al título de la página."
+      "descripcion": "Foco visible, teclado, etiquetas, área táctil de 44 px en móvil (en tableta y escritorio, la del prototipo); al navegar el foco va al título de la página."
     },
     {
       "code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
@@ -281,7 +281,14 @@
         "obligation_areas": [
           "BACKEND",
           "FRONTEND"
-        ]
+        ],
+        "rejection_sequence": {
+          "REPLACED": {
+            "shows": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+            "then": "/saly-login",
+            "owner_decision_date": "2026-12-21"
+          }
+        }
       }
     },
     {
@@ -640,16 +647,6 @@
     {
       "code": "SBX-SALY-HOME-R-LOGOUT",
       "valor_config": {
-        "route": "/api/saly/auth/logout",
-        "method": "POST",
-        "auth": "Authorization: Bearer",
-        "request": {
-          "body": null,
-          "query": null
-        },
-        "response": {
-          "http_status": 204
-        },
         "scope": "CURRENT_PORTAL",
         "client_after": [
           "borra sbx-saly-session-token",
@@ -657,7 +654,6 @@
         ],
         "keeps_device_trust": true,
         "obligation_areas": [
-          "BACKEND",
           "FRONTEND"
         ],
         "client_on_failure": {
@@ -667,7 +663,23 @@
           "element": "SBX-SALY-HOME-EL-PROFILE",
           "opens": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
           "owner_decision_date": "2026-12-17"
-        }
+        },
+        "reused_operation": {
+          "call": "POST /api/saly/auth/logout",
+          "defined_by": "SBX-SALY-LOGIN-R-DATA-SESSIONS",
+          "at": "logout_endpoint",
+          "login_ficha_version": "v6.4",
+          "profile_ref": "P1.13",
+          "auth": "Authorization: Bearer",
+          "declared_in_home_contract": false,
+          "implemented_by_home": false,
+          "owner_decision_date": "2026-12-21"
+        },
+        "provisional_elements": [
+          "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
+          "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL"
+        ],
+        "provisional_shown_as": "vista de referencia, sin llamada al servidor"
       }
     },
     {
@@ -789,7 +801,14 @@
     {
       "code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
       "valor_config": {
-        "focus_heading_on_navigate": true
+        "focus_heading_on_navigate": true,
+        "touch_target": {
+          "mobile_min_px": 44,
+          "tablet": "PROTOTYPE",
+          "desktop": "PROTOTYPE",
+          "viewports_ref": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {

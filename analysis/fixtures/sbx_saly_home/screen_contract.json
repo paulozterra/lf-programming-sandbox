@@ -709,34 +709,55 @@
           "label_visible": "Mi perfil",
           "component_token": "saly_card",
           "actions": [
-            {
-              "label": "Cambiar contraseña",
-              "kind": "BUTTON",
-              "behavior": "NO_FUNCTIONAL_DESTINATION",
-              "target": null,
-              "rule_refs": [
-                "SBX-SALY-HOME-R-LOGOUT"
-              ]
-            },
-            {
-              "label": "Cerrar sesión",
-              "kind": "BUTTON",
-              "behavior": "NAVIGATE",
-              "target": "/saly-login",
-              "rule_refs": [
-                "SBX-SALY-HOME-R-LOGOUT"
-              ]
-            },
-            {
-              "label": "Cerrar todas las sesiones",
-              "kind": "BUTTON",
-              "behavior": "NO_FUNCTIONAL_DESTINATION",
-              "target": null,
-              "rule_refs": [
-                "SBX-SALY-HOME-R-LOGOUT"
-              ]
-            }
+            "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
+            "SBX-SALY-HOME-EL-PROFILE-LOGOUT",
+            "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL"
           ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Cambiar contraseña",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-LOGOUT"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-PROFILE-LOGOUT",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Cerrar sesión",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NAVIGATE",
+            "target": "/saly-login",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-LOGOUT"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Cerrar todas las sesiones",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-LOGOUT"
+            ]
+          }
         },
         {
           "code": "SBX-SALY-HOME-EL-MOBILE-MENU",
@@ -1335,7 +1356,7 @@
     },
     "metadata": {
       "screen_code": "SBX-SALY-HOME",
-      "derived_from": "derivada de SALY Home Empresas v0.11, levantamiento funcional y rectificación de perfiles (11/12/2026), alcance: vista Inicio dentro del portal; v2 (20/12/2026): destinos del menú y de los accesos como 8 vistas de referencia (P3.4, con enlace según la sesión), aviso por inactividad y aviso de sesión reemplazada diferidos, tamaños de pantalla y tema iguales a los del login (P3.7), la sesión remite al login v6.4, el contrato de contexto e Inicio sigue P1.x, «Perfil y ajustes» abre «Mi perfil» (R-LOGOUT) y el cierre de sesión sin confirmación cierra igual (P3.9); los selectores de corporación y empresa se declaran en BACKEND y FRONTEND"
+      "derived_from": "derivada de SALY Home Empresas v0.11, levantamiento funcional y rectificación de perfiles (11/12/2026), alcance: vista Inicio dentro del portal; v2 (20/12/2026): destinos del menú y de los accesos como 8 vistas de referencia (P3.4, con enlace según la sesión), aviso por inactividad y aviso de sesión reemplazada diferidos, tamaños de pantalla y tema iguales a los del login (P3.7), la sesión remite al login v6.4, el contrato de contexto e Inicio sigue P1.x, «Perfil y ajustes» abre «Mi perfil» (R-LOGOUT) y el cierre de sesión sin confirmación cierra igual (P3.9); los selectores de corporación y empresa se declaran en BACKEND y FRONTEND; el cierre de sesión reutiliza la operación del login (P1.13); un 401 por sesión reemplazada muestra el aviso de sesión terminada y va al login; área táctil de 44 px solo en móvil; las tres acciones de «Mi perfil» son elementos y las dos sin función, provisionales"
     },
     "profiles": [
       {
