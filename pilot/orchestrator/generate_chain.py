@@ -617,6 +617,18 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
     if any(lot["area"]=="FRONTEND" and lot.get("lot_kind")!="CHARACTERIZATION" for lot in lots["lots"]):
         from pilot.ux import visual_lot
         visual=visual_lot.binding(Path(root),run)
+    # CHG-1078: reference views (P3.4) the request's technical profile changed;
+    # empty for requests created before the cut, so their templates stay as
+    # they were.
+    refresh=[]
+    if package_for_reuse is not None and any(lot["area"]=="FRONTEND" and lot.get("lot_kind")!="CHARACTERIZATION"
+                                             for lot in lots["lots"]):
+        from pilot.orchestrator import provisional_refresh
+        try:
+            refresh=provisional_refresh.for_request(Path(root),run,package_for_reuse,
+                                                    assessment.get("technical_profile"))
+        except provisional_refresh.RefreshBlocked as exc:
+            raise ValueError(str(exc)) from exc
     for pos,lot in enumerate(lots["lots"],1):
         task=f"{run.replace('-','')[:16]}{lot['area'].lower()}{pos}"
         if len(task)>32 or not task[0].isalpha():
@@ -821,6 +833,10 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             behavior_note += ("; criterios visuales medibles de la pantalla: " + visual_suite
                               + " (todos sus casos, con tamaño de pantalla y tema, en "
                               ".lf/worker-context/<tarea>/especificacion_visual.json)")
+        lot_refresh=([row for row in refresh if row["path"] in paths]
+                     if lot["area"]=="FRONTEND" and lot.get("lot_kind")!="CHARACTERIZATION" else [])
+        if lot_refresh:
+            behavior_note += provisional_refresh.note(lot_refresh)
         if affected_tests:
             behavior_note += ("; pruebas afectadas (editables): "
                               + ", ".join(sorted(affected_tests))
@@ -881,6 +897,9 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                                 if lot["area"]=="DATA" and "data_visible" in lot
                                                 else {}))),
         }}
+        if lot_refresh:
+            # CHG-1078: one visible check per rewritten reference view.
+            template["task_spec"]["acceptance_commands"] += provisional_refresh.acceptance(lot_refresh)
         validate_template_worker(template, lot["area"], pending_shas=True)
         output[tpath]=template
     plan={"schema_version":"CP36_CHAIN_PLAN_V1","request_id":run,

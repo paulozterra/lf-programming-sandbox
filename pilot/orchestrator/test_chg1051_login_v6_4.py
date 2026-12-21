@@ -95,7 +95,8 @@ def test_screen_contract_states_it_and_keeps_the_prototype_reference():
     assert len(network) == 1 and "502 o 504" in network[0] and "P3.5" in network[0]
     derived = _find(contract, "derived_from", [])
     assert len(derived) == 1
-    assert derived[0].endswith("; v6.4 (16/12/2026): 502 y 504 de un proxy o gateway → E-NETWORK sin referencia")
+    # CHG-1078: v6.5 appends its own note after this one.
+    assert "; v6.4 (16/12/2026): 502 y 504 de un proxy o gateway → E-NETWORK sin referencia" in derived[0]
     assert _find(contract, "prototype", []) == [PROTOTYPE]
     # The E-NETWORK error entry is unchanged: it still names the backend's 503 (P2.11).
     entries = [e for e in _find(contract, "errors", []) for e in (e if isinstance(e, list) else [])
