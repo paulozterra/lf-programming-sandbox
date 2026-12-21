@@ -707,8 +707,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         **({"context_yielded_foreign_sources": yielded} if yielded else {}),
         # CHG-1049: the material the model reads by exact reference.
         **({"context_references": [{"name": k, "path": reference_path(task_name, k),
-                                    "sha256": digest(v), "bytes": len(v)}
-                                   for k, v in sorted(referenced.items())]}
+                                    "sha256": digest(referenced[k]), "bytes": len(referenced[k])}
+                                   for k in reference_material if k in referenced]}
            if referenced else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},
