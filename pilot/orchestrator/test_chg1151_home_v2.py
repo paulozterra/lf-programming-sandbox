@@ -6,7 +6,11 @@ as provisional pages (P3.4), the idle and replaced-session notices deferred
 (CHG-0955 shape), the login's screen sizes, theme and session (v6.4), the
 contract on P1.x, «Perfil y ajustes» opening «Mi perfil» (R-LOGOUT) and the
 corporation and company selectors declared on BACKEND and FRONTEND (the
-CHG-0971 control stopped the v1 ficha there, on main too).
+CHG-0971 control stopped the v1 ficha there, on main too). Owner answers of
+21/12/2026: the logout is the login's (P1.13, neither declared nor
+implemented by the Home), a 401 REPLACED shows the session notice and goes to
+the login, 44 px touch area only on mobile, and the three actions of
+«Mi perfil» are elements (two provisional).
 
 Reads only the fixtures, the technical profile and the implemented registry
 of this checkout; the request runs in a temporary root. No exam, no oracle,
@@ -65,6 +69,7 @@ def test_profile_points_the_ficha_cites_exist():
     cited = {configs[f"{H}-R-PLACEHOLDER-MODULES"]["profile_ref"],
              configs[f"{H}-R-THEME-RESOLUTION"]["profile_ref"],
              configs[f"{H}-R-LOGOUT"]["client_on_failure"]["profile_ref"],
+             configs[f"{H}-R-LOGOUT"]["reused_operation"]["profile_ref"],
              configs[f"{H}-R-INT-SESSION-REQUIRED"]["transport"]["profile_ref"]}
     for code in (f"{H}-R-INT-CONTEXT-API", f"{H}-R-INT-HOME-API"):
         cited |= set(configs[code]["contract_profile_refs"])
@@ -177,3 +182,57 @@ def test_the_selectors_reach_the_frontend(package):
 def test_derived_from_names_v2():
     derived = _json(HOME / "screen_contract.json")["contract"]["metadata"]["derived_from"]
     assert "; v2 (20/12/2026): " in derived
+
+
+def test_logout_is_the_logins_and_the_home_does_not_declare_it(package):
+    from analysis.host.ficha_request_readiness import _services
+    from pilot.orchestrator import contract_ficha
+    config = _configs(HOME)[f"{H}-R-LOGOUT"]
+    assert list(_services(config)) == []
+    assert config["obligation_areas"] == ["FRONTEND"]
+    reused = config["reused_operation"]
+    assert reused["profile_ref"] == "P1.13"
+    assert not reused["declared_in_home_contract"] and not reused["implemented_by_home"]
+    owner = _configs(LOGIN)[reused["defined_by"]][reused["at"]]
+    assert owner["operation"] == reused["call"] == "POST /api/saly/auth/logout"
+    assert owner["auth"] == reused["auth"]
+    operations = contract_ficha.declared(package)["operations"]
+    assert sorted(operations) == ["GET /api/saly/context", "GET /api/saly/home"]
+
+
+def test_replaced_session_shows_the_session_notice_then_the_login():
+    config = _configs(HOME)[f"{H}-R-INT-SESSION-REQUIRED"]
+    step = config["rejection_sequence"]["REPLACED"]
+    assert step["shows"] == config["rejection_to_error"]["REPLACED"] == f"{H}-E-SESSION-EXPIRED"
+    assert step["then"] == "/saly-login"
+    error = next(e for e in _json(HOME / "screen_contract.json")["contract"]["errors"]
+                 if e["error_code"] == step["shows"])
+    assert error["action"]["target"] == step["then"]
+
+
+def test_touch_area_is_44_px_only_on_mobile():
+    touch = _configs(HOME)[f"{H}-R-A11Y-INTERACTION"]["touch_target"]
+    assert touch["mobile_min_px"] == 44
+    assert touch["tablet"] == touch["desktop"] == "PROTOTYPE"
+    assert touch["viewports_ref"] == f"{H}-R-RESP-VIEWPORTS"
+    assert "44 px en móvil" in _effective(HOME)[f"{H}-R-A11Y-INTERACTION"]["descripcion"]
+
+
+def test_my_profile_actions_are_elements_two_provisional():
+    contract = _json(HOME / "screen_contract.json")["contract"]
+    elements = _json(HOME / "elements.json")["elements"]
+    assert contract["context"]["elements"] == elements
+    by_code = {e["code"]: e for e in elements}
+    dialog = by_code[f"{H}-EL-PROFILE-DIALOG"]
+    config = _configs(HOME)[f"{H}-R-LOGOUT"]
+    text = _effective(HOME)[f"{H}-R-LOGOUT"]["descripcion"]
+    assert len(dialog["actions"]) == 3
+    for code in dialog["actions"]:
+        element = by_code[code]
+        assert f"«{element['label_visible']}»" in text
+        assert element["interaction"]["rule_refs"] == [f"{H}-R-LOGOUT"]
+        provisional = code in config["provisional_elements"]
+        assert (element["interaction"]["behavior"] == "NO_FUNCTIONAL_DESTINATION") is provisional
+    assert by_code[f"{H}-EL-PROFILE-LOGOUT"]["interaction"]["target"] == "/saly-login"
+    assert set(config["provisional_elements"]) <= set(dialog["actions"])
+    assert len(config["provisional_elements"]) == 2
