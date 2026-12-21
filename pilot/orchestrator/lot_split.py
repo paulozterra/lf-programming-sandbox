@@ -28,6 +28,9 @@ What this module decides, and nothing else:
   ``plan_lots`` reproduces the same bytes; ``unsplit`` gives PG-06 the plan
   its solutions were computed on.
 
+CHG-1112: a lot's ``reexamined_requirement_ids`` stay only on its last part,
+and ``candidate`` weighs them there.
+
 Parts: ``<lot>P<i>`` (``SOL-003P1``...), the original lot's fields with their
 own ``requirement_ids``, ``visual_elements`` (own) and ``visual_gate_elements``
 (own plus the earlier parts': they already passed on main and run again as
@@ -177,6 +180,9 @@ def candidate(lot: dict, k: int, *, package: dict, contract: dict, spec: dict,
     regions = requirement_regions(lot, package, contract, spec)
     weight = [component_bytes(spec, suite, members) for _, members in comps]
     req_weight = {rid: requirement_bytes(package, rid) for rid in lot["requirement_ids"]}
+    # CHG-1112: the reused rules the lot examines again go to the last part
+    # (the one that runs the whole suite); their text weighs there.
+    again = sum(requirement_bytes(package, rid) for rid in lot.get(REEXAMINED_KEY) or [])
     best = None
     for cuts in itertools.combinations(range(1, n), k - 1):
         bounds = (0, *cuts, n)
@@ -189,6 +195,7 @@ def candidate(lot: dict, k: int, *, package: dict, contract: dict, spec: dict,
         if any(not rows for rows in owned):
             continue
         cost = max(sum(weight[c] for c in groups[g]) + sum(req_weight[r] for r in owned[g])
+                   + (again if g == k - 1 else 0)
                    for g in range(k))
         key = (cost, cuts)
         if best is None or key < best[0]:
@@ -229,8 +236,13 @@ def split_entry(lot: dict, parts: list[dict], reason: str, *, append: bool = Fal
 # (.lf/worker-context/<task>/referencias/<name>) and puts in the context only
 # its path and sha256 (referencias.json). The plan records which lot does
 # so, here, so plan_lots replays it (PG-06) like a split.
-REFERENCE_MATERIAL = ("pantalla.json", "especificacion_visual.json")
+REFERENCE_MATERIAL = ("pantalla.json", "especificacion_visual.json",
+                      # CHG-1112 (owner, 21/12/2026): the text of the reused rules
+                      # the lot's exam examines again, last; its list (code and
+                      # title) always stays in the context.
+                      "reglas_reexaminadas.json")
 REFERENCES_KEY = "context_references"
+REEXAMINED_KEY = "reexamined_requirement_ids"
 
 
 def reference_entry(lot_id: str, material: list[str], reason: str) -> dict:
@@ -296,6 +308,10 @@ def apply(document: dict, splits: list[dict], references: list[dict] | tuple = (
                             "visual_components": list(part["components"]),
                             "visual_elements": list(part["elements"]),
                             **({"visual_gate_elements": list(gate)} if i < k else {})})
+                if i < k:
+                    # CHG-1112: only the last part examines the reused rules
+                    # again (it runs the whole suite on the final files).
+                    row.pop(REEXAMINED_KEY, None)
                 (tail if i > 1 and entry.get("placement") == PLACEMENT_APPEND else out).append(row)
             continue
         deps = lot.get("depends_on") or []

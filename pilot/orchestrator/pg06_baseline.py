@@ -1046,6 +1046,14 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                 if profile is None or hashlib.sha256(profile).hexdigest()!=pinned["sha256"]:
                     fail("REUSE_SOURCE_REPLAY_DRIFT")
                 replay={**replay,"technical_profile":pinned}
+            # CHG-1112: a new request's receipt records the re-examination
+            # policy (a constant); older receipts have none and replay as before.
+            reexamine=ledger.get("reexamine_rewritten") if isinstance(ledger,dict) else None
+            if reexamine is not None:
+                from pilot.orchestrator.reuse_assessment import reexamine_valid
+                if not reexamine_valid(reexamine):
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
+                replay={**replay,"reexamine_rewritten":dict(reexamine)}
             # CHG-1020: a receipt written in the ENFORCED mode replays its own
             # equivalence verdict (git only: delta, fingerprints and the
             # migrations' sha256 at its base commit); a drift stops here.

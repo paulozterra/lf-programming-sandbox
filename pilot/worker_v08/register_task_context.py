@@ -382,6 +382,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              ekb_manifest: bytes | None = None,
              request_memory: bytes | None = None,
              reuse_view_requirements: list[str] | None = None,
+             reexamined_requirement_ids: list[str] | None = None,
              yield_foreign_sources: bool = False,
              reference_material: list[str] | None = None,
              visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
@@ -558,6 +559,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             slug = run_slug(spec.get("context_path_patterns", []))
             if slug is not None:
                 # CHG-1009: the template lets a gated FRONTEND lot carry its visual spec.
+                if reexamined_requirement_ids is not None:
+                    # CHG-1112: the reused rules the lot's exam examines again travel too.
+                    import functools
+                    business_material = functools.partial(
+                        business_material, reexamined_ids=list(reexamined_requirement_ids))
                 if "especificacion_visual.json" in (reference_material or []):
                     # CHG-1049: the visual spec's cap only while it is in the context.
                     business = business_material(root, slug, list(requirement_ids), area,
@@ -578,6 +584,15 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             business, referenced = split_material(business, reference_material)
         except ReferencesInvalid as exc:
             block(str(exc))
+        # CHG-1112 (owner, 21/12/2026): the rules examined again may go by
+        # reference, but their list (code and title) stays in the context.
+        from business_context import (REEXAMINED_FILE, REEXAMINED_LIST, reexamined_list,
+                                      BusinessContextBlocked)
+        if REEXAMINED_FILE in referenced:
+            try:
+                business[REEXAMINED_LIST] = reexamined_list(referenced[REEXAMINED_FILE])
+            except BusinessContextBlocked as exc:
+                block(str(exc))
     names = ["profile.md", "skills.md", "protocolo.md"]
     if reuse_markdown is not None:
         names.append("reutilizar.md")

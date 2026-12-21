@@ -617,8 +617,7 @@ def exam_signal(root: Path, request: str, task: str, script: str, trace: dict,
     constructor is given (lot rules, delivered STD-*, public paths)."""
     from pilot.orchestrator.exam_convention_v2 import build_signal, ConventionBlocked
     lot = lot_row(root, request, task)
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _rule_coverage().lot_rules(lot)
 
     def delivered_standards() -> set[str]:
         receipt = worktree / ".lf/worker-context" / task / "lf_rules.receipt.json"
@@ -1070,8 +1069,7 @@ def check_trace_lot(root: Path, request: str, task: str, trace: dict) -> None:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED")
     lot = rows[0]
     public_task(root, request, task, lot=lot.get("id"))
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _rule_coverage().lot_rules(lot)
     # Check every lot obligation before any reference build or publication,
     # even when all failure codes use contract/request/env/STD traces.
     try:
@@ -1171,8 +1169,7 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
     if not v2 or getattr(a, "add_reference", False) and not cases:
         return None   # legacy exam already published: stays valid, listed as such
     lot = lot_row(root, a.request, a.task)
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _rule_coverage().lot_rules(lot)
     try:
         context = module.request_context(root, a.request, lot.get("area"))
     except Exception:
@@ -1233,8 +1230,7 @@ def check_rule_coverage(root: Path, a, signal: dict | None, derivation: dict | N
     except (OSError, ValueError):
         raise ExamBlocked(erc.INVALID) from None
     lot = lot_row(root, a.request, a.task)
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids")) or []
+    bound = _rule_coverage().lot_rules(lot) or []
     try:
         return erc.build(bound, erc.covered(signal, derivation, bound), erc.declaration(raw))
     except erc.CoverageError as exc:
