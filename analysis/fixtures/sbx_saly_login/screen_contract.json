@@ -949,11 +949,24 @@
         "absolute_timeout_seconds": 28800,
         "access_token_ttl_seconds": 900,
         "max_sessions_per_portal": 1
+      },
+      "provisional_views": {
+        "profile_ref": "P3.4",
+        "placeholder_title": "Vista de referencia",
+        "link_without_session": {
+          "label": "Volver al inicio de sesión",
+          "route": "/saly-login"
+        },
+        "link_with_session": {
+          "label": "Ir a Inicio",
+          "route": "/saly-inicio"
+        },
+        "self_link": "DENY"
       }
     },
     "metadata": {
       "screen_code": "SBX-SALY-LOGIN",
-      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login; v6.3 (15/12/2026): bloqueo idéntico al precedente B2B, tiempo límite en el navegador, coste del hash ficticio y 503 ante fallas de la base (auditoría de req-1364); v6.4 (16/12/2026): 502 y 504 de un proxy o gateway → E-NETWORK sin referencia"
+      "derived_from": "derivada de SALY B2B Acceso v0.11 y decisiones finales de acceso (11/12/2026), alcance: solo la pantalla de login; v6.3 (15/12/2026): bloqueo idéntico al precedente B2B, tiempo límite en el navegador, coste del hash ficticio y 503 ante fallas de la base (auditoría de req-1364); v6.4 (16/12/2026): 502 y 504 de un proxy o gateway → E-NETWORK sin referencia; v6.5 (21/12/2026): páginas 'Vista de referencia' con enlace según la sesión y nunca a sí mismas (P3.4, perfil v1.3), en context.provisional_views"
     },
     "profiles": [],
     "analytics": [],

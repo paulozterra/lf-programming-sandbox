@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1078",
+  "title": "Vistas de referencia (P3.4) que el perfil vigente cambió: el lote FRONTEND de la pantalla las reescribe con una prueba visible; enlaces en el contrato de la pantalla (ficha sbx_saly_login v6.5)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "prompt del 21/12/2026: prompt-constructor-ux-dialogo-gate-activo-aprobado v4 (punto 3)"
+  },
+  "reason": "Encargo del owner del 21/12/2026 (prompt-constructor-ux-dialogo-gate-activo-aprobado v4, punto 3; el 3b, el bloqueo REUTILIZACION_INDETERMINADA de 'modifica SBX-SALY-LOGIN', lo hace otra sesión). PROBLEMA: el perfil técnico v1.3 cambió P3.4: la 'Vista de referencia' de una ruta que aún no existe enlaza, sin sesión, a 'Volver al inicio de sesión' (login del producto) y, con sesión, a 'Ir a Inicio'; nunca a sí misma. Una vista de referencia que ya existía nunca se volvía a exigir (frontend_routes, CHG-0977: 'el destino existe'), así que ningún lote podía corregirla: req-1520 dejó /saly-recuperar enlazando a Inicio sin sesión. QUÉ HACE (pilot/orchestrator/provisional_refresh.py, nuevo): una vista de referencia es una ruta que una regla de la ficha nombra junto con P3.4 (default_route con missing_destination, cada ruta de missing_destination_routes, o route), nunca la ruta de la propia pantalla ni la ruta de pantalla de otra ficha del repo (esa la reemplaza su propio pedido). Queda VENCIDA si: su archivo existe y sigue mostrando el placeholder_title; el registro de implementados nombra un único pedido ATTESTED cuyo lote escribió sus bytes actuales (mismo sha256); ese pedido fijó un perfil y su P3.4 es distinto del P3.4 del perfil que fija el pedido nuevo. Una vista vencida entra en los escribibles del lote FRONTEND de la pantalla (atomize la suma a la fila FRONTEND que tiene la página de la pantalla; plan_lots la admite como vista de referencia), por lo tanto no queda protegida; generate_chain le agrega al lote una prueba visible (frontend-provisional-<ruta>: playwright_gate.py --path <ruta> --selector \"body:not(:has(a[href='<ruta>'])) a[href='<login>']\" --text <etiqueta>) y una frase en el objetivo. Solo para pedidos creados después del corte 2026-12-21T19:30:00Z (provisional_refresh_v1.json); los anteriores se reproducen igual (regla 8, PG-06). DÓNDE DICE LA FICHA LOS ENLACES: en el contrato de la pantalla, contract.context.provisional_views (profile_ref P3.4, placeholder_title, link_without_session y link_with_session con etiqueta y ruta, self_link DENY), una vez por pantalla. No en las reglas: el contenido de una regla es su huella de reutilización (CHG-0978). En un primer ensayo los declaré en las reglas INT-POST-LOGIN-ROUTE y RECOVERY-ENTRY y la regla 8 lo mostró: ambas pasaban a EXTEND y su lote registrado completo (incluida frontend/src/app/saly-inicio/page.tsx, la página de la Home) quedaba escribible en los pedidos del login. Con el bloque en el contrato las reglas quedan como en main. Una vista vencida en una ficha sin provisional_views frena la planificación (FRONTEND_PROVISIONAL_LINKS_UNDECLARED:<regla>); un bloque mal formado, también (FRONTEND_PROVISIONAL_LINKS_INVALID): etiquetas sin comillas ni '<>', rutas de página, nunca URLs ni selectores. FICHA sbx_saly_login v6.5: screen_contract.json suma context.provisional_views con los textos del perfil v1.3 y metadata.derived_from anota la v6.5; SOURCE_PIN.json actualizado; reglas y especificación visual sin cambios. MAPA DE PIEZAS: | pieza | de qué depende | quién la consume | qué cambia | cómo se reconecta | prueba o ensayo | | provisional_refresh (nuevo) | paquete A9 (reglas, contrato A3), perfil fijado del pedido, registro de implementados, recibos reuse_assessment, fichas del repo | atomize, plan_lots, generate_chain | todo | se llama solo después del corte; sin vistas vencidas devuelve [] | test_chg1078 (20), ensayo req-1520 | | atomize | reuse_assessment, provisional_refresh | plan_lots | suma la página vencida a la fila FRONTEND | sin vencidas, igual que main | regla 8 (18 pedidos) | | plan_lots (_reference_views_fit) | frontend_routes | generate_chain | admite la página vencida como vista de referencia del lote | primero el control de siempre; solo si falla reintenta con las vencidas | regla 8 | | generate_chain (escribibles y protegidos, objetivo, aceptación) | lots.json, provisional_refresh | plantilla del Worker, T47 | prueba visible y frase solo en el lote FRONTEND no caracterización que escribe la página | sin vencidas, plantilla igual byte a byte | ensayo req-1520, regla 8 | | frontend_routes (CHG-0977/1024) | ficha | plan, generate | sin cambio | — | test_chg0977, test_chg1024 | | perfil v1.3 P3.4 | — | provisional_refresh (lee el texto de P3.4 de cada perfil fijado) | sin cambio | — | test_chg1078 | | ficha sbx_saly_login v6.5 | — | A3/A9 | provisional_views en el contrato | reglas iguales a main | test_chg1078, regla 8 | | registro de implementados y reuse_assessment | — | provisional_refresh (solo lectura) | sin cambio | — | test_chg1078 (fijado en 81963d3a) | | compuerta del Worker (playwright_gate) | — | la prueba visible nueva | sin cambio: usa su modo de selector y texto de siempre | — | ensayo en navegador | | examinador y T40 | plantilla | examen | la prueba visible nueva es un comando visible más; el examen oculto no cambia | — | — | | write_scope (CHG-0971/0967) | lots.json | Worker | sin cambio: la página ya está en los escribibles | — | test_chg0967 | | test_s2_r1 (huellas fijadas) | — | — | ningún archivo fijado cambia | — | — | REGLA 8 (local, Postgres en 5440, un caso a la vez; main 520d78a4 contra esta rama, misma base): los 18 pedidos dan el mismo código de salida, la misma salida y los mismos bloqueos. Normalizando la referencia al commit, 14 salen iguales byte a byte y los 4 del login (req-1306, 1323, 1338, 1364) difieren solo en la copia del contrato de la pantalla dentro de analysis.json (context.provisional_views y metadata.derived_from): lotes, reutilización, átomos y plantillas iguales. ENSAYO: 'modifica SBX-SALY-LOGIN' fechado después del corte frena en los dos lados con T7_BLOCKED:REUTILIZACION_INDETERMINADA (el 3b, igual en main). Saltando ese control solo en árboles desechables, los dos lados planifican LOTS_PLANNED con 3 lotes iguales; en esta rama el lote FRONTEND SOL-001 suma la prueba frontend-provisional-saly-recuperar y 201 bytes en su objetivo (18 274 de 20 000; en main 18 073), con frontend/src/app/saly-recuperar/page.tsx escribible y sin protección. /saly-inicio no se toca: es la ruta de pantalla de la ficha de la Home. En el navegador (Next en desarrollo, compuerta real): la página /saly-recuperar de main no pasa la prueba visible; una página de prueba con el enlace 'Volver al inicio de sesión' a /saly-login sí (no se subió). PUNTO 6: el próximo 'modifica SBX-SALY-LOGIN', cuando el 3b esté en main, reescribe /saly-recuperar con su prueba visible; la ficha pasa a v6.5 (solo el contrato). La Home: sus 8 vistas de referencia nacen con el perfil v1.3, así que hoy no vencen; si un perfil futuro cambia P3.4, su ficha necesitará provisional_views (lo pedirá FRONTEND_PROVISIONAL_LINKS_UNDECLARED). RIESGO: el objetivo del lote FRONTEND del login queda a 1 726 bytes del tope de 20 000 del Worker, sobre todo por las filas de comportamiento retenido que deja pasar el arreglo del 3b. API_CALLS:CHG1078:0 (sin llamadas nuevas: todo se lee del checkout).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/fixtures/sbx_saly_login/SOURCE_PIN.json",
+      "analysis/fixtures/sbx_saly_login/screen_contract.json",
+      "pilot/orchestrator/atomize.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/provisional_refresh.py",
+      "pilot/orchestrator/provisional_refresh_v1.json",
+      "pilot/orchestrator/test_chg1051_login_v6_4.py",
+      "pilot/orchestrator/test_chg1078_provisional_refresh.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1078.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {}
+}

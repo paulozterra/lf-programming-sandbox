@@ -6,7 +6,7 @@
   "files": [
     {
       "file": "screen_contract.json",
-      "sha256": "7f43de4689bd4328827a089b6e4001fd5b4fb47b8efa74bf31d9ac11447c1446",
+      "sha256": "c606682e50b5a981eee36d7068868a81c3777b8643e9ef50caa23a659494d4a9",
       "imitates": "lf_ops.fn_screen_contract_v1"
     },
     {
