@@ -743,10 +743,20 @@ def draft(root: Path, branch: str, request: str, paths: list[str],
         deny("MAIN_MOVED_BEFORE_DRAFT")
     require_open(request, lifecycle_api, root=ROOT)
     run("git", "push", "--set-upstream", "origin", branch, cwd=root)
-    body = (f"CP3.6 · {reason}\n\n"
-            f"CHG-{number:04d}; revisión independiente Claude, "
-            f"Paulo decide ready-to-merge, Train fusiona. "
-            f"No merge ni etiqueta automáticos.")
+    # CHG-1110: the closure drafts (H_REPORT evidence and CHAIN_COMPLETE
+    # candidate) are integrated by Policy C when it verifies them; every other
+    # CP3.6 draft keeps its text and its owner label.
+    if branch.startswith(("lf/evidence/", "lf/chain-complete/")):
+        body = (f"CP3.6 · {reason}\n\n"
+                f"CHG-{number:04d}; cierre del pedido: Política C lo integra si lo verifica "
+                f"(CHG-1110: lotes integrados por el Train, evidencia, informe y estado regenerados "
+                f"sobre main, CI verde); si no, dice el código en el pedido. "
+                f"El owner puede etiquetar a mano; Train fusiona.")
+    else:
+        body = (f"CP3.6 · {reason}\n\n"
+                f"CHG-{number:04d}; revisión independiente Claude, "
+                f"Paulo decide ready-to-merge, Train fusiona. "
+                f"No merge ni etiqueta automáticos.")
     require_open(request, lifecycle_api, root=ROOT)
     url = run("gh", "pr", "create", "--repo", REPO, "--base", "main",
               "--head", branch, "--draft",

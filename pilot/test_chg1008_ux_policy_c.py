@@ -211,8 +211,9 @@ def test_auto_ux_pr_is_labeled_and_owner_required_one_is_not(trusted_main, monke
 
 def test_every_other_family_is_unchanged():
     kinds = [k for k, _, _ in ai.BRANCH_RULES]
+    # CHG-1110 appends the three closure families after ux.
     assert kinds == ["registration", "integration", "exam", "generated-t7", "implemented-registry",
-                     "exam-retire", "request", "ux"]
+                     "exam-retire", "request", "ux", "evidence", "chain-complete", "deploy-package"]
     assert ai.is_prohibited("pilot/prototypes/x.prototype.tar.age")
     assert not ai.is_prohibited(SPEC)
 

@@ -381,7 +381,8 @@ def publish(root: Path, api: GitHub, slug: str, package: dict, report: dict) -> 
         "El sandbox es solo local (environments: " + ", ".join(package.get("environments", [])) + ").",
         "",
         "Huecos (PACKAGE_GAP):", *gaps, "",
-        "Generado por CHG-1103 (deploy-package.yml). Sin etiqueta automática: el owner decide ready-to-merge; "
+        "Generado por CHG-1103 (deploy-package.yml). Política C lo integra si regenera el mismo paquete "
+        "en ese commit (CHG-1110); si no, dice el código en el pedido. El owner puede etiquetar a mano; "
         "el Train fusiona.",
     ])
     pr = api.call("POST", f"/repos/{REPO}/pulls", {
