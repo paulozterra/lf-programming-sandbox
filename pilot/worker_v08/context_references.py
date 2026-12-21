@@ -19,6 +19,9 @@ names, in REFERENCE_MATERIAL order). Its registration then:
 
 Nothing is truncated: the file is the same one the lot would have read in its
 context. The lot's own rules (reglas_negocio.json) never go by reference.
+CHG-1112 (owner, 21/12/2026): reglas_reexaminadas.json may, and then its list
+(code and title of each rule, reglas_reexaminadas_lista.json) stays in the
+context (business_context.reexamined_list).
 Reads no file and makes no API call.
 """
 from __future__ import annotations
@@ -30,7 +33,7 @@ SCHEMA = "LF_CONTEXT_REFERENCES_V1"
 FOLDER = "referencias"
 INDEX = "referencias.json"
 # Same order as pilot/orchestrator/lot_split.REFERENCE_MATERIAL.
-MATERIAL = ("pantalla.json", "especificacion_visual.json")
+MATERIAL = ("pantalla.json", "especificacion_visual.json", "reglas_reexaminadas.json")
 NOTE = ("Material de toda la pantalla que no cupo en el contexto de este lote (CHG-1049). "
         "Es parte del paquete y es obligatorio como si estuviera en él: lee cada archivo tal cual del "
         "repositorio en el commit base de la tarea (base_head_sha), en la ruta indicada, y comprueba que "

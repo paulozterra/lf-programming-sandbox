@@ -297,6 +297,16 @@ def deferred_for(folder: Path) -> list[dict]:
     return deferred_items.summary(package["deferred_items"])
 
 
+def _lot_rules(lot):
+    """The lot's exam rules (exam_rule_coverage.lot_rules, CHG-1112)."""
+    import sys as _sys
+    here = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if here not in _sys.path:
+        _sys.path.insert(0, here)
+    import exam_rule_coverage as erc
+    return erc.lot_rules(lot)
+
+
 def rule_coverage_brief(requirement_ids: list[str]) -> dict:
     """Rule ledger cut 2: what publish_exam.py asks of the exam per rule."""
     import sys as _sys
@@ -357,8 +367,7 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         raise BriefBlocked("EXAMINER_BRIEF_SCOPE_MISMATCH")
     lot = lot_for(_json(folder / "lots.json"), write_paths, root=root, request=request, task=task)
     public_task(root, request, task, lot=lot.get("id"))
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _lot_rules(lot)
     if (not isinstance(bound, list) or not all(isinstance(r, str) for r in bound)
             or not all(isinstance(r, str) for r in requirement_ids)
             or sorted(bound) != sorted(requirement_ids)):

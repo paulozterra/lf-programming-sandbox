@@ -1,6 +1,7 @@
 """Cut 2 of the rule compliance ledger (owner decision 16/12/2026).
 
-Before an exam is published, every rule of its lot (``requirement_ids``, or
+Before an exam is published, every rule of its lot (``lot_rules``: its
+``requirement_ids`` and, CHG-1112, its ``reexamined_requirement_ids``, or
 ``characterized_requirement_ids`` for a characterization lot) is either
 
 * covered by at least one case of the exam: the case's public obligation (the
@@ -63,6 +64,26 @@ RECOMPUTED = "EXAM_RULE_COVERAGE_RECOMPUTED_MISMATCH"
 
 class CoverageError(ValueError):
     pass
+
+
+def lot_rules(lot):
+    """The rules a lot's exam is bound to: a characterization lot's pins;
+    otherwise its requirement_ids and then, CHG-1112, the rules reused as is
+    whose files the lot rewrites (``reexamined_requirement_ids``), each once.
+    None when the lot or the CHG-1112 field is malformed (callers block)."""
+    if not isinstance(lot, dict):
+        return None
+    if lot.get("lot_kind") == "CHARACTERIZATION":
+        return lot.get("characterized_requirement_ids")
+    own = lot.get("requirement_ids")
+    if "reexamined_requirement_ids" not in lot:
+        return own
+    extra = lot["reexamined_requirement_ids"]
+    if (not isinstance(own, list) or not isinstance(extra, list) or not extra
+            or not all(_requirement(r) for r in extra) or len(set(extra)) != len(extra)
+            or set(extra) & set(own)):
+        return None
+    return list(own) + list(extra)
 
 
 def _requirement(value) -> bool:

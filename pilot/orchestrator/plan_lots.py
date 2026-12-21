@@ -651,6 +651,34 @@ def _characterization_lots(package, folder, lots, root=ROOT):
     return out if reused else lots
 
 
+def _reexamined_lots(folder, lots):
+    """CHG-1112 (owner decision 21/12/2026, F-LOTS-LAYOUT-RULES-NOT-REEXAMINED):
+    a lot that rewrites a file holding a rule reused as is examines that rule
+    again (reuse_assessment.rewritten_reuse). Only a receipt that records the
+    policy (a new request) adds the field; any other plan is returned as is,
+    byte for byte. Reads the complete analysis.json for the areas, as the
+    BACKEND characterization does (the planning package omits reused rows)."""
+    from pilot.orchestrator import reuse_assessment as ra
+    report=Path(folder)/"reuse_assessment.json"
+    if report.is_symlink() or not report.is_file():
+        return lots
+    receipt=json.loads(report.read_text("utf-8"))
+    if receipt.get(ra.REEXAMINE_KEY) is None:
+        return lots
+    analysis=Path(folder)/"analysis.json"
+    if analysis.is_symlink() or not analysis.is_file():
+        blocked("REEXAMEN_SIN_ANALISIS")
+    found=ra.rewritten_reuse(receipt,lots,json.loads(analysis.read_text("utf-8")))
+    if not found:
+        return lots
+    out=copy.deepcopy(lots)
+    for lot in out:
+        rows=found.get(lot.get("id"))
+        if rows:
+            lot["reexamined_requirement_ids"]=[row["requirement_id"] for row in rows]
+    return out
+
+
 def _backend_unprotected(package, rows, modify_scope, lot, root):
     """CHG-0960: the (source, requirement, endpoints) triples of a BACKEND lot
     whose reused behavior no visible test protects. Mirrors exactly the check
@@ -1205,6 +1233,7 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         from affected_tests import with_affected_tests
         lots=with_affected_tests(root,run,lots)
         lots=_characterization_lots(package,folder,lots,root)
+        lots=_reexamined_lots(folder,lots)
         if generated:
             lots=_data_visible_lots(folder,lots,root)
     except (OSError,RuntimeError):

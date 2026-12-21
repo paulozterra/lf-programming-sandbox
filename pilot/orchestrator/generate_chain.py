@@ -715,7 +715,15 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                          or src in allow_source_drift)]
                         in_scope = (obligation.get("decision") == "REUSE_AS_IS"
                                     and modify_scope.get(src) == sha)
-                        if obligation.get("decision") != "REUSE_AS_IS" or not (matching or in_scope):
+                        # CHG-1112: a reused rule whose file this lot rewrites
+                        # is examined again in this lot (reexamined_requirement_ids,
+                        # only for a receipt with the policy); the lot may write
+                        # that file, its retained behavior stays protected below.
+                        reexamined = (obligation.get("decision") == "REUSE_AS_IS"
+                                      and obligation.get("requirement_id")
+                                          in lot.get("reexamined_requirement_ids", []))
+                        if obligation.get("decision") != "REUSE_AS_IS" or not (
+                                matching or in_scope or reexamined):
                             raise ValueError("REUTILIZACION_INDETERMINADA")
                         endpoints = obligation.get("reused_endpoints", [])
                         char = next((x for x in lots["lots"]
@@ -847,7 +855,13 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                          "Aplicar exclusivamente dependencias y configuración de la allowlist T3"
                          if lot["area"]=="INFRA" else
                          "Implementar "+lot["area"]+" en "+run+"; requisitos "+", ".join(
-                            lot["requirement_ids"])+"; seguir package A9 sin inferencias"+behavior_note),
+                            lot["requirement_ids"])+"; seguir package A9 sin inferencias"+behavior_note
+                         # CHG-1112: reused rules whose files this lot rewrites;
+                         # its exam examines them again (absent: text unchanged).
+                         +("; reglas reutilizadas que este lote reescribe y su examen vuelve a examinar"
+                           " (deben seguir cumpliéndose; su texto en reglas_reexaminadas.json): "
+                           + ", ".join(lot["reexamined_requirement_ids"])
+                           if lot.get("reexamined_requirement_ids") else "")),
             "write_path_patterns":paths,
             "context_path_patterns":context_paths,
             "protected_path_patterns":protected,

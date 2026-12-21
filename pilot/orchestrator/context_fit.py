@@ -381,12 +381,20 @@ def split_request(root: Path, run: str, lots: dict, rows: dict[str, dict]) -> di
 
 def reference_options(lot: dict) -> list[list[str]]:
     """CHG-1049: the material sets tried by exact reference, fewest first
-    (pantalla.json, then also especificacion_visual.json). Never for a
-    characterization lot (its context is the code it characterizes)."""
+    (pantalla.json, then also especificacion_visual.json; CHG-1112: for a
+    lot that examines reused rules again, then the same sets plus
+    reglas_reexaminadas.json). Never for a characterization lot (its context
+    is the code it characterizes)."""
     from pilot.orchestrator import lot_split
     if lot.get("lot_kind") == "CHARACTERIZATION" or lot_split.REFERENCES_KEY in lot:
         return []
-    return [lot_split.reference_candidates(n) for n in range(1, len(lot_split.REFERENCE_MATERIAL) + 1)]
+    screen = [lot_split.reference_candidates(n) for n in (1, 2)]
+    if not lot.get(lot_split.REEXAMINED_KEY):
+        return screen
+    # CHG-1112: then also the text of the rules it examines again (its list
+    # stays in the context), after the screen-wide material.
+    again = lot_split.REFERENCE_MATERIAL[2]
+    return screen + [[*names, again] for names in screen]
 
 
 def _published_references(root: Path, run: str, lot: dict, binding: dict, completed: dict,

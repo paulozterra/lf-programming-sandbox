@@ -28,6 +28,7 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
     stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
     stored_foreign_service, FOREIGN_SERVICE_POLICY,
+    stored_reexamine, REEXAMINE_POLICY,
     stored_rule_equivalence)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
@@ -159,12 +160,19 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     foreign_present, foreign = stored_foreign_service(root, slug)
     if not foreign_present and decision_gate:
         foreign = dict(FOREIGN_SERVICE_POLICY)
+    # CHG-1112 (owner decision 21/12/2026): in a new request, a rule reused as
+    # is whose files a lot rewrites is examined again in that lot. A stored
+    # receipt keeps what it recorded; one without the policy plans as before.
+    reexamine_present, reexamine = stored_reexamine(root, slug)
+    if not reexamine_present and decision_gate:
+        reexamine = dict(REEXAMINE_POLICY)
     proofs = []
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
                              finding_policy=policy, schema_index=schema,
                              technical_profile=profile, rule_content=content,
                              rule_equivalence=equivalence, equivalence_sink=proofs,
+                             reexamine=reexamine,
                              foreign_service=foreign)
     if decision_gate and equivalence is not None and proofs:
         for line in content_equivalence.enforced_lines(proofs[0]):

@@ -1106,6 +1106,77 @@ def stored_foreign_service(root: Path, slug: str):
     return True, dict(stored)
 
 
+# CHG-1112 (owner decision 21/12/2026, audit of req-1520,
+# F-LOTS-LAYOUT-RULES-NOT-REEXAMINED): a rule reused as is (REUSE_AS_IS) stays
+# covered by its fingerprint only while nothing rewrites the files that hold
+# it (its reuse_context). A lot of the rule's own area that writes one of those
+# files examines the rule again (lots.json: reexamined_requirement_ids). Only a
+# new request's receipt carries the policy; older receipts replay as they were.
+REEXAMINE_POLICY = {"version": "SBX_REEXAMINE_REWRITTEN_V1"}
+REEXAMINE_KEY = "reexamine_rewritten"
+_REEXAMINE_SKIP_AREAS = frozenset({"INFRA", "CONTRATO"})
+
+
+def reexamine_valid(value) -> bool:
+    return isinstance(value, dict) and value == REEXAMINE_POLICY
+
+
+def stored_reexamine(root: Path, slug: str):
+    """(present, policy) of an existing receipt: older receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get(REEXAMINE_KEY) if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not reexamine_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:REEXAMEN_POLITICA")
+    return True, dict(stored)
+
+
+def rewritten_reuse(reuse: dict | None, lots: list, package: dict) -> dict[str, list[dict]]:
+    """CHG-1112: {lot_id: [{"requirement_id", "paths"}]} of the rules reused as
+    is whose files that lot rewrites. Empty when the receipt has no policy.
+
+    A rule counts when its receipt row is REUSE_AS_IS (any evidence: same
+    fingerprint, proven equivalence or another screen's service) and one of
+    its reuse_context files is in the write_paths of an implementing lot (no
+    lot_kind, not INFRA/CONTRATO) of the requirement's own area. A rule that
+    lot already carries is not listed twice."""
+    if not isinstance(reuse, dict) or not reexamine_valid(reuse.get(REEXAMINE_KEY)):
+        return {}
+    from pilot.orchestrator.declared_dependencies import _req_area
+    areas = {row["requirement_id"]: _req_area(row) for row in package.get("requirements") or []
+             if isinstance(row, dict) and isinstance(row.get("requirement_id"), str)}
+    out: dict[str, list[dict]] = {}
+    for lot in lots or []:
+        if (not isinstance(lot, dict) or lot.get("lot_kind")
+                or lot.get("area") in _REEXAMINE_SKIP_AREAS):
+            continue
+        writes = {p for p in lot.get("write_paths") or [] if isinstance(p, str)}
+        carried = set(lot.get("requirement_ids") or [])
+        rows = []
+        for row in reuse.get("obligations") or []:
+            if not isinstance(row, dict) or row.get("decision") != "REUSE_AS_IS":
+                continue
+            rid = row.get("requirement_id")
+            if not isinstance(rid, str) or rid in carried or areas.get(rid) != lot.get("area"):
+                continue
+            paths = sorted({ref.get("path") for ref in row.get("reuse_context") or []
+                            if isinstance(ref, dict) and ref.get("path") in writes})
+            if paths:
+                rows.append({"requirement_id": rid, "paths": paths})
+        if rows:
+            out[str(lot.get("id"))] = sorted(rows, key=lambda r: r["requirement_id"])
+    return out
+
+
 def _screen_of(code) -> str | None:
     match = _SCREEN_OF.fullmatch(code) if isinstance(code, str) else None
     return match.group(1) if match else None
@@ -1467,7 +1538,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      rule_content: dict | None = None,
                      rule_equivalence: dict | None = None,
                      equivalence_sink: list | None = None,
-                     foreign_service: dict | None = None) -> dict:
+                     foreign_service: dict | None = None,
+                     reexamine: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1516,6 +1588,11 @@ def write_assessment(root: Path, slug: str, package: dict, *,
         if not _technical_profile_valid(technical_profile):
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA:PERFIL_TECNICO")
         report = {**report, "technical_profile": dict(technical_profile)}
+    if reexamine is not None:
+        # CHG-1112: only a new request (or a receipt that recorded it).
+        if not reexamine_valid(reexamine):
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:REEXAMEN_POLITICA")
+        report = {**report, REEXAMINE_KEY: dict(reexamine)}
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):
