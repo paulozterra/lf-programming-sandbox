@@ -186,7 +186,11 @@ def writer_profile(root: Path, path: str, registry: dict | None) -> str | None:
                         for f in entry.get("files") or [])}
     if len(requests) != 1 or not isinstance(next(iter(requests)), str):
         return None
-    receipt = Path(root) / "pilot/runs" / next(iter(requests)) / "reuse_assessment.json"
+    from pilot.config.project_config import storage_path
+    try:
+        receipt = storage_path("requests_root", next(iter(requests)), "reuse_assessment.json", root=Path(root))
+    except Exception:  # noqa: BLE001 - a request name the storage rejects: unknown writer
+        return None
     if receipt.is_symlink() or not receipt.is_file():
         return None
     try:
