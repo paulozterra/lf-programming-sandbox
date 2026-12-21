@@ -127,8 +127,8 @@ def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
                     Path(tree), folder, lot, paths, task, spec, project,
                     ekb_lookup=lambda *args: None)
                 row["verdict"] = FITS
-                row["dropped"] = sorted(k for k in ("reuse_view", "foreign_sources")
-                                        if k in statuses)
+                row["dropped"] = sorted(k for k in ("reuse_view", "foreign_sources",
+                                                    "context_references") if k in statuses)
             except (nlr.NativeLotBlocked, rtc.ContextBlocked) as exc:
                 code = str(exc)
                 # register()'s own estimate refuses first on a large excess
@@ -263,15 +263,18 @@ def t7_report(root: Path, run: str, lots: dict, chain: dict) -> list[str]:
     return out
 
 
-def _rewrite(root: Path, run: str, original: dict[str, bytes], splits: list[dict]):
-    """The request's plan as T7 wrote it, with ``splits`` applied, and its
-    chain regenerated; the templates of a discarded candidate are removed."""
+def _rewrite(root: Path, run: str, original: dict[str, bytes], splits: list[dict],
+             references: list[dict] | tuple = ()):
+    """The request's plan as T7 wrote it, with ``splits`` (and CHG-1049's
+    ``references``) applied, and its chain regenerated; the templates of a
+    discarded candidate are removed."""
     from pilot.config.project_config import storage_path
     from pilot.orchestrator import generate_chain, plan_lots
     folder = storage_path("requests_root", run, root=Path(root))
     for name, raw in original.items():
         (folder / name).write_bytes(raw)
-    lots = plan_lots.write_split(Path(root), run, splits) if splits else json.loads(original["lots.json"])
+    lots = (plan_lots.write_split(Path(root), run, splits, list(references))
+            if splits or references else json.loads(original["lots.json"]))
     # The chain this T7 run generated (a NEW request: nothing else wrote it)
     # is generated again for the plan as it now is.
     previous = storage_path("chain_plans_root", root=Path(root)) / (run + ".json")
@@ -341,10 +344,69 @@ def split_request(root: Path, run: str, lots: dict, rows: dict[str, dict]) -> di
             accepted.append(found)
             lines.append(f"T7_CONTEXT_SPLIT:{lot_id}:OK:" + ",".join(
                 f"{p['id']}={'+'.join(p['components'])}" for p in found["parts"]))
-    doc, plan = _rewrite(root, run, original, [] if insufficient else accepted)
+    # CHG-1049: a lot no split fits reads the screen-wide material by exact
+    # reference, if that fits; only what does not fit even so is left to the
+    # owner (REPARTO_INSUFICIENTE).
+    references = []
+    if insufficient:
+        base_doc, base_plan = _rewrite(root, run, original, accepted)
+        still = []
+        for item in insufficient:
+            names = None
+            for material in reference_options(by_id[item["lot_id"]]):
+                marked = copy.deepcopy(base_doc)
+                for row_lot in marked["lots"]:
+                    if row_lot["id"] == item["lot_id"]:
+                        row_lot[lot_split.REFERENCES_KEY] = material
+                measured = t7_rows(root, run, marked, base_plan, only={item["lot_id"]})
+                row = measured.get(item["lot_id"]) or {}
+                lines.append(line("T7_CONTEXT_REFERENCES:" + "+".join(material), row))
+                if row.get("verdict") == FITS:
+                    names = material
+                    break
+            if names is None:
+                still.append(item)
+                lines.append(f"T7_CONTEXT_REFERENCES:{item['lot_id']}:NO_CABE")
+            else:
+                references.append(lot_split.reference_entry(item["lot_id"], names, item["measure"]))
+                lines.append(f"T7_CONTEXT_REFERENCES:{item['lot_id']}:OK:" + "+".join(names))
+        insufficient = still
+    done = not insufficient
+    doc, plan = (_rewrite(root, run, original, accepted, references) if done and references
+                 else _rewrite(root, run, original, accepted if done else []))
     lines.append("API_CALLS:T7_CONTEXT_SPLIT:0")
-    return {"splits": [] if insufficient else accepted, "insufficient": insufficient,
-            "lines": lines, "lots": doc, "plan": plan}
+    return {"splits": accepted if done else [], "references": references if done else [],
+            "insufficient": insufficient, "lines": lines, "lots": doc, "plan": plan}
+
+
+def reference_options(lot: dict) -> list[list[str]]:
+    """CHG-1049: the material sets tried by exact reference, fewest first
+    (pantalla.json, then also especificacion_visual.json). Never for a
+    characterization lot (its context is the code it characterizes)."""
+    from pilot.orchestrator import lot_split
+    if lot.get("lot_kind") == "CHARACTERIZATION" or lot_split.REFERENCES_KEY in lot:
+        return []
+    return [lot_split.reference_candidates(n) for n in range(1, len(lot_split.REFERENCE_MATERIAL) + 1)]
+
+
+def _published_references(root: Path, run: str, lot: dict, binding: dict, completed: dict,
+                          prefix: str, row: dict, lines: list[str]) -> dict | None:
+    """CHG-1049 (CP3.6 and the CP3.4 net): the lot on ``root``'s main, read
+    with the screen-wide material by exact reference; the first set that fits."""
+    from pilot.orchestrator import lot_split
+    integrated = set(completed)
+    for material in reference_options(lot):
+        with snapshot(root) as tree:
+            template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
+            trial = measure(tree, run, dict(lot, **{lot_split.REFERENCES_KEY: material}),
+                            binding["task_name"], template, integrated=integrated)
+        lines.append(line(f"{prefix}:REFERENCES:" + "+".join(material), trial))
+        if trial["verdict"] == FITS:
+            lines.append(f"{prefix}:REFERENCES:{lot['id']}:OK:" + "+".join(material))
+            return {"verdict": "REFERENCES", "row": row, "lines": lines + [f"API_CALLS:{prefix}:0"],
+                    "entry": lot_split.reference_entry(lot["id"], material, line(prefix, row))}
+    lines.append(f"{prefix}:REFERENCES:{lot['id']}:NO_CABE")
+    return None
 
 
 def cp36_line(root: Path, run: str, lot: dict, binding: dict, integrated: set[str]) -> list[str]:
@@ -355,6 +417,104 @@ def cp36_line(root: Path, run: str, lot: dict, binding: dict, integrated: set[st
         template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
         row = measure(tree, run, lot, binding["task_name"], template, integrated=integrated)
     return [line("CP36_CONTEXT_FIT", row), "API_CALLS:CP36_CONTEXT_FIT:0"]
+
+
+def _commit_tree(tree: Path, message: str) -> None:
+    """Commit what was written in a snapshot clone and point its main there,
+    as ``snapshot`` does (CP3.4 measures a committed base main contains)."""
+    _git(tree, "add", "--all")
+    _git(tree, "-c", "user.name=context-fit", "-c", "user.email=context-fit@invalid",
+         "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+         "--allow-empty", "-m", message)
+    measured = _git(tree, "rev-parse", "HEAD")
+    for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+        _git(tree, "update-ref", ref, measured)
+
+
+def published_split(root: Path, run: str, lot: dict, binding: dict, completed: dict,
+                    prefix: str = "CP36_CONTEXT_FIT") -> dict:
+    """CHG-1048 (ENFORCED request, a PUBLISHED plan): the lot measured exactly
+    on ``root``'s main with its integrated dependencies (``completed``). When
+    it does not fit, the fewest parts that all fit, each one measured on a
+    disposable clone where the split plan (pending_plan_refresh.split, parts
+    after the first at the end of the plan) is committed; a part whose
+    predecessor part is not integrated is a lower bound, as in T7.
+
+    {"verdict": FITS | UNMEASURED | "SPLIT" | "INSUFFICIENT", "lines": [...],
+     "entry": the split (SPLIT), "reason": NO_DIVISIBLE | NINGUN_REPARTO_CABE}.
+    Nothing is written to ``root``. API: no call."""
+    from pilot.orchestrator import lot_split
+    from pilot.orchestrator.pending_plan_refresh import split as plan_split, PlanRefreshBlocked
+    from pilot.ux import visual_lot, visual_spec
+    policy()
+    integrated = set(completed)
+    with snapshot(root) as tree:
+        template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))
+        row = measure(tree, run, lot, binding["task_name"], template, integrated=integrated)
+    lines = [line(prefix, row)]
+    if row["verdict"] != EXCEEDS:
+        return {"verdict": row["verdict"], "lines": lines + [f"API_CALLS:{prefix}:0"]}
+    visual = visual_lot.binding(Path(root), run)
+    if not lot_split.splittable(lot, visual):
+        lines.append(f"{prefix}:SPLIT:{lot['id']}:NO_DIVISIBLE")
+        found = _published_references(root, run, lot, binding, completed, prefix, row, lines)
+        if found is not None:
+            return found
+        return {"verdict": "INSUFFICIENT", "reason": "NO_DIVISIBLE", "row": row,
+                "lines": lines + [f"API_CALLS:{prefix}:0"]}
+    from pilot.config.project_config import storage_path
+    folder = storage_path("requests_root", run, root=Path(root))
+    package = json.loads((folder / "analysis.json").read_text("utf-8"))
+    ficha = Path(root) / Path(visual["path"]).parent
+    spec = visual_spec.load(ficha / visual_spec.SPEC_FILE)
+    suite = json.loads((Path(root) / visual["path"]).read_text("utf-8"))
+    contract = json.loads((ficha / "screen_contract.json").read_text("utf-8")).get("contract") or {}
+    for k in range(2, min(len(lot_split.components(spec)), lot_split.MAX_PARTS) + 1):
+        parts = lot_split.candidate(lot, k, package=package, contract=contract, spec=spec, suite=suite)
+        if parts is None:
+            lines.append(f"{prefix}:SPLIT:{lot['id']}:K{k}:SIN_PARTICION_VALIDA")
+            continue
+        entry = lot_split.split_entry(lot, parts, line(prefix, row), append=True)
+        with snapshot(root) as tree:
+            try:
+                plan_split(Path(tree), run, completed, entry)
+            except PlanRefreshBlocked as exc:
+                lines.append(f"{prefix}:SPLIT:{lot['id']}:K{k}:{str(exc)[:80]}")
+                continue
+            lots = json.loads((storage_path("requests_root", run, root=Path(tree))
+                               / "lots.json").read_text("utf-8"))
+            plans = [storage_path("requests_root", run, root=Path(tree)) / "chain_plan.json",
+                     storage_path("chain_plans_root", root=Path(tree)) / (run + ".json")]
+            chain = json.loads(next(p for p in plans if p.is_file()).read_text("utf-8"))
+            ids = {p["id"] for p in parts}
+            # What a part's earlier parts will write, still empty (LOWER_BOUND).
+            for rel in sorted({path for part in lots["lots"] if part["id"] in ids
+                               for path in pending_writes(part, lots, integrated)}):
+                target = Path(tree) / rel
+                if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(b"")
+            _commit_tree(Path(tree), "context-fit: split plan of the measured tree")
+            bindings = {b["lot_id"]: b for b in chain["bindings"]}
+            measured = {}
+            for part in lots["lots"]:
+                if part["id"] in ids:
+                    tb = bindings[part["id"]]
+                    tpl = json.loads((Path(tree) / tb["template_path"]).read_text("utf-8"))
+                    measured[part["id"]] = measure(tree, run, part, tb["task_name"], tpl,
+                                                   integrated=integrated)
+        lines += [line(f"{prefix}:SPLIT:K{k}", r) for r in measured.values()]
+        if len(measured) == len(parts) and all(r["verdict"] == FITS for r in measured.values()):
+            lines.append(f"{prefix}:SPLIT:{lot['id']}:OK:" + ",".join(
+                f"{p['id']}={'+'.join(p['components'])}" for p in parts))
+            return {"verdict": "SPLIT", "entry": entry, "row": row,
+                    "lines": lines + [f"API_CALLS:{prefix}:0"]}
+    lines.append(f"{prefix}:SPLIT:{lot['id']}:NINGUN_REPARTO_CABE")
+    found = _published_references(root, run, lot, binding, completed, prefix, row, lines)
+    if found is not None:
+        return found
+    return {"verdict": "INSUFFICIENT", "reason": "NINGUN_REPARTO_CABE", "row": row,
+            "lines": lines + [f"API_CALLS:{prefix}:0"]}
 
 
 def main(argv=None) -> int:

@@ -89,6 +89,39 @@ def is_stale(root: Path, task: str, dependency_tasks: list[str], rev: str = "HEA
     return False
 
 
+def split_after_exam(root: Path, request: str, task: str, rev: str = "HEAD") -> str | None:
+    """CHG-1048: the part id when the task's lot is a split part (lot_split)
+    whose split reached main AFTER the task's exam was published: that exam
+    was written for the whole lot (its rules and visual suite), so it is
+    retired (E2) and the examiner writes one per part. Git history and the
+    plan only (lots.json, chain plan): nothing here reads an exam. A split
+    made before the exam (T7, or CP3.6 before its request) is never stale."""
+    if not SLUG.fullmatch(request) or not TASK.fullmatch(task):
+        return None
+    import json
+    lots_rel = f"pilot/runs/{request}/lots.json"
+    plan_rel = f"pilot/runs/{request}/chain_plan.json"
+    try:
+        lots = json.loads(_git(root, "show", f"{rev}:{lots_rel}").stdout)
+        plan = json.loads(_git(root, "show", f"{rev}:{plan_rel}").stdout)
+        lot_ids = [b["lot_id"] for b in plan["bindings"] if b.get("task_name") == task]
+        lot = next(x for x in lots["lots"] if len(lot_ids) == 1 and x.get("id") == lot_ids[0])
+    except (ValueError, KeyError, TypeError, StopIteration):
+        return None
+    if not isinstance(lot.get("split_of"), str):
+        return None
+    published = exam_commit(root, task, rev)
+    if published is None:
+        return None
+    history = _git(root, "log", "--first-parent", "--diff-merges=first-parent", "--reverse",
+                   "--format=%H", "-S", json.dumps(lot["id"]), rev, "--", lots_rel)
+    first = history.stdout.split()[0] if history.returncode == 0 and history.stdout.split() else None
+    if first is None or not SHA.fullmatch(first) or first == published:
+        return None
+    before = _git(root, "merge-base", "--is-ancestor", published, first)
+    return lot["id"] if before.returncode == 0 else None
+
+
 MAX_REHEARSAL_RETIRES = 2
 
 
@@ -140,11 +173,15 @@ def retire_count(root: Path, task: str, dependency_tasks: list[str]) -> int:
 # retire PR's own commit, second parent of the Train merge), never in a PR
 # description. A retirement before CHG-0897 has no recorded cause (None).
 REASON_TRAILER = "LF-E2-Reason: "
-REASON = re.compile(r"REHEARSAL_FAIL(?::[\w ./:=,-]{1,300})?|OWNER_UNDERIVABLE:CHG-[0-9]{4}")
+REASON = re.compile(r"REHEARSAL_FAIL(?::[\w ./:=,-]{1,300})?|OWNER_UNDERIVABLE:CHG-[0-9]{4}"
+                    r"|LOT_SPLIT:SOL-[A-Za-z0-9]{1,40}")
 # CHG-0919: an owner withdrawal (pilot/registry/exam_withdrawals.json) is
 # recorded with this cause; it is a decision, not a rehearsal failure, so it
 # never consumes the rehearsal-retire budget.
 OWNER_REASON_PREFIX = "OWNER_UNDERIVABLE:"
+# CHG-1048: an exam retired because its lot was split after it was published
+# (split_after_exam) is a plan change, not a rehearsal failure: no budget.
+SPLIT_REASON_PREFIX = "LOT_SPLIT:"
 LOOP_STOPPED = "EXAM_REHEARSAL_LOOP_STOPPED"
 
 
@@ -205,7 +242,8 @@ def rehearsal_retirements(root: Path, task: str, dependency_tasks: list[str]) ->
                     if relation.returncode == 1:
                         stale = True
                         break
-        if not stale and not (retirement_reason(root, sha) or "").startswith(OWNER_REASON_PREFIX):
+        if not stale and not (retirement_reason(root, sha) or "").startswith(
+                (OWNER_REASON_PREFIX, SPLIT_REASON_PREFIX)):
             found.append(sha)
     return found
 
