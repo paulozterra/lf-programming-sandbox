@@ -107,10 +107,11 @@ def test_shadow_and_old_requests_change_nothing(repo, tree):
 
 def test_enforced_binding_reads_the_ficha_suite(repo):
     bound = visual_lot.binding(repo, "req-9", ENFORCED)
-    assert bound == {"fixture": "sbx_saly_login", "path": FICHA + "/visual_tests.json", "cases": 48}
+    # CHG-1077: the synthetic spec's open dialog is GATE too (6 more cases).
+    assert bound == {"fixture": "sbx_saly_login", "path": FICHA + "/visual_tests.json", "cases": 54}
     suite_file = repo / FICHA / "visual_tests.json"
     cases = gate.load_suite_file(repo, FICHA + "/visual_tests.json")
-    assert len(cases) == 48 and all("color_scheme" in c and "viewport" in c for c in cases)
+    assert len(cases) == 54 and all("color_scheme" in c and "viewport" in c for c in cases)
     # a stale suite (spec changed, suite not regenerated) stops planning
     suite_file.write_text(suite_file.read_text("utf-8").replace('"cases"', '"cases" ', 1))
     with pytest.raises(visual_tests.VisualTestsBlocked, match="VISUAL_TESTS_STALE:sbx_saly_login"):

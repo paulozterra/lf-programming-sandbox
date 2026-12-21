@@ -269,6 +269,20 @@ VISUAL_PART_NOTE = ("Este lote es una parte de la pantalla (CHG-1047, reparto po
                     "en other_regions. La prueba visual corre los casos de gate_elements: los tuyos y los de las "
                     "partes anteriores, que ya pasan en main y no debes romper.")
 VISUAL_MAX_BYTES = 48_000
+# CHG-1077 (owner decision 21/12/2026): a suite with states (gate steps:
+# mocks, fills, clicks) or with the new assertions (font, asset, alpha,
+# relative, round, inside_viewport) travels whole: every case exactly as in
+# visual_tests.json, readable, no compact rewriting. Its size is the route's
+# business: it splits the lot by component when a part fits, otherwise it
+# sends pantalla.json and especificacion_visual.json by reference
+# (CHG-1047/1049). A suite without them keeps the V2 form, byte for byte.
+VISUAL_SCHEMA_FULL = "LF_LOT_VISUAL_SPEC_FULL_V1"
+VISUAL_NOTE_FULL = (" Forma completa (CHG-1077): suite.cases trae cada caso de la suite tal cual está en suite_path, "
+                    "con su id, selector (gancho data-sbx-el o data-sbx-part=\"<elemento>:<PARTE>\"), tamaño de "
+                    "pantalla, tema, sus pasos (setup: mocks de la API, llenado, clics, esperas), que la prueba corre "
+                    "antes de medir, y sus aserciones con tolerancia; los tamaños de borde (edge_viewports) prueban "
+                    "que nada se sale de la ventana.")
+NEW_CASE_KEYS = ("setup", "font", "asset", "alpha", "relative", "round", "inside_viewport")
 
 
 def visual_material(root: Path, task_spec: dict | None, slug: str, area: str, *,
@@ -324,13 +338,15 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str, *,
         cases = {**cases, "cases": own}
         part = {"part": {"note": VISUAL_PART_NOTE, "elements": list(scope["part_elements"]),
                          "gate_elements": scope["elements"] or "ALL"}}
-    doc = {"schema_version": VISUAL_SCHEMA, "note": VISUAL_NOTE, "run": slug, "area": area,
+    full = any(k in case for case in cases["cases"] for k in NEW_CASE_KEYS)
+    doc = {"schema_version": VISUAL_SCHEMA_FULL if full else VISUAL_SCHEMA,
+           "note": VISUAL_NOTE + (VISUAL_NOTE_FULL if full else ""), "run": slug, "area": area,
            "fixture": spec["fixture"], "spec_path": spec_path.as_posix(),
            "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
            "suite_sha256": hashlib.sha256(expected).hexdigest(),
            "criteria_in_suite": len(spec["criteria"]),
            "spec": shown, **part,
-           "suite": _compact_suite(cases, spec)}
+           "suite": _full_suite(cases) if full else _compact_suite(cases, spec)}
     # CHG-1049: the cap protects the model's context; a spec read by exact
     # reference (capped=False, only for a lot the plan marks) is not in it.
     if capped and len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
@@ -355,6 +371,14 @@ def _compact_suite(suite: dict, spec: dict) -> dict:
         by_selector.setdefault(case["selector"], []).append(row)
     return {"path": paths[0], "covers": suite["covers"], "cases": len(suite["cases"]),
             "by_selector": by_selector}
+
+
+def _full_suite(suite: dict) -> dict:
+    """CHG-1077: the full form (see VISUAL_SCHEMA_FULL): every case verbatim."""
+    paths = sorted({c["path"] for c in suite["cases"]})
+    if len(paths) != 1:
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    return {"path": paths[0], "covers": suite["covers"], "cases": list(suite["cases"])}
 
 
 def visual_bytes(doc: dict) -> bytes:

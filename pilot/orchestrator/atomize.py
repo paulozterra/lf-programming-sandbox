@@ -353,6 +353,26 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
                     "atom_id": {"source": "SHA256(scope_id|front_id)"},
                     "outcome_id": {"source": "atom_id"},
                 }
+    # CHG-1078: a reference view (P3.4) the request's technical profile
+    # changed rides with the screen's FRONTEND atom, like its own reference
+    # views (CHG-1024), so that lot may rewrite it. Only requests created
+    # after the cut (provisional_refresh_v1.json) with a pinned profile.
+    template = rules["routes"].get("FRONTEND_RULE_PAGE")
+    pin = (reuse_assessment or {}).get("technical_profile")
+    frontend = sorted((row for row in rows if row["area"] == "FRONTEND"), key=lambda r: r["atom_id"])
+    if template and frontend and isinstance(pin, dict):
+        from pilot.orchestrator import frontend_routes, provisional_refresh
+        try:
+            stale = provisional_refresh.for_request(root, run, package, pin, template=template)
+        except (provisional_refresh.RefreshBlocked, frontend_routes.RouteBlocked) as exc:
+            raise AtomBlocked(str(exc)) from exc
+        missing = sorted({row["path"] for row in stale}
+                         - {p for row in frontend for p in row["paths"]})
+        if missing:
+            screen = frontend_routes.screen_context_route(package)
+            page = frontend_routes.page_path(screen, template) if screen else None
+            target = next((row for row in frontend if page in row["paths"]), frontend[0])
+            target["paths"] = sorted(set(target["paths"]) | set(missing))
     # Virtual contract boundary, owned by T2 orchestrator rather than PG04/05.
     # Pair only BE/FE atoms having the exact same derived functional module.
     by_module = {}

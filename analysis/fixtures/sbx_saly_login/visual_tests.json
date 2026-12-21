@@ -2,6 +2,7 @@
  "covers": [
   "REQ-SBX-SALY-LOGIN-VR-BRAND",
   "REQ-SBX-SALY-LOGIN-VR-CONTROLS",
+  "REQ-SBX-SALY-LOGIN-VR-DIALOG",
   "REQ-SBX-SALY-LOGIN-VR-LAYOUT",
   "REQ-SBX-SALY-LOGIN-VR-LINKS",
   "REQ-SBX-SALY-LOGIN-VR-TYPE"
@@ -22,11 +23,12 @@
     "font-weight": "650",
     "line-height": "51.336px"
    },
+   "font": "Inter",
    "box": {
     "width": 560,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0164,VC-0165,VC-0166,VC-0167,VC-0168"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0164,VC-0165,VC-0166,VC-0167,VC-0168,VC-0169"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-brand-copy",
@@ -43,11 +45,12 @@
     "font-weight": "650",
     "line-height": "51.336px"
    },
+   "font": "Inter",
    "box": {
     "width": 560,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0022,VC-0023,VC-0024,VC-0025,VC-0026"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0022,VC-0023,VC-0024,VC-0025,VC-0026,VC-0027"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-brand-copy",
@@ -64,11 +67,12 @@
     "font-weight": "650",
     "line-height": "29.9px"
    },
+   "font": "Inter",
    "box": {
     "width": 317,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0452,VC-0453,VC-0454,VC-0455,VC-0456"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0452,VC-0453,VC-0454,VC-0455,VC-0456,VC-0457"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-brand-copy",
@@ -85,11 +89,12 @@
     "font-weight": "650",
     "line-height": "29.9px"
    },
+   "font": "Inter",
    "box": {
     "width": 356,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0310,VC-0311,VC-0312,VC-0313,VC-0314"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0310,VC-0311,VC-0312,VC-0313,VC-0314,VC-0315"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-credential-icons",
@@ -106,12 +111,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 20,
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0208,VC-0209,VC-0210,VC-0211,VC-0212,VC-0213"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0208,VC-0209,VC-0210,VC-0211,VC-0212,VC-0213,VC-0214"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-credential-icons",
@@ -128,12 +134,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 20,
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0064,VC-0065,VC-0066,VC-0067,VC-0068,VC-0069"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0064,VC-0065,VC-0066,VC-0067,VC-0068,VC-0069,VC-0070"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-credential-icons",
@@ -150,12 +157,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 20,
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0759,VC-0760,VC-0761,VC-0762,VC-0763,VC-0764"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0759,VC-0760,VC-0761,VC-0762,VC-0763,VC-0764,VC-0765"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-credential-icons",
@@ -172,12 +180,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 20,
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0627,VC-0628,VC-0629,VC-0630,VC-0631,VC-0632"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0627,VC-0628,VC-0629,VC-0630,VC-0631,VC-0632,VC-0633"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-credential-icons",
@@ -194,12 +203,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 20,
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0496,VC-0497,VC-0498,VC-0499,VC-0500,VC-0501"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0496,VC-0497,VC-0498,VC-0499,VC-0500,VC-0501,VC-0502"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-credential-icons",
@@ -216,12 +226,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 20,
     "width": 20,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0352,VC-0353,VC-0354,VC-0355,VC-0356,VC-0357"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0352,VC-0353,VC-0354,VC-0355,VC-0356,VC-0357,VC-0358"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-email",
@@ -240,12 +251,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0190,VC-0191,VC-0192,VC-0193,VC-0194,VC-0195,VC-0196,VC-0197"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0190,VC-0191,VC-0192,VC-0193,VC-0194,VC-0195,VC-0196,VC-0197,VC-0198"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-email",
@@ -263,12 +275,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0048,VC-0049,VC-0050,VC-0051,VC-0052,VC-0053,VC-0054"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0048,VC-0049,VC-0050,VC-0051,VC-0052,VC-0053,VC-0054,VC-0055"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-email",
@@ -287,12 +300,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0741,VC-0742,VC-0743,VC-0744,VC-0745,VC-0746,VC-0747,VC-0748"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0741,VC-0742,VC-0743,VC-0744,VC-0745,VC-0746,VC-0747,VC-0748,VC-0749"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-email",
@@ -310,12 +324,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0611,VC-0612,VC-0613,VC-0614,VC-0615,VC-0616,VC-0617"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0611,VC-0612,VC-0613,VC-0614,VC-0615,VC-0616,VC-0617,VC-0618"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-email",
@@ -334,12 +349,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0478,VC-0479,VC-0480,VC-0481,VC-0482,VC-0483,VC-0484,VC-0485"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0478,VC-0479,VC-0480,VC-0481,VC-0482,VC-0483,VC-0484,VC-0485,VC-0486"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-email",
@@ -357,12 +373,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0336,VC-0337,VC-0338,VC-0339,VC-0340,VC-0341,VC-0342"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0336,VC-0337,VC-0338,VC-0339,VC-0340,VC-0341,VC-0342,VC-0343"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-header-context",
@@ -379,11 +396,12 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0158,VC-0159,VC-0160,VC-0161,VC-0162"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0158,VC-0159,VC-0160,VC-0161,VC-0162,VC-0163"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-header-context",
@@ -400,11 +418,12 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0016,VC-0017,VC-0018,VC-0019,VC-0020"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0016,VC-0017,VC-0018,VC-0019,VC-0020,VC-0021"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-header-context",
@@ -421,11 +440,12 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0446,VC-0447,VC-0448,VC-0449,VC-0450"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0446,VC-0447,VC-0448,VC-0449,VC-0450,VC-0451"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-header-context",
@@ -442,11 +462,12 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 21,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0304,VC-0305,VC-0306,VC-0307,VC-0308"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0304,VC-0305,VC-0306,VC-0307,VC-0308,VC-0309"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-heading",
@@ -463,11 +484,12 @@
     "font-weight": "700",
     "line-height": "38.4px"
    },
+   "font": "Inter",
    "box": {
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0178,VC-0179,VC-0180,VC-0181,VC-0182"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0178,VC-0179,VC-0180,VC-0181,VC-0182,VC-0183"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-heading",
@@ -484,11 +506,12 @@
     "font-weight": "700",
     "line-height": "38.4px"
    },
+   "font": "Inter",
    "box": {
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0036,VC-0037,VC-0038,VC-0039,VC-0040"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0036,VC-0037,VC-0038,VC-0039,VC-0040,VC-0041"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-heading",
@@ -505,11 +528,12 @@
     "font-weight": "700",
     "line-height": "34px"
    },
+   "font": "Inter",
    "box": {
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0729,VC-0730,VC-0731,VC-0732,VC-0733"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0729,VC-0730,VC-0731,VC-0732,VC-0733,VC-0734"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-heading",
@@ -526,11 +550,12 @@
     "font-weight": "700",
     "line-height": "34px"
    },
+   "font": "Inter",
    "box": {
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0599,VC-0600,VC-0601,VC-0602,VC-0603"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0599,VC-0600,VC-0601,VC-0602,VC-0603,VC-0604"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-heading",
@@ -547,11 +572,12 @@
     "font-weight": "700",
     "line-height": "38.4px"
    },
+   "font": "Inter",
    "box": {
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0466,VC-0467,VC-0468,VC-0469,VC-0470"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0466,VC-0467,VC-0468,VC-0469,VC-0470,VC-0471"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-heading",
@@ -568,11 +594,12 @@
     "font-weight": "700",
     "line-height": "38.4px"
    },
+   "font": "Inter",
    "box": {
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0324,VC-0325,VC-0326,VC-0327,VC-0328"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0324,VC-0325,VC-0326,VC-0327,VC-0328,VC-0329"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-layout",
@@ -590,12 +617,14 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
+   "asset": "/brand/saly/sbx-saly-login-bg.jpg",
    "box": {
     "height": 900,
     "width": 1440,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0143,VC-0144,VC-0145,VC-0146,VC-0147,VC-0148,VC-0149"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0143,VC-0144,VC-0145,VC-0146,VC-0147,VC-0148,VC-0149,VC-0150,VC-0961"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-layout",
@@ -613,12 +642,14 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
+   "asset": "/brand/saly/sbx-saly-login-bg.jpg",
    "box": {
     "height": 900,
     "width": 1440,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0001,VC-0002,VC-0003,VC-0004,VC-0005,VC-0006,VC-0007"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0001,VC-0002,VC-0003,VC-0004,VC-0005,VC-0006,VC-0007,VC-0008,VC-0960"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-layout",
@@ -635,12 +666,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 844,
     "width": 390,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0706,VC-0707,VC-0708,VC-0709,VC-0710,VC-0711"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0706,VC-0707,VC-0708,VC-0709,VC-0710,VC-0711,VC-0712"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-layout",
@@ -657,12 +689,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 844,
     "width": 390,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0577,VC-0578,VC-0579,VC-0580,VC-0581,VC-0582"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0577,VC-0578,VC-0579,VC-0580,VC-0581,VC-0582,VC-0583"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-layout",
@@ -680,12 +713,14 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
+   "asset": "/brand/saly/sbx-saly-login-bg.jpg",
    "box": {
     "height": 1112,
     "width": 834,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0431,VC-0432,VC-0433,VC-0434,VC-0435,VC-0436,VC-0437"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0431,VC-0432,VC-0433,VC-0434,VC-0435,VC-0436,VC-0437,VC-0438,VC-0963"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-layout",
@@ -703,12 +738,14 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
+   "asset": "/brand/saly/sbx-saly-login-bg.jpg",
    "box": {
     "height": 1112,
     "width": 834,
     "tolerance_px": 4
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0289,VC-0290,VC-0291,VC-0292,VC-0293,VC-0294,VC-0295"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0289,VC-0290,VC-0291,VC-0292,VC-0293,VC-0294,VC-0295,VC-0296,VC-0962"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-logo",
@@ -725,12 +762,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 60,
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0151,VC-0152,VC-0153,VC-0154,VC-0155,VC-0156"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0151,VC-0152,VC-0153,VC-0154,VC-0155,VC-0156,VC-0157"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-logo",
@@ -747,12 +785,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 60,
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0009,VC-0010,VC-0011,VC-0012,VC-0013,VC-0014"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0009,VC-0010,VC-0011,VC-0012,VC-0013,VC-0014,VC-0015"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-logo",
@@ -770,12 +809,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 39,
     "width": 105,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0713,VC-0714,VC-0715,VC-0716,VC-0717,VC-0718,VC-0719"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0713,VC-0714,VC-0715,VC-0716,VC-0717,VC-0718,VC-0719,VC-0720"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-logo",
@@ -792,12 +832,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 45,
     "width": 72,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0584,VC-0585,VC-0586,VC-0587,VC-0588,VC-0589"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0584,VC-0585,VC-0586,VC-0587,VC-0588,VC-0589,VC-0590"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-logo",
@@ -814,12 +855,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 60,
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0439,VC-0440,VC-0441,VC-0442,VC-0443,VC-0444"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0439,VC-0440,VC-0441,VC-0442,VC-0443,VC-0444,VC-0445"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-logo",
@@ -836,12 +878,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 60,
     "width": 160,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0297,VC-0298,VC-0299,VC-0300,VC-0301,VC-0302"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0297,VC-0298,VC-0299,VC-0300,VC-0301,VC-0302,VC-0303"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-password",
@@ -860,12 +903,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0199,VC-0200,VC-0201,VC-0202,VC-0203,VC-0204,VC-0205,VC-0206"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0199,VC-0200,VC-0201,VC-0202,VC-0203,VC-0204,VC-0205,VC-0206,VC-0207"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-password",
@@ -883,12 +927,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0056,VC-0057,VC-0058,VC-0059,VC-0060,VC-0061,VC-0062"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0056,VC-0057,VC-0058,VC-0059,VC-0060,VC-0061,VC-0062,VC-0063"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-password",
@@ -907,12 +952,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0750,VC-0751,VC-0752,VC-0753,VC-0754,VC-0755,VC-0756,VC-0757"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0750,VC-0751,VC-0752,VC-0753,VC-0754,VC-0755,VC-0756,VC-0757,VC-0758"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-password",
@@ -930,12 +976,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0619,VC-0620,VC-0621,VC-0622,VC-0623,VC-0624,VC-0625"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0619,VC-0620,VC-0621,VC-0622,VC-0623,VC-0624,VC-0625,VC-0626"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-password",
@@ -954,12 +1001,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0487,VC-0488,VC-0489,VC-0490,VC-0491,VC-0492,VC-0493,VC-0494"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0487,VC-0488,VC-0489,VC-0490,VC-0491,VC-0492,VC-0493,VC-0494,VC-0495"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-password",
@@ -977,12 +1025,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 48,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0344,VC-0345,VC-0346,VC-0347,VC-0348,VC-0349,VC-0350"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0344,VC-0345,VC-0346,VC-0347,VC-0348,VC-0349,VC-0350,VC-0351"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-password-visibility",
@@ -999,12 +1048,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 44,
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0215,VC-0216,VC-0217,VC-0218,VC-0219,VC-0220"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0215,VC-0216,VC-0217,VC-0218,VC-0219,VC-0220,VC-0221"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-password-visibility",
@@ -1021,12 +1071,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 44,
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0071,VC-0072,VC-0073,VC-0074,VC-0075,VC-0076"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0071,VC-0072,VC-0073,VC-0074,VC-0075,VC-0076,VC-0077"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-password-visibility",
@@ -1043,12 +1094,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 44,
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0766,VC-0767,VC-0768,VC-0769,VC-0770,VC-0771"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0766,VC-0767,VC-0768,VC-0769,VC-0770,VC-0771,VC-0772"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-password-visibility",
@@ -1065,12 +1117,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 44,
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0634,VC-0635,VC-0636,VC-0637,VC-0638,VC-0639"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0634,VC-0635,VC-0636,VC-0637,VC-0638,VC-0639,VC-0640"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-password-visibility",
@@ -1087,12 +1140,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 44,
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0503,VC-0504,VC-0505,VC-0506,VC-0507,VC-0508"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0503,VC-0504,VC-0505,VC-0506,VC-0507,VC-0508,VC-0509"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-password-visibility",
@@ -1109,12 +1163,13 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 44,
     "width": 44,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0359,VC-0360,VC-0361,VC-0362,VC-0363,VC-0364"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0359,VC-0360,VC-0361,VC-0362,VC-0363,VC-0364,VC-0365"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-privacy",
@@ -1131,11 +1186,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0250,VC-0251,VC-0252,VC-0253,VC-0254"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0250,VC-0251,VC-0252,VC-0253,VC-0254,VC-0255"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-privacy",
@@ -1152,11 +1208,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0106,VC-0107,VC-0108,VC-0109,VC-0110"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0106,VC-0107,VC-0108,VC-0109,VC-0110,VC-0111"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-privacy",
@@ -1173,11 +1230,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0801,VC-0802,VC-0803,VC-0804,VC-0805"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0801,VC-0802,VC-0803,VC-0804,VC-0805,VC-0806"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-privacy",
@@ -1194,11 +1252,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0669,VC-0670,VC-0671,VC-0672,VC-0673"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0669,VC-0670,VC-0671,VC-0672,VC-0673,VC-0674"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-privacy",
@@ -1215,11 +1274,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0538,VC-0539,VC-0540,VC-0541,VC-0542"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0538,VC-0539,VC-0540,VC-0541,VC-0542,VC-0543"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-privacy",
@@ -1236,11 +1296,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0394,VC-0395,VC-0396,VC-0397,VC-0398"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0394,VC-0395,VC-0396,VC-0397,VC-0398,VC-0399"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-recovery-link",
@@ -1257,12 +1318,13 @@
     "font-weight": "500",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 26,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0222,VC-0223,VC-0224,VC-0225,VC-0226,VC-0227"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0222,VC-0223,VC-0224,VC-0225,VC-0226,VC-0227,VC-0228"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-recovery-link",
@@ -1279,12 +1341,13 @@
     "font-weight": "500",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 26,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0078,VC-0079,VC-0080,VC-0081,VC-0082,VC-0083"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0078,VC-0079,VC-0080,VC-0081,VC-0082,VC-0083,VC-0084"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-recovery-link",
@@ -1301,12 +1364,13 @@
     "font-weight": "500",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 26,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0773,VC-0774,VC-0775,VC-0776,VC-0777,VC-0778"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0773,VC-0774,VC-0775,VC-0776,VC-0777,VC-0778,VC-0779"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-recovery-link",
@@ -1323,12 +1387,13 @@
     "font-weight": "500",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 26,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0641,VC-0642,VC-0643,VC-0644,VC-0645,VC-0646"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0641,VC-0642,VC-0643,VC-0644,VC-0645,VC-0646,VC-0647"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-recovery-link",
@@ -1345,12 +1410,13 @@
     "font-weight": "500",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 26,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0510,VC-0511,VC-0512,VC-0513,VC-0514,VC-0515"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0510,VC-0511,VC-0512,VC-0513,VC-0514,VC-0515,VC-0516"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-recovery-link",
@@ -1367,12 +1433,13 @@
     "font-weight": "500",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 26,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0366,VC-0367,VC-0368,VC-0369,VC-0370,VC-0371"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0366,VC-0367,VC-0368,VC-0369,VC-0370,VC-0371,VC-0372"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-submit",
@@ -1391,12 +1458,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 52,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0229,VC-0230,VC-0231,VC-0232,VC-0233,VC-0234,VC-0235,VC-0236"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0229,VC-0230,VC-0231,VC-0232,VC-0233,VC-0234,VC-0235,VC-0236,VC-0237"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-submit",
@@ -1415,12 +1483,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 52,
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0085,VC-0086,VC-0087,VC-0088,VC-0089,VC-0090,VC-0091,VC-0092"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0085,VC-0086,VC-0087,VC-0088,VC-0089,VC-0090,VC-0091,VC-0092,VC-0093"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-submit",
@@ -1439,12 +1508,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 52,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0780,VC-0781,VC-0782,VC-0783,VC-0784,VC-0785,VC-0786,VC-0787"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0780,VC-0781,VC-0782,VC-0783,VC-0784,VC-0785,VC-0786,VC-0787,VC-0788"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-submit",
@@ -1463,12 +1533,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 52,
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0648,VC-0649,VC-0650,VC-0651,VC-0652,VC-0653,VC-0654,VC-0655"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0648,VC-0649,VC-0650,VC-0651,VC-0652,VC-0653,VC-0654,VC-0655,VC-0656"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-submit",
@@ -1487,12 +1558,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 52,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0517,VC-0518,VC-0519,VC-0520,VC-0521,VC-0522,VC-0523,VC-0524"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0517,VC-0518,VC-0519,VC-0520,VC-0521,VC-0522,VC-0523,VC-0524,VC-0525"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-submit",
@@ -1511,12 +1583,13 @@
     "font-weight": "600",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 52,
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0373,VC-0374,VC-0375,VC-0376,VC-0377,VC-0378,VC-0379,VC-0380"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0373,VC-0374,VC-0375,VC-0376,VC-0377,VC-0378,VC-0379,VC-0380,VC-0381"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-subtitle",
@@ -1533,11 +1606,12 @@
     "font-weight": "400",
     "line-height": "24px"
    },
+   "font": "Inter",
    "box": {
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0184,VC-0185,VC-0186,VC-0187,VC-0188"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0184,VC-0185,VC-0186,VC-0187,VC-0188,VC-0189"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-subtitle",
@@ -1554,11 +1628,12 @@
     "font-weight": "400",
     "line-height": "24px"
    },
+   "font": "Inter",
    "box": {
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0042,VC-0043,VC-0044,VC-0045,VC-0046"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0042,VC-0043,VC-0044,VC-0045,VC-0046,VC-0047"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-subtitle",
@@ -1575,11 +1650,12 @@
     "font-weight": "400",
     "line-height": "24px"
    },
+   "font": "Inter",
    "box": {
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0735,VC-0736,VC-0737,VC-0738,VC-0739"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0735,VC-0736,VC-0737,VC-0738,VC-0739,VC-0740"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-subtitle",
@@ -1596,11 +1672,12 @@
     "font-weight": "400",
     "line-height": "24px"
    },
+   "font": "Inter",
    "box": {
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0605,VC-0606,VC-0607,VC-0608,VC-0609"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0605,VC-0606,VC-0607,VC-0608,VC-0609,VC-0610"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-subtitle",
@@ -1617,11 +1694,12 @@
     "font-weight": "400",
     "line-height": "24px"
    },
+   "font": "Inter",
    "box": {
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0472,VC-0473,VC-0474,VC-0475,VC-0476"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0472,VC-0473,VC-0474,VC-0475,VC-0476,VC-0477"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-subtitle",
@@ -1638,11 +1716,12 @@
     "font-weight": "400",
     "line-height": "24px"
    },
+   "font": "Inter",
    "box": {
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0330,VC-0331,VC-0332,VC-0333,VC-0334"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0330,VC-0331,VC-0332,VC-0333,VC-0334,VC-0335"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-support",
@@ -1659,11 +1738,12 @@
     "font-weight": "400",
     "line-height": "20px"
    },
+   "font": "Inter",
    "box": {
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0238,VC-0239,VC-0240,VC-0241,VC-0242"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0238,VC-0239,VC-0240,VC-0241,VC-0242,VC-0243"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-support",
@@ -1680,11 +1760,12 @@
     "font-weight": "400",
     "line-height": "20px"
    },
+   "font": "Inter",
    "box": {
     "width": 420,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0094,VC-0095,VC-0096,VC-0097,VC-0098"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0094,VC-0095,VC-0096,VC-0097,VC-0098,VC-0099"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-support",
@@ -1701,11 +1782,12 @@
     "font-weight": "400",
     "line-height": "20px"
    },
+   "font": "Inter",
    "box": {
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0789,VC-0790,VC-0791,VC-0792,VC-0793"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0789,VC-0790,VC-0791,VC-0792,VC-0793,VC-0794"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-support",
@@ -1722,11 +1804,12 @@
     "font-weight": "400",
     "line-height": "20px"
    },
+   "font": "Inter",
    "box": {
     "width": 350,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0657,VC-0658,VC-0659,VC-0660,VC-0661"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0657,VC-0658,VC-0659,VC-0660,VC-0661,VC-0662"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-support",
@@ -1743,11 +1826,12 @@
     "font-weight": "400",
     "line-height": "20px"
    },
+   "font": "Inter",
    "box": {
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0526,VC-0527,VC-0528,VC-0529,VC-0530"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0526,VC-0527,VC-0528,VC-0529,VC-0530,VC-0531"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-support",
@@ -1764,11 +1848,12 @@
     "font-weight": "400",
     "line-height": "20px"
    },
+   "font": "Inter",
    "box": {
     "width": 364,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0382,VC-0383,VC-0384,VC-0385,VC-0386"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0382,VC-0383,VC-0384,VC-0385,VC-0386,VC-0387"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-terms",
@@ -1785,11 +1870,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0244,VC-0245,VC-0246,VC-0247,VC-0248"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0244,VC-0245,VC-0246,VC-0247,VC-0248,VC-0249"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-terms",
@@ -1806,11 +1892,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0100,VC-0101,VC-0102,VC-0103,VC-0104"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0100,VC-0101,VC-0102,VC-0103,VC-0104,VC-0105"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-terms",
@@ -1827,11 +1914,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0795,VC-0796,VC-0797,VC-0798,VC-0799"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0795,VC-0796,VC-0797,VC-0798,VC-0799,VC-0800"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-terms",
@@ -1848,11 +1936,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0663,VC-0664,VC-0665,VC-0666,VC-0667"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0663,VC-0664,VC-0665,VC-0666,VC-0667,VC-0668"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-terms",
@@ -1869,11 +1958,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0532,VC-0533,VC-0534,VC-0535,VC-0536"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0532,VC-0533,VC-0534,VC-0535,VC-0536,VC-0537"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-terms",
@@ -1890,11 +1980,12 @@
     "font-weight": "400",
     "line-height": "16px"
    },
+   "font": "Inter",
    "box": {
     "height": 28,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0388,VC-0389,VC-0390,VC-0391,VC-0392"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0388,VC-0389,VC-0390,VC-0391,VC-0392,VC-0393"
   },
   {
    "id": "ux-sbx-saly-login-desktop-dark-theme-selector",
@@ -1913,11 +2004,12 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0170,VC-0171,VC-0172,VC-0173,VC-0174,VC-0175,VC-0176"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0170,VC-0171,VC-0172,VC-0173,VC-0174,VC-0175,VC-0176,VC-0177"
   },
   {
    "id": "ux-sbx-saly-login-desktop-light-theme-selector",
@@ -1936,11 +2028,12 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0028,VC-0029,VC-0030,VC-0031,VC-0032,VC-0033,VC-0034"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0028,VC-0029,VC-0030,VC-0031,VC-0032,VC-0033,VC-0034,VC-0035"
   },
   {
    "id": "ux-sbx-saly-login-mobile-dark-theme-selector",
@@ -1959,11 +2052,12 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0721,VC-0722,VC-0723,VC-0724,VC-0725,VC-0726,VC-0727"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0721,VC-0722,VC-0723,VC-0724,VC-0725,VC-0726,VC-0727,VC-0728"
   },
   {
    "id": "ux-sbx-saly-login-mobile-light-theme-selector",
@@ -1982,11 +2076,12 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0591,VC-0592,VC-0593,VC-0594,VC-0595,VC-0596,VC-0597"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0591,VC-0592,VC-0593,VC-0594,VC-0595,VC-0596,VC-0597,VC-0598"
   },
   {
    "id": "ux-sbx-saly-login-tablet-dark-theme-selector",
@@ -2005,11 +2100,12 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0458,VC-0459,VC-0460,VC-0461,VC-0462,VC-0463,VC-0464"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0458,VC-0459,VC-0460,VC-0461,VC-0462,VC-0463,VC-0464,VC-0465"
   },
   {
    "id": "ux-sbx-saly-login-tablet-light-theme-selector",
@@ -2028,11 +2124,3515 @@
     "font-weight": "400",
     "line-height": "normal"
    },
+   "font": "Inter",
    "box": {
     "height": 34,
     "tolerance_px": 2
    },
-   "derived_from": "visual_spec SBX-SALY-LOGIN v2: VC-0316,VC-0317,VC-0318,VC-0319,VC-0320,VC-0321,VC-0322"
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0316,VC-0317,VC-0318,VC-0319,VC-0320,VC-0321,VC-0322,VC-0323"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-field-error-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "10px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 420,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0256,VC-0257,VC-0258,VC-0259,VC-0260,VC-0261,VC-0262,VC-0263"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-field-error-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "10px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 420,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0264,VC-0265,VC-0266,VC-0267,VC-0268,VC-0269,VC-0270,VC-0271"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-field-error-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "10px",
+    "color": "rgb(92, 101, 119)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 420,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0112,VC-0113,VC-0114,VC-0115,VC-0116,VC-0117,VC-0118"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-field-error-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "10px",
+    "color": "rgb(92, 101, 119)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 420,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0119,VC-0120,VC-0121,VC-0122,VC-0123,VC-0124,VC-0125"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-field-error-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "10px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 350,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0807,VC-0808,VC-0809,VC-0810,VC-0811,VC-0812,VC-0813,VC-0814"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-field-error-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "10px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 350,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0815,VC-0816,VC-0817,VC-0818,VC-0819,VC-0820,VC-0821,VC-0822"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-field-error-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "10px",
+    "color": "rgb(92, 101, 119)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 350,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0675,VC-0676,VC-0677,VC-0678,VC-0679,VC-0680,VC-0681"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-field-error-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "10px",
+    "color": "rgb(92, 101, 119)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 350,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0682,VC-0683,VC-0684,VC-0685,VC-0686,VC-0687,VC-0688"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-field-error-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "10px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 364,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0544,VC-0545,VC-0546,VC-0547,VC-0548,VC-0549,VC-0550,VC-0551"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-field-error-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "10px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 364,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0552,VC-0553,VC-0554,VC-0555,VC-0556,VC-0557,VC-0558,VC-0559"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-field-error-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "10px",
+    "color": "rgb(92, 101, 119)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 364,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0400,VC-0401,VC-0402,VC-0403,VC-0404,VC-0405,VC-0406"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-field-error-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-EMAIL:HELP_OR_ERROR\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "10px",
+    "color": "rgb(92, 101, 119)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 48,
+    "width": 364,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0407,VC-0408,VC-0409,VC-0410,VC-0411,VC-0412,VC-0413"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-general-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "16px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "width": 420,
+    "x": 510,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0280,VC-0281,VC-0282,VC-0283,VC-0284,VC-0285,VC-0286,VC-0287,VC-0288"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-general-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(66, 50, 31)"
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0864"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-general-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.63,
+    "max": 0.83
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0863"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-general-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(241, 245, 249)"
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0865"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "16px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "width": 420,
+    "x": 510,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0134,VC-0135,VC-0136,VC-0137,VC-0138,VC-0139,VC-0140,VC-0141,VC-0142"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-close-x",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:CLOSE_X\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 8,
+     "center_x_right": -31.5,
+     "center_y_top": 21.5
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0855,VC-0856"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(254, 243, 199)"
+   },
+   "round": true,
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    },
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 6,
+     "top": 20
+    },
+    {
+     "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+     "tolerance_px": 2,
+     "above": true
+    }
+   ],
+   "box": {
+    "height": 60,
+    "width": 60,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0845,VC-0846,VC-0847,VC-0848,VC-0849,VC-0850,VC-0851"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-message",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:MESSAGE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0860,VC-0861"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-primary-action",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:PRIMARY_ACTION\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "left": 28,
+     "right": -28
+    }
+   ],
+   "box": {
+    "height": 48,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0857,VC-0858,VC-0859"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.39,
+    "max": 0.59
+   },
+   "box": {
+    "height": 900,
+    "width": 1440,
+    "x": 0,
+    "y": 0,
+    "tolerance_px": 1
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0840,VC-0841,VC-0842,VC-0843,VC-0844"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-secondary-link",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SECONDARY_LINK\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0862"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-general-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(8, 22, 49)",
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0852,VC-0853,VC-0854"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-general-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "16px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "width": 358,
+    "x": 16,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0831,VC-0832,VC-0833,VC-0834,VC-0835,VC-0836,VC-0837,VC-0838,VC-0839"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-general-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(66, 50, 31)"
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0916"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-general-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.63,
+    "max": 0.83
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0915"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-general-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(241, 245, 249)"
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0917"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "16px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "width": 358,
+    "x": 16,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0697,VC-0698,VC-0699,VC-0700,VC-0701,VC-0702,VC-0703,VC-0704,VC-0705"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-close-x",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:CLOSE_X\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 8,
+     "center_x_right": -31.5,
+     "center_y_top": 21.5
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0907,VC-0908"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(254, 243, 199)"
+   },
+   "round": true,
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    },
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 6,
+     "top": 20
+    },
+    {
+     "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+     "tolerance_px": 2,
+     "above": true
+    }
+   ],
+   "box": {
+    "height": 60,
+    "width": 60,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0897,VC-0898,VC-0899,VC-0900,VC-0901,VC-0902,VC-0903"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-message",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:MESSAGE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0912,VC-0913"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-primary-action",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:PRIMARY_ACTION\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "left": 28,
+     "right": -28
+    }
+   ],
+   "box": {
+    "height": 48,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0909,VC-0910,VC-0911"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.39,
+    "max": 0.59
+   },
+   "box": {
+    "height": 844,
+    "width": 390,
+    "x": 0,
+    "y": 0,
+    "tolerance_px": 1
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0892,VC-0893,VC-0894,VC-0895,VC-0896"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-secondary-link",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SECONDARY_LINK\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0914"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-general-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(8, 22, 49)",
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0904,VC-0905,VC-0906"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-general-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(27, 41, 61)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px",
+    "color": "rgb(241, 245, 249)",
+    "font-size": "16px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "width": 420,
+    "x": 207,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0568,VC-0569,VC-0570,VC-0571,VC-0572,VC-0573,VC-0574,VC-0575,VC-0576"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-general-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(66, 50, 31)"
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0890"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-general-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.63,
+    "max": 0.83
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0889"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-general-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(241, 245, 249)"
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0891"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(8, 22, 49, 0.21) 0px 18px 60px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "16px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "box": {
+    "width": 420,
+    "x": 207,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0422,VC-0423,VC-0424,VC-0425,VC-0426,VC-0427,VC-0428,VC-0429,VC-0430"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-close-x",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:CLOSE_X\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 8,
+     "center_x_right": -31.5,
+     "center_y_top": 21.5
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0881,VC-0882"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(254, 243, 199)"
+   },
+   "round": true,
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    },
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 6,
+     "top": 20
+    },
+    {
+     "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+     "tolerance_px": 2,
+     "above": true
+    }
+   ],
+   "box": {
+    "height": 60,
+    "width": 60,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0871,VC-0872,VC-0873,VC-0874,VC-0875,VC-0876,VC-0877"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-message",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:MESSAGE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0886,VC-0887"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-primary-action",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:PRIMARY_ACTION\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "left": 28,
+     "right": -28
+    }
+   ],
+   "box": {
+    "height": 48,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0883,VC-0884,VC-0885"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.39,
+    "max": 0.59
+   },
+   "box": {
+    "height": 1112,
+    "width": 834,
+    "x": 0,
+    "y": 0,
+    "tolerance_px": 1
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0866,VC-0867,VC-0868,VC-0869,VC-0870"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-secondary-link",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SECONDARY_LINK\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0888"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-general-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 401,
+      "json": {
+       "outcome": "INVALID_CREDENTIALS",
+       "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(8, 22, 49)",
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0878,VC-0879,VC-0880"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-network-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 502
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "box": {
+    "width": 420,
+    "x": 510,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0937,VC-0938"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-network-error-error-dialog-close-x",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:CLOSE_X\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 502
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 8,
+     "center_x_right": -31.5,
+     "center_y_top": 21.5
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0932,VC-0933"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-network-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 502
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "round": true,
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    },
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 6,
+     "top": 20
+    },
+    {
+     "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+     "tolerance_px": 2,
+     "above": true
+    }
+   ],
+   "box": {
+    "height": 60,
+    "width": 60,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0923,VC-0924,VC-0925,VC-0926,VC-0927,VC-0928"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-network-error-error-dialog-primary-action",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:PRIMARY_ACTION\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 502
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "left": 28,
+     "right": -28
+    }
+   ],
+   "box": {
+    "height": 48,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0934,VC-0935,VC-0936"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-network-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 502
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.39,
+    "max": 0.59
+   },
+   "box": {
+    "height": 900,
+    "width": 1440,
+    "x": 0,
+    "y": 0,
+    "tolerance_px": 1
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0918,VC-0919,VC-0920,VC-0921,VC-0922"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-network-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 502
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(8, 22, 49)",
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0929,VC-0930,VC-0931"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-dark-processing-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "hold": {
+      "method": "POST",
+      "path": "/api/saly/auth/login"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(0, 130, 0)",
+    "border-radius": "14px",
+    "color": "rgb(255, 255, 255)",
+    "font-size": "16px",
+    "font-weight": "600",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 52,
+    "width": 420,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0272,VC-0273,VC-0274,VC-0275,VC-0276,VC-0277,VC-0278,VC-0279"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-processing-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "hold": {
+      "method": "POST",
+      "path": "/api/saly/auth/login"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(0, 130, 0)",
+    "border-radius": "14px",
+    "color": "rgb(255, 255, 255)",
+    "font-size": "16px",
+    "font-weight": "600",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 52,
+    "width": 420,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0126,VC-0127,VC-0128,VC-0129,VC-0130,VC-0131,VC-0132,VC-0133"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-dark-processing-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "hold": {
+      "method": "POST",
+      "path": "/api/saly/auth/login"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(0, 130, 0)",
+    "border-radius": "14px",
+    "color": "rgb(255, 255, 255)",
+    "font-size": "16px",
+    "font-weight": "600",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 52,
+    "width": 350,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0823,VC-0824,VC-0825,VC-0826,VC-0827,VC-0828,VC-0829,VC-0830"
+  },
+  {
+   "id": "ux-sbx-saly-login-mobile-light-processing-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "hold": {
+      "method": "POST",
+      "path": "/api/saly/auth/login"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(0, 130, 0)",
+    "border-radius": "14px",
+    "color": "rgb(255, 255, 255)",
+    "font-size": "16px",
+    "font-weight": "600",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 52,
+    "width": 350,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0689,VC-0690,VC-0691,VC-0692,VC-0693,VC-0694,VC-0695,VC-0696"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-dark-processing-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "hold": {
+      "method": "POST",
+      "path": "/api/saly/auth/login"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(0, 130, 0)",
+    "border-radius": "14px",
+    "color": "rgb(255, 255, 255)",
+    "font-size": "16px",
+    "font-weight": "600",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 52,
+    "width": 364,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0560,VC-0561,VC-0562,VC-0563,VC-0564,VC-0565,VC-0566,VC-0567"
+  },
+  {
+   "id": "ux-sbx-saly-login-tablet-light-processing-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "hold": {
+      "method": "POST",
+      "path": "/api/saly/auth/login"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(0, 130, 0)",
+    "border-radius": "14px",
+    "color": "rgb(255, 255, 255)",
+    "font-size": "16px",
+    "font-weight": "600",
+    "line-height": "normal"
+   },
+   "box": {
+    "height": 52,
+    "width": 364,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0414,VC-0415,VC-0416,VC-0417,VC-0418,VC-0419,VC-0420,VC-0421"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-unexpected-error-error-dialog",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 500,
+      "json": {
+       "outcome": "UNEXPECTED",
+       "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "box": {
+    "width": 420,
+    "x": 510,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0958,VC-0959"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-unexpected-error-error-dialog-close-x",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:CLOSE_X\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 500,
+      "json": {
+       "outcome": "UNEXPECTED",
+       "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 8,
+     "center_x_right": -31.5,
+     "center_y_top": 21.5
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0953,VC-0954"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-unexpected-error-error-dialog-icon",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:ICON\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 500,
+      "json": {
+       "outcome": "UNEXPECTED",
+       "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "round": true,
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    },
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 6,
+     "top": 20
+    },
+    {
+     "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+     "tolerance_px": 2,
+     "above": true
+    }
+   ],
+   "box": {
+    "height": 60,
+    "width": 60,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0944,VC-0945,VC-0946,VC-0947,VC-0948,VC-0949"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-unexpected-error-error-dialog-primary-action",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:PRIMARY_ACTION\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 500,
+      "json": {
+       "outcome": "UNEXPECTED",
+       "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "left": 28,
+     "right": -28
+    }
+   ],
+   "box": {
+    "height": 48,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0955,VC-0956,VC-0957"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-unexpected-error-error-dialog-scrim",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:SCRIM\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 500,
+      "json": {
+       "outcome": "UNEXPECTED",
+       "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "alpha": {
+    "min": 0.39,
+    "max": 0.59
+   },
+   "box": {
+    "height": 900,
+    "width": 1440,
+    "x": 0,
+    "y": 0,
+    "tolerance_px": 1
+   },
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0939,VC-0940,VC-0941,VC-0942,VC-0943"
+  },
+  {
+   "id": "ux-sbx-saly-login-desktop-light-unexpected-error-error-dialog-title",
+   "path": "/saly-login",
+   "selector": "[data-sbx-part=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG:TITLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "mock": {
+      "method": "POST",
+      "path": "/api/saly/auth/login",
+      "status": 500,
+      "json": {
+       "outcome": "UNEXPECTED",
+       "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+       "trace_code": "SBX-20261221-UXGATE01",
+       "correlation_id": "sbx-ux-gate"
+      }
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+      "value": "usuario.prueba@sbx.test"
+     }
+    },
+    {
+     "fill": {
+      "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+      "value": "Clave-Prueba-2026"
+     }
+    },
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "color": "rgb(8, 22, 49)",
+    "text-align": "center"
+   },
+   "relative": [
+    {
+     "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-ERROR-DIALOG\"]",
+     "tolerance_px": 4,
+     "center_x": 0
+    }
+   ],
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0950,VC-0951,VC-0952"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1023-light-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 1023,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0976"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1023-light-layout",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-LAYOUT\"]",
+   "viewport": {
+    "width": 1023,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0974"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1023-light-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 1023,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0977"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1023-light-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 1023,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0978"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1023-light-theme-selector",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 1023,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0975"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1024-light-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 1024,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0981"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1024-light-layout",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-LAYOUT\"]",
+   "viewport": {
+    "width": 1024,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0979"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1024-light-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 1024,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0982"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1024-light-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 1024,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0983"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_1024-light-theme-selector",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 1024,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0980"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_767-light-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 767,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0966"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_767-light-layout",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-LAYOUT\"]",
+   "viewport": {
+    "width": 767,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0964"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_767-light-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 767,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0967"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_767-light-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 767,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0968"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_767-light-theme-selector",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 767,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0965"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_768-light-email",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-EMAIL\"]",
+   "viewport": {
+    "width": 768,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0971"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_768-light-layout",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-LAYOUT\"]",
+   "viewport": {
+    "width": 768,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0969"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_768-light-password",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-PASSWORD\"]",
+   "viewport": {
+    "width": 768,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0972"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_768-light-submit",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-SUBMIT\"]",
+   "viewport": {
+    "width": 768,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0973"
+  },
+  {
+   "id": "ux-sbx-saly-login-edge_768-light-theme-selector",
+   "path": "/saly-login",
+   "selector": "[data-sbx-el=\"SBX-SALY-LOGIN-EL-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 768,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "inside_viewport": true,
+   "derived_from": "visual_spec SBX-SALY-LOGIN v3: VC-0970"
   }
  ]
 }

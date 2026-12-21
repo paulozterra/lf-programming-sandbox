@@ -158,11 +158,12 @@ def component_bytes(spec: dict, suite: dict, members: list[str]) -> int:
     """The material a component brings to its part: its composition entries,
     its components' anatomy and its suite cases."""
     from pilot.ux import visual_spec
-    selectors = {visual_spec.hook_selector(spec, e) for e in members}
     entries = [r for c in spec.get("composition") or [] for r in c.get("regions") or []
                if set(r.get("elements") or []) & set(members)]
     comps = [c for c in spec.get("components") or [] if c.get("element") in members]
-    cases = [c for c in suite.get("cases") or [] if c.get("selector") in selectors]
+    # CHG-1077: a case on one part of an element's anatomy is that element's.
+    cases = [c for c in suite.get("cases") or []
+             if visual_spec.selector_element(spec, c.get("selector")) in set(members)]
     return len(_canonical([entries, comps, cases]))
 
 
@@ -472,7 +473,6 @@ def part_material(spec: dict, cases: list[dict], elements: list[str]) -> tuple[d
     (``other_regions``) so the part knows the layout it fits in."""
     from pilot.ux import visual_spec
     own = set(elements)
-    selectors = {visual_spec.hook_selector(spec, e) for e in own}
     out = {k: v for k, v in spec.items() if k != "criteria"}
     composition = []
     for entry in spec.get("composition") or []:
@@ -484,4 +484,4 @@ def part_material(spec: dict, cases: list[dict], elements: list[str]) -> tuple[d
                             "other_regions": others})
     out["composition"] = composition
     out["components"] = [c for c in spec.get("components") or [] if c.get("element") in own]
-    return out, [c for c in cases if c.get("selector") in selectors]
+    return out, [c for c in cases if visual_spec.selector_element(spec, c.get("selector")) in own]
