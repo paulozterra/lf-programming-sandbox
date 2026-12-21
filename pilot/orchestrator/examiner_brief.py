@@ -40,9 +40,14 @@ def _json(path: Path):
     return json.loads(path.read_text("utf-8"))
 
 
-def lot_for(lots: dict, write_paths: list[str]) -> dict:
+def lot_for(lots: dict, write_paths: list[str], *, root=None, request: str | None = None,
+            task: str | None = None) -> dict:
     rows = [lot for lot in lots.get("lots", []) if isinstance(lot, dict)
             and sorted(lot.get("write_paths") or []) == sorted(write_paths)]
+    if root is not None and request is not None:
+        # CHG-1047: the parts of a split lot share its write paths.
+        from pilot.orchestrator.lot_split import narrow
+        rows = narrow(root, request, task, rows)
     if len(rows) != 1:
         raise BriefBlocked("EXAMINER_BRIEF_LOT_UNRESOLVED")
     return rows[0]
@@ -349,7 +354,7 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         raise BriefBlocked("EXAMINER_BRIEF_TEMPLATE_INVALID")
     if sorted(spec.get("write_path_patterns") or []) != sorted(write_paths):
         raise BriefBlocked("EXAMINER_BRIEF_SCOPE_MISMATCH")
-    lot = lot_for(_json(folder / "lots.json"), write_paths)
+    lot = lot_for(_json(folder / "lots.json"), write_paths, root=root, request=request, task=task)
     public_task(root, request, task, lot=lot.get("id"))
     bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
              else lot.get("requirement_ids"))
