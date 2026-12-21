@@ -153,7 +153,9 @@ def test_t7_measures_only_a_new_request_and_never_fails(monkeypatch, capsys):
 def test_cp36_notice_comes_before_the_issue_and_never_changes_it(monkeypatch, capsys):
     import chain_lots
     source = inspect.getsource(chain_lots.request_missing_exam)
-    assert source.index("_context_fit_notice(request, binding, lot)") < source.index('"issue", "create"')
+    # CHG-1048: the gate (which, in SHADOW, is this notice) comes before the issue.
+    assert source.index("gate = _context_fit_gate(request, binding, lot,") < source.index('"issue", "create"')
+    assert "_context_fit_notice(request, binding, lot)" in inspect.getsource(chain_lots._context_fit_gate)
     seen = {}
 
     def fake(root, run, lot, binding, integrated):

@@ -555,7 +555,7 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # (trusted main, blobs at the exact head) labels AUTO; a new image or font
     # needs the owner's label (UX_PR_OWNER_REQUIRED). Every other family unchanged
     # (pilot/test_chg1008_ux_policy_c.py).
-    "pilot/auto_integrate.py": "56eff6072e62dddc5103fbd96f89d182c7183e9c4d2af730a0e8df7fe7924e45",
+    "pilot/auto_integrate.py": "fa3b05574c88364f07e5208f4ea450e899fb4d114891bf85fe876aae33567d94",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     # CHG-1027 (owner, 17/12/2026: raise the visible output limit of the

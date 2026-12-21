@@ -204,8 +204,16 @@ def candidate(lot: dict, k: int, *, package: dict, contract: dict, spec: dict,
     return parts
 
 
-def split_entry(lot: dict, parts: list[dict], reason: str) -> dict:
+PLACEMENT_APPEND = "APPEND"
+
+
+def split_entry(lot: dict, parts: list[dict], reason: str, *, append: bool = False) -> dict:
+    """``append`` (CHG-1048, a split of a PUBLISHED plan, CP3.6 or CP3.4):
+    part 1 keeps the lot's place, and so its task; the other parts go to the
+    end of the plan, so every task already planned keeps its name (a task name
+    is its lot's position, generate_chain). T7 splits in place (no task exists yet)."""
     return {"lot_id": lot["id"], "basis": BASIS_COMPONENT, "reason": reason,
+            **({"placement": PLACEMENT_APPEND} if append else {}),
             "parts": [{k: p[k] for k in ("id", "components", "elements", "requirement_ids")}
                       for p in parts]}
 
@@ -232,10 +240,12 @@ def apply(document: dict, splits: list[dict]) -> dict:
             raise SplitBlocked("LOTES_REPARTO_INVALIDO:" + str(entry.get("lot_id")))
         replaced[original["id"]] = copy.deepcopy(original)
     part_ids = {e["lot_id"]: [p["id"] for p in e["parts"]] for e in splits}
-    out = []
+    out, tail = [], []
     for lot in lots:
         if lot["id"] in part_ids:
             entry = next(e for e in splits if e["lot_id"] == lot["id"])
+            if "placement" in entry and entry["placement"] != PLACEMENT_APPEND:
+                raise SplitBlocked("LOTES_REPARTO_INVALIDO:" + str(entry.get("lot_id")))
             k = len(entry["parts"])
             gate: list[str] = []
             for i, part in enumerate(entry["parts"], 1):
@@ -249,20 +259,31 @@ def apply(document: dict, splits: list[dict]) -> dict:
                             "visual_components": list(part["components"]),
                             "visual_elements": list(part["elements"]),
                             **({"visual_gate_elements": list(gate)} if i < k else {})})
-                out.append(row)
+                (tail if i > 1 and entry.get("placement") == PLACEMENT_APPEND else out).append(row)
             continue
         deps = lot.get("depends_on") or []
         if any(d in part_ids for d in deps):
             replaced.setdefault(lot["id"], copy.deepcopy(lot))
             lot = dict(lot, depends_on=[x for d in deps for x in part_ids.get(d, [d])])
         out.append(lot)
-    doc["lots"] = out
+    doc["lots"] = out + tail
     doc["topological_order"] = [x for lot_id in document["topological_order"]
                                 for x in part_ids.get(lot_id, [lot_id])]
     doc["context_split"] = {"schema_version": SCHEMA, "splits": splits,
                             "replaced": [replaced[k] for k in sorted(replaced)],
                             "topological_order_before": list(document["topological_order"])}
     return doc
+
+
+def add_split(document: dict, entry: dict) -> dict:
+    """CHG-1048: one more split on a plan that may already carry splits: the
+    whole record applied again to the unsplit plan, so ``reapply`` (PG-06)
+    reproduces it exactly. A part is never split again (``splittable``)."""
+    record = document.get("context_split") or {}
+    done = list(record.get("splits") or [])
+    if any(e["lot_id"] == entry["lot_id"] for e in done):
+        raise SplitBlocked("LOTES_REPARTO_INVALIDO:" + str(entry.get("lot_id")))
+    return apply(unsplit(document), done + [entry])
 
 
 def unsplit(document: dict) -> dict:
