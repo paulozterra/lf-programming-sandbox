@@ -564,7 +564,12 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # other family unchanged (pilot/test_chg1110_closure_policy.py,
     # pilot/test_policy_c_human_conflict.py).
     # Merged with CHG-1048 (Policy C accepts the plan-split draft of CP3.6).
-    "pilot/auto_integrate.py": "e85b9bd90b817471dc4d63ac061d98d2400f2ab6e081ff28b52a88c197656199",
+    # CHG-1201 (owner decision 21/12/2026): an admin's ready-to-merge label on a
+    # PR that is clean now but started no Train (labeled while in conflict, or
+    # its pull_request Train cancelled by a later one) gets one Train by
+    # workflow_dispatch after a 2-minute grace; a cancelled one is re-dispatched
+    # up to TRAIN_REDISPATCH_LIMIT. Bot labels keep R4 (test_chg1201_clean_label_train).
+    "pilot/auto_integrate.py": "b6580730ecbc0be903715563a70dad61d7f550c01ca44baadec6bcfaf8248568",
     "pilot/worker_v08/native_feedback_delivery.py":
         "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
     # CHG-1027 (owner, 17/12/2026: raise the visible output limit of the

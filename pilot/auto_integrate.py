@@ -1004,22 +1004,11 @@ def evaluate_human_labeled(api, number):
     if mergeable is None:
         return "HUMAN_MERGEABILITY_PENDING"
     if mergeable is not False:
-        return "HUMAN_CLEAN_TRAIN_BY_EVENT"  # pull_request [labeled] runs it
+        return clean_labeled_train(api, number, pr)
     last = _admin_ready_label(api, number)
     if last is None:
         block("HUMAN_LABEL_NOT_ADMIN")
-    # Human PRs may rename files (pr_files rejects that for bot PRs): the
-    # lifecycle guard sees both sides of every rename.
-    rows = api.pages(f"/pulls/{number}/files", None)
-    if any(not isinstance(r, dict) or not isinstance(r.get("filename"), str) for r in rows):
-        block("PR_FILES_INVALID")
-    paths = sorted({r["filename"] for r in rows} | {
-        r["previous_filename"] for r in rows if isinstance(r.get("previous_filename"), str)})
-    from pilot.orchestrator.request_lifecycle import require_pr_open, RequestStateError
-    try:
-        require_pr_open(pr["head"]["ref"], paths, lambda route: api.request("GET", "/" + route))
-    except RequestStateError as exc:
-        block(str(exc))
+    _human_lifecycle_guard(api, number, pr)
     since = last.get("created_at", "")
     runs = _train_runs_since(api, number, since) + _label_train_runs(
         api, pr["head"].get("ref"), since)
@@ -1036,6 +1025,86 @@ def evaluate_human_labeled(api, number):
                 {"ref": "main", "inputs": {"pr_number": str(number)}})
     return "HUMAN_CONFLICT_TRAIN_DISPATCHED"
 
+
+
+def _human_lifecycle_guard(api, number, pr):
+    """D22 before any Train dispatch for a labeled human PR. Human PRs may
+    rename files (pr_files rejects that for bot PRs): the lifecycle guard
+    sees both sides of every rename."""
+    rows = api.pages(f"/pulls/{number}/files", None)
+    if any(not isinstance(r, dict) or not isinstance(r.get("filename"), str) for r in rows):
+        block("PR_FILES_INVALID")
+    paths = sorted({r["filename"] for r in rows} | {
+        r["previous_filename"] for r in rows if isinstance(r.get("previous_filename"), str)})
+    from pilot.orchestrator.request_lifecycle import require_pr_open, RequestStateError
+    try:
+        require_pr_open(pr["head"]["ref"], paths, lambda route: api.request("GET", "/" + route))
+    except RequestStateError as exc:
+        block(str(exc))
+
+
+# CHG-1201: how long a clean PR's ready-to-merge label is left to its own
+# pull_request [labeled] Train before Policy C looks for it. GitHub creates
+# that run within seconds of the label; two minutes leaves a wide margin.
+CLEAN_LABEL_GRACE_SECONDS = 120
+
+
+def _seconds_since(stamp, now=None):
+    """Seconds from an ISO-8601 UTC stamp to now; 0 when it cannot be read
+    (fail safe: a label of unknown age is never treated as old)."""
+    from datetime import datetime, timezone
+    try:
+        then = datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return 0
+    return ((now or datetime.now(timezone.utc)) - then).total_seconds()
+
+
+def clean_labeled_train(api, number, pr):
+    """CHG-1201: an admin's ready-to-merge label on a PR that is clean NOW.
+    Its own pull_request [labeled] event normally starts the Train, so nothing
+    is done while that Train exists or the label is younger than
+    CLEAN_LABEL_GRACE_SECONDS. But GitHub creates no pull_request run while a
+    PR has merge conflicts: a label applied during a conflict that a later
+    push resolved (#1567, 21/12/2026: labeled 24 s after #1566 entered main,
+    the conflict on CAMBIOS.md solved 34 s later by a push) leaves the PR
+    clean with no Train; and the Train's concurrency group keeps one pending
+    run, so a later Train can cancel the label's. Decision from the Train
+    history since the label (dispatched by title, or started by the label on
+    the PR's branch): none -> dispatch once; queued/in progress -> wait;
+    cancelled -> re-dispatch, at most TRAIN_REDISPATCH_LIMIT runs per label;
+    a failed Train -> nothing (as before: the owner labels again); a
+    successful one with the PR still open -> typed block. A non-admin or bot
+    label keeps the old answer (HUMAN_CLEAN_TRAIN_BY_EVENT): R4 owns the bot's
+    labels. The Train re-checks PR head, checks and mergeability itself."""
+    counted = _CountedApi(api)
+    try:
+        last = _admin_ready_label(counted, number)
+        if last is None:
+            return "HUMAN_CLEAN_TRAIN_BY_EVENT"
+        since = last.get("created_at", "")
+        if _seconds_since(since) < CLEAN_LABEL_GRACE_SECONDS:
+            return "HUMAN_CLEAN_TRAIN_BY_EVENT"
+        runs = _train_runs_since(counted, number, since) + _label_train_runs(
+            counted, pr["head"].get("ref"), since)
+        runs = [run for run in runs if type(run.get("id")) is int]
+        if runs:
+            latest = max(runs, key=lambda run: run["id"])
+            if latest.get("status") != "completed":
+                return "HUMAN_TRAIN_IN_PROGRESS"
+            conclusion = latest.get("conclusion")
+            if conclusion == "success":
+                block("TRAIN_SUCCEEDED_PR_STILL_OPEN")
+            if conclusion != "cancelled":
+                return "HUMAN_CLEAN_TRAIN_FAILED"
+            if len(runs) >= TRAIN_REDISPATCH_LIMIT:
+                block("TRAIN_REDISPATCH_LIMIT")
+        _human_lifecycle_guard(counted, number, pr)
+        counted.request("POST", "/actions/workflows/sandbox-train.yml/dispatches",
+                        {"ref": "main", "inputs": {"pr_number": str(number)}})
+        return "HUMAN_CLEAN_TRAIN_REDISPATCHED_CANCELLED" if runs else "HUMAN_CLEAN_TRAIN_DISPATCHED_MISSING"
+    finally:
+        print(f"API_CALLS:POLICY_C_CLEAN_LABEL:{counted.calls}", file=sys.stderr, flush=True)
 
 
 TRAIN_REDISPATCH_LIMIT = 3  # Train dispatches per label before human review
