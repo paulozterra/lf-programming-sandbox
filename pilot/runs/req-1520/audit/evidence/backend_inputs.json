@@ -1,0 +1,240 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "results": [
+    {
+      "case": "NEGATIVE_well_formed_unknown_account",
+      "kind": "negative",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "NEGATIVE_malformed_email_without_at",
+      "kind": "negative",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "POSITIVE_email_with_nul_character",
+      "kind": "positive",
+      "data": {
+        "status": 500,
+        "outcome": "UNEXPECTED",
+        "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "POSITIVE_email_with_lone_surrogate",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "POSITIVE_email_254_grows_when_lowercased",
+      "kind": "positive",
+      "data": {
+        "status": 500,
+        "outcome": "UNEXPECTED",
+        "error_code": "SBX-SALY-LOGIN-E-UNEXPECTED",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "password_with_nul",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "password_over_72_bytes",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "content_type_missing",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "content_type_form",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "content_type_malformed",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "content_type_bad_charset",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "POSITIVE_content_type_multipart_without_boundary",
+      "kind": "positive",
+      "data": {
+        "status": 500,
+        "outcome": null,
+        "error_code": null,
+        "keys": [
+          "error",
+          "path",
+          "status",
+          "timestamp"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "content_type_multipart_with_boundary",
+      "kind": "positive",
+      "data": {
+        "status": 401,
+        "outcome": "INVALID_CREDENTIALS",
+        "error_code": "SBX-SALY-LOGIN-E-CREDENTIALS",
+        "keys": [
+          "correlation_id",
+          "error_code",
+          "outcome",
+          "trace_code"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "NO_DEFECT"
+    },
+    {
+      "case": "accept_text_plain",
+      "kind": "observed",
+      "data": {
+        "status": 406,
+        "outcome": null,
+        "error_code": null,
+        "keys": [
+          "_raw"
+        ],
+        "expected_status": 401
+      },
+      "verdict": "OBSERVED"
+    }
+  ]
+}

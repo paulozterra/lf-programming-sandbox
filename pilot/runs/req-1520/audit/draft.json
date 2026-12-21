@@ -1,0 +1,1028 @@
+{
+  "schema_version": "LF_ROUTE_AUDIT_DRAFT_V1",
+  "evidence": [
+    {
+      "id": "EV-CTRL",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Controlador leído línea a línea en 7a6e83ff: ya no declara consumes (66); cuerpo fuera de esquema como 401 (69-77); HttpMessageNotReadable y HttpMediaTypeNotSupported -> 401 (134-142); databaseUnavailable (149-176) -> 503; lo demás 500; sesión fail-closed (100-117); logout (121-130)."
+    },
+    {
+      "id": "EV-SVC",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Servicio leído línea a línea en 7a6e83ff; sin cambios frente a 9b7d87a8: fallos posteriores al último ingreso sin ventana (99-110), lockedUntil (249-265), timingHash con el mismo coste (60, 120), parámetros @Value app.saly.* (46-50)."
+    },
+    {
+      "id": "EV-V3",
+      "ref": "apps/time-service/src/main/resources/db/migration/V3__sbx_saly_login.sql",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Migración V3 leída (dependencia): índice único lower(email), CHECK bcrypt, intentos sin contraseña, sesiones con token_hash y una activa por cuenta y portal; correos varchar(254); cuentas ficticias @saly.test."
+    },
+    {
+      "id": "EV-PROPS",
+      "ref": "apps/time-service/src/main/resources/application.properties",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "No define app.saly.* (rigen los respaldos de @Value) ni desactiva el soporte multipart de Spring."
+    },
+    {
+      "id": "EV-TEST",
+      "ref": "apps/time-service/src/test/java/lf/sandbox/time/sbxsalylogin/SolK248c4ac37bd7CharacterizationTest.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Prueba de caracterización leída (16 @Test); el nuevo loginWithoutJsonContentTypeIsInvalidCredentials (816) cubre sin Content-Type y text/plain, no multipart. Solo datos ficticios."
+    },
+    {
+      "id": "EV-PAGE",
+      "ref": "frontend/src/app/saly-login/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Pantalla leída línea a línea en 7a6e83ff: estilos reescritos en este pedido (rejilla 330 y 443, tarjeta 354-360, selector 380-389, pie 422-432); validación en blur y submit (94-101, 214-228, 542, 581); verificación de sesión inicial (150-171); diálogo (640-685)."
+    },
+    {
+      "id": "EV-LIB",
+      "ref": "frontend/src/lib/sbx-saly-login.ts",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Cliente leído en 7a6e83ff: salyVisualTokens nuevo (78-127), corte de 15 s solo en POST login (179), 502/504 (185), salyRequestedRoute (209-222), salyValidateSession sin corte de espera (224-236)."
+    },
+    {
+      "id": "EV-INICIO",
+      "ref": "frontend/src/app/saly-inicio/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Consumidor leído: sin token -> /saly-login?next=; 401 -> borra el token y va a /saly-login."
+    },
+    {
+      "id": "EV-RECUP",
+      "ref": "frontend/src/app/saly-recuperar/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Vista de referencia de recuperación (P3.4), destino del enlace."
+    },
+    {
+      "id": "EV-CONTRACT",
+      "ref": "contracts/sbx-saly-login.openapi.yaml",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Contrato leído: cuerpo ausente, JSON inválido o campos mal formados -> 401; 429 con Retry-After; 503 y 500; el corte por timeout se define solo para el login."
+    },
+    {
+      "id": "EV-FICHA",
+      "ref": "analysis/fixtures/sbx_saly_login/effective_rules.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reglas efectivas con su config: ventanas (móvil 767, tableta 768-1023, escritorio 1024), control_size_min, invalid_request_handling, AUTH-TIMEOUT limitado a POST login, already_authenticated solo con respuesta 200, ANTIBOT in_scope=false."
+    },
+    {
+      "id": "EV-POL",
+      "ref": "analysis/fixtures/sbx_saly_login/policies.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Políticas: TIMEOUT 15 s sin reintento con E-NETWORK; LOCKOUT 5 fallos / 900 s / sin ventana."
+    },
+    {
+      "id": "EV-VSPEC",
+      "ref": "analysis/fixtures/sbx_saly_login/visual_spec.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Especificación visual v2: mide solo 1440x900, 834x1112 y 390x844; panel de 792 y tarjeta de 488 px corresponden a 1440 px; caja visual del selector de 34 px."
+    },
+    {
+      "id": "EV-LOTS",
+      "ref": "pilot/runs/req-1520/lots.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reparto: SOL-002 BACKEND (GENERIC-FAILURE, SERVER-BOUNDARY, LOCKOUT), SOL-001 FRONTEND (FIELD-VALIDATION, TIMEOUT) con permiso sobre page.tsx y sbx-saly-login.ts, y caracterización SOL-Kd0d74397d39f con 21 requisitos."
+    },
+    {
+      "id": "EV-ANA",
+      "ref": "pilot/runs/req-1520/analysis.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "analysis.json de req-1520 (modifica SBX-SALY-LOGIN; modo SHADOW)."
+    },
+    {
+      "id": "EV-REUSE",
+      "ref": "pilot/runs/req-1520/reuse_assessment.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Evaluación de reutilización: RESP-VIEWPORTS, A11Y-INTERACTION y DESIGN-TOKENS con decisión REUSE_AS_IS sobre la versión anterior de page.tsx."
+    },
+    {
+      "id": "EV-GAPS",
+      "ref": "pilot/runs/req-1520/ficha_gaps.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Brechas anotadas: rol del selector de tema sin clasificar; MFA diferido por el owner (14/12/2026)."
+    },
+    {
+      "id": "EV-VT",
+      "ref": "frontend/visible-tests/sol-kd0d74397d39f.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Pruebas visibles de caracterización leídas: ventanas 1440, 800 y 390 sin comprobar desbordamiento; área táctil de correo, conmutador, botón y soporte, no del selector de tema."
+    },
+    {
+      "id": "EV-BE-RUN",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "HTTP local en 7a6e83ff: ciclo de sesión, genericidad, umbral 5x401 y 6.º 429, cinco casos de bloqueo sin ventana, sobre del error, entradas hostiles 401 (incluido text/plain) y CORS: todo OK."
+    },
+    {
+      "id": "EV-BE-INP",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_inputs.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Entradas límite: sin Content-Type, form, charset inválido y multipart con boundary -> 401; NUL en el correo, correo de 254 que crece al pasar a minúsculas y multipart sin boundary -> 500."
+    },
+    {
+      "id": "EV-BE-MP",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_multipart_probe.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Ensayo de la corrección: con spring.servlet.multipart.enabled=false el multipart sin boundary responde 401 con el sobre del contrato."
+    },
+    {
+      "id": "EV-BE-T12",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_timing_cost12.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Con hash de coste 12: mediana 258,8 ms (inexistente) frente a 254,3 ms (clave errada); sin brecha."
+    },
+    {
+      "id": "EV-BE-DB",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_dbdown.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Postgres arriba 401 (control); detenido 503 E-NETWORK con trace_code y sin token; sesión 401."
+    },
+    {
+      "id": "EV-LOGS",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_log_scan.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "329 líneas de log: 0 contraseñas, 0 correos, 0 hashes; eventos AUTHENTICATED, INVALID_CREDENTIALS, LOCKED, SESSION_REPLACED y LOGOUT; 174 líneas con correlation_id."
+    },
+    {
+      "id": "EV-FE-RUN",
+      "ref": "pilot/runs/req-1520/audit/evidence/frontend_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Chromium contra el export de 7a6e83ff: blur, envío, corte, toggle, autocomplete, single-flight, 401 seguro, ?next=, tema y soporte OK. El caso de 44 px falla por caja (selector y legales); los legales se extienden con ::after (ver EV-FE-LAY)."
+    },
+    {
+      "id": "EV-FE-EXTRA",
+      "ref": "pilot/runs/req-1520/audit/evidence/frontend_extra.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Diálogo «Sin conexión» a los 15,4 s con 1 petición y botón habilitado; 502 y 504 -> E-NETWORK sin código."
+    },
+    {
+      "id": "EV-FE-LAY",
+      "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Chromium en 7a6e83ff: desbordamiento por ventana, área táctil efectiva, clic y toque en la recuperación, verificación de sesión sin respuesta y nota de Bloq Mayús."
+    },
+    {
+      "id": "EV-FE-PREV",
+      "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout_before.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Las mismas medidas en el cierre anterior 9b7d87a8: sin desbordamiento y selector de 54 px; el clic perdido y la espera de sesión ya existían."
+    },
+    {
+      "id": "EV-FE-FIX",
+      "ref": "pilot/runs/req-1520/audit/evidence/correction_probe.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Ensayo de las correcciones propuestas (CSS inyectado y mousedown sin cambio de foco): sin desbordamiento de 390 a 1440 px, selector 44,5 px efectivos con caja de 34 y enlace que navega."
+    },
+    {
+      "id": "EV-TOK",
+      "ref": "pilot/runs/req-1520/audit/evidence/tokens_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "34 medidas o tamaños tipográficos literales en el CSS de la pantalla en 7a6e83ff; 0 en 9b7d87a8."
+    },
+    {
+      "id": "EV-ST-RUN",
+      "ref": "pilot/runs/req-1520/audit/evidence/static_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "FIELD-VALIDATION y TIMEOUT están en el lote FRONTEND; RESP-VIEWPORTS y A11Y-INTERACTION en ningún lote con examen aunque page.tsx cambió."
+    },
+    {
+      "id": "EV-SRC-BE",
+      "ref": "pilot/runs/req-1520/audit/evidence/backend_inputs.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor de entradas límite (los demás del backend son los de req-1426, copiados junto a él)."
+    },
+    {
+      "id": "EV-SRC-FE",
+      "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.mjs",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor de ventanas, área táctil, recuperación y sesión."
+    },
+    {
+      "id": "EV-SRC-FIX",
+      "ref": "pilot/runs/req-1520/audit/evidence/correction_probe.mjs",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del ensayo de correcciones."
+    },
+    {
+      "id": "EV-SRC-TOK",
+      "ref": "pilot/runs/req-1520/audit/evidence/tokens_repro.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del recuento de medidas literales."
+    },
+    {
+      "id": "EV-SRC-ST",
+      "ref": "pilot/runs/req-1520/audit/evidence/static_repro.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor estático del reparto."
+    }
+  ],
+  "cohort_ref": "pilot/runs/req-1520/audit/cohort_sample.json#/rows",
+  "tasks": {
+    "RULE:SBX-SALY-LOGIN-R-A11Y-INTERACTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY",
+        "EV-FE-RUN",
+        "EV-FE-PREV"
+      ],
+      "reason": "INCUMPLE: ver F-FE-THEME-SELECTOR-TOUCH-32. Lo demás se cumple: foco visible (397), etiquetas en todos los controles, Escape y foco del diálogo (medido); el resto de controles tiene al menos 43-44 px efectivos (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-A11Y-NOT-COLOR-ONLY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-FE-LAY"
+      ],
+      "reason": "CUMPLE: errores de campo, Bloq Mayús y diálogo llevan icono SVG y texto (552-554, 603-611, 657)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUDIT-EVENTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: los cinco eventos quedan en el log del servidor con correlation_id (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-CAPS-LOCK": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY"
+      ],
+      "reason": "CUMPLE: con el modificador en el evento de teclado aparece «Tienes activado Bloq Mayús.» con icono, sin él no aparece, y se quita al salir del campo (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-ST-RUN"
+      ],
+      "reason": "CUMPLE: cada campo valida al salir y al enviar; con errores no se envía y el foco va al primero (medido). El efecto lateral sobre el enlace de recuperación está en F-FE-RECOVERY-CLICK-LOST."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-BE-T12"
+      ],
+      "reason": "CUMPLE: inexistente, clave errada, inactiva y sin portal dan la misma respuesta (medido); medianas de 258,8 y 254,3 ms con coste 12 (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-IDENTITY-PER-PORTAL": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: sesión ligada a SALY_EMPRESAS y validada solo con ese portal (28, 136, 177, 220); cuenta sin acceso al portal -> 401 genérico (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-MANAGERS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: autocomplete username y current-password (medido); sin bloqueo de pegado."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-RUNTIME-ONLY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: solo en el estado de React; se vacía tras 401 y tras falla de red (medido); 0 apariciones en logs."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-PASSWORD-TOGGLE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: alterna visible y oculta sin cambiar el valor y cambia la etiqueta (medido). En ventanas de 1024 a 1180 px el botón queda fuera de la vista: ver F-FE-CARD-OUTSIDE-VIEWPORT."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-DB",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: el navegador no decide el acceso; con la base detenida responde 503 sin token (medido); todo fallo cierra."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-SINGLE-FLIGHT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: tres envíos seguidos -> 1 petición, botón «Ingresando…» deshabilitado (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-AUTH-TIMEOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-POL",
+        "EV-FE-EXTRA",
+        "EV-FE-LAY"
+      ],
+      "reason": "CUMPLE: el intento se corta a los 15,4 s con «Sin conexión», 1 petición y sin reintento (medido). La verificación inicial de sesión no tiene corte, pero la ficha limita la regla a POST login: ver F-FICHA-SESSION-CHECK-NO-ANSWER."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DATA-ACCOUNTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V3",
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: tabla propia en Flyway con correo, perfil, estado, acceso al portal y hash; único sin distinguir mayúsculas; inactiva o sin portal -> 401 (medido); B2B sin tocar."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DATA-ATTEMPTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: fila con correo normalizado, hora, resultado y correlation_id, sin contraseña (medido); el bloqueo se recalcula desde la tabla."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DATA-SESSIONS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: solo hash del token; reemplazo en la misma transacción; logout revoca y el token revocado se rechaza (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-DESIGN-TOKENS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-TOK",
+        "EV-LIB"
+      ],
+      "reason": "INCUMPLE: ver F-FE-HARDCODED-MEASURES. Los colores sí salen de salyTokens y salyVisualTokens."
+    },
+    "RULE:SBX-SALY-LOGIN-R-ERROR-SAFE-MESSAGE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-FE-EXTRA",
+        "EV-BE-INP"
+      ],
+      "reason": "CUMPLE: título, mensaje, botón y código de referencia, sin detalles técnicos (medido); las fallas detectadas en el cliente no llevan código, como fija la ficha. La respuesta sin sobre del multipart sin boundary está en F-BE-MALFORMED-INPUT-500."
+    },
+    "RULE:SBX-SALY-LOGIN-R-ERROR-TRACE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-LOGS",
+        "EV-BE-INP"
+      ],
+      "reason": "CUMPLE parcial: cada error del controlador genera trace_code y correlation_id (medido) y el cliente no registra; el 500 por multipart sin boundary sale sin ellos (F-BE-MALFORMED-INPUT-500)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-INT-LOGIN-API": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-CONTRACT",
+        "EV-BE-RUN",
+        "EV-BE-INP"
+      ],
+      "reason": "INCUMPLE: ver F-BE-MALFORMED-INPUT-500. El resto de casos fuera de esquema da 401, incluido el Content-Type ausente o no JSON, corregido en este pedido (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: next interno se respeta; cinco destinos externos o ambiguos van a /saly-inicio; con sesión válida va directo a Inicio (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-INT-SESSION-ISSUE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-INICIO",
+        "EV-SVC",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: token en sessionStorage con la clave pedida, sin cookies ni URL; rechazado -> se borra y va a /saly-login (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-LINKS-PENDING": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: Soporte abre el aviso; Términos y Privacidad no navegan (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-PARAMS-NO-HARDCODED-TIMES": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-LIB",
+        "EV-FICHA"
+      ],
+      "reason": "CUMPLE: @Value app.saly.* con respaldo validado (46-53); en el cliente una sola constante con unidad, como pide la ficha."
+    },
+    "RULE:SBX-SALY-LOGIN-R-PRIVACY-NO-PII": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LOGS",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: 0 correos y 0 contraseñas en logs; sin peticiones a terceros (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-RECOVERY-ENTRY": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE parcial: el enlace apunta a /saly-recuperar y navega si la contraseña no tiene el foco; con el campo enfocado y vacío el clic se pierde: ver F-FE-RECOVERY-CLICK-LOST."
+    },
+    "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY",
+        "EV-FE-PREV",
+        "EV-FICHA"
+      ],
+      "reason": "INCUMPLE: ver F-FE-CARD-OUTSIDE-VIEWPORT. La distribución por tamaño es la pedida, pero de 1024 a 1279 px y a 768 px la tarjeta se sale de la ventana."
+    },
+    "RULE:SBX-SALY-LOGIN-R-SECURITY-ANTIBOT": {
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-FICHA"
+      ],
+      "reason": "La ficha la declara fuera de alcance (config.in_scope=false); no hay verificación anti-bot y no se abre hallazgo."
+    },
+    "RULE:SBX-SALY-LOGIN-R-SECURITY-LOCKOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-POL",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: 5x401 y 6.º 429 con Retry-After; cinco casos de recorrido en orden sin ventana, todos como pide la regla (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-SESSION-SINGLE-PER-PORTAL": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: el segundo ingreso revoca el anterior (REPLACED) y un fallo no lo revoca (medido)."
+    },
+    "RULE:SBX-SALY-LOGIN-R-THEME-RESOLUTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: preferencia guardada, luego sistema, luego claro (medido)."
+    },
+    "SEC:AUTH-LOCKOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: bloqueo por correo normalizado, persistido y sin liberación temprana (medido). Sin límite por origen: la ficha no lo pide.",
+      "description": "Autenticación y bloqueo por intentos (umbral, ventana, desbloqueo, por cuenta y por origen)."
+    },
+    "SEC:USER-ENUM": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-BE-T12"
+      ],
+      "reason": "CUMPLE: mismo estado, claves y texto, y 4,5 ms de diferencia entre medianas de unos 255 ms (medido).",
+      "description": "Enumeración de usuarios: mismo estado, texto y tiempo para cuenta inexistente y clave errada."
+    },
+    "SEC:PASSWORD-HASH": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-V3",
+        "EV-LOGS"
+      ],
+      "reason": "CUMPLE: bcrypt con sal y CHECK de formato; sin contraseñas ni hashes en logs (medido).",
+      "description": "Hash de contraseñas (algoritmo, sal, costo; nunca en claro ni en logs)."
+    },
+    "SEC:SESSION-TOKENS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-PAGE",
+        "EV-BE-RUN",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: 32 bytes aleatorios, guardado como SHA-256; sessionStorage por decisión de la ficha; vence por inactividad y en absoluto (código); logout y reemplazo revocan (medido).",
+      "description": "Sesiones y tokens: almacenamiento, expiración e invalidación (logout, bloqueo)."
+    },
+    "SEC:REDIRECTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: solo rutas /saly-*; cinco cargas externas o ambiguas acaban en /saly-inicio (medido).",
+      "description": "Redirecciones (next, returnTo): solo rutas internas, sin open redirect."
+    },
+    "SEC:SQLI-INPUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-BE-INP"
+      ],
+      "reason": "CUMPLE parcial: todas las consultas usan parámetros enlazados y el correo con comillas da 401 sin efecto (medido); la validación deja pasar NUL y correos que crecen al normalizar, que acaban en 500 cerrado sin fuga: ver F-BE-MALFORMED-INPUT-500.",
+      "description": "Inyección SQL (parámetros enlazados) y validación de entrada."
+    },
+    "SEC:XSS-HTML": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB"
+      ],
+      "reason": "CUMPLE: sin dangerouslySetInnerHTML ni innerHTML; el <style> solo interpola constantes; trace_code filtrado por patrón (169-173).",
+      "description": "XSS y manejo de HTML en el frontend."
+    },
+    "SEC:CORS-HEADERS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-BE-RUN",
+        "EV-CTRL"
+      ],
+      "reason": "CUMPLE: no configura CORS; el preflight de un origen ajeno no recibe Access-Control-Allow-Origin (medido).",
+      "description": "CORS (orígenes, credenciales) y cabeceras de seguridad que el pedido define o cambia."
+    },
+    "SEC:ERROR-LEAK": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-BE-DB",
+        "EV-BE-INP"
+      ],
+      "reason": "CUMPLE: sobre fijo también con la base caída; el 500 de Spring por multipart trae solo timestamp, status, error y path, sin traza ni SQL (medido).",
+      "description": "Errores que filtren información (stack, SQL, existencia de cuentas, detalles internos)."
+    },
+    "SEC:SECRETS-REAL-DATA": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V3",
+        "EV-TEST",
+        "EV-VT",
+        "EV-PROPS"
+      ],
+      "reason": "CUMPLE: cuentas y datos ficticios; sin credenciales, URLs ni datos de LF en los archivos del pedido.",
+      "description": "Secretos o datos reales en el diff del pedido (regla 3 de CLAUDE.md)."
+    }
+  },
+  "findings": [
+    {
+      "id": "F-FE-CARD-OUTSIDE-VIEWPORT",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+      "file": "frontend/src/app/saly-login/page.tsx",
+      "function": "SalyLoginPage (estilos)",
+      "start_line": 329,
+      "end_line": 333,
+      "behavior": "Tableta de 768 a 1023 px y escritorio desde 1024 px con el panel a la izquierda y el formulario a la derecha (ficha:rules/SBX-SALY-LOGIN-R-RESP-VIEWPORTS/config): el formulario debe poder usarse en todo ese rango.",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_login/effective_rules.json",
+        "analysis/fixtures/sbx_saly_login/visual_spec.json"
+      ],
+      "defect": "La rejilla usa columnas y tarjeta de ancho fijo (792 + 488 = 1280 px en escritorio; 400 + 406 = 806 px en tableta). De 1024 a 1279 px y de 768 a 805 px la tarjeta se sale por la derecha. A 1024 px quedan fuera 222 de los 420 px del botón «Ingresar» y todo el botón de mostrar contraseña; a 1180 px, 66 px del botón y todo el de mostrar contraseña.",
+      "root_cause": "Las medidas de la especificación visual (tomadas a 1440 y 834 px) se copiaron como anchos fijos para todo el rango de cada ventana.",
+      "impact": [
+        "En portátiles con zoom (1440 px al 125 % son 1152 px), tabletas apaisadas (1024 y 1180 px) y tabletas de 768 px hay que desplazarse en horizontal para ingresar.",
+        "Es una regresión de este pedido: en el cierre anterior (9b7d87a8) no había desbordamiento en las mismas ventanas (medido).",
+        "Severidad: media-alta."
+      ],
+      "correction": "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS. Escritorio: grid-template-columns: minmax(0, ${v.desktop_brand_width}px) minmax(${v.desktop_card_width}px, 1fr); tableta: minmax(0, ${v.tablet_brand_width}px) minmax(${v.tablet_card_width}px, 1fr); y max-width: 100% en .saly-brand-copy. Ensayado con CSS inyectado: scrollWidth igual a la ventana a 768, 834, 1024, 1180 y 1440 px, sin mover la tarjeta a 834 ni a 1440 px. Añadir pruebas visibles a 768, 1024 y 1279 px.",
+      "targets": [
+        "frontend/src/app/saly-login/page.tsx"
+      ],
+      "positive": {
+        "description": "Chromium a 768, 1024, 1100, 1180 y 1279 px: la página mide 806 o 1280 px de ancho y la tarjeta queda cortada.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/0"
+      },
+      "negative": {
+        "description": "Control a 390, 767, 834, 1280 y 1440 px: sin desbordamiento.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/1"
+      },
+      "command": "node evidence/frontend_layout.mjs evidence/frontend_layout_args.json evidence/frontend_layout.json (export estático de 7a6e83ff)",
+      "run_file": "pilot/runs/req-1520/audit/evidence/frontend_layout.json",
+      "consumer": "/saly-login",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: tarjeta fuera de la ventana de 1024 a 1279 px y a 768 px; negativo: las ventanas de referencia caben.",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY",
+        "EV-FE-PREV",
+        "EV-FE-FIX",
+        "EV-VSPEC"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Medido en navegador real; el control solo cambia el ancho y el commit anterior no desborda."
+    },
+    {
+      "id": "F-FE-RECOVERY-CLICK-LOST",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-SALY-LOGIN-R-RECOVERY-ENTRY",
+      "file": "frontend/src/app/saly-login/page.tsx",
+      "function": "SalyLoginPage",
+      "start_line": 581,
+      "end_line": 616,
+      "behavior": "«¿Olvidaste tu contraseña?» lleva a /saly-recuperar (ficha:elements/SBX-SALY-LOGIN-EL-RECOVERY-LINK/interaction).",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_login/elements.json",
+        "analysis/fixtures/sbx_saly_login/effective_rules.json"
+      ],
+      "defect": "Con la contraseña enfocada y vacía, pulsar el enlace dispara la validación al salir del campo; el mensaje «Ingresa tu contraseña.» se inserta encima y desplaza el enlace antes de soltar el botón, y el clic se pierde. A 390 px baja 32 px y falla en los tres puntos probados, también con toque; a 834 y 1440 px baja 16 px y falla en la parte alta del enlace.",
+      "root_cause": "El error del campo ocupa espacio nuevo entre el campo y el enlace en el mismo gesto que quita el foco.",
+      "impact": [
+        "Afecta justo a quien no recuerda su contraseña: tras cerrar el diálogo de error el foco vuelve a la contraseña ya vacía (closeDialog, 186-190), así que en móvil el primer toque en el enlace no hace nada.",
+        "El segundo intento sí navega.",
+        "Ya existía en 9b7d87a8 (medido); la auditoría de req-1426 no lo detectó.",
+        "Severidad: media."
+      ],
+      "correction": "RULE:SBX-SALY-LOGIN-R-RECOVERY-ENTRY. Evitar que el puntero quite el foco antes del clic: onMouseDown={(event) => event.preventDefault()} en el Link de recuperación; el teclado y la validación al salir del campo no cambian. Ensayado: navega en las seis ventanas probadas. Alternativa: reservar el alto del mensaje de error. Prueba: contraseña enfocada y vacía, clic en el enlace a 390 px -> /saly-recuperar.",
+      "targets": [
+        "frontend/src/app/saly-login/page.tsx"
+      ],
+      "positive": {
+        "description": "Chromium: foco en la contraseña vacía y clic con 80 ms entre pulsar y soltar; a 390 px sigue en /saly-login en 3 de 3 puntos.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/4"
+      },
+      "negative": {
+        "description": "Control: el mismo clic sin foco en la contraseña navega en los 9 casos.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/5"
+      },
+      "command": "node evidence/frontend_layout.mjs evidence/frontend_layout_args.json evidence/frontend_layout.json (export estático de 7a6e83ff)",
+      "run_file": "pilot/runs/req-1520/audit/evidence/frontend_layout.json",
+      "consumer": "/saly-login -> /saly-recuperar",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: clic perdido en 5 de 9 casos (3 de 3 en móvil); negativo: 9 de 9 navegan.",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY",
+        "EV-FE-PREV",
+        "EV-FE-FIX"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Medido con ratón y con toque; el control difiere solo en el foco previo."
+    },
+    {
+      "id": "F-FE-THEME-SELECTOR-TOUCH-32",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-SALY-LOGIN-R-A11Y-INTERACTION",
+      "file": "frontend/src/app/saly-login/page.tsx",
+      "function": "SalyLoginPage (estilos)",
+      "start_line": 380,
+      "end_line": 389,
+      "behavior": "Área táctil mínima de 44 px en los controles (ficha:rules/SBX-SALY-LOGIN-R-A11Y-INTERACTION/config/touch_target_token).",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_login/effective_rules.json",
+        "analysis/fixtures/sbx_saly_login/visual_spec.json"
+      ],
+      "defect": "El selector «Apariencia» mide 32 px de alto y su área efectiva es de 32,5 px a 390 px de ancho; los enlaces legales, también más bajos a la vista, sí amplían su área con ::after.",
+      "root_cause": "Al pasar la caja visual a 34 px (especificación visual v2) se anuló el mínimo con min-height: 0 y no se compensó el área del select.",
+      "impact": [
+        "Más difícil de tocar en móvil y tableta.",
+        "Regresión de este pedido: en 9b7d87a8 medía 54 px (medido).",
+        "Severidad: baja."
+      ],
+      "correction": "RULE:SBX-SALY-LOGIN-R-A11Y-INTERACTION. Mantener la caja visual de 34 px y dar al select height: var(--saly-control-min) con margin-block negativo que lo centre (fondo transparente). Ensayado con CSS inyectado: 44,5 px efectivos y caja de 34 px. Prueba visible: alto del select >= 44 px.",
+      "targets": [
+        "frontend/src/app/saly-login/page.tsx"
+      ],
+      "positive": {
+        "description": "Área efectiva medida con elementFromPoint a 390 px: 32,5 px.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/2"
+      },
+      "negative": {
+        "description": "Control: los otros ocho controles tienen entre 43 y 52,5 px efectivos.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/3"
+      },
+      "command": "node evidence/frontend_layout.mjs evidence/frontend_layout_args.json evidence/frontend_layout.json (export estático de 7a6e83ff)",
+      "run_file": "pilot/runs/req-1520/audit/evidence/frontend_layout.json",
+      "consumer": "/saly-login",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: 32,5 px; negativo: los demás controles cumplen (tolerancia de 1 px).",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-LAY",
+        "EV-FE-PREV",
+        "EV-FE-FIX",
+        "EV-VSPEC"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Medido con el mismo método en todos los controles."
+    },
+    {
+      "id": "F-BE-MALFORMED-INPUT-500",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-SALY-LOGIN-R-INT-LOGIN-API",
+      "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "function": "login",
+      "start_line": 67,
+      "end_line": 77,
+      "behavior": "Toda petición fuera del esquema y todo campo mal formado se responde 401 INVALID_CREDENTIALS (ficha:rules/SBX-SALY-LOGIN-R-INT-LOGIN-API/config/request/invalid_request_handling).",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_login/effective_rules.json",
+        "contracts/sbx-saly-login.openapi.yaml"
+      ],
+      "defect": "Tres entradas mal formadas responden 500: correo con carácter NUL y correo de 254 caracteres que crece al pasar a minúsculas (500 UNEXPECTED con sobre), y Content-Type multipart/form-data sin boundary (500 de Spring sin outcome, error_code, trace_code ni correlation_id).",
+      "root_cause": "EMAIL_PATTERN acepta caracteres de control y la longitud se comprueba antes de normalizar, así que falla PostgreSQL; el multipart se rechaza antes de llegar al controlador, donde su @ExceptionHandler no actúa.",
+      "impact": [
+        "Una petición construida a mano recibe un error interno en lugar del genérico y ensucia el registro de errores.",
+        "Falla cerrado: sin token ni fuga de detalles.",
+        "Severidad: baja."
+      ],
+      "correction": "RULE:SBX-SALY-LOGIN-R-INT-LOGIN-API. En login(): normalizar primero (strip + toLowerCase(Locale.ROOT)), exigir longitud <= 254 sobre el valor normalizado y rechazar caracteres de control; y definir spring.servlet.multipart.enabled=false (el servicio no recibe archivos), ensayado: el multipart sin boundary pasa a 401 con el sobre. Prueba: los tres casos -> 401.",
+      "targets": [
+        "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+        "apps/time-service/src/main/resources/application.properties"
+      ],
+      "positive": {
+        "description": "POST local con correo que contiene NUL -> 500 UNEXPECTED (igual en los casos 4 y 11).",
+        "ref": "pilot/runs/req-1520/audit/evidence/backend_inputs.json#/results/2"
+      },
+      "negative": {
+        "description": "Control: correo bien formado inexistente y correo sin @ -> 401.",
+        "ref": "pilot/runs/req-1520/audit/evidence/backend_inputs.json#/results/0"
+      },
+      "command": "python3 -I evidence/backend_inputs.py evidence/backend_inputs_args.json evidence/backend_inputs.json (jar de 7a6e83ff, Postgres local)",
+      "run_file": "pilot/runs/req-1520/audit/evidence/backend_inputs.json",
+      "consumer": "POST /api/saly/auth/login",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: tres entradas mal formadas -> 500; negativo: controles -> 401.",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-SVC",
+        "EV-BE-INP",
+        "EV-BE-MP",
+        "EV-PROPS"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Medido por HTTP contra el jar de cierre; la corrección del correo no se ejecutó, la del multipart sí."
+    },
+    {
+      "id": "F-FE-HARDCODED-MEASURES",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-SALY-LOGIN-R-DESIGN-TOKENS",
+      "file": "frontend/src/app/saly-login/page.tsx",
+      "function": "SalyLoginPage (estilos)",
+      "start_line": 361,
+      "end_line": 362,
+      "behavior": "Colores, tipografía y medidas salen de los tokens de la ficha; nada escrito a mano (ficha:rules/SBX-SALY-LOGIN-R-DESIGN-TOKENS).",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_login/effective_rules.json",
+        "analysis/fixtures/sbx_saly_login/visual_spec.json"
+      ],
+      "defect": "El CSS de la pantalla tiene 34 tamaños, pesos, interlineados o espacios literales en 18 líneas (por ejemplo font-size: 32px; line-height: 38.4px en el título, 28px/34px en móvil, padding: 6px, inset: -8px -4px).",
+      "root_cause": "Los valores nuevos de la especificación visual se llevaron a salyVisualTokens solo en parte; el resto quedó en la plantilla.",
+      "impact": [
+        "Un cambio de la escala tipográfica no llega a estos elementos.",
+        "Regresión de este pedido: 0 literales con el mismo patrón en 9b7d87a8 (medido).",
+        "Severidad: baja (mantenimiento; no cambia lo que ve el usuario)."
+      ],
+      "correction": "RULE:SBX-SALY-LOGIN-R-DESIGN-TOKENS. Llevar esos valores a salyTokens.typography o salyVisualTokens con el nombre de su token de la especificación visual (ux_type_32_38_4_700, ux_type_28_34_700, ux_space_6…) e interpolarlos. Prueba: tokens_repro.py -> 0 literales.",
+      "targets": [
+        "frontend/src/app/saly-login/page.tsx",
+        "frontend/src/lib/sbx-saly-login.ts"
+      ],
+      "positive": {
+        "description": "Recuento en 7a6e83ff: 34 declaraciones literales.",
+        "ref": "pilot/runs/req-1520/audit/evidence/tokens_repro.json#/results/0"
+      },
+      "negative": {
+        "description": "Control en 9b7d87a8: 0.",
+        "ref": "pilot/runs/req-1520/audit/evidence/tokens_repro.json#/results/1"
+      },
+      "command": "python3 -I evidence/tokens_repro.py evidence/tokens_repro_args.json evidence/tokens_repro.json",
+      "run_file": "pilot/runs/req-1520/audit/evidence/tokens_repro.json",
+      "consumer": "código de /saly-login",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: 34 literales; negativo: 0 en el cierre anterior.",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-TOK",
+        "EV-VSPEC"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Recuento determinista con el mismo patrón en ambos commits."
+    },
+    {
+      "id": "F-FICHA-SESSION-CHECK-NO-ANSWER",
+      "kind": "GOVERNANCE_GAP",
+      "code": "RULE:SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE",
+      "file": "frontend/src/app/saly-login/page.tsx",
+      "function": "SalyLoginPage",
+      "start_line": 150,
+      "end_line": 171,
+      "behavior": "La ficha define qué hacer si la verificación de sesión responde 200 (ficha:rules/SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE/config/already_authenticated); el corte de espera se define solo para POST /api/saly/auth/login (ficha:rules/SBX-SALY-LOGIN-R-AUTH-TIMEOUT/config/client).",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_login/effective_rules.json"
+      ],
+      "defect": "[FICHA_BRECHA] ficha:rules/SBX-SALY-LOGIN-R-INT-POST-LOGIN-ROUTE/config/already_authenticated no dice cuánto esperar ni qué mostrar si GET /api/saly/auth/session no contesta. Hoy, con un token guardado y el servicio colgado, la pantalla sigue sin formulario y sin aviso a los 20 s.",
+      "root_cause": "La ficha no define el caso sin respuesta y salyValidateSession no corta la espera.",
+      "impact": [
+        "El usuario no puede ingresar ni sabe por qué mientras dure la espera del navegador.",
+        "Severidad: media-baja; solo con token guardado y servicio sin respuesta."
+      ],
+      "correction": "Análisis u owner definen en la ficha el tiempo máximo de la verificación inicial y su resultado (por ejemplo, mostrar el formulario, como ya ocurre cuando la conexión se rechaza). No se propone código hasta entonces.",
+      "targets": [
+        "analysis/fixtures/sbx_saly_login/effective_rules.json"
+      ],
+      "positive": {
+        "description": "Token ficticio guardado y sesión interceptada sin respuesta: a los 20 s, 0 formularios y 0 diálogos.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/7"
+      },
+      "negative": {
+        "description": "Control: con la conexión rechazada el formulario aparece.",
+        "ref": "pilot/runs/req-1520/audit/evidence/frontend_layout.json#/results/8"
+      },
+      "command": "node evidence/frontend_layout.mjs evidence/frontend_layout_args.json evidence/frontend_layout.json (export estático de 7a6e83ff)",
+      "run_file": "pilot/runs/req-1520/audit/evidence/frontend_layout.json",
+      "consumer": "/saly-login",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: sin formulario ni aviso a los 20 s; negativo: el formulario aparece si la conexión falla.",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FICHA",
+        "EV-FE-LAY"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Comportamiento medido; la falta de definición se leyó en la ficha."
+    },
+    {
+      "id": "F-LOTS-LAYOUT-RULES-NOT-REEXAMINED",
+      "kind": "GOVERNANCE_GAP",
+      "code": "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS",
+      "file": "pilot/runs/req-1520/lots.json",
+      "function": "lots[SOL-001].requirement_ids",
+      "start_line": 1,
+      "end_line": 1,
+      "behavior": "Las reglas cuyo cumplimiento depende de un archivo que el lote reescribe se vuelven a comprobar en ese lote (IG-M1013-REPOSITORY-REPAIR-POLICY-054).",
+      "contract_refs": [
+        "pilot/runs/req-1520/lots.json",
+        "pilot/runs/req-1520/analysis.json"
+      ],
+      "defect": "SOL-001 reescribió los estilos de page.tsx, pero RESP-VIEWPORTS, A11Y-INTERACTION y DESIGN-TOKENS se cerraron como REUSO_HUELLA_IGUAL y no están en ningún lote con examen. La caracterización solo mira 1440, 800 y 390 px sin medir desbordamiento, y no mide el área táctil del selector de tema.",
+      "root_cause": "La reutilización compara la huella de la regla, no si cambió el código que la cumple.",
+      "impact": [
+        "Tres regresiones llegaron a main con las reglas marcadas como cubiertas (F-FE-CARD-OUTSIDE-VIEWPORT, F-FE-THEME-SELECTOR-TOUCH-32, F-FE-HARDCODED-MEASURES).",
+        "Severidad: media (proceso)."
+      ],
+      "correction": "RULE:SBX-SALY-LOGIN-R-RESP-VIEWPORTS. En el pedido correctivo incluir esas tres reglas en el lote FRONTEND y añadir a la caracterización ventanas límite (768, 1024 y 1279 px) y el selector de tema. Para el reparto: si un lote escribe un archivo que sostiene una regla reutilizada, la regla entra en su examen.",
+      "targets": [
+        "pilot/runs/req-1520/lots.json"
+      ],
+      "positive": {
+        "description": "Lectura reproducible: page.tsx cambió y RESP-VIEWPORTS y A11Y-INTERACTION no figuran en ningún lote con examen.",
+        "ref": "pilot/runs/req-1520/audit/evidence/static_repro.json#/results/3"
+      },
+      "negative": {
+        "description": "Control: FIELD-VALIDATION y TIMEOUT sí están en SOL-001 y se cumplen.",
+        "ref": "pilot/runs/req-1520/audit/evidence/static_repro.json#/results/4"
+      },
+      "command": "python3 -I evidence/static_repro.py evidence/static_repro_args.json evidence/static_repro.json",
+      "run_file": "pilot/runs/req-1520/audit/evidence/static_repro.json",
+      "consumer": "plan de lotes del pedido",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: reglas afectadas sin examen; negativo: las reglas con examen se cumplen.",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-ANA",
+        "EV-REUSE",
+        "EV-VT",
+        "EV-ST-RUN"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Lectura directa del cierre; las regresiones se midieron aparte."
+    }
+  ],
+  "checklist": [
+    {
+      "ekb_code": "LF-PE-STEP70-RUN-CLOSED-EKB-ENFORCEMENT-OPEN-20261031-005",
+      "applies": true,
+      "reason": "Las 31 reglas y los 10 ítems SEC tienen tarea con evidencia en 7a6e83ff; siete hallazgos con reproductor positivo y negativo.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-BE-RUN",
+        "EV-FE-RUN",
+        "EV-FE-LAY"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "IG-M1013-REPOSITORY-REPAIR-POLICY-054",
+      "applies": true,
+      "reason": "Reparto revisado: las reglas de los lotes están en el área correcta, pero las que dependen de los estilos reescritos no se volvieron a examinar (F-LOTS-LAYOUT-RULES-NOT-REEXAMINED).",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-ANA",
+        "EV-ST-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PE10A-ASSERTION-CONTRACT-PASSWHEN-NULL-READY-20261027-001",
+      "applies": true,
+      "reason": "El sobre de fallo trae trace_code en 401, 429, 503 y 500 del controlador; falta en el 500 del multipart sin boundary (F-BE-MALFORMED-INPUT-500).",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-BE-DB",
+        "EV-BE-INP"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PROMO-INDEPENDENT-JUDGE-OWNER-20261114-001",
+      "applies": true,
+      "reason": "Esta auditoría no concede promoción: promotion_authorized=false, modo SHADOW; el auditor no es el constructor.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-ANA"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    }
+  ],
+  "limitations": [
+    "Reproductores solo en local: jar de Spring Boot, Postgres y export estático de 7a6e83ff en Chromium; no se probó en Safari, Firefox ni dispositivos reales.",
+    "La nota de Bloq Mayús se midió con un evento de teclado sintético que lleva el modificador; Chromium sin cabeza no lo informa por sí solo.",
+    "Las correcciones de estilos y del enlace se ensayaron inyectándolas en el navegador, y la del multipart con una propiedad de arranque; no se modificó el código del pedido. La validación del correo propuesta no se ejecutó.",
+    "El enlace de recuperación tiene 43 px efectivos (1 px cubierto por el campo); se aceptó con tolerancia de 1 px y no se abrió hallazgo.",
+    "Una petición con Accept: text/plain responde 406 de Spring; se anotó como observación porque Accept no forma parte del esquema de la petición.",
+    "La prueba JUnit de caracterización se leyó, pero no se ejecutó aquí; la corre el CI.",
+    "No se evaluaron diferencias visuales contra el prototipo: corresponden a la revisión UX (CHG-1007).",
+    "La regla anti-bot está fuera de alcance y el segundo factor está diferido por decisión del owner.",
+    "Los códigos EKB del checklist se reutilizaron de auditorías previas; el CI los valida en vivo.",
+    "Modo SHADOW: el informe no bloquea el pedido ni autoriza efectos."
+  ],
+  "unknown_scope": [
+    "Exámenes ciegos del pedido (fuera del repo)",
+    "Prototipos Saly v0.11 (no están en el repo)"
+  ]
+}
