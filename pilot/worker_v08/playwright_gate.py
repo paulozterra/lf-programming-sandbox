@@ -172,6 +172,44 @@ def load_suite_file(root: Path, suite_file: str) -> list[dict]:
     return cases
 
 
+# CHG-1047: a lot split by component (pilot/orchestrator/lot_split.py) runs
+# the suite of its components only: ``--elements`` (its own elements and the
+# earlier parts', already passing on main) keeps the cases whose selector is
+# one of those elements' hooks; ``--part-elements`` (its own) only tells the
+# lot's context which cases are its own, and must be among the run's. A
+# filter that keeps no case, or names a malformed element, denies. Without
+# them the whole suite runs, exactly as before.
+ELEMENT = re.compile(r"SBX-[A-Z0-9-]{1,96}\Z")
+HOOK = re.compile(r'\[[a-z][a-z-]{0,47}="(SBX-[A-Z0-9-]{1,96})"\]\Z')
+
+
+def element_list(raw: str | None) -> list[str] | None:
+    if raw is None:
+        return None
+    items = raw.split(",")
+    if not items or any(not ELEMENT.fullmatch(x) for x in items) or len(set(items)) != len(items):
+        raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
+    return items
+
+
+def filter_elements(cases: list[dict], elements: list[str] | None,
+                    part_elements: list[str] | None = None) -> list[dict]:
+    """The cases of ``elements`` (all of them when None), see above."""
+    if part_elements is not None and elements is not None and not set(part_elements) <= set(elements):
+        raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
+    if elements is None:
+        return cases
+    wanted = set(elements)
+    kept = []
+    for case in cases:
+        hook = HOOK.fullmatch(case.get("selector", ""))
+        if hook and hook.group(1) in wanted:
+            kept.append(case)
+    if not kept:
+        raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_UNMATCHED")
+    return kept
+
+
 # --- CHG-0761: cases pending for a lot ---------------------------------------
 # A visible case corrected to the contract of a lot that is not integrated yet
 # (e.g. 560 px for req1005frontend22 while main still measures 512) carries
@@ -411,20 +449,81 @@ def mutations(case: dict) -> list[dict]:
     return result
 
 
-def discriminates(page, case: dict, timeout_ms: int) -> None:
-    """Re-run a passing case under each mutation; it must fail every time."""
-    for mutation in mutations(case):
-        page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
-                  wait_until="domcontentloaded", timeout=timeout_ms)
-        item = page.locator(case["selector"]).first
-        item.wait_for(state="visible", timeout=timeout_ms)
-        if not item.evaluate(MUTATION_JS, mutation):
-            raise BrowserBlocked("BROWSER_CASE_NOT_MUTABLE:" + case["id"])
-        try:
-            _assert_loaded(page, case, item, timeout_ms)
-        except BrowserBlocked:
-            continue
-        raise BrowserBlocked("BROWSER_CASE_NOT_DISCRIMINATING:" + case["id"])
+# CHG-1076: the mutation check runs in the page the case just passed in and
+# undoes each mutation, instead of loading the page again for every mutation
+# (the visual suite of the login went from 647 navigations to 92). The page
+# must come back exactly: same style attribute, same DOM (a hash of the whole
+# document), same scroll, and the same computed value of every property the
+# case asserts or a mutation touches, and the same box. Otherwise the next
+# mutation runs on a freshly loaded page, as before. A case that the in-page
+# check would reject is checked again on fresh pages, as before, and only that
+# verdict counts: the in-page path never fails a case the old one passes.
+SNAPSHOT_JS = """(el, a) => {
+  const s = getComputedStyle(el), r = el.getBoundingClientRect();
+  const html = document.documentElement.outerHTML;
+  let h = 0;
+  for (let i = 0; i < html.length; i++) h = (Math.imul(h, 31) + html.charCodeAt(i)) | 0;
+  return {attr: el.getAttribute('style'), css: a.props.map(p => s.getPropertyValue(p)),
+          box: [r.x, r.y, r.width, r.height], scroll: [window.scrollX, window.scrollY],
+          html: [html.length, h], text: a.text ? el.innerText : null,
+          title: a.title ? document.title : null};
+}"""
+RESTORE_JS = """(el, attr) => {
+  if (attr === null) el.removeAttribute('style'); else el.setAttribute('style', attr);
+}"""
+
+
+def _load_item(page, case: dict, timeout_ms: int):
+    page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
+              wait_until="domcontentloaded", timeout=timeout_ms)
+    item = page.locator(case["selector"]).first
+    item.wait_for(state="visible", timeout=timeout_ms)
+    return item
+
+
+def _mutation_verdict(page, case: dict, item, mutation: dict, timeout_ms: int) -> str | None:
+    """None if the case fails under the mutation (it discriminates), else the
+    code that rejects it."""
+    if not item.evaluate(MUTATION_JS, mutation):
+        return "BROWSER_CASE_NOT_MUTABLE:" + case["id"]
+    try:
+        _assert_loaded(page, case, item, timeout_ms)
+    except BrowserBlocked:
+        return None
+    return "BROWSER_CASE_NOT_DISCRIMINATING:" + case["id"]
+
+
+def _discriminates_fresh(page, case: dict, timeout_ms: int, plan: list[dict]) -> None:
+    """Before CHG-1076: each mutation on a freshly loaded page."""
+    for mutation in plan:
+        item = _load_item(page, case, timeout_ms)
+        verdict = _mutation_verdict(page, case, item, mutation, timeout_ms)
+        if verdict:
+            raise BrowserBlocked(verdict)
+
+
+def discriminates(page, case: dict, timeout_ms: int, item=None) -> None:
+    """Re-run a passing case under each mutation; it must fail every time.
+    ``item``: the case's element in the page it just passed in (run_suite);
+    without it the page is loaded first, as before."""
+    plan = mutations(case)
+    if not plan:
+        return
+    probe = {"props": sorted({prop for mutation in plan for prop in mutation} | set(case.get("css", {}))),
+             "text": "text" in case, "title": "title" in case}
+    if item is None:
+        item = _load_item(page, case, timeout_ms)
+    baseline = item.evaluate(SNAPSHOT_JS, probe)
+    for index, mutation in enumerate(plan):
+        if item is None:
+            item = _load_item(page, case, timeout_ms)
+            baseline = item.evaluate(SNAPSHOT_JS, probe)
+        if _mutation_verdict(page, case, item, mutation, timeout_ms):
+            _discriminates_fresh(page, case, timeout_ms, plan[index:])
+            return
+        item.evaluate(RESTORE_JS, baseline["attr"])
+        if item.evaluate(SNAPSHOT_JS, probe) != baseline:
+            item = None
 
 
 # CHG-0761: the suite runs every case (it used to stop at the first failure)
@@ -456,7 +555,7 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
             continue
         if mutate and (case.get("css") or case.get("box")):
             try:
-                discriminates(page, case, timeout_ms)
+                discriminates(page, case, timeout_ms, page.locator(case["selector"]).first)
             except BrowserBlocked as exc:
                 failures.append({**where, **_miss("mutation-check", "falla con cada mutación", str(exc)),
                                  "code": str(exc)})
@@ -699,6 +798,8 @@ def main() -> int:
     parser.add_argument("--suite-file", help="CHG-1006: a ficha's visual_tests.json")
     parser.add_argument("--mutation-check", action="store_true",
                         help="each css/box case must fail under in-page mutations")
+    parser.add_argument("--elements", help="CHG-1047: run only these elements' cases")
+    parser.add_argument("--part-elements", help="CHG-1047: the lot's own elements (context only)")
     parser.add_argument("--text")
     parser.add_argument("--title")
     parser.add_argument("--timeout-ms", type=int, default=15000)
@@ -709,6 +810,11 @@ def main() -> int:
         if args.suite is not None or args.suite_file is not None:
             cases = (load_suite(args.root, args.suite) if args.suite is not None
                      else load_suite_file(args.root, args.suite_file))
+            if args.elements is not None or args.part_elements is not None:
+                if args.suite_file is None:
+                    raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
+                cases = filter_elements(cases, element_list(args.elements),
+                                        element_list(args.part_elements))
             if not cases:
                 print("BROWSER_SUITE_NO_CASES")
                 return 0

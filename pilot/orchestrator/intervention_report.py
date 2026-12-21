@@ -1641,14 +1641,21 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
                            for path, sha in ctx.items())):
                 raise ValueError("F1C_TASK_CONTEXT_DRIFT")
             receipt = decode(tree_blob(ROOT, base, context + "receipt.json"))
+            # CHG-1049: the material read by exact reference is in the same
+            # folder (referencias/), bound by the receipt's own list.
+            refs = {row.get("path"): row.get("sha256")
+                    for row in receipt.get("context_references") or [] if isinstance(row, dict)}
+            in_context = {k: v for k, v in ctx.items() if k not in refs}
             if (receipt.get("schema_version") != "LF_WORKER_PINNED_CONTEXT_RECEIPT_V1"
                     or receipt.get("production_authority") is not False
                     or receipt.get("task_name") != task or receipt.get("area") != lot["area"]
                     or receipt.get("source_lot_paths") != sorted(lot["write_paths"])
                     or receipt.get("context_sha256") != {
-                        name[len(context):]: sha for name, sha in ctx.items()
+                        name[len(context):]: sha for name, sha in in_context.items()
                         if name != context + "receipt.json"}
-                    or not set(ctx) <= set(receipt["context_paths"])):
+                    or not set(in_context) <= set(receipt["context_paths"])
+                    or any(not isinstance(path, str) or not path.startswith(context + "referencias/")
+                           or ctx.get(path) != sha for path, sha in refs.items())):
                 raise ValueError("F1C_CONTEXT_RECEIPT_MISMATCH")
             _public_pack_binding(raw[pack], spec, ctx, base)
             # Public registration hash binds the original exam without

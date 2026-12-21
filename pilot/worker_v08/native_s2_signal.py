@@ -283,11 +283,15 @@ def delivered_checker(control: Path, source: Path, task: str, raw_task: dict):
         scope = sorted(raw_task.get("write_path_patterns") or [])
         rows = [lot for lot in lots if isinstance(lot, dict)
                 and sorted(lot.get("write_paths") or []) == scope]
+        if len(rows) > 1:
+            # CHG-1047: the parts of a split lot share its write paths.
+            from pilot.orchestrator.lot_split import narrow
+            rows = narrow(control, request, task, rows)
         if len(rows) != 1:
             return set()
         lot = rows[0]
-        bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-                 else lot.get("requirement_ids"))
+        import exam_rule_coverage as erc
+        bound = erc.lot_rules(lot)
         return {r for r in bound or [] if isinstance(r, str)}
 
     def standards() -> set[str]:

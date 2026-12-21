@@ -97,6 +97,14 @@ RISK[VISUAL_CLASS] = ("La pantalla tiene prototipo y no tiene especificación vi
                       "lote FRONTEND seguiría solo colores y medidas sueltas, sin la composición, y el "
                       "resultado quedaría lejos del prototipo (prueba en vivo de req-1364; decisión del owner "
                       "del 16/12/2026, CHG-1002).")
+SPLIT_CLASS = "REPARTO_INSUFICIENTE"
+RISK[SPLIT_CLASS] = ("El contexto del lote no cabe en el presupuesto del constructor y no hay un reparto por "
+                     "componente que deje cada parte dentro: el registro se detendría (CP3.4) después de "
+                     "escrito el examen, o el constructor trabajaría sin parte de su material (decisión del "
+                     "owner del 20/12/2026, PG-04 C6 y PG-07 C3; CHG-1047).")
+# CHG-1047: what decides a split; a change here (or of the ficha) resumes it.
+SPLIT_FILES = ("pilot/orchestrator/lot_split.py", "pilot/orchestrator/context_fit.py",
+               "pilot/orchestrator/context_fit_v1.json")
 # CHG-0977: what plans a FRONTEND lot's pages; a change here resumes a route stop.
 # CHG-0971: and the A9 area partition, which decides which lot carries a rule.
 PLANNER_FILES = ("pilot/orchestrator/frontend_routes.py", "pilot/orchestrator/atomize.py",
@@ -133,12 +141,23 @@ def planner_sha256() -> str:
 
 
 def resume_pin(fixture: Path, scope: bool = False, route: bool = False,
-               contract: bool = False, ledger: bool = False) -> str:
+               contract: bool = False, ledger: bool = False, split: bool = False) -> str:
     """CHG-0977: ``route`` adds the lot planner to the pin (``scope`` or not).
     CHG-0975: ``contract`` adds the versioned contracts and their comparator,
     so correcting the ficha, a contract or the comparator resumes the request.
     CHG-0944: ``ledger`` adds the lot planner and the rule ledger itself, so
     correcting the ficha, the plan or the ledger resumes the request."""
+    if split:
+        # CHG-1047: the ficha (with its visual spec) and the splitter.
+        root = Path(__file__).resolve().parents[2]
+        base = resume_pin(fixture, scope, route, contract, ledger)
+        parts = []
+        for rel in SPLIT_FILES:
+            try:
+                parts.append(hashlib.sha256((root / rel).read_bytes()).hexdigest())
+            except OSError:
+                parts.append("-")
+        return hashlib.sha256(f"{base}:{SPLIT_CLASS}:{':'.join(parts)}".encode()).hexdigest()
     if ledger:
         root = Path(__file__).resolve().parents[2]
         base = resume_pin(fixture, scope, True, contract)
@@ -199,6 +218,11 @@ def marker(slug: str, pin: str) -> str:
 
 
 def _resume(fixture_rel: str, path: str, classification=None) -> str:
+    if classification == SPLIT_CLASS:
+        return ("El owner decide: un PR que recorte el alcance en la ficha (`" + fixture_rel + "`) o en su "
+                "especificación visual, o que cambie el reparto (`pilot/orchestrator/lot_split.py`, "
+                "`context_fit.py` o `context_fit_v1.json`), entra a main. La T7 programada vuelve a analizar "
+                "el pedido; no hay lotes abiertos, así que no se gasta ningún intento.")
     if classification == VISUAL_CLASS:
         # CHG-1002/CHG-1053: the UX routine's PR adds the spec (never a
         # SOURCE_PIN.json entry); the ficha pin covers it (pin_sha256), so the
@@ -274,7 +298,8 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
             d.get("classification") == SCOPE_CLASS for d in decisions), route=any(
             d.get("classification") in (ROUTE_CLASS, SCREEN_RULE_CLASS) for d in decisions),
             contract=any(d.get("classification") == CONTRACT_CLASS for d in decisions),
-            ledger=any(d.get("classification") == LEDGER_CLASS for d in decisions)),
+            ledger=any(d.get("classification") == LEDGER_CLASS for d in decisions),
+            split=any(d.get("classification") == SPLIT_CLASS for d in decisions)),
         "decisions": blocks,
         "lots_planned": 0, "attempts_spent": 0,
         # Owner decision 14/12/2026: deferred items do not stop the request.
@@ -319,6 +344,10 @@ def body(doc: dict) -> str:
         lines[-1:] = ["", "Hay obligaciones de la ficha o del perfil técnico que exigen un archivo que ningún "
                       "lote del plan puede escribir (CHG-0967): el plan de lotes se calculó para comprobarlo "
                       "y se descartó; no se abrió ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == SPLIT_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Hay lotes cuyo contexto no cabe en el presupuesto y que no se pueden repartir por "
+                      "componente de modo que cada parte quepa (CHG-1047): el plan de lotes se calculó y se midió "
+                      "para comprobarlo y se descartó; no se abrió ningún lote ni se generó examen.", ""]
     if any(d.get("classification") == ROUTE_CLASS for d in doc["decisions"]):
         lines[-1:] = ["", "Hay rutas que la ficha exige publicar y cuya página ningún lote FRONTEND del plan "
                       "puede escribir (CHG-0977): el plan de lotes se calculó para comprobarlo y se descartó; "

@@ -140,7 +140,8 @@ def lot_data_migration(lot):
 
 
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
-               data_chain=None, data_flyway=False, data_migration=None, visual_suite=None):
+               data_chain=None, data_flyway=False, data_migration=None, visual_suite=None,
+               visual_elements=None, visual_part_elements=None):
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -192,7 +193,8 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         if visual_suite is not None:
             # CHG-1006: the screen's visual suite (ENFORCED stage only).
             from pilot.ux import visual_lot
-            result.append(item(visual_lot.COMMAND,visual_lot.command(visual_suite),420))
+            result.append(item(visual_lot.COMMAND,visual_lot.command(
+                visual_suite,visual_elements,visual_part_elements),420))
         if has_contract:
             if client is None:
                 raise ValueError("T2_GENERATED_CLIENT_NOT_CONFIGURED")
@@ -311,7 +313,17 @@ def _item(name, argv, timeout=600):
     return {"name":name,"argv":argv,"timeout_seconds":timeout,"max_output_bytes":32000}
 
 
-def _characterization_objective(lot, requirement_by_id):
+# CHG-1075 (owner decision 20/12/2026): on a screen with a visual spec the
+# visual values (styles and boxes) belong to the spec's suite; a FRONTEND
+# characterization pins behavior only, or it blocks the lot that implements
+# the spec. Appended only then: every other template stays byte for byte.
+CHARACTERIZATION_NO_VISUAL = (". La pantalla tiene especificación visual ({suite}): sus valores visuales los mide"
+                              " esa suite; los casos de esta caracterización no usan css ni box (estilos ni"
+                              " cajas), solo selector, text, title, count y viewport; characterization-covers"
+                              " lo comprueba (--sin-visual)")
+
+
+def _characterization_objective(lot, requirement_by_id, visual_suite=None):
     rules = "; ".join(
         r + (": " + requirement_by_id[r]["outcome"]
              if isinstance(requirement_by_id.get(r, {}).get("outcome"), str) else "")
@@ -338,7 +350,8 @@ def _characterization_objective(lot, requirement_by_id):
             + ": casos JSON declarativos para playwright_gate.py (claves id, path, selector, text, title,"
             " count, css, box, viewport; cada caso con al menos una aserción concreta; los de css/box deben"
             " fallar si ese valor cambia) que pasen contra la app actual; campo covers con exactamente: "
-            + ", ".join(lot["characterized_requirement_ids"]) + ". Reglas a conservar: " + rules)
+            + ", ".join(lot["characterized_requirement_ids"]) + ". Reglas a conservar: " + rules
+            + (CHARACTERIZATION_NO_VISUAL.format(suite=visual_suite) if visual_suite else ""))
 
 
 def _characterization_scope_ok(lot, paths, suite_root):
@@ -690,7 +703,15 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                          or src in allow_source_drift)]
                         in_scope = (obligation.get("decision") == "REUSE_AS_IS"
                                     and modify_scope.get(src) == sha)
-                        if obligation.get("decision") != "REUSE_AS_IS" or not (matching or in_scope):
+                        # CHG-1112: a reused rule whose file this lot rewrites
+                        # is examined again in this lot (reexamined_requirement_ids,
+                        # only for a receipt with the policy); the lot may write
+                        # that file, its retained behavior stays protected below.
+                        reexamined = (obligation.get("decision") == "REUSE_AS_IS"
+                                      and obligation.get("requirement_id")
+                                          in lot.get("reexamined_requirement_ids", []))
+                        if obligation.get("decision") != "REUSE_AS_IS" or not (
+                                matching or in_scope or reexamined):
                             raise ValueError("REUTILIZACION_INDETERMINADA")
                         endpoints = obligation.get("reused_endpoints", [])
                         char = next((x for x in lots["lots"]
@@ -785,7 +806,18 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                 if [t for t in row["protected_tests"] if t not in affected_tests]
                                 else "")
                              for row in retained_behavior)) if retained_behavior else ""
-        if visual_suite is not None:
+        if visual_suite is not None and "split_of" in lot:
+            # CHG-1047: a part of a lot split by component.
+            behavior_note += ("; parte " + str(lot["split_part"]) + " de " + str(lot["split_parts"])
+                              + " del lote " + lot["split_of"] + " (reparto por componente, CHG-1047): "
+                              "componentes " + ", ".join(lot["visual_components"])
+                              + "; criterios visuales medibles de esos componentes: " + visual_suite
+                              + " (sus casos, en .lf/worker-context/<tarea>/especificacion_visual.json"
+                              + ("; también corren, sin romperse, los de las partes anteriores)"
+                                 if lot["split_part"] > 1 and "visual_gate_elements" in lot else
+                                 "; corre la prueba visual completa de la pantalla)"
+                                 if "visual_gate_elements" not in lot else ")"))
+        elif visual_suite is not None:
             behavior_note += ("; criterios visuales medibles de la pantalla: " + visual_suite
                               + " (todos sus casos, con tamaño de pantalla y tema, en "
                               ".lf/worker-context/<tarea>/especificacion_visual.json)")
@@ -800,18 +832,27 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             "source_snapshot_sha256":"<FILL_AT_REGISTRATION>",
             "max_attempts":1,"allow_deletions":False,"max_changed_files":len(paths),
             "max_context_bytes":200000,"max_patch_bytes":60000,
-            "objective":(_characterization_objective(lot, requirement_by_id)
+            "objective":(_characterization_objective(lot, requirement_by_id,
+                                                     visual["path"] if visual is not None
+                                                     and lot["area"] == "FRONTEND" else None)
                          if characterization else
                          "Aplicar exclusivamente dependencias y configuración de la allowlist T3"
                          if lot["area"]=="INFRA" else
                          "Implementar "+lot["area"]+" en "+run+"; requisitos "+", ".join(
-                            lot["requirement_ids"])+"; seguir package A9 sin inferencias"+behavior_note),
+                            lot["requirement_ids"])+"; seguir package A9 sin inferencias"+behavior_note
+                         # CHG-1112: reused rules whose files this lot rewrites;
+                         # its exam examines them again (absent: text unchanged).
+                         +("; reglas reutilizadas que este lote reescribe y su examen vuelve a examinar"
+                           " (deben seguir cumpliéndose; su texto en reglas_reexaminadas.json): "
+                           + ", ".join(lot["reexamined_requirement_ids"])
+                           if lot.get("reexamined_requirement_ids") else "")),
             "write_path_patterns":paths,
             "context_path_patterns":context_paths,
             "protected_path_patterns":protected,
             "acceptance_commands":(acceptance(lot["area"],paths,run=run) + [
                 _item("characterization-covers",["lf-python","pilot/worker_v08/characterization_covers.py",
-                      "--suite-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"])],120)]
+                      "--suite-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"])]
+                      + (["--sin-visual"] if visual is not None else []),120)]
                 if characterization and lot["area"] != "BACKEND" else
                 # CHG-0960: mvn package runs the new test against the current
                 # code; the covers check pins its ids and reused routes.
@@ -823,6 +864,10 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                 acceptance(lot["area"],paths,run=run,module=module,
                                              has_contract=bool(dependency_contract),
                                              **({"visual_suite":visual_suite} if visual_suite else {}),
+                                             # CHG-1047: a part runs its components' cases.
+                                             **({"visual_elements":lot.get("visual_gate_elements"),
+                                                 "visual_part_elements":lot["visual_elements"]}
+                                                if visual_suite and "split_of" in lot else {}),
                                              skeleton_path=(skeleton_template.format(module=module)
                                                             if module and skeleton_template else None),
                                              infra_dependencies=lot.get("infra_missing_dependencies"),

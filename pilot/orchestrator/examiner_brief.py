@@ -40,9 +40,14 @@ def _json(path: Path):
     return json.loads(path.read_text("utf-8"))
 
 
-def lot_for(lots: dict, write_paths: list[str]) -> dict:
+def lot_for(lots: dict, write_paths: list[str], *, root=None, request: str | None = None,
+            task: str | None = None) -> dict:
     rows = [lot for lot in lots.get("lots", []) if isinstance(lot, dict)
             and sorted(lot.get("write_paths") or []) == sorted(write_paths)]
+    if root is not None and request is not None:
+        # CHG-1047: the parts of a split lot share its write paths.
+        from pilot.orchestrator.lot_split import narrow
+        rows = narrow(root, request, task, rows)
     if len(rows) != 1:
         raise BriefBlocked("EXAMINER_BRIEF_LOT_UNRESOLVED")
     return rows[0]
@@ -292,6 +297,16 @@ def deferred_for(folder: Path) -> list[dict]:
     return deferred_items.summary(package["deferred_items"])
 
 
+def _lot_rules(lot):
+    """The lot's exam rules (exam_rule_coverage.lot_rules, CHG-1112)."""
+    import sys as _sys
+    here = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if here not in _sys.path:
+        _sys.path.insert(0, here)
+    import exam_rule_coverage as erc
+    return erc.lot_rules(lot)
+
+
 def rule_coverage_brief(requirement_ids: list[str]) -> dict:
     """Rule ledger cut 2: what publish_exam.py asks of the exam per rule."""
     import sys as _sys
@@ -302,6 +317,37 @@ def rule_coverage_brief(requirement_ids: list[str]) -> dict:
     return {"requirement_ids": sorted(requirement_ids), "reasons": dict(erc.REASONS),
             "declaration": {"argument": "--not-examinable <scratch>/not_examinable.json",
                             "schema_version": erc.DECLARATION_VERSION}}
+
+
+# CHG-1075 (owner decision 20/12/2026): a FRONTEND lot whose template runs the
+# screen's visual suite (frontend-visual-suite) gets, like GPT, the visual spec
+# of its context (business_context.visual_material, the same bytes as
+# .lf/worker-context/<tarea>/especificacion_visual.json). Every other brief
+# stays byte for byte as before (no key, no section).
+VISUAL_FILE = "especificacion_visual.json"
+VISUAL_INSTRUCTION = (
+    "Este lote corre `frontend-visual-suite`: la referencia **implementa la especificación visual** "
+    "(`" + VISUAL_FILE + "`, junto a este brief; es el mismo archivo que recibe el programador) dentro de "
+    "las rutas de escritura, con un gancho `data-sbx-el` en cada elemento, **aunque las reglas del lote ya "
+    "se cumplan en main**: la referencia debe pasar todos los comandos visibles, y la suite visual es uno "
+    "de ellos. Una referencia vacía (`EXAM_REFERENCE_EMPTY`) o main tal cual "
+    "(`EXAM_REFERENCE_FAILS_VISIBLE:frontend-visual-suite`) no sirven. `--show-visible-failure` muestra, "
+    "solo en tu sesión, los casos que fallan con su valor esperado y observado. Los casos visibles con "
+    "`pending_lot` de esta tarea son obligatorios para ti. El examen oculto **no** examina lo visual (lo mide "
+    "la suite visible y lo revisa la revisión UX): sus casos siguen saliendo de las reglas del lote. "
+    "Ver EXAMINADOR_AUTOMATICO.md §3.")
+
+
+def visual_for(root: Path, spec: dict, request: str, area: str | None, *,
+               capped: bool = True) -> dict | None:
+    """The lot's especificacion_visual.json (CHG-1009), or None for a lot
+    without the visual gate. A spec that is missing, invalid, stale against
+    its suite or too large blocks the brief, as it blocks GPT's context."""
+    from pilot.worker_v08.business_context import BusinessContextBlocked, visual_material
+    try:
+        return visual_material(Path(root), spec, request, str(area), capped=capped)
+    except BusinessContextBlocked as exc:
+        raise BriefBlocked("EXAMINER_BRIEF_VISUAL_SPEC:" + str(exc)) from None
 
 
 def build_brief(root: Path, request: str, task: str, write_paths: list[str],
@@ -319,10 +365,9 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         raise BriefBlocked("EXAMINER_BRIEF_TEMPLATE_INVALID")
     if sorted(spec.get("write_path_patterns") or []) != sorted(write_paths):
         raise BriefBlocked("EXAMINER_BRIEF_SCOPE_MISMATCH")
-    lot = lot_for(_json(folder / "lots.json"), write_paths)
+    lot = lot_for(_json(folder / "lots.json"), write_paths, root=root, request=request, task=task)
     public_task(root, request, task, lot=lot.get("id"))
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _lot_rules(lot)
     if (not isinstance(bound, list) or not all(isinstance(r, str) for r in bound)
             or not all(isinstance(r, str) for r in requirement_ids)
             or sorted(bound) != sorted(requirement_ids)):
@@ -338,6 +383,10 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
     existing = {rel: _read_small(root, rel) for rel in write_paths
                 if _read_small(root, rel) is not None}
     deferred = deferred_for(folder)
+    # CHG-1049: a lot that reads its visual spec by exact reference: the same
+    # spec, without the context's cap (the examiner reads it as GPT does).
+    by_reference = "especificacion_visual.json" in (lot.get("context_references") or [])
+    visual = visual_for(root, spec, request, lot.get("area"), capped=not by_reference)
     return {
         "schema_version": "LF_EXAMINER_BRIEF_V1",
         "issue": issue, "request": request, "task": task,
@@ -372,6 +421,11 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         "rule_coverage": rule_coverage_brief(requirement_ids),
         "rule_resolution": rule_resolution,
         "context_files": context,
+        **({"visual_spec": {"file": VISUAL_FILE, "spec_path": visual["spec_path"],
+                            "spec_sha256": visual["spec_sha256"], "suite_path": visual["suite_path"],
+                            "suite_sha256": visual["suite_sha256"], "suite_cases": visual["suite"]["cases"],
+                            "criteria_in_suite": visual["criteria_in_suite"],
+                            **({"by_reference": True} if by_reference else {})}} if visual else {}),
         "existing_write_path_content": existing,
         "publish": {
             "command": ["python3", "pilot/orchestrator/publish_exam.py",
@@ -446,6 +500,14 @@ def render_md(brief: dict) -> str:
             brief["deferred"], "La ficha deja esto para después: no se construye en este pedido. Ningún "
             "caso puede exigirlo, citarlo ni derivarse de ello; `publish_exam.py` bloquea el caso "
             "(`EXAM_CASE_UNDERIVABLE:<caso>:DIFERIDO`).")
+    if brief.get("visual_spec"):
+        vs = brief["visual_spec"]
+        lines += ["", "## Lote visual: la referencia implementa la especificación visual", "",
+                  VISUAL_INSTRUCTION, "",
+                  f"- Especificación: `{vs['spec_path']}` (sha256 `{vs['spec_sha256'][:12]}…`), "
+                  f"en `{vs['file']}` sin los criterios",
+                  f"- Suite visual: `{vs['suite_path']}`, {vs['suite_cases']} casos "
+                  f"(sha256 `{vs['suite_sha256'][:12]}…`)"]
     lines += ["", "## Pruebas visibles del lote", "```json",
               json.dumps(brief["visible_acceptance_commands"], ensure_ascii=False, indent=1),
               "```", "", "## Archivos de contexto"]
@@ -479,6 +541,14 @@ def main() -> int:
                             json.loads(args.write_paths), json.loads(args.requirement_ids),
                             args.issue)
         out.mkdir(parents=True, exist_ok=True)
+        if brief.get("visual_spec"):
+            # CHG-1075: the same bytes as the lot's context file for GPT.
+            from pilot.worker_v08.business_context import visual_bytes
+            template = _json(storage_path("requests_root", root=args.root) / args.request / "templates"
+                             / f"{public_task(args.root, args.request, args.task)}.task.json")
+            doc = visual_for(args.root, template["task_spec"], args.request, brief["area"],
+                             capped=not brief["visual_spec"].get("by_reference"))
+            (out / VISUAL_FILE).write_bytes(visual_bytes(doc))
         (out / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=1), "utf-8")
         (out / "brief.md").write_text(render_md(brief), "utf-8")
     except (BriefBlocked, ValueError) as exc:

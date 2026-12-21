@@ -31,7 +31,16 @@ threshold: 1 listing of open issues; only with such a candidate on an open
 request and a push after it became ready: 1 Worker run listing; only inside
 the alert window (one hour after the threshold, so a stale lot is not read
 every 10 minutes forever): 1 page of the issue's comments since it became
-ready and, when the notice is missing, 1 comment. Reads use the route's
+ready and, when the notice is missing, 1 comment.
+
+CHG-1150: a lot whose last attempt passed is no longer the programmer's work
+(``passed``, the one rule shared by this watchdog, the wake step, the
+programmer queue and the claim check): its native integration branch
+``lf/native-integration/<task>-run-<id>`` exists (read with the same
+``git ls-remote`` as the proposal heads) or the bot's canonical S2 verdict of
+its last attempt says ``NINGUNO`` (read from comments a caller already has).
+Until the implemented registry takes the lot out of ``candidates`` (that can
+take more than an hour), it is neither waiting nor claimable. No new call. Reads use the route's
 read-only App token when the workflow exposes it (CHG-1015). Prints
 ``API_CALLS:WATCHDOG_PROGRAMMER:<n>``.
 """
@@ -65,6 +74,10 @@ TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 REQUEST = re.compile(r"req-([1-9][0-9]*)\Z")
 RUNNING = ("queued", "in_progress", "waiting", "requested", "pending")
 REGISTRY = "pilot/registry/implemented.json"
+INTEGRATION = "lf/native-integration/"
+PASSED_INTEGRATION = "NATIVE_INTEGRATION"
+PASSED_S2 = "S2_NINGUNO"
+S2_MARKER = "LF_S2_VERDICT"
 RUNS = "actions/workflows/worker-native.yml/runs?per_page=100"
 
 
@@ -123,6 +136,56 @@ def candidates(root: Path, git, *, request: str | None = None,
     return found
 
 
+def _s2_verdict(comment, task: str) -> dict | None:
+    """The canonical S2 verdict of ``task`` in ``comment`` (bot only), or None."""
+    if not isinstance(comment, dict) or not str(comment.get("body") or "").startswith(
+            f"<!-- {S2_MARKER}:{task}:"):
+        return None
+    worker = str(ROOT / "pilot/worker_v08")
+    if worker not in sys.path:
+        sys.path.insert(0, worker)
+    import native_s2_signal
+    value = native_s2_signal.parse_verdict(comment)
+    return value if value is not None and value.get("task") == task else None
+
+
+def passed(task: str, refs, comments=None) -> str | None:
+    """CHG-1150: why the lot's last attempt passed, or None.
+
+    The one rule for "this lot is no longer the programmer's work", shared by
+    the programmer queue (``passed``), the claim check (``CLAIM_PASSED``), this
+    watchdog and the wake step (``readiness``). Either signal is enough:
+
+    * ``NATIVE_INTEGRATION``: a ``lf/native-integration/<task>-run-<id>``
+      branch exists. CP3.5 opens it only from a verified native PASS, it stays
+      after the Train merge, and while it is open (CI, Train, or attempt 3
+      waiting for human review) no new attempt is asked (CP3.6,
+      ``pending_lot_integrations``). ``refs`` are the branch names of
+      ``head_commits`` (same ``git ls-remote``).
+    * ``S2_NINGUNO``: the bot's canonical S2 verdict
+      (``native_s2_signal.parse_verdict``) of the task's last attempt (highest
+      attempt, then run) says ``NINGUNO``: the attempt passed visible and
+      hidden evaluation. ``comments`` are the request issue's comments the
+      caller already read; None when it has none.
+
+    A failed attempt, a block or an attempt still waiting for its verdict
+    give None: they keep their state."""
+    pattern = re.compile(re.escape(INTEGRATION + task) + r"-run-[1-9][0-9]*\Z")
+    if any(pattern.fullmatch(str(ref)) for ref in refs or ()):
+        return PASSED_INTEGRATION
+    verdicts = [v for v in (_s2_verdict(c, task) for c in comments or ()) if v is not None]
+    if verdicts and max(verdicts, key=lambda v: (v["attempt"], v["run_id"]))["defect_type"] == "NINGUNO":
+        return PASSED_S2
+    return None
+
+
+def integration_refs(git, task: str) -> set[str]:
+    """The task's native integration branches (``git ls-remote``, no REST)."""
+    return {line.split("\t")[1].removeprefix("refs/heads/")
+            for line in git("ls-remote", "--heads", "origin", f"{INTEGRATION}{task}-run-*").splitlines()
+            if "\t" in line}
+
+
 def heads(git, tasks: list[str], requests: list[str]) -> dict[str, int]:
     """Commit time of the remote proposal/precheck heads of ``tasks`` and of
     the block drafts of ``requests`` (``git ls-remote`` + a shallow fetch of
@@ -134,7 +197,9 @@ def head_commits(git, tasks: list[str], requests: list[str]) -> dict[str, tuple[
     """{branch: (sha, commit time)} for the heads ``heads`` reads."""
     if not tasks:
         return {}
+    # CHG-1150: the integration branches ride on the same ls-remote (``passed``).
     patterns = ([f"lf/native-proposal/{t}" for t in tasks] + [f"lf/native-precheck/{t}" for t in tasks]
+                + [f"{INTEGRATION}{t}-run-*" for t in tasks]
                 + [f"lf/chain-blocked/{r}-*" for r in requests])
     rows = [line.split("\t") for line in git("ls-remote", "--heads", "origin", *patterns).splitlines()
             if "\t" in line]
@@ -183,6 +248,8 @@ def readiness(lot: dict, refs: dict[str, int], runs: dict[str, list[dict]] | Non
     possible is not "ready" either (native_infra_retry.retry_pending): same
     attempt, same claim, no new proposal asked."""
     task, ready = lot["task"], lot["registered"]
+    if passed(task, refs):
+        return None  # CHG-1150: its last attempt passed; the registry has not caught up yet
     pushed = max([refs.get("lf/native-proposal/" + task, 0), refs.get("lf/native-precheck/" + task, 0)])
     blocked = max([t for ref, t in refs.items()
                    if ref.startswith("lf/chain-blocked/" + lot["request"] + "-")] or [0])
@@ -258,7 +325,8 @@ def sweep(root: Path, *, now: int, git, gh_read, gh_post, repo: str) -> list[str
     refs = heads(git, sorted({lot["task"] for lot in waiting}), sorted({lot["request"] for lot in waiting}))
     runs = None
     if any(max(refs.get("lf/native-proposal/" + lot["task"], 0),
-               refs.get("lf/native-precheck/" + lot["task"], 0)) >= lot["registered"] for lot in waiting):
+               refs.get("lf/native-precheck/" + lot["task"], 0)) >= lot["registered"]
+           and not passed(lot["task"], refs) for lot in waiting):  # CHG-1150: a passed lot needs no runs
         runs = runs_by_task(gh_read(f"repos/{repo}/{RUNS}"))
     out = []
     for lot in waiting:
@@ -272,6 +340,9 @@ def sweep(root: Path, *, now: int, git, gh_read, gh_post, repo: str) -> list[str
         mine = [str(c.get("body", "")) for c in comments
                 if isinstance(c, dict) and (c.get("user") or {}).get("login") == BOT]
         texts = [str(c.get("body", "")) for c in comments if isinstance(c, dict)]
+        if passed(lot["task"], refs, comments):
+            out.append(f"{lot['task']}:WATCHDOG_PROGRAMMER_PASSED")
+            continue
         for code in codes:
             if code == ROUTINE_CODE and any(f"{CLAIM}:{lot['task']}:" in t for t in texts):
                 out.append(f"{lot['task']}:{code}_CLAIMED")

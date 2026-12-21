@@ -1066,16 +1066,269 @@ def pending_data_registry(root: Path, registry: dict) -> list[str]:
             if rel not in covered]
 
 
+# CHG-1111 (owner decision 21/12/2026, PG-03 C4 "reutilización vinculante"):
+# a service a ficha rule declares (method + route, found the way the ficha
+# checklist and CHG-0975 find it) that main already serves for ANOTHER screen
+# is never built again. Three independent sources must agree, never a name:
+# the versioned OpenAPI contract that serves the operation, the controller
+# mapping of the code index, and the ATTESTED registry entries (BACKEND that
+# implemented it, CONTRATO that declared it) whose files hold those two. The
+# BACKEND obligation of the rule is then reused as is, read-only, with that
+# evidence; if the ficha declares the operation otherwise than that contract
+# (CHG-0975 comparison: statuses, codes, bodies, request) T7 stops. A new
+# request records the policy in its receipt; a stored receipt without it
+# (every request planned before) is replayed exactly as it was (rule 8).
+FOREIGN_SERVICE_POLICY = {"version": "SBX_FOREIGN_SERVICE_V1"}
+FOREIGN_SERVICE_EVIDENCE = "implemented_service_other_screen"
+_SCREEN_OF = re.compile(r"(?:REQ-)?(SBX-[A-Z0-9-]+?)-R-[A-Z0-9-]+\Z")
+
+
+def _foreign_service_valid(value) -> bool:
+    return isinstance(value, dict) and value == FOREIGN_SERVICE_POLICY
+
+
+def stored_foreign_service(root: Path, slug: str):
+    """(present, policy) of an existing receipt: older receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get("foreign_service") if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not _foreign_service_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:SERVICIO_POLITICA")
+    return True, dict(stored)
+
+
+# CHG-1112 (owner decision 21/12/2026, audit of req-1520,
+# F-LOTS-LAYOUT-RULES-NOT-REEXAMINED): a rule reused as is (REUSE_AS_IS) stays
+# covered by its fingerprint only while nothing rewrites the files that hold
+# it (its reuse_context). A lot of the rule's own area that writes one of those
+# files examines the rule again (lots.json: reexamined_requirement_ids). Only a
+# new request's receipt carries the policy; older receipts replay as they were.
+REEXAMINE_POLICY = {"version": "SBX_REEXAMINE_REWRITTEN_V1"}
+REEXAMINE_KEY = "reexamine_rewritten"
+_REEXAMINE_SKIP_AREAS = frozenset({"INFRA", "CONTRATO"})
+
+
+def reexamine_valid(value) -> bool:
+    return isinstance(value, dict) and value == REEXAMINE_POLICY
+
+
+def stored_reexamine(root: Path, slug: str):
+    """(present, policy) of an existing receipt: older receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get(REEXAMINE_KEY) if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not reexamine_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:REEXAMEN_POLITICA")
+    return True, dict(stored)
+
+
+def rewritten_reuse(reuse: dict | None, lots: list, package: dict) -> dict[str, list[dict]]:
+    """CHG-1112: {lot_id: [{"requirement_id", "paths"}]} of the rules reused as
+    is whose files that lot rewrites. Empty when the receipt has no policy.
+
+    A rule counts when its receipt row is REUSE_AS_IS (any evidence: same
+    fingerprint, proven equivalence or another screen's service) and one of
+    its reuse_context files is in the write_paths of an implementing lot (no
+    lot_kind, not INFRA/CONTRATO) of the requirement's own area. A rule that
+    lot already carries is not listed twice."""
+    if not isinstance(reuse, dict) or not reexamine_valid(reuse.get(REEXAMINE_KEY)):
+        return {}
+    from pilot.orchestrator.declared_dependencies import _req_area
+    areas = {row["requirement_id"]: _req_area(row) for row in package.get("requirements") or []
+             if isinstance(row, dict) and isinstance(row.get("requirement_id"), str)}
+    out: dict[str, list[dict]] = {}
+    for lot in lots or []:
+        if (not isinstance(lot, dict) or lot.get("lot_kind")
+                or lot.get("area") in _REEXAMINE_SKIP_AREAS):
+            continue
+        writes = {p for p in lot.get("write_paths") or [] if isinstance(p, str)}
+        carried = set(lot.get("requirement_ids") or [])
+        rows = []
+        for row in reuse.get("obligations") or []:
+            if not isinstance(row, dict) or row.get("decision") != "REUSE_AS_IS":
+                continue
+            rid = row.get("requirement_id")
+            if not isinstance(rid, str) or rid in carried or areas.get(rid) != lot.get("area"):
+                continue
+            paths = sorted({ref.get("path") for ref in row.get("reuse_context") or []
+                            if isinstance(ref, dict) and ref.get("path") in writes})
+            if paths:
+                rows.append({"requirement_id": rid, "paths": paths})
+        if rows:
+            out[str(lot.get("id"))] = sorted(rows, key=lambda r: r["requirement_id"])
+    return out
+
+
+def _screen_of(code) -> str | None:
+    match = _SCREEN_OF.fullmatch(code) if isinstance(code, str) else None
+    return match.group(1) if match else None
+
+
+def declared_services(package: dict) -> dict:
+    """{rule_code: [operation, ...]} of the services each rule's config
+    declares (ficha_request_readiness._services, as CHG-0975 reads them)."""
+    from analysis.host import ficha_request_readiness as readiness
+    from pilot.orchestrator.contract_ficha import _norm
+    out = {}
+    for rule in package.get("applicable_rules") or []:
+        if not isinstance(rule, dict) or not isinstance(rule.get("rule_code"), str):
+            continue
+        ops = set()
+        for _, node in readiness._services(rule.get("valor_config")):
+            op = readiness._op(node) if node else None
+            if op is not None:
+                ops.add(_norm(op))
+        if ops:
+            out.setdefault(rule["rule_code"], set()).update(ops)
+    return {rule: sorted(ops) for rule, ops in sorted(out.items())}
+
+
+def foreign_service_input(root: Path, package: dict, policy: dict) -> dict:
+    """What assess needs: the policy, the declared services, the ficha's API
+    projection (CHG-0975) and the versioned contracts parsed from the tree."""
+    import yaml
+    from pilot.orchestrator import contract_ficha
+    if not _foreign_service_valid(policy):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:SERVICIO_POLITICA")
+    specs = {}
+    for path in sorted((Path(root) / "contracts").glob("*.openapi.yaml")):
+        rel = path.relative_to(root).as_posix()
+        try:
+            value = None if path.is_symlink() else yaml.safe_load(path.read_text("utf-8"))
+        except (OSError, UnicodeError, yaml.YAMLError) as exc:
+            raise ReuseBlocked("REUTILIZACION_SERVICIO_INDETERMINADA:CONTRATO:" + rel) from exc
+        if not isinstance(value, dict) or not isinstance(value.get("paths"), dict):
+            raise ReuseBlocked("REUTILIZACION_SERVICIO_INDETERMINADA:CONTRATO:" + rel)
+        specs[rel] = value
+    return {"policy": dict(policy), "services": declared_services(package),
+            "declared": contract_ficha.declared(package), "specs": specs}
+
+
+def _contract_owners(spec: dict, op: str) -> set:
+    method, route = op.split(" ", 1)
+    node = ((spec.get("paths") or {}).get(route) or {}).get(method.lower())
+    ids = node.get("x-requirement-ids") if isinstance(node, dict) else None
+    return {_screen_of(x) for x in ids} if isinstance(ids, list) and ids else {None}
+
+
+def _foreign_service_row(rid: str, rule: str, index_obj: dict, registry: dict,
+                         root: Path, foreign: dict) -> dict | None:
+    """The REUSE_AS_IS row of a BACKEND obligation whose rule declares only
+    services another screen implements; None when the rule declares none of
+    them (the decision is then the usual one); a typed stop otherwise."""
+    from pilot.orchestrator import contract_ficha
+    screen = _screen_of(rule)
+    ops = foreign["services"].get(rule) or []
+    if screen is None or not ops:
+        return None
+    entries = [e for e in registry.get("entries", []) if isinstance(e, dict)]
+    found = {}
+    for op in ops:
+        providers = [e for e in entries if op in (e.get("endpoints") or [])
+                     and e.get("area") == "BACKEND" and e.get("status") == "ATTESTED"]
+        declarers = [e for e in entries if op in (e.get("endpoints") or [])
+                     and e.get("area") == "CONTRATO" and e.get("status") == "ATTESTED"]
+        code = [x for x in index_obj["entries"] if x["kind"] == "endpoint" and x["key"] == op]
+        served = [p for p, spec in foreign["specs"].items()
+                  if op in contract_ficha.contract_operations(spec)]
+        owners = ({_screen_of(c) for e in providers for c in (e.get("rule_codes") or [])}
+                  | {o for p in served for o in _contract_owners(foreign["specs"][p], op)})
+        if not (providers or declarers or code or served) or screen in owners:
+            continue  # a new service, or one of this very screen: usual decision
+        found[op] = (providers, declarers, code, served, owners)
+    if not found:
+        return None
+    if len(found) != len(ops):
+        raise ReuseBlocked("REUTILIZACION_SERVICIO_PARCIAL:" + rule + ":"
+                           + ",".join(sorted(found)))
+    controllers, contracts, registered, screens = {}, {}, [], set()
+    for op, (providers, declarers, code, served, owners) in sorted(found.items()):
+        def stop(what):
+            raise ReuseBlocked("REUTILIZACION_SERVICIO_INDETERMINADA:" + op + ":" + what)
+        if None in owners or not owners:
+            stop("PANTALLA")
+        if len({x["path"] for x in code}) != 1:
+            stop("CONTROLADOR")
+        if len(served) != 1:
+            stop("CONTRATO")
+        controller, contract = code[0]["path"], served[0]
+        implemented = [e for e in providers
+                       if controller in {f.get("path") for f in e.get("files") or []
+                                         if isinstance(f, dict)}]
+        declared_by = [e for e in declarers
+                       if contract in {f.get("path") for f in e.get("files") or []
+                                       if isinstance(f, dict)}]
+        if not implemented:
+            stop("REGISTRO")
+        if not declared_by:
+            stop("REGISTRO_CONTRATO")
+        # The latest entry of each kind, verified at its current version
+        # (T41 lineage when the file changed since): stale evidence stops.
+        provider = next(x for x in _verified_context(root, implemented[-1])
+                        if x["path"] == controller)
+        declarer = next(x for x in _verified_context(root, declared_by[-1])
+                        if x["path"] == contract)
+        if provider["sha256"] != code[0]["sha256"]:
+            stop("CONTROLADOR")
+        want = (foreign["declared"].get("operations") or {}).get(op)
+        if want is None:
+            stop("FICHA")
+        diffs = contract_ficha.compare({contract: foreign["specs"][contract]},
+                                       {"operations": {op: want}, "errors": []})
+        if diffs:
+            raise ReuseBlocked("REUTILIZACION_SERVICIO_INCOMPATIBLE:" + op + ":" + contract + ":"
+                               + ",".join(sorted({d["code"] for d in diffs})))
+        controllers[provider["path"]] = provider
+        contracts[declarer["path"]] = declarer
+        registered += [{"request": e.get("request"), "area": e.get("area"),
+                        "merge_sha": e.get("merge_sha")}
+                       for e in (implemented[-1], declared_by[-1])]
+        screens |= owners
+    owner = controllers[sorted(controllers)[0]]
+    return {"requirement_id": rid, "decision": "REUSE_AS_IS",
+            "path": owner["path"], "sha256": owner["sha256"], "write_paths": [],
+            "evidence": {"kind": FOREIGN_SERVICE_EVIDENCE, "key": rule,
+                         "operations": sorted(found), "provider_screens": sorted(screens),
+                         "contracts": [contracts[p] for p in sorted(contracts)],
+                         "registry": sorted({(r["request"], r["area"], r["merge_sha"]): r
+                                             for r in registered}.values(),
+                                            key=lambda r: (r["area"], r["merge_sha"]))},
+            "reuse_context": [controllers[p] for p in sorted(controllers)],
+            "reused_endpoints": sorted(found)}
+
+
 def assess(index_obj: dict, obligations: list[dict], *,
            current_paths: list[str] | None = None,
            registry: dict | None = None, root: Path | None = None,
            declared_dependencies: list[dict] | None = None,
            finding_policy: dict | None = None,
            schema_index: dict | None = None,
-           rule_content: dict | None = None) -> dict:
+           rule_content: dict | None = None,
+           foreign_service: dict | None = None) -> dict:
     if (index_obj.get("schema_version") != "T7_CODE_INDEX_V1"
             or not isinstance(obligations, list)):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if foreign_service is not None and (not _foreign_service_valid(foreign_service.get("policy"))
+                                        or registry is None or root is None):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:SERVICIO_POLITICA")
     if rule_content is not None and (not _rule_content_valid(rule_content.get("policy"))
                                      or not isinstance(rule_content.get("current"), dict)
                                      or set(rule_content["current"]) != {"*", "DATA"}
@@ -1113,6 +1366,13 @@ def assess(index_obj: dict, obligations: list[dict], *,
                          "reuse_context": protected if dep["adds_rule"] else [current],
                          "reused_endpoints": [dep["key"]] if dep["kind"] == "endpoint" else []})
             continue
+        if foreign_service is not None and _scope_area(obligation) == "BACKEND":
+            # CHG-1111: after a declared dependency (the ficha's own word),
+            # before the registry: a service of another screen is reused.
+            row = _foreign_service_row(rid, rule, index_obj, registry, root, foreign_service)
+            if row is not None:
+                rows.append(row)
+                continue
         if registry is not None:
             exact, related = _registry_matches(registry, rule, endpoint)
             replaced = []
@@ -1238,6 +1498,8 @@ def assess(index_obj: dict, obligations: list[dict], *,
                                   "base_commit": schema_index["base_commit"]}}
     if rule_content is not None:
         extra["rule_content"] = dict(rule_content["policy"])
+    if foreign_service is not None:
+        extra["foreign_service"] = dict(foreign_service["policy"])
     if finding_policy is None:
         return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows, **extra}
     if finding_policy.get("version") != FINDING_POLICY_VERSION:
@@ -1275,7 +1537,9 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      technical_profile: dict | None = None,
                      rule_content: dict | None = None,
                      rule_equivalence: dict | None = None,
-                     equivalence_sink: list | None = None) -> dict:
+                     equivalence_sink: list | None = None,
+                     foreign_service: dict | None = None,
+                     reexamine: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1297,7 +1561,10 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                     declared_dependencies=declared_dependencies,
                     finding_policy=finding_policy,
                     **({"schema_index": schema_index} if schema_index is not None else {}),
-                    **({"rule_content": content} if content is not None else {}))
+                    **({"rule_content": content} if content is not None else {}),
+                    # CHG-1111: only a new request (or a receipt that recorded it).
+                    **({"foreign_service": foreign_service_input(root, package, foreign_service)}
+                       if foreign_service is not None else {}))
     output = folder / "reuse_assessment.json"
     if rule_equivalence is not None:
         # CHG-1020: a new receipt proves now (database) that main meets a
@@ -1321,6 +1588,11 @@ def write_assessment(root: Path, slug: str, package: dict, *,
         if not _technical_profile_valid(technical_profile):
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA:PERFIL_TECNICO")
         report = {**report, "technical_profile": dict(technical_profile)}
+    if reexamine is not None:
+        # CHG-1112: only a new request (or a receipt that recorded it).
+        if not reexamine_valid(reexamine):
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:REEXAMEN_POLITICA")
+        report = {**report, REEXAMINE_KEY: dict(reexamine)}
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):

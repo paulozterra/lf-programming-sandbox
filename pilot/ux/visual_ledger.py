@@ -95,16 +95,36 @@ GATE_COMMAND = "frontend-visual-suite"
 def gated_suite(task_spec: dict | None) -> str | None:
     """The ficha suite a registered task ran (``frontend-visual-suite``,
     CHG-1006), or None: a lot that never ran the visual gate records nothing,
-    so a later request never reuses what was not measured."""
-    from pilot.worker_v08.playwright_gate import VISUAL_SUITE_FILE
+    so a later request never reuses what was not measured. CHG-1047: a part
+    of a split lot that ran only some components (``--elements``) did not
+    run the suite either: None (the last part runs it whole)."""
+    scope = gate_scope(task_spec)
+    return scope["suite"] if scope is not None and scope["elements"] is None else None
+
+
+def gate_scope(task_spec: dict | None) -> dict | None:
+    """CHG-1047: {"suite", "elements", "part_elements"} of the visual gate a
+    task runs (elements None: every case), or None without the gate."""
+    from pilot.worker_v08.playwright_gate import VISUAL_SUITE_FILE, BrowserBlocked, element_list
     for cmd in (task_spec or {}).get("acceptance_commands") or []:
         argv = cmd.get("argv") if isinstance(cmd, dict) else None
         if cmd.get("name") != GATE_COMMAND or not isinstance(argv, list) or "--suite-file" not in argv:
             continue
         at = argv.index("--suite-file") + 1
         path = argv[at] if at < len(argv) else None
-        if isinstance(path, str) and VISUAL_SUITE_FILE.fullmatch(path):
-            return path
+        if not (isinstance(path, str) and VISUAL_SUITE_FILE.fullmatch(path)):
+            continue
+        found = {}
+        for flag in ("--elements", "--part-elements"):
+            at = argv.index(flag) + 1 if flag in argv else None
+            value = argv[at] if at is not None and at < len(argv) else None
+            if at is not None and not isinstance(value, str):
+                return None
+            try:
+                found[flag] = element_list(value)
+            except BrowserBlocked:
+                return None
+        return {"suite": path, "elements": found["--elements"], "part_elements": found["--part-elements"]}
     return None
 
 

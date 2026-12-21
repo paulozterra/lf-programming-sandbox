@@ -263,10 +263,16 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                      if isinstance(p, str) and REUSE_REPORT.fullmatch(p)) == 1
     view_extra: dict = {}
     foreign_extra: dict = {}
+    reference_extra: dict = {}
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
         # CHG-1021: the view, when asked for; CHG-1061: the foreign sources out.
-        extra = {**memory_extra, **view_extra, **foreign_extra}
+        # CHG-1049: the screen-wide material by exact reference, last.
+        extra = {**memory_extra, **view_extra, **foreign_extra, **reference_extra}
+        # CHG-1112: the text of the reused rules the lot's exam examines again
+        # (absent field: the same registration as before).
+        if "reexamined_requirement_ids" in lot:
+            extra["reexamined_requirement_ids"] = lot["reexamined_requirement_ids"]
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,
@@ -301,6 +307,19 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         print("API_CALLS:CP34_FOREIGN_SOURCES:0", file=sys.stderr)
         return True
 
+    def use_references() -> bool:
+        """CHG-1049: once, after everything else, and only for a lot the plan
+        marks (lot_split context_references: no split of it fits)."""
+        nonlocal reference_extra
+        material = lot.get("context_references")
+        if reference_extra or not material:
+            return False
+        reference_extra = {"reference_material": list(material)}
+        log(context_references="CONTEXT_REFERENCES:" + "+".join(material))
+        # API budget: decided from the plan; no GitHub call.
+        print("API_CALLS:CP34_CONTEXT_REFERENCES:0", file=sys.stderr)
+        return True
+
     while True:
         try:
             first, first_artifacts = build({}, None, None)
@@ -308,10 +327,16 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         except ContextBlocked as exc:
             # register()'s own estimate refuses even the context without EKB
             # nor memory: the view first (CHG-1021), then, where it used to
-            # stop, the foreign sources (CHG-1061).
-            if "CONTEXT_BUDGET_EXCEEDED" not in str(exc) or not (use_view() or use_foreign()):
+            # stop, the foreign sources (CHG-1061), then the references (CHG-1049).
+            # CHG-1049: for a lot that reads its visual spec by reference, the
+            # spec's own cap (it protects the context) is the same kind of stop.
+            over = "CONTEXT_BUDGET_EXCEEDED" in str(exc) or (
+                "CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE" in str(exc)
+                and "especificacion_visual.json" in (lot.get("context_references") or []))
+            if not over or not (use_view() or use_foreign() or use_references()):
                 raise
     first_view, first_foreign = dict(view_extra), dict(foreign_extra)
+    first_reference = dict(reference_extra)
     output, artifacts = first, first_artifacts
     # T56: consult the EKB for this lot (area, its skills, its paths). Only
     # a trusted step with the read secret adds ekb.md; it never blocks.
@@ -337,7 +362,8 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             over = None
             try:
                 if (ekb is None and ekb_manifest is None and not memory_extra
-                        and view_extra == first_view and foreign_extra == first_foreign):
+                        and view_extra == first_view and foreign_extra == first_foreign
+                        and reference_extra == first_reference):
                     output, artifacts = first, first_artifacts
                 else:
                     output, artifacts = build(memory_extra, ekb, ekb_manifest)
@@ -356,6 +382,9 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                 if foreign_extra:
                     from context_yield import STATUS
                     statuses["foreign_sources"] = STATUS
+                if reference_extra:
+                    statuses["context_references"] = "CONTEXT_REFERENCES:" + "+".join(
+                        reference_extra["reference_material"])
                 return output, artifacts, statuses
             if use_view():
                 rounds += 1
@@ -374,6 +403,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                 if fixed is None:
                     base, base_artifacts = ((first, first_artifacts)
                                             if view_extra == first_view and foreign_extra == first_foreign
+                                            and reference_extra == first_reference
                                             else build({}, None, None))
                     counted = template_context
                     if view_extra:
@@ -391,7 +421,8 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             log(route_ekb=ekb_status)
         # CHG-1061: where it used to stop, start the fitting again without the
         # foreign sources, with the memory and the EKB as they first came.
-        if not use_foreign():
+        # CHG-1049: then, for a lot the plan marks, with its references.
+        if not (use_foreign() or use_references()):
             break
         memory_extra, memory_status, ekb, ekb_manifest, ekb_status = start
         rounds, fixed = done + FIT_ROUNDS, None

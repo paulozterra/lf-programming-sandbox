@@ -18,7 +18,12 @@ and then calls this check with the id of that comment:
   CLAIM_LOST:<id>     another run's claim (comment <id>) came first: leave the
                       lot alone (no push, no comment);
   CLAIM_UNVERIFIED:<why>  the comments could not be read or its own comment
-                      is not among them: do not go on with it.
+                      is not among them: do not go on with it;
+  CLAIM_PASSED:<signal>  CHG-1150: the claim came first, but the lot's last
+                      attempt already passed (``programmer_watchdog.passed``,
+                      the queue's own rule: its integration branch, by
+                      ``git ls-remote``, or the bot's S2 verdict among the
+                      comments just read): leave the lot alone (no push).
 
 A claim is per attempt, so a new attempt after a verdict starts a new round.
 Only claims of the same account count (anyone can comment on a public issue),
@@ -45,6 +50,8 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from pilot.orchestrator import programmer_watchdog as wd
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "pilot/orchestrator/programmer_v1.json"
@@ -101,6 +108,19 @@ def decide(comments: list, own_id: int, task: str, attempt: int, window_minutes:
     return "CLAIM_WON"
 
 
+def still_open(verdict: str, task: str, comments: list, git) -> str:
+    """CHG-1150: a won claim of a lot whose last attempt passed is
+    ``CLAIM_PASSED:<signal>``. Same rule as the queue (no REST call: the
+    integration branches come from ``git ls-remote``; a git failure leaves
+    only the comments to judge)."""
+    try:
+        refs = wd.integration_refs(git, task)
+    except (subprocess.SubprocessError, OSError):
+        refs = set()
+    signal = wd.passed(task, refs, comments)
+    return verdict if signal is None else "CLAIM_PASSED:" + signal
+
+
 def _comments(repo: str, issue: int, since: str) -> tuple[list, int]:
     rows, calls = [], 0
     for page in range(1, MAX_PAGES + 1):
@@ -133,6 +153,8 @@ def main(argv=None) -> int:
     try:
         comments, calls = _comments(a.repo, a.issue, since)
         verdict = decide(comments, a.comment_id, a.task, a.attempt, window)
+        if verdict == "CLAIM_WON":
+            verdict = still_open(verdict, a.task, comments, lambda *args: wd._git(ROOT, *args))
     except (subprocess.SubprocessError, OSError, ValueError) as exc:
         known = str(exc) if str(exc) in ("COMMENTS_INVALID", "TOO_MANY_COMMENTS",
                                          "PROGRAMMER_CLAIM_INVALID") else None
@@ -141,7 +163,7 @@ def main(argv=None) -> int:
     print(f"API_CALLS:PROGRAMMER_ROUTINE:{calls}", file=sys.stderr)
     print(json.dumps({"issue": a.issue, "comment_id": a.comment_id, "task": a.task,
                       "attempt": a.attempt, "verdict": verdict}))
-    return 0 if verdict == "CLAIM_WON" else 3 if verdict.startswith("CLAIM_LOST") else 2
+    return 0 if verdict == "CLAIM_WON" else 3 if verdict.startswith(("CLAIM_LOST", "CLAIM_PASSED")) else 2
 
 
 if __name__ == "__main__":

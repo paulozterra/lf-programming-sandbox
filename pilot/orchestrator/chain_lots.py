@@ -743,10 +743,20 @@ def draft(root: Path, branch: str, request: str, paths: list[str],
         deny("MAIN_MOVED_BEFORE_DRAFT")
     require_open(request, lifecycle_api, root=ROOT)
     run("git", "push", "--set-upstream", "origin", branch, cwd=root)
-    body = (f"CP3.6 · {reason}\n\n"
-            f"CHG-{number:04d}; revisión independiente Claude, "
-            f"Paulo decide ready-to-merge, Train fusiona. "
-            f"No merge ni etiqueta automáticos.")
+    # CHG-1110: the closure drafts (H_REPORT evidence and CHAIN_COMPLETE
+    # candidate) are integrated by Policy C when it verifies them; every other
+    # CP3.6 draft keeps its text and its owner label.
+    if branch.startswith(("lf/evidence/", "lf/chain-complete/")):
+        body = (f"CP3.6 · {reason}\n\n"
+                f"CHG-{number:04d}; cierre del pedido: Política C lo integra si lo verifica "
+                f"(CHG-1110: lotes integrados por el Train, evidencia, informe y estado regenerados "
+                f"sobre main, CI verde); si no, dice el código en el pedido. "
+                f"El owner puede etiquetar a mano; Train fusiona.")
+    else:
+        body = (f"CP3.6 · {reason}\n\n"
+                f"CHG-{number:04d}; revisión independiente Claude, "
+                f"Paulo decide ready-to-merge, Train fusiona. "
+                f"No merge ni etiqueta automáticos.")
     require_open(request, lifecycle_api, root=ROOT)
     url = run("gh", "pr", "create", "--repo", REPO, "--base", "main",
               "--head", branch, "--draft",
@@ -1370,8 +1380,158 @@ def choose_owner_exam_issue(matches: list, key: str) -> tuple[str, dict | None]:
     return "CREATE_EXAM_REQUEST", None
 
 
+def _context_fit_notice(request: str, binding: dict, lot: dict) -> None:
+    """CHG-1046 (SHADOW): just before opening a lot's exam request, the lot
+    measured on current main with the CP3.4 assembler (context_fit). CP3.6
+    opens it only for a lot whose dependencies are integrated (none at
+    LOTS_PLANNED; a successor after its predecessor's merge), so the measure
+    is exact. Only reported: the exam request is opened as before."""
+    try:
+        from pilot.orchestrator import context_fit
+        deps = {d for d in lot.get("depends_on") or [] if isinstance(d, str)}
+        lines = context_fit.cp36_line(ROOT, request, lot, binding, deps)
+    except Exception as exc:  # noqa: BLE001 - reported, never a gate
+        lines = ["CP36_CONTEXT_FIT:UNAVAILABLE:" + type(exc).__name__,
+                 "API_CALLS:CP36_CONTEXT_FIT:0"]
+    for line in lines:
+        print(line, file=sys.stderr)
+
+
+def _context_fit_gate(request: str, binding: dict, lot: dict,
+                      split_context: tuple[dict, str] | None) -> dict | None:
+    """CHG-1048: just before CP3.6 opens a lot's exam request.
+
+    SHADOW (a request created before the policy's cut, or no ``split_context``:
+    a lot without dependencies, requested at LOTS_PLANNED and already measured
+    exactly by T7, or an owner re-request): only CHG-1046's line, as before.
+    ENFORCED: the lot measured exactly on main with its integrated
+    dependencies. It fits: None, the exam is requested as before. It does not
+    fit: no exam is requested; the lot is split (context_fit.published_split)
+    and the split plan is published as the T26 auxiliary plan PR (Policy C,
+    Train), or, when no split fits or the lot cannot be split (a part is never
+    split again), REPARTO_INSUFICIENTE: the owner decides. Never a gate on a
+    failure to measure (UNMEASURED or an error: the exam is requested)."""
+    from pilot.orchestrator import context_fit
+    try:
+        mode = (context_fit.effective_mode(ROOT, request)
+                if split_context is not None else context_fit.SHADOW)
+    except Exception:  # noqa: BLE001 - an unreadable policy is SHADOW
+        mode = context_fit.SHADOW
+    if mode != context_fit.ENFORCED:
+        _context_fit_notice(request, binding, lot)
+        return None
+    completed, head = split_context
+    task = binding["task_name"]
+    if (pending_draft(f"lf/native-registration/plan-{task}-")
+            or run("git", "ls-remote", "--heads", "origin",
+                   f"lf/native-registration/plan-{task}-{head[:12]}")):
+        return {"status": "BLOCKED", "reason_code": "PLAN_SPLIT_PENDING", "task": task}
+    try:
+        result = context_fit.published_split(ROOT, request, lot, binding, completed)
+    except Exception as exc:  # noqa: BLE001 - reported, the exam is requested
+        print("CP36_CONTEXT_FIT:UNAVAILABLE:" + type(exc).__name__, file=sys.stderr)
+        print("API_CALLS:CP36_CONTEXT_FIT:0", file=sys.stderr)
+        return None
+    for out in result["lines"]:
+        print(out, file=sys.stderr)
+    if result["verdict"] in ("SPLIT", "REFERENCES"):
+        # CHG-1049: REFERENCES publishes the plan marking the lot that reads
+        # the screen-wide material by exact reference, in the same way.
+        return publish_context_split(request, binding, completed, head, result["entry"])
+    if result["verdict"] == "INSUFFICIENT":
+        return context_split_insufficient(request, task, lot, result)
+    return None
+
+
+CP34_CONTEXT_CODES = ("CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES", "CONTEXT_BUDGET_EXCEEDED",
+                      "CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
+
+
+def context_net(request: str, binding: dict, lot: dict, completed: dict, head: str,
+                code: str) -> dict | None:
+    """CHG-1048, CP3.4 net: the registration stopped because the lot's
+    context does not fit. ENFORCED request: split it with the same rule as
+    CP3.6 (prefix CP34_CONTEXT_FIT) and publish the split plan; its exam,
+    written for the whole lot, is then retired by E2 (stale_exam.
+    split_after_exam). REPARTO_INSUFICIENTE when no split fits or the lot is
+    a part. None (the registration stays blocked as before): another code,
+    a SHADOW request, or a failure to measure."""
+    if not any(c in code for c in CP34_CONTEXT_CODES):
+        return None
+    from pilot.orchestrator import context_fit
+    try:
+        if context_fit.effective_mode(ROOT, request) != context_fit.ENFORCED:
+            return None
+        task = binding["task_name"]
+        if (pending_draft(f"lf/native-registration/plan-{task}-")
+                or run("git", "ls-remote", "--heads", "origin",
+                       f"lf/native-registration/plan-{task}-{head[:12]}")):
+            return {"status": "BLOCKED", "reason_code": "PLAN_SPLIT_PENDING", "task": task}
+        result = context_fit.published_split(ROOT, request, lot, binding, completed,
+                                             prefix="CP34_CONTEXT_FIT")
+    except Exception as exc:  # noqa: BLE001 - the registration stays blocked
+        print("CP34_CONTEXT_FIT:UNAVAILABLE:" + type(exc).__name__, file=sys.stderr)
+        return None
+    for out in result["lines"]:
+        print(out, file=sys.stderr)
+    if result["verdict"] in ("SPLIT", "REFERENCES"):
+        # CHG-1049: REFERENCES publishes the plan marking the lot that reads
+        # the screen-wide material by exact reference, in the same way.
+        return publish_context_split(request, binding, completed, head, result["entry"])
+    if result["verdict"] == "INSUFFICIENT":
+        return context_split_insufficient(request, binding["task_name"], lot, result)
+    return None
+
+
+def context_split_insufficient(request: str, task: str, lot: dict, result: dict) -> dict:
+    """CHG-1048: no split fits (or the lot cannot be split): no exam, no
+    registration; one typed notice on the request issue; the owner decides
+    (REPARTO_INSUFICIENTE, the same options as T7's decision)."""
+    code = f"REPARTO_INSUFICIENTE:{lot['id']}:{result.get('reason', 'NINGUN_REPARTO_CABE')}"
+    exam_notice(request, f"LF_CONTEXT_SPLIT:{request}:{task}", code)
+    return {"status": "BLOCKED", "reason_code": code, "task": task}
+
+
+def publish_context_split(request: str, binding: dict, completed: dict, head: str,
+                          entry: dict) -> dict:
+    """CHG-1048: the split plan as the T26 auxiliary plan PR
+    (lf/native-registration/plan-<task>-<sha>): Policy C labels it while the
+    task is not registered (registered_plan_needs_owner), the Train merges it.
+    The next sweep requests the exam of part 1 (the lot's task) on the new
+    main; the other parts follow their dependencies as any lot."""
+    from pending_plan_refresh import split as plan_split, PlanRefreshBlocked
+    task = binding["task_name"]
+    branch = f"lf/native-registration/plan-{task}-{head[:12]}"
+    close_stale_drafts(f"lf/native-registration/plan-{task}-", head[:12], request)
+    def create(root: Path):
+        try:
+            changed = plan_split(root, request, completed, entry)
+        except PlanRefreshBlocked as exc:
+            deny(str(exc))
+        if "material" in entry:
+            # CHG-1049: no split fits; same lot, same task, same rules.
+            review = draft(root, branch, request, changed,
+                           f"CHG-1049: el lote {entry['lot_id']} ({task}) no cabe en su contexto "
+                           "medido sobre main y ningún reparto cabe; lee por referencia exacta "
+                           f"({'+'.join(entry['material'])}): el registro los deja tal cual en "
+                           "main y en el contexto solo su ruta y sha256. Las reglas, la tarea y "
+                           "el examen no cambian.",
+                           f"exact references for {entry['lot_id']}")
+            return {"status": "PLAN_REFERENCES_DRAFT", "task": task, "paths": changed, **review}
+        parts = ",".join(p["id"] for p in entry["parts"])
+        review = draft(root, branch, request, changed,
+                       f"CHG-1048: el lote {entry['lot_id']} ({task}) no cabe en su contexto "
+                       f"medido sobre main; se reparte por componente en {parts} "
+                       f"(la parte 1 conserva la tarea; las demás van al final del plan). "
+                       "Ningún examen pedido todavía.",
+                       f"context split of {entry['lot_id']} before its exam")
+        return {"status": "PLAN_SPLIT_DRAFT", "task": task, "paths": changed, **review}
+    return worktree(head, branch, create)
+
+
 def request_missing_exam(request: str, binding: dict, lot: dict,
-                         owner_row: dict | None = None) -> dict:
+                         owner_row: dict | None = None,
+                         split_context: tuple[dict, str] | None = None) -> dict:
     """Single publication per (request, task, canonical template) per process.
 
     CHG-0925: with ``owner_row`` (an owner withdrawal of the exam the task's
@@ -1438,6 +1598,12 @@ def request_missing_exam(request: str, binding: dict, lot: dict,
                 run("gh", "label", "create", "exam-request", "--repo", REPO,
                     "--description", "Independent encrypted examination requested",
                     "--color", "D4C5F9")
+            gate = _context_fit_gate(request, binding, lot,
+                                     None if owner_row is not None else split_context)
+            if gate is not None:
+                # CHG-1048: no exam request for a lot that does not fit.
+                _EXAM_RUN_CACHE[key] = dict(gate)
+                return gate
             require_open(request, lifecycle_api, root=ROOT)
             created = run("gh", "issue", "create", "--repo", REPO,
                           "--title", title, "--body", body, "--label", "exam-request")
@@ -1488,7 +1654,8 @@ def request_all_lot_exams(request: str, lots: dict, bindings: dict) -> list[dict
     return outcomes
 
 
-def admit_registration(request: str, binding: dict, lot: dict, head: str) -> dict | None:
+def admit_registration(request: str, binding: dict, lot: dict, head: str,
+                       completed: dict | None = None) -> dict | None:
     """Inspect admission before any generated commit or native preparation."""
     try:
         require_open(request, lifecycle_api, root=ROOT)
@@ -1498,7 +1665,11 @@ def admit_registration(request: str, binding: dict, lot: dict, head: str) -> dic
     require_green_base(head, api)
     protected_test_conflict(ROOT, lot, binding)
     if missing_exam(ROOT, binding["task_name"]):
-        return request_missing_exam(request, binding, lot)
+        # CHG-1048: the lot task's own exam (not a variant's or a successor's).
+        own = binding.get("original_task_name", binding["task_name"]) == binding["task_name"]
+        return request_missing_exam(request, binding, lot,
+                                    split_context=(completed, head)
+                                    if own and completed is not None else None)
     return None
 
 
@@ -1954,8 +2125,11 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
         run("git", "push", "--set-upstream", "origin", branch, cwd=root)
         require_open(request, lifecycle_api, root=ROOT)
         owner = bool(reason) and reason.startswith("OWNER_UNDERIVABLE:")
+        split = bool(reason) and reason.startswith("LOT_SPLIT:")
         why = (f"el owner lo declaró no derivable de la ficha ({reason}, "
                "pilot/registry/exam_withdrawals.json)" if owner
+               else f"su lote se repartió después de publicarlo ({reason}, CHG-1048): "
+                    "el examen era del lote entero" if split
                else f"su referencia falla el ensayo T40 ({reason})" if reason
                else "se publicó antes de integrar una dependencia del lote")
         # CHG-0897: a hidden-oracle failure is not a visible command's.
@@ -1966,6 +2140,9 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
                 "Escribir un examen nuevo en el que cada caso cite la ficha fijada del pedido "
                 "(EXAMINADOR_AUTOMATICO.md §3); lo que la ficha no define no se examina."
                 if owner else
+                "Escribir el examen de esta parte con las reglas y la suite visual de su "
+                "plantilla (EXAMINADOR_AUTOMATICO.md)."
+                if split else
                 "Reescribir el examen y su referencia considerando ese comando visible.")
         url = run("gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
                   "--title", f"[E2] retiro de examen {task} ({request})",
@@ -3588,6 +3765,15 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             outcomes.append({"request": request, "lot_id": lot_id,
                              **retire_stale_exam(request, candidate, head)})
             continue
+        # CHG-1048: the lot was split (CP3.4 net) after its exam was published:
+        # that exam is for the whole lot; retire it (same governed E2 PR).
+        from stale_exam import split_after_exam
+        split_part = split_after_exam(ROOT, request, candidate) if own_exam else None
+        if split_part is not None:
+            outcomes.append({"request": request, "lot_id": lot_id,
+                             **retire_stale_exam(request, candidate, head,
+                                                 reason="LOT_SPLIT:" + split_part)})
+            continue
         # E2: a fresh exam whose reference fails its T40 rehearsal is retired
         # too (at most MAX_REHEARSAL_RETIRES per task); the examiner is told
         # which public visible command failed.
@@ -3615,15 +3801,27 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             outcomes.append({"request": request, "lot_id": lot_id,
                              "status": "EXAM_STALE_RETIRING"})
             continue
-        admission = admit_registration(request, chosen, lot, head)
+        admission = admit_registration(request, chosen, lot, head,
+                                       completed if own_exam else None)
         if admission is not None:
             from stale_exam import exam_retired
             if own_exam and exam_retired(ROOT, candidate):
                 admission = {**admission, "exam_retry": signal_exam_retry(candidate, request)}
             outcomes.append({"request": request, "lot_id": lot_id, **admission})
             continue
-        outcomes.append({"request": request, "lot_id": lot_id,
-                         **prepare_successor(request, chosen, completed, head)})
+        try:
+            prepared = prepare_successor(request, chosen, completed, head)
+        except ChainBlocked as exc:
+            # CHG-1048: CP3.4 net. A lot that reaches its registration without
+            # fitting (main changed after CP3.6 measured it) is split as before
+            # its exam; never a part (REPARTO_INSUFICIENTE: the owner decides).
+            net = (context_net(request, chosen, lot, completed, head, str(exc))
+                   if own_exam and candidate == task else None)
+            if net is None:
+                raise
+            outcomes.append({"request": request, "lot_id": lot_id, **net})
+            continue
+        outcomes.append({"request": request, "lot_id": lot_id, **prepared})
     return outcomes
 
 

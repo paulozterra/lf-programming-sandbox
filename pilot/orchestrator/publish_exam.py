@@ -589,6 +589,11 @@ def time_budget(visible_seconds: float, hidden_seconds: float) -> None:
         raise ExamBlocked("EXAM_TIME_BUDGET_EXCEEDED")
 
 
+def narrow_split_rows(root: Path, request: str, task: str, rows: list) -> list:
+    from pilot.orchestrator.lot_split import narrow
+    return narrow(root, request, task, rows)
+
+
 def lot_row(root: Path, request: str, task: str) -> dict:
     folder = storage_path("requests_root", root=root) / request
     try:
@@ -599,6 +604,8 @@ def lot_row(root: Path, request: str, task: str) -> dict:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED") from None
     scope = sorted(spec.get("write_path_patterns") or [])
     rows = [lot for lot in lots if isinstance(lot, dict) and sorted(lot.get("write_paths") or []) == scope]
+    # CHG-1047: the parts of a split lot share its write paths.
+    rows = narrow_split_rows(root, request, task, rows)
     if len(rows) != 1:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED")
     return rows[0]
@@ -610,8 +617,7 @@ def exam_signal(root: Path, request: str, task: str, script: str, trace: dict,
     constructor is given (lot rules, delivered STD-*, public paths)."""
     from pilot.orchestrator.exam_convention_v2 import build_signal, ConventionBlocked
     lot = lot_row(root, request, task)
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _rule_coverage().lot_rules(lot)
 
     def delivered_standards() -> set[str]:
         receipt = worktree / ".lf/worker-context" / task / "lf_rules.receipt.json"
@@ -933,6 +939,39 @@ VISIBLE_DIAGNOSTIC = None
 DIAGNOSTIC_TAIL_BYTES = 64 * 1024
 
 
+# CHG-1075 (owner decision 20/12/2026): in a lot that runs the screen's visual
+# suite the reference implements the visual spec even when main already meets
+# the lot's rules (req-1520, #1540). The verdict code stays as it is (stdout);
+# the hint goes to the examiner's private session only (stderr) and carries no
+# exam content: what to do, never which case failed or what the exam checks.
+VISUAL_HINT_CODES = ("EXAM_REFERENCE_EMPTY", "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visual-suite",
+                     "EXAM_REFERENCE_FAILS_VISIBLE:frontend-visible-suite")
+VISUAL_HINT = ("EXAM_HINT_LOTE_VISUAL: este lote corre frontend-visual-suite. La referencia implementa la "
+               "especificación visual (especificacion_visual.json del brief) dentro de las rutas de escritura, "
+               "con un gancho data-sbx-el por elemento, aunque las reglas del lote ya se cumplan en main; los "
+               "casos visibles con pending_lot de esta tarea también son obligatorios. --show-visible-failure "
+               "muestra en tu sesión qué caso falla, con lo esperado y lo observado. El examen oculto no examina "
+               "lo visual. Ver EXAMINADOR_AUTOMATICO.md §3.")
+
+
+def visual_hint(root: Path, request: str, task: str, code: str) -> bool:
+    """Print VISUAL_HINT (stderr) for a visual lot's empty or visibly failing
+    reference. Anything unreadable prints nothing: the verdict never changes."""
+    if not any(code == c or code.startswith(c + ":") for c in VISUAL_HINT_CODES):
+        return False
+    try:
+        from pilot.ux import visual_ledger
+        folder = storage_path("requests_root", root=root) / request
+        spec = json.loads((folder / "templates" / f"{public_task(root, request, task)}.task.json")
+                          .read_text("utf-8"))["task_spec"]
+        if visual_ledger.gated_suite(spec) is None:
+            return False
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    print(VISUAL_HINT, file=sys.stderr)
+    return True
+
+
 def show_visible_failure(argv: list, ended: str, tail: str) -> None:
     """CHG-1026 (--show-visible-failure): the examiner's own reference output,
     for its private session only; publish_exam's verdict never depends on it."""
@@ -1024,12 +1063,13 @@ def check_trace_lot(root: Path, request: str, task: str, trace: dict) -> None:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED") from None
     scope = sorted(spec.get("write_path_patterns") or [])
     rows = [lot for lot in lots if isinstance(lot, dict) and sorted(lot.get("write_paths") or []) == scope]
+    # CHG-1047: the parts of a split lot share its write paths.
+    rows = narrow_split_rows(root, request, task, rows)
     if len(rows) != 1:
         raise ExamBlocked("EXAM_TRACE_LOT_UNRESOLVED")
     lot = rows[0]
     public_task(root, request, task, lot=lot.get("id"))
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _rule_coverage().lot_rules(lot)
     # Check every lot obligation before any reference build or publication,
     # even when all failure codes use contract/request/env/STD traces.
     try:
@@ -1129,8 +1169,7 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
     if not v2 or getattr(a, "add_reference", False) and not cases:
         return None   # legacy exam already published: stays valid, listed as such
     lot = lot_row(root, a.request, a.task)
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = _rule_coverage().lot_rules(lot)
     try:
         context = module.request_context(root, a.request, lot.get("area"))
     except Exception:
@@ -1191,8 +1230,7 @@ def check_rule_coverage(root: Path, a, signal: dict | None, derivation: dict | N
     except (OSError, ValueError):
         raise ExamBlocked(erc.INVALID) from None
     lot = lot_row(root, a.request, a.task)
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids")) or []
+    bound = _rule_coverage().lot_rules(lot) or []
     try:
         return erc.build(bound, erc.covered(signal, derivation, bound), erc.declaration(raw))
     except erc.CoverageError as exc:
@@ -1605,6 +1643,7 @@ def main() -> int:
                else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
         print(str(exc))
+        visual_hint(ROOT, a.request, a.task, str(exc))
         return 1
     print(json.dumps({"status": "EXAM_READY_TO_PUBLISH", "task": a.task,
                       "mutants_killed": len(results) - 1,

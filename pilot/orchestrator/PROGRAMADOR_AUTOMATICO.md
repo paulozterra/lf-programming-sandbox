@@ -48,7 +48,11 @@ Con `--request` en una corrida de evento (el pedido del issue etiquetado); sin �
   `programmer_v1.json` (decisión del owner P7: 12 intentos por día, 2 lotes a la vez, el examen siempre primero).
 - `exam_first.pending_exams > 0` → hay exámenes por escribir: el examen va primero. Terminar; la corrida siguiente
   retoma.
-- `in_progress`, `waiting_verdict`, `blocked`: no se tocan.
+- `in_progress`, `waiting_verdict`, `blocked`, `passed`: no se tocan.
+- `passed` (CHG-1150): el último intento del lote pasó (su rama `lf/native-integration/<tarea>-run-<id>` existe o el
+  veredicto S2 del bot dice `NINGUNO`). Ya no es trabajo del programador aunque el registro de lo implementado todavía
+  no lo haya sacado; no ocupa ninguno de los lotes a la vez. La regla vive en `programmer_watchdog.passed` y es la
+  misma para la cola, el reclamo, el vigilante y el despertador: no se decide a mano.
 - Como mucho los lotes de `pending` (ya vienen limitados), en su orden.
 
 ## 2. Reclamar el lote
@@ -67,6 +71,8 @@ python3 pilot/orchestrator/programmer_claim.py --issue <n> --comment-id "$cid" -
 - `CLAIM_LOST:<id>` (código 3): otra corrida lo tomó. Dejar el lote: sin push ni más comentarios. Se puede seguir con
   el siguiente de `pending`.
 - `CLAIM_UNVERIFIED:<causa>` (código 2): repetir una vez; si sigue igual, dejar el lote y anotarlo en el resumen.
+- `CLAIM_PASSED:<señal>` (código 3, CHG-1150): el reclamo fue el primero, pero el último intento del lote ya pasó
+  (misma regla que la cola). Dejar el lote: sin push ni más comentarios; anotarlo en el resumen.
 
 ## 3. Programar (el bucle de `MODO_CONTINUO.md`)
 

@@ -553,6 +553,11 @@
 | CHG-1042 | ADDITIVE | T40 (registro y PR exam/*): un relanzamiento si falla antes de «Rehearse this authorized task with the original Worker», sin retirar el examen ni gastar su presupuesto (P1 y P2 de REINTENTO_INFRA) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1504 |
 | CHG-1043 | ADDITIVE | T9 verifica el H_REPORT con la misma función que lo publica (programadores incluidos) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1513 |
 | CHG-1044 | ADDITIVE | El registro reconoce como reemplazo la corrección de una regla cuyo contenido cambió: los tipos de cita del registro en un solo lugar, con paridad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1522 |
+| CHG-1045 | ADDITIVE | El reclamo del examinador vence: señal de vida por vuelta, aviso de la ruta a los 90 minutos sin señal y retoma automática |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1543 |
+| CHG-1046 | ADDITIVE | Una sola medida de si el contexto de un lote cabe (la de CP3.4), informada en sombra por T7 y por CP3.6 antes del examen; diseño del reparto del lote que no cabe |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1545 |
+| CHG-1047 | ADDITIVE | Reparto real en T7 del lote que no cabe: el FRONTEND se parte por componente (suite visual filtrada por elemento) y, si no hay reparto que quepa, decide el owner (REPARTO_INSUFICIENTE) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1559 |
+| CHG-1048 | ADDITIVE | CP3.6 reparte por componente el lote que no cabe antes de pedir su examen; red de CP3.4 con el mismo reparto y retiro E2 (LOT_SPLIT) del examen escrito para el lote entero |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1562 |
+| CHG-1049 | ADDITIVE | Referencia exacta bajo demanda: cuando ningún reparto cabe, el material de toda la pantalla va por ruta y sha256, tal cual en main; si ni así, decide el owner |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1563 |
 | CHG-1050 | EDITORIAL | Prototipos cifrados de Saly (login e Inicio) conectados a sus fichas (contract.visual.prototype) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1414 |
 | CHG-1051 | ADDITIVE | Perfil técnico del sandbox v1.2 (502 y 504 como error de red, P3.5) y ficha sbx_saly_login v6.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1423 |
 | CHG-1052 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1434 |
@@ -577,6 +582,8 @@
 | CHG-1072 | ADDITIVE | Rutina UX: cada issue se valida con el formato de su tipo (ux-request y ux-review), nunca en silencio; vigilante y cierre de ux-request |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1519 |
 | CHG-1073 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1488 |
 | CHG-1074 | EDITORIAL | CP3.5: integración verificada nativa req1426backend3 (run 50381322462) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1489 |
+| CHG-1075 | ADDITIVE | Lote visual: las caracterizaciones ceden ante la especificación visual (pending_lot), las nuevas no fijan estilos ni cajas, y el brief del examinador lleva la especificación y la instrucción de implementarla |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1541 |
+| CHG-1076 | EDITORIAL | Compuerta visible: la verificación por mutación se hace en la página cargada y se deshace (de 647 a unas 100 navegaciones en la suite visual del login), con vuelta al camino anterior ante cualquier diferencia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1544 |
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
 | CHG-1101 | ADDITIVE | Despliegue: sección deploy genérica y opcional del perfil del proyecto; el sandbox declara time-service y web (linux/arm64, solo local) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1498 |
 | CHG-1102 | ADDITIVE | Despliegue: Dockerfile linux/arm64 de time-service y web, ruta /health de time-service y job de CI que construye y prueba las imágenes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1499 |
@@ -587,3 +594,19 @@
 | CHG-1107 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1507 |
 | CHG-1108 | ADDITIVE | CI deploy-images: el build de la imagen de time-service resuelve Maven por el espejo T57 y el job solo construye cuando cambian sus entradas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1509 |
 | CHG-1109 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1511 |
+| CHG-1110 | ADDITIVE | Política C integra sola el cierre del pedido (evidencia, pedido completo y paquete de despliegue) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1558 |
+| CHG-1111 | ADDITIVE | T7 reutiliza, solo lectura, el servicio que otra pantalla ya implementa |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1560 |
+| CHG-1112 | ADDITIVE | Una regla reutilizada vuelve a examinarse en el lote que reescribe sus archivos |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1564 |
+| CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
+| CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
+| CHG-1200 | EDITORIAL | route-rehearsal: fecha del pedido y especificación visual sintética en t7-dry, y tipo context-split para el reparto en T7, CP3.6 y la red de CP3.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1565 |
+| CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
+| CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
+| CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
+| CHG-2004 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1533 |
+| CHG-2005 | EDITORIAL | CP3.5: integración verificada nativa req1520backend1 (run 50649840045) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1534 |
+| CHG-2006 | EDITORIAL | CP3.5: integración verificada nativa req1520frontend2 (run 50650807324) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1535 |
+| CHG-2009 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1547 |
+| CHG-2010 | EDITORIAL | CP3.5: integración verificada nativa req1520frontend3 (run 50734188504) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1548 |
+| CHG-2012 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1551 |
+| CHG-2013 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1554 |

@@ -43,7 +43,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "audit-ficha-brecha", "exam-withdrawal", "exam-contract", "std-baseline",
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
          "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path",
-         "rule-coverage", "early-t40", "shadow-proposal")
+         "rule-coverage", "early-t40", "shadow-proposal", "context-split")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -73,7 +73,8 @@ WORKER_PYTHON = "/tmp/lf-worker-control/bin/python"
 LF_PYTHON = "/usr/local/bin/lf-python"
 CANARY_TIMEOUT = 16 * 60
 API_KINDS = ("registry-diff", "sweep-dry")
-SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark", "ficha-deferred", "write-scope")
+SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark", "ficha-deferred", "write-scope",
+                  "context-split")
 # CHG-0922: t7-dry after re-marking the side's registry with its own code.
 T7_KINDS = ("t7-dry", "t7-remark")
 # CHG-0953: T7 reads refs/remotes/origin/main live (A4's dependency
@@ -82,6 +83,22 @@ T7_KINDS = ("t7-dry", "t7-remark")
 # T7 sees ("main": a commit on main); the side points origin/main there only
 # while T7 runs and puts it back. Without "main" the side sees live main.
 MAIN_REF = "refs/remotes/origin/main"
+# CHG-1200 (owner decision 21/12/2026): the date of the rehearsed request
+# ("request_date") and a synthetic visual specification for its ficha
+# ("visual_spec"), so a rehearsal exercises the paths a request created after
+# a cut takes (UX stage, context split). Without them a T7 kind is exactly as
+# before: its request dated 2026-12-07 (rule 8: every rehearsal already run,
+# and the self-test, reproduce the same facts), no visual file is written and
+# its facts carry nothing new. "now" is the run's UTC time.
+DATE_KINDS = T7_KINDS + ("context-split",)
+T7_DATE = "2026-12-07T00:00:00Z"
+REQUEST_DATE = re.compile(r"20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z")
+VISUAL_SPEC = re.compile(r"synthetic(:(?:[1-9]|1[0-2]))?")
+# context-split (CHG-1200): the side's context measure and split in T7, CP3.6
+# and the CP3.4 net (context_split_rehearsal.py), two T7 runs in disposable
+# clones plus the measures; T7 needs the disposable selector.
+CONTEXT_SPLIT_TIMEOUT = 25 * 60
+T7_ROUTE_LINE = re.compile(r"(T7_CONTEXT_[A-Z_]+|T7_UX|T7_BLOCKED|T7_DECISION_STOP):")
 REMARK_TIMEOUT = 10 * 60
 SHA_INPUT = re.compile(r"[0-9a-f]{7,40}")
 SHA40 = re.compile(r"[0-9a-f]{40}")
@@ -281,13 +298,29 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
         if kind not in T7_KINDS:
             raise Rejected("REHEARSAL_MAIN_NOT_APPLICABLE")
         case["main_sha"] = resolve_base(repo, raw["main"])
-    if kind in T7_KINDS:
+    if kind in T7_KINDS + ("context-split",):
         request = (raw.get("request") or "").strip()
         if not request:
             raise Rejected("REHEARSAL_REQUEST_MISSING")
         if not REQUEST.fullmatch(request):
             raise Rejected("REHEARSAL_REQUEST_INVALID")
         case["request"] = request
+    date = (raw.get("request_date") or "").strip()
+    if date:
+        if kind not in DATE_KINDS:
+            raise Rejected("REHEARSAL_DATE_NOT_APPLICABLE")
+        if date == "now":
+            date = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        if not REQUEST_DATE.fullmatch(date):
+            raise Rejected("REHEARSAL_DATE_INVALID")
+        case["request_date"] = date
+    visual = (raw.get("visual_spec") or "").strip()
+    if visual:
+        if kind not in DATE_KINDS:
+            raise Rejected("REHEARSAL_VISUAL_NOT_APPLICABLE")
+        if not VISUAL_SPEC.fullmatch(visual):
+            raise Rejected("REHEARSAL_VISUAL_INVALID")
+        case["visual_spec"] = visual
     if kind == "context-budget":
         tokens = (raw.get("request") or "").split()
         if not tokens:
@@ -340,7 +373,8 @@ def plan(repo: Path, environ: dict) -> list[dict]:
     if environ.get("GITHUB_REF") != "refs/heads/main":
         raise Rejected("REHEARSAL_WORKFLOW_NOT_FROM_MAIN")
     raw = {k: environ.get("INPUT_" + k.upper(), "") for k in
-           ("ref", "base", "kind", "request", "tests", "undo", "undo_ref", "max_calls", "notes")}
+           ("ref", "base", "kind", "request", "tests", "undo", "undo_ref", "max_calls", "notes",
+            "request_date", "visual_spec")}
     return [build_case(repo, raw)]
 
 
@@ -420,7 +454,9 @@ def clean_env(token: str = "") -> dict:
     return env
 
 
-def execute(argv: list[str], cwd: Path, env: dict, timeout: int = TIMEOUT) -> dict:
+def execute(argv: list[str], cwd: Path, env: dict, timeout: int = TIMEOUT,
+            keep: re.Pattern | None = None) -> dict:
+    """``keep`` (CHG-1200): also the whole lines of stderr it matches, not only its tail."""
     started = time.monotonic()
     try:
         done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True,
@@ -429,8 +465,11 @@ def execute(argv: list[str], cwd: Path, env: dict, timeout: int = TIMEOUT) -> di
     except subprocess.TimeoutExpired as exc:
         rc, out, err = "TIMEOUT", (exc.stdout or b"").decode("utf-8", "replace") if isinstance(
             exc.stdout, bytes) else (exc.stdout or ""), "REHEARSAL_TIMEOUT"
-    return {"rc": rc, "stdout_tail": out[-4000:], "stderr_tail": (err or "")[-4000:],
-            "seconds": round(time.monotonic() - started, 1)}
+    result = {"rc": rc, "stdout_tail": out[-4000:], "stderr_tail": (err or "")[-4000:],
+              "seconds": round(time.monotonic() - started, 1)}
+    if keep is not None:
+        result["kept_lines"] = [x for x in (err or "").splitlines() if keep.match(x)][:200]
+    return result
 
 
 def last_json(text: str):
@@ -465,9 +504,14 @@ def t7_side(tree: Path, case: dict, sha: str) -> dict:
     folder.mkdir(parents=True)
     (folder / "request.md").write_text(case["request"] + "\n", "utf-8")
     (folder / "request_meta.json").write_text(json.dumps(
-        {"author": "rehearsal", "date": "2026-12-07T00:00:00Z", "issue": 1}, indent=2) + "\n", "utf-8")
+        {"author": "rehearsal", "date": case.get("request_date") or T7_DATE, "issue": 1},
+        indent=2) + "\n", "utf-8")
+    # CHG-1200: only a case with a date or a synthetic visual spec says more.
+    extended = bool(case.get("request_date") or case.get("visual_spec"))
+    visual = visual_side(tree, case) if case.get("visual_spec") else None
     run = execute([sys.executable, "-m", "pilot.workflow_entrypoint", "pilot/orchestrator/t7_entry.py",
-                   "--root", ".", "--request-id", SLUG, "--base-head-sha", sha], tree, clean_env())
+                   "--root", ".", "--request-id", SLUG, "--base-head-sha", sha], tree, clean_env(),
+                  keep=T7_ROUTE_LINE if extended else None)
     result = {"command": run, "status": "T7_BLOCKED" if run["rc"] != 0 else "T7_DONE"}
     blocked = re.findall(r"T7_BLOCKED:([A-Z0-9_]+)", run["stderr_tail"])
     if blocked:
@@ -489,7 +533,40 @@ def t7_side(tree: Path, case: dict, sha: str) -> dict:
                        "areas": sorted({str(x["area"]) for x in result["lots"]}),
                        "write_paths": sorted({p for x in result["lots"] for p in x["write_paths"]}),
                        "blocked": result.get("blocked", "")}
+    if extended:
+        result["facts"].update(
+            request_date=case.get("request_date") or T7_DATE,
+            lot_ids=[lot.get("id") for lot in lots],
+            context=[x for x in run.get("kept_lines", []) if x.startswith(("T7_CONTEXT_", "T7_UX"))])
+        if visual is not None:
+            result["facts"]["visual"] = {k: visual.get(k) for k in ("status", "per", "criteria", "spec_bytes",
+                                                                    "login_spec_bytes")}
     return result
+
+
+def visual_side(tree: Path, case: dict) -> dict:
+    """CHG-1200: the synthetic visual spec of the request's ficha, in the tree only."""
+    import tempfile
+    size = case["visual_spec"].split(":", 1)[1] if ":" in case["visual_spec"] else "auto"
+    out = Path(tempfile.mkdtemp(prefix="lf-visual-")) / "visual_spec_facts.json"
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("synthetic_visual_spec.py")),
+                   str(tree), "request=" + case["request"], size, str(out)], tree, clean_env())
+    return json.loads(out.read_text("utf-8")) if out.is_file() else {
+        "status": "VISUAL_SYNTHETIC_FAILED:NO_REPORT", "rc": run["rc"]}
+
+
+def context_split_side(tree: Path, case: dict, out_dir: Path) -> dict:
+    """CHG-1200: the side's context measure and split in T7, CP3.6 and the
+    CP3.4 net (context_split_rehearsal.py), offline, in disposable clones."""
+    report, case_file = out_dir / "context_split.json", out_dir / "context_split_case.json"
+    case_file.write_text(json.dumps(case, ensure_ascii=False), "utf-8")
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("context_split_rehearsal.py")),
+                   str(tree), str(case_file), str(report)], tree, clean_env(), timeout=CONTEXT_SPLIT_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_CONTEXT_SPLIT_NO_REPORT",
+        "facts": {"status": "REHEARSAL_CONTEXT_SPLIT_NO_REPORT"}}
+    value["command"] = run
+    return value
 
 
 def pinned_main(tree: Path, case: dict):
@@ -1077,6 +1154,8 @@ def cmd_side(args) -> int:
         value = variant_path_side(tree, out.parent, read_token)
     elif kind == "rule-coverage":
         value = rule_coverage_side(tree, out.parent, read_token)
+    elif kind == "context-split":
+        value = context_split_side(tree, case, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -1152,7 +1231,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "exam-withdrawal", "exam-contract", "std-baseline", "ficha-decision",
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
                 "retire-trigger", "blocked-lot", "write-scope", "variant-path",
-                "rule-coverage", "early-t40", "shadow-proposal"):
+                "rule-coverage", "early-t40", "shadow-proposal", "context-split"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},
@@ -1217,6 +1296,10 @@ def summary_markdown(artifact: dict) -> str:
         lines.append(f"- pedido: `{case['request']}`")
     if case.get("main_sha"):
         lines.append(f"- main fijado: `{case['main_sha'][:12]}`")
+    if case.get("request_date"):
+        lines.append(f"- fecha del pedido: `{case['request_date']}`")
+    if case.get("visual_spec"):
+        lines.append(f"- especificación visual: `{case['visual_spec']}`")
     if case.get("undo"):
         lines.append(f"- U: `{case['undo']}`" + (f" (de `{case['undo_from_sha'][:12]}`)"
                                                  if case.get("undo_from_sha") else ""))

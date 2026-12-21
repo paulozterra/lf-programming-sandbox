@@ -350,15 +350,25 @@ class _FakeElement:
 
     def evaluate(self, js, arg):
         if js == gate.MUTATION_JS:
-            self.page.mutated = self.spec.get("mutable", True)
+            self.page.mutations += 1
+            # "fresh_only": the mutation shows only on a freshly loaded page
+            # (a page that the in-page check cannot judge, CHG-1076).
+            fresh = self.page.loads_since_case > 0
+            self.page.mutated = self.spec.get("mutable", True) and (fresh or not self.spec.get("fresh_only"))
             return self.spec.get("mutable_ok", True)
+        if js == gate.SNAPSHOT_JS:
+            return {"attr": None, "mutated": self.page.mutated, "sticky": self.page.dirty}
+        if js == gate.RESTORE_JS:
+            self.page.mutated = False
+            self.page.dirty = bool(self.spec.get("sticky"))   # the page does not come back
+            return None
         if self.page.mutated:
             return "mutated"
         return self.spec.get("css", {}).get(arg, "")
 
     def bounding_box(self):
         if self.page.mutated:
-            return {"width": 9999, "height": 9999}
+            return {"width": 9999, "height": 9999, "x": 9999, "y": 9999}
         return self.spec.get("box")
 
 
@@ -377,13 +387,15 @@ class _FakeLocator:
 class _FakePage:
     def __init__(self, dom):
         self.dom, self.visits, self.mutated = dom, [], False
+        self.mutations, self.dirty, self.loads_since_case = 0, False, 0
 
     def set_viewport_size(self, size):
         pass
 
     def goto(self, url, **kw):
         self.visits.append(url)
-        self.mutated = False
+        self.mutated = self.dirty = False
+        self.loads_since_case += 1
         return type("Response", (), {"status": self.dom.get("__status__", 200)})()
 
     def locator(self, selector):
@@ -449,6 +461,60 @@ def test_mutation_check_still_rejects_a_non_discriminating_case():
     page = _FakePage({".form": {"css": {"max-width": "512px"}, "mutable": False}})
     failures, _ = gate.run_suite(page, [case], 1000, mutate=True)
     assert [f["property"] for f in failures] == ["css:max-width"]
+
+
+def _counting(page):
+    """Reset the fake's load counter when run_suite starts a case (case_mismatches)."""
+    real = gate.case_mismatches
+
+    def wrapped(p, case, timeout_ms):
+        result = real(p, case, timeout_ms)
+        p.loads_since_case = 0
+        return result
+    return wrapped
+
+
+BOX_CASE = {"id": "c-box", "selector": "#f", "css": {"max-width": "560px"},
+            "box": {"width": 512, "height": 64, "x": 10, "y": 20, "tolerance_px": 2}}
+BOX_DOM = {"#f": {"css": {"max-width": "560px"}, "box": {"width": 512, "height": 64, "x": 10, "y": 20}}}
+
+
+def test_chg1076_mutations_run_in_the_loaded_page(monkeypatch):
+    """CHG-1076: one navigation per case; every mutation still runs and still fails the case."""
+    monkeypatch.setattr(gate, "case_mismatches", _counting(None))
+    page = _FakePage(BOX_DOM)
+    assert gate.run_suite(page, [BOX_CASE], 1000, mutate=True) == ([], 0)
+    assert len(page.visits) == 1 and page.mutations == len(gate.mutations(BOX_CASE)) == 5
+
+
+def test_chg1076_a_page_that_does_not_come_back_is_loaded_again(monkeypatch):
+    monkeypatch.setattr(gate, "case_mismatches", _counting(None))
+    page = _FakePage({"#f": {**BOX_DOM["#f"], "sticky": True}})
+    assert gate.run_suite(page, [BOX_CASE], 1000, mutate=True) == ([], 0)
+    # the case's load, then one fresh load before each of the 4 later mutations
+    assert len(page.visits) == 5 and page.mutations == 5
+
+
+def test_chg1076_an_in_page_rejection_is_judged_on_fresh_pages(monkeypatch):
+    """A case the in-page check would reject is checked again as before: the
+    fresh verdict counts (here it discriminates, so it passes)."""
+    monkeypatch.setattr(gate, "case_mismatches", _counting(None))
+    page = _FakePage({"#f": {**BOX_DOM["#f"], "fresh_only": True}})
+    assert gate.run_suite(page, [BOX_CASE], 1000, mutate=True) == ([], 0)
+    assert len(page.visits) == 1 + 5 and page.mutations == 1 + 5
+    # and a case that does not discriminate is still rejected, with the same code
+    page = _FakePage({"#f": {**BOX_DOM["#f"], "mutable": False}})
+    failures, _ = gate.run_suite(page, [BOX_CASE], 1000, mutate=True)
+    assert [f["code"] for f in failures] == ["BROWSER_CASE_NOT_DISCRIMINATING:c-box"]
+    page = _FakePage({"#f": {**BOX_DOM["#f"], "mutable_ok": False}})
+    failures, _ = gate.run_suite(page, [BOX_CASE], 1000, mutate=True)
+    assert [f["code"] for f in failures] == ["BROWSER_CASE_NOT_MUTABLE:c-box"]
+
+
+def test_chg1076_discriminates_without_an_element_loads_the_page_first():
+    page = _FakePage(BOX_DOM)
+    gate.discriminates(page, BOX_CASE, 1000)
+    assert len(page.visits) == 1 and page.mutations == 5
 
 
 def test_report_fits_the_worker_excerpt_and_is_not_redacted(capsys):

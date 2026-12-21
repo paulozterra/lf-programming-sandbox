@@ -70,5 +70,14 @@ def binding(root: Path, run: str, cfg: dict | None = None) -> dict | None:
     return {"fixture": source.name, "path": rel, "cases": len(suite["cases"])}
 
 
-def command(path: str) -> list[str]:
-    return ["python3", GATE, "--suite-file", path, "--mutation-check"]
+def command(path: str, elements: list[str] | None = None,
+            part_elements: list[str] | None = None) -> list[str]:
+    """CHG-1047: a part of a lot split by component runs its components'
+    cases (``--elements``; the last part runs the whole suite) and names its
+    own (``--part-elements``). Without them, exactly the command of before."""
+    argv = ["python3", GATE, "--suite-file", path, "--mutation-check"]
+    if elements is not None:
+        argv += ["--elements", ",".join(elements)]
+    if part_elements is not None:
+        argv += ["--part-elements", ",".join(part_elements)]
+    return argv
