@@ -303,3 +303,39 @@ def test_pg06_replays_the_decision_on_its_historical_view(tree, before, tmp_path
                     declared_dependencies=deps,
                     foreign_service=foreign_service_input(view, package, dict(FOREIGN_SERVICE_POLICY)))
     assert replay == _run(tree, package, deps)
+
+
+# --- the rule ledger (CHG-0944) counts the reuse as coverage ---------------------
+
+def _ledger(package, report):
+    from pilot.orchestrator import rule_ledger
+    rows = _by_id(report)
+    lots = {"lots": [{"id": "SOL-" + area, "area": area, "write_paths": [],
+                      "requirement_ids": sorted(
+                          r["requirement_id"] for r in package["requirements"]
+                          if r["scope_id"].endswith("-" + area)
+                          and rows[r["requirement_id"]]["decision"] != "REUSE_AS_IS")}
+                     for area in ("BACKEND", "FRONTEND", "DATA")]}
+    rules = rule_ledger.analysis_rules(package)
+    return {r["rule_code"]: r for r in rule_ledger.plan(package, lots, report, rules)["rules"]}
+
+
+def test_the_ledger_covers_the_rule_with_the_reuse_and_its_frontend_lot(tree, before):
+    from pilot.orchestrator import rule_ledger
+    package, deps = before
+    row = _ledger(package, _run(tree, package, deps))[R_LOGOUT]
+    assert row["state"] == rule_ledger.LOTE_Y_OTRA_PANTALLA and not row["pending"]
+    backend = next(e for e in row["requirements"] if e["requirement_id"] == "REQ-" + R_LOGOUT)
+    assert backend["covered_by"] == FOREIGN_SERVICE_EVIDENCE
+    assert backend["service"] == {"operations": [LOGOUT], "provider_screens": ["SBX-SALY-LOGIN"]}
+
+
+def test_the_ledger_without_the_policy_keeps_its_rule(tree, before):
+    """A reuse row of this kind in a receipt without the policy is not
+    coverage: the ledger stays as it was (reused without fingerprint)."""
+    from pilot.orchestrator import rule_ledger
+    package, deps = before
+    report = _run(tree, package, deps)
+    report.pop("foreign_service")
+    row = _ledger(package, report)[R_LOGOUT]
+    assert [p["state"] for p in row["pending"]] == [rule_ledger.SIN_HUELLA]
