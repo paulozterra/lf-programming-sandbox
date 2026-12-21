@@ -591,7 +591,7 @@
 | CHG-1107 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1507 |
 | CHG-1108 | ADDITIVE | CI deploy-images: el build de la imagen de time-service resuelve Maven por el espejo T57 y el job solo construye cuando cambian sus entradas |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1509 |
 | CHG-1109 | EDITORIAL | CP3.6: encadenamiento gobernado req-1426 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1511 |
-| CHG-1110 | ADDITIVE | Política C integra sola el cierre del pedido (evidencia, pedido completo y paquete de despliegue) |  | paulozterra |  |
+| CHG-1110 | ADDITIVE | Política C integra sola el cierre del pedido (evidencia, pedido completo y paquete de despliegue) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1558 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
