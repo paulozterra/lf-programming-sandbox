@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from pilot import pinned_repo
+from pilot.ux import spec_testing
 from pilot.ux import ux_issue, ux_request, ux_review_request, ux_watchdog, visual_closure
 
 # main after #1514 and #1517: req-1426 closed with its visual ledger, the login's
@@ -47,6 +48,10 @@ def root(tmp_path_factory) -> Path:
     for path in [STATE, f"{FICHA}/screen_contract.json", f"{FICHA}/visual_spec.json"]:
         (out / path).parent.mkdir(parents=True, exist_ok=True)
         (out / path).write_bytes(pinned_repo.show(path, MAIN))
+    # CHG-1077: the pinned spec v2 is not ready under the new rule; these tests
+    # are about the issue's answer, so they read it as a ready spec.
+    spec = spec_testing.as_enforceable(json.loads((out / FICHA / "visual_spec.json").read_text("utf-8")))
+    (out / FICHA / "visual_spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=1) + "\n", "utf-8")
     return out
 
 

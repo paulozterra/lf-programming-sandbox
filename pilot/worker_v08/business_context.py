@@ -16,6 +16,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.config.project_config import storage_path, storage
 
 import json
+import os
 from pathlib import Path
 import re
 
@@ -202,6 +203,25 @@ VISUAL_NOTE = ("Especificación visual de la pantalla (CHG-1009), derivada del p
                "no es APPROVED no se usa: va su fallback.")
 VISUAL_SCHEMA = "LF_LOT_VISUAL_SPEC_V2"
 VISUAL_MAX_BYTES = 48_000
+# CHG-1077: the V3 form (states, dialog anatomy, edges) of a screen; the lot
+# itself must still fit max_context_bytes (context_fit, CP3.4).
+VISUAL_MAX_BYTES_V3 = 64_000
+# CHG-1077: a suite with states (gate steps: mocks, fills, clicks) or with the
+# new assertions (font, asset, alpha, relative, round, inside_viewport) is
+# written in the V3 form: each case under its selector, keyed by its id
+# without the common prefix, with only its assertions; the steps of each
+# state once. A suite without them keeps the V2 form, byte for byte.
+VISUAL_SCHEMA_V3 = "LF_LOT_VISUAL_SPEC_V3"
+VISUAL_NOTE_V3 = (" Forma V3 (CHG-1077): en suite.by_selector cada caso va con su id sin el prefijo "
+                  "suite.case_id_prefix (<tamaño>-<tema>[-<estado>]-<elemento>[-<parte>]) y solo sus aserciones; "
+                  "cada selector se escribe con su gancho sin el prefijo suite.hook_prefix: E es "
+                  "[data-sbx-el=\"<hook_prefix>E\"] y E:PARTE es [data-sbx-part=\"<hook_prefix>E:PARTE\"]; "
+                  "los pasos de cada estado (mocks de la API, llenado, clics) van una vez en suite.state_steps y la "
+                  "prueba los corre antes de medir; los tamaños de borde (edge_viewports) prueban que nada se sale "
+                  "de la ventana.")
+HOOK_SELECTOR = re.compile(r'\[data-sbx-(el|part)="([A-Z0-9:_-]+)"\]')
+NEW_CASE_KEYS = ("setup", "font", "asset", "alpha", "relative", "round", "inside_viewport")
+V3_ASSERTION_KEYS = ("css", "box", "font", "asset", "alpha", "relative", "round", "inside_viewport")
 
 
 def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) -> dict | None:
@@ -242,14 +262,16 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str) ->
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_DESALINEADA")
     import hashlib
     cases = json.loads(expected.decode("utf-8"))
-    doc = {"schema_version": VISUAL_SCHEMA, "note": VISUAL_NOTE, "run": slug, "area": area,
+    v3 = any(k in case for case in cases["cases"] for k in NEW_CASE_KEYS)
+    doc = {"schema_version": VISUAL_SCHEMA_V3 if v3 else VISUAL_SCHEMA,
+           "note": VISUAL_NOTE + (VISUAL_NOTE_V3 if v3 else ""), "run": slug, "area": area,
            "fixture": spec["fixture"], "spec_path": spec_path.as_posix(),
            "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
            "suite_sha256": hashlib.sha256(expected).hexdigest(),
            "criteria_in_suite": len(spec["criteria"]),
            "spec": {k: v for k, v in spec.items() if k != "criteria"},
-           "suite": _compact_suite(cases, spec)}
-    if len(visual_bytes(doc)) > VISUAL_MAX_BYTES:
+           "suite": _compact_suite_v3(cases, spec) if v3 else _compact_suite(cases, spec)}
+    if len(visual_bytes(doc)) > (VISUAL_MAX_BYTES_V3 if v3 else VISUAL_MAX_BYTES):
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE")
     return doc
 
@@ -270,6 +292,59 @@ def _compact_suite(suite: dict, spec: dict) -> dict:
         row.update({k: case[k] for k in ("css", "box") if k in case})
         by_selector.setdefault(case["selector"], []).append(row)
     return {"path": paths[0], "covers": suite["covers"], "cases": len(suite["cases"]),
+            "by_selector": by_selector}
+
+
+def _compact_suite_v3(suite: dict, spec: dict) -> dict:
+    """CHG-1077: the V3 form (see VISUAL_SCHEMA_V3). Nothing is left out:
+    the full id is case_id_prefix + its key; the screen size and the theme
+    are in the key; a state's steps are in state_steps."""
+    from pilot.ux import visual_tests
+    codes = {(v["width"], v["height"])
+             for v in list(spec["viewports"]) + list(spec.get("edge_viewports") or [])}
+    states = {json.dumps(visual_tests.setup_steps(spec, row["state"]), sort_keys=True): row["state"]
+              for row in spec.get("states") or []}
+    prefix = "ux-" + visual_tests._slug(spec["fixture"]) + "-"
+    paths = sorted({c["path"] for c in suite["cases"]})
+    if len(paths) != 1:
+        _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+    # the screen's element prefix (<SCREEN>-EL-), common to every hook
+    hook_prefix = os.path.commonprefix(
+        [c["element"] for c in spec["criteria"]] + [c["anchor"]["element"] for c in spec["criteria"] if "anchor" in c])
+    hook_prefix = hook_prefix[:hook_prefix.rfind("-") + 1]
+
+    def short(selector: str) -> str:
+        found = HOOK_SELECTOR.fullmatch(selector)
+        if not found or not found.group(2).startswith(hook_prefix):
+            _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+        return found.group(2)[len(hook_prefix):]
+
+    def short_step(step: dict) -> dict:
+        kind, value = next(iter(step.items()))
+        if kind == "fill":
+            return {kind: {**value, "selector": short(value["selector"])}}
+        if kind in ("click", "wait", "hover", "focus"):
+            return {kind: short(value)}
+        return step
+
+    by_selector: dict = {}
+    used: dict = {}
+    for case in suite["cases"]:
+        size = (case["viewport"]["width"], case["viewport"]["height"])
+        if size not in codes or not case["id"].startswith(prefix):
+            _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+        if "setup" in case:
+            state = states.get(json.dumps(case["setup"], sort_keys=True))
+            if state is None:
+                _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
+            used[state] = [short_step(step) for step in case["setup"]]
+        row = {k: case[k] for k in V3_ASSERTION_KEYS if k in case}
+        if "relative" in row:
+            row["relative"] = [{**{k: v for k, v in rel.items() if k != "selector"},
+                                "anchor": short(rel["selector"])} for rel in row["relative"]]
+        by_selector.setdefault(short(case["selector"]), {})[case["id"][len(prefix):]] = row
+    return {"path": paths[0], "covers": suite["covers"], "cases": len(suite["cases"]),
+            "case_id_prefix": prefix, "hook_prefix": hook_prefix, "state_steps": {k: used[k] for k in sorted(used)},
             "by_selector": by_selector}
 
 

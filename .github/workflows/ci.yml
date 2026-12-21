@@ -484,6 +484,8 @@ jobs:
           python3 -m pytest -q pilot/ux/test_chg1072_ux_issue.py -p no:cacheprovider
           # CHG-1075: visual lot plan (characterizations yield to the visual spec) and the examiner's brief
           python3 -m pytest -q pilot/ux/test_chg1075_visual_lot_plan.py -p no:cacheprovider
+          # CHG-1077: what the spec defines is enforced (states with API mocks, anatomy, edges, approval).
+          python3 -m pytest -q pilot/ux/test_chg1077_states_gate.py -p no:cacheprovider
       - name: T20 runner labels pinned across all 26 workflows (offline)
         run: python3 -m pilot.workflow_entrypoint pilot/test_t20_runner_pin.py
       - name: T25.1 GitHub typed paginated list and complete CP3.6 sweep isolation (offline)

@@ -84,27 +84,34 @@ def test_gated_frontend_lot_gets_the_spec_beside_pantalla(pinned):
     doc = json.loads(after["especificacion_visual.json"])
     raw = (pinned / FICHA / "visual_spec.json").read_bytes()
     spec = json.loads(raw)
-    assert doc["schema_version"] == "LF_LOT_VISUAL_SPEC_V2" and doc["area"] == "FRONTEND"
+    # CHG-1077: a spec derived today has states and FONT criteria: the V3 form
+    # (the V2 form, byte for byte, for a suite without them: test_chg1077).
+    assert doc["schema_version"] == "LF_LOT_VISUAL_SPEC_V3" and doc["area"] == "FRONTEND"
     assert doc["spec_sha256"] == hashlib.sha256(raw).hexdigest() and doc["suite_path"] == SUITE
     assert doc["spec"] == {k: v for k, v in spec.items() if k != "criteria"}  # verbatim, criteria in the suite
     assert doc["criteria_in_suite"] == len(spec["criteria"]) > 0
     assert {"composition", "scale", "components", "hooks", "assets", "requirements"} <= set(doc["spec"])
-    assert len(after["especificacion_visual.json"]) <= bc.VISUAL_MAX_BYTES
+    assert len(after["especificacion_visual.json"]) <= bc.VISUAL_MAX_BYTES_V3
     # CHG-1061: every case of the suite, compact, with nothing left out.
     suite_raw = (pinned / SUITE).read_bytes()
     suite = json.loads(suite_raw)
     assert doc["suite_sha256"] == hashlib.sha256(suite_raw).hexdigest()
     assert doc["suite"]["path"] == {c["path"] for c in suite["cases"]}.pop()
     assert doc["suite"]["covers"] == suite["covers"] and doc["suite"]["cases"] == len(suite["cases"])
-    codes = {(v["width"], v["height"]): v["code"] for v in spec["viewports"]}
-    flat = {row["id"]: (selector, row) for selector, rows in doc["suite"]["by_selector"].items()
-            for row in rows}
+    compact = doc["suite"]
+    flat = {compact["case_id_prefix"] + key: (selector, row)
+            for selector, rows in compact["by_selector"].items() for key, row in rows.items()}
     assert len(flat) == len(suite["cases"])
     for case in suite["cases"]:
         selector, row = flat[case["id"]]
-        assert selector == case["selector"] and row["color_scheme"] == case["color_scheme"]
-        assert row["viewport"] == codes[(case["viewport"]["width"], case["viewport"]["height"])]
-        assert (row.get("css"), row.get("box")) == (case.get("css"), case.get("box"))
+        attribute = "part" if ":" in selector else "el"
+        assert case["selector"] == f'[data-sbx-{attribute}="{compact["hook_prefix"]}{selector}"]'
+        assert (row.get("css"), row.get("box"), row.get("font")) == (case.get("css"), case.get("box"),
+                                                                    case.get("font"))
+        if "setup" in case:
+            state = next(st for st, steps in compact["state_steps"].items()
+                         if len(steps) == len(case["setup"]))
+            assert state in case["id"].upper().replace("-", "_")
     assert b"\n  " not in after["especificacion_visual.json"]             # written compact
 
 

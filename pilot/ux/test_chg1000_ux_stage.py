@@ -166,19 +166,23 @@ def test_requirements_and_content_fingerprints(spec):
 
 def test_generated_suite_is_accepted_by_the_visible_gate(spec):
     suite = visual_tests.generate(spec)
-    assert len(suite["cases"]) == 48 and len({c["id"] for c in suite["cases"]}) == 48
+    # CHG-1077: 48 default cases, plus the open dialog (6 viewport x theme)
+    # reached with the spec's setup: it is GATE now, nothing is left to REVIEW.
+    assert len(suite["cases"]) == 54 and len({c["id"] for c in suite["cases"]}) == 54
     for case in suite["cases"]:
         assert gate.check_case(case) is case
         assert case["selector"].startswith('[data-sbx-el="SBX-SALY-LOGIN-EL-')
         assert case["color_scheme"] in ("light", "dark") and case["path"] == "/saly-login"
         assert case["derived_from"].startswith("visual_spec SBX-SALY-LOGIN v1: VC-")
-    assert suite["covers"] == ["REQ-SBX-SALY-LOGIN-VR-" + x for x in ("BRAND", "CARD", "CONTROLS", "TYPE")]
+    assert suite["covers"] == ["REQ-SBX-SALY-LOGIN-VR-" + x for x in ("BRAND", "CARD", "CONTROLS", "DIALOG", "TYPE")]
     card = next(c for c in suite["cases"] if c["id"] == "ux-sbx-saly-login-desktop-light-layout")
     assert card["box"] == {"width": 500, "x": 470, "tolerance_px": 4}
     assert card["css"]["border-radius"] == "24px"
-    review = visual_tests.review_items(spec)
-    assert review and {c["check"] for c in review} == {"REVIEW"}
-    assert any(c["element"].endswith("ERROR-DIALOG") for c in review)
+    dialog = [c for c in suite["cases"] if "setup" in c]
+    assert len(dialog) == 6 and all(c["selector"].endswith('ERROR-DIALOG"]') for c in dialog)
+    assert dialog[0]["setup"] == [{"click": '[data-sbx-el="SBX-SALY-LOGIN-EL-SUBMIT"]'},
+                                  {"wait": '[data-sbx-el="SBX-SALY-LOGIN-EL-ERROR-DIALOG"]'}]
+    assert visual_tests.review_items(spec) == []
     assert visual_tests.suite_path(spec) == "frontend/visible-tests/ux-sbx-saly-login.json"
 
 
