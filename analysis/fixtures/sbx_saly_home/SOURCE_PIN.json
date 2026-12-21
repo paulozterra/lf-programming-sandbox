@@ -6,17 +6,17 @@
   "files": [
     {
       "file": "screen_contract.json",
-      "sha256": "eee1c0c0cfcca6d6f89891464e1fc3e0b6aa15fc92b9a7af021782b4cc93677e",
+      "sha256": "63a6eaf4cdbe90a419a7c7d8da52e5def69496d03cfd55991035723f03ded311",
       "imitates": "lf_ops.fn_screen_contract_v1"
     },
     {
       "file": "direct_rules.json",
-      "sha256": "45958db2dcf76a2e75097ab14fb8e1e3d20aa648b0a2bb62fa75c6dadff8e8b8",
+      "sha256": "b84452df031b43fd28bb605ff44295575e42431f46a77c194beb90c5ceedf0e5",
       "imitates": "lf_ops.pantallas + lf_ops.reglas_pantallas + lf_ops.reglas"
     },
     {
       "file": "effective_rules.json",
-      "sha256": "9ce70ba37341cf4a4550b9d75b807171fca3b291c3f9acd94d82b6761ef1b0bb",
+      "sha256": "1c1e1a54ad577f85dd2d4886d57c2958fb652c22cf4e0e143213cf15d195534b",
       "imitates": "programacion.fn_input_effective_rule_links_v1"
     },
     {
@@ -26,7 +26,7 @@
     },
     {
       "file": "elements.json",
-      "sha256": "2411b63458e924493587f3fdcd46ef6fcc94e376dae94e1259f7e60faa0cbbb1",
+      "sha256": "ecc5065e8532eee0dae88ae391c3c6c23e28706ea04ed075f9d521298099fed0",
       "imitates": "lf_ops.pantalla_elementos"
     },
     {
@@ -61,7 +61,7 @@
     },
     {
       "file": "decision_asof.json",
-      "sha256": "0c2fc7e2ec20e9c3f14b05ec6eb4f26ca2dd49d3adf307f1a158d8d3ee32f6d6",
+      "sha256": "1e452a52b888d632aff2c26b8949a437b4690567f996dfda7e86a61353b3ec0c",
       "imitates": "public.fn_lf_decision_context_asof_resolve_v1"
     }
   ]

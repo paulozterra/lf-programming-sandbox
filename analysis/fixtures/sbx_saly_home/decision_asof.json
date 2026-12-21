@@ -2,5 +2,34 @@
   "imitates": "public.fn_lf_decision_context_asof_resolve_v1",
   "schema_version": "LF_DECISION_CONTEXT_ASOF_RESOLUTION_V1",
   "state": "UNKNOWN",
-  "subject_ref": "SBX-SALY-HOME"
+  "subject_ref": "SBX-SALY-HOME",
+  "deferred": [
+    {
+      "code": "DIFERIDO:SBX-SALY-HOME:SESSION-IDLE",
+      "topic": "Aviso antes de cerrar la sesi\u00f3n por inactividad",
+      "defined_by": "OWNER",
+      "owner_decision_date": "2026-12-15",
+      "reason": "El aviso previo al cierre por inactividad se define despu\u00e9s; mientras tanto un 401 borra el token y va a /saly-login como cualquier sesi\u00f3n terminada.",
+      "leaves_out": {
+        "rules": [
+          "SBX-SALY-HOME-R-SESSION-IDLE"
+        ]
+      }
+    },
+    {
+      "code": "DIFERIDO:SBX-SALY-HOME:SESSION-REPLACED",
+      "topic": "Aviso propio de sesi\u00f3n reemplazada en otro dispositivo",
+      "defined_by": "OWNER",
+      "owner_decision_date": "2026-12-15",
+      "reason": "El aviso propio de sesi\u00f3n reemplazada se define despu\u00e9s; mientras tanto un 401 por ese motivo se trata como los dem\u00e1s: borra el token y va a /saly-login.",
+      "leaves_out": {
+        "rules": [
+          "SBX-SALY-HOME-R-SESSION-REPLACED"
+        ],
+        "errors": [
+          "SBX-SALY-HOME-E-SESSION-REPLACED"
+        ]
+      }
+    }
+  ]
 }

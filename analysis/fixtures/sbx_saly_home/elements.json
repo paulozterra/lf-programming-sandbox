@@ -76,34 +76,55 @@
       "label_visible": "Mi perfil",
       "component_token": "saly_card",
       "actions": [
-        {
-          "label": "Cambiar contraseña",
-          "kind": "BUTTON",
-          "behavior": "NO_FUNCTIONAL_DESTINATION",
-          "target": null,
-          "rule_refs": [
-            "SBX-SALY-HOME-R-LOGOUT"
-          ]
-        },
-        {
-          "label": "Cerrar sesión",
-          "kind": "BUTTON",
-          "behavior": "NAVIGATE",
-          "target": "/saly-login",
-          "rule_refs": [
-            "SBX-SALY-HOME-R-LOGOUT"
-          ]
-        },
-        {
-          "label": "Cerrar todas las sesiones",
-          "kind": "BUTTON",
-          "behavior": "NO_FUNCTIONAL_DESTINATION",
-          "target": null,
-          "rule_refs": [
-            "SBX-SALY-HOME-R-LOGOUT"
-          ]
-        }
+        "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
+        "SBX-SALY-HOME-EL-PROFILE-LOGOUT",
+        "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL"
       ]
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "Cambiar contraseña",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": null,
+        "rule_refs": [
+          "SBX-SALY-HOME-R-LOGOUT"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-PROFILE-LOGOUT",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "Cerrar sesión",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NAVIGATE",
+        "target": "/saly-login",
+        "rule_refs": [
+          "SBX-SALY-HOME-R-LOGOUT"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "Cerrar todas las sesiones",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": null,
+        "rule_refs": [
+          "SBX-SALY-HOME-R-LOGOUT"
+        ]
+      }
     },
     {
       "code": "SBX-SALY-HOME-EL-MOBILE-MENU",
