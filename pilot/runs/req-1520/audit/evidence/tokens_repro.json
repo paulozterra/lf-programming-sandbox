@@ -1,0 +1,162 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "results": [
+    {
+      "case": "POSITIVE_base_commit",
+      "kind": "positive",
+      "data": {
+        "commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+        "count": 34,
+        "literals": [
+          {
+            "line": 341,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 348,
+            "declaration": "font-size: 18px"
+          },
+          {
+            "line": 348,
+            "declaration": "font-weight: 600"
+          },
+          {
+            "line": 351,
+            "declaration": "font-weight: 650"
+          },
+          {
+            "line": 361,
+            "declaration": "font-size: 32px"
+          },
+          {
+            "line": 361,
+            "declaration": "line-height: 38.4px"
+          },
+          {
+            "line": 361,
+            "declaration": "font-weight: 700"
+          },
+          {
+            "line": 362,
+            "declaration": "font-size: 16px"
+          },
+          {
+            "line": 362,
+            "declaration": "line-height: 24px"
+          },
+          {
+            "line": 369,
+            "declaration": "font-size: 14px"
+          },
+          {
+            "line": 369,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 376,
+            "declaration": "font-size: 14px"
+          },
+          {
+            "line": 376,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 383,
+            "declaration": "font-size: 12px"
+          },
+          {
+            "line": 383,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 395,
+            "declaration": "font-size: 14px"
+          },
+          {
+            "line": 395,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 402,
+            "declaration": "font-size: 14px"
+          },
+          {
+            "line": 402,
+            "declaration": "font-weight: 500"
+          },
+          {
+            "line": 406,
+            "declaration": "font-size: 16px"
+          },
+          {
+            "line": 406,
+            "declaration": "font-weight: 600"
+          },
+          {
+            "line": 412,
+            "declaration": "font-size: 14px"
+          },
+          {
+            "line": 412,
+            "declaration": "font-weight: 500"
+          },
+          {
+            "line": 420,
+            "declaration": "font-size: 14px"
+          },
+          {
+            "line": 420,
+            "declaration": "line-height: 20px"
+          },
+          {
+            "line": 420,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 427,
+            "declaration": "padding: 6px"
+          },
+          {
+            "line": 428,
+            "declaration": "font-size: 12px"
+          },
+          {
+            "line": 428,
+            "declaration": "line-height: 16px"
+          },
+          {
+            "line": 428,
+            "declaration": "font-weight: 400"
+          },
+          {
+            "line": 430,
+            "declaration": "inset: -8px -4px"
+          },
+          {
+            "line": 457,
+            "declaration": "font-weight: 600"
+          },
+          {
+            "line": 464,
+            "declaration": "font-size: 28px"
+          },
+          {
+            "line": 464,
+            "declaration": "line-height: 34px"
+          }
+        ]
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_previous_commit",
+      "kind": "negative",
+      "data": {
+        "commit": "9b7d87a826ecf19477e81690713d23d844a95f57",
+        "count": 0,
+        "literals": []
+      },
+      "verdict": "CONTROL_OK"
+    }
+  ]
+}

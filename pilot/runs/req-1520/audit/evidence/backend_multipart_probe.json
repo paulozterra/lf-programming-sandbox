@@ -1,0 +1,6 @@
+{
+  "case": "multipart sin boundary: por defecto frente a spring.servlet.multipart.enabled=false",
+  "command": "curl -X POST -H 'Content-Type: multipart/form-data' -d x http://127.0.0.1:<puerto>/api/saly/auth/login",
+  "before_base_commit": "{\"timestamp\":\"2026-12-21T16:22:48.705Z\",\"status\":500,\"error\":\"Internal Server Error\",\"path\":\"/api/saly/auth/login\"} 500",
+  "after_property": "{\"outcome\":\"INVALID_CREDENTIALS\",\"error_code\":\"SBX-SALY-LOGIN-E-CREDENTIALS\",\"trace_code\":\"SBX-20261221-0BD31165\",\"correlation_id\":\"50fe669a-d1dd-4ff4-ad49-ac4b4fe85743\"} 401"
+}

@@ -1,0 +1,388 @@
+{
+  "base_commit": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab",
+  "browser": "chromium (playwright)",
+  "results": [
+    {
+      "case": "POSITIVE_card_outside_viewport",
+      "kind": "positive",
+      "data": [
+        {
+          "viewport": 768,
+          "page_scroll_width": 806,
+          "form_right": 785,
+          "submit_left": 421,
+          "submit_right": 785,
+          "submit_hidden_px": 17,
+          "password_right": 785,
+          "visibility_button_left": 737,
+          "visibility_button_fully_outside": false
+        },
+        {
+          "viewport": 1024,
+          "page_scroll_width": 1280,
+          "form_right": 1246,
+          "submit_left": 826,
+          "submit_right": 1246,
+          "submit_hidden_px": 222,
+          "password_right": 1246,
+          "visibility_button_left": 1198,
+          "visibility_button_fully_outside": true
+        },
+        {
+          "viewport": 1100,
+          "page_scroll_width": 1280,
+          "form_right": 1246,
+          "submit_left": 826,
+          "submit_right": 1246,
+          "submit_hidden_px": 146,
+          "password_right": 1246,
+          "visibility_button_left": 1198,
+          "visibility_button_fully_outside": true
+        },
+        {
+          "viewport": 1180,
+          "page_scroll_width": 1280,
+          "form_right": 1246,
+          "submit_left": 826,
+          "submit_right": 1246,
+          "submit_hidden_px": 66,
+          "password_right": 1246,
+          "visibility_button_left": 1198,
+          "visibility_button_fully_outside": true
+        },
+        {
+          "viewport": 1279,
+          "page_scroll_width": 1280,
+          "form_right": 1246,
+          "submit_left": 826,
+          "submit_right": 1246,
+          "submit_hidden_px": 0,
+          "password_right": 1246,
+          "visibility_button_left": 1198,
+          "visibility_button_fully_outside": false
+        }
+      ],
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_reference_viewports_fit",
+      "kind": "negative",
+      "data": [
+        {
+          "viewport": 390,
+          "page_scroll_width": 390,
+          "form_right": 370,
+          "submit_left": 20,
+          "submit_right": 370,
+          "submit_hidden_px": 0,
+          "password_right": 370,
+          "visibility_button_left": 322,
+          "visibility_button_fully_outside": false
+        },
+        {
+          "viewport": 767,
+          "page_scroll_width": 767,
+          "form_right": 747,
+          "submit_left": 20,
+          "submit_right": 747,
+          "submit_hidden_px": 0,
+          "password_right": 747,
+          "visibility_button_left": 699,
+          "visibility_button_fully_outside": false
+        },
+        {
+          "viewport": 834,
+          "page_scroll_width": 834,
+          "form_right": 799,
+          "submit_left": 435,
+          "submit_right": 799,
+          "submit_hidden_px": 0,
+          "password_right": 799,
+          "visibility_button_left": 751,
+          "visibility_button_fully_outside": false
+        },
+        {
+          "viewport": 1280,
+          "page_scroll_width": 1280,
+          "form_right": 1246,
+          "submit_left": 826,
+          "submit_right": 1246,
+          "submit_hidden_px": 0,
+          "password_right": 1246,
+          "visibility_button_left": 1198,
+          "visibility_button_fully_outside": false
+        },
+        {
+          "viewport": 1440,
+          "page_scroll_width": 1440,
+          "form_right": 1326,
+          "submit_left": 906,
+          "submit_right": 1326,
+          "submit_hidden_px": 0,
+          "password_right": 1326,
+          "visibility_button_left": 1278,
+          "visibility_button_fully_outside": false
+        }
+      ],
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "POSITIVE_theme_selector_touch_height",
+      "kind": "positive",
+      "data": {
+        "minimum": 44,
+        "theme_selector": {
+          "box_h": 32,
+          "effective_h": 32.5
+        }
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_other_controls_touch_height",
+      "kind": "negative",
+      "data": {
+        "email": {
+          "box_h": 48,
+          "effective_h": 48.5
+        },
+        "password": {
+          "box_h": 48,
+          "effective_h": 48.5
+        },
+        "visibility": {
+          "box_h": 44,
+          "effective_h": 44.5
+        },
+        "recovery": {
+          "box_h": 44,
+          "effective_h": 43
+        },
+        "submit": {
+          "box_h": 52,
+          "effective_h": 52.5
+        },
+        "support": {
+          "box_h": 44,
+          "effective_h": 44.5
+        },
+        "terms": {
+          "box_h": 28,
+          "effective_h": 44.5
+        },
+        "privacy": {
+          "box_h": 28,
+          "effective_h": 44.5
+        }
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "POSITIVE_recovery_click_lost_after_blur",
+      "kind": "positive",
+      "data": [
+        {
+          "width": 390,
+          "password_focused_empty": true,
+          "click_point": 0.3,
+          "link_moved_px": 32,
+          "landed": "/saly-login",
+          "password_error": 1
+        },
+        {
+          "width": 390,
+          "password_focused_empty": true,
+          "click_point": 0.5,
+          "link_moved_px": 32,
+          "landed": "/saly-login",
+          "password_error": 1
+        },
+        {
+          "width": 390,
+          "password_focused_empty": true,
+          "click_point": 0.7,
+          "link_moved_px": 32,
+          "landed": "/saly-login",
+          "password_error": 1
+        },
+        {
+          "width": 834,
+          "password_focused_empty": true,
+          "click_point": 0.3,
+          "link_moved_px": 16,
+          "landed": "/saly-login",
+          "password_error": 1
+        },
+        {
+          "width": 834,
+          "password_focused_empty": true,
+          "click_point": 0.5,
+          "link_moved_px": 16,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 834,
+          "password_focused_empty": true,
+          "click_point": 0.7,
+          "link_moved_px": 16,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 1440,
+          "password_focused_empty": true,
+          "click_point": 0.3,
+          "link_moved_px": 16,
+          "landed": "/saly-login",
+          "password_error": 1
+        },
+        {
+          "width": 1440,
+          "password_focused_empty": true,
+          "click_point": 0.5,
+          "link_moved_px": 16,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 1440,
+          "password_focused_empty": true,
+          "click_point": 0.7,
+          "link_moved_px": 16,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        }
+      ],
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_recovery_click_without_focus",
+      "kind": "negative",
+      "data": [
+        {
+          "width": 390,
+          "password_focused_empty": false,
+          "click_point": 0.3,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 390,
+          "password_focused_empty": false,
+          "click_point": 0.5,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 390,
+          "password_focused_empty": false,
+          "click_point": 0.7,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 834,
+          "password_focused_empty": false,
+          "click_point": 0.3,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 834,
+          "password_focused_empty": false,
+          "click_point": 0.5,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 834,
+          "password_focused_empty": false,
+          "click_point": 0.7,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 1440,
+          "password_focused_empty": false,
+          "click_point": 0.3,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 1440,
+          "password_focused_empty": false,
+          "click_point": 0.5,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        },
+        {
+          "width": 1440,
+          "password_focused_empty": false,
+          "click_point": 0.7,
+          "link_moved_px": 0,
+          "landed": "/saly-recuperar",
+          "password_error": 0
+        }
+      ],
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "recovery_tap_touch",
+      "kind": "observed",
+      "data": [
+        {
+          "password_focused_empty": true,
+          "landed": "/saly-login"
+        },
+        {
+          "password_focused_empty": false,
+          "landed": "/saly-recuperar"
+        }
+      ],
+      "verdict": "OBSERVED"
+    },
+    {
+      "case": "POSITIVE_session_check_never_answers",
+      "kind": "positive",
+      "data": {
+        "waited_ms": 20000,
+        "session_requests": 1,
+        "form_visible": 0,
+        "dialog": 0
+      },
+      "verdict": "DEFECT"
+    },
+    {
+      "case": "NEGATIVE_session_check_refused",
+      "kind": "negative",
+      "data": {
+        "waited_ms": 1500,
+        "session_requests": 1,
+        "form_visible": 1,
+        "dialog": 0
+      },
+      "verdict": "CONTROL_OK"
+    },
+    {
+      "case": "caps_lock_note",
+      "kind": "check",
+      "data": {
+        "off": 0,
+        "on": 1,
+        "text": "Tienes activado Bloq Mayús.",
+        "icon": 1,
+        "after_blur": 0
+      },
+      "verdict": "OK"
+    }
+  ]
+}
