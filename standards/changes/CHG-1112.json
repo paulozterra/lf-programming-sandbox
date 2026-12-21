@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1112",
+  "title": "Una regla reutilizada vuelve a examinarse en el lote que reescribe sus archivos",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 21/12/2026 a partir de la auditoría de req-1520 (#1561), hallazgo F-LOTS-LAYOUT-RULES-NOT-REEXAMINED: SOL-001 reescribió page.tsx y RESP-VIEWPORTS, A11Y-INTERACTION y DESIGN-TOKENS se cerraron por huella igual sin examen."
+  },
+  "reason": "Qué cambia. Una regla dada por cumplida por reutilización (REUSE_AS_IS: huella igual, equivalencia demostrada o servicio de otra pantalla) deja de darse por buena cuando un lote de su misma área reescribe un archivo que la sostiene (su reuse_context en el recibo de T7): ese lote la vuelve a examinar. Pieza: la de reutilización de CHG-1111 (reuse_assessment): rewritten_reuse cruza las filas REUSE_AS_IS del recibo con las write_paths de cada lote que implementa (sin lot_kind, ni INFRA ni CONTRATO) y del área del requisito; plan_lots (_reexamined_lots, después de la caracterización) lo anota en lots.json como reexamined_requirement_ids del lote. Solo un pedido nuevo: T7 graba la política en el recibo (reexamine_rewritten: SBX_REEXAMINE_REWRITTEN_V1) como CHG-1111; un recibo sin ella (todos los pedidos ya planificados o cerrados) se reproduce igual y su plan no cambia ni un byte. Consumidores. Examen (corte 2): exam_rule_coverage.lot_rules es la única lista de reglas del examen de un lote (requirement_ids y luego reexamined_requirement_ids; las de una caracterización, como antes); la usan publish_exam (los 4 controles: señal, validación, cobertura y derivación), examiner_brief, el pedido de examen de T4 (t4_admission.exam_requirements), native_s2_signal y exam_rehearsal. Un campo mal formado da None y el examen se detiene, nunca se achica. Libro de reglas (CHG-0944): la regla pasa a CUBIERTA:REUSO_REEXAMINADO_EN_EL_LOTE con ese lote (o CUBIERTA:LOTE si el lote ya cargaba otro requisito suyo) y el corte 3 le exige el lote integrado y el caso de su examen (o su declaración de no examinable), como a cualquier regla de lote. Worker: el objetivo de la plantilla nombra las reglas que debe seguir cumpliendo (sin el campo, el texto es el de siempre); su contexto de negocio no cambia (t4_admission.examinable_requirements queda igual) porque el lote FRONTEND real de req-1520 ya usa 199 751 de 200 000 bytes y no entran 21 reglas más. PG-06 reproduce un recibo con la política. EXAMINADOR_AUTOMATICO.md lo dice. No cambian: rule_coverage (CHG-0788, informe), la caracterización (sigue protegiendo lo reutilizado), generate_chain retained_behavior, context_fit, Política C, Train ni T9. La otra salida que pide el encargo (re-verificar con su prueba registrada) no tiene hoy de dónde salir: el registro de implementados no guarda pruebas por regla, y las suites de caracterización, que citan las reglas, son justo lo que la auditoría encontró insuficiente; por eso toda regla afectada se vuelve a examinar en el lote. Regla 8. Antes: una regla REUSE_AS_IS quedaba CUBIERTA:REUSO_HUELLA_IGUAL aunque el lote reescribiera su archivo; solo la protegía la caracterización (FRONTEND) o las pruebas existentes (BACKEND). Se conserva todo eso; lo nuevo se suma. Ensayo real (local, PostgreSQL desechable del selector; route-rehearsal t7-dry no muestra el campo y el proxy no deja bajar sus artefactos). (1) req-1520: T7 como pedido nuevo con su request.md, datos de main antes de su T7 (32381ff3) y código de main (b10a5a65) con y sin este cambio: el plan de base es el real (salvo hashes); la rama da los mismos 3 lotes, mismas decisiones de reutilización y plantillas (salvo el objetivo de 2) y agrega reexamined_requirement_ids: SOL-001 (FRONTEND, reescribe page.tsx y sbx-saly-login.ts) 21 reglas, entre ellas RESP-VIEWPORTS, A11Y-INTERACTION y DESIGN-TOKENS (las del hallazgo); SOL-002 (BACKEND, reescribe controlador y servicio del login) 14. En el libro, 28 reglas pasan de REUSO (25 huella igual, 1 equivalencia) o LOTE_Y_REUSO (2) a REUSO_REEXAMINADO o LOTE; ninguna queda pendiente. El brief del examinador de SOL-001 sale con 23 reglas y todas con texto; el pedido de examen de T4, con 23 y 17. Presupuesto de contexto (context_budget.py sobre main con req-1520 integrado): los 3 lotes miden igual que en main (193 129, 181 387 y 199 751 bytes). (2) Planes sin reescritura: T7 nuevo del Home (implementa SBX-SALY-HOME) sobre main: 4 lotes, ningún campo nuevo, plantillas idénticas byte a byte y el mismo libro (23 reglas); \"modifica SBX-SALY-LOGIN\" se detiene igual en los dos lados (REUTILIZACION_INDETERMINADA). (3) Barrido de los 20 planes guardados: ninguno tiene la política, así que todos quedan iguales; con la política, 6 no habrían cambiado (req-825, 1095, 1306, 1323, 1338, 1364) y 14 habrían vuelto a examinar reglas (req-1520: 21 y 14; req-1426: 12 y 14). Pruebas: pilot/orchestrator/test_chg1112_reexamine_rewritten.py con req-1520 fijado a b10a5a65 (CHG-0972). Presupuesto de API: 0 llamadas nuevas (API_CALLS:T7:0); todo se calcula con archivos del pedido.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/examiner_brief.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/rule_ledger.py",
+      "pilot/orchestrator/t4_admission.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1112_reexamine_rewritten.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/exam_rule_coverage.py",
+      "pilot/worker_v08/native_s2_signal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1112.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

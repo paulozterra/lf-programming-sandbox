@@ -58,10 +58,22 @@ def require_green_base(sha: str, fetch) -> None:
 
 def examinable_requirements(lot: dict):
     """Requirements a lot's exam and worker context are bound to: its own, or,
-    for a characterization lot (implements none), the ones it pins."""
+    for a characterization lot (implements none), the ones it pins.
+    CHG-1112: the Worker's context stays exactly this; the exam also covers
+    the reused rules whose files the lot rewrites (exam_requirements)."""
     if lot.get("lot_kind") == "CHARACTERIZATION":
         return lot.get("characterized_requirement_ids")
     return lot.get("requirement_ids")
+
+
+def exam_requirements(lot: dict):
+    """CHG-1112: the rules the lot's exam is bound to (exam_rule_coverage.lot_rules):
+    examinable_requirements plus reexamined_requirement_ids."""
+    here = str(Path(__file__).resolve().parents[1] / "worker_v08")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import exam_rule_coverage as erc
+    return erc.lot_rules(lot)
 
 
 def missing_exam(root: Path, task: str) -> bool:
@@ -95,7 +107,7 @@ def public_exam_request(root: Path, request: str, binding: dict, lot: dict) -> t
     context = spec.get("context_path_patterns", [])
     skeleton_paths = [path for path in context if isinstance(path, str)
                       and re.fullmatch(r"contracts/[a-z0-9_-]+[.]skeleton[.]json", path)]
-    requirements = examinable_requirements(lot)
+    requirements = exam_requirements(lot)
     if (not isinstance(requirements, list) or not requirements
             or any(not isinstance(r, str) or not r.startswith("REQ-") for r in requirements)):
         raise AdmissionBlocked("EXAMEN_PENDIENTE")
@@ -113,7 +125,9 @@ def public_exam_request(root: Path, request: str, binding: dict, lot: dict) -> t
             raise AdmissionBlocked("EXAMEN_PENDIENTE")
         public = {key: skeleton[key] for key in ("schema_version", "functional_module",
                    "fields", "errors", "rules", "requirement_ids") if key in skeleton}
-        if not set(requirements).issubset(set(public.get("requirement_ids", []))):
+        # The skeleton covers what the lot implements; a rule re-examined
+        # because the lot rewrites its files (CHG-1112) is not part of it.
+        if not set(examinable_requirements(lot)).issubset(set(public.get("requirement_ids", []))):
             raise AdmissionBlocked("EXAMEN_PENDIENTE")
     body = ("Solicitud automática de examen independiente (T4).\n\n"
             f"- Pedido: `{request}`\n- Lote: `{lot['id']}`\n"

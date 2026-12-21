@@ -77,6 +77,10 @@ OTRA_PANTALLA = "CUBIERTA:REUSO_SERVICIO_DE_OTRA_PANTALLA"
 LOTE_Y_OTRA_PANTALLA = "CUBIERTA:LOTE_Y_REUSO_SERVICIO_DE_OTRA_PANTALLA"
 FOREIGN_SERVICE_EVIDENCE = "implemented_service_other_screen"
 FOREIGN_SERVICE_VERSION = "SBX_FOREIGN_SERVICE_V1"
+# CHG-1112: a rule reused as is whose files a lot of its area rewrites is not
+# covered by its fingerprint: that lot examines it again
+# (lots.json reexamined_requirement_ids); cut 3 asks that lot's exam for it.
+REEXAMINADA = "CUBIERTA:REUSO_REEXAMINADO_EN_EL_LOTE"
 # Pending states (cut 1).
 FUERA = "PENDIENTE:FUERA_DEL_ANALISIS_SIN_MOTIVO"
 SIN_LOTE = "PENDIENTE:SIN_LOTE"
@@ -173,11 +177,14 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
     fingerprinted = (reuse or {}).get("rule_content") == {"version": RULE_CONTENT_VERSION}
     foreign_policy = (reuse or {}).get("foreign_service") == {"version": FOREIGN_SERVICE_VERSION}
     carriers: dict[str, list[tuple[str, str]]] = {}
+    again: dict[str, list[tuple[str, str]]] = {}
     for lot in (lots or {}).get("lots") or []:
         if not isinstance(lot, dict) or lot.get("lot_kind") or lot.get("area") in NON_IMPLEMENTING_AREAS:
             continue
         for rid in lot.get("requirement_ids") or []:
             carriers.setdefault(rid, []).append((str(lot.get("id")), str(lot.get("area"))))
+        for rid in lot.get("reexamined_requirement_ids") or []:
+            again.setdefault(rid, []).append((str(lot.get("id")), str(lot.get("area"))))
     screen = {row["rule"]: row for row in (write_scope.screen_rules(package, lots) if lots else [])}
 
     rows = []
@@ -194,7 +201,7 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
             row["pending"].append({"state": FUERA})
             rows.append(row)
             continue
-        in_lot = reused = equivalent = foreign = False
+        in_lot = reused = equivalent = foreign = reexamined = False
         for rid in sorted(by_rule.get(code, [])):
             decision = (decisions.get(rid) or {}).get("decision")
             evidence = ((decisions.get(rid) or {}).get("evidence") or {}).get("kind")
@@ -206,6 +213,16 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
                 in_lot = True
                 row["lots"] += entry["lots"]
                 if area and not any(lot_area == area for _, lot_area in held):
+                    row["pending"].append({"state": AREA, "requirement_id": rid,
+                                           "detail": ",".join(entry["lots"])})
+            elif decision == "REUSE_AS_IS" and again.get(rid):
+                # CHG-1112: its files are rewritten; the lot's exam decides.
+                reexamined = True
+                entry["lots"] = sorted(lot for lot, _ in again[rid])
+                entry["reexamined_in"] = entry["lots"]
+                entry["covered_by"] = evidence
+                row["lots"] += entry["lots"]
+                if area and not any(lot_area == area for _, lot_area in again[rid]):
                     row["pending"].append({"state": AREA, "requirement_id": rid,
                                            "detail": ",".join(entry["lots"])})
             elif decision == "REUSE_AS_IS" and fingerprinted and evidence == "registered_rule":
@@ -236,6 +253,8 @@ def plan(package: dict, lots: dict | None, reuse: dict, rules: dict[str, list[st
         row["lots"] = sorted(set(row["lots"]))
         if row["pending"]:
             row["state"] = row["pending"][0]["state"]
+        elif reexamined and not in_lot:
+            row["state"] = REEXAMINADA
         else:
             row["state"] = ((LOTE_Y_EQUIVALENTE if equivalent else LOTE_Y_REUSO if reused
                              else LOTE_Y_OTRA_PANTALLA if foreign else LOTE)

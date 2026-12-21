@@ -818,7 +818,13 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                          "Aplicar exclusivamente dependencias y configuración de la allowlist T3"
                          if lot["area"]=="INFRA" else
                          "Implementar "+lot["area"]+" en "+run+"; requisitos "+", ".join(
-                            lot["requirement_ids"])+"; seguir package A9 sin inferencias"+behavior_note),
+                            lot["requirement_ids"])+"; seguir package A9 sin inferencias"+behavior_note
+                         # CHG-1112: reused rules whose files this lot rewrites;
+                         # its exam examines them again (absent: text unchanged).
+                         +("; reglas reutilizadas que este lote reescribe y su examen vuelve a examinar"
+                           " (deben seguir cumpliéndose): "
+                           + ", ".join(lot["reexamined_requirement_ids"])
+                           if lot.get("reexamined_requirement_ids") else "")),
             "write_path_patterns":paths,
             "context_path_patterns":context_paths,
             "protected_path_patterns":protected,

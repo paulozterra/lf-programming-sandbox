@@ -199,8 +199,7 @@ def rule_coverage_failure(data: Path, task: str, private: Path, holdout_sha: str
         lot = ed.lot_for_task(data, request, nested if isinstance(nested, dict) else raw_task)
     except Exception:
         return "EXAM_DERIVATION_CONTEXT_UNRESOLVED"
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    bound = erc.lot_rules(lot)
     return erc.verify(loaded["rule_coverage"], loaded["signal"], loaded["derivation"], bound or [], meta)
 
 
@@ -237,8 +236,8 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
         context = ed.request_context(data, request, lot.get("area"), code_root=control)
     except Exception:
         return "EXAM_DERIVATION_CONTEXT_UNRESOLVED", False
-    bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-             else lot.get("requirement_ids"))
+    import exam_rule_coverage as erc
+    bound = erc.lot_rules(lot)
     patched = set(changed_paths(patch))
 
     def public_path(value: str) -> bool:

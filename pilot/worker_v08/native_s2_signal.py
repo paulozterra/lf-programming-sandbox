@@ -286,8 +286,8 @@ def delivered_checker(control: Path, source: Path, task: str, raw_task: dict):
         if len(rows) != 1:
             return set()
         lot = rows[0]
-        bound = (lot.get("characterized_requirement_ids") if lot.get("lot_kind") == "CHARACTERIZATION"
-                 else lot.get("requirement_ids"))
+        import exam_rule_coverage as erc
+        bound = erc.lot_rules(lot)
         return {r for r in bound or [] if isinstance(r, str)}
 
     def standards() -> set[str]:
