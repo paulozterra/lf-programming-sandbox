@@ -1834,3 +1834,73 @@ def test_chg1200_context_split_facts_are_compact():
                                 "lines": ["CP36_CONTEXT_FIT:t:L:1/2:FITS:EXACT"]}]
     assert "A_cp34" not in facts and "A_applied" not in facts
     assert rr.diff_sides("context-split", {"facts": facts}, {"facts": facts})["changed"] == []
+
+
+def test_clean_label_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-1201: Policy C on an owner's label of a clean PR with no Train,
+    replayed on real labels; the generic side jobs, only the job's read token."""
+    assert "clean-label" in rr.KINDS
+    assert "clean-label" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                 + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "clean-label"}, "base")
+    assert "clean-label" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_CLEAN_LABEL_DONE",
+                                             "facts": {"status": "REHEARSAL_CLEAN_LABEL_DONE",
+                                                       "pr1567_dispatches": 1}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.clean_label_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["pr1567_dispatches"] == 1
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("clean_label_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.CLEAN_LABEL_TIMEOUT
+    diff = rr.diff_sides("clean-label", {"facts": {"pr1567_dispatches": 0}},
+                         {"facts": {"pr1567_dispatches": 1}})
+    assert diff["changed"] == ["pr1567_dispatches"]
+
+
+def test_clean_label_replay_sees_github_as_of_the_moment():
+    """CHG-1201: later labels and runs are left out, a run finished later is
+    still running, a recorded dispatch is a queued run, nothing is sent."""
+    import clean_label_rehearsal as clr
+
+    class Real:
+        repository = "paulozterra/lf-programming-sandbox"
+
+        def __init__(self):
+            self.sent = []
+
+        def request(self, method, path, data=None, *, raw=False):
+            self.sent.append((method, path))
+            if path.startswith("/actions/workflows/sandbox-train.yml/runs?"):
+                return {"workflow_runs": [
+                    {"id": 1, "event": "pull_request", "status": "completed", "conclusion": "success",
+                     "created_at": "2026-12-21T20:00:00Z", "updated_at": "2026-12-21T20:40:00Z",
+                     "run_started_at": "2026-12-21T20:00:05Z"},
+                    {"id": 2, "event": "pull_request", "status": "completed", "conclusion": "success",
+                     "created_at": "2026-12-21T20:50:00Z", "updated_at": "2026-12-21T20:51:00Z"}]}
+            return {"number": 7, "state": "closed", "mergeable": None}
+
+        def pages(self, path, field):
+            return [{"event": "labeled", "created_at": "2026-12-21T20:00:00Z"},
+                    {"event": "labeled", "created_at": "2026-12-21T20:50:00Z"}]
+
+    real, queued = Real(), []
+    replay = clr.Replay(real, 7, "2026-12-21T20:30:00Z", queued, {})
+    assert replay.request("GET", "/pulls/7")["mergeable"] is True
+    assert len(replay.pages("/issues/7/events", None)) == 1
+    runs = replay.request("GET", "/actions/workflows/sandbox-train.yml/runs?event=pull_request&per_page=100")
+    assert [(r["id"], r["status"], r["conclusion"]) for r in runs["workflow_runs"]] == [
+        (1, "in_progress", None)]
+    assert "created=%3C%3D2026-12-21T20:30:00Z" not in real.sent[-1][1]  # safe ":<=" kept literal
+    replay.request("POST", clr.DISPATCH, {"ref": "main", "inputs": {"pr_number": "7"}})
+    assert [m for m, _ in real.sent if m != "GET"] == []
+    runs = replay.request("GET", "/actions/workflows/sandbox-train.yml/runs?event=workflow_dispatch&per_page=100")
+    assert [r["status"] for r in runs["workflow_runs"]][-1] == "queued"

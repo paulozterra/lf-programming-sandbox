@@ -189,7 +189,10 @@ class Negative(unittest.TestCase):
         self.assertEqual(api.writes, [])
 
     def test_clean_or_unknown_mergeability_is_left_to_the_event_train(self):
-        self.assert_no_effect(Api(human_pr(mergeable=True)), "HUMAN_CLEAN_TRAIN_BY_EVENT")
+        # CHG-1201: while the label is fresh (its own pull_request Train still
+        # to appear); an old label with no Train is pilot/test_chg1201_*.
+        with patch.object(policy, "_seconds_since", lambda stamp, now=None: 10):
+            self.assert_no_effect(Api(human_pr(mergeable=True)), "HUMAN_CLEAN_TRAIN_BY_EVENT")
         self.assert_no_effect(Api(human_pr(mergeable=None)), "HUMAN_MERGEABILITY_PENDING")
 
     def test_unlabeled_or_other_base_prs_are_not_listed(self):
@@ -259,8 +262,9 @@ class OwnerLabeledBotPr(RequestOpen):
 
     def test_clean_bot_pr_is_left_to_the_label_event(self):
         api = Api(bot_pr(mergeable=True))
-        self.assertEqual(policy.run(api, None, scheduled=True),
-                         [{"pr": NUMBER, "decision": "HUMAN_CLEAN_TRAIN_BY_EVENT"}])
+        with patch.object(policy, "_seconds_since", lambda stamp, now=None: 10):  # CHG-1201
+            self.assertEqual(policy.run(api, None, scheduled=True),
+                             [{"pr": NUMBER, "decision": "HUMAN_CLEAN_TRAIN_BY_EVENT"}])
         self.assertEqual(api.writes, [])
 
     def test_bot_or_non_admin_label_on_a_bot_pr_dispatches_nothing(self):
