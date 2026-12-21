@@ -560,6 +560,11 @@ def verify_exam_retire(api, number, pr, paths):
         block("EXAM_RETIRE_LOT_UNRESOLVED")
     if is_stale(root, task, deps):
         return
+    # CHG-1048: or its lot was split after the exam was published (git history
+    # and the plan on trusted main, as CP3.6 decides it).
+    from pilot.orchestrator.stale_exam import split_after_exam
+    if split_after_exam(root, request, bound) is not None and bound == task:
+        return
     # CHG-0919: or the owner withdrew this exact exam as not derivable from the
     # ficha (row of pilot/registry/exam_withdrawals.json on trusted main, cause
     # in the PR commit's LF-E2-Reason trailer).

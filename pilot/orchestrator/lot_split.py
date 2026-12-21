@@ -204,19 +204,63 @@ def candidate(lot: dict, k: int, *, package: dict, contract: dict, spec: dict,
     return parts
 
 
-def split_entry(lot: dict, parts: list[dict], reason: str) -> dict:
+PLACEMENT_APPEND = "APPEND"
+
+
+def split_entry(lot: dict, parts: list[dict], reason: str, *, append: bool = False) -> dict:
+    """``append`` (CHG-1048, a split of a PUBLISHED plan, CP3.6 or CP3.4):
+    part 1 keeps the lot's place, and so its task; the other parts go to the
+    end of the plan, so every task already planned keeps its name (a task name
+    is its lot's position, generate_chain). T7 splits in place (no task exists yet)."""
     return {"lot_id": lot["id"], "basis": BASIS_COMPONENT, "reason": reason,
+            **({"placement": PLACEMENT_APPEND} if append else {}),
             "parts": [{k: p[k] for k in ("id", "components", "elements", "requirement_ids")}
                       for p in parts]}
 
 
 # --- apply / unsplit ---------------------------------------------------------
 
-def apply(document: dict, splits: list[dict]) -> dict:
+# --- CHG-1049: exact references on demand ----------------------------------
+# When no split fits (or the lot cannot be split), the screen-wide material
+# the lot reads (its pantalla.json, then its especificacion_visual.json) can
+# leave the model's context for an exact reference: the registration keeps
+# the file, byte for byte, in the lot's generated context folder on main
+# (.lf/worker-context/<task>/referencias/<name>) and puts in the context only
+# its path and sha256 (referencias.json). The plan records which lot does
+# so, here, so plan_lots replays it (PG-06) like a split.
+REFERENCE_MATERIAL = ("pantalla.json", "especificacion_visual.json")
+REFERENCES_KEY = "context_references"
+
+
+def reference_entry(lot_id: str, material: list[str], reason: str) -> dict:
+    return {"lot_id": lot_id, "material": list(material), "reason": reason}
+
+
+def reference_candidates(count: int) -> list[str]:
+    """The first ``count`` names of REFERENCE_MATERIAL, in order."""
+    return list(REFERENCE_MATERIAL[:count])
+
+
+def _valid_reference(entry) -> bool:
+    material = entry.get("material") if isinstance(entry, dict) else None
+    return (isinstance(entry.get("lot_id"), str) and isinstance(entry.get("reason"), str)
+            and isinstance(material, list) and bool(material)
+            and material == [m for m in REFERENCE_MATERIAL if m in material]
+            and set(entry) == {"lot_id", "material", "reason"})
+
+
+def apply(document: dict, splits: list[dict], references: list[dict] | tuple = ()) -> dict:
     """The plan with every split of ``splits`` applied (see module doc). The
-    record keeps the lots it replaced, so ``unsplit`` is exact."""
-    if not splits:
+    record keeps the lots it replaced, so ``unsplit`` is exact. CHG-1049:
+    ``references`` then marks their lots (a part or a whole lot) with the
+    material each one reads by exact reference."""
+    if not splits and not references:
         return document
+    if not splits:
+        doc = copy.deepcopy(document)
+        doc["context_split"] = {"schema_version": SCHEMA, "splits": [], "replaced": [],
+                                "topological_order_before": list(document["topological_order"])}
+        return _mark_references(doc, references)
     doc = copy.deepcopy(document)
     lots = doc["lots"]
     by_id = {lot["id"]: lot for lot in lots}
@@ -232,10 +276,12 @@ def apply(document: dict, splits: list[dict]) -> dict:
             raise SplitBlocked("LOTES_REPARTO_INVALIDO:" + str(entry.get("lot_id")))
         replaced[original["id"]] = copy.deepcopy(original)
     part_ids = {e["lot_id"]: [p["id"] for p in e["parts"]] for e in splits}
-    out = []
+    out, tail = [], []
     for lot in lots:
         if lot["id"] in part_ids:
             entry = next(e for e in splits if e["lot_id"] == lot["id"])
+            if "placement" in entry and entry["placement"] != PLACEMENT_APPEND:
+                raise SplitBlocked("LOTES_REPARTO_INVALIDO:" + str(entry.get("lot_id")))
             k = len(entry["parts"])
             gate: list[str] = []
             for i, part in enumerate(entry["parts"], 1):
@@ -249,20 +295,56 @@ def apply(document: dict, splits: list[dict]) -> dict:
                             "visual_components": list(part["components"]),
                             "visual_elements": list(part["elements"]),
                             **({"visual_gate_elements": list(gate)} if i < k else {})})
-                out.append(row)
+                (tail if i > 1 and entry.get("placement") == PLACEMENT_APPEND else out).append(row)
             continue
         deps = lot.get("depends_on") or []
         if any(d in part_ids for d in deps):
             replaced.setdefault(lot["id"], copy.deepcopy(lot))
             lot = dict(lot, depends_on=[x for d in deps for x in part_ids.get(d, [d])])
         out.append(lot)
-    doc["lots"] = out
+    doc["lots"] = out + tail
     doc["topological_order"] = [x for lot_id in document["topological_order"]
                                 for x in part_ids.get(lot_id, [lot_id])]
     doc["context_split"] = {"schema_version": SCHEMA, "splits": splits,
                             "replaced": [replaced[k] for k in sorted(replaced)],
                             "topological_order_before": list(document["topological_order"])}
+    return _mark_references(doc, references) if references else doc
+
+
+def _mark_references(doc: dict, references) -> dict:
+    by_id = {lot["id"]: lot for lot in doc["lots"]}
+    seen: set[str] = set()
+    for entry in references:
+        if not _valid_reference(entry) or entry["lot_id"] in seen:
+            raise SplitBlocked("LOTES_REFERENCIA_INVALIDA:" + str(entry.get("lot_id") if isinstance(entry, dict) else None))
+        lot = by_id.get(entry["lot_id"])
+        if lot is None or REFERENCES_KEY in lot or lot.get("lot_kind") == "CHARACTERIZATION":
+            raise SplitBlocked("LOTES_REFERENCIA_INVALIDA:" + entry["lot_id"])
+        seen.add(entry["lot_id"])
+        lot[REFERENCES_KEY] = list(entry["material"])
+    doc["context_split"]["references"] = [dict(e) for e in references]
     return doc
+
+
+def add_split(document: dict, entry: dict) -> dict:
+    """CHG-1048: one more split on a plan that may already carry splits: the
+    whole record applied again to the unsplit plan, so ``reapply`` (PG-06)
+    reproduces it exactly. A part is never split again (``splittable``)."""
+    record = document.get("context_split") or {}
+    done = list(record.get("splits") or [])
+    if any(e["lot_id"] == entry["lot_id"] for e in done):
+        raise SplitBlocked("LOTES_REPARTO_INVALIDO:" + str(entry.get("lot_id")))
+    return apply(unsplit(document), done + [entry], list(record.get("references") or []))
+
+
+def add_reference(document: dict, entry: dict) -> dict:
+    """CHG-1049: one more lot read by exact reference, on a plan that may
+    already carry splits and references (the whole record applied again)."""
+    record = document.get("context_split") or {}
+    refs = list(record.get("references") or [])
+    if any(e.get("lot_id") == entry.get("lot_id") for e in refs):
+        raise SplitBlocked("LOTES_REFERENCIA_INVALIDA:" + str(entry.get("lot_id")))
+    return apply(unsplit(document), list(record.get("splits") or []), refs + [entry])
 
 
 def unsplit(document: dict) -> dict:
@@ -282,7 +364,10 @@ def unsplit(document: dict) -> dict:
                 placed.add(origin)
                 out.append(copy.deepcopy(replaced[origin]))
             continue
-        out.append(copy.deepcopy(replaced.get(lot["id"], lot)))
+        restored = copy.deepcopy(replaced.get(lot["id"], lot))
+        if record.get("references"):
+            restored.pop(REFERENCES_KEY, None)    # CHG-1049: added by apply only
+        out.append(restored)
     doc = {k: v for k, v in document.items() if k != "context_split"}
     doc["lots"] = out
     doc["topological_order"] = list(record["topological_order_before"])
@@ -297,7 +382,7 @@ def reapply(document: dict, stored: dict | None) -> dict:
         return document
     if record.get("schema_version") != SCHEMA:
         raise SplitBlocked("LOTES_REPARTO_INVALIDO:SCHEMA")
-    doc = apply(document, record["splits"])
+    doc = apply(document, record["splits"], list(record.get("references") or []))
     if _canonical(doc["context_split"]) != _canonical(record):
         raise SplitBlocked("LOTES_REPARTO_DERIVA")
     return doc

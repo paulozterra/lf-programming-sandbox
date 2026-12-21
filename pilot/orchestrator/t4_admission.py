@@ -227,7 +227,19 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                 prefix = f".lf/worker-context/{newest}/"
                 business = {prefix + "pantalla.json",
                             prefix + "reglas_negocio.json"}
-                present = set(context_paths) & business
+                # CHG-1049: material read by exact reference is listed in
+                # referencias.json (in the context) instead of being in it.
+                references = None
+                if prefix + "referencias.json" in context_paths:
+                    ref_path = historical / (prefix + "referencias.json")
+                    if ref_path.is_symlink() or not ref_path.is_file():
+                        return False
+                    from context_references import stored_material
+                    references = stored_material(ref_path.read_bytes())
+                    if references is None:
+                        return False
+                present = (set(context_paths)
+                           | {prefix + n for n in references or []}) & business
                 if present not in (set(), business):
                     return False
                 requirements = (examinable_requirements(lot)
@@ -276,6 +288,12 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     **({"ekb_manifest": ekb_manifest} if ekb_manifest is not None else {}),
                     **({"request_memory": request_memory} if request_memory is not None else {}),
                     **({"reuse_view_requirements": reuse_view} if reuse_view is not None else {}),
+                    **({"reference_material": references} if references is not None else {}),
+                    # CHG-1061 registrations (the foreign sources the model did
+                    # not read) are replayed with that same step; CHG-1049 needs
+                    # it, since references come after it.
+                    **({"yield_foreign_sources": True}
+                       if receipt.get("context_yielded_foreign_sources") else {}),
                     # CHG-1027: replayed with the limit rule it was registered with.
                     visible_output_limits=limits_applied(registered))
                 return rebuilt.get("task_spec") == registered
