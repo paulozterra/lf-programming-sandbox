@@ -230,10 +230,26 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         # is replayed as before.
         _visible_contract(root, slug, code, package, lots, base_sha)
     chain = generate_chain.generate(root, slug, lots)
+    if not planned_before:
+        _context_fit(root, slug, lots, chain)
     write_analysis_report(root, slug, source)
     _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def _context_fit(root: Path, slug: str, lots: dict, chain: dict) -> None:
+    """CHG-1046 (SHADOW): every lot of a NEW request measured with the CP3.4
+    assembler (context_fit), once its templates exist. Only reported; a
+    failure of the measure itself is one line. A stored plan is not measured."""
+    try:
+        from pilot.orchestrator import context_fit
+        lines = context_fit.t7_report(root, slug, lots, chain)
+    except Exception as exc:  # noqa: BLE001 - reported, never silent, never a gate
+        lines = ["T7_CONTEXT_FIT:UNAVAILABLE:" + type(exc).__name__, "API_CALLS:T7_CONTEXT_FIT:0"]
+    for line in lines:
+        print(line, file=sys.stderr)
+    _summary([line for line in lines if not line.startswith("API_CALLS:")])
 
 
 def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: dict,

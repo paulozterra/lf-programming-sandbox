@@ -1,0 +1,5 @@
+{
+  "schema_version": "LF_CONTEXT_FIT_V1",
+  "decision": "owner 20/12/2026 (PG-04 C6, PG-07 C3): un lote que no cabe se vuelve a partir; CHG-1046 trae la medida única en sombra",
+  "mode": "SHADOW"
+}

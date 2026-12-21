@@ -1370,6 +1370,23 @@ def choose_owner_exam_issue(matches: list, key: str) -> tuple[str, dict | None]:
     return "CREATE_EXAM_REQUEST", None
 
 
+def _context_fit_notice(request: str, binding: dict, lot: dict) -> None:
+    """CHG-1046 (SHADOW): just before opening a lot's exam request, the lot
+    measured on current main with the CP3.4 assembler (context_fit). CP3.6
+    opens it only for a lot whose dependencies are integrated (none at
+    LOTS_PLANNED; a successor after its predecessor's merge), so the measure
+    is exact. Only reported: the exam request is opened as before."""
+    try:
+        from pilot.orchestrator import context_fit
+        deps = {d for d in lot.get("depends_on") or [] if isinstance(d, str)}
+        lines = context_fit.cp36_line(ROOT, request, lot, binding, deps)
+    except Exception as exc:  # noqa: BLE001 - reported, never a gate
+        lines = ["CP36_CONTEXT_FIT:UNAVAILABLE:" + type(exc).__name__,
+                 "API_CALLS:CP36_CONTEXT_FIT:0"]
+    for line in lines:
+        print(line, file=sys.stderr)
+
+
 def request_missing_exam(request: str, binding: dict, lot: dict,
                          owner_row: dict | None = None) -> dict:
     """Single publication per (request, task, canonical template) per process.
@@ -1438,6 +1455,7 @@ def request_missing_exam(request: str, binding: dict, lot: dict,
                 run("gh", "label", "create", "exam-request", "--repo", REPO,
                     "--description", "Independent encrypted examination requested",
                     "--color", "D4C5F9")
+            _context_fit_notice(request, binding, lot)
             require_open(request, lifecycle_api, root=ROOT)
             created = run("gh", "issue", "create", "--repo", REPO,
                           "--title", title, "--body", body, "--label", "exam-request")
