@@ -953,6 +953,8 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                  # CHG-1020: after reuse_assessment.py, so an older source (no
                  # such file) already stopped on that one with its typed code.
                  "pilot/orchestrator/content_equivalence.py","pilot/config",
+                 # CHG-1111: the other-screen service policy compares with it.
+                 "pilot/orchestrator/contract_ficha.py",
                  "sandbox/lf_contract_gate_test/programming_agent_four_stage/wave1_boundary_contracts"):
         if (git(root,"rev-parse",source_sha+":"+name)!=git(trusted,"rev-parse","HEAD:"+name)
                 or git(trusted,"status","--porcelain","--untracked-files=all","--",name)):
@@ -1003,11 +1005,28 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
             if content is not None:
                 from pilot.orchestrator import rule_fingerprint
                 content={"policy":content,"current":rule_fingerprint.current(package),"git_root":root}
+            # CHG-1111: a receipt that recorded the other-screen service policy
+            # replays it on the same base tree; older receipts have none.
+            foreign=ledger.get("foreign_service") if isinstance(ledger,dict) else None
+            if foreign is not None:
+                from pilot.orchestrator.reuse_assessment import ReuseBlocked,foreign_service_input
+                # The versioned contracts T7 compared, at the source commit
+                # (public, like the source roots); only for such a receipt.
+                for name in git(root,"ls-tree","-r","--name-only",source_sha,"--","contracts").splitlines():
+                    if re.fullmatch(r"contracts/[A-Za-z0-9_.-]+\.openapi\.yaml",name):
+                        target=historical/name
+                        target.parent.mkdir(parents=True,exist_ok=True)
+                        target.write_bytes(tree_blob(root,source_sha,name))
+                try:
+                    foreign=foreign_service_input(historical,package,foreign)
+                except ReuseBlocked:
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
             replay=assess(index(historical),package["requirements"],registry=registry,root=historical,
                           declared_dependencies=original["inventory.json"]["dependencies"],
                           **({"finding_policy":policy} if policy is not None else {}),
                           **({"schema_index":schema} if schema is not None else {}),
-                          **({"rule_content":content} if content is not None else {}))
+                          **({"rule_content":content} if content is not None else {}),
+                          **({"foreign_service":foreign} if foreign is not None else {}))
             # CHG-0954 (D15): a new request's receipt pins the technical
             # profile its analysis checked: it must be that very file at the
             # source commit. A legacy receipt has none and replays as before.
