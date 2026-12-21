@@ -261,7 +261,8 @@ def test_t4_and_f1c_know_the_references():
 
 def test_the_visual_caps_only_while_the_spec_is_in_the_context():
     bc = _src("pilot/worker_v08/business_context.py")
-    assert "if capped and len(visual_bytes(doc)) > VISUAL_MAX_BYTES:" in bc
+    # CHG-1077: the cap is the V2 or the V3 one, by the suite's form.
+    assert "if capped and len(visual_bytes(doc)) > (VISUAL_MAX_BYTES_V3 if v3 else VISUAL_MAX_BYTES):" in bc
     rtc = _src("pilot/worker_v08/register_task_context.py")
     assert '"especificacion_visual.json" in (reference_material or [])' in rtc
     assert "task_spec=spec, visual_capped=False)" in rtc
