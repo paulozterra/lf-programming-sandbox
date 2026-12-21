@@ -1,0 +1,5 @@
+{
+  "schema_version": "SBX_PROVISIONAL_REFRESH_V1",
+  "applies_to_requests_created_after": "2026-12-21T19:30:00Z",
+  "decision": "Owner 21/12/2026 (prompt-constructor-ux-dialogo-gate-activo-aprobado v4, punto 3): una página provisional que el perfil técnico vigente cambia (P3.4) la escribe el lote FRONTEND de su pantalla. Solo pedidos creados después del corte (regla 8)."
+}

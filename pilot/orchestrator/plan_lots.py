@@ -111,7 +111,16 @@ def _reference_views_fit(package, atom) -> bool:
         provisional = frontend_routes.provisional_pages(package, atom.get("requirement_ids") or [])
     except frontend_routes.RouteBlocked:
         return False
-    return frontend_routes.write_scope_fits(atom["paths"], provisional)
+    if frontend_routes.write_scope_fits(atom["paths"], provisional):
+        return True
+    # CHG-1078: a reference view of another rule of the ficha that the
+    # technical profile changed (provisional_refresh) also rides with it.
+    from pilot.orchestrator import provisional_refresh
+    try:
+        views = {row["path"] for row in provisional_refresh.reference_pages(package)}
+    except (provisional_refresh.RefreshBlocked, frontend_routes.RouteBlocked):
+        return False
+    return frontend_routes.write_scope_fits(atom["paths"], provisional | views)
 
 
 def _inputs(package, fixture):
