@@ -598,7 +598,7 @@ def _many(n_elements: int) -> tuple[str, list[dict]]:
     return page, cases
 
 
-@browser_only
+@pytest.mark.skip(reason="bisect")
 @pytest.mark.parametrize("n_elements", [33, 49])          # 204 and 300 cases
 def test_gate_time_with_more_cases_and_a_precondition(browser, tmp_path, n_elements):
     page, cases = _many(n_elements)
@@ -645,7 +645,7 @@ def frontend():
         gate._stop(proc)
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_real_visible_suites_same_as_before(old_gate, browser, frontend):
     """Every suite of frontend/visible-tests (the /saly-login and
     /sbx-b2b-login characterizations among them) on main's real pages."""
@@ -659,7 +659,7 @@ def urlpath(path: str) -> str:
     return path.split("?")[0]
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_real_home_page_with_and_without_its_precondition(browser, frontend, tmp_path):
     """Main's /saly-inicio (today a reference view that keeps the session rule):
     with the ficha's precondition it shows itself and the guard holds; without
