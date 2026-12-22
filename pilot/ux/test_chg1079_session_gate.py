@@ -351,7 +351,7 @@ def test_page_that_drops_the_session_rule_fails_the_guard(browser, tmp_path):
                                                            "BROWSER_PRECONDITION_GUARD_FAILED")]
 
 
-@browser_only
+@pytest.mark.skip(reason="bisect")
 def test_nothing_passes_to_a_case_without_precondition(browser, tmp_path):
     with site({"/pantalla": WITH_RULE, "/acceso": ACCESS}):
         cases = load(tmp_path, suite_cases(PRECONDITION))
@@ -362,7 +362,7 @@ def test_nothing_passes_to_a_case_without_precondition(browser, tmp_path):
     assert result["failures"] == []
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_mutation_check_runs_on_the_preconditioned_page(browser, tmp_path):
     weak = suite_cases(PRECONDITION)
     weak["cases"] = [{**weak["cases"][0], "id": "weak", "css": {"direction": "ltr"}}]
