@@ -504,4 +504,3 @@ def test_home_suite_with_mutation_fits_half_the_cap(gates, tmp_path_factory):
     result = home_time(gates, tmp_path_factory, EXAMINER_MS_PER_CALL)
     assert result["failures"] == [] and result["pending"] == 0 and result["hung"] == []
     assert result["seconds"] <= HALF_CAP
-
