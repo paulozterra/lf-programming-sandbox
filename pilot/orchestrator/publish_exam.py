@@ -1123,6 +1123,9 @@ def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
     """CHG-0931 (convention v3): every simulated API response of a new exam
     (LF_API_RESPONSES) keeps the OpenAPI contract of the lot
     (lots.json contract_context_ref) for its operation and HTTP status.
+    CHG-1081: or, for an operation the lot's contract does not serve and a
+    rule of the request's ficha names, the one versioned contract that
+    serves it (none or several: the operation stays blocked).
     The examiner sees the detail: EXAM_CASE_CONTRADICTS_CONTRACT:<METHOD>:
     <path>:<status>:<motive>. The T40 repeats the check and prints only the
     motive. Runs with the pinned interpreter (a.python), as the T40 does."""
@@ -1142,9 +1145,12 @@ def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
     with tempfile.TemporaryDirectory(prefix="lf-exam-api-") as tmp:
         body = Path(tmp) / "exam.py"
         body.write_text(script, "utf-8")
+        # CHG-1081: an operation of another screen that the ficha names
+        foreign = module.foreign_args(storage_path("requests_root", root=root) / a.request,
+                                      [a.worktree], Path(tmp))
         result = module.run_tool(getattr(a, "python", sys.executable),
                                  ["responses", "--script", str(body), "--contract", str(contract),
-                                  "--mode", "new"])
+                                  "--mode", "new", *foreign])
     if result is None:
         raise ExamBlocked(module.UNAVAILABLE)
     findings = result.get("findings") or []

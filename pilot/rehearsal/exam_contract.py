@@ -23,6 +23,10 @@ clone) on a real sandbox contract of another screen; fictitious data.
             a V2 (legacy) reference, and derivation_failure on a contract
             value; plus whether any T40 output carries a case, route, method
             or status (t40_detail_free).
+  foreign   (CHG-1081, sides that have it) a response for an operation of
+            another contract that a rule of the synthetic ficha names:
+            served by one contract (conforming and outside its schema), not
+            named, named with no contract, served by two; publish and T40.
   wrap      the side's wrap of an exam without declaration equals the fixed
             preamble of convention v2 (published exams keep their bytes).
   canary    the static steps of the side's three examiner canaries (lint,
@@ -191,6 +195,29 @@ for name in ("cites_contract", "contradicts_contract"):
     failure, legacy = rh.derivation_failure(root, root, task, reference(private / ("der_" + name), plain, row),
                                             "0" * 64, task_spec, root, "")
     t40["derivation_" + name] = failure or ("LEGACY" if legacy else "DERIVED")
+if hasattr(api, "named_operations") and SPEC.get("foreign"):
+    # CHG-1081: an operation another contract serves, named by a rule of the ficha
+    fx = SPEC["foreign"]
+    analysis = folder / "analysis.json"
+    analysis.write_text(json.dumps({"applicable_rules": [{"rule_id": SPEC["rule"].split(":", 1)[1],
+                                                          "valor_config": {"first_call": fx["named"]}}]}), "utf-8")
+    copy_to = root / fx["copy"]["as"]
+    for name, row in fx["cases"].items():
+        if row.get("copy"):
+            copy_to.write_bytes((root / fx["copy"]["from"]).read_bytes())
+        entry = {k: row[k] for k in ("operation", "status", "body")}
+        script = "LF_API_RESPONSES = " + repr({name: entry}) + "\n" + plain
+        try:
+            pe.check_api_contract(root, args, script, True)
+            publish["foreign_" + name] = "PASS"
+        except pe.ExamBlocked as exc:
+            publish["foreign_" + name] = str(exc)
+        if name in ("named_one_contract", "named_no_contract"):
+            t40["notes_foreign_" + name] = rh.contract_notes(
+                root, task, reference(private / ("foreign_" + name), script, cites), "0" * 64, task_spec,
+                root).strip()
+        copy_to.unlink(missing_ok=True)
+    analysis.unlink()
 t40["detail_free"] = not any(secret in str(value) for value in t40.values() for secret in SPEC["secrets"])
 out["t40"] = t40
 print(json.dumps(out, ensure_ascii=False, sort_keys=True))

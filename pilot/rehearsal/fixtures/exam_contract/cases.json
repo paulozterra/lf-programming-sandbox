@@ -82,6 +82,55 @@
     "200",
     "418",
     "conforming",
-    "missing_required"
-  ]
+    "missing_required",
+    "/api/reminders",
+    "/api/syn/nowhere",
+    "/api/auth/session",
+    "SBX-E-GENERIC"
+  ],
+  "foreign": {
+    "note": "CHG-1081: operaciones de otra pantalla. La ficha sintética nombra tres; el lote sigue en el contrato de colaboradores.",
+    "named": [
+      "GET /api/reminders",
+      "GET /api/syn/nowhere"
+    ],
+    "copy": {
+      "from": "contracts/sbx-rem-list.openapi.yaml",
+      "as": "contracts/sbx-syn-copy.openapi.yaml"
+    },
+    "cases": {
+      "named_one_contract": {
+        "operation": "GET /api/reminders",
+        "status": 401,
+        "body": {
+          "error": "SBX-E-GENERIC"
+        }
+      },
+      "named_outside_schema": {
+        "operation": "GET /api/reminders",
+        "status": 401,
+        "body": {
+          "error": "X"
+        }
+      },
+      "not_named": {
+        "operation": "GET /api/auth/session",
+        "status": 200,
+        "body": {}
+      },
+      "named_no_contract": {
+        "operation": "GET /api/syn/nowhere",
+        "status": 200,
+        "body": {}
+      },
+      "named_two_contracts": {
+        "operation": "GET /api/reminders",
+        "status": 401,
+        "body": {
+          "error": "SBX-E-GENERIC"
+        },
+        "copy": true
+      }
+    }
+  }
 }

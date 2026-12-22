@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1081",
+  "title": "El examen puede simular una operación de otra pantalla si una regla de la ficha la nombra y un solo contrato versionado la sirve, validada contra ese contrato",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "encargo del 22/12/2026: el examen de la pantalla del Home no puede salir (PR 2)"
+  },
+  "reason": "Encargo del owner del 22/12/2026 (el examen de la pantalla del Home no puede salir, PR 2). La pantalla del Home llama primero a GET /api/saly/auth/session, que está en contracts/sbx-saly-login.openapi.yaml. El examen de req1571frontend4 (#1599) solo podía simular operaciones del contrato del lote (contracts/sbx-saly-home.openapi.yaml, CHG-0931): sin la sesión simulada ningún caso llega a la pantalla, y el examinador dijo que solo podía examinar 3 de las 16 reglas.\n\nLA REGLA\nUna respuesta declarada en LF_API_RESPONSES cuya operación el contrato del lote no sirve se valida contra otro contrato solo si se cumplen las tres:\n1. una regla de la ficha del pedido (analysis.json, applicable_rules[].valor_config) nombra esa operación tal cual, \"<MÉTODO> <ruta>\" como texto completo (en el Home: first_call y protected_operations de R-INT-SESSION-REQUIRED, y R-LOGOUT);\n2. exactamente un contrato versionado de contracts/*.openapi.yaml la sirve (método y ruta exactos; un enlace simbólico nunca se lee como contrato);\n3. la respuesta cumple ese contrato con la misma validación de CHG-0931 (OAS30ReadValidator del runtime fijado: operación, status, required, additionalProperties, pattern, enum, tipos…).\nTodo lo demás sigue bloqueado: una operación que ninguna regla nombra da OPERACION_INEXISTENTE, como antes; la ficha la nombra pero ningún contrato la sirve: OPERACION_SIN_CONTRATO (nuevo); la sirven dos o más: OPERACION_EN_VARIOS_CONTRATOS (nuevo). Sin ficha del pedido, todo queda como antes.\nNo debilita CHG-0931: la respuesta se sigue validando contra un contrato versionado y con el mismo validador; lo único que cambia es qué contrato se usa para una operación que la ficha declara y que un solo contrato sirve. El examen sigue sin poder simular nada fuera de un contrato. El código de la ruta no nombra ninguna pantalla.\n\nDÓNDE SE APLICA\n- pilot/worker_v08/exam_api_contract.py: named_operations, foreign_specs, check_declared con foreign, read_responses y la herramienta responses con --named y --contracts (una lista que no es de operaciones da UNRESOLVED). foreign_args arma esos argumentos desde la ficha del pedido y los contratos del árbol.\n- publish_exam.check_api_contract y la T40 (exam_rehearsal.contract_notes) pasan esos argumentos; la T40 imprime solo el motivo (lista cerrada, ahora con los dos nuevos).\n- La derivación (exam_derivation.check_case) ya aceptaba citar cualquier contrato público (contract:<archivo>#<puntero>): sin cambio; prueba test_a_case_may_cite_the_other_contract.\n- La prueba previa nativa y el feedback del programador no validan respuestas simuladas (el programador no escribe exámenes): sin cambio.\n- CHG-1111 (reuse_assessment.foreign_service_input/declared_services) declara servicios de otra pantalla para la reutilización, a partir de nodos de servicio de la ficha; no ve las operaciones nombradas en first_call/protected_operations, por eso no se reutiliza su forma: se lee la ficha del pedido con el mismo criterio que el examen (operación exacta).\n\nLAS 16 REGLAS DEL LOTE req1571frontend4 (SOL-003, contrato del lote sbx-saly-home)\nOperaciones que nombra la ficha: GET /api/saly/auth/session y POST /api/saly/auth/logout (las sirve solo sbx-saly-login), GET /api/saly/context y GET /api/saly/home (las sirve el contrato del lote). Las 16 reglas se dibujan dentro del Home, que primero pide la sesión (R-INT-SESSION-REQUIRED): sin sesión simulada ningún caso llega a la pantalla. Con esta regla, el control de contrato ya no impide ninguna:\n- R-INT-SESSION-REQUIRED (sesión válida, rechazada, expirada) y R-LOGOUT (POST logout): ahora examinables (las operaciones de otra pantalla, validadas contra el contrato del login).\n- R-INT-CONTEXT-API, R-INT-HOME-API: ya tenían su contrato; ahora alcanzables porque la página carga con sesión.\n- R-A11Y-INTERACTION, R-ATTENTION-SECTION, R-CONTEXT-SELECTION, R-HOME-OPERATIONAL, R-PLACEHOLDER-MODULES, R-QUICK-ACCESS, R-RECENT-OPERATIONS, R-SIDEBAR-COLLAPSE, R-SUPPORT-PENDING: comportamiento de la pantalla con sesión; examinables.\n- R-DESIGN-TOKENS, R-RESP-VIEWPORTS, R-THEME-RESOLUTION: su parte de comportamiento (resolución del tema, comportamiento por tamaño) es examinable; su parte visual la cubre la suite visual visible (CHG-1073, fila 12), no el examen.\nNinguna de las 16 queda bloqueada por el control de contrato. Qué cubre cada examen lo decide el examinador con su derivación, como siempre; no se leyó ningún examen. R-SESSION-IDLE no está en el lote (diferida por el owner, DIFERIDO:SBX-SALY-HOME:SESSION-IDLE).\n\nENSAYOS\n- pilot/worker_v08/test_chg1081_foreign_operation.py (en el CI): la ficha real de req-1571 y los cinco contratos de main fijados antes del cambio; exámenes sintéticos. La sesión del Home conforme pasa; fuera de esquema o con un status inexistente se bloquea; una operación que nadie nombra, sin ficha, sin contrato o con dos contratos, con su motivo; la T40 con el motivo solo.\n- route-rehearsal exam-contract (ensayo del área): el arnés de main sobre cada lado da los mismos 36 hechos que main (publish, lint, derivación, T40, wrap y los tres canarios del examinador). Los casos nuevos (pilot/rehearsal/fixtures/exam_contract/cases.json, foreign) corren solo en el código que tiene la regla: en local, los cinco dan lo esperado (PASS, CUERPO_FUERA_DE_ESQUEMA, OPERACION_INEXISTENTE, OPERACION_SIN_CONTRATO, OPERACION_EN_VARIOS_CONTRATOS) y la T40 CONFORME y OPERACION_SIN_CONTRATO sin detalle. En el CI, el arnés es el de main: los corre desde que este cambio entra.\n\nREGLA 8: QUÉ HACÍA CADA MECANISMO Y QUÉ CONSERVA\n- El control de contrato del examen (CHG-0931): validaba cada respuesta declarada contra el contrato del lote; dependía de lots.json (contract_context_ref), del contrato y del runtime fijado. Conserva todo: las operaciones del lote se validan igual; lo que antes daba OPERACION_INEXISTENTE lo sigue dando salvo una operación que la ficha nombra y un solo contrato sirve.\n- publish_exam y la T40 (exam-rehearsal.yml): mismos pasos, mismo intérprete aislado (-I); un argumento más solo si la ficha nombra operaciones de otro contrato.\n- La prueba previa nativa, el feedback del programador y el Worker: no usan este control; sin cambio.\n- test_s2_r1: no fija exam_api_contract.py, publish_exam.py ni exam_rehearsal.py; sus huellas no cambian. Ninguno está en REGISTRY_CODE.\n- API de GitHub: ninguna llamada nueva.\n\nEKB (catalogada, sin registrar; la registra el coordinador con el sí del owner)\nEXAMEN_SIN_SERVICIO_DE_OTRA_PANTALLA (pilot/ekb/test_chg1081_ekb_lesson.py). Con CHG-1080 abierto, el que entre segundo ajusta la cuenta de test_f46_ekb_codes.py (57 + 2 + 1 = 60).\n\nPara #1599, cuando entren este cambio y CHG-1080: el owner quita examiner-blocked y pone exam-retry. Los exámenes de antes no cambian: se publicaron con la regla de entonces y --add-reference conserva sus reglas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_chg1081_ekb_lesson.py",
+      "pilot/ekb/test_chg1153_ekb_lesson.py",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/rehearsal/exam_contract.py",
+      "pilot/rehearsal/fixtures/exam_contract/cases.json",
+      "pilot/worker_v08/exam_api_contract.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg1081_foreign_operation.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1081.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1602"
+  }
+}
