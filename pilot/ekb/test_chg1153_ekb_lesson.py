@@ -29,7 +29,8 @@ def test_the_lesson_is_appended_and_every_code_before_it_stays_byte_for_byte():
     r = _route_ekb()
     before = pinned_repo.read_json(CATALOG, PRE)["entries"]
     catalog = r.load_catalog()
-    assert list(catalog) == list(before) + [CODE]
+    # later lessons (CHG-1080 on) come after this one (their own tests)
+    assert list(catalog)[:len(before) + 1] == list(before) + [CODE]
     for code, entry in before.items():
         assert json.dumps(catalog[code], ensure_ascii=False) == json.dumps(entry, ensure_ascii=False), code
 

@@ -309,6 +309,8 @@ def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_t
         return " api=" + api.UNRESOLVED
     contract = api.lot_contract(lot, [source])
     args = ["responses", "--oracle", str(private / "holdout.oracle.json"), "--mode", "published"]
+    # CHG-1081: an operation of another screen that the ficha names (same rule as publish_exam)
+    args += api.foreign_args(storage_path("requests_root", root=data) / request, [source], private)
     result = api.run_tool(api_python(), args + (["--contract", str(contract)] if contract else []))
     outcome = result.get("outcome") if isinstance(result, dict) else None
     if outcome == api.CONTRADICE:

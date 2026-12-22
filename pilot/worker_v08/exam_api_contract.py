@@ -65,7 +65,12 @@ OPERACION_INEXISTENTE = "OPERACION_INEXISTENTE"
 STATUS_INEXISTENTE = "STATUS_INEXISTENTE"
 CUERPO_FUERA_DE_ESQUEMA = "CUERPO_FUERA_DE_ESQUEMA"
 VALOR_DISTINTO = "VALOR_DISTINTO"
-MOTIVES = (OPERACION_INEXISTENTE, STATUS_INEXISTENTE, CUERPO_FUERA_DE_ESQUEMA, VALOR_DISTINTO)
+# CHG-1081: an operation the lot's contract does not serve, named by a rule of
+# the request's ficha, that no contract serves, or that more than one serves.
+OPERACION_SIN_CONTRATO = "OPERACION_SIN_CONTRATO"
+OPERACION_EN_VARIOS_CONTRATOS = "OPERACION_EN_VARIOS_CONTRATOS"
+MOTIVES = (OPERACION_INEXISTENTE, STATUS_INEXISTENTE, CUERPO_FUERA_DE_ESQUEMA, VALOR_DISTINTO,
+           OPERACION_SIN_CONTRATO, OPERACION_EN_VARIOS_CONTRATOS)
 # Outcomes of a reading.
 SIN_SIMULACION = "SIN_SIMULACION"
 NO_EXTRAIBLE = "NO_EXTRAIBLE"
@@ -533,14 +538,97 @@ def response_motive(spec: dict, method: str, path: str, status: int, has_body: b
     return None if body_conforms(schema, body, spec) else CUERPO_FUERA_DE_ESQUEMA
 
 
-def check_declared(spec: dict, declared: dict) -> list[dict]:
-    """Every declared response against the contract: sorted findings."""
+# ------------------------------------- operations of another screen (CHG-1081)
+#
+# An exam may also simulate an operation its lot's contract does not serve when
+# all three hold: a rule of the request's ficha names it (a string of the rule's
+# configuration that is exactly "METHOD /path"), exactly one versioned contract
+# (contracts/*.openapi.yaml) serves it, and the response keeps that contract with
+# the same check as the lot's own operations (response_motive). Anything else
+# stays as before: an operation no rule names is OPERACION_INEXISTENTE; one the
+# ficha names that no contract serves is OPERACION_SIN_CONTRATO and one that
+# several contracts serve is OPERACION_EN_VARIOS_CONTRATOS (fails closed).
+
+def named_operations(package) -> list[str]:
+    """The operations a rule of the request's ficha names (analysis.json,
+    applicable_rules[].valor_config): every string that is exactly one
+    operation. Standard library only (the T40 calls it)."""
+    found = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+        elif isinstance(node, str) and OPERATION.fullmatch(node.strip()):
+            found.add(node.strip())
+
+    for rule in (package.get("applicable_rules") or []) if isinstance(package, dict) else []:
+        if isinstance(rule, dict):
+            walk(rule.get("valor_config"))
+    return sorted(found)
+
+
+def request_named_operations(folder: Path) -> list[str]:
+    """named_operations of a request folder's analysis.json; [] without it."""
+    analysis = Path(folder) / "analysis.json"
+    if not analysis.is_file() or analysis.is_symlink():
+        return []
+    try:
+        return named_operations(json.loads(analysis.read_text("utf-8")))
+    except (OSError, ValueError):
+        return []
+
+
+def _serves(spec: dict, method: str, path: str) -> bool:
+    item = (spec.get("paths") or {}).get(path)
+    return isinstance(item, dict) and isinstance(item.get(method.lower()), dict)
+
+
+def foreign_specs(contract: Path | None, named: list[str], folder: Path | None) -> dict:
+    """{operation: [spec, ...]}: for each named operation the lot's contract
+    does not serve, the other versioned contracts of ``folder`` (never a
+    symbolic link) that serve it, by exact method and path. Raises
+    ApiContractError(UNRESOLVED) on a contract that cannot be read."""
+    if not named or folder is None or not Path(folder).is_dir():
+        return {}
+    own = Path(contract).resolve() if contract is not None else None
+    lot_spec = load_contract(Path(contract)) if contract is not None else {}
+    others = []
+    for path in sorted(Path(folder).glob("*.openapi.yaml")):
+        if path.is_symlink() or not CONTRACT_REF.fullmatch("contracts/" + path.name):
+            continue
+        if own is not None and path.resolve() == own:
+            continue
+        others.append(load_contract(path))
+    out = {}
+    for op in named:
+        method, _, route = op.partition(" ")
+        if _serves(lot_spec, method, route):
+            continue
+        out[op] = [spec for spec in others if _serves(spec, method, route)]
+    return out
+
+
+def check_declared(spec: dict, declared: dict, foreign: dict | None = None) -> list[dict]:
+    """Every declared response against the contract: sorted findings.
+    ``foreign`` (CHG-1081, foreign_specs): the other contracts of the
+    operations the ficha names."""
     findings = []
     for name in sorted(declared):
         entry = declared[name]
         method, _, path = entry["operation"].partition(" ")
         motive = response_motive(spec, method, path, entry["status"], "body" in entry,
                                  entry.get("body"))
+        if motive == OPERACION_INEXISTENTE and foreign and entry["operation"] in foreign:
+            served = foreign[entry["operation"]]
+            if len(served) == 1:
+                motive = response_motive(served[0], method, path, entry["status"], "body" in entry,
+                                         entry.get("body"))
+            else:
+                motive = OPERACION_SIN_CONTRATO if not served else OPERACION_EN_VARIOS_CONTRATOS
         if motive is not None:
             findings.append({"method": method, "path": path, "status": entry["status"],
                              "motive": motive})
@@ -575,10 +663,14 @@ def check_extracted(spec: dict, rows: list[dict]) -> list[dict]:
     return sorted(findings, key=lambda f: (f["motive"], f["method"], f["path"], f["status"]))
 
 
-def read_responses(body: str, contract: Path | None, mode: str) -> dict:
+def read_responses(body: str, contract: Path | None, mode: str, named: list[str] | None = None,
+                   folder: Path | None = None) -> dict:
     """{"outcome", "findings"} for one exam body. mode "new": the declaration
     is the only form (publish_exam). mode "published": a body without it is
-    read best effort (T40)."""
+    read best effort (T40). ``named`` and ``folder`` (CHG-1081): the
+    operations the ficha names and the folder of the versioned contracts; a
+    declared response of one of them is checked against the one contract
+    that serves it."""
     try:
         declared = declared_responses(body)
     except ApiContractError as exc:
@@ -595,7 +687,10 @@ def read_responses(body: str, contract: Path | None, mode: str) -> dict:
     if contract is None:
         return {"outcome": UNRESOLVED, "findings": []}
     spec = load_contract(contract)
-    findings = check_declared(spec, rows) if kind == "declared" else check_extracted(spec, rows)
+    if kind == "declared":
+        findings = check_declared(spec, rows, foreign_specs(contract, named or [], folder))
+    else:
+        findings = check_extracted(spec, rows)
     return {"outcome": CONTRADICE if findings else CONFORME, "findings": findings}
 
 
@@ -733,6 +828,20 @@ def contract_resolvers(python: str, roots: list[Path], cases: dict, scratch: Pat
                 (ref, json.dumps(value, sort_keys=True)), "RUTA_INEXISTENTE")}
 
 
+def foreign_args(folder: Path, roots: list[Path], scratch: Path) -> list[str]:
+    """CHG-1081: the tool's arguments for the operations of another screen:
+    the operations the request's ficha names (``folder``: the request's
+    folder) and the contracts folder of the first root that has one. Empty
+    when the ficha names none."""
+    named = request_named_operations(folder)
+    contracts = next((Path(r) / "contracts" for r in roots if (Path(r) / "contracts").is_dir()), None)
+    if not named or contracts is None:
+        return []
+    target = Path(scratch) / "named-operations.json"
+    target.write_text(json.dumps(named), "utf-8")
+    return ["--named", str(target), "--contracts", str(contracts)]
+
+
 def lot_contract(lot: dict, roots: list[Path]) -> Path | None:
     """The lot's contract (lots.json contract_context_ref) in the first root
     that has it, or None."""
@@ -757,6 +866,9 @@ def main(argv: list[str]) -> int:
     source.add_argument("--oracle", type=Path)
     responses.add_argument("--contract", type=Path)
     responses.add_argument("--mode", choices=("new", "published"), required=True)
+    # CHG-1081: the operations the ficha names (a JSON list) and the contracts folder
+    responses.add_argument("--named", type=Path)
+    responses.add_argument("--contracts", type=Path)
     cite = sub.add_parser("citations")
     cite.add_argument("--query", type=Path, required=True)
     cite.add_argument("--root", type=Path, action="append", default=[])
@@ -776,7 +888,11 @@ def main(argv: list[str]) -> int:
                 if body is None:
                     print(json.dumps({"schema_version": SCHEMA, "outcome": NO_EXTRAIBLE, "findings": []}))
                     return 0
-            value = read_responses(body, args.contract, args.mode)
+            named = json.loads(args.named.read_text("utf-8")) if args.named is not None else []
+            if not isinstance(named, list) or not all(isinstance(x, str) and OPERATION.fullmatch(x)
+                                                      for x in named):
+                raise ApiContractError(UNRESOLVED)
+            value = read_responses(body, args.contract, args.mode, named, args.contracts)
         else:
             query = json.loads(args.query.read_text("utf-8"))
             value = citations(args.root, list(query.get("refs") or []), list(query.get("expects") or []))

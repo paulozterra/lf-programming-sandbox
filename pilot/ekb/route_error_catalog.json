@@ -1947,6 +1947,42 @@
           "CI"
         ]
       }
+    },
+    "EXAMEN_SIN_SERVICIO_DE_OTRA_PANTALLA": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "Judge",
+        "Architect"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "El examen no podía simular un servicio que la pantalla llama pero que está en el contrato de otra pantalla",
+      "descripcion": "La pantalla del Home llama primero a la sesión, que está en el contrato del login, no en el del lote. El control de CHG-0931 solo dejaba simular operaciones del contrato del lote, así que el examinador no podía cargar la pantalla con sesión: solo 3 de las 16 reglas del lote se podían examinar y el examen quedó bloqueado.",
+      "patron": "Un examen de una pantalla que llama a un servicio de otra pantalla (sesión, cierre de sesión) bloqueado con EXAM_CASE_CONTRADICTS_CONTRACT:...:OPERACION_INEXISTENTE, o con casi todas sus reglas marcadas como no examinables",
+      "causa_raiz": "El control del examen solo conocía el contrato del lote; la ficha ya nombraba la operación de la otra pantalla y un contrato versionado la servía, pero el control no los miraba",
+      "prevencion": "Una operación que el contrato del lote no sirve se puede simular solo si una regla de la ficha del pedido la nombra tal cual y exactamente un contrato versionado la sirve; la respuesta se valida contra ese contrato con el mismo rigor. Ningún contrato o varios: OPERACION_SIN_CONTRATO u OPERACION_EN_VARIOS_CONTRATOS. publish_exam y la T40 aplican la misma regla",
+      "validacion": "pilot/worker_v08/test_chg1081_foreign_operation.py; ensayos route-rehearsal de CHG-1081 (exam-contract y suites-diff)",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "NEXTJS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route",
+          "Examiner"
+        ],
+        "phase": [
+          "ANALISIS",
+          "CI"
+        ]
+      }
     }
   }
 }
