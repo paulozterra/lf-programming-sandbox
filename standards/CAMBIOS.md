@@ -622,3 +622,4 @@
 | CHG-2018 | EDITORIAL | CP3.5: integración verificada nativa req1571data1 (run 50992743985) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1586 |
 | CHG-2019 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1587 |
 | CHG-2020 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1588 |
+| CHG-2022 | ADDITIVE | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra |  |
