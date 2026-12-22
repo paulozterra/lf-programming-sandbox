@@ -369,7 +369,7 @@ jobs:
           python3 -m unittest discover -s pilot -p 'test_diff_check.py' -v
           python3 -m pilot.workflow_entrypoint pilot/diff_check.py --base origin/main
       - name: "CHG-1202: orden de las rutas como lo compara el Worker (git y recorrido de carpetas)"
-        run: python3 pilot/worker_v08/path_order.py .
+        run: python3 -m pilot.workflow_entrypoint pilot/worker_v08/path_order.py .
       - run: python3 standards/tools/stack_checks.py validate --ci .github/workflows/ci.yml
       - run: python3 standards/tools/skills.py validate
       - name: "C6: ensamblado sintético Spring offline"

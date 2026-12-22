@@ -47,13 +47,27 @@ def _git(root: Path, *args: str) -> str:
                            *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
+def main_base(data: Path) -> str:
+    """The merge-base of ``data``'s HEAD with main (origin/main first)."""
+    for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+        probe = subprocess.run(["git", "-C", str(data), "rev-parse", "--verify", "--quiet", ref],
+                               capture_output=True, text=True, check=False)
+        if probe.returncode == 0:
+            return _git(data, "merge-base", "HEAD", probe.stdout.strip())
+    return _git(data, "rev-parse", "HEAD")
+
+
 def main(argv: list[str]) -> int:
     code, data, out = Path(argv[1]).resolve(), Path(argv[2]).resolve(), Path(argv[3])
     commands = "--commands" in argv[4:]
     for extra in (code / "vendor/programming-agent/src", code / "pilot/worker_v08",
                   code / "pilot/orchestrator", code):
         sys.path.insert(0, str(extra))
-    facts: dict = {"code_head": _git(code, "rev-parse", "HEAD"), "data_head": _git(data, "rev-parse", "HEAD")}
+    # The registration's base must be on main (lot_preflight.base_tree), as in
+    # the T40: the merge-base of the data checkout with main (main itself on
+    # the base side; the PR's base on the ref side).
+    data_base = main_base(data)
+    facts: dict = {"code_head": _git(code, "rev-parse", "HEAD"), "data_head": data_base}
     status = "REHEARSAL_REFERENCE_LOT_DONE"
     work = Path(tempfile.mkdtemp(prefix="ref-lot-"))
     source, scratch = work / "source", work / "scratch"
@@ -65,7 +79,7 @@ def main(argv: list[str]) -> int:
         from programming_agent_runner.worker_spec import parse_worker_task
         from programming_agent_runner.worker_workspace import WorkspaceError, verify_source_repository
 
-        _git(data, "worktree", "add", "-q", "--detach", str(source), "HEAD")
+        _git(data, "worktree", "add", "-q", "--detach", str(source), data_base)
         base = _git(source, "rev-parse", "HEAD")
         raw, artifacts = gate.simulated_registration(code, data, REQUEST, TASK, source, base,
                                                      project="lf_java")
