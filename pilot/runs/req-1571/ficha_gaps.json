@@ -1,0 +1,223 @@
+{
+  "deferred": [
+    {
+      "code": "DIFERIDO:SBX-SALY-HOME:SESSION-IDLE",
+      "covers": [],
+      "defined_by": "OWNER",
+      "leaves_out": [
+        "rule:SBX-SALY-HOME-R-SESSION-IDLE"
+      ],
+      "owner_decision_date": "2026-12-15",
+      "reason": "El aviso previo al cierre por inactividad se define después; mientras tanto un 401 borra el token y va a /saly-login como cualquier sesión terminada.",
+      "topic": "Aviso antes de cerrar la sesión por inactividad"
+    },
+    {
+      "code": "DIFERIDO:SBX-SALY-HOME:SESSION-REPLACED",
+      "covers": [],
+      "defined_by": "OWNER",
+      "leaves_out": [
+        "ficha:errors/SBX-SALY-HOME-E-SESSION-REPLACED",
+        "rule:SBX-SALY-HOME-R-SESSION-REPLACED"
+      ],
+      "owner_decision_date": "2026-12-15",
+      "reason": "El aviso propio de sesión reemplazada se define después; mientras tanto un 401 por ese motivo se trata como los demás: borra el token y va a /saly-login.",
+      "topic": "Aviso propio de sesión reemplazada en otro dispositivo"
+    }
+  ],
+  "gaps": [
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-COMPANY-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CONTEXT-DIALOG:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CORPORATION-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CORPORATION-SELECTOR/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-LAYOUT:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-LAYOUT",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-LAYOUT/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-ADVANCES:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-ADVANCES",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-ADVANCES/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-APPROVALS:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-APPROVALS",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-APPROVALS/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-HOME:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-HOME",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-HOME/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-PAYMENTS:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-PAYMENTS",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PAYMENTS/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-PEOPLE:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-PEOPLE",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PEOPLE/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-REPORTS:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-REPORTS",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-REPORTS/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-PROFILE-DIALOG:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-RECENT-TABLE:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-RECENT-TABLE",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-SIDEBAR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-SIDEBAR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    },
+    {
+      "areas": [
+        "FRONTEND"
+      ],
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-THEME-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-THEME-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role",
+      "rule_refs": [],
+      "screen": "SBX-SALY-HOME"
+    }
+  ],
+  "mode": "AVISO",
+  "request": "req-1571",
+  "schema_version": "LF_FICHA_GAPS_V1",
+  "screen": "SBX-SALY-HOME",
+  "source_snapshot_sha256": "392a2eb75d942fd5a77c7667d67cc1a4779b94893293e83bfc024f2cf6d8462a",
+  "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
+  "vocabulary_sha256": "b6a34f2f7ba6bdaeba255540f15a401ff71c579f1ff7412806dd36c7d84fd33a"
+}
