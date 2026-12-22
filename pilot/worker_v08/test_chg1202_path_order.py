@@ -169,7 +169,7 @@ def test_the_programmer_and_the_examiner_are_told_before_writing():
     exam = (ROOT / "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md").read_text("utf-8")
     assert "REFERENCE_PATH_ORDER" in exam and "referencias_indice.json" in exam
     ci = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
-    assert "python3 pilot/worker_v08/path_order.py ." in ci
+    assert "python3 -m pilot.workflow_entrypoint pilot/worker_v08/path_order.py ." in ci
 
 
 def test_the_lesson_is_catalogued_and_reaches_no_builder_lot():
