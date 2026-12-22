@@ -2,7 +2,7 @@
   "schema_version": "LF_FICHA_GAPS_INVENTORY_V2",
   "vocabulary": "SBX_FICHA_READINESS_VOCAB_V1",
   "checklist": "SBX_FICHA_CHECKLIST_V1",
-  "total_gaps": 87,
+  "total_gaps": 91,
   "total_blocking": 6,
   "fichas": [
     {
@@ -830,7 +830,7 @@
     {
       "fixture": "analysis/fixtures/sbx_saly_home",
       "screen": "SBX-SALY-HOME",
-      "gaps": 13,
+      "gaps": 17,
       "blocking": 0,
       "rows": [
         {
@@ -839,6 +839,33 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role",
+          "rule_refs": [],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+          "label": "CONTEXT_SELECTOR Empresa",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY/role",
+          "rule_refs": [],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+          "label": "CONTEXT_SELECTOR Corporación",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION/role",
+          "rule_refs": [],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+          "label": "CONTEXT_DIALOG Seleccionar contexto",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG/role",
           "rule_refs": [],
           "severity": "AVISA"
         },
@@ -920,6 +947,15 @@
           "missing": "rol_no_clasificado",
           "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
           "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role",
+          "rule_refs": [],
+          "severity": "AVISA"
+        },
+        {
+          "element": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+          "label": "THEME_SELECTOR Tema visual",
+          "missing": "rol_no_clasificado",
+          "what": "qué tipo de elemento es (su rol aún no está en el vocabulario)",
+          "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR/role",
           "rule_refs": [],
           "severity": "AVISA"
         },

@@ -300,7 +300,7 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
     activos;
   - el control de fugas, que compara los textos libres de la especificación con los del prototipo.
 - **Si derivar falla:** se corrigen las anotaciones o la sonda. Nunca se relaja el control.
-- **Al generar las pruebas visibles**, el segundo comando debe generarlas sin error y sin pasar de 200 casos
+- **Al generar las pruebas visibles**, el segundo comando debe generarlas sin error y sin pasar de 300 casos (CHG-1079; antes 200)
   (`VISUAL_TEST_TOO_MANY_CASES`). Si se pasa, se agrupan criterios en menos estados o temas (por ejemplo, la
   geometría del diálogo en un solo tema y solo los colores en el otro); nunca se quitan estados ni variantes. Si
   aun así no cabe, la rutina **no recorta**: deja la solicitud en `ux-blocked` con

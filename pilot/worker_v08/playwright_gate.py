@@ -71,7 +71,7 @@ BOX_SIZE = ("width", "height")
 BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
-MAX_CASES = 200
+MAX_CASES = 300          # CHG-1079 (owner 22/12/2026): 200 -> 300, the Home v3 with its variants
 # CHG-1077 (owner 21/12/2026: what the visual spec defines must be enforceable).
 # All optional; a case without them is checked exactly as before.
 # - "setup": declarative steps, data only, that bring the page to a state

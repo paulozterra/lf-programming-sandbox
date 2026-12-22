@@ -34,7 +34,7 @@ SUITE_SCHEMA_KEYS = {"cases", "covers"}
 # exist before it loads (visual_spec.suite_precondition); optional, so a suite
 # without it is byte for byte what it was.
 OPTIONAL_SUITE_KEYS = {"precondition"}
-MAX_CASES = 200          # CHG-1077: the gate's cap for one suite file (it was 120)
+MAX_CASES = 300          # the gate's cap for one suite file (120; CHG-1077: 200; CHG-1079, owner 22/12: 300)
 # CHG-1077: the symbolic inputs of a state's setup, as fixed fictitious values
 # (never data of people): a reserved domain (.test) and an invented password.
 INPUT_VALUES = {"VALID_EMAIL": "usuario.prueba@sbx.test", "VALID_PASSWORD": "Clave-Prueba-2026",

@@ -1766,13 +1766,21 @@ def _ficha_tree(tmp_path):
     return tmp_path
 
 
+def _home_codes() -> list:
+    elements = json.loads((ROOT / "analysis/fixtures/sbx_saly_home/elements.json").read_text("utf-8"))["elements"]
+    return [x["code"] for x in elements if x.get("status", "VIGENTE") == "VIGENTE"]
+
+
 def test_chg1200_synthetic_visual_spec_is_valid_and_the_login_size(tmp_path):
     from pilot.ux import visual_spec, visual_tests
     tree = _ficha_tree(tmp_path)
     facts = svs.write(tree, "sbx_saly_home", "auto")
     assert facts["status"] == "VISUAL_SYNTHETIC_WRITTEN"
     assert facts["spec_bytes"] >= facts["login_spec_bytes"] == (ROOT / svs.TEMPLATE).stat().st_size
-    assert facts["regions"] == {"BACKGROUND": 1, "HEADER": 7, "SIDEBAR": 9, "MAIN": 17, "OVERLAY": 4}
+    # CHG-1152: the counts follow the ficha (its VIGENTE elements) and the regions table, not a fixed version.
+    table = json.loads(svs.REGIONS.read_text("utf-8"))["fixtures"]["sbx_saly_home"]
+    assert facts["regions"] == {name: len(members) for name, members in table.items()}
+    assert sum(facts["regions"].values()) == len(_home_codes())
     folder = tree / "analysis/fixtures/sbx_saly_home"
     spec = visual_spec.load(folder / visual_spec.SPEC_FILE)
     contract = json.loads((folder / "screen_contract.json").read_text("utf-8"))["contract"]
@@ -1785,7 +1793,8 @@ def test_chg1200_synthetic_visual_spec_is_valid_and_the_login_size(tmp_path):
 
 def test_chg1200_synthetic_visual_spec_fixed_size_and_generic_regions(tmp_path):
     tree = _ficha_tree(tmp_path)
-    assert svs.write(tree, "sbx_saly_home", "10")["criteria"] == 1170     # the local rehearsal's size
+    # 10 per element and view, both themes only for the first element (1 170 with the 38 elements of v2).
+    assert svs.write(tree, "sbx_saly_home", "10")["criteria"] == 10 * (6 + 3 * (len(_home_codes()) - 1))
     codes = [f"SBX-Y-EL-{i}" for i in range(9)]
     regions = svs.regions_for("sbx_unknown", codes)
     assert list(regions) == ["HEADER", "MAIN", "SIDEBAR", "OVERLAY"]
@@ -1793,6 +1802,30 @@ def test_chg1200_synthetic_visual_spec_fixed_size_and_generic_regions(tmp_path):
     with pytest.raises(ValueError):
         svs.regions_for("sbx_saly_home", codes)
     assert svs.write(tree, "../x", "auto")["status"] == "VISUAL_SYNTHETIC_FAILED:FIXTURE_INVALID"
+
+
+def test_chg1152_regions_leave_out_table_codes_an_older_ficha_does_not_have():
+    # A self-test pins a tree with the v2 ficha (38 elements): the v3 codes of the table are left out.
+    codes = _home_codes()
+    v2 = [c for c in codes if c.split("-EL-", 1)[1] not in {
+        "PROFILE-THEME-SELECTOR", "CONTEXT-BUTTON", "CONTEXT-DIALOG", "CONTEXT-DIALOG-NOTE",
+        "CONTEXT-DIALOG-CORPORATION", "CONTEXT-DIALOG-COMPANY", "CONTEXT-APPLY", "ATTENTION-TOGGLE",
+        "ATTENTION-COUNT", "QUICK-TOGGLE", "RECENT-TOGGLE", "SUPPORT-WHATSAPP"}]
+    assert len(v2) == 38
+    regions = svs.regions_for("sbx_saly_home", v2)
+    assert {name: len(members) for name, members in regions.items()} == \
+        {"BACKGROUND": 1, "HEADER": 7, "SIDEBAR": 9, "MAIN": 17, "OVERLAY": 4}
+    assert sorted(c for members in regions.values() for c in members) == sorted(v2)
+    # a region left with no element of the ficha is dropped, never written empty
+    only = svs.regions_for("sbx_saly_home", [c for c in v2 if c.endswith(("-EL-LAYOUT", "-EL-HEADING"))])
+    assert only == {"BACKGROUND": [v2[0].rsplit("-EL-", 1)[0] + "-EL-LAYOUT"],
+                    "MAIN": [v2[0].rsplit("-EL-", 1)[0] + "-EL-HEADING"]}
+
+
+def test_chg1152_an_element_of_the_ficha_without_a_region_still_fails():
+    codes = _home_codes() + ["SBX-SALY-HOME-EL-NOT-IN-THE-TABLE"]
+    with pytest.raises(ValueError, match="VISUAL_SYNTHETIC_REGIONS_MISMATCH"):
+        svs.regions_for("sbx_saly_home", codes)
 
 
 def test_chg1200_context_split_picks_the_lots_t7_reports_as_not_fitting():

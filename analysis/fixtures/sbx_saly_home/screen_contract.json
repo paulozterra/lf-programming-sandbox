@@ -415,6 +415,11 @@
           "code": "SBX-SALY-HOME-VD-SHELL",
           "title": "Estructura de portal",
           "detail": "Menú lateral, barra superior con contexto y área de trabajo; sin indicadores gerenciales."
+        },
+        {
+          "code": "SBX-SALY-HOME-VD-PROTOTYPE-ONLY",
+          "title": "Fuera de alcance aunque esté en las maquetas",
+          "detail": "Notificaciones, etiqueta «Nuevo» y tarjeta de novedad, avisos emergentes, detalle de una operación, «Vista de demostración» y el pie de demostración no se construyen ni se examinan (SBX-SALY-HOME-R-HOME-OPERATIONAL)."
         }
       ],
       "variants": [
@@ -477,10 +482,35 @@
             },
             "elements": [
               "SBX-SALY-HOME-EL-MOBILE-MENU",
-              "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
-              "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
-              "SBX-SALY-HOME-EL-THEME-SELECTOR",
+              {
+                "code": "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
+                "min_width_px": 901
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
+                "min_width_px": 901
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-THEME-SELECTOR",
+                "min_width_px": 768
+              },
               "SBX-SALY-HOME-EL-PROFILE"
+            ]
+          },
+          {
+            "region": "TOPBAR_SECOND_ROW",
+            "placement": {
+              "viewport_desktop": "HIDDEN",
+              "viewport_tablet": "TOP",
+              "viewport_mobile": "TOP"
+            },
+            "max_width_px": 900,
+            "elements": [
+              {
+                "code": "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+                "order": 1,
+                "align": "STRETCH"
+              }
             ]
           },
           {
@@ -519,11 +549,33 @@
               },
               {
                 "code": "SBX-SALY-HOME-EL-SCOPE-LABEL",
-                "order": 2
+                "order": 2,
+                "label_by_viewport": {
+                  "viewport_mobile": "Tu operación, en un solo lugar."
+                }
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-ATTENTION-TOGGLE",
+                "order": 3,
+                "viewports": [
+                  "viewport_tablet",
+                  "viewport_mobile"
+                ]
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-ATTENTION-COUNT",
+                "order": 3,
+                "viewports": [
+                  "viewport_tablet",
+                  "viewport_mobile"
+                ]
               },
               {
                 "code": "SBX-SALY-HOME-EL-ATTENTION-HEADING",
-                "order": 3
+                "order": 3,
+                "viewports": [
+                  "viewport_desktop"
+                ]
               },
               {
                 "code": "SBX-SALY-HOME-EL-ATTENTION-CARD",
@@ -562,8 +614,27 @@
                 "order": 7
               },
               {
+                "code": "SBX-SALY-HOME-EL-QUICK-TOGGLE",
+                "order": 7,
+                "viewports": [
+                  "viewport_mobile"
+                ],
+                "shown_when_enabled_over": 4
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-RECENT-TOGGLE",
+                "order": 8,
+                "viewports": [
+                  "viewport_tablet",
+                  "viewport_mobile"
+                ]
+              },
+              {
                 "code": "SBX-SALY-HOME-EL-RECENT-HEADING",
-                "order": 8
+                "order": 8,
+                "viewports": [
+                  "viewport_desktop"
+                ]
               },
               {
                 "code": "SBX-SALY-HOME-EL-RECENT-TABLE",
@@ -587,7 +658,67 @@
               "viewport_mobile": "MODAL"
             },
             "elements": [
-              "SBX-SALY-HOME-EL-PROFILE-DIALOG"
+              "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+              "SBX-SALY-HOME-EL-CONTEXT-DIALOG"
+            ]
+          },
+          {
+            "region": "SUPPORT_FIXED",
+            "placement": {
+              "viewport_desktop": "HIDDEN",
+              "viewport_tablet": "HIDDEN",
+              "viewport_mobile": "BOTTOM_FIXED"
+            },
+            "hidden_when": [
+              "DRAWER_OPEN",
+              "DIALOG_OPEN"
+            ],
+            "elements": [
+              "SBX-SALY-HOME-EL-SUPPORT-WHATSAPP"
+            ]
+          },
+          {
+            "region": "PROFILE_DIALOG",
+            "placement": {
+              "viewport_desktop": "MODAL",
+              "viewport_tablet": "MODAL",
+              "viewport_mobile": "MODAL"
+            },
+            "elements": [
+              {
+                "code": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+                "order": 1
+              }
+            ]
+          },
+          {
+            "region": "CONTEXT_DIALOG",
+            "placement": {
+              "viewport_desktop": "HIDDEN",
+              "viewport_tablet": "MODAL",
+              "viewport_mobile": "MODAL"
+            },
+            "max_width_px": 900,
+            "elements": [
+              {
+                "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE",
+                "order": 1
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+                "order": 2,
+                "align": "STRETCH"
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+                "order": 3,
+                "align": "STRETCH"
+              },
+              {
+                "code": "SBX-SALY-HOME-EL-CONTEXT-APPLY",
+                "order": 4,
+                "align": "STRETCH"
+              }
             ]
           }
         ]
@@ -673,6 +804,79 @@
           ]
         },
         {
+          "code": "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "{corporación} · {alcance}",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-CONTEXT-SELECTION"
+            ]
+          },
+          "accessible_label": "Cambiar corporación o empresa"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+          "status": "VIGENTE",
+          "role": "CONTEXT_DIALOG",
+          "label_visible": "Seleccionar contexto",
+          "component_token": "saly_card",
+          "actions": [
+            "SBX-SALY-HOME-EL-CONTEXT-APPLY"
+          ],
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9454"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "Solo empresas autorizadas de la corporación.",
+          "component_token": "type_secondary"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+          "status": "VIGENTE",
+          "role": "CONTEXT_SELECTOR",
+          "label_visible": "Corporación",
+          "component_token": "saly_input_default",
+          "field": "SBX-SALY-HOME-F-CORPORATION",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9454"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+          "status": "VIGENTE",
+          "role": "CONTEXT_SELECTOR",
+          "label_visible": "Empresa",
+          "component_token": "saly_input_default",
+          "field": "SBX-SALY-HOME-F-COMPANY",
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9454"
+          ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-CONTEXT-APPLY",
+          "status": "VIGENTE",
+          "role": "PRIMARY_CTA",
+          "label_visible": "Aplicar selección",
+          "component_token": "saly_cta_primary",
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "SUBMIT_FORM",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-CONTEXT-SELECTION"
+            ]
+          }
+        },
+        {
           "code": "SBX-SALY-HOME-EL-THEME-SELECTOR",
           "status": "VIGENTE",
           "role": "THEME_SELECTOR",
@@ -713,6 +917,22 @@
             "SBX-SALY-HOME-EL-PROFILE-LOGOUT",
             "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL"
           ]
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+          "status": "VIGENTE",
+          "role": "THEME_SELECTOR",
+          "label_visible": "Tema visual",
+          "component_token": "saly_input_default",
+          "options": [
+            "Automático",
+            "Claro",
+            "Oscuro"
+          ],
+          "rule_refs": [
+            "supabase://lf_ops.reglas/9469"
+          ],
+          "synchronized_with": "SBX-SALY-HOME-EL-THEME-SELECTOR"
         },
         {
           "code": "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
@@ -916,6 +1136,25 @@
           }
         },
         {
+          "code": "SBX-SALY-HOME-EL-SUPPORT-WHATSAPP",
+          "status": "VIGENTE",
+          "role": "SUPPORT_LINK",
+          "label_visible": "Soporte por WhatsApp",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-SUPPORT-PENDING"
+            ]
+          },
+          "info_dialog": {
+            "title": "Contáctenos",
+            "message": "El canal oficial de soporte aún no está definido. No se envía ningún dato."
+          }
+        },
+        {
           "code": "SBX-SALY-HOME-EL-HEADING",
           "status": "VIGENTE",
           "role": "HEADING",
@@ -927,7 +1166,10 @@
           "status": "VIGENTE",
           "role": "HEADER_LABEL",
           "label_visible": "{alcance} · Consulta lo que requiere atención y continúa con tu operación.",
-          "component_token": "type_secondary"
+          "component_token": "type_secondary",
+          "label_by_viewport": {
+            "viewport_mobile": "Tu operación, en un solo lugar."
+          }
         },
         {
           "code": "SBX-SALY-HOME-EL-ATTENTION-HEADING",
@@ -935,6 +1177,28 @@
           "role": "HEADING",
           "label_visible": "Requieren atención",
           "component_token": "type_card"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-ATTENTION-TOGGLE",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Requieren atención",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": "SBX-SALY-HOME-EL-ATTENTION-CARD",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-ATTENTION-SECTION"
+            ]
+          }
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-ATTENTION-COUNT",
+          "status": "VIGENTE",
+          "role": "HEADER_LABEL",
+          "label_visible": "{cantidad} pendientes",
+          "component_token": "type_secondary"
         },
         {
           "code": "SBX-SALY-HOME-EL-ATTENTION-CARD",
@@ -1077,11 +1341,50 @@
           "permission": "reports"
         },
         {
+          "code": "SBX-SALY-HOME-EL-QUICK-TOGGLE",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Ver todos los accesos",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": null,
+            "rule_refs": [
+              "SBX-SALY-HOME-R-QUICK-ACCESS"
+            ]
+          },
+          "label_alt": "Ver menos",
+          "expands": [
+            "SBX-SALY-HOME-EL-QUICK-PEOPLE",
+            "SBX-SALY-HOME-EL-QUICK-UPLOAD",
+            "SBX-SALY-HOME-EL-QUICK-OFFBOARD",
+            "SBX-SALY-HOME-EL-QUICK-APPROVALS",
+            "SBX-SALY-HOME-EL-QUICK-PAYMENTS",
+            "SBX-SALY-HOME-EL-QUICK-REPORTS"
+          ]
+        },
+        {
           "code": "SBX-SALY-HOME-EL-RECENT-HEADING",
           "status": "VIGENTE",
           "role": "HEADING",
           "label_visible": "Operaciones recientes",
           "component_token": "type_card"
+        },
+        {
+          "code": "SBX-SALY-HOME-EL-RECENT-TOGGLE",
+          "status": "VIGENTE",
+          "role": "SECONDARY_CTA",
+          "label_visible": "Operaciones recientes",
+          "component_token": null,
+          "interaction": {
+            "kind": "BUTTON",
+            "behavior": "NO_FUNCTIONAL_DESTINATION",
+            "target": "SBX-SALY-HOME-EL-RECENT-TABLE",
+            "rule_refs": [
+              "SBX-SALY-HOME-R-RECENT-OPERATIONS"
+            ]
+          }
         },
         {
           "code": "SBX-SALY-HOME-EL-RECENT-TABLE",
@@ -1356,7 +1659,7 @@
     },
     "metadata": {
       "screen_code": "SBX-SALY-HOME",
-      "derived_from": "derivada de SALY Home Empresas v0.11, levantamiento funcional y rectificación de perfiles (11/12/2026), alcance: vista Inicio dentro del portal; v2 (20/12/2026): destinos del menú y de los accesos como 8 vistas de referencia (P3.4, con enlace según la sesión), aviso por inactividad y aviso de sesión reemplazada diferidos, tamaños de pantalla y tema iguales a los del login (P3.7), la sesión remite al login v6.4, el contrato de contexto e Inicio sigue P1.x, «Perfil y ajustes» abre «Mi perfil» (R-LOGOUT) y el cierre de sesión sin confirmación cierra igual (P3.9); los selectores de corporación y empresa se declaran en BACKEND y FRONTEND; el cierre de sesión reutiliza la operación del login (P1.13); un 401 por sesión reemplazada muestra el aviso de sesión terminada y va al login; área táctil de 44 px solo en móvil; las tres acciones de «Mi perfil» son elementos y las dos sin función, provisionales"
+      "derived_from": "derivada de SALY Home Empresas v0.11, levantamiento funcional y rectificación de perfiles (11/12/2026), alcance: vista Inicio dentro del portal; v2 (20/12/2026): destinos del menú y de los accesos como 8 vistas de referencia (P3.4, con enlace según la sesión), aviso por inactividad y aviso de sesión reemplazada diferidos, tamaños de pantalla y tema iguales a los del login (P3.7), la sesión remite al login v6.4, el contrato de contexto e Inicio sigue P1.x, «Perfil y ajustes» abre «Mi perfil» (R-LOGOUT) y el cierre de sesión sin confirmación cierra igual (P3.9); los selectores de corporación y empresa se declaran en BACKEND y FRONTEND; el cierre de sesión reutiliza la operación del login (P1.13); un 401 por sesión reemplazada muestra el aviso de sesión terminada y va al login; área táctil de 44 px solo en móvil; las tres acciones de «Mi perfil» son elementos y las dos sin función, provisionales; v3 (21/12/2026): tableta y móvil como el prototipo (decisión del owner): tema en la barra desde 768 px y en «Mi perfil» en todos los tamaños, corporación y empresa hasta 900 px en un botón que abre «Seleccionar contexto» y se aplica con «Aplicar selección», accesos rápidos en móvil con «Ver todos los accesos», «Requieren atención» y «Operaciones recientes» plegables en tableta y móvil con la suma de pendientes, subtítulo y botón «Soporte por WhatsApp» en móvil, y lo que solo está en el prototipo queda fuera de alcance"
     },
     "profiles": [
       {
