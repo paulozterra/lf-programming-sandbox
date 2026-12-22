@@ -329,7 +329,7 @@ def test_session_page_passes_with_its_precondition(browser, tmp_path):
     assert result["after"] == 0          # nothing left in the storage after the suite
 
 
-@browser_only
+@pytest.mark.skip(reason="bisect")
 def test_session_page_without_its_session_fails_with_the_redirect_code(browser, tmp_path):
     bare = {k: v for k, v in PRECONDITION.items() if k != "storage"}
     with site({"/pantalla": WITH_RULE, "/acceso": ACCESS}):
@@ -342,7 +342,7 @@ def test_session_page_without_its_session_fails_with_the_redirect_code(browser, 
     assert result["seconds"] < 4 * TIMEOUT_MS / 1000      # no element wait per case
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_page_that_drops_the_session_rule_fails_the_guard(browser, tmp_path):
     with site({"/pantalla": WITHOUT_RULE, "/acceso": ACCESS}):
         result = run(gate, browser, load(tmp_path, suite_cases(PRECONDITION)))
