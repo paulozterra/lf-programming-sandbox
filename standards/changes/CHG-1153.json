@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1153",
+  "title": "Las pruebas de la ficha del Home usan un registro fijo de prueba",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del coordinador 22/12/2026 (registro de req-1571, PR #1592 y #1598, run 51025027021)"
+  },
+  "reason": "La prueba pilot/orchestrator/test_chg1151_home_v2.py::test_implementa_is_the_verb_the_registry_has_no_home llamaba a request_trace.implementation_state(ROOT, SBX-SALY-HOME) sobre el pilot/registry/implemented.json real y exigía CREATE. Al integrarse los lotes del pedido del Home (req-1571), el PR que los registra (#1592) da MODIFY y su CI falla en «estándares (catálogo y checks)» (run 51025027021): la prueba frenaba justo el registro que la ruta necesita. Arreglo: la prueba arma un registro fijo de prueba en una raíz temporal (el lote FRONTEND ATTESTED del login que posee /saly-inicio, con su analysis.json y su archivo): sin el Home da CREATE y con una entrada ATTESTED del Home da MODIFY. No cambian implementation_state ni el registro. Otras pruebas: solo esta llamaba a implementation_state o implementation_evidence con la raíz viva; las de request_trace, A1-A9 y las de la ficha del Home (incluida la fixture package de CHG-1151 y la prueba de CHG-1152) usan una raíz temporal sin registro; las dos que leen el registro real (test_chg1036_assignment_real_lots._integrated y test_t7_registry_supersede.test_committed_registry_is_unchanged_by_the_mark) afirman lo que vale con cualquier registro (lotes integrados del pedido; la marca solo agrega superseded_by), no que una pantalla falte. Comprobado en local con el implemented.json de main y con el del registro vigente #1598 (reemplaza a #1592 y ya incluye el backend: el Home tiene lotes DATA, CONTRATO y BACKEND ATTESTED y la clasificación real da MODIFY), su head bd908c3b más esta rama, sin subir nada: la prueba anterior falla con ese registro y la nueva pasa; la lista de pruebas del CI (113 archivos más test_route_rehearsal y test_chg1079_session_gate) da las mismas 50 fallas del contenedor en los dos casos (ninguna de la ficha del Home ni del EKB; en el CI pasan) y la suite A9 821 pasan en los dos; test_chg1151_home_v2 y test_chg1152_home_v3 pasan con los dos registros. Por qué el control de lecturas vivas (CHG-0972, pilot/live_request_reads.py) no lo vio: F1 solo marca rutas a los datos de pedidos construidas desde la raíz viva (pilot/runs, native_tasks, chain_plans) y F2 solo llamadas con la raíz viva y un literal que nombra un pedido o tarea real; aquí el literal era un código de pantalla y la lectura del registro y de pilot/runs ocurre dentro de implementation_evidence, así que ninguna regla aplica. Conviene ampliarlo con una regla para la raíz viva pasada a funciones que leen el registro de lo implementado (implementation_state, implementation_evidence, signals) y para rutas a pilot/registry; las dos lecturas legítimas del registro real quedarían como exenciones revisadas. No se amplía en este cambio. EKB: PRUEBA_ATADA_AL_REGISTRO_VIVO en pilot/ekb/route_error_catalog.json (familia R2_NO_VE, rol Route, no llega a ningún lote del constructor), sin registrarla; los conteos de test_f46_ekb_codes (56 -> 57) y de test_chg1079_session_gate (su código deja de ser el último) se ajustan; test_chg1153_ekb_lesson comprueba que los 56 códigos de main quedan igual y que el escritor gobernado la acepta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_chg1153_ekb_lesson.py",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "pilot/orchestrator/test_chg1151_home_v2.py",
+      "pilot/ux/test_chg1079_session_gate.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

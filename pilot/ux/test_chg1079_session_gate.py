@@ -425,7 +425,8 @@ def test_ekb_lesson_is_what_the_governed_writer_accepts_and_reaches_no_builder_l
     before = pinned_repo.read_json("pilot/ekb/route_error_catalog.json", PRE)["entries"]
     catalog, cfg = r.load_catalog(), r.load_config()
     code = "COMPUERTA_VISUAL_SIN_SESION"
-    assert list(catalog) == list(before) + [code]
+    # CHG-1153 adds its own lesson after this one (pilot/ekb/test_chg1153_ekb_lesson.py).
+    assert list(catalog)[:len(before) + 1] == list(before) + [code]
     assert all(catalog[c] == before[c] for c in before)
     entry = catalog[code]
     assert set(entry) == set(catalog["REGRESION_CAPACIDAD_EN_USO"])

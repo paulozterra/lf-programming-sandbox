@@ -1914,6 +1914,39 @@
           "CI"
         ]
       }
+    },
+    "PRUEBA_ATADA_AL_REGISTRO_VIVO": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "Builder"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Una prueba exige que una pantalla no esté en el registro vivo de lo implementado y frena el registro de esa pantalla",
+      "descripcion": "La prueba de la ficha del Home exigía que el registro real de lo implementado no tuviera el Home (clasificación CREATE). Al integrarse los lotes del pedido del Home, el PR que los registra dio MODIFY y su CI falló, bloqueando justo el registro que la ruta necesita. El control de lecturas vivas no lo vio: la prueba pasaba la raíz viva con un código de pantalla, no un pedido, y la función leía el registro por dentro.",
+      "patron": "El PR del registro de lo implementado de un pedido falla en el CI en una prueba de ficha o de clasificación (CREATE contra MODIFY) que antes pasaba, sin cambios en la ruta",
+      "causa_raiz": "La prueba llamaba a la clasificación con la raíz real del repositorio, que lee el registro de lo implementado y los análisis de los pedidos: un hecho que cambia en cuanto el pedido avanza",
+      "prevencion": "Las pruebas de clasificación usan un registro fijo de prueba en una raíz temporal: sin la pantalla da CREATE, con una entrada ATTESTED de la pantalla da MODIFY; una prueba solo afirma sobre el registro real lo que vale con cualquier estado del registro",
+      "validacion": "pilot/orchestrator/test_chg1151_home_v2.py pasa con el registro de main y con el del PR que registra la pantalla",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI"
+        ]
+      }
     }
   }
 }
