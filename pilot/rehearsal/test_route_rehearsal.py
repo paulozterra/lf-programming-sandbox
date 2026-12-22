@@ -1804,6 +1804,30 @@ def test_chg1200_synthetic_visual_spec_fixed_size_and_generic_regions(tmp_path):
     assert svs.write(tree, "../x", "auto")["status"] == "VISUAL_SYNTHETIC_FAILED:FIXTURE_INVALID"
 
 
+def test_chg1152_regions_leave_out_table_codes_an_older_ficha_does_not_have():
+    # A self-test pins a tree with the v2 ficha (38 elements): the v3 codes of the table are left out.
+    codes = _home_codes()
+    v2 = [c for c in codes if c.split("-EL-", 1)[1] not in {
+        "PROFILE-THEME-SELECTOR", "CONTEXT-BUTTON", "CONTEXT-DIALOG", "CONTEXT-DIALOG-NOTE",
+        "CONTEXT-DIALOG-CORPORATION", "CONTEXT-DIALOG-COMPANY", "CONTEXT-APPLY", "ATTENTION-TOGGLE",
+        "ATTENTION-COUNT", "QUICK-TOGGLE", "RECENT-TOGGLE", "SUPPORT-WHATSAPP"}]
+    assert len(v2) == 38
+    regions = svs.regions_for("sbx_saly_home", v2)
+    assert {name: len(members) for name, members in regions.items()} == \
+        {"BACKGROUND": 1, "HEADER": 7, "SIDEBAR": 9, "MAIN": 17, "OVERLAY": 4}
+    assert sorted(c for members in regions.values() for c in members) == sorted(v2)
+    # a region left with no element of the ficha is dropped, never written empty
+    only = svs.regions_for("sbx_saly_home", [c for c in v2 if c.endswith(("-EL-LAYOUT", "-EL-HEADING"))])
+    assert only == {"BACKGROUND": [v2[0].rsplit("-EL-", 1)[0] + "-EL-LAYOUT"],
+                    "MAIN": [v2[0].rsplit("-EL-", 1)[0] + "-EL-HEADING"]}
+
+
+def test_chg1152_an_element_of_the_ficha_without_a_region_still_fails():
+    codes = _home_codes() + ["SBX-SALY-HOME-EL-NOT-IN-THE-TABLE"]
+    with pytest.raises(ValueError, match="VISUAL_SYNTHETIC_REGIONS_MISMATCH"):
+        svs.regions_for("sbx_saly_home", codes)
+
+
 def test_chg1200_context_split_picks_the_lots_t7_reports_as_not_fitting():
     lines = ["T7_CONTEXT_FIT:req1frontend4:SOL-003:?/200000:EXCEEDS:LOWER_BOUND:CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE",
              "T7_CONTEXT_FIT:req1frontend4:SOL-004:?/200000:UNMEASURED:LOWER_BOUND:REGISTER_CONTEXT_BLOCK:"
