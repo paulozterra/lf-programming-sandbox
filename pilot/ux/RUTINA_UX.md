@@ -211,6 +211,10 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
     - `FIELD_ERROR`: enviar vacío y esperar la parte de error del campo;
     - `HOVER` y `FOCUS`: `hover` o `focus` sobre el elemento.
     Un estado medido con `states_setup` sale GATE; uno sin él sale REVIEW con su motivo en `review_reasons`.
+    **Todo setup cuyo clic cambia algo que ya se ve termina con `wait` o `pause` (CHG-1079).** Si el elemento medido
+    ya está visible antes del clic (un título que se vuelve a cargar, un panel que cambia de contenido), nada espera
+    a que llegue lo nuevo y la prueba lee lo anterior: en un runner lento falla sin que la página esté mal. Termina
+    con `wait` a un elemento que solo aparece después del cambio o, si no hay ninguno, con una `pause` de 300 ms.
     **Variantes (CHG-1079):** cada variante lleva su propia fila, con la misma etiqueta que en la sonda:
     `{"state": "OPEN", "variant": "CONTEXT_DIALOG", "setup": [...]}`. Un estado puede tener a la vez una fila sin
     variante y filas con variante. En `review_reasons`, una variante se nombra `"<ESTADO>.<VARIANTE>"`.

@@ -273,7 +273,10 @@ def suite_cases(pre: dict | None, path="/pantalla") -> list[dict]:
          "viewport": {"width": 1024, "height": 768}, "text": "Otro nombre",
          "setup": [{"mock": {"method": "GET", "path": "/api/demo/session", "status": 200,
                              "json": {"name": "Otro nombre"}}},
-                   {"click": '[data-sbx-el="SBX-DEMO-EL-RELOAD"]'}]},
+                   {"click": '[data-sbx-el="SBX-DEMO-EL-RELOAD"]'},
+                   # the title is already visible with the previous text: the
+                   # click's fetch must land before it is read (RUTINA_UX 2.4)
+                   {"pause": 300}]},
     ]
     data = {"covers": [], "cases": cases}
     if pre is not None:
