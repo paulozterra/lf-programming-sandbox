@@ -2,7 +2,7 @@
 
 Generado con `python3 pilot/metrics/ficha_gaps_inventory.py --write` (control "ficha lista para programar", CHG-0915, vocabulario `SBX_FICHA_READINESS_VOCAB_V1`, lista de chequeo `SBX_FICHA_CHECKLIST_V1`), en seco y sin corregir nada. Es para que el owner decida qué debe definir cada ficha. Una brecha **BLOQUEA** detiene el análisis de un pedido nuevo con un paquete de decisión (decisión del owner del 13/12/2026); una brecha **AVISA** no bloquea y viaja como "no definido" al constructor y al examinador.
 
-Total: **87** brechas, **6** BLOQUEA.
+Total: **91** brechas, **6** BLOQUEA.
 
 | Ficha | Pantalla | Brechas | BLOQUEA |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Total: **87** brechas, **6** BLOQUEA.
 | `analysis/fixtures/sbx_b2b_login` | SBX-B2B-LOGIN | 29 | 6 |
 | `analysis/fixtures/sbx_colab_list` | SBX-COLAB-LIST | 15 | 0 |
 | `analysis/fixtures/sbx_rem_list` | SBX-REM-LIST | 14 | 0 |
-| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 13 | 0 |
+| `analysis/fixtures/sbx_saly_home` | SBX-SALY-HOME | 17 | 0 |
 | `analysis/fixtures/sbx_saly_login` | SBX-SALY-LOGIN | 2 | 0 |
 
 ## Lo que BLOQUEA, por ficha
@@ -125,6 +125,9 @@ Total: **87** brechas, **6** BLOQUEA.
 | Elemento | Qué es | Falta | Ruta | Reglas relacionadas | Severidad |
 |---|---|---|---|---|---|
 | `SBX-SALY-HOME-EL-COMPANY-SELECTOR` | CONTEXT_SELECTOR Empresa | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role` | — | AVISA |
+| `SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY` | CONTEXT_SELECTOR Empresa | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY/role` | — | AVISA |
+| `SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION` | CONTEXT_SELECTOR Corporación | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION/role` | — | AVISA |
+| `SBX-SALY-HOME-EL-CONTEXT-DIALOG` | CONTEXT_DIALOG Seleccionar contexto | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-CORPORATION-SELECTOR` | CONTEXT_SELECTOR Corporación | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-CORPORATION-SELECTOR/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-LAYOUT` | APP_SHELL | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-LAYOUT/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-NAV-ADVANCES` | NAV_ITEM Gestión de adelantos | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-ADVANCES/role` | — | AVISA |
@@ -134,6 +137,7 @@ Total: **87** brechas, **6** BLOQUEA.
 | `SBX-SALY-HOME-EL-NAV-PEOPLE` | NAV_ITEM Colaboradores | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-PEOPLE/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-NAV-REPORTS` | NAV_ITEM Reportes | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-NAV-REPORTS/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-PROFILE-DIALOG` | PROFILE_DIALOG Mi perfil | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role` | — | AVISA |
+| `SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR` | THEME_SELECTOR Tema visual | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-RECENT-TABLE` | DATA_TABLE Operaciones recientes | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-SIDEBAR` | NAV_CONTAINER ESPACIO DE TRABAJO | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role` | — | AVISA |
 | `SBX-SALY-HOME-EL-THEME-SELECTOR` | THEME_SELECTOR Tema visual | qué tipo de elemento es (su rol aún no está en el vocabulario) | `ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role` | — | AVISA |
