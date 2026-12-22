@@ -236,7 +236,7 @@ def split_entry(lot: dict, parts: list[dict], reason: str, *, append: bool = Fal
 # leave the model's context for an exact reference: the registration keeps
 # the file, byte for byte, in the lot's generated context folder on main
 # (.lf/worker-context/<task>/referencias/<name>) and puts in the context only
-# its path and sha256 (referencias.json). The plan records which lot does
+# its path and sha256 (referencias_indice.json, CHG-1202). The plan records which lot does
 # so, here, so plan_lots replays it (PG-06) like a split.
 REFERENCE_MATERIAL = ("pantalla.json", "especificacion_visual.json",
                       # CHG-1112 (owner, 21/12/2026): the text of the reused rules

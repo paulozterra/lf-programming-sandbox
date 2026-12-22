@@ -396,6 +396,8 @@ def _execute(tmp_path, monkeypatch, *, mode, reference, control_status="PASS",
     monkeypatch.setattr(native_run, "parse_patch_proposal",
                         lambda proposal, spec: types.SimpleNamespace(patch="p"))
     monkeypatch.setattr(native_run, "inspect_patch", lambda *a: None)
+    # CHG-1202: the path order check reads the facts inspect_patch returns.
+    monkeypatch.setattr(native_run, "proposal_path_order", lambda *a: None)
     monkeypatch.setattr(native_run, "reset_disposable_database", lambda: None)
     monkeypatch.setattr(native_run, "worker_database_environment", contextlib.nullcontext)
     monkeypatch.setattr(native_run, "_reuse_gate", lambda *a: (False, None))

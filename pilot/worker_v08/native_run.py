@@ -29,7 +29,7 @@ from programming_agent_runner.hashutil import canonical_json_bytes, source_snaps
 from programming_agent_runner.worker_spec import parse_worker_task
 from programming_agent_runner.worker_oracle import load_hidden_oracle, assert_hidden_oracle_external
 from programming_agent_runner.worker_receipt import validate_worker_receipt
-from programming_agent_runner.worker_patch import parse_patch_proposal, inspect_patch
+from programming_agent_runner.worker_patch import PatchValidationError, parse_patch_proposal, inspect_patch
 from programming_agent_runner.verified_worker import run_verified_worker, validate_verified_worker_receipt
 import programming_agent_runner.verified_worker as verified_module
 import programming_agent_runner.worker_oracle as worker_oracle_module
@@ -261,7 +261,11 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     # Check the proposal using the vendored schema/scope before consuming an attempt.
     stage["phase"] = "PREVALIDACION"
     proposal = parse_patch_proposal(submitted["proposal"], spec)
-    inspect_patch(proposal, spec)
+    facts = inspect_patch(proposal, spec)
+    # CHG-1202: a proposal that leaves main with a file next to a folder the
+    # Worker lists in another order is refused here, before the attempt is
+    # charged: once on main it would make the Worker refuse every task.
+    proposal_path_order(source, facts)
     stage["phase"] = "INFRAESTRUCTURA"
     # The trusted lifecycle step authorizes this job immediately before execute.
     # Do not read GitHub state here: acceptance commands run in this token-free step.
@@ -462,6 +466,17 @@ def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,
         proposal_status=proposal_status, control_status=control_status,
         control_reason=control_reason, control_scope=scope, defect_type=defect,
         charged=charged))
+
+
+def proposal_path_order(source: Path, facts) -> None:
+    """CHG-1202: the source with the proposal's paths written (and its deleted
+    paths gone) sorts the same as text and as the Worker's folder walk.
+    Raises PatchValidationError(ORDEN_RUTAS_INCOMPATIBLE:...) otherwise."""
+    from path_order import PathOrderConflict, check_tree
+    try:
+        check_tree(source, add=facts.changed_paths, remove=facts.deleted_paths)
+    except PathOrderConflict as exc:
+        raise PatchValidationError(str(exc)) from None
 
 
 def _reuse_gate(source: Path, raw_task: dict, patch_text: str) -> tuple[bool, str | None]:

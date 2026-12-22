@@ -5,7 +5,7 @@
 * CP3.4: only a marked lot, only where it used to stop, last (after the
   view, the memory, the EKB and the foreign sources).
 * register(): the file stays byte for byte under ``referencias/`` (committed,
-  protected, out of the context); ``referencias.json`` and the receipt give
+  protected, out of the context); ``referencias_indice.json`` and the receipt give
   its path, size and sha256.
 * T7, CP3.6 and the CP3.4 net try it before REPARTO_INSUFICIENTE; the T26
   draft carries the marked plan; T4 and F1C replay and verify it.
@@ -144,7 +144,7 @@ def test_register_moves_the_file_out_of_the_context_byte_for_byte(monkeypatch):
     assert folder + "pantalla.json" in before["task_spec"]["context_path_patterns"]
     context = after["task_spec"]["context_path_patterns"]
     assert folder + "pantalla.json" not in context and moved not in context
-    assert folder + "referencias.json" in context and folder + "reglas_negocio.json" in context
+    assert folder + "referencias_indice.json" in context and folder + "reglas_negocio.json" in context
     assert moved in after["task_spec"]["protected_path_patterns"]
     receipt = json.loads(after_art[folder + "receipt.json"])
     assert receipt["context_references"] == [{"name": "pantalla.json", "path": moved, "bytes": len(business["pantalla.json"]),
@@ -180,7 +180,7 @@ class Fake:
             context = [p for p in context if p not in context_yield.foreign_sources(context, area)]
         if reference_material:
             artifacts[G + "referencias/pantalla.json"] = artifacts.pop(G + "pantalla.json")
-            artifacts[G + "referencias.json"] = b"i" * 300
+            artifacts[G + "referencias_indice.json"] = b"i" * 300
         self.calls.append((yield_foreign_sources, reference_material))
         spec = {"max_context_bytes": budget, "context_path_patterns": context + sorted(
             k for k in artifacts if "/referencias/" not in k)}
