@@ -20,7 +20,9 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
+import weakref
 from urllib.parse import urlparse
 
 # Fixed toolchain pin: installed only by trusted Worker CI, never by proposals.
@@ -33,6 +35,51 @@ BACKEND_PORT = 8080
 
 class BrowserBlocked(RuntimeError):
     pass
+
+
+# CHG-1080: the browser itself lets through only the two loopback app ports;
+# every other URL goes to the gate's handler, which aborts it (or lets it
+# through, if local_url says it is local after all: the pattern is narrower,
+# never wider). Before, every request of the page, local or not, went through
+# a Python handler only to be let through: one call each.
+OUTSIDE = re.compile(r"^(?!https?://(?:localhost|127\.0\.0\.1|\[::1\]):(?:%d|%d)(?:[/?#]|$))"
+                     % (FRONTEND_PORT, BACKEND_PORT))
+
+
+# CHG-1080: and below the handlers, the network itself: the context sends
+# everything through a proxy that does not exist, except the two app ports
+# ("<-loopback>" removes Chromium's implicit bypass of loopback). A redirect
+# from the app to another host or port (which Playwright does not pass to a
+# route handler: before, it went out) and any socket the handlers do not see
+# fail at the network.
+def gate_proxy() -> dict:
+    hosts = ("127.0.0.1", "localhost", "[::1]")
+    return {"server": "http://127.0.0.1:9",
+            "bypass": ",".join(["<-loopback>"] + [f"{h}:{port}" for h in hosts
+                                                  for port in (FRONTEND_PORT, BACKEND_PORT)])}
+
+
+def _web_socket(ws) -> None:
+    # A socket outside the app is never connected: it is left to the page
+    # unanswered. (Before, ws.close() was called here: it waits for an answer
+    # the browser only sends once this handler returns, so the gate hung.)
+    if local_url(ws.url):
+        ws.connect_to_server()
+
+
+def block_outside(context) -> None:
+    """Network from Chromium never leaves the two loopback app ports."""
+    context.route(OUTSIDE, lambda route:
+                  route.continue_() if local_url(route.request.url)
+                  else route.abort("blockedbyclient"))
+    context.route_web_socket("**/*", _web_socket)
+
+
+def new_context(browser):
+    """The gate's browser context (service workers blocked, CHG-1080 network)."""
+    context = browser.new_context(service_workers="block", proxy=gate_proxy())
+    block_outside(context)
+    return context
 
 
 def local_url(url: str) -> bool:
@@ -540,6 +587,8 @@ def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> l
         item.wait_for(state="visible", timeout=timeout_ms)
     except Exception:
         return _gone(page, case) or [_miss("visible", "visible", f"no visible en {timeout_ms} ms{http}")]
+    if any(k in case for k in ("text", "title", "css", "box", *NEW_ASSERTIONS)) and passes_in_page(case, item):
+        return []   # CHG-1080: every assertion proven in one call
     return _loaded_mismatches(page, case, item, timeout_ms)
 
 
@@ -598,39 +647,99 @@ def _miss(prop: str, expected, observed) -> dict:
 
 
 # --- CHG-1077: setup steps (states) --------------------------------------------
-_ROUTED: dict[int, bool] = {}
+# CHG-1080: one route handler per page, registered the first time a case needs
+# one (a precondition or a "mock"/"hold" step) and kept until the page closes.
+# What it answers is the current case's (its precondition, then its steps, the
+# latest first, as the handlers registered one by one answered before). Before,
+# every case removed its handlers (unroute_all) and registered new ones: a
+# request the page sent while they were being removed (an image a resize asks
+# for) could be answered twice ("Route is already handled") or by no one, and
+# the next call without a timeout (set_viewport_size) waited for it forever.
+# The handler never raises: a route the browser already finished is let go.
+# A suite with neither precondition nor steps registers nothing, as before.
+# It is registered only for the paths it may answer (the seed page and each
+# path of a precondition or a step, matched by the browser): every other
+# request of the page (a framework's scripts, styles, fonts) no longer passes
+# through Python, which cost one call each (CHG-1080).
+_ROUTES: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
 _HELD: dict[int, list] = {}
 
 
+def _path_pattern(path: str):
+    """Any URL whose path is exactly ``path`` (any origin, any query)."""
+    escaped = re.sub(r"([\\^$.|?*+()\[\]{}])", r"\\\1", path)
+    return re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*" + escaped + r"(?:;[^/?#]*)?(?:[?#].*)?$")
+
+
+def _routes(page, *paths: str) -> dict:
+    state = _ROUTES.get(page)
+    if state is None:
+        state = {"pre": None, "steps": [], "page": id(page), "paths": set()}
+        _ROUTES[page] = state
+    for path in paths:
+        if path not in state["paths"]:
+            page.route(_path_pattern(path), _dispatch(state))
+            state["paths"].add(path)
+    return state
+
+
 def _unroute(page) -> None:
-    """Drop the answers a previous case's setup registered (only if any); a
-    request a "hold" kept waiting is aborted first, so no handler is left
-    pending (a cancelled one only logs noise)."""
+    """Drop the answers a previous case registered (only if any); a request a
+    "hold" kept waiting is aborted first, so no handler is left pending."""
     for route in _HELD.pop(id(page), []):
         try:
             route.abort()
         except Exception:
             pass
-    if _ROUTED.pop(id(page), False):
-        page.unroute_all(behavior="ignoreErrors")
+    state = _ROUTES.get(page)
+    if state is not None:
+        state["pre"], state["steps"] = None, []
 
 
-def _answer(step_kind: str, value: dict, page=None):
-    method, path = value["method"], value["path"]
+def _fulfill(route, status: int, body, ascii_json: bool) -> None:
+    if body is _NO_BODY:
+        route.fulfill(status=status, body="")
+    else:
+        route.fulfill(status=status, content_type="application/json",
+                      body=json.dumps(body, ensure_ascii=ascii_json))
 
+
+_NO_BODY = object()
+
+
+def _dispatch(state: dict):
     def handler(route):
-        request = route.request
-        if request.method != method or urlparse(request.url).path != path:
-            return route.fallback()
-        if step_kind == "hold":
-            # not answered while the case measures: the page stays waiting
-            # (processing); _unroute aborts it before the next case
-            _HELD.setdefault(id(page), []).append(route)
-            return None
-        if "json" in value:
-            return route.fulfill(status=value["status"], content_type="application/json",
-                                 body=json.dumps(value["json"]))
-        return route.fulfill(status=value["status"], body="")
+        try:
+            request = route.request
+            path = urlparse(request.url).path
+            for kind, value in reversed(state["steps"]):
+                if request.method != value["method"] or path != value["path"]:
+                    continue
+                if kind == "hold":
+                    # not answered while the case measures: the page stays
+                    # waiting (processing); _unroute aborts it before the next case
+                    _HELD.setdefault(state["page"], []).append(route)
+                    return
+                _fulfill(route, value["status"], value.get("json", _NO_BODY), True)
+                return
+            pre = state["pre"]
+            if pre is not None:
+                if path == SEED_PATH and local_url(request.url):
+                    route.fulfill(status=200, content_type="text/html",
+                                  body="<!doctype html><title></title>")
+                    return
+                hit = pre.get((request.method, path))
+                if hit is not None:
+                    _fulfill(route, hit["status"], hit.get("json", _NO_BODY), False)
+                    return
+            route.fallback()
+        except Exception:
+            # the browser already finished this request (the page moved on):
+            # there is nothing left to answer; never leave it unanswered
+            try:
+                route.fallback()
+            except Exception:
+                pass
     return handler
 
 
@@ -644,8 +753,7 @@ def run_setup(page, setup: list[dict], timeout_ms: int) -> dict | None:
         kind, value = next(iter(step.items()))
         try:
             if kind in ("mock", "hold"):
-                page.route("**/*", _answer(kind, value, page))
-                _ROUTED[id(page)] = True
+                _routes(page, value["path"])["steps"].append((kind, value))
             elif kind == "fill":
                 page.locator(value["selector"]).first.fill(value["value"], timeout=timeout_ms)
             elif kind == "click":
@@ -667,32 +775,14 @@ def run_setup(page, setup: list[dict], timeout_ms: int) -> dict | None:
 _SEEDED: dict[int, bool] = {}
 
 
-def _precondition_answer(pre: dict):
-    answers = {(r["method"], r["path"]): r for r in pre.get("responses", [])}
-
-    def handler(route):
-        request = route.request
-        url = urlparse(request.url)
-        if url.path == SEED_PATH and local_url(request.url):
-            return route.fulfill(status=200, content_type="text/html",
-                                 body="<!doctype html><title></title>")
-        hit = answers.get((request.method, url.path))
-        if hit is None:
-            return route.fallback()
-        if "json" in hit:
-            return route.fulfill(status=hit["status"], content_type="application/json",
-                                 body=json.dumps(hit["json"], ensure_ascii=False))
-        return route.fulfill(status=hit["status"], body="")
-    return handler
-
-
 def apply_precondition(page, pre: dict, timeout_ms: int, base: str | None = None) -> None:
     """Before the case's page loads: the base answers (a state's own "mock",
     registered later, answers over them) and the storage, written on an empty
     page of the same origin after clearing what any earlier case left.
     base: the app's origin (the gate's own port unless the UX review says)."""
-    page.route("**/*", _precondition_answer(pre))
-    _ROUTED[id(page)] = True
+    answers = pre.get("responses", [])
+    _routes(page, SEED_PATH, *[r["path"] for r in answers])["pre"] = {
+        (r["method"], r["path"]): r for r in answers}
     if "storage" in pre or _SEEDED.get(id(page)):
         page.goto(f"{base or f'http://127.0.0.1:{FRONTEND_PORT}'}{SEED_PATH}",
                   wait_until="domcontentloaded", timeout=timeout_ms)
@@ -1010,6 +1100,12 @@ def discriminates(page, case: dict, timeout_ms: int, item=None) -> bool:
              "text": "text" in case, "title": "title" in case}
     if item is None:
         item = _load_item(page, case, timeout_ms)
+    else:
+        proven = discriminates_in_page(case, item, plan, probe)
+        if proven:
+            return True   # CHG-1080: proven in one call; the page is as it was
+        if proven is False:
+            item = _load_item(page, case, timeout_ms)   # in doubt: a fresh page, as before
     baseline = item.evaluate(SNAPSHOT_JS, probe)
     for index, mutation in enumerate(plan):
         if item is None:
@@ -1024,15 +1120,261 @@ def discriminates(page, case: dict, timeout_ms: int, item=None) -> bool:
     return item is not None
 
 
+# CHG-1080: the whole mutation check of a case in one call. The steps of
+# CHG-1076 (mutate, measure every assertion, undo, compare the page with how
+# it was) cost one browser call each, several per mutation: with about 11 ms a
+# call the Home's 2016 mutations took some 215 s. Here the page does them all
+# and returns, for each mutation, the raw values the assertions read; Python
+# compares them with the case exactly as _loaded_mismatches does. Only a
+# verdict that is beyond doubt is taken from it: every mutation applied, every
+# one makes an assertion fail clearly (a box or a position by more than its
+# tolerance plus 1 px, since the page measures with getBoundingClientRect and
+# the gate with bounding_box), every anchor found with a CSS selector, and the
+# page back exactly as it was after each one. Anything else is decided by the
+# CHG-1076 path, as before: it never rejects a case the old check passes, nor
+# passes one it rejects.
+IN_PAGE_JS = r"""(el, a) => {
+  const fns = {};
+  for (const [name, src] of Object.entries(a.fns)) fns[name] = eval('(' + src + ')');
+  const snap = () => fns.snapshot(el, a.probe);
+  const rect = (node) => {
+    if (!node || node.getClientRects().length === 0) return null;
+    const r = node.getBoundingClientRect();
+    return {x: r.x, y: r.y, width: r.width, height: r.height};
+  };
+  const anchors = [];
+  for (const sel of a.anchors) {
+    let node = null;
+    try { node = document.querySelector(sel); } catch (e) { return {doubt: 'anchor-selector'}; }
+    if (!node) return {doubt: 'anchor-missing'};
+    anchors.push(node);
+  }
+  const measure = () => {
+    const s = getComputedStyle(el), out = {css: a.css.map(p => s.getPropertyValue(p)), rect: rect(el)};
+    if (a.text) out.text = el.innerText;
+    if (a.title) out.title = document.title;
+    if (a.font) out.font = fns.font(el);
+    if (a.asset !== null) out.asset = fns.asset(el, a.asset);
+    if (a.alpha) out.alpha = fns.alpha(el);
+    if (a.round) out.round = fns.round(el);
+    if (a.fit) out.fit = fns.fit(el);
+    out.anchors = anchors.map(rect);
+    out.shown = anchors.map(n => { const r = n.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; });
+    return out;
+  };
+  if (a.baseline) return {base: measure()};
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const before = snap(), results = [];
+  for (const m of a.plan) {
+    if (!fns.mutate(el, m)) return {doubt: 'not-mutable', results};
+    results.push(measure());
+    // Chromium writes an inline style set through el.style to the attribute
+    // only when the attribute is read; removed before that, it comes back as
+    // style="" (an element that had no style would never count as restored).
+    el.getAttribute('style');
+    fns.restore(el, before.attr);
+    if (!same(snap(), before)) return {doubt: 'not-restored', results};
+  }
+  return {results};
+}"""
+
+
+def _robust_misses(case: dict, raw: dict) -> bool:
+    """Whether the values measured under one mutation make the case fail
+    beyond doubt (the same comparisons as _loaded_mismatches and _new_misses,
+    with 1 px more for what the page measured with getBoundingClientRect)."""
+    if "text" in case and case["text"] not in raw["text"]:
+        return True
+    if "title" in case and case["title"] not in raw["title"]:
+        return True
+    for prop, got in zip(case.get("css", {}), raw["css"]):
+        if str(got).strip() != case["css"][prop]:
+            return True
+    box, rect = case.get("box"), raw["rect"]
+    if box:
+        tol = box.get("tolerance_px", 1)
+        if rect is None:
+            return True
+        for key in BOX_SIZE + BOX_POSITION:
+            if key in box and abs(round(rect[key], 1) - box[key]) > tol + 1:
+                return True
+    if "font" in case and _first_family(raw["font"]) != case["font"].lower():
+        return True
+    if "asset" in case and not raw["asset"]:
+        return True
+    if "alpha" in case:
+        got = raw["alpha"]
+        if got is None or not case["alpha"]["min"] <= got <= case["alpha"]["max"]:
+            return True
+    for rel, other in zip(case.get("relative") or [], raw["anchors"]):
+        if rect is None or other is None:
+            return True
+        edges = {"left": rect["x"] - other["x"],
+                 "right": (rect["x"] + rect["width"]) - (other["x"] + other["width"]),
+                 "top": rect["y"] - other["y"],
+                 "bottom": (rect["y"] + rect["height"]) - (other["y"] + other["height"]),
+                 "center_x": (rect["x"] + rect["width"] / 2) - (other["x"] + other["width"] / 2),
+                 "center_y": (rect["y"] + rect["height"] / 2) - (other["y"] + other["height"] / 2),
+                 "width": rect["width"] - other["width"],
+                 "center_x_right": (rect["x"] + rect["width"] / 2) - (other["x"] + other["width"]),
+                 "center_y_top": (rect["y"] + rect["height"] / 2) - other["y"]}
+        tol = rel["tolerance_px"] + 1
+        if any(key in rel and abs(edges[key] - rel[key]) > tol for key in RELATIVE_KEYS):
+            return True
+        if rel.get("above") and rect["y"] + rect["height"] > other["y"] + tol:
+            return True
+    if case.get("round") and not _is_round(raw["round"]):
+        return True
+    if case.get("inside_viewport"):
+        fit = raw["fit"]
+        if fit["left"] < -1 or fit["right"] > fit["vw"] + 1 or fit["scroll"] > fit["vw"] + 1:
+            return True
+    return False
+
+
+def _robust_pass(case: dict, raw: dict) -> bool:
+    """Whether the values measured in one call make every assertion of the
+    case hold beyond doubt: the comparisons of _loaded_mismatches, with 1 px
+    less of tolerance for what the page measured with getBoundingClientRect,
+    and every anchor already visible (the gate would not wait for it)."""
+    if "text" in case and case["text"] not in raw["text"]:
+        return False
+    if "title" in case and case["title"] not in raw["title"]:
+        return False
+    for prop, got in zip(case.get("css", {}), raw["css"]):
+        if str(got).strip() != case["css"][prop]:
+            return False
+    box, rect = case.get("box"), raw["rect"]
+    if box:
+        tol = box.get("tolerance_px", 1) - 1
+        if rect is None:
+            return False
+        for key in BOX_SIZE + BOX_POSITION:
+            if key in box and abs(round(rect[key], 1) - box[key]) > tol:
+                return False
+    if "font" in case and _first_family(raw["font"]) != case["font"].lower():
+        return False
+    if "asset" in case and not raw["asset"]:
+        return False
+    if "alpha" in case:
+        got = raw["alpha"]
+        if got is None or not case["alpha"]["min"] <= got <= case["alpha"]["max"]:
+            return False
+    for rel, other, shown in zip(case.get("relative") or [], raw["anchors"], raw["shown"]):
+        if rect is None or other is None or not shown:
+            return False
+        edges = {"left": rect["x"] - other["x"],
+                 "right": (rect["x"] + rect["width"]) - (other["x"] + other["width"]),
+                 "top": rect["y"] - other["y"],
+                 "bottom": (rect["y"] + rect["height"]) - (other["y"] + other["height"]),
+                 "center_x": (rect["x"] + rect["width"] / 2) - (other["x"] + other["width"] / 2),
+                 "center_y": (rect["y"] + rect["height"] / 2) - (other["y"] + other["height"] / 2),
+                 "width": rect["width"] - other["width"],
+                 "center_x_right": (rect["x"] + rect["width"] / 2) - (other["x"] + other["width"]),
+                 "center_y_top": (rect["y"] + rect["height"] / 2) - other["y"]}
+        tol = rel["tolerance_px"] - 1
+        if any(key in rel and abs(edges[key] - rel[key]) > tol for key in RELATIVE_KEYS):
+            return False
+        if rel.get("above") and rect["y"] + rect["height"] > other["y"] + tol:
+            return False
+    if case.get("round") and not _is_round(raw["round"]):
+        return False
+    if case.get("inside_viewport"):
+        fit = raw["fit"]
+        if fit["left"] < -1 or fit["right"] > fit["vw"] + 1 or fit["scroll"] > fit["vw"] + 1:
+            return False
+    return True
+
+
+def _in_page_args(case: dict, plan: list[dict], probe: dict, baseline: bool = False) -> dict:
+    return {"fns": {"snapshot": SNAPSHOT_JS, "mutate": MUTATION_JS, "restore": RESTORE_JS,
+                    "font": FONT_JS, "asset": ASSET_JS, "alpha": ALPHA_JS, "round": ROUND_JS,
+                    "fit": FIT_JS},
+            "probe": probe, "plan": plan, "baseline": baseline, "css": list(case.get("css", {})),
+            "text": "text" in case, "title": "title" in case, "font": "font" in case,
+            "asset": case.get("asset"), "alpha": "alpha" in case, "round": bool(case.get("round")),
+            "fit": bool(case.get("inside_viewport")),
+            "anchors": [rel["selector"] for rel in case.get("relative") or []]}
+
+
+def passes_in_page(case: dict, item) -> bool:
+    """CHG-1080: True only if one call proves that every assertion of the case
+    holds; otherwise the assertions are measured one by one, as before (and a
+    failure is always reported from that path, with its usual words)."""
+    try:
+        out = item.evaluate(IN_PAGE_JS, _in_page_args(case, [], {"props": []}, baseline=True))
+    except Exception:
+        return False
+    return bool(out.get("base")) and _robust_pass(case, out["base"])
+
+
+def discriminates_in_page(case: dict, item, plan: list[dict], probe: dict) -> bool | None:
+    """CHG-1080: True only if the in-page check proves that every mutation
+    makes the case fail and the page came back as it was after each one.
+    Otherwise the CHG-1076 path decides: None, the page is as the case left it
+    (it can go on there); False, it may not be (it starts on a fresh page)."""
+    try:
+        out = item.evaluate(IN_PAGE_JS, _in_page_args(case, plan, probe))
+    except Exception:
+        return False
+    if out.get("doubt") in ("anchor-selector", "anchor-missing"):
+        return None    # nothing was touched
+    if out.get("doubt") or len(out.get("results", [])) != len(plan):
+        return False   # a mutation that did not apply, or a page that did not come back
+    return True if all(_robust_misses(case, raw) for raw in out["results"]) else None
+
+
 # CHG-0761: the suite runs every case (it used to stop at the first failure)
 # while it fits; the cases it could not reach are reported as pending.
 SUITE_BUDGET_SECONDS = 300
 REPORT_MAX_CHARS = 3200   # the Worker's feedback excerpt is the last 4000 chars
 
 
+# CHG-1080: no wait of the gate is left without a limit. A few browser calls
+# take no timeout (set_viewport_size, emulate_media, evaluate, bounding_box): if
+# one never answers, the suite would wait forever. A watchdog stops the gate
+# when the suite is still running SUITE_BUDGET_SECONDS + STALL_GRACE_SECONDS
+# after it started (run_suite stops starting cases at the budget; the grace is
+# for the case that was running then): it reports what was measured, the case
+# that did not end and the code BROWSER_SUITE_STALLED:<case>, stops the apps
+# and exits with 1. A suite that ends in time never sees it.
+STALL_GRACE_SECONDS = 120
+PROGRESS: dict = {"case": None, "failures": [], "total": 0, "done": 0}
+
+
+def watch_stall(running: list, budget: float | None = None, exit_fn=None) -> threading.Event:
+    """Start the watchdog; set the returned event when the suite ends."""
+    finished = threading.Event()
+    limit = SUITE_BUDGET_SECONDS + STALL_GRACE_SECONDS if budget is None else budget
+
+    def watch():
+        if finished.wait(limit):
+            return
+        case = PROGRESS.get("case") or "-"
+        try:
+            report(list(PROGRESS.get("failures") or []),
+                   max(0, PROGRESS.get("total", 0) - PROGRESS.get("done", 0)), PROGRESS.get("total", 0))
+        except Exception:
+            pass
+        print(f"BROWSER_SUITE_STALLED: el caso {case} no terminó; la compuerta se detuvo a los "
+              f"{int(limit)} s (tope {SUITE_BUDGET_SECONDS} s y {STALL_GRACE_SECONDS} s de gracia)",
+              file=sys.stderr)
+        print("BROWSER_SUITE_STALLED:" + case, file=sys.stderr, flush=True)
+        for proc in reversed(running):
+            try:
+                _stop(proc)
+            except Exception:
+                pass
+        (exit_fn or os._exit)(1)
+    threading.Thread(target=watch, name="gate-stall-watch", daemon=True).start()
+    return finished
+
+
 def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[list[dict], int]:
     """Failures of every case, in suite order, and how many were not run."""
     failures, deadline = [], time.monotonic() + SUITE_BUDGET_SECONDS
+    PROGRESS.update(case=None, failures=failures, total=len(cases), done=0)
     ready = None   # CHG-1077: (page key) of a setup state the page is still in
     # CHG-1079: a page that sent the gate elsewhere despite its precondition
     # does it again for every case of that page and precondition: those cases
@@ -1042,6 +1384,7 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
     guarded: set[int] = set()
     guard_due = None
     for index, case in enumerate(cases):
+        PROGRESS.update(case=case["id"], done=index)
         if time.monotonic() > deadline:
             _unroute(page)
             clear_precondition(page)
@@ -1321,18 +1664,15 @@ def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
             except Exception as exc:
                 raise BrowserBlocked("NAVEGADOR_NO_DISPONIBLE") from exc
             try:
-                context = browser.new_context(service_workers="block")
-                # Network from Chromium never leaves the two loopback app ports.
-                context.route("**/*", lambda route:
-                              route.continue_() if local_url(route.request.url)
-                              else route.abort("blockedbyclient"))
-                context.route_web_socket("**/*", lambda ws:
-                                         ws.connect_to_server() if local_url(ws.url)
-                                         else ws.close())
+                context = new_context(browser)
                 page = context.new_page()
                 if cases is not None:
-                    failures, pending = run_suite(page, cases, timeout_ms, mutate)
-                    context.close()
+                    finished = watch_stall(running)
+                    try:
+                        failures, pending = run_suite(page, cases, timeout_ms, mutate)
+                        context.close()
+                    finally:
+                        finished.set()
                     if failures or pending:
                         report(failures, pending, len(cases), pending_lot)
                         raise BrowserBlocked(failures[0]["code"] if failures

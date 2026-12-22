@@ -349,6 +349,12 @@ class _FakeElement:
         return self.spec.get("text", "")
 
     def evaluate(self, js, arg):
+        if js == gate.IN_PAGE_JS:
+            # CHG-1080: this fake cannot run the in-page check; it says so as
+            # the page does when it cannot decide without touching anything,
+            # so these tests keep exercising the CHG-1076 path.
+            self.page.in_page += 1
+            return self.page.dom.get("__in_page__", {"doubt": "anchor-missing"})
         if js == gate.MUTATION_JS:
             self.page.mutations += 1
             # "fresh_only": the mutation shows only on a freshly loaded page
@@ -388,6 +394,7 @@ class _FakePage:
     def __init__(self, dom):
         self.dom, self.visits, self.mutated = dom, [], False
         self.mutations, self.dirty, self.loads_since_case = 0, False, 0
+        self.in_page = 0
 
     def set_viewport_size(self, size):
         pass
@@ -750,3 +757,68 @@ def test_publish_preflight_sets_the_published_task_not_the_sessions(monkeypatch,
     seen.clear()
     pe._visible_command(["true"], tmp_path, 5, task=None)
     assert "LF_WORKER_TASK" not in seen
+
+
+# --- CHG-1080: no wait without a limit ---------------------------------------------
+def test_chg1080_stalled_suite_stops_with_a_clear_code(capsys):
+    """A suite still running at its limit is stopped: what it measured, the
+    case that did not end and BROWSER_SUITE_STALLED:<case>, exit code 1, and
+    the apps it started are stopped."""
+    import threading
+    exits, stopped = [], []
+    done = threading.Event()
+    real_stop = gate._stop
+    gate._stop = lambda proc: stopped.append(proc)
+    try:
+        gate.PROGRESS.update(case="c-slow", total=3, done=1,
+                             failures=[{"id": "c-1", "path": "/", "viewport": "default", "selector": "h1",
+                                        "property": "text", "expected": "A", "observed": "B",
+                                        "code": "BROWSER_ASSERTION_FAILED:c-1"}])
+        gate.watch_stall(["backend", "frontend"], budget=0.05,
+                         exit_fn=lambda code: (exits.append(code), done.set()))
+        assert done.wait(5)
+    finally:
+        gate._stop = real_stop
+    err = capsys.readouterr().err.strip().splitlines()
+    assert exits == [1] and stopped == ["frontend", "backend"]
+    assert err[0] == "BROWSER_SUITE_FAILED: 1 de 3 casos fallan; 2 sin ejecutar por tiempo"
+    assert err[-1] == "BROWSER_SUITE_STALLED:c-slow"
+    assert err[-2].startswith("BROWSER_SUITE_STALLED: el caso c-slow no terminó")
+
+
+def test_chg1080_a_suite_that_ends_never_sees_the_watchdog():
+    import time as _time
+    exits = []
+    finished = gate.watch_stall([], budget=0.2, exit_fn=exits.append)
+    finished.set()
+    _time.sleep(0.4)
+    assert exits == []
+    assert gate.SUITE_BUDGET_SECONDS == 300 and gate.MAX_CASES == 300   # neither moved (CHG-1080)
+
+
+def test_chg1080_outside_pattern_never_lets_a_non_local_url_through():
+    """The browser lets through, without the gate's handler, only what the
+    pattern calls local: always a subset of local_url."""
+    urls = ["http://127.0.0.1:3000/", "http://127.0.0.1:3000", "http://localhost:8080/x?y",
+            "http://[::1]:3000/a", "https://127.0.0.1:3000/a", "http://127.0.0.1:30001/",
+            "http://127.0.0.1/", "http://u@127.0.0.1:3000/", "http://u:p@localhost:3000/",
+            "http://example.com/", "https://fonts.gstatic.com/x", "http://127.0.0.1:3000.evil.com/",
+            "http://127.0.0.1:3000@evil.com/", "ws://127.0.0.1:3000/x", "data:text/plain,x",
+            "http://127.0.0.2:3000/", "http://LOCALHOST:3000/", "http://0x7f000001:3000/",
+            "http://localhost:8080#x", "file:///etc/passwd", "blob:http://127.0.0.1:3000/u"]
+    for url in urls:
+        if not gate.OUTSIDE.match(url):
+            assert gate.local_url(url), url
+    assert not gate.OUTSIDE.match("http://127.0.0.1:3000/_next/static/chunk.js")
+    assert gate.OUTSIDE.match("https://cdn.example.com/x.js")
+
+
+def test_chg1080_answers_only_their_paths():
+    pattern = gate._path_pattern("/api/demo/session")
+    assert pattern.match("http://127.0.0.1:3000/api/demo/session")
+    assert pattern.match("http://127.0.0.1:8080/api/demo/session?x=1")
+    assert not pattern.match("http://127.0.0.1:3000/api/demo/session/x")
+    assert not pattern.match("http://127.0.0.1:3000/x/api/demo/session")
+    assert not pattern.match("http://127.0.0.1:3000/api/demo/sessionx")
+    assert gate._path_pattern("/a.b(c)").match("http://h/a.b(c)")
+    assert not gate._path_pattern("/a.b").match("http://h/axb")
