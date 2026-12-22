@@ -102,7 +102,8 @@ def test_main_today_has_no_pair_and_the_cli_says_so(tmp_path, capsys):
 def test_the_home_lot_by_reference_fits_main_with_its_context_and_its_pages():
     """req1571frontend4 (SOL-003 of req-1571, by reference since CHG-1049):
     main, its generated context and its write paths sort the same both ways."""
-    lots = json.loads((ROOT / "pilot/runs/req-1571/lots.json").read_text("utf-8"))
+    from pilot import pinned_repo   # CHG-0972: real request data, pinned
+    lots = pinned_repo.read_json("pilot/runs/req-1571/lots.json", PRE)
     lot = next(l for l in (lots.get("lots", lots)) if l["id"] == "SOL-003")
     assert lot["context_references"] == ["pantalla.json", "especificacion_visual.json"]
     from context_references import INDEX, reference_path
