@@ -1,0 +1,27 @@
+{
+  "area": "BACKEND",
+  "no_implementar_en_este_pedido": [
+    {
+      "code": "DIFERIDO:SBX-SALY-HOME:SESSION-IDLE",
+      "defined_by": "OWNER",
+      "leaves_out": [
+        "rule:SBX-SALY-HOME-R-SESSION-IDLE"
+      ],
+      "owner_decision_date": "2026-12-15",
+      "topic": "Aviso antes de cerrar la sesión por inactividad"
+    },
+    {
+      "code": "DIFERIDO:SBX-SALY-HOME:SESSION-REPLACED",
+      "defined_by": "OWNER",
+      "leaves_out": [
+        "ficha:errors/SBX-SALY-HOME-E-SESSION-REPLACED",
+        "rule:SBX-SALY-HOME-R-SESSION-REPLACED"
+      ],
+      "owner_decision_date": "2026-12-15",
+      "topic": "Aviso propio de sesión reemplazada en otro dispositivo"
+    }
+  ],
+  "note": "No implementar en este pedido: la ficha deja esto para después (decisión del owner del 14/12/2026). Ni a medias ni con un valor inventado, y tampoco lo que depende de ello (errores, respuestas, elementos, estados, textos). Volverá en un pedido `modifica` con la ficha actualizada. No se examina.",
+  "run": "req-1571",
+  "schema_version": "LF_LOT_DEFERRED_V1"
+}
