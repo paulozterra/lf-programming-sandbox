@@ -1,0 +1,90 @@
+{
+  "area": "DATA",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "Corporaciones, empresas, permisos por cuenta y empresa, pendientes y operaciones recientes viven en tablas del sandbox con datos ficticios (los de test_data). Inicio solo lee; no hay operaciones reales."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9471"
+      ],
+      "outcome": "Corporaciones, empresas, permisos por cuenta y empresa, pendientes y operaciones recientes viven en tablas del sandbox con datos ficticios (los de test_data). Inicio solo lee; no hay operaciones reales.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "rule_code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "rules": [
+        {
+          "categoria": "DATOS",
+          "rule_code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+          "source_ref": "supabase://lf_ops.reglas/9471",
+          "source_status": "VIGENTE",
+          "titulo": "Datos del portal para el sandbox",
+          "valor_config": {
+            "depends_on": "sbx_saly_accounts (SBX-SALY-LOGIN-R-DATA-ACCOUNTS)",
+            "obligation_areas": [
+              "DATA",
+              "BACKEND"
+            ],
+            "origin": "SANDBOX_INTEGRATION",
+            "seed": "FICTITIOUS_ONLY",
+            "seed_source": "context.test_data",
+            "standards": [
+              "STD-DB-01..09 como en las demás tablas del sandbox"
+            ],
+            "store": "SANDBOX_RELATIONAL_DB",
+            "tables": {
+              "sbx_saly_account_companies": [
+                "id",
+                "account_id",
+                "company_id",
+                "created_at",
+                "updated_at"
+              ],
+              "sbx_saly_companies": [
+                "id",
+                "code",
+                "name",
+                "corporation_id",
+                "created_at",
+                "updated_at"
+              ],
+              "sbx_saly_corporations": [
+                "id",
+                "code",
+                "name",
+                "created_at",
+                "updated_at"
+              ],
+              "sbx_saly_operations": [
+                "id",
+                "company_id",
+                "label",
+                "operation_date",
+                "status",
+                "created_at",
+                "updated_at"
+              ],
+              "sbx_saly_pending_tasks": [
+                "id",
+                "company_id",
+                "task_type",
+                "pending_count",
+                "created_at",
+                "updated_at"
+              ],
+              "sbx_saly_profile_permissions": [
+                "id",
+                "profile",
+                "permission",
+                "created_at",
+                "updated_at"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1571",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
