@@ -1766,13 +1766,21 @@ def _ficha_tree(tmp_path):
     return tmp_path
 
 
+def _home_codes() -> list:
+    elements = json.loads((ROOT / "analysis/fixtures/sbx_saly_home/elements.json").read_text("utf-8"))["elements"]
+    return [x["code"] for x in elements if x.get("status", "VIGENTE") == "VIGENTE"]
+
+
 def test_chg1200_synthetic_visual_spec_is_valid_and_the_login_size(tmp_path):
     from pilot.ux import visual_spec, visual_tests
     tree = _ficha_tree(tmp_path)
     facts = svs.write(tree, "sbx_saly_home", "auto")
     assert facts["status"] == "VISUAL_SYNTHETIC_WRITTEN"
     assert facts["spec_bytes"] >= facts["login_spec_bytes"] == (ROOT / svs.TEMPLATE).stat().st_size
-    assert facts["regions"] == {"BACKGROUND": 1, "HEADER": 7, "SIDEBAR": 9, "MAIN": 17, "OVERLAY": 4}
+    # CHG-1152: the counts follow the ficha (its VIGENTE elements) and the regions table, not a fixed version.
+    table = json.loads(svs.REGIONS.read_text("utf-8"))["fixtures"]["sbx_saly_home"]
+    assert facts["regions"] == {name: len(members) for name, members in table.items()}
+    assert sum(facts["regions"].values()) == len(_home_codes())
     folder = tree / "analysis/fixtures/sbx_saly_home"
     spec = visual_spec.load(folder / visual_spec.SPEC_FILE)
     contract = json.loads((folder / "screen_contract.json").read_text("utf-8"))["contract"]
@@ -1785,7 +1793,8 @@ def test_chg1200_synthetic_visual_spec_is_valid_and_the_login_size(tmp_path):
 
 def test_chg1200_synthetic_visual_spec_fixed_size_and_generic_regions(tmp_path):
     tree = _ficha_tree(tmp_path)
-    assert svs.write(tree, "sbx_saly_home", "10")["criteria"] == 1170     # the local rehearsal's size
+    # 10 per element and view, both themes only for the first element (1 170 with the 38 elements of v2).
+    assert svs.write(tree, "sbx_saly_home", "10")["criteria"] == 10 * (6 + 3 * (len(_home_codes()) - 1))
     codes = [f"SBX-Y-EL-{i}" for i in range(9)]
     regions = svs.regions_for("sbx_unknown", codes)
     assert list(regions) == ["HEADER", "MAIN", "SIDEBAR", "OVERLAY"]
