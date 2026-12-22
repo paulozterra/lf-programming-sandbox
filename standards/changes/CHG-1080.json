@@ -29,6 +29,8 @@
       "pilot/ux/test_chg1080_equivalence_login_pages.py",
       "pilot/ux/test_chg1080_equivalence_visible.py",
       "pilot/ux/test_chg1080_gate_speed.py",
+      "pilot/ux/test_chg1080_gate_time_examiner.py",
+      "pilot/ux/test_chg1080_gate_time_native.py",
       "pilot/worker_v08/playwright_gate.py",
       "pilot/worker_v08/test_playwright_gate.py",
       "standards/CAMBIOS.md",
