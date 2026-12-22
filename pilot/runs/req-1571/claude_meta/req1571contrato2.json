@@ -1,0 +1,39 @@
+{
+  "holdout_ref": "pilot/holdouts/req1571contrato2.oracle.json.age",
+  "holdout_sha256": "202dca1357a47bd16c1e703b56de30eb292bed9a72d54be73ea7d3ca5a6450c3",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_home (R-INT-CONTEXT-API, R-INT-HOME-API, R-INT-SESSION-REQUIRED, R-LOGOUT)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "1c10f92eb1604f9888261d1e78eebaaf4b3a3f5b86a5122a61599e8601aa3b5a",
+  "not_examinable": [
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    },
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    },
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    },
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-RESP-VIEWPORTS",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    },
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    },
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SUPPORT-PENDING",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    },
+    {
+      "requirement_id": "REQ-SBX-SALY-HOME-R-THEME-RESOLUTION",
+      "reason": "SOLO_NAVEGADOR_REAL"
+    }
+  ]
+}
