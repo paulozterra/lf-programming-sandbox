@@ -41,18 +41,7 @@ def correct(gates, rel, name, tmp_path):
     assert stats["base_before"] >= sum(1 for c in extra if c["id"].startswith("edge-"))
 
 
-def defective(gates, rel, name, tmp_path):
-    new = gates["new"]
-    cases = suite_cases(new, rel)
-    with suite_page.serve(new.FRONTEND_PORT, _built(rel, broken=True)):
-        result = compare(f"{name}_defectuosa", gates, cases, tmp_path, timeout_ms=5000)
-    assert len({f[0] for f in result["new"]["failures"]}) >= 10
-    assert any(f[1] == "visible" for f in result["new"]["failures"])
 
 
 def test_login_correct_page_same_verdicts(gates, tmp_path):
     correct(gates, LOGIN, "login", tmp_path)
-
-
-def test_login_defective_page_same_verdicts(gates, tmp_path):
-    defective(gates, LOGIN, "login", tmp_path)

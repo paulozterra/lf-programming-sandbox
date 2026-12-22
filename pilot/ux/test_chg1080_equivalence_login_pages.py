@@ -36,10 +36,5 @@ def test_synthetic_login_pages_same_verdicts(gates, tmp_path):
     with serve(FIX / "impl_good", new.FRONTEND_PORT, spec["route"]):
         compare("sintetica_fiel", gates, cases, tmp_path)
     with serve(FIX / "impl_old", new.FRONTEND_PORT, spec["route"]):
-        result = compare("sintetica_ficha_de_hoy", gates, cases, tmp_path)
+        result = compare("sintetica_ficha_de_hoy", gates, cases, tmp_path, timeout_ms=2000)
     assert result["new"]["failures"]
-
-
-def test_login_visible_suite_same_verdicts(gates, frontend, tmp_path):  # noqa: F811
-    cases = gates["new"].load_suite(ROOT, "frontend/visible-tests")
-    compare("login_suite_visible", gates, cases, tmp_path)

@@ -29,7 +29,7 @@ def defective(gates, rel, name, tmp_path):
     new = gates["new"]
     cases = suite_cases(new, rel)
     with suite_page.serve(new.FRONTEND_PORT, _built(rel, broken=True)):
-        result = compare(f"{name}_defectuosa", gates, cases, tmp_path, timeout_ms=5000)
+        result = compare(f"{name}_defectuosa", gates, cases, tmp_path, timeout_ms=2000)
     assert len({f[0] for f in result["new"]["failures"]}) >= 10
     assert any(f[1] == "visible" for f in result["new"]["failures"])
 
