@@ -319,7 +319,7 @@ def run(module, browser, cases, mutate=True, after=None) -> dict:
             "pending": pending, "navigations": len(loads), "seconds": round(seconds, 1), "after": extra}
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_session_page_passes_with_its_precondition(browser, tmp_path):
     with site({"/pantalla": WITH_RULE, "/acceso": ACCESS}):
         result = run(gate, browser, load(tmp_path, suite_cases(PRECONDITION)),
@@ -329,7 +329,7 @@ def test_session_page_passes_with_its_precondition(browser, tmp_path):
     assert result["after"] == 0          # nothing left in the storage after the suite
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_session_page_without_its_session_fails_with_the_redirect_code(browser, tmp_path):
     bare = {k: v for k, v in PRECONDITION.items() if k != "storage"}
     with site({"/pantalla": WITH_RULE, "/acceso": ACCESS}):
@@ -342,7 +342,7 @@ def test_session_page_without_its_session_fails_with_the_redirect_code(browser, 
     assert result["seconds"] < 4 * TIMEOUT_MS / 1000      # no element wait per case
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_page_that_drops_the_session_rule_fails_the_guard(browser, tmp_path):
     with site({"/pantalla": WITHOUT_RULE, "/acceso": ACCESS}):
         result = run(gate, browser, load(tmp_path, suite_cases(PRECONDITION)))
@@ -351,7 +351,7 @@ def test_page_that_drops_the_session_rule_fails_the_guard(browser, tmp_path):
                                                            "BROWSER_PRECONDITION_GUARD_FAILED")]
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_nothing_passes_to_a_case_without_precondition(browser, tmp_path):
     with site({"/pantalla": WITH_RULE, "/acceso": ACCESS}):
         cases = load(tmp_path, suite_cases(PRECONDITION))
@@ -402,7 +402,7 @@ def compare(name, old_gate, browser, cases, exact_navigations=True) -> dict:
     return {"old": old, "new": new}
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_synthetic_login_suites_same_as_before(old_gate, browser):
     from pilot.ux import test_chg1076_gate_equivalence as eq
     from pilot.ux.synthetic_rehearsal import FIX, serve
@@ -435,7 +435,7 @@ def test_ekb_lesson_is_what_the_governed_writer_accepts_and_reaches_no_builder_l
         assert r.select_codes(catalog, profile) == r.select_codes(before, profile), area
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_ux_review_measures_the_integrated_page_with_the_precondition(browser):
     """The closing UX review (measure.py on the integrated page) applies the
     same precondition; without it the screen is not measured (it left)."""
@@ -598,7 +598,7 @@ def _many(n_elements: int) -> tuple[str, list[dict]]:
     return page, cases
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 @pytest.mark.parametrize("n_elements", [33, 49])          # 204 and 300 cases
 def test_gate_time_with_more_cases_and_a_precondition(browser, tmp_path, n_elements):
     page, cases = _many(n_elements)
@@ -645,7 +645,7 @@ def frontend():
         gate._stop(proc)
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_real_visible_suites_same_as_before(old_gate, browser, frontend):
     """Every suite of frontend/visible-tests (the /saly-login and
     /sbx-b2b-login characterizations among them) on main's real pages."""
@@ -659,7 +659,7 @@ def urlpath(path: str) -> str:
     return path.split("?")[0]
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_real_home_page_with_and_without_its_precondition(browser, frontend, tmp_path):
     """Main's /saly-inicio (today a reference view that keeps the session rule):
     with the ficha's precondition it shows itself and the guard holds; without
