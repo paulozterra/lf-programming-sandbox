@@ -477,17 +477,31 @@ def test_requests_on_resize_never_hang_the_gate(gates, tmp_path):
 
 
 # --- time (finding 1 of the examiner) ----------------------------------------------------
-def test_home_suite_with_mutation_fits_half_the_cap(gates, tmp_path):
+# The suite is measured once per latency; its time bands in the real CI are in
+# test_chg1080_gate_time_examiner.py and test_chg1080_gate_time_native.py.
+_measured: dict = {}
+
+
+def home_time(gates, tmp_path_factory, latency_ms: float) -> dict:
+    if latency_ms not in _measured:
+        gate = gates["new"]
+        cases = suite_cases(gate, HOME)
+        with suite_page.serve(gate.FRONTEND_PORT, _built(HOME)):
+            result = run_process("new", json.loads(json.dumps(cases)), tmp_path_factory.mktemp("time"),
+                                 latency_ms=latency_ms)
+        s = result["stats"]
+        print(f"GATE_TIME_1080 home: {len(cases)} casos con mutación y {latency_ms} ms más por llamada: "
+              f"{round(result['seconds'], 1)} s (tope {gate.SUITE_BUDGET_SECONDS} s, objetivo {HALF_CAP} s); "
+              f"mutaciones en una llamada {s['mutations_one_call']}, como antes {s['mutations_before']}")
+        _measured[latency_ms] = result
+    return _measured[latency_ms]
+
+
+def test_home_suite_with_mutation_fits_half_the_cap(gates, tmp_path_factory):
     """294 cases with mutation, 11 ms more per browser call (the examiner's
     session), on a page that has the Home's elements and states."""
-    gate = gates["new"]
-    assert gate.SUITE_BUDGET_SECONDS == 300
-    cases = suite_cases(gate, HOME)
-    with suite_page.serve(gate.FRONTEND_PORT, _built(HOME)):
-        result = run_process("new", json.loads(json.dumps(cases)), tmp_path, latency_ms=EXAMINER_MS_PER_CALL)
-    s = result["stats"]
-    print(f"GATE_TIME_1080 home: {len(cases)} casos con mutación y {EXAMINER_MS_PER_CALL} ms por llamada: "
-          f"{result['seconds']} s (tope {gate.SUITE_BUDGET_SECONDS} s, objetivo {HALF_CAP} s); "
-          f"mutaciones en una llamada {s['mutations_one_call']}, como antes {s['mutations_before']}")
+    assert gates["new"].SUITE_BUDGET_SECONDS == 300
+    result = home_time(gates, tmp_path_factory, EXAMINER_MS_PER_CALL)
     assert result["failures"] == [] and result["pending"] == 0 and result["hung"] == []
     assert result["seconds"] <= HALF_CAP
+
