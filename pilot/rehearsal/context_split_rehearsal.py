@@ -254,6 +254,7 @@ def facts(result: dict) -> dict:
     if "visual" in result:
         out["visual"] = {k: result["visual"].get(k) for k in ("status", "per", "criteria", "spec_bytes",
                                                               "login_spec_bytes")}
+        out["visual_status"] = result["visual"].get("status")   # CHG-1152: flat, for the self-test
     for label, leg in result.get("legs", {}).items():
         t = leg["t7"]
         out[f"{label}_t7"] = {"status": t["status"], "blocked": t["blocked"], "date": t["date"],

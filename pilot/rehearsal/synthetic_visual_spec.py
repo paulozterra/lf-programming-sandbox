@@ -36,11 +36,17 @@ MAX_PER = 12
 
 
 def regions_for(fixture: str, codes: list[str]) -> dict[str, list[str]]:
-    """Region -> element codes; every VIGENTE element exactly once."""
+    """Region -> element codes; every VIGENTE element exactly once.
+
+    CHG-1152: a table code the ficha does not have is left out (a self-test
+    pins a tree with an older ficha), and a region left empty is dropped; an
+    element of the ficha without a region still fails."""
     table = json.loads(REGIONS.read_text("utf-8")).get("fixtures", {}).get(fixture)
     if table:
         prefix = codes[0].rsplit("-EL-", 1)[0] + "-EL-"
-        regions = {name: [prefix + s for s in members] for name, members in table.items()}
+        known = set(codes)
+        regions = {name: [prefix + s for s in members if prefix + s in known] for name, members in table.items()}
+        regions = {name: members for name, members in regions.items() if members}
     else:
         count = min(len(GENERIC), len(codes))
         size, extra = divmod(len(codes), count)
