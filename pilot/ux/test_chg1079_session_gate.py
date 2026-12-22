@@ -415,59 +415,6 @@ def test_synthetic_login_suites_same_as_before(old_gate, browser):
     assert result["new"]["failures"]
 
 
-@pytest.fixture(scope="module")
-def frontend():
-    """main's Next dev server, as test_chg1076 starts it."""
-    import subprocess
-    from pilot.config import project_config
-    web = project_config.area_component("FRONTEND", "npm")
-    if not (ROOT / web["root"] / "node_modules").is_dir():
-        subprocess.run(["npm", "--prefix", web["root"], "ci", "--no-audit", "--no-fund"], cwd=ROOT,
-                       check=True, timeout=300, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-    proc = gate._spawn(["npm", "--prefix", web["root"], "run", "dev", "--", "--hostname", "127.0.0.1",
-                        "--port", str(gate.FRONTEND_PORT)], ROOT)
-    try:
-        gate.wait_local(gate.FRONTEND_PORT, proc, name="FRONTEND")
-        yield proc
-    finally:
-        gate._stop(proc)
-
-
-@browser_only
-def test_real_visible_suites_same_as_before(old_gate, browser, frontend):
-    """Every suite of frontend/visible-tests (the /saly-login and
-    /sbx-b2b-login characterizations among them) on main's real pages."""
-    cases = gate.load_suite(ROOT, "frontend/visible-tests")
-    paths = {urlpath(c.get("path", "/")) for c in cases}
-    assert {"/saly-login", "/sbx-b2b-login"} <= paths
-    compare("frontend_visible_tests", old_gate, browser, cases, exact_navigations=False)
-
-
-def urlpath(path: str) -> str:
-    return path.split("?")[0]
-
-
-@browser_only
-def test_real_home_page_with_and_without_its_precondition(browser, frontend, tmp_path):
-    """Main's /saly-inicio (today a reference view that keeps the session rule):
-    with the ficha's precondition it shows itself and the guard holds; without
-    the stored session it goes to /saly-login, reported as such."""
-    pre = visual_spec.suite_precondition({"precondition": home_precondition()})
-    case = {"id": "home-reference", "path": "/saly-inicio", "selector": "main h1",
-            "viewport": {"width": 1440, "height": 900}, "text": "Vista de referencia"}
-    data = {"covers": [], "precondition": pre, "cases": [case, {**case, "id": "home-mobile",
-                                                              "viewport": {"width": 390, "height": 844}}]}
-    with_pre = run(gate, browser, load(tmp_path, data), mutate=False)
-    print("CHG1079_HOME_WITH", json.dumps(with_pre, ensure_ascii=False))
-    assert with_pre["failures"] == []
-    bare = {**data, "precondition": {k: v for k, v in pre.items() if k != "storage"}}
-    without = run(gate, browser, load(tmp_path, bare, name="bare"), mutate=False)
-    print("CHG1079_HOME_WITHOUT", json.dumps(without, ensure_ascii=False))
-    assert {(f[0], f[4].split(":")[0], f[3].split(" ")[0]) for f in without["failures"]} == {
-        ("home-reference", "BROWSER_PAGE_REDIRECTED", "/saly-login"),
-        ("home-mobile", "BROWSER_PAGE_REDIRECTED", "/saly-login")}
-
-
 # --- EKB lesson (registered by the coordinator, not here) -------------------------------
 def test_ekb_lesson_is_what_the_governed_writer_accepts_and_reaches_no_builder_lot():
     sys.path.insert(0, str(ROOT / "pilot/ekb"))
@@ -655,3 +602,59 @@ def test_gate_time_with_more_cases_and_a_precondition(browser, tmp_path, n_eleme
                                            "failures": len(result["failures"]),
                                            "pending": result["pending"]}))
     assert result["failures"] == [] and result["pending"] == 0
+
+
+# --- browser: main's real Next pages (last in the file: the module-scoped dev server
+# keeps port 3000 until the module ends, and the synthetic pages above use that port) ---
+
+@pytest.fixture(scope="module")
+def frontend():
+    """main's Next dev server, as test_chg1076 starts it."""
+    import subprocess
+    from pilot.config import project_config
+    web = project_config.area_component("FRONTEND", "npm")
+    if not (ROOT / web["root"] / "node_modules").is_dir():
+        subprocess.run(["npm", "--prefix", web["root"], "ci", "--no-audit", "--no-fund"], cwd=ROOT,
+                       check=True, timeout=300, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    proc = gate._spawn(["npm", "--prefix", web["root"], "run", "dev", "--", "--hostname", "127.0.0.1",
+                        "--port", str(gate.FRONTEND_PORT)], ROOT)
+    try:
+        gate.wait_local(gate.FRONTEND_PORT, proc, name="FRONTEND")
+        yield proc
+    finally:
+        gate._stop(proc)
+
+
+@browser_only
+def test_real_visible_suites_same_as_before(old_gate, browser, frontend):
+    """Every suite of frontend/visible-tests (the /saly-login and
+    /sbx-b2b-login characterizations among them) on main's real pages."""
+    cases = gate.load_suite(ROOT, "frontend/visible-tests")
+    paths = {urlpath(c.get("path", "/")) for c in cases}
+    assert {"/saly-login", "/sbx-b2b-login"} <= paths
+    compare("frontend_visible_tests", old_gate, browser, cases, exact_navigations=False)
+
+
+def urlpath(path: str) -> str:
+    return path.split("?")[0]
+
+
+@browser_only
+def test_real_home_page_with_and_without_its_precondition(browser, frontend, tmp_path):
+    """Main's /saly-inicio (today a reference view that keeps the session rule):
+    with the ficha's precondition it shows itself and the guard holds; without
+    the stored session it goes to /saly-login, reported as such."""
+    pre = visual_spec.suite_precondition({"precondition": home_precondition()})
+    case = {"id": "home-reference", "path": "/saly-inicio", "selector": "main h1",
+            "viewport": {"width": 1440, "height": 900}, "text": "Vista de referencia"}
+    data = {"covers": [], "precondition": pre, "cases": [case, {**case, "id": "home-mobile",
+                                                              "viewport": {"width": 390, "height": 844}}]}
+    with_pre = run(gate, browser, load(tmp_path, data), mutate=False)
+    print("CHG1079_HOME_WITH", json.dumps(with_pre, ensure_ascii=False))
+    assert with_pre["failures"] == []
+    bare = {**data, "precondition": {k: v for k, v in pre.items() if k != "storage"}}
+    without = run(gate, browser, load(tmp_path, bare, name="bare"), mutate=False)
+    print("CHG1079_HOME_WITHOUT", json.dumps(without, ensure_ascii=False))
+    assert {(f[0], f[4].split(":")[0], f[3].split(" ")[0]) for f in without["failures"]} == {
+        ("home-reference", "BROWSER_PAGE_REDIRECTED", "/saly-login"),
+        ("home-mobile", "BROWSER_PAGE_REDIRECTED", "/saly-login")}
