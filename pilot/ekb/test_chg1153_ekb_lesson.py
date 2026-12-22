@@ -1,0 +1,53 @@
+"""CHG-1153: the lesson PRUEBA_ATADA_AL_REGISTRO_VIVO in the route error catalogue.
+
+A test of the Home ficha required the live implemented registry not to list
+the Home (CREATE), so the PR that registers the Home's lots (req-1571) failed
+its CI. The lesson is catalogued here; the coordinator registers it in the EKB
+(never this test). Reads only this checkout and main pinned before the change.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from pilot import pinned_repo
+
+ROOT = Path(__file__).resolve().parents[2]
+CATALOG = "pilot/ekb/route_error_catalog.json"
+CODE = "PRUEBA_ATADA_AL_REGISTRO_VIVO"
+PRE = "1f58ed77cd555b0a2d65bad21401d62dba89922c"   # main before CHG-1153
+
+
+def _route_ekb():
+    sys.path.insert(0, str(ROOT / "pilot/ekb"))
+    import route_ekb as r
+    return r
+
+
+def test_the_lesson_is_appended_and_every_code_before_it_stays_byte_for_byte():
+    r = _route_ekb()
+    before = pinned_repo.read_json(CATALOG, PRE)["entries"]
+    catalog = r.load_catalog()
+    assert list(catalog) == list(before) + [CODE]
+    for code, entry in before.items():
+        assert json.dumps(catalog[code], ensure_ascii=False) == json.dumps(entry, ensure_ascii=False), code
+
+
+def test_the_lesson_is_what_the_governed_writer_accepts_and_reaches_no_builder_lot():
+    r = _route_ekb()
+    before = pinned_repo.read_json(CATALOG, PRE)["entries"]
+    catalog, cfg = r.load_catalog(), r.load_config()
+    entry = catalog[CODE]
+    assert set(entry) == set(catalog["REGRESION_CAPACIDAD_EN_USO"])
+    assert entry["root_cause_family"] == "R2_NO_VE" and entry["aplicabilidad"]["role"] == ["Route"]
+    assert r._valid_tags(entry["aplicabilidad"])
+    writable = {**r._writable(entry), "codigo": r.route_code(CODE), "evidencia": "PR #1592; PR #1598; CHG-1153"}
+    assert r.validate_entry(writable, cfg)["codigo"] == "LF-ROUTE-PRUEBA-ATADA-AL-REGISTRO-VIVO"
+    assert all(r.is_clean(entry[f]) for f in r.WRITE_TEXT)
+    for area, skills in (("FRONTEND", ["NEXTJS"]), ("BACKEND", ["SPRINGBOOT_EXP"]), ("DATA", ["FLYWAY_EXP"]),
+                         ("CONTRATO", ["SPRINGBOOT_EXP"]), ("INFRA", [])):
+        profile = r.lot_profile(area, skills)
+        assert r.select_codes(catalog, profile) == r.select_codes(before, profile), area
+    titles = [catalog[c]["titulo"] for c in catalog]
+    assert len(titles) == len(set(titles))

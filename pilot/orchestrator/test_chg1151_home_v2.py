@@ -144,13 +144,39 @@ def test_the_request_is_ready_with_the_deferrals_only_listed(package):
     assert len(rules) == 21
 
 
-def test_implementa_is_the_verb_the_registry_has_no_home():
+def _fixed_registry(root: Path, home: bool) -> Path:
+    """CHG-1153: a fixed test registry, never the live pilot/registry/implemented.json
+    (the Home's own lots enter it when req-1571 integrates). The login's ATTESTED
+    FRONTEND lot owns the landing page /saly-inicio; with ``home`` the Home has its
+    own ATTESTED FRONTEND lot."""
+    import hashlib
+    entries = []
+    for slug, target, page in (("req-990364", "SBX-SALY-LOGIN", "frontend/src/app/saly-inicio/page.tsx"),
+                               ("req-990571", H, "frontend/src/app/saly-inicio/home.tsx"))[:2 if home else 1]:
+        run = root / "pilot/runs" / slug / "analysis.json"
+        run.parent.mkdir(parents=True)
+        run.write_text(json.dumps({"request_context": {"target_ref": target},
+                                   "programming_context_snapshot": {"target": target}}), "utf-8")
+        file = root / page
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(f"// {target}\n", "utf-8")
+        entries.append({"request": slug, "area": "FRONTEND", "status": "ATTESTED", "lot": "SOL-001",
+                        "files": [{"path": page, "sha256": hashlib.sha256(file.read_bytes()).hexdigest()}]})
+    registry = root / "pilot/registry/implemented.json"
+    registry.parent.mkdir(parents=True)
+    registry.write_text(json.dumps({"schema_version": "T7_IMPLEMENTED_REGISTRY_V1", "entries": entries}), "utf-8")
+    return root
+
+
+def test_implementa_is_the_verb_the_registry_has_no_home(tmp_path):
     """The landing page /saly-inicio is the login's (req-1364): no ATTESTED
     entry targets SBX-SALY-HOME, so A1 classifies CREATE and T7's UX stage
-    reads IMPLEMENTA (IMPLEMENTA_CON_PROTOTIPO)."""
+    reads IMPLEMENTA (IMPLEMENTA_CON_PROTOTIPO). CHG-1153: on a fixed test
+    registry; once the Home has an ATTESTED lot of its own it is MODIFY."""
     from analysis.host.request_trace import implementation_state
     from pilot.ux import t7_stage
-    assert implementation_state(ROOT, H) == "CREATE"
+    assert implementation_state(_fixed_registry(tmp_path / "without", home=False), H) == "CREATE"
+    assert implementation_state(_fixed_registry(tmp_path / "with", home=True), H) == "MODIFY"
     assert t7_stage.request_kind("implementa SBX-SALY-HOME\n") == "IMPLEMENTA"
 
 
