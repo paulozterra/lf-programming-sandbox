@@ -1,0 +1,375 @@
+{
+  "finding_policy": {
+    "closed": [],
+    "cutoff_commit": "536c7dc522afe85c17ea2682f8a682c318698b00",
+    "informed": [],
+    "open_defects": [],
+    "reports": {},
+    "version": "T7_OPEN_FINDING_REUSE_V1"
+  },
+  "foreign_service": {
+    "version": "SBX_FOREIGN_SERVICE_V1"
+  },
+  "obligations": [
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-HOME-OPERATIONAL",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-HOME-API",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-LOGOUT",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-MAKER-CHECKER",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-QUICK-ACCESS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-RECENT-OPERATIONS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-RESP-VIEWPORTS",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SECTION-STATES",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SUPPORT-PENDING",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-THEME-RESOLUTION",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED-BACKEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API-FRONTEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-HOME-API-FRONTEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    },
+    {
+      "decision": "BUILD_NEW",
+      "evidence": {
+        "index_entries_checked": 271,
+        "kind": "sin coincidencias",
+        "registry_entries_checked": 38
+      },
+      "path": null,
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED-FRONTEND",
+      "reuse_context": [],
+      "sha256": null,
+      "write_paths": []
+    }
+  ],
+  "reexamine_rewritten": {
+    "version": "SBX_REEXAMINE_REWRITTEN_V1"
+  },
+  "rule_content": {
+    "version": "SBX_RULE_CONTENT_V1"
+  },
+  "rule_equivalence": {
+    "base_commit": "536c7dc522afe85c17ea2682f8a682c318698b00",
+    "version": "SBX_RULE_EQUIVALENCE_V1"
+  },
+  "schema_index": {
+    "base_commit": "536c7dc522afe85c17ea2682f8a682c318698b00",
+    "version": "T7_SCHEMA_INDEX_V1"
+  },
+  "schema_version": "T7_REUSE_ASSESSMENT_V1",
+  "technical_profile": {
+    "path": "analysis/profile/sandbox_technical_profile_v1_3.json",
+    "profile": "sandbox_technical_profile_v1_3",
+    "schema_version": "SBX_TECHNICAL_PROFILE_PIN_V1",
+    "sha256": "634c9526d9c87f1420942eef47662021be49a9b6439a999f7552096ef86e66e1",
+    "version": "1.3"
+  }
+}
