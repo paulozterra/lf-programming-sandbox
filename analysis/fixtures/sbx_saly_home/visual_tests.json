@@ -273,6 +273,81 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0608,VC-0609,VC-0610,VC-0611,VC-0612,VC-0613,VC-0614,VC-0615,VC-0616,VC-0617"
   },
   {
+   "id": "ux-sbx-saly-home-desktop-dark-attention-count",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-COUNT\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1343,VC-1344,VC-1345,VC-1346,VC-1347,VC-1348,VC-1349,VC-1350,VC-1351"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-attention-count",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-COUNT\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1334,VC-1335,VC-1336,VC-1337,VC-1338,VC-1339,VC-1340,VC-1341,VC-1342"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-attention-count",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-COUNT\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1352,VC-1353,VC-1354,VC-1355,VC-1356,VC-1357,VC-1358,VC-1359,VC-1360"
+  },
+  {
    "id": "ux-sbx-saly-home-desktop-dark-attention-heading",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-HEADING\"]",
@@ -503,6 +578,81 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0618,VC-0619,VC-0620,VC-0621,VC-0622,VC-0623,VC-0624"
   },
   {
+   "id": "ux-sbx-saly-home-desktop-dark-attention-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-TOGGLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1316,VC-1317,VC-1318,VC-1319,VC-1320,VC-1321,VC-1322,VC-1323,VC-1324"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-attention-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-TOGGLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1307,VC-1308,VC-1309,VC-1310,VC-1311,VC-1312,VC-1313,VC-1314,VC-1315"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-attention-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-ATTENTION-TOGGLE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1325,VC-1326,VC-1327,VC-1328,VC-1329,VC-1330,VC-1331,VC-1332,VC-1333"
+  },
+  {
    "id": "ux-sbx-saly-home-desktop-dark-company-selector",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-COMPANY-SELECTOR\"]",
@@ -547,6 +697,81 @@
     "tolerance_px": 2
    },
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0210,VC-0211,VC-0212,VC-0213,VC-0214,VC-0215,VC-0216"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-context-button",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1262,VC-1263,VC-1264,VC-1265,VC-1266,VC-1267,VC-1268,VC-1269,VC-1270"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-context-button",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1253,VC-1254,VC-1255,VC-1256,VC-1257,VC-1258,VC-1259,VC-1260,VC-1261"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-context-button",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1271,VC-1272,VC-1273,VC-1274,VC-1275,VC-1276,VC-1277,VC-1278,VC-1279"
   },
   {
    "id": "ux-sbx-saly-home-desktop-dark-corporation-selector",
@@ -1923,6 +2148,81 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0682,VC-0683,VC-0684,VC-0685,VC-0686,VC-0687,VC-0688,VC-0689,VC-0690,VC-0691"
   },
   {
+   "id": "ux-sbx-saly-home-desktop-dark-quick-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1370,VC-1371,VC-1372,VC-1373,VC-1374,VC-1375,VC-1376,VC-1377,VC-1378"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-quick-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1361,VC-1362,VC-1363,VC-1364,VC-1365,VC-1366,VC-1367,VC-1368,VC-1369"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-quick-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1379,VC-1380,VC-1381,VC-1382,VC-1383,VC-1384,VC-1385,VC-1386,VC-1387"
+  },
+  {
    "id": "ux-sbx-saly-home-desktop-light-quick-upload",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-UPLOAD\"]",
@@ -2259,6 +2559,81 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0692,VC-0693,VC-0694,VC-0695,VC-0696,VC-0697,VC-0698,VC-0699,VC-0700"
   },
   {
+   "id": "ux-sbx-saly-home-desktop-dark-recent-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1397,VC-1398,VC-1399,VC-1400,VC-1401,VC-1402,VC-1403,VC-1404,VC-1405"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-recent-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1388,VC-1389,VC-1390,VC-1391,VC-1392,VC-1393,VC-1394,VC-1395,VC-1396"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-recent-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1406,VC-1407,VC-1408,VC-1409,VC-1410,VC-1411,VC-1412,VC-1413,VC-1414"
+  },
+  {
    "id": "ux-sbx-saly-home-desktop-dark-scope-label",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-SCOPE-LABEL\"]",
@@ -2511,6 +2886,81 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0181,VC-0182,VC-0183,VC-0184,VC-0185,VC-0186,VC-0187,VC-0188"
   },
   {
+   "id": "ux-sbx-saly-home-desktop-dark-support-whatsapp",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-SUPPORT-WHATSAPP\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1289,VC-1290,VC-1291,VC-1292,VC-1293,VC-1294,VC-1295,VC-1296,VC-1297"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-support-whatsapp",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-SUPPORT-WHATSAPP\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 33,
+    "width": 105,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1280,VC-1281,VC-1282,VC-1283,VC-1284,VC-1285,VC-1286,VC-1287,VC-1288"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-support-whatsapp",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-SUPPORT-WHATSAPP\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1298,VC-1299,VC-1300,VC-1301,VC-1302,VC-1303,VC-1304,VC-1305,VC-1306"
+  },
+  {
    "id": "ux-sbx-saly-home-desktop-dark-theme-selector",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-THEME-SELECTOR\"]",
@@ -2586,6 +3036,73 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0723,VC-0724,VC-0725,VC-0726,VC-0727,VC-0728,VC-0729,VC-0730,VC-0731"
   },
   {
+   "id": "ux-sbx-saly-home-mobile-light-active-nav-advances",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-NAV-ADVANCES\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1891,VC-1892,VC-1893,VC-1894,VC-1895,VC-1896"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-active-nav-approvals",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-NAV-APPROVALS\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1870,VC-1871,VC-1872,VC-1873,VC-1874,VC-1875,VC-1876"
+  },
+  {
    "id": "ux-sbx-saly-home-mobile-light-active-nav-home",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-NAV-HOME\"]",
@@ -2619,6 +3136,108 @@
     "tolerance_px": 2
    },
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1104,VC-1105,VC-1106,VC-1107,VC-1108,VC-1109,VC-1110,VC-1111"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-active-nav-payments",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-NAV-PAYMENTS\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1877,VC-1878,VC-1879,VC-1880,VC-1881,VC-1882,VC-1883"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-active-nav-people",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-NAV-PEOPLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1863,VC-1864,VC-1865,VC-1866,VC-1867,VC-1868,VC-1869"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-active-nav-reports",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-NAV-REPORTS\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1884,VC-1885,VC-1886,VC-1887,VC-1888,VC-1889,VC-1890"
   },
   {
    "id": "ux-sbx-saly-home-mobile-light-active-sidebar",
@@ -2687,6 +3306,40 @@
     "tolerance_px": 2
    },
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1112,VC-1113,VC-1114,VC-1115,VC-1116,VC-1117,VC-1118"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-active-support-whatsapp",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-SUPPORT-WHATSAPP\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1848,VC-1849,VC-1850,VC-1851,VC-1852,VC-1853,VC-1854"
   },
   {
    "id": "ux-sbx-saly-home-tablet-light-active-nav-advances",
@@ -2959,6 +3612,40 @@
     "tolerance_px": 2
    },
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0842,VC-0843,VC-0844,VC-0845,VC-0846,VC-0847,VC-0848"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-active-support-whatsapp",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-SUPPORT-WHATSAPP\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-MOBILE-MENU\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-SIDEBAR\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(201, 213, 230)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 211,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1841,VC-1842,VC-1843,VC-1844,VC-1845,VC-1846,VC-1847"
   },
   {
    "id": "ux-sbx-saly-home-desktop-light-focus-quick-people",
@@ -3270,6 +3957,37 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0511,VC-0512,VC-0513,VC-0514,VC-0515,VC-0516,VC-0517"
   },
   {
+   "id": "ux-sbx-saly-home-desktop-dark-open-profile-theme-selector",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1422,VC-1423,VC-1424,VC-1425,VC-1426,VC-1427,VC-1428"
+  },
+  {
    "id": "ux-sbx-saly-home-desktop-light-open-profile-change-password",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD\"]",
@@ -3518,6 +4236,37 @@
     "tolerance_px": 2
    },
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0270,VC-0271,VC-0272,VC-0273,VC-0274,VC-0275,VC-0276"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-profile-theme-selector",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1415,VC-1416,VC-1417,VC-1418,VC-1419,VC-1420,VC-1421"
   },
   {
    "id": "ux-sbx-saly-home-mobile-light-open-profile-change-password",
@@ -3770,6 +4519,37 @@
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1072,VC-1073,VC-1074,VC-1075,VC-1076,VC-1077,VC-1078"
   },
   {
+   "id": "ux-sbx-saly-home-mobile-light-open-profile-theme-selector",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1436,VC-1437,VC-1438,VC-1439,VC-1440,VC-1441,VC-1442"
+  },
+  {
    "id": "ux-sbx-saly-home-tablet-light-open-profile-change-password",
    "path": "/saly-inicio",
    "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD\"]",
@@ -4018,6 +4798,1644 @@
     "tolerance_px": 2
    },
    "derived_from": "visual_spec SBX-SALY-HOME v1: VC-0768,VC-0769,VC-0770,VC-0771,VC-0772,VC-0773,VC-0774"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-profile-theme-selector",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-PROFILE-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1429,VC-1430,VC-1431,VC-1432,VC-1433,VC-1434,VC-1435"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-open-all-accesses-quick-people",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-PEOPLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "12px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1669,VC-1670,VC-1671,VC-1672,VC-1673,VC-1674,VC-1675,VC-1676,VC-1677"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-all-accesses-quick-approvals",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-APPROVALS\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1717,VC-1718,VC-1719,VC-1720,VC-1721,VC-1722,VC-1723,VC-1724,VC-1725,VC-1726"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-all-accesses-quick-offboard",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-OFFBOARD\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1795,VC-1796,VC-1797,VC-1798,VC-1799,VC-1800,VC-1801,VC-1802,VC-1803,VC-1804"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-all-accesses-quick-payments",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-PAYMENTS\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1697,VC-1698,VC-1699,VC-1700,VC-1701,VC-1702,VC-1703,VC-1704,VC-1705,VC-1706"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-all-accesses-quick-people",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-PEOPLE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1659,VC-1660,VC-1661,VC-1662,VC-1663,VC-1664,VC-1665,VC-1666,VC-1667,VC-1668"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-all-accesses-quick-reports",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-REPORTS\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1746,VC-1747,VC-1748,VC-1749,VC-1750,VC-1751,VC-1752,VC-1753,VC-1754,VC-1755"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-all-accesses-quick-upload",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-UPLOAD\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 56,
+    "width": 188,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1766,VC-1767,VC-1768,VC-1769,VC-1770,VC-1771,VC-1772,VC-1773,VC-1774,VC-1775"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-all-accesses-quick-approvals",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-APPROVALS\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 70,
+    "width": 175,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1737,VC-1738,VC-1739,VC-1740,VC-1741,VC-1742,VC-1743,VC-1744,VC-1745"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-all-accesses-quick-offboard",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-OFFBOARD\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 70,
+    "width": 175,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1815,VC-1816,VC-1817,VC-1818,VC-1819,VC-1820,VC-1821,VC-1822,VC-1823"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-all-accesses-quick-people",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-PEOPLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 70,
+    "width": 175,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1688,VC-1689,VC-1690,VC-1691,VC-1692,VC-1693,VC-1694,VC-1695,VC-1696"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-all-accesses-quick-upload",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-UPLOAD\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 70,
+    "width": 175,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1786,VC-1787,VC-1788,VC-1789,VC-1790,VC-1791,VC-1792,VC-1793,VC-1794"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-all-accesses-quick-approvals",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-APPROVALS\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 58,
+    "width": 261,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1727,VC-1728,VC-1729,VC-1730,VC-1731,VC-1732,VC-1733,VC-1734,VC-1735,VC-1736"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-all-accesses-quick-offboard",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-OFFBOARD\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 58,
+    "width": 261,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1805,VC-1806,VC-1807,VC-1808,VC-1809,VC-1810,VC-1811,VC-1812,VC-1813,VC-1814"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-all-accesses-quick-payments",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-PAYMENTS\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 58,
+    "width": 261,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1707,VC-1708,VC-1709,VC-1710,VC-1711,VC-1712,VC-1713,VC-1714,VC-1715,VC-1716"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-all-accesses-quick-people",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-PEOPLE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 58,
+    "width": 261,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1678,VC-1679,VC-1680,VC-1681,VC-1682,VC-1683,VC-1684,VC-1685,VC-1686,VC-1687"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-all-accesses-quick-reports",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-REPORTS\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 58,
+    "width": 261,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1756,VC-1757,VC-1758,VC-1759,VC-1760,VC-1761,VC-1762,VC-1763,VC-1764,VC-1765"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-all-accesses-quick-upload",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-UPLOAD\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-QUICK-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 58,
+    "width": 261,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1776,VC-1777,VC-1778,VC-1779,VC-1780,VC-1781,VC-1782,VC-1783,VC-1784,VC-1785"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-open-context-dialog-context-apply",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-APPLY\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1624,VC-1625,VC-1626,VC-1627,VC-1628,VC-1629,VC-1630"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-open-context-dialog-context-dialog",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(0, 0, 0, 0.333) 0px 20px 70px 0px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 460,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1451,VC-1452,VC-1453,VC-1454,VC-1455,VC-1456,VC-1457,VC-1458"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-open-context-dialog-context-dialog-company",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1582,VC-1583,VC-1584,VC-1585,VC-1586,VC-1587,VC-1588"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-open-context-dialog-context-dialog-corporation",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1540,VC-1541,VC-1542,VC-1543,VC-1544,VC-1545,VC-1546"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-dark-open-context-dialog-context-dialog-note",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1498,VC-1499,VC-1500,VC-1501,VC-1502,VC-1503,VC-1504"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-context-dialog-context-apply",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-APPLY\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1617,VC-1618,VC-1619,VC-1620,VC-1621,VC-1622,VC-1623"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-context-dialog-context-dialog",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(0, 0, 0, 0.333) 0px 20px 70px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 460,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1443,VC-1444,VC-1445,VC-1446,VC-1447,VC-1448,VC-1449,VC-1450"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-context-dialog-context-dialog-company",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1575,VC-1576,VC-1577,VC-1578,VC-1579,VC-1580,VC-1581"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-context-dialog-context-dialog-corporation",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1533,VC-1534,VC-1535,VC-1536,VC-1537,VC-1538,VC-1539"
+  },
+  {
+   "id": "ux-sbx-saly-home-desktop-light-open-context-dialog-context-dialog-note",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE\"]",
+   "viewport": {
+    "width": 1440,
+    "height": 900
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1491,VC-1492,VC-1493,VC-1494,VC-1495,VC-1496,VC-1497"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-dark-open-context-dialog-context-apply",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-APPLY\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1652,VC-1653,VC-1654,VC-1655,VC-1656,VC-1657,VC-1658"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-dark-open-context-dialog-context-dialog",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(0, 0, 0, 0.333) 0px 20px 70px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 356,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1483,VC-1484,VC-1485,VC-1486,VC-1487,VC-1488,VC-1489,VC-1490"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-dark-open-context-dialog-context-dialog-company",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1610,VC-1611,VC-1612,VC-1613,VC-1614,VC-1615,VC-1616"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-dark-open-context-dialog-context-dialog-corporation",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1568,VC-1569,VC-1570,VC-1571,VC-1572,VC-1573,VC-1574"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-dark-open-context-dialog-context-dialog-note",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1526,VC-1527,VC-1528,VC-1529,VC-1530,VC-1531,VC-1532"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-context-dialog-context-apply",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-APPLY\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1638,VC-1639,VC-1640,VC-1641,VC-1642,VC-1643,VC-1644"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-context-dialog-context-dialog",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(0, 0, 0, 0.333) 0px 20px 70px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 356,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1467,VC-1468,VC-1469,VC-1470,VC-1471,VC-1472,VC-1473,VC-1474"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-context-dialog-context-dialog-company",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1596,VC-1597,VC-1598,VC-1599,VC-1600,VC-1601,VC-1602"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-context-dialog-context-dialog-corporation",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1554,VC-1555,VC-1556,VC-1557,VC-1558,VC-1559,VC-1560"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-context-dialog-context-dialog-note",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 318,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1512,VC-1513,VC-1514,VC-1515,VC-1516,VC-1517,VC-1518"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-dark-open-context-dialog-context-apply",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-APPLY\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1645,VC-1646,VC-1647,VC-1648,VC-1649,VC-1650,VC-1651"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-dark-open-context-dialog-context-dialog",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(0, 0, 0, 0.333) 0px 20px 70px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 460,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1475,VC-1476,VC-1477,VC-1478,VC-1479,VC-1480,VC-1481,VC-1482"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-dark-open-context-dialog-context-dialog-company",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1603,VC-1604,VC-1605,VC-1606,VC-1607,VC-1608,VC-1609"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-dark-open-context-dialog-context-dialog-corporation",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1561,VC-1562,VC-1563,VC-1564,VC-1565,VC-1566,VC-1567"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-dark-open-context-dialog-context-dialog-note",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1519,VC-1520,VC-1521,VC-1522,VC-1523,VC-1524,VC-1525"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-context-dialog-context-apply",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-APPLY\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1631,VC-1632,VC-1633,VC-1634,VC-1635,VC-1636,VC-1637"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-context-dialog-context-dialog",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(0, 0, 0, 0.333) 0px 20px 70px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "box": {
+    "width": 460,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1459,VC-1460,VC-1461,VC-1462,VC-1463,VC-1464,VC-1465,VC-1466"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-context-dialog-context-dialog-company",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1589,VC-1590,VC-1591,VC-1592,VC-1593,VC-1594,VC-1595"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-context-dialog-context-dialog-corporation",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1547,VC-1548,VC-1549,VC-1550,VC-1551,VC-1552,VC-1553"
+  },
+  {
+   "id": "ux-sbx-saly-home-tablet-light-open-context-dialog-context-dialog-note",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE\"]",
+   "viewport": {
+    "width": 834,
+    "height": 1112
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-BUTTON\"]"
+    },
+    {
+     "wait": "[data-sbx-el=\"SBX-SALY-HOME-EL-CONTEXT-DIALOG\"]"
+    }
+   ],
+   "css": {
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "box": {
+    "height": 44,
+    "width": 414,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1505,VC-1506,VC-1507,VC-1508,VC-1509,VC-1510,VC-1511"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-dark-open-recent-panel-recent-table",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TABLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "dark",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(23, 34, 53)",
+    "border-radius": "12px",
+    "color": "rgb(237, 243, 251)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "width": 802,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1833,VC-1834,VC-1835,VC-1836,VC-1837,VC-1838,VC-1839,VC-1840"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-recent-panel-recent-table",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TABLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(8, 22, 49, 0.024) 0px 2px 12px 0px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "14px",
+    "font-weight": "400",
+    "line-height": "20px"
+   },
+   "font": "Inter",
+   "box": {
+    "width": 802,
+    "tolerance_px": 2
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1824,VC-1825,VC-1826,VC-1827,VC-1828,VC-1829,VC-1830,VC-1831,VC-1832"
+  },
+  {
+   "id": "ux-sbx-saly-home-mobile-light-open-recent-panel-recent-toggle",
+   "path": "/saly-inicio",
+   "selector": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "color_scheme": "light",
+   "setup": [
+    {
+     "click": "[data-sbx-el=\"SBX-SALY-HOME-EL-RECENT-TOGGLE\"]"
+    },
+    {
+     "pause": 300
+    }
+   ],
+   "css": {
+    "background-color": "rgb(255, 255, 255)",
+    "border-radius": "8px",
+    "color": "rgb(8, 22, 49)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal"
+   },
+   "font": "Inter",
+   "box": {
+    "height": 44,
+    "width": 99,
+    "tolerance_px": 4
+   },
+   "derived_from": "visual_spec SBX-SALY-HOME v1: VC-1897,VC-1898,VC-1899,VC-1900,VC-1901,VC-1902,VC-1903,VC-1904,VC-1905"
   },
   {
    "id": "ux-sbx-saly-home-desktop-light-selected-logo",
