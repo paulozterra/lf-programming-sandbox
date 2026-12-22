@@ -1,0 +1,38 @@
+"""CHG-1080: the Home's visual suite on a defective page: the gate before
+CHG-1080 (main at PRE, without its time cap) and today's give the same
+failures, case by case; the helpers, the page built from the suite and how a
+race or a hang of the gate of before is handled are in
+test_chg1080_gate_speed.py. Split by file so each fits one route-rehearsal
+side job (suites-diff); runs only there or with LF_GATE_EQUIVALENCE=1.
+"""
+from __future__ import annotations
+
+import copy  # noqa: F401
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from pilot.ux import suite_page  # noqa: E402
+from pilot.ux.test_chg1080_gate_speed import (  # noqa: E402,F401 (fixtures)
+    ENABLED, HOME, LOGIN, _built, compare, gates, suite_cases, weak_and_edge)
+
+pytestmark = pytest.mark.skipif(not ENABLED, reason="solo en route-rehearsal (suites-diff) "
+                                                    "o con LF_GATE_EQUIVALENCE=1")
+
+
+
+def defective(gates, rel, name, tmp_path):
+    new = gates["new"]
+    cases = suite_cases(new, rel)
+    with suite_page.serve(new.FRONTEND_PORT, _built(rel, broken=True)):
+        result = compare(f"{name}_defectuosa", gates, cases, tmp_path, timeout_ms=2000)
+    assert len({f[0] for f in result["new"]["failures"]}) >= 10
+    assert any(f[1] == "visible" for f in result["new"]["failures"])
+
+
+def test_home_defective_page_same_verdicts(gates, tmp_path):
+    defective(gates, HOME, "home", tmp_path)

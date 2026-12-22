@@ -309,6 +309,12 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
   geometría del diálogo en un solo tema y solo los colores en el otro); nunca se quitan estados ni variantes. Si
   aun así no cabe, la rutina **no recorta**: deja la solicitud en `ux-blocked` con
   `UX_ROUTINE_BLOCKED:VISUAL_TEST_TOO_MANY_CASES:<casos>` y el owner decide el tope (CHG-1079).
+- **Tiempo de la compuerta (CHG-1080):** una suite de hasta 300 casos con mutación cabe en la mitad del tope (150 s)
+  aun con 11 ms por llamada al navegador, porque la compuerta mide cada caso y sus mutaciones en una sola llamada.
+  Esa medida se hace sobre una página que tiene de verdad los elementos, estados y sesión de la suite
+  (`pilot/ux/suite_page.py`), nunca sobre dos elementos simples. Un `setup` que espera un elemento debe hacerlo con
+  `wait` o `pause` (como en CHG-1079): la compuerta corta cualquier espera con su tope y, si la corrida entera no
+  termina, se detiene con `BROWSER_SUITE_STALLED:<caso>`.
 - **Variantes en la especificación y en las pruebas (CHG-1079):** cada criterio de una variante lleva `"variant"`
   junto a su `state`; su caso se llama `ux-<ficha>-<pantalla>-<tema>-<estado>-<variante>-<elemento>` y usa el `setup`
   de su fila. En `components[].states[].variants` se listan las etiquetas de las variantes de ese estado

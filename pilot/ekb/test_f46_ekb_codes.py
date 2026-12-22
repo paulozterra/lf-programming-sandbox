@@ -92,15 +92,16 @@ def calls(tmp: Path) -> list[dict]:
 
 
 class Catalogue(unittest.TestCase):
-    def test_all_58_codes_carry_valid_tags(self):
+    def test_all_60_codes_carry_valid_tags(self):
         catalog = r.load_catalog()
         # 43 (CHG-0789) + PEDIDO_WORKER_FALLIDO_EXAMEN / _INFRAESTRUCTURA (CHG-0791)
         # + T3_DATA_OBJECT_RECREATED / REUTILIZACION_HALLAZGO_DATA_SIN_LOTE (CHG-0795)
         # + REUTILIZACION_HALLAZGO_DATA_MIGRACION_INMUTABLE (CHG-0873)
         # + the seven lessons of 07/12 to 21/12 (CHG-1113)
         # + COMPUERTA_VISUAL_SIN_SESION (CHG-1079) + PRUEBA_ATADA_AL_REGISTRO_VIVO (CHG-1153)
+        # + MEDIDA_DE_TIEMPO_SOBRE_PAGINA_SIMPLE / COMPUERTA_RED_FUERA_DE_LA_APP_INCOMPLETA (CHG-1080)
         # + EXAMEN_SIN_SERVICIO_DE_OTRA_PANTALLA (CHG-1081).
-        self.assertEqual(len(catalog), 58)
+        self.assertEqual(len(catalog), 60)
         for code, entry in catalog.items():
             self.assertTrue(r._valid_tags(entry.get("aplicabilidad")), code)
 
