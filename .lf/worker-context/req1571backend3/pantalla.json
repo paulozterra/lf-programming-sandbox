@@ -1,0 +1,145 @@
+{
+  "area": "BACKEND",
+  "note": "Ficha de la pantalla (textos, campos, validaciones, errores y, en FRONTEND, tokens visuales y variantes) copiada del paquete A9. Usar estos textos y valores tal cual; no inventar otros.",
+  "run": "req-1571",
+  "schema_version": "LF_LOT_SCREEN_MATERIAL_V1",
+  "sections": {
+    "errors": [
+      {
+        "action": {
+          "behavior": "RESUBMIT_ONCE",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-SECTION-STATES"
+          ],
+          "target": null
+        },
+        "action_label": "Reintentar",
+        "error_code": "SBX-SALY-HOME-E-LOAD",
+        "generic": true,
+        "http_status": 503,
+        "message": "No es posible confirmar los datos de esta sección.",
+        "retryable": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9461"
+        ],
+        "severity": "ERROR",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "No pudimos consultar la información"
+      },
+      {
+        "action": {
+          "behavior": "NAVIGATE",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-INT-SESSION-REQUIRED"
+          ],
+          "target": "/saly-login"
+        },
+        "action_label": "Iniciar sesión",
+        "error_code": "SBX-SALY-HOME-E-SESSION-EXPIRED",
+        "generic": true,
+        "http_status": 401,
+        "message": "Por seguridad, vuelve a iniciar sesión.",
+        "retryable": false,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9451"
+        ],
+        "severity": "SECURITY",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "Tu sesión terminó"
+      },
+      {
+        "action": {
+          "behavior": "NAVIGATE",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+          ],
+          "target": "/saly-inicio"
+        },
+        "action_label": "Volver a Inicio",
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN",
+        "generic": true,
+        "http_status": 403,
+        "message": "Tu permiso no habilita este recurso.",
+        "retryable": false,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468",
+          "supabase://lf_ops.reglas/9455"
+        ],
+        "severity": "WARNING",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "Acceso no disponible"
+      },
+      {
+        "action": {
+          "behavior": "RESUBMIT_ONCE",
+          "kind": "BUTTON",
+          "rule_refs": [
+            "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE"
+          ],
+          "target": null
+        },
+        "action_label": "Reintentar",
+        "error_code": "SBX-SALY-HOME-E-UNEXPECTED",
+        "generic": true,
+        "http_status": 500,
+        "message": "Inténtalo de nuevo o comunícate con soporte.",
+        "retryable": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9468"
+        ],
+        "severity": "ERROR",
+        "status": "VIGENTE",
+        "suggested_action": null,
+        "title": "No pudimos completar la operación"
+      }
+    ],
+    "fields": [
+      {
+        "analytics_allowed": false,
+        "component_token": "saly_input_default",
+        "field_code": "SBX-SALY-HOME-F-CORPORATION",
+        "label": "Corporación",
+        "logs_allowed": true,
+        "masking_rule": null,
+        "nombre": "corporation",
+        "order": 1,
+        "placeholder": null,
+        "required": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9454"
+        ],
+        "sensitive": false,
+        "status": "VIGENTE",
+        "tipo_dato": "select",
+        "validations": []
+      },
+      {
+        "analytics_allowed": false,
+        "component_token": "saly_input_default",
+        "field_code": "SBX-SALY-HOME-F-COMPANY",
+        "label": "Empresa",
+        "logs_allowed": true,
+        "masking_rule": null,
+        "nombre": "company",
+        "order": 2,
+        "placeholder": null,
+        "required": true,
+        "rule_refs": [
+          "supabase://lf_ops.reglas/9454"
+        ],
+        "sensitive": false,
+        "status": "VIGENTE",
+        "tipo_dato": "select",
+        "validations": []
+      }
+    ]
+  }
+}
