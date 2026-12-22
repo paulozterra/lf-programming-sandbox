@@ -38,7 +38,6 @@ from pathlib import Path
 
 REQUEST = "req-1571"
 TASK = "req1571frontend4"
-PAGE = "frontend/src/app/saly-inicio/page.tsx"
 
 
 def _git(root: Path, *args: str) -> str:
@@ -99,12 +98,19 @@ def main(argv: list[str]) -> int:
 
         # The synthetic proposal: one comment line on a page the lot writes.
         _git(source, "worktree", "add", "-q", "--detach", str(scratch), "HEAD")
-        page = scratch / PAGE
+        # The lot's first literal page (from its own write paths, no
+        # component literal in the route's code: T54).
+        target = next(p for p in raw.get("write_path_patterns") or []
+                      if p.endswith("/page.tsx") and not set(p) & set("*?[")
+                      and (scratch / p).is_file()
+                      and '"use client";\n' in (scratch / p).read_text("utf-8"))
+        facts["proposal_path"] = target
+        page = scratch / target
         page.write_text(page.read_text("utf-8").replace(
             '"use client";\n', '"use client";\n// Ensayo CHG-1202 (propuesta sintética).\n', 1), "utf-8")
         patch = _git(scratch, "diff", "--no-ext-diff", "--no-renames") + "\n"
         proposal = {"schema_version": 1, "summary": "Ensayo CHG-1202: propuesta sintética.",
-                    "patch": patch, "changed_paths": [PAGE]}
+                    "patch": patch, "changed_paths": [target]}
 
         class Client:
             provider, model = "rehearsal", "synthetic-proposal"
