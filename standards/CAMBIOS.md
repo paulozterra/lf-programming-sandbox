@@ -616,5 +616,6 @@
 | CHG-2010 | EDITORIAL | CP3.5: integración verificada nativa req1520frontend3 (run 50734188504) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1548 |
 | CHG-2012 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1551 |
 | CHG-2013 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1554 |
+| CHG-2015 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1581 |
 | CHG-2016 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1584 |
 | CHG-2017 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1585 |
