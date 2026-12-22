@@ -283,6 +283,11 @@ VISUAL_NOTE_FULL = (" Forma completa (CHG-1077): suite.cases trae cada caso de l
                     "antes de medir, y sus aserciones con tolerancia; los tamaños de borde (edge_viewports) prueban "
                     "que nada se sale de la ventana.")
 NEW_CASE_KEYS = ("setup", "font", "asset", "alpha", "relative", "round", "inside_viewport")
+VISUAL_NOTE_PRECONDITION = (" Precondición (CHG-1079): la pantalla exige sesión; suite.precondition (copia de "
+                            "spec.precondition) dice qué escribe la prueba en sessionStorage/localStorage y qué "
+                            "responde la API local antes de cargar la página en cada caso; un estado con su propio "
+                            "mock responde por encima. Datos ficticios tomados de la ficha. La regla de sesión sigue "
+                            "obligatoria: sin token la página va al login, y eso no se afloja para pasar la suite.")
 
 
 def visual_material(root: Path, task_spec: dict | None, slug: str, area: str, *,
@@ -338,9 +343,11 @@ def visual_material(root: Path, task_spec: dict | None, slug: str, area: str, *,
         cases = {**cases, "cases": own}
         part = {"part": {"note": VISUAL_PART_NOTE, "elements": list(scope["part_elements"]),
                          "gate_elements": scope["elements"] or "ALL"}}
-    full = any(k in case for case in cases["cases"] for k in NEW_CASE_KEYS)
+    pre = "precondition" in cases
+    full = pre or any(k in case for case in cases["cases"] for k in NEW_CASE_KEYS)
     doc = {"schema_version": VISUAL_SCHEMA_FULL if full else VISUAL_SCHEMA,
-           "note": VISUAL_NOTE + (VISUAL_NOTE_FULL if full else ""), "run": slug, "area": area,
+           "note": VISUAL_NOTE + (VISUAL_NOTE_FULL if full else "") + (VISUAL_NOTE_PRECONDITION if pre else ""),
+           "run": slug, "area": area,
            "fixture": spec["fixture"], "spec_path": spec_path.as_posix(),
            "spec_sha256": hashlib.sha256(raw).hexdigest(), "suite_path": suite,
            "suite_sha256": hashlib.sha256(expected).hexdigest(),
@@ -378,7 +385,10 @@ def _full_suite(suite: dict) -> dict:
     paths = sorted({c["path"] for c in suite["cases"]})
     if len(paths) != 1:
         _fail("CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_INVALIDA")
-    return {"path": paths[0], "covers": suite["covers"], "cases": list(suite["cases"])}
+    out = {"path": paths[0], "covers": suite["covers"], "cases": list(suite["cases"])}
+    if "precondition" in suite:
+        out["precondition"] = suite["precondition"]
+    return out
 
 
 def visual_bytes(doc: dict) -> bytes:

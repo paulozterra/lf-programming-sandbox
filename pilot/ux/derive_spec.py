@@ -19,15 +19,17 @@ Annotations (SBX_UX_ANNOTATIONS_V1):
  "box_properties": {"element": ["width", "height"], "region": ["width", "x"], "<code>": ["width", "x"]},
  "tolerance_px": {"default": 2, "<element>": 4},
  CHG-1077 (owner 21/12/2026: what the spec defines is enforced), all optional:
- "states_setup": [{"state": "GENERAL_ERROR", "setup": [...]}],   spec "states": how the gate reaches
+ "states_setup": [{"state": "GENERAL_ERROR", "variant"?, "setup": [...]}],   spec "states": how the gate reaches
                   each state in the integrated page (visual_spec._validate_states); a measured state
                   with a setup is GATE, one without is REVIEW with "review_reasons"[state]
- "review_reasons": {"<STATE>": "TIMING_OR_ANIMATION" | ...},
+ "review_reasons": {"<STATE>" or "<STATE>.<VARIANT>": "TIMING_OR_ANIMATION" | ...},
  "relations": [{"element", "part"?, "anchor": {"element", "part"?}, "properties": ["center_x", "top",
                 "above", ...], "tolerance_px": n}],              REL criteria, values measured
  "veils": [{"element", "part"?, "tolerance": 0.1}],                 ALPHA criteria, measured +- tolerance
  "round": [{"element", "part"?}],                                   SHAPE criteria (only if measured round)
  "edges": [{"code": "EDGE_1024", "width", "height", "layout"}],    spec "edge_viewports" (the ficha's cuts)
+ "precondition": {"rules", "storage", "responses", "guard"},       CHG-1079: spec "precondition" (screens that
+                  need a session; from the ficha only, checked by visual_spec.precondition_problems)
  "fit_elements": ["<element>", ...]}                                FIT criteria at every edge and theme
 """
 from __future__ import annotations
@@ -145,7 +147,11 @@ def derive(*, measurements: dict, annotations: dict, contract: dict, fixture: st
     if annotations.get("annotations") != "SBX_UX_ANNOTATIONS_V1":
         raise DeriveBlocked("UX_ANNOTATIONS_INVALID")
     screen = contract["metadata"]["screen_code"]
-    samples = measurements["samples"]
+    # CHG-1079 (point 11): a sample of a named variant of a state is handled as
+    # its own state "<STATE>.<VARIANT>" here (setups, relations, review reasons
+    # keyed the same way); each criterion gets state and variant back in add().
+    samples = [{**s, "state": f"{s['state']}.{s['variant']}"} if s.get("variant") else s
+               for s in measurements["samples"]]
     owner = {}
     for req in annotations["requirements"]:
         for code in req.get("elements", []) + req.get("regions", []):
@@ -180,11 +186,16 @@ def derive(*, measurements: dict, annotations: dict, contract: dict, fixture: st
     def add(**row):
         nonlocal n
         n += 1
+        state, _, variant = row["state"].partition(".")
+        row["state"] = state
+        if variant:
+            row["variant"] = variant
         criteria.append({"id": f"{screen}-VC-{n:04d}", **row})
 
     measured = {(s["code"], s["viewport"], s["theme"], s["state"]) for s in samples
                 if s.get("visible") and s["target"] == "element"}
-    setups = {r["state"] for r in annotations.get("states_setup", [])}
+    setups = {r["state"] + ("." + r["variant"] if r.get("variant") else "")
+              for r in annotations.get("states_setup", [])}
     reasons = annotations.get("review_reasons", {})
     edge_codes = {e["code"] for e in annotations.get("edges", [])}
     region_hooks = annotations.get("region_hooks", {})
@@ -303,6 +314,10 @@ def derive(*, measurements: dict, annotations: dict, contract: dict, fixture: st
         spec["states"] = annotations["states_setup"]
     if annotations.get("edges"):
         spec["edge_viewports"] = annotations["edges"]
+    if annotations.get("precondition"):
+        # CHG-1079: written by the routine from the ficha only (never from the
+        # prototype); precondition_problems checks it against the ficha.
+        spec["precondition"] = annotations["precondition"]
     used = {c["requirement"] for c in criteria}
     spec["requirements"] = [r for r in spec["requirements"] if r["code"] in used]
     return spec
@@ -332,6 +347,10 @@ def main(argv=None) -> int:
                   browser=a.browser, ux_request=a.ux_request)
     Path(a.out).write_text(json.dumps(spec, ensure_ascii=False, indent=1) + "\n", "utf-8")
     problems = visual_spec.validate(spec) or visual_spec.completeness(spec, contract)
+    if not problems:
+        # CHG-1079: a screen that needs a session declares its precondition,
+        # taken from the ficha (repository root: two levels above the ficha).
+        problems = visual_spec.precondition_problems(ficha.resolve().parents[2], spec)
     if a.prototype:
         problems += visual_spec.leaks(spec, prototype_texts(Path(a.prototype)))
     for p in problems:

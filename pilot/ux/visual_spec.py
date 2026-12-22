@@ -55,6 +55,12 @@ REL_PROPERTIES = ("left", "right", "top", "bottom", "center_x", "center_y", "wid
 REVIEW_REASONS = ("CAPTURE_ONLY", "NEEDS_REAL_BACKEND", "TIMING_OR_ANIMATION", "PLATFORM_RENDERING")
 STATE_INPUTS = ("VALID_EMAIL", "VALID_PASSWORD", "INVALID_EMAIL", "EMPTY")
 STATE_STEPS = ("mock", "hold", "fill", "click", "wait", "hover", "focus", "pause")
+# CHG-1079 (point 11): a state may have named variants (the profile menu open,
+# the context dialog open, a drawer, a list expanded...), each with its own
+# setup: a "states" row and a criterion carry "variant": <LABEL>. A label is
+# not a state name, so the old meaning of a component's "variants" (other
+# states, e.g. the dialog open by each kind of error) stays as it was.
+VARIANT = re.compile(r"[A-Z][A-Z0-9_]{0,31}\Z")
 HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 EDGE_CODE = re.compile(r"EDGE_[0-9]{3,4}\Z")
 FONT_NAME = re.compile(r"[A-Za-z0-9 _-]{1,64}\Z")
@@ -89,10 +95,11 @@ MIN_LEAK_LENGTH = 12
 
 TOP_KEYS = {"schema_version", "screen", "fixture", "route", "spec_version", "prototype", "derived",
             "viewports", "themes", "hooks", "scale", "composition", "components", "assets",
-            "excluded_elements", "requirements", "criteria", "mockups", "states", "edge_viewports"}
+            "excluded_elements", "requirements", "criteria", "mockups", "states", "edge_viewports",
+            "precondition"}
 # CHG-1062: "mockups" references the ficha's prototype captures
 # (analysis/fixtures/<fixture>/mockups/index.json) by the index's sha256.
-OPTIONAL_TOP = {"excluded_elements", "mockups", "states", "edge_viewports"}
+OPTIONAL_TOP = {"excluded_elements", "mockups", "states", "edge_viewports", "precondition"}
 
 
 class SpecInvalid(ValueError):
@@ -216,6 +223,8 @@ def validate(spec) -> list[str]:
             or hooks.get("part_attribute", PART_ATTRIBUTE) != PART_ATTRIBUTE):
         add("SPEC_HOOKS")
     edges = _validate_edges(spec.get("edge_viewports", []), codes, add)
+    if "precondition" in spec:
+        _validate_precondition(spec["precondition"], add)
     states = _validate_states(spec.get("states", []), add)
     _validate_scale(spec["scale"], themes, add)
     _validate_composition(spec["composition"], codes, themes, add)
@@ -397,7 +406,9 @@ def _validate_components(components, add) -> None:
                     or state["state"] not in STATES
                     or ("review_reason" in state and state["review_reason"] not in REVIEW_REASONS)
                     or ("variants" in state and not (isinstance(state["variants"], list) and state["variants"]
-                                                     and all(v in STATES and v != "DEFAULT"
+                                                     and len(set(state["variants"])) == len(state["variants"])
+                                                     and all(isinstance(v, str) and v != "DEFAULT"
+                                                             and (v in STATES or bool(VARIANT.fullmatch(v)))
                                                              for v in state["variants"])))
                     or ("styles" in state and not (isinstance(state["styles"], dict) and all(
                         CSS_PROPERTY.fullmatch(str(k)) and isinstance(v, str) and CSS_VALUE.fullmatch(v)
@@ -580,8 +591,14 @@ def _validate_states(rows, add) -> set:
         add("SPEC_STATES")
         return out
     for row in rows:
-        if (not _keys(row, {"state", "setup"}, {"description"}) or row["state"] not in STATES
-                or row["state"] == "DEFAULT" or row["state"] in out
+        variant = row.get("variant") if isinstance(row, dict) else None
+        # a state without variants is keyed by its name, as before
+        key = (row.get("state") if variant is None else (row.get("state"), variant)) \
+            if isinstance(row, dict) else None
+        if (not _keys(row, {"state", "setup"}, {"description", "variant"}) or row["state"] not in STATES
+                or row["state"] == "DEFAULT" or key in out
+                or ("variant" in row and (not isinstance(variant, str) or not VARIANT.fullmatch(variant)
+                                          or variant in STATES))
                 or not isinstance(row["setup"], list) or not 0 < len(row["setup"]) <= 12):
             add("SPEC_STATES")
             continue
@@ -610,10 +627,211 @@ def _validate_states(rows, add) -> set:
             if not ok:
                 break
         if not ok:
-            add("SPEC_STATE_SETUP:" + str(row["state"]))
+            add("SPEC_STATE_SETUP:" + str(row["state"]) + (":" + variant if variant else ""))
             continue
-        out.add(row["state"])
+        out.add(key)
     return out
+
+
+# --- CHG-1079: what must exist before the screen loads -------------------------
+# A screen that needs a session to show itself (the ficha says where it goes
+# without one: a rule config with "on_missing_token") is measured with a
+# precondition: fictitious storage entries and the local API answers the
+# screen asks for, written once for the whole suite. Data only, derived from
+# the ficha (precondition_problems checks it against the ficha's own text):
+# the storage key, the operations and the shape of each answer come from its
+# rules; the values from its test data (or from a ficha its rules name);
+# the stored token is a fictitious marker (ux_stage_v1.json prefix).
+STORAGE_AREAS = ("SESSION", "LOCAL")
+STORAGE_KEY = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
+# The fictitious marker of a stored value: its prefix is data of the stage
+# (ux_stage_v1.json), so no fixture code is written in route code (T2 guard).
+TEST_TOKEN = re.compile(re.escape(json.loads((Path(__file__).with_name("ux_stage_v1.json"))
+                                             .read_text("utf-8"))["precondition_test_value_prefix"])
+                        + r"[A-Z0-9-]{1,48}\Z")
+ISO_INSTANT = re.compile(r"20[0-9]{2}-[01][0-9]-[0-3][0-9](?:T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z)?\Z")
+PRECONDITION_MAX_BYTES = 16384
+SESSION_MARKER = "on_missing_token"
+
+
+def _validate_precondition(pre, add) -> None:
+    if not _keys(pre, {"rules"}, {"storage", "responses", "guard"}) or not (pre.get("storage") or pre.get("responses")):
+        add("SPEC_PRECONDITION")
+        return
+    if "guard" in pre and (not _keys(pre["guard"], {"redirects_to"})
+                           or not ROUTE.fullmatch(str(pre["guard"].get("redirects_to")))):
+        add("SPEC_PRECONDITION_GUARD")
+    rules, storage, responses = pre["rules"], pre.get("storage", []), pre.get("responses", [])
+    if (not isinstance(rules, list) or not rules or not all(isinstance(r, str) and CODE.fullmatch(r) for r in rules)
+            or not isinstance(storage, list) or not isinstance(responses, list)
+            or len(storage) > 8 or len(responses) > 12):
+        add("SPEC_PRECONDITION")
+        return
+    seen = set()
+    for item in storage:
+        if (not _keys(item, {"area", "key", "value"}) or item["area"] not in STORAGE_AREAS
+                or not STORAGE_KEY.fullmatch(str(item["key"])) or not TEST_TOKEN.fullmatch(str(item["value"]))
+                or (item["area"], item["key"]) in seen):
+            add("SPEC_PRECONDITION_STORAGE")
+            continue
+        seen.add((item["area"], item["key"]))
+    for item in responses:
+        if (not _keys(item, {"method", "path", "status"}, {"json"}) or item["method"] not in HTTP_METHODS
+                or not ROUTE.fullmatch(str(item["path"])) or not _int(item["status"], 100, 599)
+                or ("json" in item and not isinstance(item["json"], dict))
+                or (item["method"], item["path"]) in seen):
+            add("SPEC_PRECONDITION_RESPONSE")
+            continue
+        seen.add((item["method"], item["path"]))
+    if len(json.dumps(pre, ensure_ascii=False)) > PRECONDITION_MAX_BYTES:
+        add("SPEC_PRECONDITION_TOO_LARGE")
+
+
+def suite_precondition(spec: dict) -> dict | None:
+    """The precondition as the visible gate reads it (once per suite file)."""
+    pre = spec.get("precondition")
+    if not pre:
+        return None
+    out = {}
+    if pre.get("storage"):
+        out["storage"] = [dict(i) for i in pre["storage"]]
+    if pre.get("responses"):
+        out["responses"] = [dict(i) for i in pre["responses"]]
+    if pre.get("guard"):
+        out["guard"] = dict(pre["guard"])
+    return out
+
+
+def _ficha_texts(folder: Path) -> list:
+    out = []
+    for name in ("screen_contract.json", "effective_rules.json", "direct_rules.json"):
+        file = folder / name
+        if file.is_file() and not file.is_symlink():
+            out.append(json.loads(file.read_text("utf-8")))
+    return out
+
+
+def _walk(obj):
+    """(keys, string values) of a JSON document."""
+    keys, values = set(), set()
+    stack = [obj]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            keys |= set(item)
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, str):
+            values.add(item)
+    return keys, values
+
+
+def _session_targets(config, out: set) -> None:
+    stack = [config]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if isinstance(item.get(SESSION_MARKER), str):
+                out.add(item[SESSION_MARKER])
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
+def requires_session(folder: Path) -> dict[str, set]:
+    """CHG-1079: {rule code: where the screen goes without a session} for the
+    rules of a ficha whose config says so (on_missing_token): the screen needs
+    a session to show itself."""
+    found: dict[str, set] = {}
+    for doc in _ficha_texts(Path(folder)):
+        for rule in doc.get("rules") or [] if isinstance(doc, dict) else []:
+            if not isinstance(rule, dict):
+                continue
+            targets: set = set()
+            _session_targets(rule.get("config"), targets)
+            if targets:
+                found.setdefault(str(rule.get("code")), set()).update(targets)
+    return found
+
+
+def precondition_problems(root: Path, spec: dict) -> list[str]:
+    """CHG-1079: a spec of a screen that needs a session declares its
+    precondition, and everything in it comes from the ficha: the rules it cites
+    are the ficha's; the storage key, each operation (METHOD /path) and each key
+    of an answer appear in the ficha (or in a ficha its rules name, e.g. the
+    login that issues the session); each string value is a value the ficha
+    declares (its test data), one option of an enumeration it declares, or a
+    date; never anything else (nothing invented, nothing real)."""
+    folder = Path(root) / "analysis/fixtures" / spec["fixture"]
+    needed = requires_session(folder)
+    pre = spec.get("precondition")
+    if not pre:
+        return ["VISUAL_SPEC_PRECONDITION_MISSING:" + sorted(needed)[0]] if needed else []
+    docs = _ficha_texts(folder)
+    own = " ".join(json.dumps(d, ensure_ascii=False) for d in docs)
+    for other in sorted((Path(root) / "analysis/fixtures").iterdir()):
+        if other.name == spec["fixture"] or not other.is_dir():
+            continue
+        try:
+            code = json.loads((other / "screen_contract.json").read_text("utf-8"))["contract"]["metadata"]["screen_code"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(code, str) and CODE.fullmatch(code) and f'"{code}' in own:
+            docs += _ficha_texts(other)
+    keys, values = set(), set()
+    for doc in docs:
+        k, v = _walk(doc)
+        keys |= k
+        values |= v
+    options = {part.strip() for v in values for part in v.split("|")}
+    text = "\n".join(values)
+    problems = []
+    rule_codes = {r.get("code") for d in docs if isinstance(d, dict) for r in d.get("rules") or []
+                  if isinstance(r, dict)}
+    for code in pre["rules"]:
+        if code not in rule_codes:
+            problems.append("VISUAL_SPEC_PRECONDITION_RULE_UNKNOWN:" + code)
+    for code in sorted(needed):
+        if code not in pre["rules"]:
+            problems.append("VISUAL_SPEC_PRECONDITION_RULE_MISSING:" + code)
+    # The rule stays mandatory: the suite checks once that without a session
+    # the screen goes where the ficha says.
+    targets = {t for code in needed for t in needed[code]}
+    guard = (pre.get("guard") or {}).get("redirects_to")
+    if targets and guard not in targets:
+        problems.append("VISUAL_SPEC_PRECONDITION_GUARD_MISSING:" + ",".join(sorted(targets)))
+    elif guard and not targets:
+        problems.append("VISUAL_SPEC_PRECONDITION_GUARD_UNDECLARED")
+    for item in pre.get("storage", []):
+        if item["key"] not in text:
+            problems.append("VISUAL_SPEC_PRECONDITION_STORAGE_UNDECLARED:" + item["key"])
+    for item in pre.get("responses", []):
+        operation = f"{item['method']} {item['path']}"
+        if operation not in text and not any(
+                isinstance(d, dict) and _declares_operation(d, item["method"], item["path"]) for d in docs):
+            problems.append("VISUAL_SPEC_PRECONDITION_OPERATION_UNDECLARED:" + operation)
+        k, v = _walk(item.get("json", {}))
+        for key in sorted(k - keys):
+            problems.append(f"VISUAL_SPEC_PRECONDITION_FIELD_UNDECLARED:{operation}:{key}")
+        for value in sorted(v):
+            if value not in values and value not in options and not ISO_INSTANT.fullmatch(value):
+                problems.append(f"VISUAL_SPEC_PRECONDITION_VALUE_UNDECLARED:{operation}")
+                break
+    return sorted(set(problems))
+
+
+def _declares_operation(doc, method: str, path: str) -> bool:
+    stack = [doc]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if item.get("method") == method and item.get("route") == path:
+                return True
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
 
 
 def _validate_kind(row, cid, add, assets) -> None:
@@ -670,7 +888,7 @@ def _validate_criteria(rows, screen, codes, themes, req_codes, add, *, edges=Non
     for row in rows:
         if not _keys(row, {"id", "requirement", "element", "viewport", "theme", "state", "kind",
                            "property", "expected", "check"},
-                     {"tolerance_px", "description", "part", "anchor", "review_reason"}):
+                     {"tolerance_px", "description", "part", "anchor", "review_reason", "variant"}):
             add("SPEC_CRITERION")
             continue
         cid = str(row["id"])
@@ -696,8 +914,14 @@ def _validate_criteria(rows, screen, codes, themes, req_codes, add, *, edges=Non
             owner = row["element"] if part == row.get("part") else (row.get("anchor") or {}).get("element")
             if not parts or not LABEL.fullmatch(str(part)) or part not in anatomy.get(owner, set()):
                 add("SPEC_CRITERION_PART:" + cid)
-        if row["check"] == "GATE" and row["state"] != "DEFAULT" and row["state"] not in states:
-            # CHG-1077: a state is enforceable when the spec says how to reach it.
+        variant = row.get("variant")
+        if variant is not None and (not isinstance(variant, str) or not VARIANT.fullmatch(variant)
+                                    or variant in STATES or row["state"] == "DEFAULT"):
+            add("SPEC_CRITERION_VARIANT:" + cid)
+        reach = row["state"] if variant is None else (row["state"], variant)
+        if row["check"] == "GATE" and row["state"] != "DEFAULT" and reach not in states:
+            # CHG-1077: a state is enforceable when the spec says how to reach it
+            # (CHG-1079: a variant, through its own row).
             add("SPEC_CRITERION_GATE_STATE:" + cid)
         if "review_reason" in row and (row["check"] != "REVIEW" or row["review_reason"] not in REVIEW_REASONS):
             add("SPEC_CRITERION_REVIEW_REASON:" + cid)
@@ -726,7 +950,10 @@ def public_safety(spec) -> list[str]:
     err = []
     for kind, path, value in _strings(spec):
         if kind == "KEY":
-            if value in FORBIDDEN_KEYS:
+            # CHG-1079: inside a precondition answer the keys are the field
+            # names of the ficha's API contract (checked against the ficha by
+            # precondition_problems), not prototype content; values still are.
+            if value in FORBIDDEN_KEYS and not path.startswith("/precondition/responses/"):
                 err.append("SPEC_UNSAFE_KEY:" + path)
             continue
         leaf = path.rsplit("/", 1)[-1]
@@ -847,15 +1074,21 @@ def enforcement_gaps(spec: dict) -> list[str]:
     asks the routine to derive it again."""
     gaps = []
     gated = {(c["element"], c["state"]) for c in spec["criteria"] if c["check"] == "GATE"}
+    gated_variants = {(c["element"], c["state"], c["variant"]) for c in spec["criteria"]
+                      if c["check"] == "GATE" and "variant" in c}
     for comp in spec["components"]:
         for state in comp["states"]:
             if state["state"] == "DEFAULT" or "review_reason" in state:
                 continue
             # A state with variants (the dialog open by each kind of error) is
-            # enforced through each of them.
+            # enforced through each of them. CHG-1079: a variant label (not a
+            # state name) is enforced through that variant of this state.
             for name in state.get("variants") or [state["state"]]:
-                if (comp["element"], name) not in gated:
-                    gaps.append(f"VISUAL_SPEC_STATE_WITHOUT_GATE:{comp['element']}:{name}")
+                if name in STATES:
+                    if (comp["element"], name) not in gated:
+                        gaps.append(f"VISUAL_SPEC_STATE_WITHOUT_GATE:{comp['element']}:{name}")
+                elif (comp["element"], state["state"], name) not in gated_variants:
+                    gaps.append(f"VISUAL_SPEC_STATE_WITHOUT_GATE:{comp['element']}:{state['state']}.{name}")
     unexplained = [c["id"] for c in spec["criteria"] if c["check"] == "REVIEW" and "review_reason" not in c]
     if unexplained:
         gaps.append(f"VISUAL_SPEC_REVIEW_WITHOUT_REASON:{len(unexplained)}")

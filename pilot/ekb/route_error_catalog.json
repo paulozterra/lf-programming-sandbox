@@ -1878,6 +1878,42 @@
           "OPERACION"
         ]
       }
+    },
+    "COMPUERTA_VISUAL_SIN_SESION": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "Judge",
+        "Architect"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "La compuerta visual no puede medir una pantalla que exige sesión y da cientos de elementos ausentes",
+      "descripcion": "La especificación visual del Home se derivó bien, pero la pantalla lee su sesión del almacenamiento del navegador al cargar y, sin ella, va al login. La compuerta visual abría la página sin sesión, antes de sus pasos, y sin forma de preparar el almacenamiento ni las respuestas de la API, así que cada caso fallaba como elemento ausente y el pedido quedó en pausa.",
+      "patron": "Suite visual de una pantalla con regla de sesión (on_missing_token en la ficha) donde casi todos los casos fallan con visible: no visible o count: 0, y la URL final es la del login",
+      "causa_raiz": "La compuerta cargaba cada página antes de cualquier preparación y el formato de la suite no podía declarar lo que la pantalla necesita antes de cargarse (sesión simulada y respuestas de su API)",
+      "prevencion": "La especificación declara una precondición derivada de la ficha (clave de sesión, operaciones, forma de cada respuesta, valores de sus datos de prueba y la guarda: a dónde va sin sesión); la suite la lleva una vez, la compuerta la aplica antes de cargar cada caso y la limpia después, comprueba la guarda y, si la página igual se va, falla con BROWSER_PAGE_REDIRECTED en vez de cientos de ausencias. El control de fichas avisa si una pantalla con sesión no tiene precondición",
+      "validacion": "pilot/ux/test_chg1079_session_gate.py; ensayo route-rehearsal de CHG-1079",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "NEXTJS"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route",
+          "Examiner"
+        ],
+        "phase": [
+          "ANALISIS",
+          "CI"
+        ]
+      }
     }
   }
 }

@@ -562,7 +562,9 @@ def _existing_suite_ref(root, rel, files, retained):
         suite=json.loads(data.decode("utf-8"))
     except (UnicodeError,ValueError):
         blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
-    if (not isinstance(suite,dict) or set(suite)!={"covers","cases"}
+    # CHG-1079: the suite's optional precondition (validated by covers.check).
+    if (not isinstance(suite,dict) or not {"covers","cases"}<=set(suite)
+            or not set(suite)<={"covers","cases","precondition"}
             or not isinstance(suite["cases"],list)
             or not all(isinstance(case,dict) for case in suite["cases"])):
         blocked("CARACTERIZACION_SUITE_EXISTENTE_INVALIDA:CARACTERIZACION_ARCHIVO_INVALIDO")
