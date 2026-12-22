@@ -120,6 +120,11 @@ La sonda tiene el formato `SBX_UX_PROBE_V1` (docstring de `pilot/ux/measure.py`)
   como `"<elemento>:<PARTE>"`. Se miden como los elementos.
 - **Estados de interacción (CHG-1077):** `HOVER` y `FOCUS` se alcanzan con las acciones `hover` y `focus` (o
   `press: Tab`); `DISABLED`, con la acción que lo produce en el prototipo.
+- **Variantes de un estado (CHG-1079):** cuando un mismo estado se ve de varias formas (`OPEN`: el menú del perfil,
+  el diálogo «Seleccionar contexto», el panel de operaciones recientes en móvil; `ACTIVE`: el cajón de navegación),
+  la sonda lleva una entrada por variante: `{"state": "OPEN", "variant": "CONTEXT_DIALOG", "actions": [...],
+  "elements": [...]}`. La variante es una etiqueta en mayúsculas (`[A-Z][A-Z0-9_]*`, hasta 32 caracteres) que no es
+  el nombre de un estado, y no se repite dentro del estado. Sin variantes, la sonda sigue igual.
 - **Bordes de pantalla (CHG-1077):** `edges` lleva los cortes de la ficha (`direct_rules`: el último ancho de móvil,
   el primero y el último de tableta y el primero de escritorio; por ejemplo `EDGE_767`, `EDGE_768`, `EDGE_1023` y
   `EDGE_1024`). Ahí solo cuentan las cajas: qué se sale de la ventana.
@@ -206,6 +211,9 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
     - `FIELD_ERROR`: enviar vacío y esperar la parte de error del campo;
     - `HOVER` y `FOCUS`: `hover` o `focus` sobre el elemento.
     Un estado medido con `states_setup` sale GATE; uno sin él sale REVIEW con su motivo en `review_reasons`.
+    **Variantes (CHG-1079):** cada variante lleva su propia fila, con la misma etiqueta que en la sonda:
+    `{"state": "OPEN", "variant": "CONTEXT_DIALOG", "setup": [...]}`. Un estado puede tener a la vez una fila sin
+    variante y filas con variante. En `review_reasons`, una variante se nombra `"<ESTADO>.<VARIANTE>"`.
   - `review_reasons`: `{"<ESTADO>": "TIMING_OR_ANIMATION" | "NEEDS_REAL_BACKEND" | "PLATFORM_RENDERING" |
     "CAPTURE_ONLY"}`. Ejemplo: `LOCKED` necesita la cabecera `Retry-After`, que el mock no da: `NEEDS_REAL_BACKEND`.
   - **Anatomía** (`relations`, `veils`, `round`): qué tiene que detectar la prueba de cada componente. Para el
@@ -225,6 +233,33 @@ medida no da, y se escriben con códigos y con descripciones propias y breves:
 - **Ganchos de las partes:** la especificación declara `"hooks": {"attribute": "data-sbx-el", "part_attribute":
   "data-sbx-part"}`; cada parte medida se busca en la página integrada como
   `[data-sbx-part="<elemento>:<PARTE>"]`.
+
+#### 2.4.0 Precondición de una pantalla que exige sesión (CHG-1079)
+
+- **Cuándo:** si una regla de la ficha dice a dónde va la pantalla sin sesión (`on_missing_token` en su `config`;
+  `visual_spec.requires_session(analysis/fixtures/<fixture>)` lo dice), la página integrada no se muestra sin
+  sesión, y la compuerta visual no podría medirla. La especificación lleva entonces `precondition` (en las
+  anotaciones, la clave `precondition`; `derive_spec` la copia).
+- **Qué lleva**, todo tomado de la ficha y nunca del prototipo:
+  - `rules`: los códigos de las reglas de la ficha de donde sale (la de sesión, y las de cada API que se responde);
+  - `storage`: `[{"area": "SESSION" | "LOCAL", "key": "<clave que la ficha declara>", "value": "SBX-TEST-…"}]`;
+    el valor es siempre un marcador ficticio `SBX-TEST-…`, nunca un token;
+  - `responses`: `[{"method", "path", "status", "json"}]`, una por operación que la pantalla llama al cargar
+    (la ficha declara `METHOD /ruta`). Las claves de `json` son las del cuerpo de respuesta de la ficha; los textos
+    son valores de sus datos de prueba (`context.test_data`), una opción de una enumeración que declara, o una
+    fecha. Si un valor no está en la ficha de la pantalla, sirve el de una ficha que sus reglas nombran (por
+    ejemplo, la del login que emite la sesión). **Si la ficha no alcanza, no se inventa:** la solicitud queda en
+    `ux-blocked` con el campo que falta;
+  - `guard`: `{"redirects_to": "<la ruta de on_missing_token>"}`. La compuerta comprueba una vez por suite que, sin
+    sesión, la página va ahí: la suite visual nunca pasa con una página que aflojó la regla para mostrarse.
+- **Comprobación:** `visual_spec.precondition_problems` (lo corre `derive_spec`, el control de fichas del CI y la
+  política del PR) rechaza una regla, clave, operación, campo o valor que la ficha no declara, y la falta de la
+  precondición o de su guarda.
+- **Ejemplo:** `pilot/ux/fixtures/session_precondition/home_precondition.json` (Inicio de Saly).
+- **Cómo la usa la compuerta:** antes de cargar cada caso, responde las operaciones y escribe el almacenamiento;
+  después lo limpia. Un estado con su propio `mock` responde por encima. Si la página igual se va, el caso falla con
+  `BROWSER_PAGE_REDIRECTED` (una línea, no cientos de elementos ausentes); si la guarda no se cumple,
+  `BROWSER_PRECONDITION_GUARD_FAILED`.
 
 #### 2.4.1 Fuentes: solo la distribución oficial (CHG-1062)
 
@@ -267,7 +302,15 @@ python3 -m pilot.ux.visual_tests /tmp/ux/<fixture>/visual_spec.json > /dev/null
 - **Si derivar falla:** se corrigen las anotaciones o la sonda. Nunca se relaja el control.
 - **Al generar las pruebas visibles**, el segundo comando debe generarlas sin error y sin pasar de 200 casos
   (`VISUAL_TEST_TOO_MANY_CASES`). Si se pasa, se agrupan criterios en menos estados o temas (por ejemplo, la
-  geometría del diálogo en un solo tema y solo los colores en el otro); nunca se quitan estados.
+  geometría del diálogo en un solo tema y solo los colores en el otro); nunca se quitan estados ni variantes. Si
+  aun así no cabe, la rutina **no recorta**: deja la solicitud en `ux-blocked` con
+  `UX_ROUTINE_BLOCKED:VISUAL_TEST_TOO_MANY_CASES:<casos>` y el owner decide el tope (CHG-1079).
+- **Variantes en la especificación y en las pruebas (CHG-1079):** cada criterio de una variante lleva `"variant"`
+  junto a su `state`; su caso se llama `ux-<ficha>-<pantalla>-<tema>-<estado>-<variante>-<elemento>` y usa el `setup`
+  de su fila. En `components[].states[].variants` se listan las etiquetas de las variantes de ese estado
+  (`{"state": "OPEN", "variants": ["PROFILE_MENU", "CONTEXT_DIALOG"]}`): cada una debe tener casos GATE
+  (`VISUAL_SPEC_STATE_WITHOUT_GATE:<elemento>:OPEN.<VARIANTE>`). Una especificación sin variantes genera la misma
+  suite que antes, byte a byte.
 - **Completa (CHG-1077):** `visual_spec.completeness` también exige que cada estado de cada componente tenga casos
   GATE (`VISUAL_SPEC_STATE_WITHOUT_GATE`) y que cada REVIEW tenga su motivo (`VISUAL_SPEC_REVIEW_WITHOUT_REASON`).
   Mientras falte, la etapa UX de la T7 sigue esperando la especificación.
@@ -289,6 +332,9 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
   en el estado inicial; y, si la especificación tiene un componente con estado `OPEN` (el diálogo de error), el
   mismo juego con el diálogo abierto, usando las acciones del estado de la sonda que mide ese elemento. Captura del
   tamaño de la ventana, sin animaciones, con las peticiones externas bloqueadas.
+  **Variantes (CHG-1079):** además, una captura por tamaño de pantalla de cada variante, en el primer tema de la
+  especificación (`desktop-light-variant-open-context-dialog.png`), con las acciones de la entrada de la sonda de ese
+  estado y esa variante. Sus colores ya están en los criterios; la captura es la referencia de la composición.
 - **`device_scale_factor`:** 1 por defecto (los PNG pesan la mitad que con 2). Queda anotado en el índice, y el CI
   comprueba que cada PNG mida exactamente la ventana por ese factor.
 - **Índice:** `mockups/index.json` (`SBX_PROTOTYPE_MOCKUPS_V1`) lista cada PNG con su sha256, bytes, tamaño de
@@ -345,10 +391,15 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
 1. Descifrar el prototipo (2.1) y medirlo con `--shots /tmp/ux/<fixture>/shots_proto`. Las capturas son privadas.
 2. Levantar el FRONTEND de main con el entorno del examinador y medirlo con una sonda de ganchos:
    - cada elemento → `[data-sbx-el="<código>"]`;
-   - los mismos estados, con las acciones sobre los ganchos;
-   - `--shots /tmp/ux/<fixture>/shots_result`.
+   - los mismos estados y variantes (CHG-1079: una entrada por variante, con su etiqueta), con las acciones sobre
+     los ganchos;
+   - `--shots /tmp/ux/<fixture>/shots_result`;
+   - si la especificación tiene `precondition` (CHG-1079), `--precondition-from
+     analysis/fixtures/<fixture>/visual_spec.json`: la página integrada se mide con la misma sesión ficticia que usa
+     la compuerta. Nunca al medir el prototipo.
 3. Comparar las capturas con `pilot.ux.ux_review.capture_diff`. Sale solo un número por tamaño de pantalla, tema y
-   estado.
+   estado (o variante: `<pantalla>_<tema>_<ESTADO>.<VARIANTE>.png`). En el informe, la columna Estado de una variante
+   dice `<ESTADO>.<VARIANTE>`.
 4. `python3 -m pilot.ux.ux_review --spec … --measurements … --captures … --request <req> --task <task>
    --merge-sha <sha> --out /tmp/ux/review.json`.
 5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue

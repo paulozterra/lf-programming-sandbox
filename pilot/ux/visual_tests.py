@@ -30,6 +30,10 @@ from pathlib import Path
 from pilot.ux import visual_spec
 
 SUITE_SCHEMA_KEYS = {"cases", "covers"}
+# CHG-1079: a screen that needs a session carries, once per suite, what must
+# exist before it loads (visual_spec.suite_precondition); optional, so a suite
+# without it is byte for byte what it was.
+OPTIONAL_SUITE_KEYS = {"precondition"}
 MAX_CASES = 200          # CHG-1077: the gate's cap for one suite file (it was 120)
 # CHG-1077: the symbolic inputs of a state's setup, as fixed fictitious values
 # (never data of people): a reserved domain (.test) and an invented password.
@@ -56,10 +60,12 @@ def _short_element(spec: dict, element: str) -> str:
 
 
 def _case_id(spec: dict, element: str, viewport: str, theme: str, tol=None,
-             state: str = "DEFAULT", part: str | None = None) -> str:
+             state: str = "DEFAULT", part: str | None = None, variant: str | None = None) -> str:
     base = f"ux-{_slug(spec['fixture'])}-{viewport.lower()}-{theme.lower()}"
     if state != "DEFAULT":
         base += "-" + _slug(state)
+    if variant:
+        base += "-" + _slug(variant)     # CHG-1079: a named variant of the state
     base += "-" + _short_element(spec, element)
     if part:
         base += "-" + _slug(part)
@@ -80,10 +86,11 @@ def review_items(spec: dict) -> list[dict]:
     return [c for c in spec["criteria"] if c["check"] == "REVIEW"]
 
 
-def setup_steps(spec: dict, state: str) -> list[dict]:
+def setup_steps(spec: dict, state: str, variant: str | None = None) -> list[dict]:
     """CHG-1077: the gate steps of a state of the spec (selectors from hooks,
-    inputs from INPUT_VALUES, the contract's error body from its codes)."""
-    row = next(r for r in spec.get("states", []) if r["state"] == state)
+    inputs from INPUT_VALUES, the contract's error body from its codes).
+    CHG-1079: of one named variant of the state, when given."""
+    row = next(r for r in spec.get("states", []) if r["state"] == state and r.get("variant") == variant)
     steps = []
     for step in row["setup"]:
         kind, value = next(iter(step.items()))
@@ -157,7 +164,8 @@ def generate(spec: dict) -> dict:
                   for e in spec.get("edge_viewports", [])})
     groups: dict[tuple, dict] = {}
     for c in gate_criteria(spec):
-        group = groups.setdefault((c["element"], c["viewport"], c["theme"], c["state"], c.get("part")),
+        group = groups.setdefault((c["element"], c["viewport"], c["theme"], c["state"], c.get("part"),
+                                   c.get("variant")),
                                   {"css": {}, "boxes": {}, "ids": {}, "new": []})
         if c["kind"] in NEW_KINDS:
             group["new"].append(c)
@@ -177,23 +185,25 @@ def generate(spec: dict) -> dict:
     edges = {e["code"] for e in spec.get("edge_viewports", [])}
 
     def order(item):
-        (element, vp, theme, state, part), _ = item
+        (element, vp, theme, state, part, variant), _ = item
         stage = 2 if vp in edges else 0 if state == "DEFAULT" and part is None else 1
         if stage == 0:
-            return (0, element, vp, theme, "", "")
-        return (stage, state, vp, theme, element, part or "")
+            return (0, element, "", vp, theme, "", "")
+        # CHG-1079: the variants of a state follow each other, each one grouped
+        # like a state (without variants the order is exactly the one before).
+        return (stage, state, variant or "", vp, theme, element, part or "")
 
-    for (element, vp, theme, state, part), g in sorted(groups.items(), key=order):
+    for (element, vp, theme, state, part, variant), g in sorted(groups.items(), key=order):
         tolerances = sorted(g["boxes"])
         # The CSS values ride on the first box tolerance (or alone); each other
         # tolerance is a case of its own, since a case has one tolerance.
         parts = [(tolerances[0] if tolerances else None, True)] + [(t, False) for t in tolerances[1:]]
         for tol, with_css in parts:
-            case = {"id": _case_id(spec, element, vp, theme, None if with_css else tol, state, part),
+            case = {"id": _case_id(spec, element, vp, theme, None if with_css else tol, state, part, variant),
                     "path": spec["route"], "selector": visual_spec.hook_selector(spec, element, part),
                     "viewport": sizes[vp], "color_scheme": theme.lower()}
             if state != "DEFAULT":
-                case["setup"] = setup_steps(spec, state)
+                case["setup"] = setup_steps(spec, state, variant)
             refs = list(g["ids"].get(tol, [])) if tol is not None else []
             if with_css and g["css"]:
                 case["css"] = dict(sorted(g["css"].items()))
@@ -216,15 +226,23 @@ def generate(spec: dict) -> dict:
     if len({c["id"] for c in cases}) != len(cases):
         raise VisualTestsBlocked("VISUAL_TEST_CASE_ID_DUPLICATE")
     suite = {"covers": sorted(covers), "cases": cases}
+    pre = visual_spec.suite_precondition(spec)
+    if pre is not None:
+        suite = {"covers": suite["covers"], "precondition": pre, "cases": cases}
     check_suite(suite)
     return suite
 
 
 def check_suite(suite: dict) -> None:
     """Every generated case is accepted by the visible gate as it is."""
-    from pilot.worker_v08.playwright_gate import BrowserBlocked, check_case
-    if set(suite) != SUITE_SCHEMA_KEYS:
+    from pilot.worker_v08.playwright_gate import BrowserBlocked, check_case, check_precondition
+    if not SUITE_SCHEMA_KEYS <= set(suite) <= SUITE_SCHEMA_KEYS | OPTIONAL_SUITE_KEYS:
         raise VisualTestsBlocked("VISUAL_TEST_SUITE_INVALID")
+    if "precondition" in suite:
+        try:
+            check_precondition(suite["precondition"])
+        except BrowserBlocked as exc:
+            raise VisualTestsBlocked(f"VISUAL_TEST_PRECONDITION_REJECTED:{exc}") from exc
     for case in suite["cases"]:
         try:
             check_case(case)
@@ -299,6 +317,9 @@ def check_fichas(root: Path) -> list[str]:
                 problems.append(f"{exc}:{folder.name}")
         if suite_file.read_text("utf-8") != expected:
             problems.append("VISUAL_TESTS_STALE:" + folder.name)
+        # CHG-1079: a screen that needs a session is measured with its
+        # precondition, taken from the ficha (nothing invented).
+        problems += [f"{p}:{folder.name}" for p in visual_spec.precondition_problems(Path(root), spec)]
         # CHG-1062: an official font travels with its license, both byte for
         # byte the registry's; the prototype captures match their index.
         from pilot.ux import official_fonts

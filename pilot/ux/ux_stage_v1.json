@@ -21,5 +21,7 @@
  "review_issue": {"label": "ux-review", "title": "UX_REVIEW: {fixture} ({request})",
   "request_line": "- Pedido: {request}", "fixture_line": "- Ficha: {fixture}"},
  "issue_formats_change": "CHG-1072: el formato de los dos issues de la rutina UX (etiqueta, título y líneas del cuerpo) vive solo aquí; los abre ux_request.issue (T7) y ux_review_request (T48) y los valida ux_request.verify_issue / verify_review_issue (Política C y la rutina, ux_issue)",
- "routine_silence_alert_hours": 6
+ "routine_silence_alert_hours": 6,
+ "precondition_test_value_prefix": "SBX-TEST-",
+ "precondition_test_value_note": "CHG-1079: los valores que la precondición de una pantalla con sesión escribe en el almacenamiento del navegador son marcadores ficticios con este prefijo, nunca un token"
 }

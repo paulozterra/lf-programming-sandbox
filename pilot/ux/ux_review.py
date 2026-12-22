@@ -33,8 +33,14 @@ PX = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)px\Z")
 CAPTURE_TOLERANCE = 0.02     # share of pixels that may differ before a capture counts as different
 
 
+def _state(row: dict) -> str:
+    """CHG-1079: a named variant of a state is its own key, "<STATE>.<VARIANT>"
+    (a row without variant keeps its state name, as before)."""
+    return row["state"] + ("." + row["variant"] if row.get("variant") else "")
+
+
 def _index(measurements: dict) -> dict:
-    return {(s["code"], s["viewport"], s["theme"], s["state"]): s for s in measurements["samples"]
+    return {(s["code"], s["viewport"], s["theme"], _state(s)): s for s in measurements["samples"]
             if s["target"] in ("element", "part")}
 
 
@@ -65,7 +71,7 @@ def _new_kind(c: dict, sample: dict, seen: dict, widths: dict) -> tuple | None:
         width = widths.get(c["viewport"])
         ok = width is not None and rect["x"] >= -1 and rect["x"] + rect["width"] <= width + 1
         return None if ok else (f"{rect['x']}..{rect['x'] + rect['width']} de {width}", "UX_OUTSIDE_VIEWPORT")
-    other = seen.get((_code(c["anchor"]["element"], c["anchor"].get("part")), c["viewport"], c["theme"], c["state"]))
+    other = seen.get((_code(c["anchor"]["element"], c["anchor"].get("part")), c["viewport"], c["theme"], _state(c)))
     if other is None or not other.get("visible"):
         return ("NO_VISIBLE", "UX_ELEMENT_MISSING")
     a, b = rect, other["rect"]
@@ -89,8 +95,9 @@ def compare_criteria(spec: dict, measurements: dict) -> list[dict]:
     widths = {v["code"]: v["width"] for v in list(spec["viewports"]) + list(spec.get("edge_viewports", []))}
     rows = []
     for c in spec["criteria"]:
-        sample = seen.get((_code(c["element"], c.get("part")), c["viewport"], c["theme"], c["state"]))
+        sample = seen.get((_code(c["element"], c.get("part")), c["viewport"], c["theme"], _state(c)))
         base = {k: c[k] for k in ("id", "requirement", "element", "viewport", "theme", "state", "property")}
+        base["state"] = _state(c)
         if c.get("part"):
             base["part"] = c["part"]
         if sample is None or not sample.get("visible"):

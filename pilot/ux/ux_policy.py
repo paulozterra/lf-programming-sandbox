@@ -36,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from pathlib import Path
 
 from pilot.ux import visual_spec
 
@@ -106,6 +107,10 @@ def classify(*, fixture: str, contract: dict, head_spec_bytes: bytes, base_spec:
             problems.append("UX_PR_FIXTURE_MISMATCH")
         gaps = visual_spec.completeness(spec, contract)
         problems += ["UX_PR_SPEC_NOT_COMPLETE:" + g for g in gaps]
+        # CHG-1079: a screen that needs a session carries its precondition,
+        # checked against main's ficha (this checkout), never the PR's.
+        problems += ["UX_PR_SPEC_NOT_COMPLETE:" + g
+                     for g in visual_spec.precondition_problems(Path(__file__).resolve().parents[2], spec)]
         if base_spec is not None and spec["spec_version"] <= base_spec.get("spec_version", 0):
             problems.append("UX_PR_SPEC_VERSION_NOT_BUMPED")
     if not problems:

@@ -1,0 +1,37 @@
+{
+ "note": "CHG-1079: precondición de la pantalla de Inicio de Saly, derivada solo de su ficha (sbx_saly_home) y de la ficha del login que su regla de sesión nombra (sbx_saly_login). Valores ficticios de sus datos de prueba; el token es un marcador SBX-TEST. La usan las pruebas de CHG-1079 y sirve de ejemplo a la rutina UX; no es la especificación de la pantalla.",
+ "precondition": {
+  "rules": [
+   "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+   "SBX-SALY-HOME-R-INT-CONTEXT-API",
+   "SBX-SALY-HOME-R-INT-HOME-API"
+  ],
+  "storage": [
+   {"area": "SESSION", "key": "sbx-saly-session-token", "value": "SBX-TEST-SESSION-TOKEN"}
+  ],
+  "responses": [
+   {"method": "GET", "path": "/api/saly/auth/session", "status": 200,
+    "json": {"portal": "SALY_EMPRESAS", "user_display_name": "Operador demo",
+             "profile": "SBX-SALY-PROFILE-CHECKER", "expires_at": "2026-12-31T23:59:59Z"}},
+   {"method": "GET", "path": "/api/saly/context", "status": 200,
+    "json": {"user_display_name": "Operador demo", "profile": "SBX-SALY-PROFILE-CHECKER",
+             "corporations": [{"code": "SBX-CORP-1", "name": "Corporación Demo"},
+                              {"code": "SBX-CORP-2", "name": "Grupo Demo Norte"}],
+             "companies": [{"code": "SBX-CO-A", "name": "Empresa Demo A", "corporation_code": "SBX-CORP-1"},
+                           {"code": "SBX-CO-B", "name": "Empresa Demo B", "corporation_code": "SBX-CORP-1"},
+                           {"code": "SBX-CO-C", "name": "Empresa Demo C", "corporation_code": "SBX-CORP-2"}],
+             "permissions": ["home", "people", "upload", "offboard", "approvals", "review", "payments",
+                             "reports", "history", "advances"]}},
+   {"method": "GET", "path": "/api/saly/home", "status": 200,
+    "json": {"scope": {"corporation": "SBX-CORP-1", "company": "SBX-CO-A", "label": "Empresa Demo A"},
+             "tasks": [{"task_type": "LOAD_REQUESTS", "label": "Solicitudes de carga", "count": 3},
+                       {"task_type": "HR_EXCEPTIONS", "label": "Excepciones RR.HH.", "count": 2}],
+             "recent_operations": [
+              {"company_code": "SBX-CO-A", "company_name": "Empresa Demo A",
+               "label": "Carga de colaboradores · DEMO-003", "operation_date": "2026-12-11", "status": "Procesada"},
+              {"company_code": "SBX-CO-A", "company_name": "Empresa Demo A",
+               "label": "Carga de colaboradores · DEMO-001", "operation_date": "2026-12-09", "status": "Procesada"}]}}
+  ],
+  "guard": {"redirects_to": "/saly-login"}
+ }
+}

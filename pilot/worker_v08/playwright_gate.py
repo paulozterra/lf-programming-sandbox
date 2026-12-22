@@ -139,6 +139,82 @@ def check_setup(setup) -> None:
             raise BrowserBlocked("BROWSER_CASE_INVALID")
 
 
+# CHG-1079: a screen that needs a session (or any client state) to show
+# itself declares, once per suite file, what must exist BEFORE the page loads:
+# fictitious entries of the browser's sessionStorage/localStorage and the local
+# API answers the screen asks for. Data only, derived from the ficha by the UX
+# routine (visual_spec.precondition). The gate applies it before each case's
+# page load and clears it after, so nothing passes from one case to the next;
+# a state's own "mock" answers over it. A suite without it runs exactly as
+# before, with the same calls.
+PRECONDITION_KEY = "precondition"
+CASE_PRECONDITION = "_precondition"
+STORAGE_AREAS = ("SESSION", "LOCAL")
+STORAGE_KEY = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
+STORAGE_VALUE = re.compile(r"[A-Za-z0-9_.:-]{1,128}\Z")
+PRECONDITION_MAX_BYTES = 16384
+# The empty same-origin page where the storage is written before the case's
+# page loads: answered by the gate itself, it never reaches the app.
+SEED_PATH = "/__sbx_gate_precondition__"
+SEED_JS = """(items) => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+  for (const i of items) (i.area === 'LOCAL' ? window.localStorage : window.sessionStorage).setItem(i.key, i.value);
+}"""
+CLEAR_JS = """() => { window.sessionStorage.clear(); window.localStorage.clear(); }"""
+
+
+def _precondition_path(path: str) -> None:
+    try:
+        check_path(path)
+    except BrowserBlocked as exc:
+        raise BrowserBlocked("BROWSER_PRECONDITION_INVALID") from exc
+
+
+def check_precondition(pre) -> dict:
+    """CHG-1079: {"storage": [{area, key, value}], "responses": [{method, path,
+    status, json?}], "guard": {"redirects_to": path}?}, at least one storage
+    entry or answer; unknown keys deny. The guard is the screen's own rule
+    (e.g. without a session it goes to its login): the gate checks it once per
+    suite with the storage empty, so the visual suite never passes on a page
+    that dropped the rule to show itself."""
+    if not isinstance(pre, dict) or not pre or not set(pre) <= {"storage", "responses", "guard"}:
+        raise BrowserBlocked("BROWSER_PRECONDITION_INVALID")
+    if "guard" in pre:
+        guard = pre["guard"]
+        if (not isinstance(guard, dict) or set(guard) != {"redirects_to"}
+                or not isinstance(guard["redirects_to"], str) or "?" in guard["redirects_to"]):
+            raise BrowserBlocked("BROWSER_PRECONDITION_INVALID")
+        _precondition_path(guard["redirects_to"])
+    storage, responses = pre.get("storage", []), pre.get("responses", [])
+    if (not isinstance(storage, list) or not isinstance(responses, list)
+            or len(storage) > 8 or len(responses) > 12 or not storage + responses):
+        raise BrowserBlocked("BROWSER_PRECONDITION_INVALID")
+    seen = set()
+    for item in storage:
+        if (not isinstance(item, dict) or set(item) != {"area", "key", "value"}
+                or item["area"] not in STORAGE_AREAS
+                or not isinstance(item["key"], str) or not STORAGE_KEY.fullmatch(item["key"])
+                or not isinstance(item["value"], str) or not STORAGE_VALUE.fullmatch(item["value"])
+                or (item["area"], item["key"]) in seen):
+            raise BrowserBlocked("BROWSER_PRECONDITION_INVALID")
+        seen.add((item["area"], item["key"]))
+    for item in responses:
+        if (not isinstance(item, dict) or not {"method", "path", "status"} <= set(item)
+                or not set(item) <= {"method", "path", "status", "json"}
+                or item["method"] not in HTTP_METHODS or not isinstance(item["path"], str)
+                or "?" in item["path"] or item["path"] == SEED_PATH
+                or not (type(item["status"]) is int and 100 <= item["status"] <= 599)
+                or ("json" in item and not isinstance(item["json"], dict))
+                or (item["method"], item["path"]) in seen):
+            raise BrowserBlocked("BROWSER_PRECONDITION_INVALID")
+        _precondition_path(item["path"])
+        seen.add((item["method"], item["path"]))
+    if len(json.dumps(pre, ensure_ascii=False)) > PRECONDITION_MAX_BYTES:
+        raise BrowserBlocked("BROWSER_PRECONDITION_INVALID")
+    return pre
+
+
 def _check_new_assertions(case: dict) -> None:
     if "setup" in case:
         check_setup(case["setup"])
@@ -226,13 +302,18 @@ def _read_case_file(file: Path, cases: list, seen: set) -> None:
     except (OSError, ValueError) as exc:
         raise BrowserBlocked("BROWSER_SUITE_INVALID") from exc
     items = data.get("cases") if isinstance(data, dict) else None
-    if not isinstance(items, list) or not items or set(data) - {"cases", "covers"}:
+    if not isinstance(items, list) or not items or set(data) - {"cases", "covers", PRECONDITION_KEY}:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    pre = check_precondition(data[PRECONDITION_KEY]) if PRECONDITION_KEY in data else None
     for case in items:
         check_case(case)
         if case["id"] in seen:
             raise BrowserBlocked("BROWSER_SUITE_INVALID")
         seen.add(case["id"])
+        if pre is not None:
+            # CHG-1079: the file's precondition travels with each of its cases
+            # in memory (one object per file, never written into a case file).
+            case[CASE_PRECONDITION] = pre
         cases.append(case)
 
 
@@ -434,8 +515,7 @@ def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> l
             page.set_viewport_size(case["viewport"])
         _color_scheme(page, case)
         _unroute(page)
-        response = page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
-                             wait_until="domcontentloaded", timeout=timeout_ms)
+        response = _load_page(page, case, timeout_ms)
         # Only the HTTP status, a fixed number, never page content: it tells a
         # page that did not render (e.g. 500) from an element that is missing.
         status = getattr(response, "status", None)
@@ -443,7 +523,7 @@ def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> l
         if "setup" in case:
             failed = run_setup(page, case["setup"], timeout_ms)
             if failed:
-                return [failed]
+                return _gone(page, case) or [failed]
     found = page.locator(case["selector"])
     if "count" in case:
         if case["count"] == 0:
@@ -452,15 +532,48 @@ def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> l
         try:
             found.first.wait_for(state="attached", timeout=timeout_ms)
         except Exception:
-            return [_miss("count", case["count"], f"0{http}")]
+            return _gone(page, case) or [_miss("count", case["count"], f"0{http}")]
         if found.count() != case["count"]:
             return [_miss("count", case["count"], found.count())]
     item = found.first
     try:
         item.wait_for(state="visible", timeout=timeout_ms)
     except Exception:
-        return [_miss("visible", "visible", f"no visible en {timeout_ms} ms{http}")]
+        return _gone(page, case) or [_miss("visible", "visible", f"no visible en {timeout_ms} ms{http}")]
     return _loaded_mismatches(page, case, item, timeout_ms)
+
+
+REDIRECT = "redirect"
+
+
+def _gone(page, case: dict) -> list[dict]:
+    """CHG-1079: a missing element on a page that is no longer the case's
+    page is reported as the redirect it is, not as a missing element."""
+    if CASE_PRECONDITION not in case:
+        return []   # a suite without precondition reports exactly as before
+    now = redirected(page, case)
+    return [_miss(REDIRECT, case.get("path", "/"), now)] if now else []
+
+
+def check_guard(page, case: dict, pre: dict, timeout_ms: int) -> dict | None:
+    """CHG-1079: with the storage empty and no answers of the precondition,
+    the case's page goes where its rule says (guard.redirects_to). A miss if
+    it does not; None if it does or the suite declares no guard."""
+    guard = pre.get("guard")
+    if not guard:
+        return None
+    _unroute(page)
+    apply_precondition(page, {"storage": []}, timeout_ms)   # empties both storages
+    target = guard["redirects_to"]
+    try:
+        page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
+                  wait_until="domcontentloaded", timeout=timeout_ms)
+        page.wait_for_url(lambda url: urlparse(url).path == target, timeout=timeout_ms)
+        return None
+    except Exception:
+        return _miss("guard", f"sin sesión va a {target}", redirected(page, case) or case.get("path", "/"))
+    finally:
+        _unroute(page)
 
 
 _EMULATED: dict[int, str] = {}
@@ -548,6 +661,75 @@ def run_setup(page, setup: list[dict], timeout_ms: int) -> dict | None:
         except Exception as exc:
             return _miss("setup", f"paso {index + 1}: {kind}", type(exc).__name__)
     return None
+
+
+# --- CHG-1079: the suite's precondition ----------------------------------------
+_SEEDED: dict[int, bool] = {}
+
+
+def _precondition_answer(pre: dict):
+    answers = {(r["method"], r["path"]): r for r in pre.get("responses", [])}
+
+    def handler(route):
+        request = route.request
+        url = urlparse(request.url)
+        if url.path == SEED_PATH and local_url(request.url):
+            return route.fulfill(status=200, content_type="text/html",
+                                 body="<!doctype html><title></title>")
+        hit = answers.get((request.method, url.path))
+        if hit is None:
+            return route.fallback()
+        if "json" in hit:
+            return route.fulfill(status=hit["status"], content_type="application/json",
+                                 body=json.dumps(hit["json"], ensure_ascii=False))
+        return route.fulfill(status=hit["status"], body="")
+    return handler
+
+
+def apply_precondition(page, pre: dict, timeout_ms: int, base: str | None = None) -> None:
+    """Before the case's page loads: the base answers (a state's own "mock",
+    registered later, answers over them) and the storage, written on an empty
+    page of the same origin after clearing what any earlier case left.
+    base: the app's origin (the gate's own port unless the UX review says)."""
+    page.route("**/*", _precondition_answer(pre))
+    _ROUTED[id(page)] = True
+    if "storage" in pre or _SEEDED.get(id(page)):
+        page.goto(f"{base or f'http://127.0.0.1:{FRONTEND_PORT}'}{SEED_PATH}",
+                  wait_until="domcontentloaded", timeout=timeout_ms)
+        page.evaluate(SEED_JS, pre.get("storage", []))
+        _SEEDED[id(page)] = bool(pre.get("storage"))
+
+
+def clear_precondition(page) -> None:
+    """After a case with a precondition, before one without (and at the end of
+    the suite): the storage it wrote is gone. Only if one was written."""
+    if _SEEDED.pop(id(page), False):
+        try:
+            page.evaluate(CLEAR_JS)
+        except Exception:
+            pass   # the page is not on the app's origin: nothing of the app is left
+
+
+def _load_page(page, case: dict, timeout_ms: int):
+    """The case's page, with its precondition first (CHG-1079)."""
+    pre = case.get(CASE_PRECONDITION)
+    if pre is not None:
+        apply_precondition(page, pre, timeout_ms)
+    else:
+        clear_precondition(page)
+    return page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
+                     wait_until="domcontentloaded", timeout=timeout_ms)
+
+
+def redirected(page, case: dict) -> str | None:
+    """CHG-1079: the path the browser ended on, if not the case's page (a
+    screen that sent the gate elsewhere, e.g. to its login); None otherwise.
+    Only the path: never a query, a fragment or page content."""
+    try:
+        now = urlparse(page.url).path
+    except Exception:
+        return None
+    return now if now and now != urlparse(case.get("path", "/")).path else None
 
 
 FONT_JS = """(el) => getComputedStyle(el).getPropertyValue('font-family')"""
@@ -784,10 +966,9 @@ RESTORE_JS = """(el, attr) => {
 
 
 def _load_item(page, case: dict, timeout_ms: int):
-    if "setup" in case:
+    if "setup" in case or CASE_PRECONDITION in case:
         _unroute(page)
-    page.goto(f"http://127.0.0.1:{FRONTEND_PORT}{case.get('path', '/')}",
-              wait_until="domcontentloaded", timeout=timeout_ms)
+    _load_page(page, case, timeout_ms)
     if "setup" in case and run_setup(page, case["setup"], timeout_ms):
         raise BrowserBlocked("BROWSER_CASE_SETUP_FAILED:" + case["id"])
     item = page.locator(case["selector"]).first
@@ -853,9 +1034,17 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
     """Failures of every case, in suite order, and how many were not run."""
     failures, deadline = [], time.monotonic() + SUITE_BUDGET_SECONDS
     ready = None   # CHG-1077: (page key) of a setup state the page is still in
+    # CHG-1079: a page that sent the gate elsewhere despite its precondition
+    # does it again for every case of that page and precondition: those cases
+    # are reported as redirected without loading it again (one wait, not one
+    # per case). Cases without precondition are always measured, as before.
+    gone: dict[tuple, str] = {}
+    guarded: set[int] = set()
+    guard_due = None
     for index, case in enumerate(cases):
         if time.monotonic() > deadline:
             _unroute(page)
+            clear_precondition(page)
             return failures, len(cases) - index
         key = (json.dumps([case.get("path", "/"), case.get("viewport"), case.get("color_scheme"),
                            case["setup"]], sort_keys=True) if "setup" in case else None)
@@ -866,6 +1055,21 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
                  "viewport": (f"{case['viewport']['width']}x{case['viewport']['height']}"
                               if case.get("viewport") else "default")
                  + (f" {case['color_scheme']}" if case.get("color_scheme") else "")}
+        if guard_due is not None:
+            # CHG-1079: the guard runs once per precondition, after its first
+            # case loaded the page (a dev server compiles it on first load).
+            _guard(page, guard_due, timeout_ms, failures)
+            guard_due = None
+            reuse = False   # the guard left the page: the case loads it again
+        pre = case.get(CASE_PRECONDITION)
+        page_key = (case.get("path", "/"), id(pre)) if pre is not None else None
+        if pre is not None and id(pre) not in guarded:
+            guarded.add(id(pre))
+            guard_due = (case, where)
+        if page_key in gone:
+            failures.append({**where, **_miss(REDIRECT, case.get("path", "/"), gone[page_key] + " (no medido)"),
+                             "code": "BROWSER_PAGE_REDIRECTED:" + case["id"]})
+            continue
         try:
             misses = (case_mismatches(page, case, timeout_ms, reuse=True) if reuse
                       else case_mismatches(page, case, timeout_ms))
@@ -874,7 +1078,18 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
         except Exception as exc:
             misses = [_miss("navigation", "página cargada", type(exc).__name__)]
             key = None
+        if misses and pre is not None and not any(m["property"] == REDIRECT for m in misses):
+            # the same selector may exist on the page it went to (a login's h1)
+            misses = _gone(page, case) or misses
         if misses:
+            moved = [m for m in misses if m["property"] == REDIRECT]
+            if moved:
+                if page_key is not None and not reuse and "setup" not in case:
+                    gone[page_key] = moved[0]["observed"]
+                failures.extend({**where, **miss, "code": "BROWSER_PAGE_REDIRECTED:" + case["id"]}
+                                for miss in moved)
+                key = None
+                continue
             failures.extend({**where, **miss, "code": "BROWSER_ASSERTION_FAILED:" + case["id"]}
                             for miss in misses)
             if not any(m["property"] in ("setup", "navigation") for m in misses):
@@ -890,15 +1105,37 @@ def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[l
                                  "code": str(exc)})
         if clean:
             ready = key
+    if guard_due is not None:
+        _guard(page, guard_due, timeout_ms, failures)
     _unroute(page)
+    clear_precondition(page)
     return failures, 0
+
+
+def _guard(page, due, timeout_ms: int, failures: list) -> None:
+    case, where = due
+    try:
+        miss = check_guard(page, case, case[CASE_PRECONDITION], timeout_ms)
+    except BrowserBlocked:
+        raise
+    except Exception as exc:
+        miss = _miss("guard", "sin sesión va a su destino", type(exc).__name__)
+    if miss:
+        failures.append({**where, "id": "precondition-guard", "selector": "-", **miss,
+                         "code": "BROWSER_PRECONDITION_GUARD_FAILED"})
 
 
 def report(failures: list[dict], pending: int, total: int, pending_lot: int = 0) -> None:
     """Public visible tests: id, path, selector, viewport, property, expected
     and observed of each failure, compact, within the Worker's excerpt."""
     ids = list(dict.fromkeys(item["id"] for item in failures))
-    lines = [f"BROWSER_SUITE_FAILED: {len(ids)} de {total} casos fallan"
+    moved = list(dict.fromkeys((item["path"], item["observed"].replace(" (no medido)", ""))
+                               for item in failures if item.get("property") == REDIRECT))
+    # CHG-1079: a redirect is said once, first, as what it is.
+    lines = [f"BROWSER_PAGE_REDIRECTED: {path} fue a {to} "
+             f"({sum(1 for i in failures if i.get('property') == REDIRECT and i['path'] == path)} casos)"
+             for path, to in moved]
+    lines += [f"BROWSER_SUITE_FAILED: {len(ids)} de {total} casos fallan"
              + (f"; {pending} sin ejecutar por tiempo" if pending else "")
              + (f"; {pending_lot} PENDING_LOT" if pending_lot else "")]
     shown = 0

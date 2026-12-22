@@ -47,7 +47,8 @@ def test_the_48_codes_of_main_stay_byte_for_byte_and_in_order():
     for code, entry in before.items():
         assert json.dumps(now[code], ensure_ascii=False, indent=2) == json.dumps(
             entry, ensure_ascii=False, indent=2), code
-    assert list(now)[48:] == list(NEW)
+    # CHG-1079 adds its own lesson after these seven (test_chg1079_session_gate).
+    assert list(now)[48:48 + len(NEW)] == list(NEW)
 
 
 def test_every_new_code_is_what_the_governed_writer_accepts():

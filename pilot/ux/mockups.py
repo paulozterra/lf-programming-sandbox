@@ -45,12 +45,14 @@ from pathlib import Path
 SCHEMA = "SBX_PROTOTYPE_MOCKUPS_V1"
 FOLDER = "mockups"
 INDEX = "index.json"
-STATES = ("DEFAULT", "DIALOG_OPEN")
+STATES = ("DEFAULT", "DIALOG_OPEN", "VARIANT")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_FILE_BYTES = 4_000_000
 MAX_TOTAL_BYTES = 40_000_000
-MAX_CAPTURES = 48
-FILE = re.compile(r"(desktop|tablet|mobile)-(light|dark)-(default|dialog-open)(?:-[a-z0-9]{1,24})?\.png\Z")
+MAX_CAPTURES = 96        # CHG-1079: plus one capture per viewport for each named state variant
+FILE = re.compile(r"(desktop|tablet|mobile)-(light|dark)-(?:(?:default|dialog-open)(?:-[a-z0-9]{1,24})?"
+                  r"|variant-[a-z0-9-]{1,64})\.png\Z")
+VARIANT_KEY = re.compile(r"[A-Z][A-Z_]{0,31}\.[A-Z][A-Z0-9_]{0,31}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 CODE = re.compile(r"SBX-[A-Z0-9]+(?:-[A-Z0-9]+)*\Z")
 
@@ -64,10 +66,19 @@ def index_path(fixture: str) -> str:
 
 
 def file_name(viewport: str, theme: str, state: str, element: str | None = None) -> str:
+    """element: the dialog of a DIALOG_OPEN capture, or (CHG-1079) the
+    "<STATE>.<VARIANT>" of a VARIANT capture."""
     base = f"{viewport.lower()}-{theme.lower()}-{state.lower().replace('_', '-')}"
-    if element:
+    if element and state == "VARIANT":
+        base += "-" + element.lower().replace("_", "-").replace(".", "-")
+    elif element:
         base += "-" + element.rsplit("-EL-", 1)[-1].lower().replace("-", "")[:24]
     return base + ".png"
+
+
+def variants(spec: dict) -> list[str]:
+    """CHG-1079: "<STATE>.<VARIANT>" of each named variant of the spec's states."""
+    return sorted(f"{r['state']}.{r['variant']}" for r in spec.get("states") or [] if r.get("variant"))
 
 
 def png_size(raw: bytes) -> tuple[int, int] | None:
@@ -83,13 +94,18 @@ def dialog_elements(spec: dict) -> list[str]:
 
 
 def required(spec: dict) -> set[tuple]:
-    """(viewport, theme, state, element) the index must cover."""
+    """(viewport, theme, state, element) the index must cover.
+    CHG-1079: a named variant of a state ("VARIANT", "<STATE>.<VARIANT>"), once
+    per viewport in the spec's first theme (a reference of the layout it
+    opens; its colors are in the spec's criteria)."""
     out = set()
     for vp in spec["viewports"]:
         for theme in spec["themes"]:
             out.add((vp["code"], theme, "DEFAULT", None))
             for element in dialog_elements(spec):
                 out.add((vp["code"], theme, "DIALOG_OPEN", element))
+        for variant in variants(spec):
+            out.add((vp["code"], spec["themes"][0], "VARIANT", variant))
     return out
 
 
@@ -118,22 +134,25 @@ def validate_index(index, spec: dict, prototype_sha256: str | None) -> list[str]
     seen, files = set(), set()
     for row in captures:
         keys = {"file", "viewport", "theme", "state", "width", "height", "bytes", "sha256"}
-        if (not isinstance(row, dict) or not keys <= set(row) <= keys | {"element"}
+        if (not isinstance(row, dict) or not keys <= set(row) <= keys | {"element", "variant"}
                 or not FILE.fullmatch(str(row.get("file"))) or row.get("state") not in STATES
                 or not SHA256.fullmatch(str(row.get("sha256")))
                 or not all(isinstance(row.get(k), int) and row[k] > 0 for k in ("width", "height", "bytes"))
                 or row["bytes"] > MAX_FILE_BYTES
                 or ("element" in row) != (row.get("state") == "DIALOG_OPEN")
+                or ("variant" in row) != (row.get("state") == "VARIANT")
+                or ("variant" in row and not VARIANT_KEY.fullmatch(str(row["variant"])))
                 or ("element" in row and not CODE.fullmatch(str(row["element"])))):
             err.append("MOCKUPS_INDEX_INVALID")
             continue
-        if row["file"] != file_name(row["viewport"], row["theme"], row["state"], row.get("element")):
+        if row["file"] != file_name(row["viewport"], row["theme"], row["state"],
+                                    row.get("element") or row.get("variant")):
             err.append("MOCKUPS_FILE_NAME:" + row["file"])
         if row["viewport"] not in sizes or row["theme"] not in (spec.get("themes") or []):
             err.append("MOCKUPS_VIEWPORT_UNKNOWN:" + row["file"])
         elif (row["width"], row["height"]) != tuple(dsf * v for v in sizes[row["viewport"]]):
             err.append("MOCKUPS_SIZE:" + row["file"])
-        key = (row["viewport"], row["theme"], row["state"], row.get("element"))
+        key = (row["viewport"], row["theme"], row["state"], row.get("element") or row.get("variant"))
         if key in seen or row["file"] in files:
             err.append("MOCKUPS_DUPLICATE:" + row["file"])
         seen.add(key)
@@ -227,6 +246,16 @@ def capture(target: str, probe: dict, spec: dict, out: Path, executable: str | N
         if state is None:
             raise MockupsBlocked("MOCKUPS_DIALOG_STATE_MISSING:" + element)
         openers[element] = state.get("actions", [])
+    # CHG-1079: each named variant is opened with the probe state of the same
+    # state and variant.
+    variant_openers = {}
+    for key in variants(spec):
+        state_name, label = key.split(".", 1)
+        state = next((s for s in probe.get("states", [])
+                      if s.get("state") == state_name and s.get("variant") == label), None)
+        if state is None:
+            raise MockupsBlocked("MOCKUPS_VARIANT_STATE_MISSING:" + key)
+        variant_openers[key] = state.get("actions", [])
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     server = None
@@ -250,8 +279,10 @@ def capture(target: str, probe: dict, spec: dict, out: Path, executable: str | N
                 page = context.new_page()
                 for theme in spec["themes"]:
                     page.emulate_media(color_scheme=theme.lower())
-                    shots = [("DEFAULT", None, [])] + [("DIALOG_OPEN", e, openers[e]) for e in dialogs]
-                    for state, element, actions in shots:
+                    shots = [("DEFAULT", None, [], None)] + [("DIALOG_OPEN", e, openers[e], None) for e in dialogs]
+                    if theme == spec["themes"][0]:
+                        shots += [("VARIANT", None, variant_openers[v], v) for v in variants(spec)]
+                    for state, element, actions, variant in shots:
                         page.goto(url, wait_until="networkidle", timeout=timeout_ms)
                         measure._apply_theme(page, probe, theme)
                         for action in actions:
@@ -262,12 +293,18 @@ def capture(target: str, probe: dict, spec: dict, out: Path, executable: str | N
                                                                         timeout=timeout_ms)
                             elif "press" in action:
                                 page.keyboard.press(action["press"])
+                            elif "hover" in action:
+                                page.locator(action["hover"]).first.hover(timeout=timeout_ms)
+                            elif "focus" in action:
+                                page.locator(action["focus"]).first.focus(timeout=timeout_ms)
                         page.wait_for_timeout(300)
-                        name = file_name(vp["code"], theme, state, element)
+                        name = file_name(vp["code"], theme, state, element or variant)
                         page.screenshot(path=str(out / name), animations="disabled")
                         row = {"file": name, "viewport": vp["code"], "theme": theme, "state": state}
                         if element:
                             row["element"] = element
+                        if variant:
+                            row["variant"] = variant
                         rows.append(row)
                 context.close()
             browser.close()

@@ -31,7 +31,8 @@ def check(root: Path, suite_file: str, required: list[str], no_visual: bool = Fa
     (css) or a box: the screen's visual suite owns those values, and a
     characterization that pins them blocks the lot that implements the spec.
     Behavior is pinned with selector, text, title, count and viewport."""
-    from pilot.worker_v08.playwright_gate import BrowserBlocked, check_case
+    from pilot.worker_v08.playwright_gate import (BrowserBlocked, PRECONDITION_KEY, check_case,
+                                                  check_precondition)
     rel = Path(suite_file)
     if rel.is_absolute() or ".." in rel.parts or rel.suffix != ".json":
         raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
@@ -44,8 +45,16 @@ def check(root: Path, suite_file: str, required: list[str], no_visual: bool = Fa
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError) as exc:
         raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO") from exc
-    if not isinstance(data, dict) or set(data) != {"covers", "cases"}:
+    # CHG-1079: a characterization of a screen that needs a session may carry
+    # the suite's precondition (what the gate writes before the page loads).
+    if (not isinstance(data, dict) or not {"covers", "cases"} <= set(data)
+            or not set(data) <= {"covers", "cases", PRECONDITION_KEY}):
         raise CoverageBlocked("CARACTERIZACION_ARCHIVO_INVALIDO")
+    if PRECONDITION_KEY in data:
+        try:
+            check_precondition(data[PRECONDITION_KEY])
+        except BrowserBlocked as exc:
+            raise CoverageBlocked(str(exc)) from exc
     covers, cases = data["covers"], data["cases"]
     if (not isinstance(covers, list) or len(set(covers)) != len(covers)
             or set(covers) != set(required)):
