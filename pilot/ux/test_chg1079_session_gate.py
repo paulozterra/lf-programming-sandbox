@@ -562,6 +562,16 @@ def test_derive_review_and_mockups_keep_variants_apart():
 
 # --- point 11: gate time with more cases (MAX_CASES) --------------------------------
 
+def test_the_case_cap_is_300_in_the_generator_and_the_gate(tmp_path):
+    """Owner decision 22/12/2026: 200 -> 300, the same in both; one more is refused."""
+    assert visual_tests.MAX_CASES == gate.MAX_CASES == 300
+    _, cases = _many(49)
+    assert len(cases) == 300 and len(load(tmp_path, {"covers": [], "cases": cases}, "ok")) == 300
+    extra = {**cases[0], "id": "one-more"}
+    with pytest.raises(gate.BrowserBlocked, match="BROWSER_SUITE_INVALID"):
+        load(tmp_path, {"covers": [], "cases": cases + [extra]}, "over")
+
+
 def _many(n_elements: int) -> tuple[str, list[dict]]:
     """A session page with n elements and a panel a click opens (a variant), and
     a passing suite of 6 cases per element (3 viewports x 2 themes) plus one
@@ -590,9 +600,9 @@ def _many(n_elements: int) -> tuple[str, list[dict]]:
 
 @browser_only
 @pytest.mark.parametrize("n_elements", [33, 49])          # 204 and 300 cases
-def test_gate_time_with_more_cases_and_a_precondition(browser, tmp_path, n_elements, monkeypatch):
+def test_gate_time_with_more_cases_and_a_precondition(browser, tmp_path, n_elements):
     page, cases = _many(n_elements)
-    monkeypatch.setattr(gate, "MAX_CASES", max(gate.MAX_CASES, len(cases)))
+    assert len(cases) <= gate.MAX_CASES       # the owner's cap (22/12/2026), not a patched one
     with site({"/pantalla": page, "/acceso": ACCESS}):
         result = run(gate, browser, load(tmp_path, {"covers": [], "precondition": PRECONDITION, "cases": cases}))
     print("CHG1079_GATE_TIME", json.dumps({"cases": len(cases), "navigations": result["navigations"],
@@ -620,6 +630,16 @@ def frontend():
                         "--port", str(gate.FRONTEND_PORT)], ROOT)
     try:
         gate.wait_local(gate.FRONTEND_PORT, proc, name="FRONTEND")
+        # The dev server compiles a route on its first request; on a CI runner
+        # that can take longer than a case's timeout. Compile the pages these
+        # tests visit first (the login is where the Home goes without session),
+        # so what is compared is the gate, not the first compile.
+        import urllib.request
+        for path in ("/saly-login", "/sbx-b2b-login", "/saly-inicio"):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{gate.FRONTEND_PORT}{path}", timeout=180).read()
+            except Exception:
+                pass
         yield proc
     finally:
         gate._stop(proc)
