@@ -1667,8 +1667,82 @@
         "SBX-SALY-LOGIN-VR-LINKS": "da59ab4c11060bd48119967f3f2064a3a73b1995c3c5a7fd9526095e11a8ae9c",
         "SBX-SALY-LOGIN-VR-TYPE": "0253871dd9a2384ad58614503b1b9a4fd61acaa4d9a67f967f1ee3f39d1e5177"
       }
+    },
+    {
+      "area": "DATA",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V4__sbx_saly_home.sql",
+          "sha256": "397d970206d7d8fa716799bcdf9c305c551422016ff8680a53f4c47fd4cbd667"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U4__sbx_saly_home.sql",
+          "sha256": "50183ae99e2c1d73a72d6e96eeb50c3a2e2e7c65f02bb4623ab43fa857de2ad1"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "b3e8879d8ac325c6bd2eb0f59449c8a1cd007d1b",
+      "reasons": [],
+      "request": "req-1571",
+      "requirement_ids": [
+        "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED"
+      ],
+      "rule_codes": [
+        "SBX-SALY-HOME-R-DATA-PORTAL-SEED"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-HOME-R-DATA-PORTAL-SEED": "6f532c0609e8143fdab288af91242b9ba06de721a523ec1ed6f8773e4e0cf2c7"
+      },
+      "status": "ATTESTED"
+    },
+    {
+      "area": "CONTRATO",
+      "endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "files": [
+        {
+          "path": "contracts/sbx-saly-home.openapi.yaml",
+          "sha256": "d2f9309ca01e3fd468f6a286f0673be8169cfff2d86f2438235c9c187bdc8a53"
+        }
+      ],
+      "lot": "SOL-C5bbde0cd4605",
+      "merge_sha": "9d079f9dae18865b56ea925e257ee12daef12239",
+      "reasons": [],
+      "request": "req-1571",
+      "requirement_ids": [
+        "REQ-SBX-SALY-HOME-R-A11Y-INTERACTION",
+        "REQ-SBX-SALY-HOME-R-ATTENTION-SECTION",
+        "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION",
+        "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION-BACKEND",
+        "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED-BACKEND",
+        "REQ-SBX-SALY-HOME-R-DESIGN-TOKENS",
+        "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+        "REQ-SBX-SALY-HOME-R-HOME-OPERATIONAL",
+        "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API",
+        "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API-FRONTEND",
+        "REQ-SBX-SALY-HOME-R-INT-HOME-API",
+        "REQ-SBX-SALY-HOME-R-INT-HOME-API-FRONTEND",
+        "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+        "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED-FRONTEND",
+        "REQ-SBX-SALY-HOME-R-LOGOUT",
+        "REQ-SBX-SALY-HOME-R-MAKER-CHECKER",
+        "REQ-SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+        "REQ-SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+        "REQ-SBX-SALY-HOME-R-QUICK-ACCESS",
+        "REQ-SBX-SALY-HOME-R-RECENT-OPERATIONS",
+        "REQ-SBX-SALY-HOME-R-RESP-VIEWPORTS",
+        "REQ-SBX-SALY-HOME-R-SECTION-STATES",
+        "REQ-SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+        "REQ-SBX-SALY-HOME-R-SUPPORT-PENDING",
+        "REQ-SBX-SALY-HOME-R-THEME-RESOLUTION"
+      ],
+      "rule_codes": [],
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "7a6e83ffba1d6c23a15a9d48ae28dcdb1716d3ab"
+  "source_main_sha": "9d079f9dae18865b56ea925e257ee12daef12239"
 }
