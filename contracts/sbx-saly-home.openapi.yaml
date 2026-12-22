@@ -1,0 +1,265 @@
+openapi: 3.0.3
+info:
+  title: Saly Empresas Inicio
+  version: '1.0.0'
+  description: >-
+    Contrato de Inicio (SBX-SALY-HOME) del portal SALY_EMPRESAS. Expone el contexto
+    autorizado del usuario (corporaciones, empresas y permisos) y los datos de Inicio
+    del alcance elegido (tareas por atender y operaciones recientes). Ambas operaciones
+    exigen la sesión emitida por SBX-SALY-LOGIN: Authorization: Bearer <session_token>,
+    nunca en cookies, URL, query ni logs. Una sesión rechazada responde 401 con
+    session_rejected, trace_code y correlation_id; el cliente borra el token guardado y
+    va a /saly-login. Cada error del servidor lleva trace_code y correlation_id. No se
+    declaran 400 ni 422: una petición inválida se responde con 403. El cierre de sesión
+    lo define el contrato del login (POST /api/saly/auth/logout) y no se repite aquí.
+    Derivado de la ficha SBX-SALY-HOME y de SBX-SALY-LOGIN v6.4.
+paths:
+  /api/saly/context:
+    get:
+      operationId: salyContext
+      security:
+        - bearerAuth: []
+      description: >-
+        Sin body ni query. Devuelve el nombre del usuario, su perfil, los permisos de la
+        sesión, las corporaciones y las empresas que puede elegir; solo lista lo autorizado.
+        Con ese contexto el cliente arma los selectores de Corporación y Empresa (la
+        opción «Todas las empresas» la agrega el cliente) y el menú por permiso. Al
+        cambiar el contexto se descartan los datos del alcance anterior, se recalcula el
+        menú y se vuelve a Inicio. Sin token o con sesión rechazada responde 401 y no se
+        muestran datos. Un fallo no controlado responde 500.
+      x-requirement-ids:
+        - REQ-SBX-SALY-HOME-R-A11Y-INTERACTION
+        - REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION
+        - REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION-BACKEND
+        - REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED-BACKEND
+        - REQ-SBX-SALY-HOME-R-DESIGN-TOKENS
+        - REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE
+        - REQ-SBX-SALY-HOME-R-INT-CONTEXT-API
+        - REQ-SBX-SALY-HOME-R-INT-CONTEXT-API-FRONTEND
+        - REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED
+        - REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED-FRONTEND
+        - REQ-SBX-SALY-HOME-R-LOGOUT
+        - REQ-SBX-SALY-HOME-R-NAV-BY-PERMISSION
+        - REQ-SBX-SALY-HOME-R-PLACEHOLDER-MODULES
+        - REQ-SBX-SALY-HOME-R-RESP-VIEWPORTS
+        - REQ-SBX-SALY-HOME-R-SIDEBAR-COLLAPSE
+        - REQ-SBX-SALY-HOME-R-THEME-RESOLUTION
+      responses:
+        '200':
+          description: Contexto autorizado de la sesión.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [companies, corporations, permissions, profile, user_display_name]
+                properties:
+                  companies:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Company'
+                  corporations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Corporation'
+                  permissions:
+                    type: array
+                    items:
+                      type: string
+                      enum: [home, people, upload, offboard, approvals, review, advances, payments, reports, history]
+                  profile:
+                    type: string
+                  user_display_name:
+                    type: string
+        '401':
+          description: Sesión rechazada; el cliente borra el token guardado y va a /saly-login.
+          x-error-codes: [SBX-SALY-HOME-E-SESSION-EXPIRED]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRejected'
+        '500':
+          description: Error no controlado.
+          x-error-codes: [SBX-SALY-HOME-E-UNEXPECTED]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnexpected'
+  /api/saly/home:
+    get:
+      operationId: salyHome
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: corporation
+          in: query
+          required: true
+          description: Código de una corporación autorizada.
+          schema:
+            type: string
+        - name: company
+          in: query
+          required: true
+          description: Código de una empresa autorizada de la corporación, o all para todas.
+          schema:
+            type: string
+      description: >-
+        Devuelve los datos de Inicio del alcance elegido. Faltan corporation o company,
+        el código no existe o no está autorizado, o la empresa no pertenece a la
+        corporación: responde 403 con SBX-SALY-HOME-E-FORBIDDEN (el contrato no declara
+        400 ni 422). Las tareas que requieren atención (cargas por revisar y excepciones)
+        van sumadas por tipo con su cantidad; sin el permiso approvals el campo
+        tasks viene null. Las operaciones recientes (recent_operations) vienen ya ordenadas
+        de la más nueva a la más antigua, como máximo 3; sin el permiso history el campo
+        recent_operations viene null. Un error al cargar es un estado de error de la sección y no equivale
+        a cero. Sin token o con sesión rechazada responde 401. Falla de la base de datos:
+        503 con SBX-SALY-HOME-E-LOAD; otro fallo no controlado: 500.
+      x-requirement-ids:
+        - REQ-SBX-SALY-HOME-R-ATTENTION-SECTION
+        - REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION-BACKEND
+        - REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED-BACKEND
+        - REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE
+        - REQ-SBX-SALY-HOME-R-HOME-OPERATIONAL
+        - REQ-SBX-SALY-HOME-R-INT-HOME-API
+        - REQ-SBX-SALY-HOME-R-INT-HOME-API-FRONTEND
+        - REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED
+        - REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED-FRONTEND
+        - REQ-SBX-SALY-HOME-R-MAKER-CHECKER
+        - REQ-SBX-SALY-HOME-R-QUICK-ACCESS
+        - REQ-SBX-SALY-HOME-R-RECENT-OPERATIONS
+        - REQ-SBX-SALY-HOME-R-SECTION-STATES
+        - REQ-SBX-SALY-HOME-R-SUPPORT-PENDING
+      responses:
+        '200':
+          description: Datos de Inicio del alcance.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [recent_operations, scope, tasks]
+                properties:
+                  recent_operations:
+                    type: array
+                    nullable: true
+                    maxItems: 3
+                    description: Máximo 3, de la más nueva a la más antigua; null sin el permiso history.
+                    items:
+                      $ref: '#/components/schemas/RecentOperation'
+                  scope:
+                    $ref: '#/components/schemas/Scope'
+                  tasks:
+                    type: array
+                    nullable: true
+                    description: Pendientes sumados por tipo; null sin el permiso approvals.
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '401':
+          description: Sesión rechazada; el cliente borra el token guardado y va a /saly-login.
+          x-error-codes: [SBX-SALY-HOME-E-SESSION-EXPIRED]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRejected'
+        '403':
+          description: Petición no autorizada o inválida; no se declara 400 ni 422.
+          x-error-codes: [SBX-SALY-HOME-E-FORBIDDEN]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorForbidden'
+        '500':
+          description: Error no controlado.
+          x-error-codes: [SBX-SALY-HOME-E-UNEXPECTED]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnexpected'
+        '503':
+          description: Datos de Inicio no disponibles.
+          x-error-codes: [SBX-SALY-HOME-E-LOAD]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorLoad'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    SessionRejected:
+      type: object
+      additionalProperties: false
+      required: [session_rejected, trace_code, correlation_id]
+      properties:
+        session_rejected:
+          type: string
+          enum: [MISSING, INVALID, EXPIRED, REPLACED, LOGGED_OUT]
+        trace_code: {type: string}
+        correlation_id: {type: string}
+    Corporation:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: {type: string}
+        name: {type: string}
+    Company:
+      type: object
+      additionalProperties: false
+      required: [code, corporation_code, name]
+      properties:
+        code: {type: string}
+        corporation_code: {type: string}
+        name: {type: string}
+    Scope:
+      type: object
+      additionalProperties: false
+      required: [company, corporation, label]
+      properties:
+        company: {type: string, description: Código de empresa o all.}
+        corporation: {type: string}
+        label: {type: string}
+    Task:
+      type: object
+      additionalProperties: false
+      required: [count, label, task_type]
+      properties:
+        count: {type: integer, minimum: 1}
+        label: {type: string}
+        task_type: {type: string, enum: [LOAD_REQUESTS, HR_EXCEPTIONS]}
+    RecentOperation:
+      type: object
+      additionalProperties: false
+      required: [company_code, company_name, label, operation_date, status]
+      properties:
+        company_code: {type: string}
+        company_name: {type: string}
+        label: {type: string}
+        operation_date: {type: string, format: date}
+        status: {type: string}
+    ErrorForbidden:
+      type: object
+      additionalProperties: false
+      required: [correlation_id, error_code, trace_code]
+      properties:
+        correlation_id: {type: string}
+        error_code: {type: string, enum: [SBX-SALY-HOME-E-FORBIDDEN]}
+        trace_code: {type: string}
+    ErrorLoad:
+      type: object
+      additionalProperties: false
+      required: [correlation_id, error_code, trace_code]
+      properties:
+        correlation_id: {type: string}
+        error_code: {type: string, enum: [SBX-SALY-HOME-E-LOAD]}
+        trace_code: {type: string}
+    ErrorUnexpected:
+      type: object
+      additionalProperties: false
+      required: [correlation_id, error_code, trace_code]
+      properties:
+        correlation_id: {type: string}
+        error_code: {type: string, enum: [SBX-SALY-HOME-E-UNEXPECTED]}
+        trace_code: {type: string}
