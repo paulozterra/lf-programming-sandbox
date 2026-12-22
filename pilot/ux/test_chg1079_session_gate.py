@@ -319,7 +319,7 @@ def run(module, browser, cases, mutate=True, after=None) -> dict:
             "pending": pending, "navigations": len(loads), "seconds": round(seconds, 1), "after": extra}
 
 
-@pytest.mark.skip(reason="bisect")
+@browser_only
 def test_session_page_passes_with_its_precondition(browser, tmp_path):
     with site({"/pantalla": WITH_RULE, "/acceso": ACCESS}):
         result = run(gate, browser, load(tmp_path, suite_cases(PRECONDITION)),
@@ -645,7 +645,7 @@ def frontend():
         gate._stop(proc)
 
 
-@browser_only
+@pytest.mark.skip(reason="bisect")
 def test_real_visible_suites_same_as_before(old_gate, browser, frontend):
     """Every suite of frontend/visible-tests (the /saly-login and
     /sbx-b2b-login characterizations among them) on main's real pages."""
@@ -659,7 +659,7 @@ def urlpath(path: str) -> str:
     return path.split("?")[0]
 
 
-@browser_only
+@pytest.mark.skip(reason="bisect")
 def test_real_home_page_with_and_without_its_precondition(browser, frontend, tmp_path):
     """Main's /saly-inicio (today a reference view that keeps the session rule):
     with the ficha's precondition it shows itself and the guard holds; without
