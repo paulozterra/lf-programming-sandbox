@@ -86,7 +86,8 @@ def test_sizes_theme_and_session_are_the_logins():
     assert sizes["drawer_max"] == 900
     theme = home[f"{H}-R-THEME-RESOLUTION"]
     assert theme["shared_with"] == "SBX-SALY-LOGIN-R-THEME-RESOLUTION"
-    assert {k: v for k, v in theme.items() if k != "shared_with"} \
+    # CHG-1152: "placement" (top bar from 768 px, «Mi perfil» everywhere) is the Home's own.
+    assert {k: v for k, v in theme.items() if k not in ("shared_with", "placement")} \
         == login["SBX-SALY-LOGIN-R-THEME-RESOLUTION"]
     transport = home[f"{H}-R-INT-SESSION-REQUIRED"]["transport"]
     issued = login[transport["defined_by"]]

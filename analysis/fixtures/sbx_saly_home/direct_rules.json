@@ -40,7 +40,7 @@
       "source_ref": "supabase://lf_ops.reglas/9454",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9954",
       "categoria": "UX",
-      "descripcion": "La barra superior tiene dos selectores: Corporación y Empresa. Solo listan lo autorizado; Empresa incluye «Todas las empresas». Al cambiar, se descartan los datos del alcance anterior, se recalcula el menú y se vuelve a Inicio."
+      "descripcion": "Desde 901 px la barra superior tiene dos selectores: Corporación y Empresa; hasta 900 px, un botón en una segunda fila abre «Seleccionar contexto» y nada se aplica hasta «Aplicar selección». Solo listan lo autorizado; Empresa incluye «Todas las empresas». Al cambiar, se descartan los datos del alcance anterior, se recalcula el menú y se vuelve a Inicio."
     },
     {
       "code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
@@ -70,7 +70,7 @@
       "source_ref": "supabase://lf_ops.reglas/9457",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9957",
       "categoria": "UX",
-      "descripcion": "Inicio muestra lo que requiere atención y accesos a operaciones; no muestra indicadores, montos, saldos ni gráficos sin fuente definida."
+      "descripcion": "Inicio muestra lo que requiere atención y accesos a operaciones; no muestra indicadores, montos, saldos ni gráficos sin fuente definida. Lo que solo está en el prototipo (notificaciones, etiqueta «Nuevo», tarjeta de novedad, avisos emergentes, detalle de una operación, «Vista de demostración» y su pie) no se construye ni se examina."
     },
     {
       "code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
@@ -80,7 +80,7 @@
       "source_ref": "supabase://lf_ops.reglas/9458",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9958",
       "categoria": "UX",
-      "descripcion": "Si el usuario puede consultar autorizaciones, se listan los pendientes del alcance sumados por tipo, con su cantidad. Con permiso de revisión se describe la acción; sin él se aclara que es solo seguimiento. Cada tarjeta y el enlace «Ver autorizaciones» llevan a Autorizaciones."
+      "descripcion": "Si el usuario puede consultar autorizaciones, se listan los pendientes del alcance sumados por tipo, con su cantidad. Con permiso de revisión se describe la acción; sin él se aclara que es solo seguimiento. Cada tarjeta y el enlace «Ver autorizaciones» llevan a Autorizaciones. En tableta y móvil es un panel plegable que empieza abierto y su encabezado muestra la suma de pendientes si cargó, hay permiso y es mayor que cero."
     },
     {
       "code": "SBX-SALY-HOME-R-QUICK-ACCESS",
@@ -90,7 +90,7 @@
       "source_ref": "supabase://lf_ops.reglas/9459",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9959",
       "categoria": "UX",
-      "descripcion": "Se muestran como tarjetas solo las funciones habilitadas: Colaboradores, Nueva carga, Bajas, Autorizaciones, Pagos, Reportes."
+      "descripcion": "Se muestran como tarjetas solo las funciones habilitadas: Colaboradores, Nueva carga, Bajas, Autorizaciones, Pagos, Reportes. En móvil, con más de 4 habilitados, se ven los 4 primeros y «Ver todos los accesos»."
     },
     {
       "code": "SBX-SALY-HOME-R-RECENT-OPERATIONS",
@@ -100,7 +100,7 @@
       "source_ref": "supabase://lf_ops.reglas/9460",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9960",
       "categoria": "UX",
-      "descripcion": "Con permiso de historial se muestra una tabla de las 3 operaciones más recientes del alcance, de la más nueva a la más antigua, con Empresa, Operación, Fecha y Estado, y el enlace «Ver historial»."
+      "descripcion": "Con permiso de historial se muestra una tabla de las 3 operaciones más recientes del alcance, de la más nueva a la más antigua, con Empresa, Operación, Fecha y Estado, y el enlace «Ver historial». En tableta y móvil es un panel plegable: abierto en tableta, cerrado en móvil."
     },
     {
       "code": "SBX-SALY-HOME-R-SECTION-STATES",
@@ -170,7 +170,7 @@
       "source_ref": "supabase://lf_ops.reglas/9467",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9967",
       "categoria": "UX",
-      "descripcion": "«Contáctenos» abre un aviso: el canal oficial de soporte todavía no está definido y no se envía ningún dato."
+      "descripcion": "«Contáctenos» abre un aviso: el canal oficial de soporte todavía no está definido y no se envía ningún dato. En móvil, el botón fijo «Soporte por WhatsApp» abre el mismo aviso."
     },
     {
       "code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
@@ -190,7 +190,7 @@
       "source_ref": "supabase://lf_ops.reglas/9469",
       "association_ref": "supabase://lf_ops.reglas_pantallas/9969",
       "categoria": "THEME",
-      "descripcion": "Selector de tema en la barra superior (Automático, Claro, Oscuro); preferencia guardada, luego sistema, luego claro."
+      "descripcion": "Selector de tema (Automático, Claro, Oscuro) en la barra superior desde 768 px y en «Mi perfil» en todos los tamaños, sincronizados; preferencia guardada, luego sistema, luego claro."
     },
     {
       "code": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
@@ -457,7 +457,42 @@
         "obligation_areas": [
           "BACKEND",
           "FRONTEND"
-        ]
+        ],
+        "compact": {
+          "topbar_selectors_min_width_px": 901,
+          "max_width_px": 900,
+          "button": {
+            "element": "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+            "row": "TOPBAR_SECOND_ROW",
+            "width": "FULL",
+            "lines": [
+              "CORPORATION_NAME",
+              "SCOPE"
+            ],
+            "scope_all_label": "Todas las empresas autorizadas",
+            "scope_company": "COMPANY_NAME",
+            "accessible_label": "Cambiar corporación o empresa"
+          },
+          "dialog": {
+            "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+            "title": "Seleccionar contexto",
+            "note": "Solo empresas autorizadas de la corporación.",
+            "selectors": [
+              "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+              "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY"
+            ],
+            "apply": "SBX-SALY-HOME-EL-CONTEXT-APPLY"
+          },
+          "on_corporation_change_in_dialog": [
+            "RELOAD_COMPANIES",
+            "SELECT_ALL_COMPANIES"
+          ],
+          "applies_only_on": "SBX-SALY-HOME-EL-CONTEXT-APPLY",
+          "on_apply_changed": "on_change",
+          "on_apply_unchanged": "CLOSE",
+          "focus_returns_to": "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -507,7 +542,39 @@
     {
       "code": "SBX-SALY-HOME-R-HOME-OPERATIONAL",
       "valor_config": {
-        "kpis": false
+        "kpis": false,
+        "mobile_texts": {
+          "subtitle": {
+            "element": "SBX-SALY-HOME-EL-SCOPE-LABEL",
+            "label": "Tu operación, en un solo lugar."
+          },
+          "other_viewports": "UNCHANGED",
+          "owner_decision_date": "2026-12-21"
+        },
+        "prototype_only_not_built": {
+          "items": [
+            "NOTIFICATIONS",
+            "NEW_BADGE",
+            "NEWS_CARD",
+            "TOASTS",
+            "OPERATION_DETAIL",
+            "DEMO_VIEW",
+            "DEMO_FOOTER"
+          ],
+          "labels": [
+            "notificaciones",
+            "etiqueta «Nuevo»",
+            "tarjeta de novedad",
+            "avisos emergentes",
+            "detalle de una operación",
+            "«Vista de demostración»",
+            "pie de demostración"
+          ],
+          "build": false,
+          "examine": false,
+          "even_if_in_mockups": true,
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -516,7 +583,31 @@
         "requires_permission": "approvals",
         "review_permission": "review",
         "link_label": "Ver autorizaciones",
-        "target": "/saly-autorizaciones"
+        "target": "/saly-autorizaciones",
+        "collapsible": {
+          "viewports": [
+            "viewport_tablet",
+            "viewport_mobile"
+          ],
+          "toggle": "SBX-SALY-HOME-EL-ATTENTION-TOGGLE",
+          "aria_expanded": true,
+          "initial": {
+            "viewport_tablet": "OPEN",
+            "viewport_mobile": "OPEN"
+          },
+          "owner_decision_date": "2026-12-21"
+        },
+        "pending_total": {
+          "element": "SBX-SALY-HOME-EL-ATTENTION-COUNT",
+          "label": "{cantidad} pendientes",
+          "shown_when": [
+            "LOADED",
+            "PERMITTED",
+            "TOTAL_GREATER_THAN_ZERO"
+          ],
+          "error_is_not_zero_ref": "SBX-SALY-HOME-R-SECTION-STATES",
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -559,7 +650,20 @@
             "description": "Consultar reportes",
             "route": "/saly-reportes"
           }
-        ]
+        ],
+        "mobile": {
+          "visible_first": 4,
+          "order": "items",
+          "toggle": {
+            "element": "SBX-SALY-HOME-EL-QUICK-TOGGLE",
+            "label_collapsed": "Ver todos los accesos",
+            "label_expanded": "Ver menos",
+            "aria_expanded": true,
+            "shown_when_enabled_over": 4
+          },
+          "from_width_px_all_enabled": 768,
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -575,7 +679,21 @@
         ],
         "requires_permission": "history",
         "link_label": "Ver historial",
-        "target": "/saly-historial"
+        "target": "/saly-historial",
+        "collapsible": {
+          "viewports": [
+            "viewport_tablet",
+            "viewport_mobile"
+          ],
+          "toggle": "SBX-SALY-HOME-EL-RECENT-TOGGLE",
+          "aria_expanded": true,
+          "initial": {
+            "viewport_tablet": "OPEN",
+            "viewport_mobile": "CLOSED"
+          },
+          "mobile_as_list_ref": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -685,7 +803,26 @@
     {
       "code": "SBX-SALY-HOME-R-SUPPORT-PENDING",
       "valor_config": {
-        "channel": "SUPPORT_CHANNEL_PENDING"
+        "channel": "SUPPORT_CHANNEL_PENDING",
+        "mobile_button": {
+          "element": "SBX-SALY-HOME-EL-SUPPORT-WHATSAPP",
+          "label": "Soporte por WhatsApp",
+          "position": "FIXED_BOTTOM",
+          "viewports": [
+            "viewport_mobile"
+          ],
+          "opens": "SAME_NOTICE",
+          "notice_of": "SBX-SALY-HOME-EL-SUPPORT",
+          "channel": null,
+          "phone_number": null,
+          "sends_data": false,
+          "hidden_when": [
+            "DRAWER_OPEN",
+            "DIALOG_OPEN"
+          ],
+          "menu_entry_kept": "SBX-SALY-HOME-EL-SUPPORT",
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -717,7 +854,19 @@
           "key": "sbx-saly-theme"
         },
         "shared_with": "SBX-SALY-LOGIN-R-THEME-RESOLUTION",
-        "profile_ref": "P3.7"
+        "profile_ref": "P3.7",
+        "placement": {
+          "topbar_selector": {
+            "element": "SBX-SALY-HOME-EL-THEME-SELECTOR",
+            "min_width_px": 768
+          },
+          "profile_selector": {
+            "element": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+            "viewports": "ALL"
+          },
+          "synchronized": true,
+          "owner_decision_date": "2026-12-21"
+        }
       }
     },
     {
@@ -807,6 +956,24 @@
           "tablet": "PROTOTYPE",
           "desktop": "PROTOTYPE",
           "viewports_ref": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+          "owner_decision_date": "2026-12-21"
+        },
+        "applies_to_v3_elements": {
+          "elements": [
+            "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+            "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+            "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+            "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+            "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+            "SBX-SALY-HOME-EL-CONTEXT-APPLY",
+            "SBX-SALY-HOME-EL-QUICK-TOGGLE",
+            "SBX-SALY-HOME-EL-ATTENTION-TOGGLE",
+            "SBX-SALY-HOME-EL-RECENT-TOGGLE",
+            "SBX-SALY-HOME-EL-SUPPORT-WHATSAPP"
+          ],
+          "keyboard": true,
+          "focus_visible": true,
+          "touch_target_ref": "touch_target",
           "owner_decision_date": "2026-12-21"
         }
       }

@@ -40,6 +40,79 @@
       ]
     },
     {
+      "code": "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "{corporación} · {alcance}",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+        "rule_refs": [
+          "SBX-SALY-HOME-R-CONTEXT-SELECTION"
+        ]
+      },
+      "accessible_label": "Cambiar corporación o empresa"
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+      "status": "VIGENTE",
+      "role": "CONTEXT_DIALOG",
+      "label_visible": "Seleccionar contexto",
+      "component_token": "saly_card",
+      "actions": [
+        "SBX-SALY-HOME-EL-CONTEXT-APPLY"
+      ],
+      "rule_refs": [
+        "supabase://lf_ops.reglas/9454"
+      ]
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-NOTE",
+      "status": "VIGENTE",
+      "role": "HEADER_LABEL",
+      "label_visible": "Solo empresas autorizadas de la corporación.",
+      "component_token": "type_secondary"
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+      "status": "VIGENTE",
+      "role": "CONTEXT_SELECTOR",
+      "label_visible": "Corporación",
+      "component_token": "saly_input_default",
+      "field": "SBX-SALY-HOME-F-CORPORATION",
+      "rule_refs": [
+        "supabase://lf_ops.reglas/9454"
+      ]
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+      "status": "VIGENTE",
+      "role": "CONTEXT_SELECTOR",
+      "label_visible": "Empresa",
+      "component_token": "saly_input_default",
+      "field": "SBX-SALY-HOME-F-COMPANY",
+      "rule_refs": [
+        "supabase://lf_ops.reglas/9454"
+      ]
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-CONTEXT-APPLY",
+      "status": "VIGENTE",
+      "role": "PRIMARY_CTA",
+      "label_visible": "Aplicar selección",
+      "component_token": "saly_cta_primary",
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "SUBMIT_FORM",
+        "target": null,
+        "rule_refs": [
+          "SBX-SALY-HOME-R-CONTEXT-SELECTION"
+        ]
+      }
+    },
+    {
       "code": "SBX-SALY-HOME-EL-THEME-SELECTOR",
       "status": "VIGENTE",
       "role": "THEME_SELECTOR",
@@ -80,6 +153,22 @@
         "SBX-SALY-HOME-EL-PROFILE-LOGOUT",
         "SBX-SALY-HOME-EL-PROFILE-LOGOUT-ALL"
       ]
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+      "status": "VIGENTE",
+      "role": "THEME_SELECTOR",
+      "label_visible": "Tema visual",
+      "component_token": "saly_input_default",
+      "options": [
+        "Automático",
+        "Claro",
+        "Oscuro"
+      ],
+      "rule_refs": [
+        "supabase://lf_ops.reglas/9469"
+      ],
+      "synchronized_with": "SBX-SALY-HOME-EL-THEME-SELECTOR"
     },
     {
       "code": "SBX-SALY-HOME-EL-PROFILE-CHANGE-PASSWORD",
@@ -283,6 +372,25 @@
       }
     },
     {
+      "code": "SBX-SALY-HOME-EL-SUPPORT-WHATSAPP",
+      "status": "VIGENTE",
+      "role": "SUPPORT_LINK",
+      "label_visible": "Soporte por WhatsApp",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": null,
+        "rule_refs": [
+          "SBX-SALY-HOME-R-SUPPORT-PENDING"
+        ]
+      },
+      "info_dialog": {
+        "title": "Contáctenos",
+        "message": "El canal oficial de soporte aún no está definido. No se envía ningún dato."
+      }
+    },
+    {
       "code": "SBX-SALY-HOME-EL-HEADING",
       "status": "VIGENTE",
       "role": "HEADING",
@@ -294,7 +402,10 @@
       "status": "VIGENTE",
       "role": "HEADER_LABEL",
       "label_visible": "{alcance} · Consulta lo que requiere atención y continúa con tu operación.",
-      "component_token": "type_secondary"
+      "component_token": "type_secondary",
+      "label_by_viewport": {
+        "viewport_mobile": "Tu operación, en un solo lugar."
+      }
     },
     {
       "code": "SBX-SALY-HOME-EL-ATTENTION-HEADING",
@@ -302,6 +413,28 @@
       "role": "HEADING",
       "label_visible": "Requieren atención",
       "component_token": "type_card"
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-ATTENTION-TOGGLE",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "Requieren atención",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": "SBX-SALY-HOME-EL-ATTENTION-CARD",
+        "rule_refs": [
+          "SBX-SALY-HOME-R-ATTENTION-SECTION"
+        ]
+      }
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-ATTENTION-COUNT",
+      "status": "VIGENTE",
+      "role": "HEADER_LABEL",
+      "label_visible": "{cantidad} pendientes",
+      "component_token": "type_secondary"
     },
     {
       "code": "SBX-SALY-HOME-EL-ATTENTION-CARD",
@@ -444,11 +577,50 @@
       "permission": "reports"
     },
     {
+      "code": "SBX-SALY-HOME-EL-QUICK-TOGGLE",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "Ver todos los accesos",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": null,
+        "rule_refs": [
+          "SBX-SALY-HOME-R-QUICK-ACCESS"
+        ]
+      },
+      "label_alt": "Ver menos",
+      "expands": [
+        "SBX-SALY-HOME-EL-QUICK-PEOPLE",
+        "SBX-SALY-HOME-EL-QUICK-UPLOAD",
+        "SBX-SALY-HOME-EL-QUICK-OFFBOARD",
+        "SBX-SALY-HOME-EL-QUICK-APPROVALS",
+        "SBX-SALY-HOME-EL-QUICK-PAYMENTS",
+        "SBX-SALY-HOME-EL-QUICK-REPORTS"
+      ]
+    },
+    {
       "code": "SBX-SALY-HOME-EL-RECENT-HEADING",
       "status": "VIGENTE",
       "role": "HEADING",
       "label_visible": "Operaciones recientes",
       "component_token": "type_card"
+    },
+    {
+      "code": "SBX-SALY-HOME-EL-RECENT-TOGGLE",
+      "status": "VIGENTE",
+      "role": "SECONDARY_CTA",
+      "label_visible": "Operaciones recientes",
+      "component_token": null,
+      "interaction": {
+        "kind": "BUTTON",
+        "behavior": "NO_FUNCTIONAL_DESTINATION",
+        "target": "SBX-SALY-HOME-EL-RECENT-TABLE",
+        "rule_refs": [
+          "SBX-SALY-HOME-R-RECENT-OPERATIONS"
+        ]
+      }
     },
     {
       "code": "SBX-SALY-HOME-EL-RECENT-TABLE",
