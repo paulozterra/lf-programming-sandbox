@@ -376,6 +376,10 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                 if "CONTEXT_BUDGET_EXCEEDED" not in str(exc):
                     raise
             if over is not None and over <= 0:
+                # CHG-1202: also the files the lot will write (its literal
+                # write paths): the programmer learns it before writing.
+                _path_order(root, [*artifacts, *(p for p in paths if not set(p) & set("*?["))],
+                            strict=False)
                 statuses = {"route_ekb": ekb_status, "request_memory": memory_status}
                 if view_extra:
                     statuses["reuse_view"] = "REUSE_VIEW_LOT:CONTEXT_BUDGET"
@@ -427,6 +431,24 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         memory_extra, memory_status, ekb, ekb_manifest, ekb_status = start
         rounds, fixed = done + FIT_ROUNDS, None
     blocked("CP34_CONTEXT_EXCEEDS_MAX_CONTEXT_BYTES")
+
+
+def _path_order(root: Path, written, *, strict: bool = True) -> None:
+    """CHG-1202: main's tracked files plus what this registration writes must
+    sort the same as text and as the Worker's folder walk (path_order);
+    otherwise the Worker would refuse this task and every later one. Not
+    strict (the context count, also used outside a checkout): a folder that
+    is not a Git work tree is not checked here; the seal always is."""
+    from path_order import PathOrderConflict, check_tree
+    if not strict and subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+                                     capture_output=True).returncode != 0:
+        return
+    try:
+        check_tree(root, add=written)
+    except PathOrderConflict as exc:
+        blocked(str(exc))
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
+        blocked("ORDEN_RUTAS_NO_VERIFICABLE")
 
 
 def _lot_request_memory(root: Path, folder: Path, lot: dict, task_name: str,
@@ -516,6 +538,8 @@ def seal_lot(root: Path, folder: Path, lot: dict, mapped: dict,
         pass
     for name in ("profile.md", "skills.md", "receipt.json"):
         git(root, "cat-file", "-e", f"{head}:.lf/worker-context/{task_name}/{name}")
+    # CHG-1202: the committed tree the Worker will list, as it lists it.
+    _path_order(root, ())
     sealed = dict(spec, base_head_sha=head,
                   source_snapshot_sha256=source_snapshot_sha256(root))
     # Validate the sealed input against the identical Worker parser used in

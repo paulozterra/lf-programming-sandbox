@@ -609,6 +609,7 @@
 | CHG-1153 | ADDITIVE | Las pruebas de la ficha del Home usan un registro fijo de prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |
 | CHG-1200 | EDITORIAL | route-rehearsal: fecha del pedido y especificación visual sintética en t7-dry, y tipo context-split para el reparto en T7, CP3.6 y la red de CP3.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1565 |
 | CHG-1201 | ADDITIVE | Política C despacha el Train de una etiqueta del owner que no lo arrancó (PR etiquetado en conflicto y limpio después, o su Train cancelado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1568 |
+| CHG-1202 | ADDITIVE | El índice de referencias ordena igual que su carpeta y la ruta comprueba el orden de rutas que compara el Worker |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1604 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

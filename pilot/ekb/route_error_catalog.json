@@ -2055,6 +2055,41 @@
           "CI"
         ]
       }
+    },
+    "ORDEN_DE_RUTAS_DISTINTO_EN_EL_WORKER": {
+      "categoria": "ENGINEERING_ORCHESTRATION",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Un archivo junto a una carpeta que empieza con su mismo nombre hace que el Worker rechace la tarea por el orden de las rutas",
+      "descripcion": "El primer lote por referencias del Home (CHG-1049) dejaba el índice referencias.json junto a la carpeta referencias/. El Worker lista el repositorio dos veces y exige las dos listas iguales y en el mismo orden: git ordena como texto y el punto va antes que la barra; el recorrido de carpetas ordena por partes y la carpeta va antes. Mismo conjunto, otro orden: la T40 del examen falló con TRACKED_SOURCE_UNIVERSE_MISMATCH sin faltantes ni sobrantes. En main habría frenado todas las tareas siguientes.",
+      "patron": "El Worker o la T40 fallan con TRACKED_SOURCE_UNIVERSE_MISMATCH missing=[] extra=[] después de agregar un archivo o carpeta cuyo nombre empieza con el de una carpeta vecina seguido de un carácter que ordena antes que la barra (espacio, guion o punto, entre otros)",
+      "causa_raiz": "El código que agregó la ruta probó sus archivos sin pasar por el Worker real, cuya verificación de la copia de trabajo compara el orden de texto de git con el orden por carpetas del recorrido del disco",
+      "prevencion": "La ruta comprueba los dos órdenes del Worker (pilot/worker_v08/path_order.py) en el registro, en la prueba previa y antes de cobrar un intento, en la compuerta de la referencia del examen y en el CI de todo PR; los nombres nuevos de la ruta usan un guion bajo, que ordena igual de las dos formas, y todo cambio que agregue archivos al lote se ensaya con el Worker original",
+      "validacion": "pilot/worker_v08/test_chg1202_path_order.py predice exactamente lo que acepta y rechaza el Worker original y el CI corre path_order.py sobre el árbol del PR",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "git",
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "REGISTRO",
+          "CI"
+        ]
+      }
     }
   }
 }

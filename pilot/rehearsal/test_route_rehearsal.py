@@ -1937,3 +1937,30 @@ def test_clean_label_replay_sees_github_as_of_the_moment():
     assert [m for m, _ in real.sent if m != "GET"] == []
     runs = replay.request("GET", "/actions/workflows/sandbox-train.yml/runs?event=workflow_dispatch&per_page=100")
     assert [r["status"] for r in runs["workflow_runs"]][-1] == "queued"
+
+
+def test_reference_lot_runs_in_the_workers_environment_with_no_token(monkeypatch, tmp_path):
+    """CHG-1202: req-1571's Home lot by reference through the original Worker
+    and its visible commands; the examiner job (Worker environment), no token."""
+    assert "reference-lot" in rr.KINDS and "reference-lot" in rr.PRECHECK_KINDS
+    assert "reference-lot" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[5]).write_text(json.dumps({"status": "REHEARSAL_REFERENCE_LOT_DONE",
+                                             "facts": {"status": "REHEARSAL_REFERENCE_LOT_DONE",
+                                                       "worker_preflight": "PASS"}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.reference_lot_side(tmp_path, tmp_path)
+    assert value["facts"]["worker_preflight"] == "PASS"
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("reference_lot_worker.py")
+    assert seen["argv"][3] == seen["argv"][4] == str(tmp_path) and seen["argv"][6] == "--commands"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV)
+    assert seen["timeout"] == rr.REFERENCE_LOT_TIMEOUT
+    diff = rr.diff_sides("reference-lot", {"facts": {"worker_preflight": "TRACKED_SOURCE_UNIVERSE_MISMATCH"}},
+                         {"facts": {"worker_preflight": "PASS"}})
+    assert diff["changed"] == ["worker_preflight"]

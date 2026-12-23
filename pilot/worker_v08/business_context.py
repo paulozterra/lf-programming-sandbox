@@ -66,7 +66,7 @@ REEXAMINED_FILE = "reglas_reexaminadas.json"
 REEXAMINED_LIST = "reglas_reexaminadas_lista.json"
 REEXAMINED_LIST_NOTE = ("CHG-1112: el lote no cupo con el texto de estas reglas en el contexto; "
                         "aquí va su lista (código y título) y el texto completo está en "
-                        "reglas_reexaminadas.json por referencia (ver referencias.json). Léelo: "
+                        "reglas_reexaminadas.json por referencia (ver referencias_indice.json). Léelo: "
                         "su examen las vuelve a examinar y deben seguir cumpliéndose tal cual.")
 REEXAMINED_NOTE = ("CHG-1112: reglas que ya se cumplían con el código reutilizado y que este "
                    "lote reescribe (sus archivos están en tu escritura). Su examen las vuelve a "

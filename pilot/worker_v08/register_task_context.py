@@ -575,7 +575,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     # CHG-1049: only when the plan marks the lot (no split fits): the named
     # screen-wide material leaves the model's context for an exact reference.
     # The file stays, byte for byte, under referencias/ in the same folder
-    # (protected, out of context_path_patterns); referencias.json, in the
+    # (protected, out of context_path_patterns); its index (INDEX,
+    # referencias_indice.json since CHG-1202), in the
     # context, gives its path, size and sha256. Absent -> identical to before.
     referenced: dict[str, bytes] = {}
     if reference_material is not None:
@@ -601,9 +602,9 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     names.extend(sorted(business))
     references_raw = None
     if referenced:
-        from context_references import index_bytes, reference_path
+        from context_references import INDEX, index_bytes, reference_path
         references_raw = index_bytes(task_name, referenced)
-        names.append("referencias.json")
+        names.append(INDEX)
     # T56: known errors from the EKB, looked up by a trusted step (already
     # sanitised). Absent → byte-identical to registrations before T56.
     if ekb_markdown is not None:
@@ -700,7 +701,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                            **({"reutilizacion_lote.json": digest(reuse_view)}
                               if reuse_view is not None else {}),
                            **{k: digest(v) for k, v in sorted(business.items())},
-                           **({"referencias.json": digest(references_raw)}
+                           **({INDEX: digest(references_raw)}
                               if references_raw is not None else {}),
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
                            **({"ekb_manifest.json": digest(ekb_manifest)}

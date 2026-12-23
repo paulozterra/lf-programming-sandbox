@@ -123,12 +123,24 @@ def pending_exam(data: Path, task: str) -> dict | None:
 def reference_gate_detail(control: Path, source: Path, raw_task: dict, task: str,
                           patch: str) -> tuple[str, str] | None:
     """None if the reference passes T7/T8 (or they do not apply), else
-    (REFERENCE_T7 | REFERENCE_T8, public motive). Same trusted gate code as
+    (REFERENCE_T7 | REFERENCE_T8 | REFERENCE_PATH_ORDER, public motive). Same trusted gate code as
     the Worker run. The motive is exactly what a proposal's feedback gets
     (CHG-0961): T7 the reuse-component-guard reason, T8 "<rule_id>:<code>"
     per violation. The T40 prints only the code (reference_gate_failure);
     publish_exam shows the motive to the examiner."""
     from native_run import _reuse_gate, _rule_gate, _rule_receipts
+    # CHG-1202: the reference must leave main in an order the Worker accepts
+    # (a proposal is refused for it before its attempt is charged).
+    # A folder that is not a Git work tree is not checked here: the T40 still
+    # runs the reference through the Worker, whose own check is the last word.
+    from path_order import PathOrderConflict, check_tree, patch_paths
+    written, deleted = patch_paths(patch)
+    try:
+        check_tree(source, add=written, remove=deleted)
+    except PathOrderConflict as exc:
+        return "REFERENCE_PATH_ORDER", str(exc).split(" ", 1)[0]
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError):
+        pass
     applies, failure = _reuse_gate(source, raw_task, patch)
     if applies and failure is not None:
         return "REFERENCE_T7", failure

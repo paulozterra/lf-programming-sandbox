@@ -254,6 +254,9 @@ def _run(control: Path, source: Path, proposal_checkout: Path, private: Path,
     try:
         proposal = parse_patch_proposal(submitted["proposal"], spec)
         facts = inspect_patch(proposal, spec)
+        # CHG-1202: the Worker's two orders of main with this proposal on it.
+        from native_run import proposal_path_order
+        proposal_path_order(source, facts)
     except (ValueError, PatchValidationError) as exc:
         report["envelope"] = _check("FAIL", _public_text(f"PROPOSAL_INVALID: {exc}", private))
         report["status"] = "FAIL"

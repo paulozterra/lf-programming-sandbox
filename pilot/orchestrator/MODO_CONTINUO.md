@@ -43,6 +43,7 @@ Los comandos Python generados por `generate_chain` usan `lf-python`, enlazado po
 - Buscar, leer o descifrar exámenes ocultos (`pilot/holdouts/`).
 - Poner etiquetas ni abrir o fusionar PRs a mano.
 - Tocar `vendor/`, `pilot/holdouts/`, `.github/` ni `pilot/sandbox_train*.py`.
+- Crear un archivo o carpeta cuyo nombre empiece con el de una carpeta vecina seguido de un carácter que ordena antes que `/` (espacio `!` `"` `#` `$` `%` `&` `'` `(` `)` `*` `+` `,` `-` `.`): por ejemplo `saly-inicio.tsx` junto a la carpeta `saly-inicio/`, o `saly-x.tsx` (o la carpeta `saly-x/`) junto a `saly/`. El Worker ordena las rutas de dos formas y debe obtener lo mismo; si no, rechaza esa tarea y todas las siguientes. La prueba previa y el envío lo rechazan sin cobrar intento, con `ORDEN_RUTAS_INCOMPATIBLE:<archivo>:<carpeta>/` (CHG-1202): usa `_` en vez de `-` o `.`, o pon el archivo dentro de la carpeta. Si el choque viene de las rutas que te asigna el lote, avisa: es de la ruta.
 
 ## Quién hace qué
 | Paso | Responsable |
