@@ -108,7 +108,9 @@ def test_a_new_file_with_a_literal_fails_the_check(tmp_path):
     ("pilot/orchestrator/MODO_CONTINUO.md", True),
     (".lf/worker-context/t/x.py", True), ("analysis/fixtures/f/x.ts", True),
     ("deploy/packages/x.js", True), ("pilot/registry/x.py", True), ("standards/changes/x.py", True),
-    ("pilot/orchestrator/chain_lots.py", False), ("pilot/orchestrator/programmer_env.sh", False),
+    ("pilot/orchestrator/chain_lots.py", False), ("pilot/orchestrator/examiner_env.sh", False),
+    # CHG-1206: the programmer bootstrap runs alone, before any clone.
+    ("pilot/orchestrator/programmer_env.sh", True),
     (".github/workflows/ci.yml", False), ("standards/tools/changes.py", False),
     ("analysis/host/x.py", False),
 ])

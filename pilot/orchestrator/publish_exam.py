@@ -40,6 +40,7 @@ import argparse
 import ast
 import contextlib
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -48,6 +49,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "vendor/programming-agent/src"))
@@ -1287,7 +1296,7 @@ def gate_source(root: Path, a):
     try:
         spec, artifacts = gate.simulated_registration(
             ROOT, root, a.request, a.task, a.worktree, base,
-            project=getattr(a, "project_ref", None) or "lf_java")
+            project=getattr(a, "project_ref", None) or route_identity.PROJECT_REF)
     except gate.GateSpecUnresolved as exc:
         raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
     if plan_unverified:
@@ -1536,7 +1545,7 @@ def rehearse(root: Path, a, v2: bool):
 
 def lifecycle_api(path):
     """Read live authorization via the examiner's authenticated gh session."""
-    return json.loads(subprocess.run(["gh", "api", "repos/paulozterra/lf-programming-sandbox/" + path],
+    return json.loads(subprocess.run(["gh", "api", f"repos/{route_identity.ROUTE_REPO}/" + path],
                                      check=True, capture_output=True, text=True, timeout=30).stdout)
 
 
@@ -1559,7 +1568,7 @@ def main() -> int:
                    help="optional local round-trip; without it T40 verifies decryption")
     p.add_argument("--derived-from", required=True)
     p.add_argument("--python", default=sys.executable)
-    p.add_argument("--project-ref", default="lf_java")
+    p.add_argument("--project-ref", default=route_identity.PROJECT_REF)
     p.add_argument("--trace", type=Path, required=True,
                    help="T40: JSON {FAIL_CODE: rule:<id>|contract:<path>|request:<slug> ...|env:<why>}; "
                         "CHG-0916: or {trace, derived_from, expects} per case (required for a new exam)")

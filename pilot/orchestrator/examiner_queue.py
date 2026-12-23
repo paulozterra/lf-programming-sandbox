@@ -32,15 +32,24 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.orchestrator.lot_recovery import public_task, template_spec_sha256, variant_original
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = _project_Path(__file__).resolve().parents[2]
-REPO = "paulozterra/lf-programming-sandbox"
-BOT = "github-actions[bot]"
+REPO = route_identity.ROUTE_REPO
+BOT = route_identity.ACTIONS_BOT
 LABEL = "exam-request"
 BLOCKED_LABEL = "examiner-blocked"
 WORKING_LABEL = "examiner-working"

@@ -47,15 +47,25 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-REPO = "paulozterra/lf-programming-sandbox"
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
 REHEARSAL_PATH = ".github/workflows/exam-rehearsal.yml"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 BRANCH = re.compile(r"exam/([a-z][a-z0-9_-]{0,31})\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 # The verdict line exam_rehearsal.py prints (the same pattern CP3.6 reads).
@@ -185,8 +195,9 @@ def task_job(jobs, task: str) -> int:
 
 
 def exam_pr(api, task: str, head_sha: str) -> dict:
-    rows = api.get(f"pulls?state=open&head=paulozterra:exam/{task}&per_page=10")
-    rows = [r for r in rows if isinstance(r, dict) and (r.get("head") or {}).get("ref") == f"exam/{task}"
+    branch = f"exam/{task}"
+    rows = api.get(f"pulls?state=open&head={route_identity.head_filter(branch)}&per_page=10")
+    rows = [r for r in rows if isinstance(r, dict) and (r.get("head") or {}).get("ref") == branch
             and ((r.get("head") or {}).get("repo") or {}).get("full_name") == REPO] \
         if isinstance(rows, list) else []
     if len(rows) != 1 or type(rows[0].get("number")) is not int:

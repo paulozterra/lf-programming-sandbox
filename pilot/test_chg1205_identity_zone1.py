@@ -72,17 +72,18 @@ def test_zone1_has_no_identity_literal_left():
 
 
 def test_inventory_totals_after_zone1():
-    """CHG-1204 recount minus this PR's uses (before -> after)."""
+    """CHG-1204 recount minus this PR's uses (before -> after). Later E0 PRs
+    (CHG-1206 on) only remove uses: the totals never go back above these."""
     totals = {k: v["uses"] for k, v in inventory()["totals"].items()}
-    assert totals["repo"] == 46 - 10
-    assert totals["merge_subject"] == 19 - 2
-    assert totals["bot"] == 100 - 6
-    assert totals["project_ref"] == 19 - 7
+    assert totals["repo"] <= 46 - 10
+    assert totals["merge_subject"] <= 19 - 2
+    assert totals["bot"] <= 100 - 6
+    assert totals["project_ref"] <= 19 - 7
     # Untouched in this PR: guards, head filters, the environment's repository,
     # checks, labels and branch prefixes (frozen in E0).
-    assert totals["repo_env_guard"] == 28 and totals["head_filter"] == 9
-    assert totals["repo_env_other"] == 32 and totals["required_check"] == 31
-    assert totals["label"] == 271 and totals["branch_prefix"] == 312
+    assert totals["repo_env_guard"] <= 28 and totals["head_filter"] <= 9
+    assert totals["repo_env_other"] <= 32 and totals["required_check"] <= 31
+    assert totals["label"] <= 271 and totals["branch_prefix"] <= 312
 
 
 # ---- each replaced constant equals its old literal ------------------------
@@ -253,5 +254,7 @@ def test_consumers_are_the_config_files_and_zone1():
     out = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "route_identity", "--",
                           "*.py", "*.sh", "*.yml", ":!*test_*.py"],
                          capture_output=True, text=True, check=True).stdout.split()
-    assert sorted(out) == sorted([".github/workflows/ci.yml", "pilot/config/route_identity.py",
-                                  "pilot/config/route_identity_inventory.py", *ZONE1])
+    # Zone 1 and the config files; the later zones add theirs (CHG-1206 on),
+    # and each later zone's test lists its consumers exactly.
+    assert {".github/workflows/ci.yml", "pilot/config/route_identity.py",
+            "pilot/config/route_identity_inventory.py", *ZONE1} <= set(out)

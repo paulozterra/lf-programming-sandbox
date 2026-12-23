@@ -25,8 +25,18 @@ with an earlier attempt that ran jobs is never relaunched again.
 Public GitHub metadata only: nothing here reads, decrypts or infers an exam.
 """
 from __future__ import annotations
+import importlib.util
 
 from datetime import datetime, timezone
+from pathlib import Path
+
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 REHEARSE_STEP = "Rehearse this authorized task with the original Worker"
 REHEARSE_JOB_PREFIX = "rehearse_task ("
@@ -57,7 +67,7 @@ PRE_REHEARSE_STEPS = (
     "Check live request lifecycle for this task",
 )
 REHEARSAL_PATH = ".github/workflows/exam-rehearsal.yml"
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 MARKER = "LF_T40_INFRA_RERUN"
 # A first attempt older than this is never relaunched (GitHub refuses reruns
 # of old runs, and a relaunch that cannot be dispatched must not hold the
@@ -264,7 +274,7 @@ def check(read, job_id: int, head_sha: str, now: datetime | None = None) -> tupl
 def already_announced(comments, task: str, run_id: int) -> bool:
     marker = f"<!-- {MARKER}:{task}:{int(run_id)} -->"
     return any(marker in str(c.get("body") or "") for c in comments or []
-               if isinstance(c, dict) and (c.get("user") or {}).get("login") == "github-actions[bot]")
+               if isinstance(c, dict) and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT)
 
 
 def line(*, repo: str, task: str, run_id: int, step: str, where: str, attempt: int = 1) -> str:
