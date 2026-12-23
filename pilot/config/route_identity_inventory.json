@@ -1,0 +1,494 @@
+{
+ "schema_version": "LF_ROUTE_IDENTITY_INVENTORY_V1",
+ "note": "CHG-1204: usos de la identidad de la ruta escritos a mano, por archivo; regenerar con pilot/config/route_identity_inventory.py --write",
+ "excluded": [
+  {
+   "prefix": "apps/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "backend/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "contracts/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "db/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "frontend/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "pilot/orchestrator/chain_plans/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "pilot/runs/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "pilot/worker_v08/native_tasks/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "supabase/migrations/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "vendor/",
+   "reason": "código del vendor fijado (su procedencia se verifica); no se toca"
+  },
+  {
+   "prefix": "pilot/lf_producers_pinned/",
+   "reason": "productores LF fijados por hash; no se tocan"
+  },
+  {
+   "prefix": "pilot/lf_profiles_pinned/",
+   "reason": "perfiles LF fijados por hash; no se tocan"
+  },
+  {
+   "prefix": "pilot/holdouts/",
+   "reason": "exámenes cifrados (regla 4); no se leen ni se tocan"
+  },
+  {
+   "prefix": "evidence/",
+   "reason": "evidencia histórica ya integrada; sus bytes no cambian"
+  },
+  {
+   "prefix": ".lf/",
+   "reason": "contexto generado de cada tarea registrada (PR de registro); datos, no código"
+  },
+  {
+   "prefix": "analysis/fixtures/",
+   "reason": "fichas, especificación visual, suites y capturas (PR UX); datos"
+  },
+  {
+   "prefix": "deploy/packages/",
+   "reason": "paquetes de despliegue de cada pedido (PR de paquete); datos"
+  },
+  {
+   "prefix": "pilot/registry/",
+   "reason": "registro de implementados (PR del registro); datos"
+  },
+  {
+   "prefix": "standards/changes/",
+   "reason": "CHG de cada cambio, también los de cierre; datos"
+  },
+  {
+   "prefix": "pilot/config/route_identity.py",
+   "reason": "la fuente única de estos valores"
+  },
+  {
+   "prefix": "pilot/config/route_identity_inventory.py",
+   "reason": "el inventario nombra los literales que busca"
+  },
+  {
+   "prefix": "test_*.py, *_test.py, */tests/",
+   "reason": "las pruebas fijan los bytes esperados: cada constante reemplazada se compara con su valor anterior"
+  },
+  {
+   "prefix": "(otras extensiones)",
+   "reason": ".json y .md no se escanean: plantillas, recibos, registros, CHG, informes e instrucciones son datos o texto cuyos bytes no cambian en E0"
+  }
+ ],
+ "totals": {
+  "repo": {
+   "files": 43,
+   "uses": 46
+  },
+  "owner": {
+   "files": 3,
+   "uses": 3
+  },
+  "name": {
+   "files": 0,
+   "uses": 0
+  },
+  "head_filter": {
+   "files": 3,
+   "uses": 9
+  },
+  "merge_subject": {
+   "files": 13,
+   "uses": 19
+  },
+  "repo_env_guard": {
+   "files": 20,
+   "uses": 28
+  },
+  "repo_env_other": {
+   "files": 25,
+   "uses": 32
+  },
+  "bot": {
+   "files": 56,
+   "uses": 100
+  },
+  "required_check": {
+   "files": 5,
+   "uses": 31
+  },
+  "project_ref": {
+   "files": 14,
+   "uses": 19
+  },
+  "label": {
+   "files": 69,
+   "uses": 271
+  },
+  "branch_prefix": {
+   "files": 65,
+   "uses": 312
+  },
+  "split": {
+   "files": 0,
+   "uses": 0
+  }
+ },
+ "kinds": {
+  "repo": {
+   "pilot/auto_integrate.py": 1,
+   "pilot/deploy/generate_package.py": 1,
+   "pilot/metrics/request_timeline.py": 1,
+   "pilot/orchestrator/atomize.py": 1,
+   "pilot/orchestrator/blocked_lot.py": 1,
+   "pilot/orchestrator/chain_contract.py": 2,
+   "pilot/orchestrator/chain_lots.py": 1,
+   "pilot/orchestrator/exam_t40_failure.py": 1,
+   "pilot/orchestrator/examiner_claim.py": 1,
+   "pilot/orchestrator/examiner_queue.py": 1,
+   "pilot/orchestrator/implemented_registry.py": 1,
+   "pilot/orchestrator/issue_intake.py": 1,
+   "pilot/orchestrator/native_infra_retry.py": 1,
+   "pilot/orchestrator/native_verified_integration.py": 1,
+   "pilot/orchestrator/package_to_lots.py": 1,
+   "pilot/orchestrator/programmer_claim.py": 1,
+   "pilot/orchestrator/programmer_env.sh": 2,
+   "pilot/orchestrator/programmer_queue.py": 1,
+   "pilot/orchestrator/publish_exam.py": 1,
+   "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
+   "pilot/orchestrator/route_tool_defect.py": 1,
+   "pilot/orchestrator/t40_infra_rerun.py": 1,
+   "pilot/orchestrator/t7_entry.py": 1,
+   "pilot/rehearsal/blocked_lot_rehearsal.py": 1,
+   "pilot/rehearsal/closure_auto_rehearsal.py": 1,
+   "pilot/rehearsal/early_t40_rehearsal.py": 1,
+   "pilot/rehearsal/exam_withdrawal.py": 2,
+   "pilot/rehearsal/retire_trigger_rehearsal.py": 1,
+   "pilot/rehearsal/variant_path_rehearsal.py": 1,
+   "pilot/rehearsal/wake_ready_rehearsal.py": 1,
+   "pilot/request_failure_notify.py": 1,
+   "pilot/t7_generated_ci.py": 1,
+   "pilot/tools/measure_watchdog.py": 1,
+   "pilot/train_handoff.py": 1,
+   "pilot/ux/ux_issue.py": 1,
+   "pilot/worker_v08/native_feedback_delivery.py": 1,
+   "pilot/worker_v08/native_format_fix.py": 1,
+   "pilot/worker_v08/native_precheck.py": 1,
+   "pilot/worker_v08/native_push_failure_notify.py": 1,
+   "pilot/worker_v08/native_run_history.py": 1,
+   "pilot/worker_v08/native_s2_signal.py": 1,
+   "pilot/worker_v08/register_task_context.py": 1,
+   "pilot/worker_v08/run_live_pilot.py": 1
+  },
+  "owner": {
+   "pilot/orchestrator/chain_lots.py": 1,
+   "pilot/orchestrator/native_verified_integration.py": 1,
+   "standards/tools/changes.py": 1
+  },
+  "name": {},
+  "head_filter": {
+   "pilot/orchestrator/exam_t40_failure.py": 1,
+   "pilot/orchestrator/issue_intake.py": 2,
+   "pilot/request_failure_notify.py": 6
+  },
+  "merge_subject": {
+   "pilot/auto_integrate.py": 1,
+   "pilot/deploy/generate_package.py": 1,
+   "pilot/orchestrator/chain_lots.py": 2,
+   "pilot/orchestrator/implemented_registry.py": 1,
+   "pilot/orchestrator/intervention_report.py": 4,
+   "pilot/orchestrator/lifecycle_test_support.py": 1,
+   "pilot/orchestrator/pg06_baseline.py": 1,
+   "pilot/orchestrator/request_lifecycle.py": 2,
+   "pilot/orchestrator/reuse_assessment.py": 1,
+   "pilot/rehearsal/exam_parity.py": 1,
+   "pilot/rehearsal/variant_path_rehearsal.py": 1,
+   "pilot/sandbox_train.py": 1,
+   "pilot/train_handoff.py": 2
+  },
+  "repo_env_guard": {
+   "pilot/auto_integrate.py": 1,
+   "pilot/orchestrator/blocked_lot.py": 1,
+   "pilot/orchestrator/chain_lots.py": 2,
+   "pilot/orchestrator/exam_t40_failure.py": 1,
+   "pilot/orchestrator/intervention_report.py": 1,
+   "pilot/orchestrator/issue_intake.py": 1,
+   "pilot/orchestrator/native_verified_integration.py": 2,
+   "pilot/orchestrator/pg06_baseline.py": 1,
+   "pilot/orchestrator/pg37_publish.py": 2,
+   "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
+   "pilot/orchestrator/t7_entry.py": 1,
+   "pilot/request_failure_notify.py": 1,
+   "pilot/request_stage_watchdog.py": 1,
+   "pilot/sandbox_train.py": 5,
+   "pilot/t7_generated_ci.py": 1,
+   "pilot/train_handoff.py": 2,
+   "pilot/worker_v08/native_feedback_delivery.py": 1,
+   "pilot/worker_v08/native_format_fix.py": 1,
+   "pilot/worker_v08/native_precheck.py": 1,
+   "pilot/worker_v08/native_s2_signal.py": 1
+  },
+  "repo_env_other": {
+   "pilot/audit/auditor_job.py": 2,
+   "pilot/audit/request_trigger.py": 2,
+   "pilot/deploy/generate_package.py": 1,
+   "pilot/orchestrator/decision_packet.py": 1,
+   "pilot/orchestrator/examiner_claim_watchdog.py": 1,
+   "pilot/orchestrator/ficha_gaps_notice.py": 1,
+   "pilot/orchestrator/intervention_report.py": 1,
+   "pilot/orchestrator/programmer_watchdog.py": 1,
+   "pilot/orchestrator/request_finalize.py": 4,
+   "pilot/orchestrator/request_lifecycle.py": 1,
+   "pilot/orchestrator/visible_contract_notice.py": 1,
+   "pilot/rehearsal/blocked_lot_rehearsal.py": 1,
+   "pilot/rehearsal/early_t40_rehearsal.py": 1,
+   "pilot/rehearsal/exam_rule_coverage_rehearsal.py": 1,
+   "pilot/rehearsal/route_rehearsal.py": 2,
+   "pilot/rehearsal/t9_report_rehearsal.py": 1,
+   "pilot/rehearsal/variant_path_rehearsal.py": 1,
+   "pilot/sandbox_train.py": 2,
+   "pilot/ux/ux_issue.py": 1,
+   "pilot/ux/ux_notice.py": 1,
+   "pilot/ux/ux_review_request.py": 1,
+   "pilot/ux/ux_watchdog.py": 1,
+   "pilot/worker_v08/native_format_activation.py": 1,
+   "pilot/worker_v08/native_format_history.py": 1,
+   "pilot/worker_v08/native_run_history.py": 1
+  },
+  "bot": {
+   ".github/workflows/audit-publish.yml": 1,
+   ".github/workflows/chain-lots.yml": 2,
+   ".github/workflows/deploy-package.yml": 2,
+   ".github/workflows/native-verified-integration.yml": 2,
+   ".github/workflows/pg37-evidence.yml": 2,
+   ".github/workflows/t7-request.yml": 2,
+   "pilot/analysis_report_notification.py": 1,
+   "pilot/audit/audit_lifecycle.py": 1,
+   "pilot/audit/auditor_job.py": 2,
+   "pilot/auto_integrate.py": 1,
+   "pilot/closure_policy.py": 1,
+   "pilot/deploy/generate_package.py": 1,
+   "pilot/exam_issue_lifecycle.py": 1,
+   "pilot/exam_policy.py": 2,
+   "pilot/github_tokens.py": 1,
+   "pilot/orchestrator/blocked_lot.py": 1,
+   "pilot/orchestrator/bot_ci_retry.py": 1,
+   "pilot/orchestrator/bot_main_update.py": 1,
+   "pilot/orchestrator/chain_lots.py": 11,
+   "pilot/orchestrator/closed_request_drafts.py": 1,
+   "pilot/orchestrator/conflict_integration_replay.py": 1,
+   "pilot/orchestrator/decision_packet.py": 1,
+   "pilot/orchestrator/exam_t40_failure.py": 1,
+   "pilot/orchestrator/examiner_claim.py": 1,
+   "pilot/orchestrator/examiner_queue.py": 1,
+   "pilot/orchestrator/feedback_scope.py": 1,
+   "pilot/orchestrator/ficha_gaps_notice.py": 1,
+   "pilot/orchestrator/intervention_report.py": 4,
+   "pilot/orchestrator/issue_intake.py": 3,
+   "pilot/orchestrator/native_route_recovery.py": 2,
+   "pilot/orchestrator/pg37_publish.py": 1,
+   "pilot/orchestrator/programmer_label.py": 1,
+   "pilot/orchestrator/programmer_queue.py": 1,
+   "pilot/orchestrator/programmer_watchdog.py": 1,
+   "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
+   "pilot/orchestrator/request_finalize.py": 1,
+   "pilot/orchestrator/request_memory.py": 2,
+   "pilot/orchestrator/route_tool_defect.py": 1,
+   "pilot/orchestrator/t40_infra_rerun.py": 1,
+   "pilot/orchestrator/visible_contract_notice.py": 1,
+   "pilot/rehearsal/retire_trigger_rehearsal.py": 1,
+   "pilot/rehearsal/variant_path_rehearsal.py": 5,
+   "pilot/request_failure_notify.py": 13,
+   "pilot/sandbox_train.py": 1,
+   "pilot/sandbox_train_merge.py": 4,
+   "pilot/ux/ux_issue.py": 1,
+   "pilot/ux/ux_notice.py": 1,
+   "pilot/ux/ux_request.py": 1,
+   "pilot/ux/ux_review_request.py": 1,
+   "pilot/ux/ux_watchdog.py": 1,
+   "pilot/worker_v08/native_feedback_delivery.py": 1,
+   "pilot/worker_v08/native_format_fix.py": 1,
+   "pilot/worker_v08/native_format_history.py": 1,
+   "pilot/worker_v08/native_precheck.py": 1,
+   "pilot/worker_v08/native_push_failure_notify.py": 2,
+   "pilot/worker_v08/native_s2_signal.py": 1
+  },
+  "required_check": {
+   ".github/workflows/ci.yml": 12,
+   "pilot/auto_integrate.py": 7,
+   "pilot/orchestrator/generated_conflict_recovery.py": 4,
+   "pilot/orchestrator/pg06_baseline.py": 2,
+   "pilot/sandbox_train.py": 6
+  },
+  "project_ref": {
+   "pilot/orchestrator/atomize.py": 1,
+   "pilot/orchestrator/context_fit.py": 1,
+   "pilot/orchestrator/exam_reference_gate.py": 1,
+   "pilot/orchestrator/native_lot_registration.py": 1,
+   "pilot/orchestrator/package_to_lots.py": 1,
+   "pilot/orchestrator/prepare_selector.sh": 2,
+   "pilot/orchestrator/publish_exam.py": 2,
+   "pilot/orchestrator/selector_db.py": 1,
+   "pilot/rehearsal/context_budget.py": 3,
+   "pilot/rehearsal/reference_gate.py": 1,
+   "pilot/rehearsal/reference_lot_worker.py": 1,
+   "pilot/rehearsal/reuse_attested.py": 2,
+   "pilot/worker_v08/exam_rehearsal.py": 1,
+   "pilot/worker_v08/lf_rule_context.py": 1
+  },
+  "label": {
+   ".github/ISSUE_TEMPLATE/nuevo-pedido.yml": 1,
+   ".github/workflows/audit-auditor.yml": 2,
+   ".github/workflows/audit-publish.yml": 1,
+   ".github/workflows/audit-request.yml": 1,
+   ".github/workflows/chain-lots.yml": 2,
+   ".github/workflows/ci.yml": 2,
+   ".github/workflows/exam-rehearsal-retire.yml": 3,
+   ".github/workflows/native-verified-integration.yml": 1,
+   ".github/workflows/request-failure-watchdog.yml": 2,
+   ".github/workflows/request-finalize.yml": 1,
+   ".github/workflows/request-intake.yml": 2,
+   ".github/workflows/route-rehearsal.yml": 2,
+   ".github/workflows/sandbox-train.yml": 2,
+   ".github/workflows/t7-request.yml": 1,
+   "pilot/analysis_report_notification.py": 1,
+   "pilot/audit/auditor_job.py": 4,
+   "pilot/audit/request_trigger.py": 15,
+   "pilot/auto_integrate.py": 14,
+   "pilot/closure_policy.py": 1,
+   "pilot/exam_issue_lifecycle.py": 3,
+   "pilot/exam_policy.py": 2,
+   "pilot/metrics/request_timeline.py": 2,
+   "pilot/native_registration_family.py": 1,
+   "pilot/orchestrator/bot_ci_retry.py": 1,
+   "pilot/orchestrator/bot_main_update.py": 1,
+   "pilot/orchestrator/chain_lots.py": 26,
+   "pilot/orchestrator/decision_packet.py": 4,
+   "pilot/orchestrator/exam_t40_failure.py": 16,
+   "pilot/orchestrator/examiner_claim.py": 3,
+   "pilot/orchestrator/examiner_claim_watchdog.py": 12,
+   "pilot/orchestrator/examiner_queue.py": 10,
+   "pilot/orchestrator/examiner_t40_wait.py": 1,
+   "pilot/orchestrator/ficha_gaps_notice.py": 3,
+   "pilot/orchestrator/generated_conflict_recovery.py": 1,
+   "pilot/orchestrator/intervention_report.py": 2,
+   "pilot/orchestrator/issue_intake.py": 9,
+   "pilot/orchestrator/lifecycle_test_support.py": 4,
+   "pilot/orchestrator/native_route_recovery.py": 2,
+   "pilot/orchestrator/native_verified_integration.py": 2,
+   "pilot/orchestrator/pg37_publish.py": 4,
+   "pilot/orchestrator/programmer_assignment.py": 5,
+   "pilot/orchestrator/programmer_claim.py": 1,
+   "pilot/orchestrator/programmer_label.py": 4,
+   "pilot/orchestrator/programmer_queue.py": 6,
+   "pilot/orchestrator/programmer_wake.py": 5,
+   "pilot/orchestrator/programmer_watchdog.py": 1,
+   "pilot/orchestrator/publish_exam.py": 1,
+   "pilot/orchestrator/request_finalize.py": 8,
+   "pilot/orchestrator/request_lifecycle.py": 3,
+   "pilot/orchestrator/t7_pending_reconcile.py": 1,
+   "pilot/orchestrator/visible_contract_notice.py": 1,
+   "pilot/rehearsal/clean_label_rehearsal.py": 1,
+   "pilot/rehearsal/exam_withdrawal.py": 5,
+   "pilot/rehearsal/ficha_decision.py": 1,
+   "pilot/rehearsal/route_rehearsal.py": 2,
+   "pilot/rehearsal/variant_path_rehearsal.py": 14,
+   "pilot/rehearsal/wake_ready_rehearsal.py": 2,
+   "pilot/request_duplicate.py": 2,
+   "pilot/request_failure_notify.py": 10,
+   "pilot/sandbox_train.py": 2,
+   "pilot/train_handoff.py": 1,
+   "pilot/ux/ux_issue.py": 7,
+   "pilot/ux/ux_notice.py": 2,
+   "pilot/ux/ux_request.py": 4,
+   "pilot/ux/ux_review_request.py": 2,
+   "pilot/ux/ux_watchdog.py": 8,
+   "pilot/worker_v08/native_feedback_delivery.py": 1,
+   "pilot/worker_v08/native_push_failure_notify.py": 2,
+   "pilot/worker_v08/native_s2_signal.py": 2
+  },
+  "branch_prefix": {
+   ".github/workflows/ci.yml": 3,
+   ".github/workflows/exam-rehearsal-retire.yml": 2,
+   ".github/workflows/request-intake.yml": 1,
+   ".github/workflows/t7-request.yml": 2,
+   ".github/workflows/worker-native-precheck-trigger.yml": 1,
+   ".github/workflows/worker-native-trigger.yml": 1,
+   ".github/workflows/worker-native.yml": 1,
+   "pilot/audit/audit_lifecycle.py": 2,
+   "pilot/audit/auditor_job.py": 10,
+   "pilot/audit/request_trigger.py": 6,
+   "pilot/auto_integrate.py": 25,
+   "pilot/closure_policy.py": 6,
+   "pilot/deploy/generate_package.py": 2,
+   "pilot/exam_policy.py": 1,
+   "pilot/metrics/request_timeline.py": 8,
+   "pilot/native_registration_family.py": 1,
+   "pilot/orchestrator/bot_ci_retry.py": 3,
+   "pilot/orchestrator/chain_contract.py": 1,
+   "pilot/orchestrator/chain_lots.py": 55,
+   "pilot/orchestrator/check_issue_request.py": 2,
+   "pilot/orchestrator/conflict_integration_replay.py": 1,
+   "pilot/orchestrator/exam_t40_failure.py": 4,
+   "pilot/orchestrator/exam_withdrawal.py": 1,
+   "pilot/orchestrator/examiner_brief.py": 1,
+   "pilot/orchestrator/generated_conflict_recovery.py": 2,
+   "pilot/orchestrator/implemented_registry.py": 1,
+   "pilot/orchestrator/intervention_report.py": 10,
+   "pilot/orchestrator/issue_intake.py": 2,
+   "pilot/orchestrator/native_infra_retry.py": 1,
+   "pilot/orchestrator/native_integration_replay.py": 2,
+   "pilot/orchestrator/native_lot_registration.py": 1,
+   "pilot/orchestrator/native_pending_recovery.py": 1,
+   "pilot/orchestrator/native_route_recovery.py": 3,
+   "pilot/orchestrator/native_submission_contract.py": 1,
+   "pilot/orchestrator/native_verified_integration.py": 4,
+   "pilot/orchestrator/pg06_baseline.py": 6,
+   "pilot/orchestrator/pg37_publish.py": 6,
+   "pilot/orchestrator/plan_retirement.py": 6,
+   "pilot/orchestrator/prepare_native_lot.py": 1,
+   "pilot/orchestrator/programmer_label.py": 2,
+   "pilot/orchestrator/programmer_queue.py": 2,
+   "pilot/orchestrator/programmer_wake.py": 2,
+   "pilot/orchestrator/programmer_watchdog.py": 15,
+   "pilot/orchestrator/rehearsal_retire_trigger.py": 4,
+   "pilot/orchestrator/request_lifecycle.py": 15,
+   "pilot/orchestrator/reuse_assessment.py": 1,
+   "pilot/orchestrator/stale_exam.py": 3,
+   "pilot/orchestrator/t40_infra_rerun.py": 2,
+   "pilot/orchestrator/t7_pending_reconcile.py": 1,
+   "pilot/rehearsal/early_t40_rehearsal.py": 2,
+   "pilot/rehearsal/exam_withdrawal.py": 2,
+   "pilot/rehearsal/route_rehearsal.py": 3,
+   "pilot/rehearsal/shadow_rehearsal.py": 1,
+   "pilot/rehearsal/variant_path_rehearsal.py": 6,
+   "pilot/request_failure_notify.py": 34,
+   "pilot/request_stage_watchdog.py": 4,
+   "pilot/sandbox_train.py": 5,
+   "pilot/train_handoff.py": 6,
+   "pilot/ux/ux_policy.py": 1,
+   "pilot/ux/ux_watchdog.py": 3,
+   "pilot/worker_v08/native_feedback_delivery.py": 1,
+   "pilot/worker_v08/native_precheck.py": 4,
+   "pilot/worker_v08/native_proposal_push_guard.py": 1,
+   "pilot/worker_v08/native_push_failure_notify.py": 3,
+   "pilot/worker_v08/native_run_history.py": 2
+  },
+  "split": {}
+ }
+}
