@@ -634,3 +634,4 @@
 | CHG-2027 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1606 |
 | CHG-2028 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1607 |
 | CHG-2029 | EDITORIAL | CP3.5: integración verificada nativa req1571frontend4 (run 51258652810) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1609 |
+| CHG-2031 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1613 |

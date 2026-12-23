@@ -1,0 +1,39 @@
+{
+  "affected": {
+    "paths": [
+      "pilot/runs/req-1571/H_REPORT.md",
+      "pilot/runs/req-1571/evidence/SOL-001-b3e8879d8ac3.json",
+      "pilot/runs/req-1571/evidence/SOL-002-bdc93ec0c7df.json",
+      "pilot/runs/req-1571/evidence/SOL-003-5e797cf95af8.json",
+      "pilot/runs/req-1571/evidence/SOL-C5bbde0cd4605-9d079f9dae18.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-2031.json"
+    ],
+    "rule_ids": [],
+    "term_ids": []
+  },
+  "approved_by": "paulozterra",
+  "artifacts": [],
+  "change_class": "EDITORIAL",
+  "change_id": "CHG-2031",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1613"
+  },
+  "existing_code_impact": {
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING",
+    "mode": "NEW_OR_MODIFIED_ONLY"
+  },
+  "reason": "CP3.7 pinned source-only evidence for verified integration merges at b9d048240a8032df2c025f54ee5a3cc2e19bf6c7; no production authority",
+  "requested_by": "agent:gpt",
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "security_pin_invalidation": {
+    "affected_artifacts": [],
+    "invalidates": false
+  },
+  "title": "CP3.6: encadenamiento gobernado req-1571",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Paulo 2026-11-11 CP3.6 encadenamiento automático"
+  }
+}
