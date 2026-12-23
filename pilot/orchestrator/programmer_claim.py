@@ -43,6 +43,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
@@ -53,9 +54,17 @@ from pathlib import Path
 
 from pilot.orchestrator import programmer_watchdog as wd
 
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "pilot/orchestrator/programmer_v1.json"
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 MARKER = "LF_PROGRAMMER_CLAIM"
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 PER_PAGE = 100

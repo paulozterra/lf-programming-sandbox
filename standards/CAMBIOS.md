@@ -615,6 +615,7 @@
 | CHG-1203 | ADDITIVE | El tope del parche depende del tipo de lote (120 000 con suite visual) y la ruta lo rechaza antes del Worker |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1605 |
 | CHG-1204 | ADDITIVE | E0, PR 1: la identidad de la ruta en un módulo y el inventario exacto de sus literales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1620 |
 | CHG-1205 | ADDITIVE | E0, PR 2: métricas, herramientas y ensayos leen la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1621 |
+| CHG-1206 | ADDITIVE | E0, PR 3: el examinador y el programador leen la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1623 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

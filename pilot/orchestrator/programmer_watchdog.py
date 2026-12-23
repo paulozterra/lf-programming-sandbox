@@ -52,6 +52,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import os
 import re
@@ -62,6 +63,14 @@ from pathlib import Path
 from pilot.config.project_config import storage_path
 from pilot.orchestrator import programmer_assignment as pa
 
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
 LOT_CODE = "LOTE_SIN_PROPUESTA"
 ROUTINE_CODE = "PROGRAMADOR_SIN_RESPUESTA"
@@ -69,7 +78,7 @@ CLAIM = "LF_PROGRAMMER_CLAIM"
 LOT_HOURS = 1
 ROUTINE_HOURS = 2
 WINDOW_HOURS = 1
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 REQUEST = re.compile(r"req-([1-9][0-9]*)\Z")
 RUNNING = ("queued", "in_progress", "waiting", "requested", "pending")
