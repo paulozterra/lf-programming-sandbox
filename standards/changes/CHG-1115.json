@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1115",
+  "title": "Checks que corren contra otro repo (target_repo y --root) y clasificación de checks, conjuntos y skills nuevos",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 23/12/2026: opción A del PR B (Quarkus en sombra), en dos PR; este es B1, solo herramientas."
+  },
+  "reason": "Qué cambia (solo herramientas; ningún dato de estándares cambia en este PR). (1) standards/tools/stack_checks.py: un check puede declarar que corre contra otro repo con target_repo (\"owner/nombre\", distinto del repo de la ruta, que sale del origin del propio checkout para no escribir su nombre a mano (CHG-1204) ni leer todavía pilot/config/route_identity.py, que aún no tiene lectores; si no se puede leer, ningún check puede declarar otro repo). validate_ci exime de COMMAND_DRIFT solo a ese check, porque el ci.yml del sandbox no tiene ese repo; un check sin target_repo (o con uno inválido, que además da TARGET_REPO_INVALID) sigue exigiendo que ci.yml lo corra, y la copia literal de su argv en ci.yml sigue dando COMMAND_DRIFT. run acepta --root: un check con target_repo corre solo con --root apuntando a un clon cuyo origin es ese repo (comparado sin distinguir mayúsculas), en su cwd dentro del clon; sin --root da TARGET_ROOT_REQUIRED, con otro clon TARGET_ROOT_MISMATCH, y un check del sandbox con --root da ROOT_ONLY_FOR_TARGET_REPO (código de salida 2 en los tres, sin correr nada). --set ya no es una lista fija: sus opciones salen de los conjuntos de stack-checks.json. (2) standards/tools/changes.py: un check nuevo en stack-checks.json se clasifica ADDITIVE si nace en sombra y TIGHTENING si nace bloqueante (agrega una obligación, igual que pasar un check de sombra a bloqueante); un conjunto nuevo es ADDITIVE (cada check suyo se clasifica por su cuenta). Antes los dos daban UNCLASSIFIED_FIELD_CHANGE. Quitar un check o un conjunto, o agregar target_repo a un check existente, siguen sin clasificarse y fallan. Una skill nueva (standards/skills/<slug>/skill.json) se versiona como las tres de V1 (skill_version, ADDITIVE y su artefacto en el CHG); antes su skill.json pasaba sin control. Para qué: el conjunto quarkus de CHG-1116 corre contra un clon de paulozterra/saly-main. Regla 8. Qué hacía cada mecanismo y qué conserva: validate_ci exigía que ci.yml corriera cada check de cada conjunto y rechazaba la copia literal de un argv o un código de salida ignorado: todo eso sigue igual para los checks del sandbox (prueba negativa: quitar spring-verify de ci.yml sigue dando COMMAND_DRIFT con un check de otro repo al lado). run corría cada check en ROOT/cwd: sin --root sigue igual. Comparado con main: run --dry-run de spring-boot, nextjs y postgres-flyway, run --check-id de spring-verify, next-lint y db-catalog-files y validate --ci dan los mismos bytes y el mismo código de salida. Las clasificaciones existentes no cambian (test_standards pasa sin tocarlo). Los llamadores de la ruta (pg37_evidence, generate_chain, pg06_baseline) usan --set y --check-id del sandbox y no cambian.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1115.json",
+      "standards/tests/test_chg1115_stack_checks_target.py",
+      "standards/tools/changes.py",
+      "standards/tools/stack_checks.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {}
+}
