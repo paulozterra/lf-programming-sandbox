@@ -11,10 +11,25 @@ readiness: registered, no push after it became ready, no run in flight, no
 newer exhaustion draft):
 
 * the label is absent: add it (1 call);
-* the label is present and the lot became ready within the last
-  ``FRESH_MINUTES`` (this run follows the event that made it ready): remove
-  and add it again, so GitHub emits a new ``labeled`` event (2 calls);
-* otherwise nothing: an older ready lot is the hourly run's.
+* the label is present: CHG-1154, one notice per lot and attempt, whatever
+  the minutes. ``available`` is when the lot became ready **on main**: its
+  registration's integration (the first-parent commit of main that brought
+  the registration, i.e. the Train merge, never the registration commit
+  itself) or the end of its last failed Worker run (attempts 2 and 3; the
+  Worker publishes the visible feedback, the format fix and the S2 verdict
+  in steps of that same run, so the run ends after both are on the issue).
+  The last ``labeled`` event of ``lf-lot-ready`` (1 page of issue events per
+  100 events) older than the newest ``available``: remove the label, read
+  the issue again (1 call) and add it only if it is really gone (2 calls),
+  so GitHub emits a new ``labeled`` event; still there (a failed removal):
+  ``PROGRAMMER_WAKE_RELABEL_PENDING`` and the next sweep retries, because
+  the last event is still older. The last event newer: nothing
+  (``PROGRAMMER_WAKE_ALREADY_SIGNALED``): the lot was already announced.
+
+  Until CHG-1154 the relabel only happened within ``FRESH_MINUTES`` (30) of
+  the registration commit, and the PR, its CI, the Train and main's CI took
+  longer for every lot but a request's first (req1571frontend4, 22/12:
+  ``PROGRAMMER_WAKE_LEFT_TO_BACKUP``, 41 minutes to the hourly run).
 
 CHG-1039: a lot whose last Worker run failed before the admission while
 T21's single relaunch is still possible is not ready (no label): the
@@ -36,11 +51,29 @@ from pathlib import Path
 from pilot.orchestrator import programmer_watchdog as wd
 
 LABEL = "lf-lot-ready"
-FRESH_MINUTES = 30
+
+
+def available(root: Path, git, lot: dict) -> int:
+    """CHG-1154: when the lot's registration reached main (the Train merge:
+    first-parent history of the trusted checkout, git only). Falls back to
+    the registration commit (``registered``) when git cannot say."""
+    from pilot.config.project_config import storage_path
+    path = storage_path("registrations_root", lot["task"] + ".json", root=root).relative_to(root).as_posix()
+    stamp = git("log", "--first-parent", "-1", "--format=%ct", "--", path).strip()
+    return max(lot["registered"], int(stamp)) if stamp.isdigit() else lot["registered"]
+
+
+def last_labeled(events) -> int | None:
+    """The time of the last ``labeled`` event of ``lf-lot-ready``, or None."""
+    times = [wd._stamp(e.get("created_at")) for e in events or []
+             if isinstance(e, dict) and e.get("event") == "labeled"
+             and isinstance(e.get("label"), dict) and e["label"].get("name") == LABEL]
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
 
 
 def step(request: str, issue, *, root: Path, now: int, git, runs_listing, add_label,
-         remove_label, jobs=None) -> list[dict]:
+         remove_label, jobs=None, label_events=None, issue_labels=None) -> list[dict]:
     calls = 0
     try:
         lots = [lot for lot in wd.candidates(root, git, request=request, programmer="claude")]
@@ -71,12 +104,27 @@ def step(request: str, issue, *, root: Path, now: int, git, runs_listing, add_la
             calls += 1
             add_label(number, LABEL)
             return [{"request": request, "status": "PROGRAMMER_WAKE_LABELED", "tasks": sorted(ready)}]
-        if now - max(ready.values()) < FRESH_MINUTES * 60:
-            calls += 2
+        # CHG-1154: one notice per lot and attempt, by the label's own events.
+        if label_events is None or issue_labels is None:
+            raise ValueError("PROGRAMMER_WAKE_EVENTS_UNAVAILABLE")
+        by_lot = {lot["task"]: lot for lot in lots}
+        since = max(max(when, available(root, git, by_lot[task])) for task, when in ready.items())
+        events = label_events(number)
+        calls += len(events) // 100 + 1
+        signaled = last_labeled(events)
+        row = {"request": request, "tasks": sorted(ready), "ready_at": since, "signaled_at": signaled}
+        if signaled is not None and signaled >= since:
+            return [{**row, "status": "PROGRAMMER_WAKE_ALREADY_SIGNALED"}]
+        calls += 2
+        try:
             remove_label(number, LABEL)
-            add_label(number, LABEL)
-            return [{"request": request, "status": "PROGRAMMER_WAKE_RELABELED", "tasks": sorted(ready)}]
-        return [{"request": request, "status": "PROGRAMMER_WAKE_LEFT_TO_BACKUP", "tasks": sorted(ready)}]
+        except Exception as exc:  # noqa: BLE001 - the read below decides; add_label re-checks the request is open
+            row["remove_error"] = str(exc)[:200]
+        if LABEL in set(issue_labels(number)):
+            return [{**row, "status": "PROGRAMMER_WAKE_RELABEL_PENDING"}]  # the next sweep retries
+        calls += 1
+        add_label(number, LABEL)
+        return [{**row, "status": "PROGRAMMER_WAKE_RELABELED"}]
     finally:
         if calls:
             print(f"API_CALLS:CP36_PROGRAMMER:{calls}", file=sys.stderr)

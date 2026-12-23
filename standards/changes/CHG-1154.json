@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1154",
+  "title": "El programador despierta en cuanto su lote queda listo en main",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del coordinador 22/12/2026 (req1571frontend4, runs 51241401100 y 51241434213)"
+  },
+  "reason": "Encargo del coordinador del 22/12/2026: el programador debe despertar apenas su lote queda listo. Caso real, req1571frontend4 (horas UTC del 23/12; Lima -5): examen #1603 integrado 02:47:27, plantilla #1606 03:00:09-03:09:08, registro #1607 03:20:53-03:39:50 (commit del registro 03:20:36), CP3.6 03:50:50 y 03:51:03 (runs 51241401100 y 51241434213) con PROGRAMMER_WAKE_LEFT_TO_BACKUP, corrida horaria 04:31. Causa: programmer_wake solo volvía a poner lf-lot-ready si el lote estaba listo hacía menos de FRESH_MINUTES (30) contados desde el commit del registro; con la etiqueta ya puesta (todo lote que no es el primero del pedido) el camino PR, CI, Train y CI de main tarda más. Arreglo (programmer_wake.step): un aviso por lote e intento sin ventana de minutos. La hora de listo es la de main: available() lee con git la primera confirmación de main por primeros padres que trajo el registro (el merge del Train, hora de GitHub; sin historia, la del commit como antes), o el fin del último intento fallido del Worker para los intentos 2 y 3 (el Worker publica el feedback visible, el arreglo de formato y el veredicto S2 en pasos de esa misma corrida, así que al terminar ya están en el issue). Si la etiqueta está y su último evento labeled es anterior: se quita, se relee el issue y solo si ya no está se pone (PROGRAMMER_WAKE_RELABELED); si sigue (falla al quitar, como en #1599) no se pone y queda PROGRAMMER_WAKE_RELABEL_PENDING, y el barrido siguiente lo reintenta porque el evento sigue siendo anterior; si el último evento es posterior, nada (PROGRAMMER_WAKE_ALREADY_SIGNALED). Regla 8, lo que hacía y lo que conserva: etiqueta ausente, ponerla (igual, 1 llamada); etiqueta presente y lote de menos de 30 min, quitar y poner (reemplazado por la comparación con el último evento: todo lote que antes se reetiquetaba se reetiqueta ahora, más los que quedaban al respaldo); lote viejo, LEFT_TO_BACKUP (retirado: pasa a RELABELED una vez o ALREADY_SIGNALED). Sin cambio: la corrida horaria de respaldo, el reclamo LF_PROGRAMMER_CLAIM (programmer_claim no se toca), la espera del reintento de infraestructura (CHG-1039, readiness no cambia), los lotes aprobados (CHG-1150, passed no cambia), los topes por día (programmer_queue no cambia), require_open antes de cada escritura, candidates y el vigilante. Llamadas nuevas a la API: con la etiqueta puesta y un lote de Claude listo, 1 lectura de eventos del issue por corrida de CP3.6 (una página por cada 100 eventos; #1571 tiene 10) mientras el lote espera su push (CP3.6 corrió 138 veces en 24 h, unas 6 por hora); al reetiquetar, 1 lectura del issue más (4 en total frente a 2), una vez por lote e intento; sin lote de Claude, cero como antes. Medida de la espera (02:47:27 a 03:50:50, 1 h 3 min): CI de main tras el examen 11 min; CP3.6 abre la plantilla 1,7; CI del PR de plantilla y Train 9; CI de main 9,6; CP3.6 abre el registro 2,1; CI del PR de registro (el ensayo T40 tardó 17) y Train 19; CI de main 11; y faltaban 40 min hasta la corrida horaria, que con este cambio no se esperan. Propuesta sin implementar: un solo PR de plantilla y registro ahorraría unos 21 min (el ciclo de la plantilla, 9; su CI de main, 9,6; y la apertura del registro, 2,1), siempre que el registro pueda fijar una base que incluya la plantilla del mismo PR y la T40 la ensaye igual; hay que diseñarlo. Avisar en el merge del Train sin esperar el CI de main ahorraría 11 min pero quita el control de main verde: no se propone. Examinador: no tiene este hueco; cada examen es un issue nuevo con exam-request (su creación es el evento) y exam-retry solo se pone si falta y lo quita el examinador al reclamar, sin ventana de minutos. Queda un caso distinto: si exam-retry quedó puesto sin reclamo, signal_exam_retry da EXAM_RETRY_ALREADY_SIGNALED y espera la corrida horaria; se informa, no se cambia. EKB: AVISO_ATADO_A_MINUTOS_DESDE_EL_COMMIT en pilot/ekb/route_error_catalog.json, sin registrar; test_f46_ekb_codes pasa de 62 a 63. Ensayo de la regla 8: el tipo nuevo wake-ready de route-rehearsal.yml corre el programmer_wake de cada lado sobre req1571frontend4 real (main en 35a37cd0, historia git real, GitHub tal como estaba a las 03:51:30, 03:54:00 y 04:20:00 con el token de solo lectura; escrituras registradas, nunca enviadas). En local: main da LEFT_TO_BACKUP las tres veces, como pasó; la rama reetiqueta una vez a las 03:51:30 (listo a las 03:39:50, el merge) y después ve el aviso dado; con la primera quita fallida no pone nada y reetiqueta en el barrido siguiente. La autoprueba wake-ready-1571 lo exige en el CI real. El intento 2 no se ensaya con datos reales: las ramas de propuesta solo conservan su último head; queda cubierto por las pruebas. No toca #1571 ni sus etiquetas, exámenes, llaves, .env, vendor/, protecciones ni Supabase.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_chg1154_ekb_lesson.py",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "pilot/orchestrator/RUTINA_PROGRAMADOR.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/programmer_wake.py",
+      "pilot/orchestrator/test_chg1031_programmer_routine.py",
+      "pilot/orchestrator/test_chg1154_wake_on_ready.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/rehearsal/wake_ready_rehearsal.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pulls"
+  }
+}

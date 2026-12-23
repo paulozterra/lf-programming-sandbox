@@ -2654,7 +2654,8 @@ def programmer_assignment_step(request, lots, bindings, recoveries, completed, h
 
 
 def programmer_wake_step(request, issue):
-    """CHG-1031: lf-lot-ready on the request issue for a ready Claude lot."""
+    """CHG-1031: lf-lot-ready on the request issue for a ready Claude lot
+    (CHG-1154: once per lot and attempt, by the label's events)."""
     from pilot.orchestrator import programmer_wake
 
     def edit(number, flag, label):
@@ -2669,7 +2670,12 @@ def programmer_wake_step(request, issue):
         # CHG-1039: the same jobs read as T21 (no label while its single
         # pre-admission relaunch is still possible); 1 real call, only for a
         # Claude lot whose last run failed less than an hour ago.
-        jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100"))
+        jobs=lambda run_id: api(f"actions/runs/{int(run_id)}/jobs?per_page=100"),
+        # CHG-1154: the label's own events (live, never the sweep cache) and a
+        # live re-read of the issue to see the label really went before adding it.
+        label_events=lambda number: api_list(f"issues/{int(number)}/events"),
+        issue_labels=lambda number: [str(x.get("name")) for x in lifecycle_api(f"issues/{int(number)}").get("labels") or []
+                                     if isinstance(x, dict)])
 
 
 def announce_native_infra_retries(outcomes: list[dict], owners: dict) -> list[dict]:

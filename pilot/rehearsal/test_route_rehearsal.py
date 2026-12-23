@@ -1966,3 +1966,74 @@ def test_reference_lot_runs_in_the_workers_environment_with_no_token(monkeypatch
     diff = rr.diff_sides("reference-lot", {"facts": {"worker_preflight": "TRACKED_SOURCE_UNIVERSE_MISMATCH"}},
                          {"facts": {"worker_preflight": "PASS"}})
     assert diff["changed"] == ["worker_preflight"]
+
+
+def test_wake_ready_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
+    """CHG-1154: the programmer wake step on the real req1571frontend4, as of
+    its CP3.6 runs; the generic side jobs, only the job's read token."""
+    assert "wake-ready" in rr.KINDS
+    assert "wake-ready" not in (rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS
+                                + rr.PRECHECK_KINDS)
+    assert rr.runs_side({"kind": "wake-ready"}, "base")
+    assert "wake-ready" in _workflow()[True]["workflow_dispatch"]["inputs"]["kind"]["options"]
+    seen = {}
+
+    def fake_execute(argv, cwd, env, timeout=rr.TIMEOUT):
+        seen.update(argv=argv, env=env, timeout=timeout)
+        Path(argv[4]).write_text(json.dumps({"status": "REHEARSAL_WAKE_READY_DONE",
+                                             "facts": {"status": "REHEARSAL_WAKE_READY_DONE",
+                                                       "real_adds": 1}}))
+        return {"rc": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 0}
+
+    monkeypatch.setattr(rr, "execute", fake_execute)
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.wake_ready_side(tmp_path, tmp_path, "job-read")
+    assert value["facts"]["real_adds"] == 1
+    assert seen["argv"][1] == "-I" and seen["argv"][2].endswith("wake_ready_rehearsal.py")
+    assert seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")
+    assert seen["timeout"] == rr.WAKE_READY_TIMEOUT
+    diff = rr.diff_sides("wake-ready", {"facts": {"real_adds": 0}}, {"facts": {"real_adds": 1}})
+    assert diff["changed"] == ["real_adds"]
+
+
+def test_wake_ready_replay_sees_github_as_of_the_moment():
+    """CHG-1154: later events and runs are left out, a run finished later is
+    still running, a recorded label write is an event at that moment, a failed
+    removal changes nothing, and nothing is sent."""
+    import wake_ready_rehearsal as wr
+
+    class Real:
+        def __init__(self):
+            self.calls = 0
+
+        def get(self, path):
+            self.calls += 1
+            if path.startswith(wr.RUNS):
+                assert "created=%3C%3D2026-12-23T03:51:30Z" in path
+                return {"workflow_runs": [
+                    {"id": 1, "status": "completed", "conclusion": "failure",
+                     "created_at": "2026-12-23T03:00:00Z", "updated_at": "2026-12-23T04:00:00Z"},
+                    {"id": 2, "status": "completed", "conclusion": "failure",
+                     "created_at": "2026-12-23T04:00:00Z", "updated_at": "2026-12-23T04:10:00Z"}]}
+            raise AssertionError(path)
+
+        def pages(self, path):
+            assert path == "issues/1571/events"
+            return [{"event": "labeled", "label": {"name": wr.LABEL}, "created_at": "2026-12-22T06:40:55Z"},
+                    {"event": "unlabeled", "label": {"name": wr.LABEL}, "created_at": "2026-12-23T05:00:00Z"}]
+
+    state = {"events": [], "writes": [], "fail_remove": 1}
+    replay = wr.Replay(Real(), Path("."), "2026-12-23T03:51:30Z", state)
+    assert replay.issue()["labels"] == [{"name": wr.LABEL}]       # the later unlabel is not seen
+    runs = replay.runs_listing()["workflow_runs"]
+    assert [(r["id"], r["status"], r["conclusion"]) for r in runs] == [(1, "in_progress", None)]
+    with pytest.raises(RuntimeError):
+        replay.remove_label(1571, wr.LABEL)
+    assert replay.issue_labels(1571) == [wr.LABEL] and state["writes"] == ["03:51:30 remove-failed lf-lot-ready"]
+    replay.remove_label(1571, wr.LABEL)
+    replay.add_label(1571, wr.LABEL)
+    assert wr.Replay(Real(), Path("."), "2026-12-23T03:54:00Z", state).events()[-1] == {
+        "event": "labeled", "label": {"name": wr.LABEL}, "created_at": "2026-12-23T03:51:30Z"}
+    assert "subprocess" in wr.GitHub.get.__code__.co_names                    # gh api GET only
+    assert all(name not in wr.Replay.__dict__ for name in ("post", "patch", "delete"))

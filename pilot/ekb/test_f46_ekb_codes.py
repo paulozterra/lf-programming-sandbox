@@ -101,8 +101,9 @@ class Catalogue(unittest.TestCase):
         # + COMPUERTA_VISUAL_SIN_SESION (CHG-1079) + PRUEBA_ATADA_AL_REGISTRO_VIVO (CHG-1153)
         # + MEDIDA_DE_TIEMPO_SOBRE_PAGINA_SIMPLE / COMPUERTA_RED_FUERA_DE_LA_APP_INCOMPLETA (CHG-1080)
         # + EXAMEN_SIN_SERVICIO_DE_OTRA_PANTALLA (CHG-1081)
-        # + ORDEN_DE_RUTAS_DISTINTO_EN_EL_WORKER (CHG-1202).
-        self.assertEqual(len(catalog), 62)
+        # + ORDEN_DE_RUTAS_DISTINTO_EN_EL_WORKER (CHG-1202)
+        # + AVISO_ATADO_A_MINUTOS_DESDE_EL_COMMIT (CHG-1154).
+        self.assertEqual(len(catalog), 63)
         for code, entry in catalog.items():
             self.assertTrue(r._valid_tags(entry.get("aplicabilidad")), code)
 

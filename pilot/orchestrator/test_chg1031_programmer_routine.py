@@ -274,14 +274,24 @@ def test_wake_adds_the_label(tmp_path, capsys):
     assert "API_CALLS:CP36_PROGRAMMER:1" in capsys.readouterr().err
 
 
-def test_wake_relabels_a_fresh_lot_and_leaves_an_old_one(tmp_path):
+def test_wake_relabels_a_lot_until_the_label_is_newer_than_it(tmp_path):
+    # CHG-1154: no 30-minute window; the label's last labeled event decides
+    # (pilot/orchestrator/test_chg1154_wake_on_ready.py has the real case).
     issue = {"number": 777, "labels": [{"name": "lf-lot-ready"}]}
+    older = [{"event": "labeled", "label": {"name": "lf-lot-ready"}, "created_at": _iso(T0 - 60)}]
+    newer = [{"event": "labeled", "label": {"name": "lf-lot-ready"}, "created_at": _iso(T0 + 60)}]
+    for now in (T0 + 60, T0 + 2 * H):
+        fake, labels = Fake(), Labels()
+        out = pw.step("req-777", issue, root=_tree(tmp_path / str(now)), now=now, git=fake.git,
+                      runs_listing=lambda: {"workflow_runs": []}, add_label=labels.add,
+                      remove_label=labels.remove, label_events=lambda n: older, issue_labels=lambda n: [])
+        assert out[0]["status"] == "PROGRAMMER_WAKE_RELABELED"
+        assert labels.calls == [("remove", 777, "lf-lot-ready"), ("add", 777, "lf-lot-ready")]
     fake, labels = Fake(), Labels()
-    assert _wake(_tree(tmp_path), issue, fake, labels, T0 + 60)[0]["status"] == "PROGRAMMER_WAKE_RELABELED"
-    assert labels.calls == [("remove", 777, "lf-lot-ready"), ("add", 777, "lf-lot-ready")]
-    labels2 = Labels()
-    out = _wake(_tree(tmp_path / "b"), issue, fake, labels2, T0 + 2 * H)
-    assert out[0]["status"] == "PROGRAMMER_WAKE_LEFT_TO_BACKUP" and labels2.calls == []
+    out = pw.step("req-777", issue, root=_tree(tmp_path / "b"), now=T0 + 2 * H, git=fake.git,
+                  runs_listing=lambda: {"workflow_runs": []}, add_label=labels.add,
+                  remove_label=labels.remove, label_events=lambda n: newer, issue_labels=lambda n: [])
+    assert out[0]["status"] == "PROGRAMMER_WAKE_ALREADY_SIGNALED" and labels.calls == []
 
 
 def test_wake_waits_while_the_worker_runs(tmp_path):
