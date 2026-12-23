@@ -1,0 +1,132 @@
+{
+  "schema_version": "DEPLOY_HANDOFF_PACKAGE_V2",
+  "project": "lf-sandbox",
+  "environments": [
+    "local"
+  ],
+  "identity": {
+    "repo": "paulozterra/lf-programming-sandbox",
+    "commit_sha": "08fbf49827792df58b4af9a2f7ed632373385da8",
+    "pr": 1609,
+    "chg": "CHG-2029",
+    "merged_at": "2026-12-23T07:13:47Z",
+    "package_sha256": "81567945ca8d6488003bce6bfc67dd8491c6cde8aef098f0f19980215bd75b31",
+    "request": "req-1571",
+    "lots": [
+      {
+        "lot": "SOL-001",
+        "pr": 1586,
+        "chg": "CHG-2018"
+      },
+      {
+        "lot": "SOL-C5bbde0cd4605",
+        "pr": 1589,
+        "chg": "CHG-2021"
+      },
+      {
+        "lot": "SOL-002",
+        "pr": 1596,
+        "chg": "CHG-2025"
+      },
+      {
+        "lot": "SOL-003",
+        "pr": 1609,
+        "chg": "CHG-2029"
+      }
+    ],
+    "generated_at": "2026-12-23T07:23:05Z",
+    "profile_sha256": "9d376365390179ab7e2a8d895f71a05617ab05b098f8fd2a61406b8621990722",
+    "compared_to": {
+      "kind": "previous_package",
+      "commit_sha": "db2f25ad3124bf4dffa669e101a47bf1dd70f0be",
+      "package": "req-1520-db2f25ad3124"
+    }
+  },
+  "units": [
+    {
+      "name": "time-service",
+      "changed": true,
+      "platform": "linux/arm64",
+      "build": {
+        "context": "apps/time-service",
+        "dockerfile": "apps/time-service/Dockerfile"
+      }
+    },
+    {
+      "name": "web",
+      "changed": true,
+      "platform": "linux/arm64",
+      "build": {
+        "context": "frontend",
+        "dockerfile": "frontend/Dockerfile"
+      }
+    }
+  ],
+  "runtime": {
+    "time-service": {
+      "port": 8080,
+      "health_path": "/health",
+      "env": [
+        {
+          "name": "DB_URL",
+          "type": "url",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/db_url"
+        },
+        {
+          "name": "DB_USERNAME",
+          "type": "string",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/db_username"
+        },
+        {
+          "name": "DB_PASSWORD",
+          "type": "string",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/db_password"
+        },
+        {
+          "name": "APP_AUTH_DEFAULT_USERNAME",
+          "type": "string",
+          "secret": false
+        },
+        {
+          "name": "APP_AUTH_DEFAULT_PASSWORD_BCRYPT",
+          "type": "string",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/demo_password"
+        }
+      ]
+    },
+    "web": {
+      "port": 8080,
+      "health_path": "/",
+      "env": []
+    }
+  },
+  "database": {
+    "migrations": [
+      {
+        "file": "V4__sbx_saly_home.sql",
+        "order": 1,
+        "checksum": "397d970206d7d8fa716799bcdf9c305c551422016ff8680a53f4c47fd4cbd667"
+      }
+    ],
+    "path": "apps/time-service/src/main/resources/db/migration"
+  },
+  "app_resources": {
+    "changed": false
+  },
+  "quality": {
+    "ci_status": "success",
+    "ci_run": "https://github.com/paulozterra/lf-programming-sandbox/actions/runs/51273739223",
+    "integration_tests": "passed"
+  },
+  "external_config": [],
+  "risk": {
+    "level": "medium",
+    "breaking_changes": [],
+    "rollback": "Redesplegar la imagen anterior (time-service, web). Las migraciones nuevas (V4__sbx_saly_home.sql) no se revierten al redesplegar: revisar su reversa antes de volver atrás.",
+    "maintenance_window": false
+  }
+}
