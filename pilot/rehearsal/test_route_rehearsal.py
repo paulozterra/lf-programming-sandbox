@@ -181,6 +181,7 @@ def test_self_test_cases_are_well_formed():
     assert {row["kind"] for row in rows["cases"]} == set(rr.KINDS)
     for row in rows["cases"]:
         assert row["expect"] and all(("fact" in e and "side" in e) or "changed_to" in e
+                                     or ("diff" in e and "equals" in e)   # CHG-1114
                                      for e in row["expect"])
         assert any(e.get("note") is not True for e in row["expect"])   # a note never stands alone
         assert not row.get("ref", "").startswith("refs/pull")
