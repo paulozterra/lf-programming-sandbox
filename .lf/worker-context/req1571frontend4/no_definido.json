@@ -1,0 +1,111 @@
+{
+  "area": "FRONTEND",
+  "note": "Esto no lo define la ficha: lo decides tú; no se examina. Elige una solución razonable, coherente con la ficha y con los estándares, y no la presentes como requisito.",
+  "run": "req-1571",
+  "schema_version": "LF_LOT_UNDEFINED_V1",
+  "screen": "SBX-SALY-HOME",
+  "undefined": [
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-COMPANY-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-COMPANY-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-COMPANY-SELECTOR/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-COMPANY/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG-CORPORATION/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CONTEXT-DIALOG:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CONTEXT-DIALOG",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CONTEXT-DIALOG/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-CORPORATION-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-CORPORATION-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-CORPORATION-SELECTOR/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-LAYOUT:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-LAYOUT",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-LAYOUT/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-ADVANCES:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-ADVANCES",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-ADVANCES/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-APPROVALS:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-APPROVALS",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-APPROVALS/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-HOME:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-HOME",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-HOME/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-PAYMENTS:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-PAYMENTS",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PAYMENTS/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-PEOPLE:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-PEOPLE",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-PEOPLE/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-NAV-REPORTS:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-NAV-REPORTS",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-NAV-REPORTS/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-PROFILE-DIALOG:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-DIALOG/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-PROFILE-THEME-SELECTOR/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-RECENT-TABLE:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-RECENT-TABLE",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-RECENT-TABLE/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-SIDEBAR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-SIDEBAR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-SIDEBAR/role"
+    },
+    {
+      "code": "FICHA_INCOMPLETA:SBX-SALY-HOME:SBX-SALY-HOME-EL-THEME-SELECTOR:rol_no_clasificado",
+      "element": "SBX-SALY-HOME-EL-THEME-SELECTOR",
+      "missing": "rol_no_clasificado",
+      "path": "ficha:elements/SBX-SALY-HOME-EL-THEME-SELECTOR/role"
+    }
+  ]
+}
