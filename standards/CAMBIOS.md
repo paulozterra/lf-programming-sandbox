@@ -607,6 +607,7 @@
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
 | CHG-1153 | ADDITIVE | Las pruebas de la ficha del Home usan un registro fijo de prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |
+| CHG-1154 | ADDITIVE | El programador despierta en cuanto su lote queda listo en main |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pulls |
 | CHG-1200 | EDITORIAL | route-rehearsal: fecha del pedido y especificación visual sintética en t7-dry, y tipo context-split para el reparto en T7, CP3.6 y la red de CP3.4 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1565 |
 | CHG-1201 | ADDITIVE | Política C despacha el Train de una etiqueta del owner que no lo arrancó (PR etiquetado en conflicto y limpio después, o su Train cancelado) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1568 |
 | CHG-1202 | ADDITIVE | El índice de referencias ordena igual que su carpeta y la ruta comprueba el orden de rutas que compara el Worker |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1604 |

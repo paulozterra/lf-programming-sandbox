@@ -2128,6 +2128,39 @@
           "EXAMEN"
         ]
       }
+    },
+    "AVISO_ATADO_A_MINUTOS_DESDE_EL_COMMIT": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "Builder"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "SILENT",
+      "titulo": "El despertador de una rutina decide por minutos desde el commit y deja sin aviso los lotes que no son el primero del pedido",
+      "descripcion": "La ruta solo volvía a poner la etiqueta que despierta al programador si el lote había quedado listo hacía menos de 30 minutos, contados desde el commit del registro y no desde su integración en main. El PR del registro, su CI, el tren y el CI de main tardan más que eso, así que todo lote que no era el primero del pedido (la etiqueta ya puesta) quedaba para la corrida horaria de respaldo, sin error visible.",
+      "patron": "El barrido de la ruta da PROGRAMMER_WAKE_LEFT_TO_BACKUP para un lote recién registrado y la rutina arranca recién en su corrida horaria",
+      "causa_raiz": "El aviso dependía de una ventana de minutos medida desde la hora del commit del registro, más corta que el camino real hasta main, en vez de comprobar si el lote ya había sido avisado",
+      "prevencion": "Un aviso por lote e intento: comparar el último evento labeled de la etiqueta con la hora en que el lote quedó listo en main (la integración del registro, o el fin del intento fallido); si es anterior, quitar la etiqueta, comprobar que se quitó y volver a ponerla; si la quita falla, la reintenta el barrido siguiente",
+      "validacion": "pilot/orchestrator/test_chg1154_wake_on_ready.py con las horas reales del 22/12/2026",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI"
+        ]
+      }
     }
   }
 }

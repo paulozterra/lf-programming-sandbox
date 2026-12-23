@@ -29,7 +29,9 @@ En la configuración de rutinas de Claude, un entorno **nuevo y propio**, no el 
 - **Modelo:** otro modelo de la familia, distinto del que usa el examinador (decisión P4).
 - **Disparo de evento:** issue del repositorio `paulozterra/lf-programming-sandbox` **etiquetado** con
   `lf-lot-ready`. La etiqueta la pone CP3.6 cuando un lote asignado a Claude queda listo (después de registrarse o de
-  un intento fallido); la rutina nunca etiqueta.
+  un intento fallido); la rutina nunca etiqueta. Un aviso por lote e intento (CHG-1154): si la etiqueta ya estaba,
+  CP3.6 la quita, comprueba que se fue y la vuelve a poner cuando su último evento es anterior a la integración del
+  registro en main o al final del intento fallido; si la quita falla, la reintenta el barrido siguiente.
 - **Respaldo:** una corrida cada hora (como el examinador).
 - **Autoaprobación:** las herramientas que la rutina necesita sin preguntar: `bash`, `git`, `gh api`, `curl` a
   `raw.githubusercontent.com` y `python3`. Igual que la rutina del examinador.
