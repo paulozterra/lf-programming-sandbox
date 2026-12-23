@@ -2161,6 +2161,41 @@
           "CI"
         ]
       }
+    },
+    "PASO_CRECE_HASTA_SU_TOPE": {
+      "categoria": "CI_GOVERNANCE",
+      "severidad": "High",
+      "lifecycle_phase": "CI_VALIDATION",
+      "consumer_role": [
+        "DevOps"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "SILENT",
+      "titulo": "Un paso de la ruta repite en cada corrida el trabajo de todos los pedidos ya cerrados y crece hasta pasar su tope",
+      "descripcion": "La preparación del cierre de pedidos volvía a armar en cada corrida el informe de intervención de todos los pedidos terminales del repositorio, también de los que ya tenían su issue cerrado, con unas 170 a 200 lecturas de GitHub y más de un minuto cada uno. El tiempo crecía con cada pedido cerrado hasta pasar el tope del job: las corridas se cancelaban sin escribir nada en el log, ningún pedido se cerraba y nada avisaba en el pedido completo.",
+      "patron": "El job de preparación del cierre termina cancelado a los 12 minutos en todas sus corridas, después de semanas en que su duración subía, y un pedido completo en main sigue abierto sin aviso",
+      "causa_raiz": "El paso procesaba todo el historial del repositorio en vez de solo lo que esa corrida podía cerrar, sin medir por pedido ni avisar cuando se cortaba; el tope lo detenía pero nadie lo veía crecer",
+      "prevencion": "Procesar solo lo que la corrida puede cambiar (pedidos con el issue abierto), primero el del commit que la disparó; leer una sola vez por corrida lo que ya no cambia; no empezar trabajo nuevo pasado un presupuesto de tiempo y dejarlo para la corrida siguiente; escribir una línea por fase y por pedido con su tiempo y sus lecturas; si el paso se corta, avisar en el pedido con un código claro y reintentar una vez",
+      "validacion": "pilot/orchestrator/test_chg1114_t9_time.py y el ensayo t9-report de route-rehearsal.yml con los datos reales de req-1520 y req-1571",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS",
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ci",
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "CI"
+        ]
+      }
     }
   }
 }

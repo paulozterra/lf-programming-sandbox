@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1114",
+  "title": "T9 prepara solo los pedidos que puede cerrar, dentro de su tiempo, y avisa si se corta",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del coordinador del 23/12/2026 (CHG-1114): T9 no alcanza a cerrar los pedidos en sus 12 minutos; #1571 completo en main (08fbf498) sigue abierto, corrida 51273739134 cancelada."
+  },
+  "reason": "Qué pasa. T9 (request-finalize.yml, job prepare, tope de 12 minutos) rearmaba en cada corrida el informe de intervención de TODOS los pedidos terminales del repositorio: 9 el 23/12, 8 ya con su issue cerrado. Cada informe toma entre 90 y 115 s y entre 170 y 200 lecturas de GitHub (medido con el código de main: req-1571 113,8 s y 196 lecturas, req-1520 102,7 s y 173; la lectura de intentos de corridas, actions/runs/N/attempts, se lleva 60-65 s y 100-140 lecturas por pedido). El paso crecía con cada pedido cerrado (9 min 20 s el 21/12 a las 00:53, 11 min 8 s a las 10:20) hasta que desde el 21/12 18:00 las 10 corridas se cancelaron a los 12 minutos sin escribir nada en el log; #1571 sigue abierto y nadie avisó en el pedido. Qué cambia. (1) prepare arma el informe solo de los pedidos terminales cuyo issue está abierto, los únicos que la corrida puede cerrar; un pedido cerrado conserva su fila del manifiesto sin informe (report=OMITTED_ISSUE_CLOSED), con la que el cierre sigue retirando sus pedidos de examen (CHG-0839) y sus borradores del bot (CHG-0868); si el estado del issue no se puede leer, el informe se arma como antes. (2) Primero el pedido del merge que disparó la corrida (rutas pilot/runs/req-N del commit) y los que una corrida anterior dejó pendientes (entrada first); el resto, del más nuevo al más viejo; el manifiesto mantiene el orden de antes. (3) Pasados 360 s no empieza un informe nuevo (el primero siempre empieza): el pedido queda en T9_REPORT_DEFERRED y en la salida deferred, y la misma corrida despacha una más que lo toma primero. (4) Un lector por corrida (RunReader) lee una sola vez lo que ya no cambia (intento de corrida completado, commit por SHA, PR integrado, archivo de artefacto); lo demás se lee cada vez, como antes. (5) Una línea por fase y por pedido en el log, con su tiempo y sus lecturas (T9_PHASE:<pedido>:<fase>:<s>:API_CALLS:<n>, T9_REPORT, T9_REPORT_OMITTED, T9_PREPARE con el total y RATELIMIT_REMAINING), escritas al momento. La traza es opcional en intervention_report.report y no cambia el informe; sin ella (--request) todo queda igual. (6) Si prepare se corta o falla, finalize avisa en cada pedido que podía cerrar (terminal en main, issue abierto, no suspendido) con el código T9_PREPARACION_INTERRUMPIDA o T9_PREPARACION_FALLIDA, un aviso por revisión de main (marcador LF_T9_INTERRUPTED), y despacha T9 una vez más (retry_of; un reintento no reintenta; la corrida programada cada 2 horas sigue de respaldo). Solo comenta: nunca cierra. Una fila sin informe cuyo issue se reabrió no se cierra sin su informe (T9_LOCAL_REPORT_OMITTED). (7) route-rehearsal suma el tipo t9-report (t9_report_rehearsal.py): el informe de los pedidos dados con el código de cada lado sin tope, con huellas del JSON sin campos de fecha y del Markdown, y con el código de CHG-1114 la preparación completa y el cierre con todas las escrituras interceptadas. (8) Catálogo del EKB: PASO_CRECE_HASTA_SU_TOPE (rol Route; 63 a 64 códigos; no se registra en este cambio). Regla 8, qué hacía y qué conserva cada mecanismo. prepare: armaba informe y fila para cada pedido terminal; conserva la fila de todos (con informe los abiertos, que son los únicos cuyo informe se publica en el comentario de cierre) y los mismos códigos T9_LOCAL_REPORT_FAILURE, la misma validación global del registro y los mismos errores globales. close: igual; las filas sin informe solo se usan con el issue cerrado, donde nunca se leyó el informe. intervention_report.report: igual con y sin traza (prueba con el mismo informe byte a byte). Workflow: mismos disparadores, permisos, concurrencia, topes (12 y 12), artefacto, despertar de T48 (closed=), del vigilante y conservación del fallo; se suman la salida deferred, las entradas retry_of y first, el aviso y el reintento. El tope de 12 minutos no se sube. Presupuesto de API por corrida: antes unas 1700 lecturas (9 informes), ahora 1 lectura por pedido cerrado más un informe por pedido abierto (unas 200 para #1571).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/request-finalize.yml",
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "pilot/orchestrator/intervention_report.py",
+      "pilot/orchestrator/request_finalize.py",
+      "pilot/orchestrator/test_chg1114_t9_time.py",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/t9_report_rehearsal.py",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1114.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

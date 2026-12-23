@@ -104,9 +104,9 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40, shadow-proposal, context-split, clean-label, reference-lot, wake-ready]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40, shadow-proposal, context-split, clean-label, reference-lot, wake-ready, t9-report]
       request:
-        description: "t7-dry, t7-remark and context-split: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure; shadow-proposal: <task> <40-hex commit of lf/shadow-proposal/<task>>"
+        description: "t7-dry, t7-remark and context-split: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; t9-report: up to 4 requests (req-N) separated by spaces; std-baseline: commit to measure; shadow-proposal: <task> <40-hex commit of lf/shadow-proposal/<task>>"
         required: false
         type: string
         default: ""

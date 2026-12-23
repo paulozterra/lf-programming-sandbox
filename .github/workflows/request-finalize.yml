@@ -10,6 +10,18 @@ on:
   schedule:
     - cron: '13 */2 * * *'
   workflow_dispatch:
+    # CHG-1114: the one retry an interrupted or deferred preparation dispatches.
+    inputs:
+      retry_of:
+        description: "Run this retry follows (empty: an ordinary run, which may retry once)"
+        required: false
+        type: string
+        default: ""
+      first:
+        description: "Requests to prepare first (req-N, comma separated), deferred by that run"
+        required: false
+        type: string
+        default: ""
 concurrency:
   group: t9-request-finalize
   cancel-in-progress: false
@@ -22,6 +34,7 @@ jobs:
       actions: read
     outputs:
       revision: ${{ steps.revision.outputs.sha }}
+      deferred: ${{ steps.reports.outputs.deferred }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -39,10 +52,12 @@ jobs:
         id: revision
         run: git rev-parse HEAD | sed 's/^/sha=/' >> "$GITHUB_OUTPUT"
       - name: Generate reports for terminal request states only
+        id: reports
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PYTHONDONTWRITEBYTECODE: '1'
+          T9_FIRST: ${{ inputs.first }}
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/intervention_report.py --prepare-terminal-reports "$RUNNER_TEMP/t9-reports"
       - name: Publish intervention reports before closing any issue
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -101,6 +116,43 @@ jobs:
           echo "T9_AUDIT_WAKE:$CLOSED"
           gh workflow run audit-request.yml --repo "$GITHUB_REPOSITORY" --ref main -f project=lf \
             || echo "::warning title=T9 audit wake::T48 dispatch failed; the CP3.6 sweep wakes it as a fallback"
+      # CHG-1114: a preparation cut at its cap (or failed) is said in each request
+      # it could have closed, with a clear code, and T9 runs once more; a
+      # deferred request is prepared first in that run. A retry never retries
+      # again: the schedule every 2 hours stays the fallback.
+      - name: Checkout main to say an interrupted preparation in its requests
+        if: always() && needs.prepare.result != 'success' && needs.prepare.result != 'skipped'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - if: always() && needs.prepare.result != 'success' && needs.prepare.result != 'skipped'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install pinned source replay dependencies for the notice
+        if: always() && needs.prepare.result != 'success' && needs.prepare.result != 'skipped'
+        run: python3 -m pip install --disable-pip-version-check --no-input jsonschema==4.25.1 PyYAML==6.0.3 openapi-spec-validator==0.7.2
+      - name: Say the interrupted preparation in each request it could close
+        if: always() && needs.prepare.result != 'success' && needs.prepare.result != 'skipped'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          PYTHONDONTWRITEBYTECODE: '1'
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_finalize.py --out "$RUNNER_TEMP/t9-reports" --notify-interrupted "$PREPARE_RESULT"
+      - name: Run T9 once more after an interrupted or deferred preparation
+        if: ${{ always() && inputs.retry_of == '' && ((needs.prepare.result != 'success' && needs.prepare.result != 'skipped') || needs.prepare.outputs.deferred != '') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFERRED: ${{ needs.prepare.outputs.deferred }}
+        run: |
+          echo "T9_RETRY:${{ needs.prepare.result }}:$DEFERRED"
+          gh workflow run request-finalize.yml --repo "$GITHUB_REPOSITORY" --ref main -f retry_of="$GITHUB_RUN_ID" -f first="$DEFERRED" \
+            || echo "::warning title=T9 retry::dispatch failed; the schedule every 2 hours runs T9 again"
       - name: Wake watchdog without relying on bot-triggered workflow_run
         if: failure() || cancelled() || needs.prepare.result != 'success'  # CHG-0252: success needs no watchdog
         env:
