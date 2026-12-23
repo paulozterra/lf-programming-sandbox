@@ -2,6 +2,7 @@
 """Publish CP3.7 per-request H_REPORT draft after a verified Train merge."""
 from __future__ import annotations
 import argparse,json,os,subprocess
+import importlib.util
 from pathlib import Path
 import chain_lots
 from pilot.orchestrator.request_lifecycle import request_state, RequestStateError, OPEN, inactive_reason, require_open
@@ -9,8 +10,16 @@ import pg37_evidence
 from pg37_evidence import generate,render,canonical,digest,validate_record
 from pilot.config.project_config import storage_path
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT=Path(__file__).resolve().parents[2]
-BOT_LOGINS=("app/github-actions","github-actions[bot]","github-actions")
+BOT_LOGINS=("app/github-actions",route_identity.ACTIONS_BOT,"github-actions")
 READY_LABEL="ready-to-merge"
 CONTENT_CURRENT="CP37_CONTENT_CURRENT"
 

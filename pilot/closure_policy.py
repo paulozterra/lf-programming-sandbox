@@ -45,12 +45,21 @@ record or the report) never block: only the envelope and the bytes do.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -432,7 +441,7 @@ def notify(api, pr: dict, kind: str, reason: str) -> str:
     marker = MARKER.format(pr=pr["number"], head=head[:12], code=code)
     rows = api.pages(f"/issues/{number}/comments", None)
     if any(isinstance(row, dict) and marker in str(row.get("body") or "")
-           and (row.get("user") or {}).get("login") == "github-actions[bot]" for row in rows):
+           and (row.get("user") or {}).get("login") == route_identity.ACTIONS_BOT for row in rows):
         return "ALREADY_NOTIFIED"
     detail = reason.split(":", 1)[1] if ":" in reason else ""
     body = "\n".join([

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,8 +16,16 @@ import subprocess
 import urllib.error
 import urllib.request
 
-REPO = "paulozterra/lf-programming-sandbox"
-BOT = "github-actions[bot]"
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
+BOT = route_identity.ACTIONS_BOT
 SLUG = re.compile(r"req-[1-9][0-9]*\Z")
 FIELD = "### Pedido"
 ERROR = "PEDIDO_AUTOR_NO_AUTORIZADO"
@@ -179,7 +188,7 @@ def intake(api: API, event: dict):
     slug = f"req-{info['issue']}"
     branch = f"lf/request/{slug}"
     # Same issue may get opened and labeled events; never create two PRs.
-    existing = api.call("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+    existing = api.call("GET", f"/pulls?state=all&head={route_identity.head_filter(branch)}&per_page=100")
     if existing:
         return "PEDIDO_YA_REGISTRADO"
     if any(isinstance(label, dict) and label.get("name") == "lf-request-duplicate"
@@ -211,8 +220,8 @@ def intake(api: API, event: dict):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
     git("add", "--", *files.keys())
-    git("-c", "user.name=github-actions[bot]",
-        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+    git("-c", f"user.name={BOT}",
+        "-c", f"user.email=41898282+{BOT}@users.noreply.github.com",
         "commit", "-m", f"T9 issue #{info['issue']} request")
     from pilot.orchestrator.generated_branch_standards import synchronize
     synchronize(Path.cwd(), "request")
@@ -286,7 +295,7 @@ def sweep(api: API) -> list[dict]:
             if isinstance(result, str) and result.startswith("https://github.com/"):
                 branch = f"lf/request/req-{number}"
                 prs = api.call("GET",
-                               f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+                               f"/pulls?state=all&head={route_identity.head_filter(branch)}&per_page=100")
                 if (not isinstance(prs, list) or len(prs) != 1 or
                         prs[0].get("head", {}).get("ref") != branch or
                         type(prs[0].get("number")) is not int or

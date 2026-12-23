@@ -1,8 +1,18 @@
 """Post-Train issue report notification; split from verify-t7's read-only entrypoint."""
 from __future__ import annotations
+import importlib.util
 import json
 import re
 from .train_handoff import REPO, SHA, HandoffBlocked
+from pathlib import Path
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 def comment(api, sha: str, slug: str, git) -> str:
     """Comment once after a verified Train merge of the analysis PR.
@@ -33,7 +43,7 @@ def comment(api, sha: str, slug: str, git) -> str:
         if not isinstance(entries, list):
             raise HandoffBlocked("ANALYSIS_REPORT_COMMENTS_INVALID")
         if any(marker in str(row.get("body", ""))
-               and row.get("user", {}).get("login") == "github-actions[bot]"
+               and row.get("user", {}).get("login") == route_identity.ACTIONS_BOT
                for row in entries):
             return "REPORT_ALREADY_COMMENTED"
         if len(entries) < 100:

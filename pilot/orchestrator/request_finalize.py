@@ -10,6 +10,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 import argparse
 import base64
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -21,6 +22,14 @@ from pilot.orchestrator.issue_intake import API, Blocked
 from pilot.orchestrator.intervention_report import ReportTrace, markdown, report
 from pilot.config.project_config import storage_path, storage
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
 SUCCESS_STAGES = {"COMPLETED", "COMPLETE", "FINISHED"}
 TERMINAL = SUCCESS_STAGES | {"FAILED_FINAL", "BLOCKED_FINAL", "CANCELLED_FINAL"}
@@ -28,7 +37,7 @@ DECIDED = {"FAILED_FINAL", "CANCELLED_FINAL"}
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 TERMINAL_SCHEMA = "LF_REQUEST_TERMINAL_V1"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 
 
 class FinalizationError(ValueError):
