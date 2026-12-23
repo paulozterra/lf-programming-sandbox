@@ -1,0 +1,10 @@
+{
+  "holdout_ref": "pilot/holdouts/req1571frontend4.oracle.json.age",
+  "holdout_sha256": "8565c2e17a3f38cc1c9dae14400257c571a66282ed38189390c8469cf98b0dae",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_home (SBX-SALY-HOME-R-*)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "b4c1831847a2085c25dcb84b66d6346065b71bed93d13812632bf1af6f1256ac",
+  "not_examinable": []
+}
