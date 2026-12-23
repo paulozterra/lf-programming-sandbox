@@ -2540,8 +2540,46 @@ def backlog_transfers(p, rev, freeze, terminal, forgiveness, api):
     return out
 
 
+class ReportTrace:
+    """CHG-1114: one log line per phase of a request's report, with its time
+    and its GitHub reads (``T9_PHASE:<request>:<phase>:<s>s:API_CALLS:<n>``).
+    Observation only: the report is the same with or without it."""
+
+    def __init__(self, request: str, emit=None):
+        self.request, self.calls = request, 0
+        self.emit = emit or (lambda line: print(line, flush=True))
+
+    def wrap(self, reader):
+        if reader is None:
+            return None
+
+        def counted(path):
+            self.calls += 1
+            return reader(path)
+        return counted
+
+    def phase(self, name: str):
+        import contextlib
+        import time
+
+        @contextlib.contextmanager
+        def timed():
+            started, calls = time.monotonic(), self.calls
+            try:
+                yield
+            finally:
+                self.emit(f"T9_PHASE:{self.request}:{name}:{time.monotonic() - started:.1f}s"
+                          f":API_CALLS:{self.calls - calls}")
+        return timed()
+
+
+def _untraced(_name):
+    import contextlib
+    return contextlib.nullcontext()
+
+
 def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
-           api=None, archive_reader=None) -> dict:
+           api=None, archive_reader=None, trace: ReportTrace | None = None) -> dict:
     if not SLUG.fullmatch(p):
         raise SystemExit("REQUEST_ID_INVALID")
     rev = git("rev-parse", "--verify", rev + "^{commit}").strip()
@@ -2550,13 +2588,20 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         from pilot.orchestrator.pg06_baseline import actions_archive
         api = github_issue_api
         archive_reader = actions_archive
-    freeze = exercise_conditions(p, rev, api=api, archive_reader=archive_reader)
+    phase = _untraced
+    if trace is not None:
+        api, archive_reader, phase = trace.wrap(api), trace.wrap(archive_reader), trace.phase
+    with phase("exercise_conditions"):
+        freeze = exercise_conditions(p, rev, api=api, archive_reader=archive_reader)
     cutoff = freeze.get("exercise_end_sha", rev)
     historical = {x["task_id"] for x in freeze.get("historical_tasks", [])}
     historical.update(x["task_id"] for x in freeze.get("task_seals", []))
-    data = collect(p, cutoff, historical, freeze=freeze)
-    forgiveness, forgiveness_missing = _forgiveness_history(p, freeze, cutoff, api) if historical else ([], [])
-    terminal = terminal_projection(p, rev, freeze, api)
+    with phase("git_history"):
+        data = collect(p, cutoff, historical, freeze=freeze)
+    with phase("forgiveness"):
+        forgiveness, forgiveness_missing = _forgiveness_history(p, freeze, cutoff, api) if historical else ([], [])
+    with phase("terminal_projection"):
+        terminal = terminal_projection(p, rev, freeze, api)
     terminal["forgiveness_history"] = forgiveness
     terminal["missing"].extend(forgiveness_missing)
     for event in terminal["recovery_history"]:
@@ -2580,10 +2625,13 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
         start = _stamp(times["issue_created_at"])
         end = _stamp(times["observed_end"]["merged_at"])
         try:
-            prs, pr_missing = prs_in_scope(p, data, cutoff, api, start, end)
+            with phase("pull_requests"):
+                prs, pr_missing = prs_in_scope(p, data, cutoff, api, start, end)
             missing.extend(pr_missing)
-            labels = label_events(prs, api=api, start=start, end=end, request_issue=int(p[4:]))
-            runs, run_missing = actions_history(p, data, prs, freeze, api, archive_reader, start, end)
+            with phase("label_events"):
+                labels = label_events(prs, api=api, start=start, end=end, request_issue=int(p[4:]))
+            with phase("actions_history"):
+                runs, run_missing = actions_history(p, data, prs, freeze, api, archive_reader, start, end)
             missing.extend(run_missing)
         except _READ_ERRORS:
             missing.append("PLATFORM_INTERVENTION_SCOPE_UNRESOLVED")
@@ -2633,11 +2681,13 @@ def report(p: str, rev: str = "HEAD", with_labels: bool = True, *,
              "missing_native_cost_refs": cost_missing,
              "subscription_usd": None, "exercise_total_usd": None,
              "status": "PARTIAL" if native else "UNATTESTED"}
+    with phase("backlog_transfers"):
+        transfers = backlog_transfers(p, rev, freeze, terminal, forgiveness, api)
     return {
         "schema_version": "LF_INTERVENTION_REPORT_V1",
         "request_id": p, "revision": rev, "exercise_conditions": freeze,
         "exercise_revision": cutoff, "terminal": terminal,
-        "backlog_transfers": backlog_transfers(p, rev, freeze, terminal, forgiveness, api),
+        "backlog_transfers": transfers,
         "tasks": data["tasks"],
         "intervencion_manual": "SI" if interventions else "UNKNOWN",
         "intervention_count": None,

@@ -44,7 +44,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
          "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path",
          "rule-coverage", "early-t40", "shadow-proposal", "context-split", "clean-label",
-         "reference-lot", "wake-ready")
+         "reference-lot", "wake-ready", "t9-report")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -74,6 +74,14 @@ WORKER_PYTHON = "/tmp/lf-worker-control/bin/python"
 LF_PYTHON = "/usr/local/bin/lf-python"
 CANARY_TIMEOUT = 16 * 60
 API_KINDS = ("registry-diff", "sweep-dry")
+# CHG-1114: T9 read-only (t9_report_rehearsal.py): the intervention reports of
+# the given terminal requests with each side's code and no cap, the CHG-1114
+# preparation from scratch and its close step with every write intercepted.
+# Only the job's read-only token; the side needs its quota.
+T9_KINDS = ("t9-report",)
+T9_REQUEST = re.compile(r"req-[1-9][0-9]{0,6}")
+T9_TIMEOUT = 25 * 60
+T9_MIN_QUOTA = 700
 SELECTOR_KINDS = ("t7-dry", "suites-diff", "t7-remark", "ficha-deferred", "write-scope",
                   "context-split")
 # CHG-0922: t7-dry after re-marking the side's registry with its own code.
@@ -343,6 +351,13 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
         if not tokens:
             raise Rejected("REHEARSAL_REQUEST_MISSING")
         if len(tokens) > MAX_CONTEXT_TOKENS or any(not CONTEXT_TOKEN.fullmatch(t) for t in tokens):
+            raise Rejected("REHEARSAL_REQUEST_INVALID")
+        case["request"] = " ".join(dict.fromkeys(tokens))
+    if kind in T9_KINDS:
+        tokens = (raw.get("request") or "").split()
+        if not tokens:
+            raise Rejected("REHEARSAL_REQUEST_MISSING")
+        if len(tokens) > 4 or not all(T9_REQUEST.fullmatch(t) for t in tokens):
             raise Rejected("REHEARSAL_REQUEST_INVALID")
         case["request"] = " ".join(dict.fromkeys(tokens))
     if kind == "suites-diff":
@@ -697,6 +712,40 @@ def sweep_side(tree: Path, case: dict, token: str, label: str, out_dir: Path) ->
                       "writes_intercepted": len(value.get("writes_intercepted") or []),
                       "writes_executed": value.get("writes_executed", 0),
                       "calls_used": (remaining - after) if after is not None else None}
+    return value
+
+
+def t9_side(tree: Path, case: dict, token: str, out_dir: Path) -> dict:
+    """CHG-1114: T9 in read-only with the side's code (t9_report_rehearsal.py)."""
+    remaining = quota(token)
+    if remaining is None or remaining < T9_MIN_QUOTA:
+        return {"status": "REHEARSAL_QUOTA_INSUFFICIENT", "quota_before": remaining,
+                "facts": {"status": "REHEARSAL_QUOTA_INSUFFICIENT"}}
+    report = out_dir / "t9.json"
+    env = clean_env(token)
+    env["GITHUB_REPOSITORY"] = os.environ.get("GITHUB_REPOSITORY", "")
+    env.pop("GITHUB_OUTPUT", None)
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("t9_report_rehearsal.py")), str(tree),
+                   case["base_sha"], str(report), *case["request"].split()], tree, env, timeout=T9_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_T9_NO_REPORT"}
+    after = quota(token)
+    value.update(command=run, quota_before=remaining, quota_after=after)
+    rows = value.get("requests") or {}
+    prepare, close = value.get("prepare") or {}, value.get("close") or {}
+    value["facts"] = {
+        "status": value.get("status"), "code": value.get("code"),
+        "reports": {k: v.get("status") for k, v in rows.items()},
+        "report_digests": {k: v.get("json_digest") for k, v in rows.items()},
+        "markdown_digests": {k: v.get("markdown_digest") for k, v in rows.items()},
+        "report_seconds": {k: v.get("seconds") for k, v in rows.items()},
+        "report_api_calls": {k: v.get("api_calls") for k, v in rows.items()},
+        "prepare_status": prepare.get("status"), "prepare_seconds": prepare.get("seconds"),
+        "prepare_reports": prepare.get("reports"),
+        "close_status": close.get("status"), "closed_now": close.get("closed_now"),
+        "close_writes": [f"{w['method']} {w['path']}" for w in close.get("writes_intercepted") or []],
+        "closed_output": (close.get("output") or "").strip(),
+        "calls_used": (remaining - after) if after is not None else None}
     return value
 
 
@@ -1228,6 +1277,8 @@ def cmd_side(args) -> int:
         value = rule_coverage_side(tree, out.parent, read_token)
     elif kind == "context-split":
         value = context_split_side(tree, case, out.parent)
+    elif kind in T9_KINDS:
+        value = t9_side(tree, case, read_token, out.parent)
     else:
         raise SystemExit("REHEARSAL_KIND_UNKNOWN")
     value.update(label=label, sha=sha, kind=kind, case=case["id"])
@@ -1250,6 +1301,16 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "reuse_changed": {k: [reuse_b.get(k), reuse_r.get(k)]
                                   for k in sorted(set(reuse_b) | set(reuse_r), key=str)
                                   if reuse_b.get(k) != reuse_r.get(k)}}
+    if kind in T9_KINDS:
+        b, r = base.get("requests") or {}, ref.get("requests") or {}
+        same = {k: (b.get(k) or {}).get("json_digest") is not None
+                and (b.get(k) or {}).get("json_digest") == (r.get(k) or {}).get("json_digest")
+                and (b.get(k) or {}).get("markdown_digest") == (r.get(k) or {}).get("markdown_digest")
+                for k in sorted(set(b) | set(r))}
+        return {"reports_identical": same, "all_identical": bool(same) and all(same.values()),
+                "seconds": {k: [(b.get(k) or {}).get("seconds"), (r.get(k) or {}).get("seconds")] for k in same},
+                "api_calls": {k: [(b.get(k) or {}).get("api_calls"), (r.get(k) or {}).get("api_calls")]
+                              for k in same}}
     if kind == "suites-diff":
         b, r = set(base.get("failed", [])), set(ref.get("failed", []))
         return {"new_failures": sorted(r - b), "fixed": sorted(b - r), "common_failures": len(b & r),
@@ -1356,6 +1417,18 @@ def check_changed(expect: list, diff: dict) -> list[dict]:
     return rows
 
 
+def check_diff(expect: list, diff: dict) -> list[dict]:
+    """CHG-1114: an expectation on the comparison of both sides (``{"diff": key,
+    "equals": value}``), e.g. the T9 reports of main and ref are identical."""
+    rows = []
+    for item in expect:
+        if "diff" not in item or "fact" in item:
+            continue
+        actual = diff.get(item["diff"])
+        rows.append({**item, "actual": actual, "ok": "equals" in item and actual == item["equals"]})
+    return rows
+
+
 def safe_name(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-")[:60] or "ref"
 
@@ -1410,6 +1483,7 @@ def cmd_compare(args) -> int:
     judged = [e for e in case["expect"] if e.get("note") is not True]
     expectations = check_expectations([e for e in judged if "fact" in e], sides)
     expectations += check_changed(judged, diff)
+    expectations += check_diff(judged, diff)
     notes = record_notes(case["expect"], sides)
     missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
     verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
