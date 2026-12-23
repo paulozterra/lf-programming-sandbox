@@ -1,4 +1,4 @@
-# Catálogo de estándares LF · v0.6.2
+# Catálogo de estándares LF · v0.7.0
 
 > Archivo generado desde `standards/catalog.json` con `standards/tools/render_llm.py`. No editar a mano.
 
@@ -280,6 +280,49 @@ Toda llamada saliente (HTTP, BD, colas) tiene un timeout explícito tomado de la
 Waiver: prohibido (por defecto)
 
 Reglas LF de origen: `B2B-RULE-TIMEOUT-001`
+
+
+## STD-BEQ · Java / Quarkus hexagonal (L2) · PENDIENTE_REVISION
+
+### STD-BEQ-01 · BLOCK · control pendiente
+
+Nombres como en STD-BE-01: paquetes en minúscula; clases e interfaces en PascalCase; métodos y variables en camelCase; constantes en UPPER_SNAKE.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-02 · BLOCK · CI en modo sombra
+
+Los recursos REST y sus DTO (`…Request`/`…Response`) viven en `infrastructure`; `domain` y `application` no exponen entidades JPA ni DTO de HTTP.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-03 · BLOCK · CI en modo sombra
+
+Capas hexagonales por capacidad de negocio: cada capacidad es un paquete `<raíz>.<capacidad>` con solo `domain`, `application` e `infrastructure`, y lo común va en `<raíz>.shared`. `domain` no depende de `application`, `infrastructure`, Quarkus, Jakarta, JPA ni Hibernate (ni de SmallRye ni MicroProfile). `application` no depende de `infrastructure`, HTTP ni JPA. `domain` y `application` no dependen de otra capacidad, ni siquiera de su puerto de entrada. `infrastructure` no depende de otra capacidad, salvo un adaptador de salida (`infrastructure.adapter.out`) hacia el puerto de entrada de la otra (`application.port.in`). `shared` no depende de ninguna capacidad.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-04 · BLOCK · control pendiente
+
+Logs técnicos en JSON con `quarkus-logging-json`, con los campos mínimos de STD-BE-04 y nunca PII (STD-GEN-04).
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-05 · BLOCK · CI en modo sombra
+
+Formato automático con palantir-java-format aplicado con Spotless, igual que STD-BE-05; el CI del producto y el agente usan el mismo comando.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-06 · BLOCK · revisor PG-11
+
+Toda llamada saliente tiene un timeout explícito tomado de la configuración (por ejemplo `connect-timeout` y `read-timeout` del REST Client), nunca un literal en el código; solo se reintentan operaciones idempotentes, como en STD-BE-06.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-07 · BLOCK · revisor PG-11
+
+Configuración tipada con `@ConfigMapping`; sin literales de negocio en el código.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-08 · BLOCK · revisor PG-11
+
+Pruebas con `@QuarkusTest` y RestAssured contra la app arrancada; DevServices apagado en el CI y en el agente, con un PostgreSQL desechable explícito.
+Waiver: prohibido (por defecto)
 
 
 ## STD-FE · Next.js + TypeScript (L2)

@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_STANDARDS_CATALOG_V1",
-  "catalog_version": "0.6.2",
+  "catalog_version": "0.7.0",
   "status": "BORRADOR_EN_REPO_DE_CALIFICACION",
   "source": "Plan Fase 2 (proyecto LF): claude/programacion-fase2-desglose-checkpoints-estandares-2026-10-21.md",
   "canonical_store_target": "transversal (vía Router -> Train, pendiente)",
@@ -54,6 +54,15 @@
       "level": "L2",
       "applies_to": [
         "java-spring"
+      ],
+      "status": "PENDIENTE_REVISION"
+    },
+    {
+      "id": "STD-BEQ",
+      "title": "Java / Quarkus hexagonal",
+      "level": "L2",
+      "applies_to": [
+        "java-quarkus-hexagonal"
       ],
       "status": "PENDIENTE_REVISION"
     },
@@ -837,6 +846,100 @@
       "enforcement": {
         "state": "review",
         "planned_control": "Revisor + ArchUnit"
+      }
+    },
+    {
+      "id": "STD-BEQ-01",
+      "domain": "STD-BEQ",
+      "rule": "Nombres como en STD-BE-01: paquetes en minúscula; clases e interfaces en PascalCase; métodos y variables en camelCase; constantes en UPPER_SNAKE.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "Checkstyle (planeado; hoy no se comprueba solo)"
+      }
+    },
+    {
+      "id": "STD-BEQ-02",
+      "domain": "STD-BEQ",
+      "rule": "Los recursos REST y sus DTO (`…Request`/`…Response`) viven en `infrastructure`; `domain` y `application` no exponen entidades JPA ni DTO de HTTP.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "shadow",
+        "tool": "ArchUnit 1.5.1: CoreArchitecture y ArchitectureTest de core, dentro de mvn verify del repo de producto",
+        "command": "python3 standards/tools/stack_checks.py run --set quarkus --check-id quarkus-archunit --root <clon de paulozterra/saly-main>",
+        "planned_control": "Hoy se comprueba solo: domain no usa Jakarta ni JPA, y application no usa HTTP (JAX-RS, servlet, Vert.x, RESTEasy) ni JPA. Planeado: el paquete exacto de los DTO de entrada, cuando el repo de producto lo fije."
+      }
+    },
+    {
+      "id": "STD-BEQ-03",
+      "domain": "STD-BEQ",
+      "rule": "Capas hexagonales por capacidad de negocio: cada capacidad es un paquete `<raíz>.<capacidad>` con solo `domain`, `application` e `infrastructure`, y lo común va en `<raíz>.shared`. `domain` no depende de `application`, `infrastructure`, Quarkus, Jakarta, JPA ni Hibernate (ni de SmallRye ni MicroProfile). `application` no depende de `infrastructure`, HTTP ni JPA. `domain` y `application` no dependen de otra capacidad, ni siquiera de su puerto de entrada. `infrastructure` no depende de otra capacidad, salvo un adaptador de salida (`infrastructure.adapter.out`) hacia el puerto de entrada de la otra (`application.port.in`). `shared` no depende de ninguna capacidad.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "shadow",
+        "tool": "ArchUnit 1.5.1: CoreArchitecture y ArchitectureTest de core, dentro de mvn verify del repo de producto",
+        "command": "python3 standards/tools/stack_checks.py run --set quarkus --check-id quarkus-archunit --root <clon de paulozterra/saly-main>",
+        "planned_control": "Hoy se comprueban solas las 9 reglas de CoreArchitecture (bloquean en el CI del repo de producto), cada una con un caso bueno y uno malo. Planeado: sin ciclos entre capacidades, y que solo infrastructure implemente los puertos de salida."
+      }
+    },
+    {
+      "id": "STD-BEQ-04",
+      "domain": "STD-BEQ",
+      "rule": "Logs técnicos en JSON con `quarkus-logging-json`, con los campos mínimos de STD-BE-04 y nunca PII (STD-GEN-04).",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "Prueba de logs (planeado; el repo de producto aún no incluye quarkus-logging-json)"
+      }
+    },
+    {
+      "id": "STD-BEQ-05",
+      "domain": "STD-BEQ",
+      "rule": "Formato automático con palantir-java-format aplicado con Spotless, igual que STD-BE-05; el CI del producto y el agente usan el mismo comando.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "shadow",
+        "tool": "spotless-maven-plugin 3.10.4 + palantir-java-format 2.102.0 (spotless:check ligado a mvn verify del repo de producto)",
+        "command": "python3 standards/tools/stack_checks.py run --set quarkus --check-id quarkus-spotless --root <clon de paulozterra/saly-main>",
+        "planned_control": "Hoy se comprueba solo dentro de mvn verify del repo de producto; en la ruta corre en sombra con el conjunto quarkus."
+      }
+    },
+    {
+      "id": "STD-BEQ-06",
+      "domain": "STD-BEQ",
+      "rule": "Toda llamada saliente tiene un timeout explícito tomado de la configuración (por ejemplo `connect-timeout` y `read-timeout` del REST Client), nunca un literal en el código; solo se reintentan operaciones idempotentes, como en STD-BE-06.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "review",
+        "planned_control": "Revisor; ArchUnit planeado"
+      }
+    },
+    {
+      "id": "STD-BEQ-07",
+      "domain": "STD-BEQ",
+      "rule": "Configuración tipada con `@ConfigMapping`; sin literales de negocio en el código.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "review",
+        "planned_control": "Revisor"
+      }
+    },
+    {
+      "id": "STD-BEQ-08",
+      "domain": "STD-BEQ",
+      "rule": "Pruebas con `@QuarkusTest` y RestAssured contra la app arrancada; DevServices apagado en el CI y en el agente, con un PostgreSQL desechable explícito.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "review",
+        "planned_control": "Revisor (el repo de producto ya apaga DevServices en su configuración; no hay un control automático)"
       }
     },
     {
