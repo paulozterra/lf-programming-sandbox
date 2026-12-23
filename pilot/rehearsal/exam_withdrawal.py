@@ -62,6 +62,7 @@ read or decrypted (rule 4). Facts:
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -69,6 +70,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 TIMEOUT = 300
 
@@ -549,7 +558,7 @@ try:
     with patch.object(h, "_api", return_value={"total_count": len(runs), "workflow_runs": runs}), \
          patch.object(h, "_artifact_json", side_effect=proof):
         try:
-            attempt = h.admit_attempt(repository="paulozterra/lf-programming-sandbox", token="t", task=TASK,
+            attempt = h.admit_attempt(repository=ROUTE_REPO, token="t", task=TASK,
                                       attempt=None, run_id=current["id"], run_attempt=1, sha="f" * 40,
                                       output=tmp / "history.json", event="workflow_run",
                                       proposal_branch="lf/native-proposal/" + TASK)
@@ -601,12 +610,18 @@ if not hasattr(ew, "charged_proofs_for"):
     raise SystemExit(0)
 try:
     ew.charged_proofs_for(root, "req1226frontend5", ew.github_proof_fetch(
-        "paulozterra/lf-programming-sandbox", os.environ.get("GH_TOKEN")))
+        ROUTE_REPO, os.environ.get("GH_TOKEN")))
     verdict = "OK"
 except ValueError as exc:
     verdict = str(exc)
 print(json.dumps({"real_frontend5_charged_proofs": verdict}))
 """
+
+# The probes run in a separate interpreter on the clone: they get the route's
+# repository in their first line, not by importing route_identity there.
+_PROBE_IDENTITY = f"ROUTE_REPO = {route_identity.ROUTE_REPO!r}\n"
+E2E_PROBE = _PROBE_IDENTITY + E2E_PROBE
+PROOF_PROBE = _PROBE_IDENTITY + PROOF_PROBE
 
 
 def git(repo: Path, *args: str) -> str:

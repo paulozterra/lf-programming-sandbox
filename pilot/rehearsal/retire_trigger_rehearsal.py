@@ -43,6 +43,7 @@ Facts:
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 import os
 import re
@@ -50,9 +51,17 @@ import sys
 import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 from urllib.parse import parse_qsl, quote, urlencode
 
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 REHEARSAL_NAME = "LF exam rehearsal (reference through the real Worker, T40)"
 TASK = "req1338backend2"
 REQUEST = "req-1338"
@@ -60,7 +69,7 @@ REGISTRATION_RUN = 49376779513          # rehearsal of #1349, failed 19:55:16
 STAGES = ((1340, 49352662588), (1344, 49369650563))   # (merged PR, its Train run)
 SHORT_MINUTES, LONG_MINUTES = 20, 40
 NOTICE_CODE = "PEDIDO_ESTANCADO:REGISTRO_SIN_RETIRO"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 PULLS_DAYS, PULLS_PAGES = 3, 60
 
 

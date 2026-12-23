@@ -66,6 +66,7 @@ only; the rehearsal job never sets it).
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -75,10 +76,18 @@ import sys
 import tempfile
 import traceback
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 from types import SimpleNamespace
 from unittest.mock import patch
 
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 REQUEST, LOT, LOT_TASK, VARIANT = "req-1364", "SOL-001", "req1364frontend2", "req1364frontend22"
 DEPENDENCY = "SOL-002"
 FIXTURES = Path(__file__).resolve().with_name("fixtures") / "variant_path"
@@ -159,8 +168,8 @@ def clone(tree: Path, dest: Path) -> Path:
     git(dest, "remote", "set-url", "origin", f"https://github.com/{REPO}.git")
     # The identity chain-lots.yml configures before CP3.6 commits a registration
     # (the clone's own config: the runner has no global one).
-    git(dest, "config", "user.name", "github-actions[bot]")
-    git(dest, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    git(dest, "config", "user.name", route_identity.ACTIONS_BOT)
+    git(dest, "config", "user.email", f"41898282+{route_identity.ACTIONS_BOT}@users.noreply.github.com")
     # CP3.6 diffs registrations against origin/main: the clone's main is the side.
     git(dest, "update-ref", "refs/remotes/origin/main", "HEAD")
     return dest
@@ -202,7 +211,7 @@ def issue(key: str, lot: dict, labels: list[str]) -> dict:
             f"- REQ: `{json.dumps(lot['requirement_ids'])}`\n\n"
             f"<!-- LF_EXAM_REQUEST_TASK:{VARIANT} -->\n<!-- {key} -->\n")
     return {"number": 1380, "state": "open", "title": f"EXAM_REQUEST: {VARIANT}",
-            "user": {"login": "github-actions[bot]"}, "labels": [{"name": n} for n in labels],
+            "user": {"login": route_identity.ACTIONS_BOT}, "labels": [{"name": n} for n in labels],
             "body": body}
 
 
@@ -621,13 +630,13 @@ REHEARSE_JOB, TASK_JOB = 5000001, 5000002
 def failed_draft(ctx: dict) -> dict:
     branch = f"lf/native-registration/{VARIANT}-{ctx['exam_head'][:12]}"
     pr = {"number": DRAFT_PR, "state": "open", "draft": True, "created_at": FAILED_AT,
-          "user": {"login": "github-actions[bot]"}, "head": {"ref": branch, "sha": DRAFT_SHA}}
+          "user": {"login": route_identity.ACTIONS_BOT}, "head": {"ref": branch, "sha": DRAFT_SHA}}
     checks = [{"name": "rehearse", "status": "completed", "conclusion": "failure",
                "id": REHEARSE_JOB, "started_at": FAILED_AT},
               {"name": f"rehearse_task ({VARIANT})", "status": "completed", "conclusion": "failure",
                "id": TASK_JOB, "started_at": FAILED_AT}]
     listed = [{"number": DRAFT_PR, "headRefName": branch, "headRefOid": DRAFT_SHA, "isDraft": True,
-               "author": {"login": "github-actions[bot]"}}]
+               "author": {"login": route_identity.ACTIONS_BOT}}]
     reads = {"pulls?state=all&sort=created&direction=desc&per_page=100": json.dumps([pr]),
              f"commits/{DRAFT_SHA}/check-runs?per_page=100": json.dumps({"total_count": 2,
                                                                           "check_runs": checks}),
@@ -774,7 +783,7 @@ def step_retire_train(p: Path_, work: Path, ctx: dict) -> None:
     except Exception as exc:
         scope = code(exc)
     git(work, "-c", "user.name=R", "-c", "user.email=r@example.invalid", "merge", "-q", "--no-ff",
-        "-m", f"Merge PR #{RETIRE_PR} via sandbox-train (ensayo CHG-0983)", retire["sha"])
+        "-m", route_identity.merge_subject(RETIRE_PR) + " (ensayo CHG-0983)", retire["sha"])
     git(work, "update-ref", "refs/remotes/origin/main", "HEAD")
     retired = stale_exam.exam_retired(work, VARIANT)
     count = stale_exam.retire_count(work, VARIANT, ["req1364backend1"])

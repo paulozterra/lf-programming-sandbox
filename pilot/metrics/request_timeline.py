@@ -11,12 +11,22 @@ Uso: python3 pilot/metrics/request_timeline.py req-652 [--md salida.md]
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
 from datetime import datetime
+from pathlib import Path
 
-REPO = "paulozterra/lf-programming-sandbox"
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
 
 STAGES = (  # (prefijo de rama o patrón de título, paso)
     ("lf/request/", "T9 entrada"),
