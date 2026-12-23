@@ -1,0 +1,90 @@
+{
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "results": [
+    {
+      "name": "control_home_with_database",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "seconds": 0.0
+      }
+    },
+    {
+      "name": "home_database_down",
+      "as_expected": true,
+      "observed": {
+        "calls": 10,
+        "statuses": [
+          503
+        ],
+        "code": [
+          "SBX-SALY-HOME-E-LOAD"
+        ],
+        "seconds_min": 0.0,
+        "seconds_max": 30.0
+      }
+    },
+    {
+      "name": "context_database_down",
+      "as_expected": true,
+      "observed": {
+        "calls": 10,
+        "statuses": [
+          500
+        ],
+        "code": [
+          "SBX-SALY-HOME-E-UNEXPECTED"
+        ],
+        "seconds_min": 0.0,
+        "seconds_max": 30.0
+      }
+    },
+    {
+      "name": "session_database_down",
+      "as_expected": true,
+      "observed": {
+        "calls": 10,
+        "statuses": [
+          401
+        ],
+        "code": [
+          "INVALID"
+        ],
+        "seconds_min": 0.0,
+        "seconds_max": 30.0
+      }
+    },
+    {
+      "name": "session_still_valid_after_recovery",
+      "as_expected": true,
+      "observed": {
+        "status": 200
+      }
+    },
+    {
+      "name": "rollback_removes_only_v4",
+      "as_expected": true,
+      "observed": {
+        "tables_left": [],
+        "versions": "1,2,3",
+        "accounts": "4"
+      }
+    },
+    {
+      "name": "reapply_v4_restores_seed",
+      "as_expected": true,
+      "observed": {
+        "versions": "1,2,3,4",
+        "status": 200
+      }
+    },
+    {
+      "name": "rls_on_and_no_public_grants",
+      "as_expected": true,
+      "observed": {
+        "rls_tables": "6",
+        "public_grants": "0"
+      }
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "base_url": "http://127.0.0.1:18471",
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "psql": [
+    "psql",
+    "-h",
+    "127.0.0.1",
+    "-p",
+    "55471",
+    "-U",
+    "sbx",
+    "-d",
+    "pilot",
+    "-At",
+    "-c"
+  ],
+  "accounts": {
+    "checker": "checker@saly.test",
+    "maker": "maker@saly.test",
+    "limited": "limitado@saly.test"
+  },
+  "context_path": "/api/saly/context",
+  "home_path": "/api/saly/home",
+  "login_path": "/api/saly/auth/login",
+  "logout_path": "/api/saly/auth/logout",
+  "session_path": "/api/saly/auth/session",
+  "corp1": "SBX-CORP-1",
+  "corp2": "SBX-CORP-2",
+  "co_a": "SBX-CO-A",
+  "co_b": "SBX-CO-B",
+  "co_c": "SBX-CO-C",
+  "trace_pattern": "^SBX-[0-9]{8}-[A-Z0-9]{8}$",
+  "forbidden_queries": [
+    {
+      "name": "missing_company",
+      "query": "corporation=SBX-CORP-1"
+    },
+    {
+      "name": "missing_corporation",
+      "query": "company=all"
+    },
+    {
+      "name": "missing_both",
+      "query": ""
+    },
+    {
+      "name": "blank_company",
+      "query": "corporation=SBX-CORP-1&company=%20"
+    },
+    {
+      "name": "unknown_company",
+      "query": "corporation=SBX-CORP-1&company=SBX-CO-Z"
+    },
+    {
+      "name": "unknown_corporation",
+      "query": "corporation=SBX-CORP-9&company=all"
+    },
+    {
+      "name": "company_of_other_corporation",
+      "query": "corporation=SBX-CORP-1&company=SBX-CO-C"
+    },
+    {
+      "name": "company_not_authorized_for_maker",
+      "query": "corporation=SBX-CORP-1&company=SBX-CO-B"
+    },
+    {
+      "name": "all_uppercase",
+      "query": "corporation=SBX-CORP-1&company=ALL"
+    },
+    {
+      "name": "duplicated_company",
+      "query": "corporation=SBX-CORP-1&company=SBX-CO-A&company=SBX-CO-B"
+    },
+    {
+      "name": "sql_injection_company",
+      "query": "corporation=SBX-CORP-1&company=x%27%20OR%20%271%27%3D%271"
+    },
+    {
+      "name": "sql_injection_corporation",
+      "query": "corporation=x%27%20OR%201%3D1--&company=all"
+    },
+    {
+      "name": "very_long_company",
+      "query_repeat": [
+        "corporation=SBX-CORP-1&company=",
+        "A",
+        4000
+      ]
+    }
+  ],
+  "nul_queries": [
+    {
+      "name": "nul_in_company",
+      "query": "corporation=SBX-CORP-1&company=SBX-CO-A%00"
+    },
+    {
+      "name": "nul_in_corporation",
+      "query": "corporation=SBX-CORP-1%00&company=all"
+    }
+  ],
+  "evil_origin": "https://evil.example",
+  "tie_date": "2026-12-20",
+  "checker_profile": "SBX-SALY-PROFILE-CHECKER"
+}

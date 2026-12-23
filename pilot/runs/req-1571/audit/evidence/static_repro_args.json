@@ -1,0 +1,10 @@
+{
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "lots": "pilot/runs/req-1571/lots.json",
+  "worker_rules": { "FRONTEND": ".lf/worker-context/req1571frontend4/reglas_negocio.json", "BACKEND": ".lf/worker-context/req1571backend3/reglas_negocio.json" },
+  "screen_rules": ["SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE", "SBX-SALY-HOME-R-NAV-BY-PERMISSION", "SBX-SALY-HOME-R-SECTION-STATES"],
+  "control_rules": ["SBX-SALY-HOME-R-ATTENTION-SECTION", "SBX-SALY-HOME-R-RECENT-OPERATIONS"],
+  "page": "frontend/src/app/saly-inicio/page.tsx",
+  "control_page": "frontend/src/lib/sbx-saly-home.ts",
+  "literal_pattern": "(?<![-\\w])(font-size|line-height|font-weight|padding|gap|border-radius|height|width|min-height): (?!0[ ;]|100 900|100%|50%|1px;)-?[0-9][0-9.]*(px)?( -?[0-9.]+(px)?)*(?=;| |$)"
+}

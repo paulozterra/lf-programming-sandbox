@@ -1,0 +1,50 @@
+{
+  "base_url": "http://127.0.0.1:18471",
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "psql": [
+    "psql",
+    "-h",
+    "127.0.0.1",
+    "-p",
+    "55471",
+    "-U",
+    "sbx",
+    "-d",
+    "pilot",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-At"
+  ],
+  "db_stop": [
+    "su",
+    "postgres",
+    "-c",
+    "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pgaudit1571/data -m immediate -w stop"
+  ],
+  "db_start": [
+    "su",
+    "postgres",
+    "-c",
+    "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pgaudit1571/data -o '-p 55471 -k /tmp/pgaudit1571 -c listen_addresses=127.0.0.1' -l /tmp/pgaudit1571/log -w start"
+  ],
+  "app_start": [
+    "/tmp/pgaudit1571/run.sh"
+  ],
+  "app_pid_file": "/tmp/pgaudit1571/app.pid",
+  "rollback": "apps/time-service/src/main/resources/db/rollback/U4__sbx_saly_home.sql",
+  "email": "checker@saly.test",
+  "session": "/api/saly/auth/session",
+  "context": "/api/saly/context",
+  "home": "/api/saly/home?corporation=SBX-CORP-1&company=all",
+  "login": "/api/saly/auth/login",
+  "v4_tables": [
+    "sbx_saly_corporations",
+    "sbx_saly_companies",
+    "sbx_saly_account_companies",
+    "sbx_saly_profile_permissions",
+    "sbx_saly_pending_tasks",
+    "sbx_saly_operations"
+  ],
+  "load_error": "SBX-SALY-HOME-E-LOAD",
+  "unexpected_error": "SBX-SALY-HOME-E-UNEXPECTED"
+}

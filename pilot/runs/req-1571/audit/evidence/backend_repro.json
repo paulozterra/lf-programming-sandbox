@@ -1,0 +1,539 @@
+{
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "results": [
+    {
+      "name": "context_checker",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "companies": [
+            {
+              "code": "SBX-CO-B",
+              "corporation_code": "SBX-CORP-1",
+              "name": "Empresa Demo B"
+            },
+            {
+              "code": "SBX-CO-A",
+              "corporation_code": "SBX-CORP-1",
+              "name": "Empresa Demo A"
+            },
+            {
+              "code": "SBX-CO-C",
+              "corporation_code": "SBX-CORP-2",
+              "name": "Empresa Demo C"
+            }
+          ],
+          "corporations": [
+            {
+              "code": "SBX-CORP-1",
+              "name": "Corporación Demo"
+            },
+            {
+              "code": "SBX-CORP-2",
+              "name": "Grupo Demo Norte"
+            }
+          ],
+          "permissions": [
+            "home",
+            "people",
+            "upload",
+            "offboard",
+            "approvals",
+            "review",
+            "payments",
+            "reports",
+            "history",
+            "advances"
+          ],
+          "profile": "SBX-SALY-PROFILE-CHECKER",
+          "user_display_name": "Operador demo"
+        }
+      }
+    },
+    {
+      "name": "context_maker",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "companies": [
+            {
+              "code": "SBX-CO-A",
+              "corporation_code": "SBX-CORP-1",
+              "name": "Empresa Demo A"
+            },
+            {
+              "code": "SBX-CO-C",
+              "corporation_code": "SBX-CORP-2",
+              "name": "Empresa Demo C"
+            }
+          ],
+          "corporations": [
+            {
+              "code": "SBX-CORP-1",
+              "name": "Corporación Demo"
+            },
+            {
+              "code": "SBX-CORP-2",
+              "name": "Grupo Demo Norte"
+            }
+          ],
+          "permissions": [
+            "home",
+            "people",
+            "upload",
+            "offboard",
+            "approvals",
+            "history"
+          ],
+          "profile": "SBX-SALY-PROFILE-MAKER",
+          "user_display_name": "Preparador demo"
+        }
+      }
+    },
+    {
+      "name": "context_limited",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "companies": [
+            {
+              "code": "SBX-CO-A",
+              "corporation_code": "SBX-CORP-1",
+              "name": "Empresa Demo A"
+            }
+          ],
+          "corporations": [
+            {
+              "code": "SBX-CORP-1",
+              "name": "Corporación Demo"
+            }
+          ],
+          "permissions": [
+            "home"
+          ],
+          "profile": "SBX-SALY-PROFILE-LIMITED",
+          "user_display_name": "Consulta demo"
+        }
+      }
+    },
+    {
+      "name": "home_checker_corp1_all",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "recent_operations": [
+            {
+              "company_code": "SBX-CO-A",
+              "company_name": "Empresa Demo A",
+              "label": "Carga de colaboradores · DEMO-003",
+              "operation_date": "2026-12-11",
+              "status": "Procesada"
+            },
+            {
+              "company_code": "SBX-CO-B",
+              "company_name": "Empresa Demo B",
+              "label": "Carga de colaboradores · DEMO-002",
+              "operation_date": "2026-12-10",
+              "status": "Pendiente"
+            },
+            {
+              "company_code": "SBX-CO-A",
+              "company_name": "Empresa Demo A",
+              "label": "Carga de colaboradores · DEMO-001",
+              "operation_date": "2026-12-09",
+              "status": "Procesada"
+            }
+          ],
+          "scope": {
+            "company": "all",
+            "corporation": "SBX-CORP-1",
+            "label": "Todas las empresas autorizadas"
+          },
+          "tasks": [
+            {
+              "count": 4,
+              "label": "Solicitudes de carga",
+              "task_type": "LOAD_REQUESTS"
+            },
+            {
+              "count": 3,
+              "label": "Excepciones RR.HH.",
+              "task_type": "HR_EXCEPTIONS"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "home_maker_corp1_all_only_company_a",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "recent_operations": [
+            {
+              "company_code": "SBX-CO-A",
+              "company_name": "Empresa Demo A",
+              "label": "Carga de colaboradores · DEMO-003",
+              "operation_date": "2026-12-11",
+              "status": "Procesada"
+            },
+            {
+              "company_code": "SBX-CO-A",
+              "company_name": "Empresa Demo A",
+              "label": "Carga de colaboradores · DEMO-001",
+              "operation_date": "2026-12-09",
+              "status": "Procesada"
+            }
+          ],
+          "scope": {
+            "company": "all",
+            "corporation": "SBX-CORP-1",
+            "label": "Todas las empresas autorizadas"
+          },
+          "tasks": [
+            {
+              "count": 3,
+              "label": "Solicitudes de carga",
+              "task_type": "LOAD_REQUESTS"
+            },
+            {
+              "count": 2,
+              "label": "Excepciones RR.HH.",
+              "task_type": "HR_EXCEPTIONS"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "home_limited_null_fields",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "recent_operations": null,
+          "scope": {
+            "company": "all",
+            "corporation": "SBX-CORP-1",
+            "label": "Todas las empresas autorizadas"
+          },
+          "tasks": null
+        }
+      }
+    },
+    {
+      "name": "home_checker_company_c_empty",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "body": {
+          "recent_operations": [],
+          "scope": {
+            "company": "SBX-CO-C",
+            "corporation": "SBX-CORP-2",
+            "label": "Empresa Demo C"
+          },
+          "tasks": []
+        }
+      }
+    },
+    {
+      "name": "home_max_three_newest_first_on_tie",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "labels": [
+          "AUDIT-TIE-5",
+          "AUDIT-TIE-4",
+          "AUDIT-TIE-3"
+        ]
+      }
+    },
+    {
+      "name": "forbidden_missing_company",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_missing_corporation",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_missing_both",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_blank_company",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_unknown_company",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_unknown_corporation",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_company_of_other_corporation",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_company_not_authorized_for_maker",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_all_uppercase",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_duplicated_company",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_sql_injection_company",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_sql_injection_corporation",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "forbidden_very_long_company",
+      "as_expected": true,
+      "observed": {
+        "status": 403,
+        "error_code": "SBX-SALY-HOME-E-FORBIDDEN"
+      }
+    },
+    {
+      "name": "invalid_nul_in_company",
+      "as_expected": false,
+      "observed": {
+        "status": 500,
+        "body_keys": [
+          "correlation_id",
+          "error_code",
+          "trace_code"
+        ],
+        "error_code": "SBX-SALY-HOME-E-UNEXPECTED"
+      }
+    },
+    {
+      "name": "invalid_nul_in_corporation",
+      "as_expected": false,
+      "observed": {
+        "status": 500,
+        "body_keys": [
+          "correlation_id",
+          "error_code",
+          "trace_code"
+        ],
+        "error_code": "SBX-SALY-HOME-E-UNEXPECTED"
+      }
+    },
+    {
+      "name": "rejected_missing_context",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "MISSING"
+      }
+    },
+    {
+      "name": "rejected_missing_home",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "MISSING"
+      }
+    },
+    {
+      "name": "rejected_unknown_token_context",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "INVALID"
+      }
+    },
+    {
+      "name": "rejected_unknown_token_home",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "INVALID"
+      }
+    },
+    {
+      "name": "rejected_basic_scheme_context",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "INVALID"
+      }
+    },
+    {
+      "name": "rejected_basic_scheme_home",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "INVALID"
+      }
+    },
+    {
+      "name": "rejected_replaced_context",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "REPLACED"
+      }
+    },
+    {
+      "name": "rejected_replaced_home",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "REPLACED"
+      }
+    },
+    {
+      "name": "rejected_logged_out_context",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "LOGGED_OUT"
+      }
+    },
+    {
+      "name": "rejected_logged_out_home",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "LOGGED_OUT"
+      }
+    },
+    {
+      "name": "logout_of_one_account_keeps_the_other",
+      "as_expected": true,
+      "observed": {
+        "status": 200
+      }
+    },
+    {
+      "name": "rejected_idle_901s_context",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "EXPIRED"
+      }
+    },
+    {
+      "name": "rejected_idle_901s_home",
+      "as_expected": true,
+      "observed": {
+        "status": 401,
+        "session_rejected": "EXPIRED"
+      }
+    },
+    {
+      "name": "permission_removed_closes_field",
+      "as_expected": true,
+      "observed": {
+        "status": 200
+      }
+    },
+    {
+      "name": "write_methods_rejected",
+      "as_expected": true,
+      "observed": {
+        "statuses": {
+          "POST": 405,
+          "PUT": 405,
+          "DELETE": 405,
+          "PATCH": 405
+        },
+        "rows_before": "3|7",
+        "rows_after": "3|7"
+      }
+    },
+    {
+      "name": "cors_foreign_origin_not_allowed",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "allow_origin": null
+      }
+    },
+    {
+      "name": "response_headers",
+      "as_expected": true,
+      "observed": {
+        "status": 200,
+        "allow_origin": null,
+        "cache_control": null,
+        "content_type": "application/json"
+      }
+    },
+    {
+      "name": "home_latency_ms",
+      "as_expected": true,
+      "observed": {
+        "median": 4.3,
+        "max": 7.1,
+        "n": 30
+      }
+    }
+  ]
+}

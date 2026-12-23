@@ -1,0 +1,13 @@
+{
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "static_root": "frontend/out", "port": 18472, "api": "http://127.0.0.1:18471",
+  "emails": { "checker": "checker@saly.test", "maker": "maker@saly.test", "limited": "limitado@saly.test" },
+  "token_key": "sbx-saly-session-token",
+  "home": "/saly-inicio", "login": "/saly-login",
+  "references": ["/saly-colaboradores", "/saly-colaboradores/carga", "/saly-colaboradores/bajas", "/saly-adelantos", "/saly-autorizaciones", "/saly-pagos", "/saly-reportes", "/saly-historial"],
+  "sizes": { "desktop": [1440, 900], "tablet": [800, 1112], "mobile": [390, 844] },
+  "edge_widths": [320, 360, 767, 768, 900, 901, 1023, 1024, 1280],
+  "trace": "SBX-20261223-AUDIT001",
+  "timeout_wait_ms": 20000,
+  "min_touch": 44
+}
