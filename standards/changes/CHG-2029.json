@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-2029",
+  "title": "CP3.5: integración verificada nativa req1571frontend4 (run 51258652810)",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "CP3.5 autorizado por Paulo; PR draft automático de PASS nativo"
+  },
+  "reason": "Parche originado exclusivamente en native-verified-patch de la corrida nativa PASS 51258652810, SHA-256 33959e5a517166c4c786a84be449f1b218734af0b91b6844dbce8d9306c2f495; rutas y bytes aplicados sin reconstruir propuesta, sin exámenes ni aprobación automática.",
+  "artifacts": [],
+  "derived": {
+    "generator": null,
+    "paths": [],
+    "attribution": "CP3.5_TRUSTED_GENERATOR_NOT_WORKER"
+  },
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "frontend/src/app/saly-adelantos/page.tsx",
+      "frontend/src/app/saly-autorizaciones/page.tsx",
+      "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+      "frontend/src/app/saly-colaboradores/carga/page.tsx",
+      "frontend/src/app/saly-colaboradores/page.tsx",
+      "frontend/src/app/saly-historial/page.tsx",
+      "frontend/src/app/saly-inicio/page.tsx",
+      "frontend/src/app/saly-pagos/page.tsx",
+      "frontend/src/app/saly-reportes/page.tsx",
+      "frontend/src/lib/sbx-saly-home.ts",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-2029.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:gpt",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1609"
+  }
+}
