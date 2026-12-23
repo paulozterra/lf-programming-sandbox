@@ -73,14 +73,12 @@ LABELS = (
     LABEL_UX_REQUEST, LABEL_UX_WORKING, LABEL_UX_REVIEW, LABEL_UX_BLOCKED,
 )
 
-# Required checks. Two different lists exist today, and they do not coincide
-# (CHG-1204 reports it; the owner decides which is the single source):
-# - the checks a PR needs to merge: main's branch rule, sandbox_train.REQUIRED
-#   and auto_integrate.REQUIRED (six, identical);
-# - the jobs the Train requires of main's own CI (train_main_ci_gate_v1.json,
-#   twelve: the six plus six more).
-# PR 1 records the first list as it is and points to the second's file; it
-# does not merge or choose between them.
+# Required checks: two lists with their own names (owner's decision (a),
+# CHG-1204, 23/12/2026); they are not merged:
+# - REQUIRED_PR_CHECKS: the checks a PR needs to merge, as main's branch rule,
+#   sandbox_train.REQUIRED and auto_integrate.REQUIRED have them (six);
+# - MAIN_CI_GATE_FILE: the jobs the Train requires of main's own CI (twelve:
+#   the six plus six more), read from that file, which does not change.
 REQUIRED_PR_CHECKS = (
     "backend (Maven verify)",
     "frontend (lint, tipos, build)",

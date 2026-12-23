@@ -54,6 +54,7 @@ def test_inventory_counts_recounted_for_chg1204():
     assert totals["merge_subject"] == {"files": 13, "uses": 19}
     assert totals["repo_env_guard"] == {"files": 20, "uses": 28}
     assert totals["project_ref"] == {"files": 14, "uses": 19}
+    assert totals["branch_prefix"] == {"files": 65, "uses": 312}
     assert totals["split"] == {"files": 0, "uses": 0}
 
 
@@ -103,11 +104,135 @@ def test_a_new_file_with_a_literal_fails_the_check(tmp_path):
     ("evidence/ex5c/build_bundle.py", True), ("pilot/config/route_identity.py", True),
     ("pilot/test_x.py", True), ("pilot/a/tests/b.py", True), ("pilot/runs/req-1/templates/t.task.json", True),
     ("pilot/orchestrator/MODO_CONTINUO.md", True),
+    (".lf/worker-context/t/x.py", True), ("analysis/fixtures/f/x.ts", True),
+    ("deploy/packages/x.js", True), ("pilot/registry/x.py", True), ("standards/changes/x.py", True),
     ("pilot/orchestrator/chain_lots.py", False), ("pilot/orchestrator/programmer_env.sh", False),
-    (".github/workflows/ci.yml", False), ("frontend/src/app/page.tsx", False),
+    (".github/workflows/ci.yml", False), ("standards/tools/changes.py", False),
+    ("analysis/host/x.py", False),
 ])
 def test_exceptions_are_explicit(path, excluded):
     assert (inv.excluded(path) is not None) is excluded
+
+
+# ---- write_roots: what a lot or the route's data write is not route code --
+
+def test_write_roots_come_from_the_active_project():
+    config = json.loads((ROOT / "pilot/config/projects/sandbox.json").read_text("utf-8"))
+    roots = inv.write_roots(ROOT)
+    assert roots == ("apps/", "backend/", "contracts/", "db/", "frontend/",
+                     "pilot/orchestrator/chain_plans/", "pilot/runs/",
+                     "pilot/worker_v08/native_tasks/", "supabase/migrations/")
+    # Every declared write root and every area prefix and root lies under one.
+    declared = list(config["write_roots"])
+    for area in config["areas"].values():
+        declared += area["write_prefixes"] + area["project_roots"]
+    for prefix in declared:
+        assert any((prefix.rstrip("/") + "/").startswith(r) for r in roots), prefix
+    # And nothing else: each excluded root is one the configuration declares.
+    assert set(roots) <= {p.rstrip("/") + "/" for p in declared}
+    recorded = json.loads(inv.INVENTORY.read_text("utf-8"))
+    listed = [e["prefix"] for e in recorded["excluded"] if e["reason"] == inv.WRITE_ROOTS_REASON]
+    assert listed == list(roots)
+
+
+def fake_root(tmp_path, files):
+    """A data root with the real configuration and the given files."""
+    for rel in ("pilot/config/active_project.json", "pilot/config/projects/sandbox.json",
+                inv.ri.MAIN_CI_GATE_FILE):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes((ROOT / rel).read_bytes())
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, "utf-8")
+    return tmp_path
+
+
+def check_with(tmp_path, files):
+    """The --check result if `files` were added on top of today's tree."""
+    root = fake_root(tmp_path, files)
+    extra = inv.scan(root, paths=sorted(files))
+    recorded = json.loads(inv.INVENTORY.read_text("utf-8"))
+    current = json.loads(json.dumps(recorded))
+    for kind, per_file in extra["kinds"].items():
+        current["kinds"][kind].update(per_file)
+    return inv.differences(current, recorded)
+
+
+# The coordinator's two reproductions on 79f4b2de (bot PRs that must pass).
+AUDIT_REPRO = ("pilot/runs/req-1999/audit/evidence/backend_repro.py",
+               'REPO = "paulozterra/lf-programming-sandbox"\nBRANCH = "audit-req-1999"\n'
+               'print(f"https://github.com/paulozterra/lf-programming-sandbox/tree/{BRANCH}")\n')
+PRODUCT_PAGE = ("frontend/src/app/saly-inicio/page.tsx",
+                'export default function P() { return <ul className="audit-list" '
+                'data-x="ready-to-merge">exam/</ul>; }\n')
+
+
+@pytest.mark.parametrize("path,text", [AUDIT_REPRO, PRODUCT_PAGE,
+    ("apps/time-service/src/main/java/x/Repo.java.sh", "echo paulozterra/lf-programming-sandbox\n"),
+    ("contracts/x.js", "'lf/exam/x' + 'github-actions[bot]'\n"),
+    ("pilot/worker_v08/native_tasks/x.py", "R = 'paulozterra/lf-programming-sandbox'\n"),
+    ("pilot/orchestrator/chain_plans/x.py", "R = 'paulozterra/lf-programming-sandbox'\n"),
+])
+def test_bot_written_roots_never_trip_the_check(tmp_path, path, text):
+    assert check_with(tmp_path, {path: text}) == []
+
+
+@pytest.mark.parametrize("path,text,kind", [
+    ("pilot/orchestrator/new_step.py", 'REPO = "paulozterra/lf-programming-sandbox"\n', "repo"),
+    ("pilot/orchestrator/new_step.py", 'x = f"https://api/pulls?head=paulozterra:{b}"\n', "head_filter"),
+    ("pilot/orchestrator/new_step.py", 'LABEL = "audit-request"\n', "label"),
+    (".github/workflows/new.yml", "if: github.repository == 'paulozterra/lf-programming-sandbox'\n", "repo"),
+    (".github/workflows/new.yml", "if: github.actor == 'github-actions[bot]'\n", "bot"),
+])
+def test_route_code_still_trips_the_check(tmp_path, path, text, kind):
+    diffs = check_with(tmp_path, {path: text})
+    assert diffs and diffs[0].startswith(f"{kind}: {path}: inventario 0, ahora ")
+
+
+def test_unreadable_project_config_fails_closed(tmp_path):
+    empty = tmp_path / "sin-config"
+    (empty / "pilot/config").mkdir(parents=True)
+    with pytest.raises(inv.project_config.ProjectConfigError):
+        inv.write_roots(empty)
+
+
+# Each bot PR family writes only where Policy C allows it; a code-like file at
+# any of those paths is excluded (the families' allowlists, CHG-1204).
+FAMILY_PATHS = {
+    "registration": ["pilot/worker_v08/native_tasks/t.json", ".lf/worker-context/t/receipt.json",
+                     ".lf/worker-context/t/referencias/pantalla.json", "pilot/runs/req-1/x.json"],
+    "integration": ["apps/time-service/src/main/java/a/B.java", "frontend/src/app/p/page.tsx",
+                    "contracts/openapi.yaml", "db/x.sql", "supabase/migrations/x.sql",
+                    "apps/time-service/src/main/resources/db/migration/V9__x.sql"],
+    "exam": ["pilot/holdouts/t.oracle.json.age", "pilot/runs/req-1/claude_meta/t.json"],
+    "exam-retire": ["pilot/holdouts/t.reference.json.age", "pilot/runs/req-1/claude_meta/t.json"],
+    "generated-t7": ["pilot/runs/req-1/analysis.json", "pilot/runs/req-1/templates/t.task.json"],
+    "implemented-registry": ["pilot/registry/implemented.json"],
+    "request": ["pilot/runs/req-1/request.md", "pilot/runs/req-1/request_meta.json"],
+    "evidence": ["pilot/runs/req-1/evidence/t-0123456789ab.json", "standards/changes/CHG-9999.json",
+                 "standards/CAMBIOS.md"],
+    "chain-complete": ["pilot/runs/req-1/H_REPORT.md", "standards/changes/CHG-9999.json"],
+    "deploy-package": ["deploy/packages/req-1-0123456789ab.json", "standards/CAMBIOS.md"],
+    "audit": ["pilot/runs/req-1/audit/report.md", "pilot/runs/req-1/audit/evidence/repro.py",
+              "pilot/runs/req-1/audit/evidence/repro.mjs"],
+    "ux": ["analysis/fixtures/f/visual_spec.json", "analysis/fixtures/f/visual_tests.json",
+           "analysis/fixtures/f/mockups/a.png", "analysis/fixtures/f/mockups/index.json"],
+}
+
+
+EXACT_FILES = {"standards/CAMBIOS.md"}
+
+
+@pytest.mark.parametrize("family", sorted(FAMILY_PATHS))
+def test_every_bot_family_path_is_outside_the_scan(family):
+    roots = inv.write_roots(ROOT)
+    for path in FAMILY_PATHS[family]:
+        assert inv.excluded(path, roots) is not None, (family, path)
+        if path in EXACT_FILES:
+            continue  # Policy C allows only this exact name; .md is data.
+        stem = path.rsplit(".", 1)[0]
+        for ext in (".py", ".sh", ".yml", ".mjs", ".ts", ".tsx"):
+            assert inv.excluded(stem + ext, roots) is not None, (family, stem + ext)
 
 
 # ---- each constant equals today's literal --------------------------------

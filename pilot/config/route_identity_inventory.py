@@ -12,6 +12,14 @@ It searches the text, so f-strings are seen too, and parses each Python file
 to find a literal split into pieces (``"paulo" + "zterra/..."``, or an
 f-string whose constant parts join into one).
 
+It scans only the route's own code. The roots a lot or the route's data write
+(the active project's ``write_roots`` and its areas' write prefixes, in
+pilot/config/projects/<project>.json:
+pilot/runs/, the registrations and chain plans, and the product's roots such as
+apps/, frontend/, contracts/, db/) are not route code: a bot PR that writes an
+audit reproducer or a product page with these words never trips the check.
+They are read from the configuration, never from a second list here.
+
 route_identity_inventory.json is the inventory of today's uses. The check
 fails when the scan and the inventory differ: a new literal outside
 pilot/config/route_identity.py and the justified exceptions (EXCLUDED) fails;
@@ -31,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import project_config  # noqa: E402
 import route_identity as ri  # noqa: E402
 
 INVENTORY = HERE / "route_identity_inventory.json"
@@ -46,6 +55,12 @@ EXCLUDED = (
     ("pilot/lf_profiles_pinned/", "perfiles LF fijados por hash; no se tocan"),
     ("pilot/holdouts/", "exámenes cifrados (regla 4); no se leen ni se tocan"),
     ("evidence/", "evidencia histórica ya integrada; sus bytes no cambian"),
+    # Data the bot PR families write outside write_roots (Policy C allowlists).
+    (".lf/", "contexto generado de cada tarea registrada (PR de registro); datos, no código"),
+    ("analysis/fixtures/", "fichas, especificación visual, suites y capturas (PR UX); datos"),
+    ("deploy/packages/", "paquetes de despliegue de cada pedido (PR de paquete); datos"),
+    ("pilot/registry/", "registro de implementados (PR del registro); datos"),
+    ("standards/changes/", "CHG de cada cambio, también los de cierre; datos"),
     ("pilot/config/route_identity.py", "la fuente única de estos valores"),
     ("pilot/config/route_identity_inventory.py", "el inventario nombra los literales que busca"),
 )
@@ -86,8 +101,31 @@ def _checks_pattern(root: Path) -> re.Pattern:
     return re.compile("|".join(re.escape(n) for n in names))
 
 
-def excluded(path: str) -> str | None:
+WRITE_ROOTS_REASON = ("raíz donde escriben los lotes o los datos de la ruta (write_roots y "
+                      "prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, "
+                      "registros y planes; no es código de la ruta")
+
+
+def write_roots(root: Path = ROOT) -> tuple[str, ...]:
+    """The active project's write_roots plus every area's write_prefixes and
+    project_roots (an area may declare a coarser prefix, such as ``apps/``),
+    as ``prefix/``, without the ones another already covers. Fails closed:
+    an unreadable configuration raises."""
+    project = project_config.active_project(root=root)
+    config = project_config.load(project, root=root)
+    found = {r.rstrip("/") + "/" for r in config["write_roots"]}
+    for area in config["areas"].values():
+        for key in ("write_prefixes", "project_roots"):
+            found.update(r.rstrip("/") + "/" for r in area[key])
+    return tuple(sorted(r for r in found
+                        if not any(o != r and r.startswith(o) for o in found)))
+
+
+def excluded(path: str, roots: tuple[str, ...] = ()) -> str | None:
     """The reason ``path`` is not scanned, or None."""
+    for prefix in roots:
+        if path.startswith(prefix):
+            return WRITE_ROOTS_REASON
     for prefix, reason in EXCLUDED:
         if path == prefix or (prefix.endswith("/") and path.startswith(prefix)):
             return reason
@@ -174,9 +212,10 @@ def tracked(root: Path) -> list[str]:
 
 def scan(root: Path = ROOT, paths: list[str] | None = None) -> dict:
     checks = _checks_pattern(root)
+    roots = write_roots(root)
     kinds: dict[str, dict[str, int]] = {k: {} for k in KINDS}
     for path in paths if paths is not None else tracked(root):
-        if excluded(path) is not None:
+        if excluded(path, roots) is not None:
             continue
         file = root / path
         if file.is_symlink() or not file.is_file():
@@ -192,7 +231,8 @@ def scan(root: Path = ROOT, paths: list[str] | None = None) -> dict:
         "schema_version": SCHEMA,
         "note": ("CHG-1204: usos de la identidad de la ruta escritos a mano, por archivo; "
                  "regenerar con pilot/config/route_identity_inventory.py --write"),
-        "excluded": [{"prefix": p, "reason": r} for p, r in EXCLUDED]
+        "excluded": [{"prefix": p, "reason": WRITE_ROOTS_REASON} for p in roots]
+                    + [{"prefix": p, "reason": r} for p, r in EXCLUDED]
                     + [{"prefix": "test_*.py, *_test.py, */tests/", "reason": TEST_REASON},
                        {"prefix": "(otras extensiones)", "reason": DATA_REASON}],
         "totals": {k: {"files": len(v), "uses": sum(v.values())} for k, v in kinds.items()},

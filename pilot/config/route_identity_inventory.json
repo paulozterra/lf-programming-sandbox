@@ -3,6 +3,42 @@
  "note": "CHG-1204: usos de la identidad de la ruta escritos a mano, por archivo; regenerar con pilot/config/route_identity_inventory.py --write",
  "excluded": [
   {
+   "prefix": "apps/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "backend/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "contracts/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "db/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "frontend/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "pilot/orchestrator/chain_plans/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "pilot/runs/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "pilot/worker_v08/native_tasks/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
+   "prefix": "supabase/migrations/",
+   "reason": "raíz donde escriben los lotes o los datos de la ruta (write_roots y prefijos de las áreas del proyecto activo): código del producto, reproductores de auditoría, registros y planes; no es código de la ruta"
+  },
+  {
    "prefix": "vendor/",
    "reason": "código del vendor fijado (su procedencia se verifica); no se toca"
   },
@@ -21,6 +57,26 @@
   {
    "prefix": "evidence/",
    "reason": "evidencia histórica ya integrada; sus bytes no cambian"
+  },
+  {
+   "prefix": ".lf/",
+   "reason": "contexto generado de cada tarea registrada (PR de registro); datos, no código"
+  },
+  {
+   "prefix": "analysis/fixtures/",
+   "reason": "fichas, especificación visual, suites y capturas (PR UX); datos"
+  },
+  {
+   "prefix": "deploy/packages/",
+   "reason": "paquetes de despliegue de cada pedido (PR de paquete); datos"
+  },
+  {
+   "prefix": "pilot/registry/",
+   "reason": "registro de implementados (PR del registro); datos"
+  },
+  {
+   "prefix": "standards/changes/",
+   "reason": "CHG de cada cambio, también los de cierre; datos"
   },
   {
    "prefix": "pilot/config/route_identity.py",
@@ -85,8 +141,8 @@
    "uses": 271
   },
   "branch_prefix": {
-   "files": 69,
-   "uses": 317
+   "files": 65,
+   "uses": 312
   },
   "split": {
    "files": 0,
@@ -423,10 +479,6 @@
    "pilot/rehearsal/variant_path_rehearsal.py": 6,
    "pilot/request_failure_notify.py": 34,
    "pilot/request_stage_watchdog.py": 4,
-   "pilot/runs/req-1364/audit/evidence/backend_repro.py": 1,
-   "pilot/runs/req-1426/audit/evidence/backend_repro.py": 1,
-   "pilot/runs/req-1520/audit/evidence/backend_repro.py": 1,
-   "pilot/runs/req-1571/audit/evidence/frontend_repro.mjs": 2,
    "pilot/sandbox_train.py": 5,
    "pilot/train_handoff.py": 6,
    "pilot/ux/ux_policy.py": 1,
