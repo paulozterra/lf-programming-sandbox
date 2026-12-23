@@ -1305,7 +1305,9 @@ def check_reference_gates(a, spec: dict, source: Path, patch: str) -> None:
     """CHG-0961: the reference must pass the pre-acceptance gates a proposal
     faces in the Worker (T7 reuse, T8 LF rules), with the same trusted code
     (exam_rehearsal.reference_gate_detail, also the T40's). Blocks with
-    EXAM_REFERENCE_GATE:REFERENCE_T7|REFERENCE_T8:<the motive a proposal gets>."""
+    EXAM_REFERENCE_GATE:REFERENCE_T7|REFERENCE_T8:<the motive a proposal gets>
+    (CHG-1203: REFERENCE_PATCH_SIZE:PARCHE_EXCEDE_TOPE:<bytes>:<limit>, before
+    anything else: the Worker refuses a bigger patch)."""
     gate = _reference_gate()
     found = gate.gate_detail(ROOT, source, spec, a.task, patch)
     if found is not None:

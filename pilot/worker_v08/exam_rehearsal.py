@@ -123,12 +123,20 @@ def pending_exam(data: Path, task: str) -> dict | None:
 def reference_gate_detail(control: Path, source: Path, raw_task: dict, task: str,
                           patch: str) -> tuple[str, str] | None:
     """None if the reference passes T7/T8 (or they do not apply), else
-    (REFERENCE_T7 | REFERENCE_T8 | REFERENCE_PATH_ORDER, public motive). Same trusted gate code as
+    (REFERENCE_PATCH_SIZE | REFERENCE_T7 | REFERENCE_T8 | REFERENCE_PATH_ORDER, public motive).
+    Same trusted gate code as
     the Worker run. The motive is exactly what a proposal's feedback gets
     (CHG-0961): T7 the reuse-component-guard reason, T8 "<rule_id>:<code>"
     per violation. The T40 prints only the code (reference_gate_failure);
     publish_exam shows the motive to the examiner."""
-    from native_run import _reuse_gate, _rule_gate, _rule_receipts
+    from native_run import _reuse_gate, _rule_gate, _rule_receipts, patch_size_text
+    # CHG-1203: the reference must fit the lot's patch budget, as a proposal
+    # must (the Worker refuses a bigger patch before running anything).
+    limit = raw_task.get("max_patch_bytes") if isinstance(raw_task, dict) else None
+    if type(limit) is int and isinstance(patch, str):
+        size = len(patch.encode("utf-8", "surrogatepass"))
+        if size > limit:
+            return "REFERENCE_PATCH_SIZE", patch_size_text(size, limit).split(" ", 1)[0]
     # CHG-1202: the reference must leave main in an order the Worker accepts
     # (a proposal is refused for it before its attempt is charged).
     # A folder that is not a Git work tree is not checked here: the T40 still
@@ -156,8 +164,12 @@ def reference_gate_detail(control: Path, source: Path, raw_task: dict, task: str
 def reference_gate_failure(control: Path, source: Path, raw_task: dict, task: str,
                            patch: str) -> str | None:
     """None if the reference passes T7/T8 (or they do not apply), else
-    REFERENCE_T7 or REFERENCE_T8 (the fixed code only: T40 output is public)."""
+    REFERENCE_T7 or REFERENCE_T8 (the fixed code only: T40 output is public).
+    CHG-1203: REFERENCE_PATCH_SIZE:PARCHE_EXCEDE_TOPE:<bytes>:<limit> carries
+    both numbers (a size, never the patch)."""
     found = reference_gate_detail(control, source, raw_task, task, patch)
+    if found is not None and found[0] == "REFERENCE_PATCH_SIZE":
+        return f"{found[0]}:{found[1]}"
     return None if found is None else found[0]
 
 
