@@ -44,6 +44,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import re
 import subprocess
@@ -55,10 +56,18 @@ from pilot.orchestrator import programmer_assignment as pa
 from pilot.orchestrator import programmer_claim as claim
 from pilot.orchestrator import programmer_watchdog as wd
 
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 SCHEMA = "LF_PROGRAMMER_QUEUE_V1"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 QUOTA_CODE = "PROGRAMADOR_SIN_CUOTA"
 FEEDBACK = re.compile(r"<!-- LF_NATIVE_VISIBLE_FEEDBACK:([a-z][a-z0-9_-]{0,31}):([0-9a-f]{40}):([1-3]) -->")
 LOT_BLOCKED = re.compile(r"<!-- LF_NATIVE_LOT_BLOCKED:(?:worker|precheck):([a-z][a-z0-9_-]{0,31}):[0-9a-f]{40} -->")

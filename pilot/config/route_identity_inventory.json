@@ -83,6 +83,10 @@
    "reason": "la fuente única de estos valores"
   },
   {
+   "prefix": "pilot/orchestrator/programmer_env.sh",
+   "reason": "arranque del programador: corre descargado solo, antes de clonar; sus URL se comparan con ROUTE_REPO"
+  },
+  {
    "prefix": "pilot/config/route_identity_inventory.py",
    "reason": "el inventario nombra los literales que busca"
   },
@@ -97,8 +101,8 @@
  ],
  "totals": {
   "repo": {
-   "files": 34,
-   "uses": 36
+   "files": 26,
+   "uses": 27
   },
   "owner": {
    "files": 3,
@@ -109,8 +113,8 @@
    "uses": 0
   },
   "head_filter": {
-   "files": 3,
-   "uses": 9
+   "files": 2,
+   "uses": 8
   },
   "merge_subject": {
    "files": 11,
@@ -125,16 +129,16 @@
    "uses": 32
   },
   "bot": {
-   "files": 54,
-   "uses": 94
+   "files": 45,
+   "uses": 84
   },
   "required_check": {
    "files": 5,
    "uses": 31
   },
   "project_ref": {
-   "files": 10,
-   "uses": 12
+   "files": 8,
+   "uses": 9
   },
   "label": {
    "files": 69,
@@ -157,21 +161,13 @@
    "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/chain_contract.py": 2,
    "pilot/orchestrator/chain_lots.py": 1,
-   "pilot/orchestrator/exam_t40_failure.py": 1,
-   "pilot/orchestrator/examiner_claim.py": 1,
-   "pilot/orchestrator/examiner_queue.py": 1,
    "pilot/orchestrator/implemented_registry.py": 1,
    "pilot/orchestrator/issue_intake.py": 1,
    "pilot/orchestrator/native_infra_retry.py": 1,
    "pilot/orchestrator/native_verified_integration.py": 1,
    "pilot/orchestrator/package_to_lots.py": 1,
-   "pilot/orchestrator/programmer_claim.py": 1,
-   "pilot/orchestrator/programmer_env.sh": 2,
-   "pilot/orchestrator/programmer_queue.py": 1,
-   "pilot/orchestrator/publish_exam.py": 1,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
    "pilot/orchestrator/route_tool_defect.py": 1,
-   "pilot/orchestrator/t40_infra_rerun.py": 1,
    "pilot/orchestrator/t7_entry.py": 1,
    "pilot/request_failure_notify.py": 1,
    "pilot/t7_generated_ci.py": 1,
@@ -193,7 +189,6 @@
   },
   "name": {},
   "head_filter": {
-   "pilot/orchestrator/exam_t40_failure.py": 1,
    "pilot/orchestrator/issue_intake.py": 2,
    "pilot/request_failure_notify.py": 6
   },
@@ -272,8 +267,6 @@
    "pilot/auto_integrate.py": 1,
    "pilot/closure_policy.py": 1,
    "pilot/deploy/generate_package.py": 1,
-   "pilot/exam_issue_lifecycle.py": 1,
-   "pilot/exam_policy.py": 2,
    "pilot/github_tokens.py": 1,
    "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/bot_ci_retry.py": 1,
@@ -282,23 +275,16 @@
    "pilot/orchestrator/closed_request_drafts.py": 1,
    "pilot/orchestrator/conflict_integration_replay.py": 1,
    "pilot/orchestrator/decision_packet.py": 1,
-   "pilot/orchestrator/exam_t40_failure.py": 1,
-   "pilot/orchestrator/examiner_claim.py": 1,
-   "pilot/orchestrator/examiner_queue.py": 1,
    "pilot/orchestrator/feedback_scope.py": 1,
    "pilot/orchestrator/ficha_gaps_notice.py": 1,
    "pilot/orchestrator/intervention_report.py": 4,
    "pilot/orchestrator/issue_intake.py": 3,
    "pilot/orchestrator/native_route_recovery.py": 2,
    "pilot/orchestrator/pg37_publish.py": 1,
-   "pilot/orchestrator/programmer_label.py": 1,
-   "pilot/orchestrator/programmer_queue.py": 1,
-   "pilot/orchestrator/programmer_watchdog.py": 1,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
    "pilot/orchestrator/request_finalize.py": 1,
    "pilot/orchestrator/request_memory.py": 2,
    "pilot/orchestrator/route_tool_defect.py": 1,
-   "pilot/orchestrator/t40_infra_rerun.py": 1,
    "pilot/orchestrator/visible_contract_notice.py": 1,
    "pilot/request_failure_notify.py": 13,
    "pilot/sandbox_train.py": 1,
@@ -325,11 +311,9 @@
   "project_ref": {
    "pilot/orchestrator/atomize.py": 1,
    "pilot/orchestrator/context_fit.py": 1,
-   "pilot/orchestrator/exam_reference_gate.py": 1,
    "pilot/orchestrator/native_lot_registration.py": 1,
    "pilot/orchestrator/package_to_lots.py": 1,
    "pilot/orchestrator/prepare_selector.sh": 2,
-   "pilot/orchestrator/publish_exam.py": 2,
    "pilot/orchestrator/selector_db.py": 1,
    "pilot/worker_v08/exam_rehearsal.py": 1,
    "pilot/worker_v08/lf_rule_context.py": 1

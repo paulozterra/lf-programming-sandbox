@@ -7,12 +7,21 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[1]))
 from pilot.config.project_config import storage_path, storage
 
+import importlib.util
 import json
 from pathlib import Path
 import re
 
 from pilot.native_registration_family import registration_family
 from pilot.orchestrator.lot_recovery import for_successor, public_task, variant_original
+
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 
 class LifecycleBlocked(ValueError):
@@ -30,7 +39,7 @@ def issue_for(api, task: str, slug: str) -> dict | None:
         raise LifecycleBlocked("EXAM_REQUEST_UNVERIFIED")
     matches = [issue for issue in issues if isinstance(issue, dict)
                and issue.get("state") == "open"
-               and issue.get("user", {}).get("login") == "github-actions[bot]"
+               and issue.get("user", {}).get("login") == route_identity.ACTIONS_BOT
                and issue.get("title") == f"EXAM_REQUEST: {task}"
                and any(row.get("name") == "exam-request"
                        for row in issue.get("labels", []))
