@@ -586,8 +586,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1049 (owner, 21/12/2026: exact references on demand): F1C binds the
     # material read by reference (referencias/) to the receipt's own list;
     # nothing else changes (test_chg1049_context_references).
+    # CHG-1114 (encargo del 23/12/2026: T9 dentro de su tiempo): report() acepta una
+    # traza opcional (una línea por fase con su tiempo y sus lecturas) que no cambia el
+    # informe; sin traza todo queda igual (test_chg1114_t9_time).
     "pilot/orchestrator/intervention_report.py":
-        "c12e594c3b236609a5ca1b8afd030a40089dd0e0e1aadfdcb2b6939894cb0831",
+        "f9008363bd719ff40bd3af6fb24dd97855ec3d6a169460d287a215b48a70f66f",
     # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
     # Worker admits a successor attempt while its effective attempts stay
     # under its row's budget (lot_recovery.require_available; with budget 1,

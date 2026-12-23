@@ -181,6 +181,7 @@ def test_self_test_cases_are_well_formed():
     assert {row["kind"] for row in rows["cases"]} == set(rr.KINDS)
     for row in rows["cases"]:
         assert row["expect"] and all(("fact" in e and "side" in e) or "changed_to" in e
+                                     or ("diff" in e and "equals" in e)   # CHG-1114
                                      for e in row["expect"])
         assert any(e.get("note") is not True for e in row["expect"])   # a note never stands alone
         assert not row.get("ref", "").startswith("refs/pull")
@@ -2037,3 +2038,52 @@ def test_wake_ready_replay_sees_github_as_of_the_moment():
         "event": "labeled", "label": {"name": wr.LABEL}, "created_at": "2026-12-23T03:51:30Z"}
     assert "subprocess" in wr.GitHub.get.__code__.co_names                    # gh api GET only
     assert all(name not in wr.Replay.__dict__ for name in ("post", "patch", "delete"))
+
+
+# ------------------------------------------------------------ t9-report (CHG-1114)
+
+def test_t9_report_takes_up_to_four_requests(repo):
+    case = _case(repo, kind="t9-report", request="req-1520  req-1571 req-1520")
+    assert case["request"] == "req-1520 req-1571" and "t9-report" in rr.T9_KINDS
+    assert "t9-report" not in rr.EXAMINER_KINDS + rr.CHROMIUM_KINDS + rr.SELECTOR_KINDS + rr.PRECHECK_KINDS
+    for request, code in (("", "REHEARSAL_REQUEST_MISSING"), ("req-1 req-2 req-3 req-4 req-5", "REHEARSAL_REQUEST_INVALID"),
+                          ("req-0", "REHEARSAL_REQUEST_INVALID"), ("req-1571; id", "REHEARSAL_REQUEST_INVALID"),
+                          ("modifica SBX-X", "REHEARSAL_REQUEST_INVALID")):
+        with pytest.raises(rr.Rejected) as raised:
+            _case(repo, kind="t9-report", request=request)
+        assert raised.value.code == code
+
+
+def test_t9_report_diff_says_whether_main_and_ref_give_the_same_report():
+    row = lambda j, m, s: {"status": "REPORT_BUILT", "json_digest": j, "markdown_digest": m,  # noqa: E731
+                           "seconds": s, "api_calls": 10}
+    base = {"requests": {"req-1520": row("a", "b", 90.0), "req-1571": row("c", "d", 100.0)}}
+    ref = {"requests": {"req-1520": row("a", "b", 80.0), "req-1571": row("c", "x", 70.0)}}
+    diff = rr.diff_sides("t9-report", base, ref)
+    assert diff["reports_identical"] == {"req-1520": True, "req-1571": False}
+    assert diff["all_identical"] is False and diff["seconds"]["req-1520"] == [90.0, 80.0]
+    ref["requests"]["req-1571"]["markdown_digest"] = "d"
+    assert rr.diff_sides("t9-report", base, ref)["all_identical"] is True
+    assert rr.diff_sides("t9-report", {}, {})["all_identical"] is False
+    rows = rr.check_diff([{"diff": "all_identical", "equals": True}, {"side": "ref", "fact": "x", "equals": 1}],
+                         {"all_identical": True})
+    assert rows == [{"diff": "all_identical", "equals": True, "actual": True, "ok": True}]
+
+
+def test_t9_rehearsal_never_writes_and_strips_only_date_fields():
+    sys.path.insert(0, str(ROOT / "pilot/rehearsal"))
+    import t9_report_rehearsal as t9
+    assert t9.strip_dates({"created_at": 1, "x": {"merged_at": 2, "ok": [{"date": 3, "n": 4}]}}) == {
+        "x": {"ok": [{"n": 4}]}}
+
+    class Real:
+        def call(self, method, path, payload=None):
+            assert method == "GET"
+            return {"number": 1571, "state": "open"}
+
+    dry = t9.DryAPI(Real())
+    dry.call("POST", "/issues/1571/comments", {"body": "x"})
+    dry.call("PATCH", "/issues/1571", {"state": "closed"})
+    dry.call("DELETE", "/git/refs/heads/x")
+    assert dry.call("GET", "/issues/1571")["state"] == "closed"
+    assert [w["method"] for w in dry.writes] == ["POST", "PATCH", "DELETE"] and dry.reads == 1

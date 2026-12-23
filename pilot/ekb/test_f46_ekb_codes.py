@@ -103,7 +103,7 @@ class Catalogue(unittest.TestCase):
         # + EXAMEN_SIN_SERVICIO_DE_OTRA_PANTALLA (CHG-1081)
         # + ORDEN_DE_RUTAS_DISTINTO_EN_EL_WORKER (CHG-1202)
         # + AVISO_ATADO_A_MINUTOS_DESDE_EL_COMMIT (CHG-1154).
-        self.assertEqual(len(catalog), 63)
+        self.assertEqual(len(catalog), 64)
         for code, entry in catalog.items():
             self.assertTrue(r._valid_tags(entry.get("aplicabilidad")), code)
 

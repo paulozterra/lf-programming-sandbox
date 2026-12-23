@@ -18,7 +18,7 @@ from pathlib import Path
 import re
 
 from pilot.orchestrator.issue_intake import API, Blocked
-from pilot.orchestrator.intervention_report import markdown, report
+from pilot.orchestrator.intervention_report import ReportTrace, markdown, report
 from pilot.config.project_config import storage_path, storage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -418,17 +418,145 @@ def terminal_requests():
             continue
 
 
-def prepare(out: Path):
+# --- CHG-1114: T9 preparation within its time -----------------------------
+# Before: every run rebuilt the report of EVERY terminal request of the repo
+# (9 on 23/12, 8 of them already closed, ~170-200 GitHub reads each), so the
+# step grew with each closed request until it passed its 12-minute cap.
+# Now: only a request whose issue is still open (the only one this run can
+# close) gets its report; a closed one keeps its manifest row (the close step
+# still retires its exam requests and bot drafts, CHG-0839/0868) without
+# rebuilding a report nobody reads again. The request of the merge that
+# triggered the run goes first; after START_BUDGET no new report starts (the
+# next run takes it, first); each phase is logged with its reads.
+START_BUDGET_SECONDS = 360
+REPORT_OMITTED = "OMITTED_ISSUE_CLOSED"
+FIRST_ENV = "T9_FIRST"
+
+
+class RunReader:
+    """CHG-1114: one T9 run reads an immutable GitHub object once (a completed
+    run attempt, a commit, a merged PR, an artifact archive). Anything else is
+    read every time, as before. Returns copies, so a caller cannot change what
+    another one reads."""
+    IMMUTABLE = re.compile(r"actions/runs/[1-9][0-9]*/attempts/[1-9][0-9]*|commits/[0-9a-f]{40}"
+                           r"|pulls/[1-9][0-9]*|actions/artifacts/[1-9][0-9]*/zip")
+
+    def __init__(self, reader):
+        self.reader, self.cache, self.calls, self.hits = reader, {}, 0, 0
+
+    @staticmethod
+    def final(path, value):
+        if path.startswith("actions/runs/"):
+            return isinstance(value, dict) and value.get("status") == "completed"
+        if path.startswith("pulls/"):
+            return isinstance(value, dict) and value.get("merged_at") is not None
+        return value is not None
+
+    def __call__(self, path):
+        import copy
+        if path in self.cache:
+            self.hits += 1
+            return copy.deepcopy(self.cache[path])
+        self.calls += 1
+        value = self.reader(path)
+        if self.IMMUTABLE.fullmatch(path) and self.final(path, value):
+            self.cache[path] = copy.deepcopy(value)
+        return value
+
+
+def _readers():
+    """The report's own readers (same condition as intervention_report.report),
+    behind one RunReader per run; (None, None) offline."""
+    if not ((os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
+            and os.environ.get("GITHUB_REPOSITORY")):
+        return None, None
+    from pilot.orchestrator.request_lifecycle import github_issue_api
+    from pilot.orchestrator.pg06_baseline import actions_archive
+    return RunReader(github_issue_api), RunReader(actions_archive)
+
+
+def _issue_state(api, issue):
+    """open, closed or None (unknown: the report is built, as before)."""
+    if api is None:
+        return None
+    try:
+        item = api(f"issues/{issue}")
+    except Exception:  # noqa: BLE001 - unknown state never skips a report
+        return None
+    state = item.get("state") if isinstance(item, dict) and item.get("number") == issue else None
+    return state if state in ("open", "closed") else None
+
+
+def _first_requests():
+    """Requests of the merge that triggered the run (paths under pilot/runs/),
+    then those named in T9_FIRST (a retry's deferred requests)."""
+    first = []
+    try:
+        changed = subprocess.check_output(
+            ["git", "-C", str(ROOT), "diff-tree", "--no-commit-id", "--name-only", "-r",
+             "-m", "--first-parent", "HEAD"], text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        changed = ""
+    for slug in re.findall(r"(?m)^pilot/runs/(req-[1-9][0-9]*)/", str(changed)) + re.findall(
+            r"req-[1-9][0-9]*", os.environ.get(FIRST_ENV, "")):
+        if slug not in first:
+            first.append(slug)
+    return first
+
+
+def _ratelimit():
+    try:
+        from pilot.orchestrator.request_lifecycle import ratelimit_remaining
+        return ratelimit_remaining()
+    except Exception:  # noqa: BLE001 - observation only
+        return None
+
+
+def _output(name, value):
+    target = os.environ.get("GITHUB_OUTPUT")
+    if target:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(f"{name}={value}\n")
+
+
+def prepare(out: Path, *, revision: str | None = None, budget: float = START_BUDGET_SECONDS):
+    import time
+    started = time.monotonic()
     out.mkdir(parents=True, exist_ok=True)
-    revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                                       text=True, timeout=15).strip()
+    if revision is None:
+        revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                                           text=True, timeout=15).strip()
     validate_shared_registry(LocalView(ROOT))
-    rows = []
-    for slug, meta, stage in terminal_requests():
+    api, archive = _readers()
+    requests = list(terminal_requests())
+    first = _first_requests()
+    order = sorted(range(len(requests)), key=lambda i: (
+        first.index(requests[i][0]) if requests[i][0] in first else len(first),
+        -int(requests[i][0][4:])))
+    done, deferred, built, omitted = {}, [], 0, 0
+    for i in order:
+        slug, meta, stage = requests[i]
         try:
             outcome = terminal_outcome(LocalView(ROOT), slug)
+            row = {"slug": slug, "issue": meta["issue"], "stage": stage,
+                   "fingerprint": outcome["fingerprint"], "revision": revision}
+            before = api.calls if api is not None else 0
+            state = _issue_state(api, meta["issue"])
+            if state == "closed":
+                done[i] = dict(row, report=REPORT_OMITTED)
+                omitted += 1
+                print(f"T9_REPORT_OMITTED:{slug}:ISSUE_CLOSED:API_CALLS:"
+                      f"{(api.calls if api is not None else 0) - before}", flush=True)
+                continue
+            if built and time.monotonic() - started >= budget:
+                deferred.append(slug)
+                print(f"T9_REPORT_DEFERRED:{slug}:{time.monotonic() - started:.1f}s", flush=True)
+                continue
+            report_started = time.monotonic()
+            trace = ReportTrace(slug)
             try:
-                r = report(slug, rev=revision, with_labels=True)
+                r = report(slug, rev=revision, with_labels=True, api=api,
+                           archive_reader=archive, trace=trace)
             except SystemExit as exc:
                 # The producer reports absent intake history with this exact code.
                 # Other exits (including successful exit codes) are not local errors.
@@ -437,18 +565,26 @@ def prepare(out: Path):
                 print(f"T9_LOCAL_REPORT_FAILURE:{slug}:REQUEST_NOT_FOUND")
                 continue
             rendered = markdown(r)
+            built += 1
+            print(f"T9_REPORT:{slug}:{time.monotonic() - report_started:.1f}s:API_CALLS:"
+                  f"{(api.calls if api is not None else 0) - before}:CACHE_HITS:"
+                  f"{(api.hits + archive.hits) if api is not None else 0}:RATELIMIT_REMAINING:"
+                  f"{_ratelimit()}", flush=True)
         except (ValueError, KeyError, TypeError) as exc:
             print(f"T9_LOCAL_REPORT_FAILURE:{slug}:{type(exc).__name__}")
             continue
         # Git subprocess failure or output filesystem failure is global.
         path = out / f"{slug}-INTERVENTION_REPORT.md"
         path.write_text(rendered, encoding="utf-8")
-        rows.append({"slug": slug, "issue": meta["issue"], "stage": stage,
-                     "fingerprint": outcome["fingerprint"], "revision": revision,
-                     "intervencion_manual": r["intervencion_manual"]})
+        done[i] = dict(row, intervencion_manual=r["intervencion_manual"])
+    rows = [done[i] for i in range(len(requests)) if i in done]
     (out / "manifest.json").write_text(
         json.dumps(rows, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8")
+    calls = (api.calls + archive.calls) if api is not None else 0
+    print(f"T9_PREPARE:REPORTS:{built}:OMITTED_CLOSED:{omitted}:DEFERRED:{len(deferred)}:"
+          f"{time.monotonic() - started:.1f}s:API_CALLS:{calls}", flush=True)
+    _output("deferred", ",".join(deferred))
     return rows
 
 
@@ -642,6 +778,11 @@ def _close_one(api, row, url, listing=None, closed_now=None):
         _close_exam_requests(api, row, reader, enabled, listing)
         _close_bot_drafts(api, row, reader, enabled, listing)
         return
+    if "intervencion_manual" not in row:
+        # CHG-1114: prepared while its issue was closed (no report); reopened
+        # since. Never closed without its report: the next run builds it.
+        print(f"T9_LOCAL_REPORT_OMITTED:{row['slug']}")
+        return
     if not enabled():
         return
     marker = f"<!-- LF_TERMINAL_CLOSE:{row['slug']}:{row['fingerprint']} -->"
@@ -712,17 +853,64 @@ def _close_rows(api, manifest, url, listing, closed_now):
             print(f"T9_LOCAL_CLOSE_FAILURE:{row.get('slug', 'unknown') if isinstance(row, dict) else 'unknown'}:{type(exc).__name__}")
 
 
+# --- CHG-1114: an interrupted preparation is said in the request ----------
+INTERRUPTED = {"cancelled": "T9_PREPARACION_INTERRUMPIDA", "failure": "T9_PREPARACION_FALLIDA"}
+
+
+def notify_interrupted(result: str):
+    """When T9's preparation did not finish (its job cancelled at its cap, or
+    failed), every request it could have closed (terminal on main, issue open,
+    not suspended) gets one notice per main revision with a clear code; the
+    workflow then runs T9 once more. Comment only: nothing is closed."""
+    from pilot.orchestrator.request_lifecycle import OPEN, _paged, control_state
+    code = INTERRUPTED.get(result, INTERRUPTED["failure"])
+    api = API(os.environ["GH_TOKEN"])
+    reader = lambda route: _close_call(api, "GET", "/" + route)
+    revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                                       text=True, timeout=15).strip()
+    url = (f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
+           f"/actions/runs/{os.environ['GITHUB_RUN_ID']}")
+    noticed = []
+    for slug, meta, stage in terminal_requests():
+        try:
+            issue = reader(f"issues/{meta['issue']}")
+            if not isinstance(issue, dict) or issue.get("state") != "open":
+                continue
+            if control_state(slug, reader) != OPEN:
+                continue
+            marker = f"<!-- LF_T9_INTERRUPTED:{slug}:{revision[:12]} -->"
+            comments = _paged(reader, f"issues/{meta['issue']}/comments")
+            if any((c.get("user") or {}).get("login") == BOT
+                   and str(c.get("body", "")).startswith(marker) for c in comments):
+                continue
+            _close_call(api, "POST", f"/issues/{meta['issue']}/comments", {"body": (
+                f"{marker}\nT9 no terminó de preparar el cierre de este pedido (`{code}`, "
+                f"corrida {url}). El pedido está completo en main ({stage}); la ruta vuelve "
+                "a intentar el cierre sola en una corrida nueva y, si tampoco termina, en la "
+                "programada cada 2 horas (CHG-1114). No hace falta cerrarlo a mano.")})
+            noticed.append(slug)
+        except (LocalCloseError, GlobalCloseError, FinalizationError, KeyError, TypeError,
+                ValueError) as exc:
+            print(f"T9_INTERRUPTED_NOTICE_FAILURE:{slug}:{type(exc).__name__}")
+    print(f"T9_INTERRUPTED:{code}:" + ",".join(noticed))
+    return noticed
+
+
 if __name__ == "__main__":
     # The workflow wrapper uses runpy with run_name="__main__".
     # Execute the canonical package functions so lifecycle and T9 share
     # the same exception classes, including GlobalCloseError.
     from pilot.orchestrator.request_finalize import close as canonical_close, prepare as canonical_prepare
+    from pilot.orchestrator.request_finalize import notify_interrupted as canonical_notify
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--close", action="store_true")
+    parser.add_argument("--notify-interrupted", choices=sorted(INTERRUPTED))
     args = parser.parse_args()
-    if args.close:
+    if args.notify_interrupted:
+        canonical_notify(args.notify_interrupted)
+    elif args.close:
         canonical_close(Path(args.out))
     else:
         canonical_prepare(Path(args.out))
