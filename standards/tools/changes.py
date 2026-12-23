@@ -45,6 +45,16 @@ VERSIONS = {"standards/catalog.json":"catalog_version",
  "standards/skills/nextjs/skill.json":"skill_version",
  "standards/skills/postgres-flyway/skill.json":"skill_version",
  "standards/skills/checks/stack-checks.json":"checks_version"}
+# CHG-1115: una skill nueva (standards/skills/<slug>/skill.json) se versiona como las tres de V1.
+SKILL_MANIFEST = re.compile(r"standards/skills/[a-z0-9][a-z0-9-]*/skill\.json")
+
+
+def version_field(path):
+    """Campo de versión del artefacto versionado, o None si la ruta no es uno."""
+    if path in VERSIONS:return VERSIONS[path]
+    return "skill_version" if SKILL_MANIFEST.fullmatch(path) else None
+
+
 SHADOW = ["STD-FE-02","STD-GEN-05","STD-GEN-01","STD-GIT-01","STD-BE-05","STD-FE-07"]
 
 
@@ -177,6 +187,12 @@ def classify_skill_fields(changes, path):
             if tail=="status" and old in ("shadow","blocking") and new in ("shadow","blocking"):
                 effect="TIGHTENING" if new=="blocking" else "RELAXING"
             elif tail in ("argv","cwd"):effect="TIGHTENING"
+            # CHG-1115: un check nuevo en sombra no obliga a nada (ADDITIVE); uno nuevo que bloquea, sí.
+            elif len(parts)==2 and parts[0]=="checks" and old is None and isinstance(new,dict):
+                effect="ADDITIVE" if new.get("status")=="shadow" else "TIGHTENING" if new.get("status")=="blocking" else None
+            # CHG-1115: un conjunto nuevo solo agrupa checks (cada uno se clasifica por su cuenta).
+            elif len(parts)==2 and parts[0]=="sets" and old is None and isinstance(new,list):
+                effect="ADDITIVE"
             elif len(parts)==2 and parts[0]=="sets" and isinstance(old,list) and isinstance(new,list):
                 removed=set(old)-set(new);added=set(new)-set(old)
                 if removed and added:errors.append("MIXED_CHANGE_REQUIRES_SPLIT")
@@ -246,17 +262,17 @@ def check_transition(base_objects,head_objects,changed_paths,chg=None):
             continue
         if path.startswith("standards/changes/"):
             continue
-        if path in VERSIONS:
+        if version_field(path):
             old=base_objects.get(path);new=head_objects.get(path)
             if old is None and new is not None and (path.startswith("standards/consumption/") or path.startswith("standards/skills/")):
                 flags.append("ADDITIVE")
-                if not chg or not any(a.get("path")==path and a.get("to_version")==new.get(VERSIONS[path]) for a in chg.get("artifacts",[])):
+                if not chg or not any(a.get("path")==path and a.get("to_version")==new.get(version_field(path)) for a in chg.get("artifacts",[])):
                     findings.append("MISSING_CHG")
                 continue
             if old is None or new is None:
                 findings.append("UNCLASSIFIED_FIELD_CHANGE");continue
             differences=walk(normalized(old),normalized(new))
-            vfield=VERSIONS[path]; before=version(old.get(vfield));after=version(new.get(vfield))
+            vfield=version_field(path); before=version(old.get(vfield));after=version(new.get(vfield))
             material=[x for x in differences if x[0]!="/"+vfield]
             if material and (not before or not after or after<=before):
                 findings.append("VERSION_NOT_BUMPED")
@@ -467,8 +483,8 @@ def main(argv=None):
                       artifact=a.artifact,minimum_safe_version=minimum)
     base=git("merge-base",a.base,"HEAD")
     changed=git("diff","--name-only",base,"HEAD").splitlines()
-    base_data={path:json_at(base,path) for path in changed if path in VERSIONS or path=="standards/pins.json" or path.startswith("standards/baseline/")}
-    head_data={path:json.loads((ROOT/path).read_text(encoding="utf8")) for path in changed if (path in VERSIONS or path=="standards/pins.json" or path.startswith("standards/baseline/")) and (ROOT/path).exists()}
+    base_data={path:json_at(base,path) for path in changed if version_field(path) or path=="standards/pins.json" or path.startswith("standards/baseline/")}
+    head_data={path:json.loads((ROOT/path).read_text(encoding="utf8")) for path in changed if (version_field(path) or path=="standards/pins.json" or path.startswith("standards/baseline/")) and (ROOT/path).exists()}
     # Lookup of sibling skill.json is required even when a PR only changes SKILL.md.
     for md in (p for p in changed if p.startswith("standards/skills/") and p.endswith("/SKILL.md")):
         sibling=md.rsplit("/",1)[0]+"/skill.json"
