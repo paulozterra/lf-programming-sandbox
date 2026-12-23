@@ -1,0 +1,672 @@
+{
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "results": [
+    {
+      "name": "desktop_checker",
+      "as_expected": true,
+      "observed": {
+        "nav": [
+          "Inicio",
+          "Colaboradores",
+          "Gestión de adelantos",
+          "Autorizaciones",
+          "Pagos y conciliación",
+          "Reportes"
+        ],
+        "current": [
+          "Inicio"
+        ],
+        "cards": [
+          [
+            "Solicitudes de carga | Revisar solicitudes de colaboradores | 4",
+            "/saly-autorizaciones"
+          ],
+          [
+            "Excepciones RR.HH. | Revisar casos de onboarding | 3",
+            "/saly-autorizaciones"
+          ]
+        ],
+        "quick": [
+          [
+            "Colaboradores",
+            "/saly-colaboradores"
+          ],
+          [
+            "Nueva carga",
+            "/saly-colaboradores/carga"
+          ],
+          [
+            "Bajas",
+            "/saly-colaboradores/bajas"
+          ],
+          [
+            "Autorizaciones",
+            "/saly-autorizaciones"
+          ],
+          [
+            "Pagos",
+            "/saly-pagos"
+          ],
+          [
+            "Reportes",
+            "/saly-reportes"
+          ]
+        ],
+        "rows": [
+          [
+            "Empresa Demo A",
+            "Carga de colaboradores · DEMO-003",
+            "11/12/2026",
+            "Procesada"
+          ],
+          [
+            "Empresa Demo B",
+            "Carga de colaboradores · DEMO-002",
+            "10/12/2026",
+            "Pendiente"
+          ],
+          [
+            "Empresa Demo A",
+            "Carga de colaboradores · DEMO-001",
+            "09/12/2026",
+            "Procesada"
+          ]
+        ],
+        "companies": [
+          "Todas las empresas",
+          "Empresa Demo B",
+          "Empresa Demo A"
+        ],
+        "scope": "Todas las empresas autorizadas · Consulta lo que requiere atención y continúa con tu operación.",
+        "focus": {
+          "tag": "H1",
+          "el": "SBX-SALY-HOME-EL-HEADING",
+          "text": "Inicio",
+          "role": null
+        },
+        "console": []
+      }
+    },
+    {
+      "name": "limited_desktop",
+      "as_expected": true,
+      "observed": {
+        "nav": [
+          "Inicio"
+        ],
+        "sections": [
+          "Accesos rápidos"
+        ],
+        "text": "Inicio\n\nTodas las empresas autorizadas · Consulta lo que requiere atención y continúa con tu operación.\n\nAccesos rápidos\n\nTus funciones habilitadas.\n\nNo tienes accesos habilitados."
+      }
+    },
+    {
+      "name": "scope_change_and_race",
+      "as_expected": true,
+      "observed": {
+        "cleared": {
+          "cards": 0,
+          "text": true
+        },
+        "final": {
+          "scope": "Todas las empresas autorizadas · Consulta lo que requiere atención y continúa con tu operación.",
+          "company": "all",
+          "empties": [
+            "No hay pendientes por atender en este alcance.",
+            "Aún no hay operaciones recientes en este alcance."
+          ]
+        }
+      }
+    },
+    {
+      "name": "context_dialog_mobile",
+      "as_expected": true,
+      "observed": {
+        "before": 1,
+        "during": 1,
+        "after": [
+          "?corporation=SBX-CORP-1&company=SBX-CO-A"
+        ],
+        "button": "Corporación Demo\nEmpresa Demo A",
+        "focus": {
+          "tag": "BUTTON",
+          "el": "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+          "text": "Corporación DemoEmpresa Demo A",
+          "role": null
+        }
+      }
+    },
+    {
+      "name": "focus_after_nav_to_reference",
+      "as_expected": false,
+      "observed": {
+        "via_menu": {
+          "tag": "BODY",
+          "el": null,
+          "text": "",
+          "role": null
+        },
+        "h1_tabindex": null,
+        "h1": "Vista de referencia",
+        "control_back_to_home": {
+          "tag": "H1",
+          "el": "SBX-SALY-HOME-EL-HEADING",
+          "text": "Inicio",
+          "role": null
+        }
+      }
+    },
+    {
+      "name": "reference_pages",
+      "as_expected": true,
+      "observed": {
+        "/saly-colaboradores with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-colaboradores without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-colaboradores/carga with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-colaboradores/carga without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-colaboradores/bajas with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-colaboradores/bajas without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-adelantos with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-adelantos without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-autorizaciones with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-autorizaciones without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-pagos with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-pagos without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-reportes with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-reportes without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ],
+        "/saly-historial with": [
+          "Vista de referencia",
+          "Ir a Inicio",
+          "/saly-inicio",
+          44,
+          "BODY"
+        ],
+        "/saly-historial without": [
+          "Vista de referencia",
+          "Volver al inicio de sesión",
+          "/saly-login",
+          44,
+          "BODY"
+        ]
+      }
+    },
+    {
+      "name": "reference_dark",
+      "as_expected": false,
+      "observed": {
+        "/saly-inicio": "rgb(17, 27, 43)",
+        "/saly-colaboradores": "rgb(245, 247, 247)"
+      }
+    },
+    {
+      "name": "expired_reference_code",
+      "as_expected": false,
+      "observed": {
+        "on_session_401": "Tu sesión terminó\n\nPor seguridad, vuelve a iniciar sesión.\n\nIniciar sesión",
+        "token_after": null,
+        "on_home_401": "Tu sesión terminó\n\nPor seguridad, vuelve a iniciar sesión.\n\nIniciar sesión",
+        "then": "/saly-login",
+        "control_context_500": "No pudimos completar la operación\n\nInténtalo de nuevo o comunícate con soporte.\n\nCódigo de referencia: SBX-20261223-AUDIT001\n\nReintentar"
+      }
+    },
+    {
+      "name": "gateway_502_504",
+      "as_expected": false,
+      "observed": {
+        "home_502": "No pudimos completar la operación\n\nInténtalo de nuevo o comunícate con soporte.\n\nCódigo de referencia: SBX-20261223-AUDIT001\nReintentar",
+        "home_504": "No pudimos completar la operación\n\nInténtalo de nuevo o comunícate con soporte.\n\nCódigo de referencia: SBX-20261223-AUDIT001\nReintentar",
+        "control_home_503": "No pudimos consultar la información\n\nNo es posible confirmar los datos de esta sección.\n\nCódigo de referencia: SBX-20261223-AUDIT001\nReintentar",
+        "control_network_error": "No pudimos consultar la información\n\nNo es posible confirmar los datos de esta sección.\n\nReintentar",
+        "context_502": "No pudimos completar la operación\n\nInténtalo de nuevo o comunícate con soporte.\n\nCódigo de referencia: SBX-20261223-AUDIT001\n\nReintentar"
+      }
+    },
+    {
+      "name": "no_answer",
+      "as_expected": false,
+      "observed": {
+        "waited_ms": 20000,
+        "session_hangs": "Validando sesión…",
+        "control_context_hangs": "No pudimos consultar la información\n\nNo es posible confirmar los datos de esta sección.\n\nReintentar",
+        "control_home_hangs": "No pudimos consultar la información\n\nNo es posible confirmar los datos de esta sección.\n\nReintentar"
+      }
+    },
+    {
+      "name": "attention_text_by_profile",
+      "as_expected": false,
+      "observed": {
+        "checker_desktop": [
+          "Solicitudes de carga | Revisar solicitudes de colaboradores | 4",
+          "Excepciones RR.HH. | Revisar casos de onboarding | 3"
+        ],
+        "checker_tablet": [
+          "Solicitudes de carga | Revisar solicitudes de colaboradores | 4",
+          "Excepciones RR.HH. | Revisar casos de onboarding | 3"
+        ],
+        "checker_mobile": [
+          "Solicitudes de carga | 4",
+          "Excepciones RR.HH. | 3"
+        ],
+        "maker_desktop": [
+          "Solicitudes de carga | Solo seguimiento, sin acción de revisión. | 3",
+          "Excepciones RR.HH. | Solo seguimiento, sin acción de revisión. | 2"
+        ],
+        "maker_tablet": [
+          "Solicitudes de carga | Solo seguimiento, sin acción de revisión. | 3",
+          "Excepciones RR.HH. | Solo seguimiento, sin acción de revisión. | 2"
+        ],
+        "maker_mobile": [
+          "Solicitudes de carga | 3",
+          "Excepciones RR.HH. | 2"
+        ]
+      }
+    },
+    {
+      "name": "dialog_shift_tab_escapes",
+      "as_expected": false,
+      "observed": {
+        "initial": {
+          "tag": "DIV",
+          "el": "SBX-SALY-HOME-EL-PROFILE-DIALOG",
+          "text": "Mi perfilPreferencias y seguridad de tu ",
+          "role": "dialog"
+        },
+        "after_shift_tab": {
+          "tag": "A",
+          "el": "SBX-SALY-HOME-EL-RECENT-LINK",
+          "text": "Ver historial",
+          "role": null
+        },
+        "inside": false,
+        "context_dialog": {
+          "inside": false,
+          "focus": {
+            "tag": "A",
+            "el": "SBX-SALY-HOME-EL-RECENT-LINK",
+            "text": "Ver historial",
+            "role": null
+          }
+        },
+        "control_tab_inside": true
+      }
+    },
+    {
+      "name": "dialog_focus_return",
+      "as_expected": false,
+      "observed": {
+        "whatsapp_button": {
+          "tag": "BODY",
+          "el": null,
+          "text": "",
+          "role": null
+        },
+        "drawer_support": {
+          "tag": "BODY",
+          "el": null,
+          "text": "",
+          "role": null
+        },
+        "control_profile": {
+          "tag": "BUTTON",
+          "el": "SBX-SALY-HOME-EL-PROFILE",
+          "text": "ODOperador demoChecker",
+          "role": null
+        }
+      }
+    },
+    {
+      "name": "drawer_keyboard",
+      "as_expected": false,
+      "observed": {
+        "after_open": {
+          "tag": "BUTTON",
+          "el": "SBX-SALY-HOME-EL-MOBILE-MENU",
+          "text": "",
+          "role": null
+        },
+        "path": [
+          "SBX-SALY-HOME-EL-PROFILE",
+          "SBX-SALY-HOME-EL-CONTEXT-BUTTON",
+          "SBX-SALY-HOME-EL-ATTENTION-TOGGLE",
+          "SBX-SALY-HOME-EL-ATTENTION-CARD",
+          "SBX-SALY-HOME-EL-ATTENTION-CARD",
+          "SBX-SALY-HOME-EL-ATTENTION-LINK",
+          "SBX-SALY-HOME-EL-QUICK-PEOPLE",
+          "SBX-SALY-HOME-EL-QUICK-UPLOAD",
+          "SBX-SALY-HOME-EL-QUICK-OFFBOARD",
+          "SBX-SALY-HOME-EL-QUICK-APPROVALS",
+          "SBX-SALY-HOME-EL-QUICK-TOGGLE",
+          "SBX-SALY-HOME-EL-RECENT-TOGGLE"
+        ],
+        "tabs_to_first_menu_item": 13,
+        "escape": {
+          "open": 0,
+          "focus": "SBX-SALY-HOME-EL-MOBILE-MENU"
+        },
+        "outside_click_open": 0
+      }
+    },
+    {
+      "name": "touch_mobile",
+      "as_expected": true,
+      "observed": {
+        "below_44": []
+      }
+    },
+    {
+      "name": "layout_edges",
+      "as_expected": true,
+      "observed": {
+        "320": {
+          "viewport": "mobile",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 120,
+          "rows": 120,
+          "selectors": false,
+          "drawer_button": true,
+          "theme_top": false,
+          "table": false,
+          "list": false,
+          "recent_open": "false",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "360": {
+          "viewport": "mobile",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 120,
+          "rows": 120,
+          "selectors": false,
+          "drawer_button": true,
+          "theme_top": false,
+          "table": false,
+          "list": false,
+          "recent_open": "false",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "767": {
+          "viewport": "mobile",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 120,
+          "rows": 120,
+          "selectors": false,
+          "drawer_button": true,
+          "theme_top": false,
+          "table": false,
+          "list": false,
+          "recent_open": "false",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "768": {
+          "viewport": "tablet",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 114,
+          "rows": 114,
+          "selectors": false,
+          "drawer_button": true,
+          "theme_top": true,
+          "table": true,
+          "list": false,
+          "recent_open": "true",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "900": {
+          "viewport": "tablet",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 114,
+          "rows": 114,
+          "selectors": false,
+          "drawer_button": true,
+          "theme_top": true,
+          "table": true,
+          "list": false,
+          "recent_open": "true",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "901": {
+          "viewport": "tablet",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 114,
+          "rows": 59,
+          "selectors": true,
+          "drawer_button": false,
+          "theme_top": true,
+          "table": true,
+          "list": false,
+          "recent_open": "true",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "1023": {
+          "viewport": "tablet",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 114,
+          "rows": 59,
+          "selectors": true,
+          "drawer_button": false,
+          "theme_top": true,
+          "table": true,
+          "list": false,
+          "recent_open": "true",
+          "attention_open": "true",
+          "pill": "7 pendientes"
+        },
+        "1024": {
+          "viewport": "desktop",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 60,
+          "rows": 59,
+          "selectors": true,
+          "drawer_button": false,
+          "theme_top": true,
+          "table": true,
+          "list": false,
+          "recent_open": null,
+          "attention_open": null,
+          "pill": null
+        },
+        "1280": {
+          "viewport": "desktop",
+          "scroll": 0,
+          "outside": [],
+          "clipped": [],
+          "topbar": 60,
+          "rows": 59,
+          "selectors": true,
+          "drawer_button": false,
+          "theme_top": true,
+          "table": true,
+          "list": false,
+          "recent_open": null,
+          "attention_open": null,
+          "pill": null
+        }
+      }
+    },
+    {
+      "name": "theme_and_sidebar",
+      "as_expected": true,
+      "observed": {
+        "attr": "dark",
+        "profile_value": "dark",
+        "top_value": "system",
+        "system_light": "light",
+        "system_dark": "dark",
+        "stored": "system",
+        "collapsed_after_reload": "true",
+        "expand_label": "Expandir menú"
+      }
+    },
+    {
+      "name": "section_error_and_retry",
+      "as_expected": true,
+      "observed": {
+        "error": "No pudimos consultar la información\n\nNo es posible confirmar los datos de esta sección.\n\nCódigo de referencia: SBX-20261223-AUDIT001\nReintentar",
+        "pill": 0,
+        "zero": false,
+        "after_retry": "7 pendientes"
+      }
+    },
+    {
+      "name": "forbidden_action",
+      "as_expected": true,
+      "observed": {
+        "error": "Acceso no disponible\n\nTu permiso no habilita este recurso.\n\nCódigo de referencia: SBX-20261223-AUDIT001\nVolver a Inicio",
+        "after": 2
+      }
+    },
+    {
+      "name": "no_home_permission",
+      "as_expected": true,
+      "observed": {
+        "text": "Inicio\n\nTodas las empresas autorizadas · Consulta lo que requiere atención y continúa con tu operación.\n\nAcceso no disponible\n\nTu perfil no tiene permiso para ver Inicio.",
+        "buttons": 0
+      }
+    },
+    {
+      "name": "support_and_reference_actions",
+      "as_expected": true,
+      "observed": {
+        "note": "Acciones de seguridad de referencia. Requieren el servicio de autenticación SALY. Esta acción es una vista de referencia: no se envía ninguna solicitud.",
+        "support": "Contáctenos\n\nEl canal oficial de soporte aún no está definido. No se envía ningún dato.\n\nCerrar",
+        "posts": []
+      }
+    },
+    {
+      "name": "no_token",
+      "as_expected": true,
+      "observed": {
+        "url": "/saly-login",
+        "home_calls": []
+      }
+    },
+    {
+      "name": "xss_values",
+      "as_expected": true,
+      "observed": {
+        "executed": false,
+        "shown_as_text": true
+      }
+    },
+    {
+      "name": "logout",
+      "as_expected": true,
+      "observed": {
+        "method": "POST",
+        "token_after": null,
+        "server": [
+          401,
+          "LOGGED_OUT"
+        ],
+        "other_account": [
+          200,
+          null
+        ],
+        "network_failure_token_after": null
+      }
+    }
+  ]
+}

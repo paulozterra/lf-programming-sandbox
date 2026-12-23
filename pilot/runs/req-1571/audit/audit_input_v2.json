@@ -1,0 +1,103 @@
+{
+  "acceptance_criteria": [
+    "RULE:SBX-SALY-HOME-R-A11Y-INTERACTION :: Foco visible, teclado, etiquetas, área táctil de 44 px en móvil (en tableta y escritorio, la del prototipo); al navegar el foco va al título de la página.",
+    "RULE:SBX-SALY-HOME-R-ATTENTION-SECTION :: Si el usuario puede consultar autorizaciones, se listan los pendientes del alcance sumados por tipo, con su cantidad. Con permiso de revisión se describe la acción; sin él se aclara que es solo seguimiento. Cada tarjeta y el enlace «Ver autorizaciones» llevan a Autorizaciones. En tableta y móvil es un panel plegable que empieza abierto y su encabezado muestra la suma de pendientes si cargó, hay permiso y es mayor que cero.",
+    "RULE:SBX-SALY-HOME-R-CONTEXT-SELECTION :: Desde 901 px la barra superior tiene dos selectores: Corporación y Empresa; hasta 900 px, un botón en una segunda fila abre «Seleccionar contexto» y nada se aplica hasta «Aplicar selección». Solo listan lo autorizado; Empresa incluye «Todas las empresas». Al cambiar, se descartan los datos del alcance anterior, se recalcula el menú y se vuelve a Inicio.",
+    "RULE:SBX-SALY-HOME-R-DATA-PORTAL-SEED :: Corporaciones, empresas, permisos por cuenta y empresa, pendientes y operaciones recientes viven en tablas del sandbox con datos ficticios (los de test_data). Inicio solo lee; no hay operaciones reales.",
+    "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS :: Tipografía, colores y medidas por tokens.",
+    "RULE:SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE :: Los errores muestran título, mensaje, botón y código de referencia; nunca detalles técnicos.",
+    "RULE:SBX-SALY-HOME-R-HOME-OPERATIONAL :: Inicio muestra lo que requiere atención y accesos a operaciones; no muestra indicadores, montos, saldos ni gráficos sin fuente definida. Lo que solo está en el prototipo (notificaciones, etiqueta «Nuevo», tarjeta de novedad, avisos emergentes, detalle de una operación, «Vista de demostración» y su pie) no se construye ni se examina.",
+    "RULE:SBX-SALY-HOME-R-INT-CONTEXT-API :: Después de validar la sesión se pide GET /api/saly/context con el token: nombre y perfil del usuario, corporaciones y empresas autorizadas, y permisos efectivos. El servidor decide; el navegador no amplía permisos.",
+    "RULE:SBX-SALY-HOME-R-INT-HOME-API :: Pendientes y operaciones recientes se piden a GET /api/saly/home?corporation=<código>&company=<código o all> con el token. El servidor valida el alcance: si no está autorizado responde 403. Los pendientes vienen sumados por tipo; sin permiso approvals el campo tasks viene null. Las operaciones vienen ya ordenadas de la más nueva a la más antigua, máximo 3; sin permiso history el campo recent_operations viene null.",
+    "RULE:SBX-SALY-HOME-R-INT-SESSION-REQUIRED :: Inicio solo se muestra con una sesión válida emitida por el login de Saly (SBX-SALY-LOGIN-R-INT-SESSION-ISSUE). Al entrar lee el token de sessionStorage (sbx-saly-session-token) y lo envía como Authorization: Bearer <token> en cada llamada. Sin token, va directo a /saly-login. Si una llamada responde 401, borra el token y muestra el aviso que corresponde al motivo: MISSING, INVALID, EXPIRED, REPLACED o LOGGED_OUT muestran SBX-SALY-HOME-E-SESSION-EXPIRED. No se muestran datos antes de validar la sesión.",
+    "RULE:SBX-SALY-HOME-R-LOGOUT :: Desde «Mi perfil», «Cerrar sesión» invalida en el servidor con la operación del login que el Home reutiliza (POST /api/saly/auth/logout) solo la sesión del portal actual y lleva a /saly-login. «Cerrar todas las sesiones» y «Cambiar contraseña» se muestran como vista de referencia.",
+    "RULE:SBX-SALY-HOME-R-MAKER-CHECKER :: Quien prepara (MAKER) ejecuta las operaciones autorizadas; quien autoriza (CHECKER) aprueba solo cuando el contrato de la operación lo exige. Los perfiles de esta ficha son datos de prueba.",
+    "RULE:SBX-SALY-HOME-R-NAV-BY-PERMISSION :: El menú muestra, en este orden y solo si el usuario tiene permiso: Inicio, Colaboradores, Gestión de adelantos, Autorizaciones, Pagos y conciliación, Reportes. El ítem actual queda marcado.",
+    "RULE:SBX-SALY-HOME-R-PLACEHOLDER-MODULES :: Los destinos del menú y de los accesos que aún no existen muestran una página «Vista de referencia» con un enlace según la sesión: con sesión, «Ir a Inicio»; sin sesión, «Volver al inicio de sesión». Nunca enlazan a la misma página y no ejecutan operaciones.",
+    "RULE:SBX-SALY-HOME-R-QUICK-ACCESS :: Se muestran como tarjetas solo las funciones habilitadas: Colaboradores, Nueva carga, Bajas, Autorizaciones, Pagos, Reportes. En móvil, con más de 4 habilitados, se ven los 4 primeros y «Ver todos los accesos».",
+    "RULE:SBX-SALY-HOME-R-RECENT-OPERATIONS :: Con permiso de historial se muestra una tabla de las 3 operaciones más recientes del alcance, de la más nueva a la más antigua, con Empresa, Operación, Fecha y Estado, y el enlace «Ver historial». En tableta y móvil es un panel plegable: abierto en tableta, cerrado en móvil.",
+    "RULE:SBX-SALY-HOME-R-RESP-VIEWPORTS :: Móvil hasta 767 px, tableta de 768 a 1023 px y escritorio desde 1024 px (los mismos del login). Hasta 900 px el menú es un cajón; en móvil la tabla de operaciones se muestra como lista con etiquetas.",
+    "RULE:SBX-SALY-HOME-R-SECTION-STATES :: Cada sección muestra «Consultando…» mientras carga; si falla, un aviso de error con «Reintentar» (un error nunca se muestra como cero); si no hay datos, un mensaje de vacío.",
+    "RULE:SBX-SALY-HOME-R-SIDEBAR-COLLAPSE :: En escritorio el menú se puede contraer y expandir y la preferencia se recuerda. En pantallas de hasta 900 px el menú se abre como cajón con un botón y se cierra con Escape o tocando fuera.",
+    "RULE:SBX-SALY-HOME-R-SUPPORT-PENDING :: «Contáctenos» abre un aviso: el canal oficial de soporte todavía no está definido y no se envía ningún dato. En móvil, el botón fijo «Soporte por WhatsApp» abre el mismo aviso.",
+    "RULE:SBX-SALY-HOME-R-THEME-RESOLUTION :: Selector de tema (Automático, Claro, Oscuro) en la barra superior desde 768 px y en «Mi perfil» en todos los tamaños, sincronizados; preferencia guardada, luego sistema, luego claro."
+  ],
+  "authority_refs": [
+    {
+      "expected_sha256": "bf9c31e352b54c09050dd7aa7f0035d0d61b1f583bc0b87bf7db6cadb0164244",
+      "resolution_status": "DECLARED_ONLY",
+      "resolved_revision": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+      "uri": "github://paulozterra/lf-programming-sandbox@5e797cf95af8277de0de4bf85ddf11164392c71b/pilot/runs/req-1571/analysis.json"
+    },
+    {
+      "expected_sha256": "3798a1f24e60fc086ae4b914ef1719697b6f60fc78270f101cfd41c63d16f02b",
+      "resolution_status": "DECLARED_ONLY",
+      "resolved_revision": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+      "uri": "github://paulozterra/lf-programming-sandbox@5e797cf95af8277de0de4bf85ddf11164392c71b/pilot/runs/req-1571/lots.json"
+    }
+  ],
+  "base_commit": "5e797cf95af8277de0de4bf85ddf11164392c71b",
+  "consumer_targets": [
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+    "frontend/src/app/saly-adelantos/page.tsx",
+    "frontend/src/app/saly-autorizaciones/page.tsx",
+    "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+    "frontend/src/app/saly-colaboradores/carga/page.tsx",
+    "frontend/src/app/saly-colaboradores/page.tsx",
+    "frontend/src/app/saly-historial/page.tsx",
+    "frontend/src/app/saly-inicio/page.tsx",
+    "frontend/src/app/saly-pagos/page.tsx",
+    "frontend/src/app/saly-reportes/page.tsx",
+    "frontend/src/lib/sbx-saly-home.ts"
+  ],
+  "entrypoints": [
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+    "apps/time-service/src/main/resources/db/migration/V4__sbx_saly_home.sql",
+    "apps/time-service/src/main/resources/db/rollback/U4__sbx_saly_home.sql",
+    "contracts/sbx-saly-home.openapi.yaml",
+    "frontend/src/app/saly-adelantos/page.tsx",
+    "frontend/src/app/saly-autorizaciones/page.tsx",
+    "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+    "frontend/src/app/saly-colaboradores/carga/page.tsx",
+    "frontend/src/app/saly-colaboradores/page.tsx",
+    "frontend/src/app/saly-historial/page.tsx",
+    "frontend/src/app/saly-inicio/page.tsx",
+    "frontend/src/app/saly-pagos/page.tsx",
+    "frontend/src/app/saly-reportes/page.tsx",
+    "frontend/src/lib/sbx-saly-home.ts"
+  ],
+  "evidence_destination": "pilot/runs/req-1571/audit",
+  "freshness_budget_ms": null,
+  "ig_execution_required": false,
+  "new_e2e_requested": false,
+  "objective": "Auditar la implementación integrada del pedido req-1571 contra su ficha (reglas) y sus contratos, leyendo el código real en 5e797cf95af8.",
+  "performance_budget_ms": null,
+  "read_scope": [
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+    "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+    "apps/time-service/src/main/resources/db/migration/V4__sbx_saly_home.sql",
+    "apps/time-service/src/main/resources/db/rollback/U4__sbx_saly_home.sql",
+    "contracts/sbx-saly-home.openapi.yaml",
+    "frontend/src/app/saly-adelantos/page.tsx",
+    "frontend/src/app/saly-autorizaciones/page.tsx",
+    "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+    "frontend/src/app/saly-colaboradores/carga/page.tsx",
+    "frontend/src/app/saly-colaboradores/page.tsx",
+    "frontend/src/app/saly-historial/page.tsx",
+    "frontend/src/app/saly-inicio/page.tsx",
+    "frontend/src/app/saly-pagos/page.tsx",
+    "frontend/src/app/saly-reportes/page.tsx",
+    "frontend/src/lib/sbx-saly-home.ts",
+    "pilot/runs/req-1571/analysis.json",
+    "pilot/runs/req-1571/lots.json"
+  ],
+  "repository": "paulozterra/lf-programming-sandbox",
+  "sample_n": 1,
+  "schema_version": "LF_DEEP_AUDIT_INPUT_V2",
+  "write_scope": [
+    "TEST_LOCAL",
+    "UPDATE_DRAFT_PR"
+  ]
+}
