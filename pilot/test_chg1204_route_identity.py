@@ -1,0 +1,249 @@
+"""CHG-1204 (E0, PR 1): the route's identity in one module, and its inventory.
+
+PR 1 changes no behaviour: nothing reads pilot/config/route_identity.py yet.
+These tests prove that each constant equals the literal the route uses today,
+that the guard rejects any other repository, and that the inventory of
+today's uses is exact: a new literal outside the module (or the justified
+exceptions) fails, f-strings and split literals included.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "pilot/config"
+if str(CONFIG) not in sys.path:
+    sys.path.insert(0, str(CONFIG))
+
+import route_identity as ri  # noqa: E402
+import route_identity_inventory as inv  # noqa: E402
+
+
+def module_constant(path: str, name: str):
+    """A module-level literal assignment, read without importing the module."""
+    tree = ast.parse((ROOT / path).read_text("utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{path}: {name} not found")
+
+
+# ---- the inventory -------------------------------------------------------
+
+def test_inventory_is_exact():
+    """The committed inventory is the scan of today's tree, byte for byte."""
+    current = inv.scan(ROOT)
+    recorded = json.loads(inv.INVENTORY.read_text("utf-8"))
+    assert inv.differences(current, recorded) == [], (
+        "ROUTE_IDENTITY_INVENTORY_MISMATCH: usa pilot/config/route_identity.py, o regenera "
+        "el inventario (route_identity_inventory.py --write) si quitaste usos")
+    assert inv.render(current) == inv.INVENTORY.read_text("utf-8")
+
+
+def test_inventory_counts_recounted_for_chg1204():
+    """The recount reported in CHG-1204 (main 6235b5ca, same rules)."""
+    totals = json.loads(inv.INVENTORY.read_text("utf-8"))["totals"]
+    assert totals["repo"] == {"files": 43, "uses": 46}
+    assert totals["head_filter"] == {"files": 3, "uses": 9}
+    assert totals["merge_subject"] == {"files": 13, "uses": 19}
+    assert totals["repo_env_guard"] == {"files": 20, "uses": 28}
+    assert totals["project_ref"] == {"files": 14, "uses": 19}
+    assert totals["split"] == {"files": 0, "uses": 0}
+
+
+CHECKS = inv._checks_pattern(ROOT)
+
+
+@pytest.mark.parametrize("source,kind", [
+    ('REPO = "paulozterra/lf-programming-sandbox"\n', "repo"),
+    ('x = f"repos/paulozterra/lf-programming-sandbox/pulls/{n}"\n', "repo"),
+    ('q = f"pulls?state=open&head=paulozterra:{branch}"\n', "head_filter"),
+    ('name = f"{OWNER}/lf-programming-sandbox"\n', "name"),
+    ('who = f"paulozterra/{NAME}"\n', "owner"),
+    ('t = f"Merge PR #{number} via sandbox-train"\n', "merge_subject"),
+    ('if os.environ.get("GITHUB_REPOSITORY") != REPO:\n    pass\n', "repo_env_guard"),
+    ('b = "github-actions[bot]"\n', "bot"),
+    ('c = ("estándares (catálogo y checks)",)\n', "required_check"),
+    ('p = "lf_java"\n', "project_ref"),
+    ('l = "examiner-working"\n', "label"),
+    ('b = f"lf/native-proposal/{task}"\n', "branch_prefix"),
+])
+def test_a_new_literal_is_seen(source, kind):
+    assert inv.scan_text("pilot/x.py", source, CHECKS)[kind] >= 1
+
+
+def test_split_literals_are_seen():
+    """A literal split into pieces, or an f-string whose constant parts join
+    into the repository, is found although no single piece has it."""
+    for source in ('r = "paulo" + "zterra/lf-programming-sandbox"\n',
+                   'r = "paulozterra/" + "lf-programming" + "-sandbox"\n',
+                   'r = f"paulo{""}zterra/x"\n'):
+        assert inv.scan_text("pilot/x.py", source, CHECKS)["split"] == 1, source
+    assert inv.split_literals('r = "a" + f"b{x}"\n') == []
+
+
+def test_a_new_file_with_a_literal_fails_the_check(tmp_path):
+    """The check compares the scan with the inventory: a file that adds a use
+    is reported with its kind, path and count."""
+    recorded = json.loads(inv.INVENTORY.read_text("utf-8"))
+    current = json.loads(json.dumps(recorded))
+    current["kinds"]["repo"]["pilot/new_module.py"] = 1
+    assert inv.differences(current, recorded) == ["repo: pilot/new_module.py: inventario 0, ahora 1"]
+
+
+@pytest.mark.parametrize("path,excluded", [
+    ("vendor/programming-agent/src/x.py", True), ("pilot/lf_producers_pinned/a/b.py", True),
+    ("pilot/lf_profiles_pinned/a.py", True), ("pilot/holdouts/x.py", True),
+    ("evidence/ex5c/build_bundle.py", True), ("pilot/config/route_identity.py", True),
+    ("pilot/test_x.py", True), ("pilot/a/tests/b.py", True), ("pilot/runs/req-1/templates/t.task.json", True),
+    ("pilot/orchestrator/MODO_CONTINUO.md", True),
+    ("pilot/orchestrator/chain_lots.py", False), ("pilot/orchestrator/programmer_env.sh", False),
+    (".github/workflows/ci.yml", False), ("frontend/src/app/page.tsx", False),
+])
+def test_exceptions_are_explicit(path, excluded):
+    assert (inv.excluded(path) is not None) is excluded
+
+
+# ---- each constant equals today's literal --------------------------------
+
+def test_repository_owner_and_name():
+    assert ri.ROUTE_REPO == "paulozterra/lf-programming-sandbox"
+    assert (ri.ROUTE_OWNER, ri.ROUTE_NAME, ri.OWNER_LOGIN) == ("paulozterra", "lf-programming-sandbox", "paulozterra")
+    for path, name in (("pilot/auto_integrate.py", "REPOSITORY"),
+                       ("pilot/orchestrator/native_verified_integration.py", "REPOSITORY"),
+                       ("pilot/orchestrator/chain_lots.py", "REPO"),
+                       ("pilot/train_handoff.py", "REPO")):
+        assert module_constant(path, name) == ri.ROUTE_REPO, path
+
+
+def test_bots_and_ready_label():
+    assert module_constant("pilot/auto_integrate.py", "BOT") == ri.ACTIONS_BOT == "github-actions[bot]"
+    assert module_constant("pilot/auto_integrate.py", "READY_LABEL") == ri.LABEL_READY == "ready-to-merge"
+    assert ri.TRAIN_BOT == "sandbox-train[bot]"
+
+
+def test_merge_subject_is_the_trains_own():
+    """The exact subject sandbox_train writes, and the readers' patterns."""
+    source = (ROOT / "pilot/sandbox_train.py").read_text("utf-8")
+    assert '"commit_title": f"Merge PR #{number} via sandbox-train"' in source
+    assert ri.merge_subject(1605) == "Merge PR #1605 via sandbox-train"
+    for path, name in (("pilot/orchestrator/implemented_registry.py", "MERGE"),
+                       ("pilot/deploy/generate_package.py", "MERGE")):
+        text = (ROOT / path).read_text("utf-8")
+        assert f'{name} = re.compile(r"{ri.MERGE_SUBJECT_PATTERN}\\Z")' in text, path
+    assert ri.MERGE_SUBJECT.fullmatch("Merge PR #7 via sandbox-train").group(1) == "7"
+    for bad in ("Merge PR #0 via sandbox-train", "Merge PR #7 via sandbox-train\n", "Merge PR #7"):
+        assert ri.MERGE_SUBJECT.fullmatch(bad) is None
+    with pytest.raises(ValueError):
+        ri.merge_subject(0)
+
+
+def test_required_checks_copies_as_they_are():
+    """The PR checks: sandbox_train.REQUIRED and auto_integrate.REQUIRED are
+    identical and equal the module's list (and main's branch rule, read on
+    23/12/2026). train_main_ci_gate_v1.json is a different, longer list (main's
+    own CI): CHG-1204 reports it and does not choose; this test keeps both
+    as they are so any change shows."""
+    assert module_constant("pilot/sandbox_train.py", "REQUIRED") == ri.REQUIRED_PR_CHECKS
+    assert module_constant("pilot/auto_integrate.py", "REQUIRED") == ri.REQUIRED_PR_CHECKS
+    jobs = json.loads((ROOT / ri.MAIN_CI_GATE_FILE).read_text("utf-8"))["required_jobs"]
+    assert set(ri.REQUIRED_PR_CHECKS) < set(jobs) and len(jobs) == 12
+    assert [j for j in jobs if j not in ri.REQUIRED_PR_CHECKS] == [
+        "T7 registry reconstructed from exact historical Train merges",
+        "T5 Playwright Chromium local app (visible only)",
+        "estándares (modo sombra)",
+        "LF pinned producer integrity and offline suites (no Supabase)",
+        "CP3.2 intake simulated A9 and PG-01 fixture (offline)",
+        "CP3.3 pinned PG02-PG05 and real disposable SQL selector",
+    ]
+
+
+def test_branch_prefixes_cover_the_route_families():
+    from pilot.closure_policy import FAMILIES
+    families = [p for _, p, _ in module_constant_rules()] + [p for _, p, _ in FAMILIES]
+    assert set(families) <= set(ri.BRANCH_PREFIXES)
+    assert module_constant("pilot/native_registration_family.py", "PREFIX") in ri.BRANCH_PREFIXES
+    assert module_constant("pilot/orchestrator/programmer_label.py", "BRANCH_PREFIX") in ri.BRANCH_PREFIXES
+    assert len(set(ri.BRANCH_PREFIXES)) == len(ri.BRANCH_PREFIXES)
+
+
+def module_constant_rules():
+    """auto_integrate.BRANCH_RULES without its *CLOSURE_FAMILIES tail."""
+    tree = ast.parse((ROOT / "pilot/auto_integrate.py").read_text("utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "BRANCH_RULES":
+            return [ast.literal_eval(e) for e in node.value.elts if not isinstance(e, ast.Starred)]
+    raise AssertionError("BRANCH_RULES not found")
+
+
+def test_labels_are_the_route_label_set():
+    """The repository's own labels (GitHub's defaults aside), read on 23/12/2026."""
+    assert sorted(ri.LABELS) == sorted([
+        "audit-request", "exam-request", "exam-retry", "examiner-blocked", "examiner-working",
+        "ficha-incompleta", "lf-lot-ready", "lf-programmer-claude", "lf-request",
+        "lf-request-blocked", "lf-request-decision", "lf-request-duplicate", "ready-to-merge",
+        "ux-blocked", "ux-request", "ux-review", "ux-working"])
+    assert len(set(ri.LABELS)) == len(ri.LABELS)
+
+
+def test_project_ref():
+    assert ri.PROJECT_REF == "lf_java"
+    assert '"project_ref": "lf_java"' in (ROOT / "pilot/orchestrator/package_to_lots.py").read_text("utf-8")
+
+
+def test_head_filter():
+    assert ri.head_filter("lf/request/req-1571") == "paulozterra:lf/request/req-1571"
+    source = (ROOT / "pilot/orchestrator/issue_intake.py").read_text("utf-8")
+    assert 'head=paulozterra:{branch}' in source
+    for bad in ("", "a:b", None):
+        with pytest.raises(ValueError):
+            ri.head_filter(bad)
+
+
+# ---- the guard stays strict ----------------------------------------------
+
+@pytest.mark.parametrize("value", [
+    "paulozterra/lf-programming-sandbox-fork", "someone/lf-programming-sandbox",
+    "Paulozterra/lf-programming-sandbox", "paulozterra/lf-programming-sandbox ",
+    "paulozterra/saly-main", "", None, ["paulozterra/lf-programming-sandbox"],
+])
+def test_any_other_repository_is_rejected(value):
+    assert ri.is_route_repository(value) is False
+
+
+def test_the_route_repository_is_accepted():
+    assert ri.is_route_repository("paulozterra/lf-programming-sandbox") is True
+
+
+def test_module_loads_without_the_package(tmp_path):
+    """Scripts that run without the package (sys.path on pilot/config) load it,
+    from a copy of the file alone, in isolated mode."""
+    (tmp_path / "route_identity.py").write_bytes((CONFIG / "route_identity.py").read_bytes())
+    out = subprocess.run([sys.executable, "-I", "-c",
+                          "import sys; sys.path.insert(0, sys.argv[1]); import route_identity as r; print(r.ROUTE_REPO)",
+                          str(tmp_path)], capture_output=True, text=True, check=True, cwd=tmp_path)
+    assert out.stdout.strip() == "paulozterra/lf-programming-sandbox"
+    tree = ast.parse((CONFIG / "route_identity.py").read_text("utf-8"))
+    imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    imports |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    assert imports <= {"__future__", "re"}
+
+
+def test_no_consumer_yet():
+    """PR 1 changes no behaviour: no route file imports the module yet."""
+    out = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "route_identity", "--", "*.py", "*.sh", "*.yml"],
+                         capture_output=True, text=True).stdout.split()
+    # ci.yml only runs the inventory check.
+    assert sorted(out) == [".github/workflows/ci.yml", "pilot/config/route_identity.py",
+                           "pilot/config/route_identity_inventory.py", "pilot/test_chg1204_route_identity.py"]
+    ci = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
+    lines = [line for line in ci.splitlines() if "route_identity" in line]
+    assert len(lines) == 3 and all(
+        "route_identity_inventory.py --check" in line or "test_chg1204_route_identity.py" in line
+        or "pilot/config/route_identity.py (inventario exacto)" in line for line in lines)
