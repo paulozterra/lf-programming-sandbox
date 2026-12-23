@@ -213,6 +213,21 @@ class PinnedSource(unittest.TestCase):
             self.assertEqual(sha256((ROOT / cfg[outpath]).read_bytes()).hexdigest(),
                              cfg[key])
 
+    def test_nextjs_pin_commit_is_in_history_with_the_pinned_files(self):
+        # CHG-1116: source_commit_sha names a commit of this history that holds
+        # the exact SKILL.md and skill.json the pin hashes.
+        from hashlib import sha256
+        cfg = json.loads((ROOT / "pilot/nextjs_source_pin.json").read_text())
+        commit = cfg["source_commit_sha"]
+        self.assertRegex(commit, r"^[0-9a-f]{40}$")
+        subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, "HEAD"],
+                       check=True)
+        for key, outpath in (("skill_sha256", "skill_path"),
+                             ("manifest_sha256", "manifest_path")):
+            blob = subprocess.run(["git", "-C", str(ROOT), "show", commit + ":" + cfg[outpath]],
+                                  check=True, capture_output=True).stdout
+            self.assertEqual(sha256(blob).hexdigest(), cfg[key], outpath)
+
     def test_historical_ex6_ex7_ex8_bytes_unchanged_by_registration(self):
         historic = [ROOT / "pilot/worker_v08/native_tasks" / (x + ".json")
                     for x in ("ex6", "ex7", "ex8")]
