@@ -285,11 +285,14 @@ def f1c_template_limit(code: Path, data: Path, raw: dict) -> str:
     EQUAL:<n> or DIFFERENT:<template>:<registration>."""
     try:
         import generate_chain
-        lots = json.loads((data / "pilot/runs" / REQUEST / "lots.json").read_text("utf-8"))
+        from pilot.config.project_config import storage_path
+        folder = storage_path("requests_root", REQUEST, root=data)
+        lots = json.loads((folder / "lots.json").read_text("utf-8"))
         drift = {p for lot in lots["lots"] for p in lot.get("write_paths", []) if "*" not in p}
         result = generate_chain.generate(str(data), REQUEST, lots, persist=False,
                                          allow_source_drift=drift)
-        template = result["templates"][f"pilot/runs/{REQUEST}/templates/{TASK}.task.json"]["task_spec"]
+        key = (folder / "templates" / f"{TASK}.task.json").relative_to(data).as_posix()
+        template = result["templates"][key]["task_spec"]
         sealed, registered = template["max_patch_bytes"], raw["max_patch_bytes"]
         return f"EQUAL:{sealed}" if sealed == registered else f"DIFFERENT:{sealed}:{registered}"
     except Exception as exc:  # noqa: BLE001
