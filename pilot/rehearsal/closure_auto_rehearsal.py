@@ -20,12 +20,21 @@ pulls/N of each Train merge). Writes nothing remote.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[2]
 for entry in (str(ROOT), str(ROOT / "pilot"), str(ROOT / "pilot" / "orchestrator")):
@@ -35,7 +44,7 @@ for entry in (str(ROOT), str(ROOT / "pilot"), str(ROOT / "pilot" / "orchestrator
 from pilot import closure_policy as cp  # noqa: E402
 from pilot import pinned_repo  # noqa: E402
 
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 
 # (name, PR, head, main before the merge (or the draft's base), expected, tamper)
 CASES = (

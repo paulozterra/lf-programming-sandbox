@@ -46,15 +46,17 @@ def test_inventory_is_exact():
     assert inv.render(current) == inv.INVENTORY.read_text("utf-8")
 
 
-def test_inventory_counts_recounted_for_chg1204():
-    """The recount reported in CHG-1204 (main 6235b5ca, same rules)."""
+# The recount reported in CHG-1204 (main 6235b5ca, same rules). Each later E0
+# PR removes uses and pins its own totals; none may ever grow past these.
+CHG1204_RECOUNT = {"repo": (43, 46), "head_filter": (3, 9), "merge_subject": (13, 19),
+                   "repo_env_guard": (20, 28), "project_ref": (14, 19),
+                   "branch_prefix": (65, 312), "split": (0, 0)}
+
+
+def test_inventory_never_grows_past_the_chg1204_recount():
     totals = json.loads(inv.INVENTORY.read_text("utf-8"))["totals"]
-    assert totals["repo"] == {"files": 43, "uses": 46}
-    assert totals["head_filter"] == {"files": 3, "uses": 9}
-    assert totals["merge_subject"] == {"files": 13, "uses": 19}
-    assert totals["repo_env_guard"] == {"files": 20, "uses": 28}
-    assert totals["project_ref"] == {"files": 14, "uses": 19}
-    assert totals["branch_prefix"] == {"files": 65, "uses": 312}
+    for kind, (files, uses) in CHG1204_RECOUNT.items():
+        assert totals[kind]["files"] <= files and totals[kind]["uses"] <= uses, kind
     assert totals["split"] == {"files": 0, "uses": 0}
 
 
@@ -360,13 +362,9 @@ def test_module_loads_without_the_package(tmp_path):
     assert imports <= {"__future__", "re"}
 
 
-def test_no_consumer_yet():
-    """PR 1 changes no behaviour: no route file imports the module yet."""
-    out = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "route_identity", "--", "*.py", "*.sh", "*.yml"],
-                         capture_output=True, text=True).stdout.split()
-    # ci.yml only runs the inventory check.
-    assert sorted(out) == [".github/workflows/ci.yml", "pilot/config/route_identity.py",
-                           "pilot/config/route_identity_inventory.py", "pilot/test_chg1204_route_identity.py"]
+def test_ci_only_runs_the_inventory_check():
+    """ci.yml uses route_identity only to run the inventory check and its tests
+    (the consumers of each zone are pinned by that zone's own test)."""
     ci = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
     lines = [line for line in ci.splitlines() if "route_identity" in line]
     assert len(lines) == 3 and all(

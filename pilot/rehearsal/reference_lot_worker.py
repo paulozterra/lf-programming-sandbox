@@ -45,6 +45,7 @@ pass; a command that never ran is listed as ``<name>:NOT_RUN``),
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -54,6 +55,14 @@ import time
 import traceback
 from dataclasses import replace
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 REQUEST = "req-1571"
 TASK = "req1571frontend4"
@@ -124,7 +133,7 @@ def main(argv: list[str]) -> int:
         _git(data, "worktree", "add", "-q", "--detach", str(source), data_base)
         base = _git(source, "rev-parse", "HEAD")
         raw, artifacts = gate.simulated_registration(code, data, REQUEST, TASK, source, base,
-                                                     project="lf_java")
+                                                     project=route_identity.PROJECT_REF)
         gate.write_artifacts(source, artifacts)
         _git(source, "add", "--", *sorted(artifacts))
         _git(source, "commit", "-q", "--no-verify", "-m", f"rehearsal registration {TASK}")
