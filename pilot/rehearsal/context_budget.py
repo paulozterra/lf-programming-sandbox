@@ -23,11 +23,20 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import importlib.util
 import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 from types import SimpleNamespace
 
 STANDIN_ENTRIES = {"codes": 10, "route_text": 6, "text_unfiltered": 8}
@@ -150,7 +159,7 @@ def register_side(mods: dict, tree: Path, folder: Path, lot: dict, task: str,
             mods, area, nlr._lot_skills(artifacts, name))
         try:
             output, artifacts, statuses = nlr.lot_context_registration(
-                tree, folder, lot, paths, task, template, "lf_java", ekb_lookup=lookup)
+                tree, folder, lot, paths, task, template, route_identity.PROJECT_REF, ekb_lookup=lookup)
             info.update(statuses)
             info["registration"] = "OK"
             return output, artifacts, info
@@ -164,14 +173,14 @@ def register_side(mods: dict, tree: Path, folder: Path, lot: dict, task: str,
     requirements = mods["requirements"](lot)
     try:
         output, artifacts = rtc.register(
-            template, project="lf_java", area=lot["area"], lot_paths=paths, task_name=task,
+            template, project=route_identity.PROJECT_REF, area=lot["area"], lot_paths=paths, task_name=task,
             budget=budget, root=tree, persist=False, requirement_ids=requirements)
         skills = [s.get("code") for s in json.loads(
             artifacts[f"{GENERATED}{task}/receipt.json"]).get("skills", [])]
         raw, manifest = standin_files(mods, standin_found(mods, lot["area"], skills))
         info["route_ekb"] = "EKB_CONTEXT_ADDED:" + str(sum(STANDIN_ENTRIES.values()))
         output, artifacts = rtc.register(
-            template, project="lf_java", area=lot["area"], lot_paths=paths, task_name=task,
+            template, project=route_identity.PROJECT_REF, area=lot["area"], lot_paths=paths, task_name=task,
             budget=budget, root=tree, persist=False, requirement_ids=requirements,
             ekb_markdown=raw, ekb_manifest=manifest)
         info["registration"] = "OK"

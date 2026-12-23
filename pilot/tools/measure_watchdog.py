@@ -20,14 +20,24 @@ SWEEP). A run whose record cannot be read makes the result INCOMPLETE.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 from collections import Counter
 from datetime import datetime
 import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-REPO = "paulozterra/lf-programming-sandbox"
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
 WORKFLOW = "request-failure-watchdog.yml"
 MAX_PAGES = 10
 SOURCE = re.compile(r"\bsource=([1-9][0-9]*|sweep)\b")
