@@ -61,6 +61,9 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # req-1364's real draft #1375, with the Train's approval and fallback, the E2
 # retire trigger and the H_REPORT attribution (read-only token, GitHub as of
 # 15/12, every write recorded, none sent).
+# CHG-1203: reference-lot runs a proposal of 60-120 KB through every visible
+# command with the T40's database bridge, then CP3.5's patch check and F1C's
+# template equality; red when a command expected green fails.
 # CHG-1202 adds reference-lot: req-1571's Home lot by exact reference (CHG-1049)
 # registered by the side on main and run through the original Worker up to
 # and including its visible commands (examiner environment, synthetic proposal).
@@ -467,7 +470,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.examiner_cases != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # CHG-1203: reference-lot runs every visible command, as the T40 does:
+    # the same 45-minute limit as exam-rehearsal.yml.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -498,7 +503,7 @@ jobs:
         run: python3 -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py prepare --label "$SIDE_LABEL" --tree "$RUNNER_TEMP/side"
       - name: Examiner rehearsal and the Worker's T40 control (no secrets)
         if: steps.prepare.outputs.run == 'true'
-        timeout-minutes: 25
+        timeout-minutes: 40
         shell: bash
         env:
           REHEARSAL_CASE: ${{ toJSON(matrix.case) }}

@@ -93,6 +93,13 @@ def simulated_registration(code_root: Path, data: Path, request: str, task: str,
     folder, lot, template = template_binding(data, request, task)
     template = copy.deepcopy(template)
     template["task_spec"]["base_head_sha"] = base
+    # CHG-1203: the registration regenerates the pending lot's template with
+    # the current generator before registering it (T26, chain_lots.
+    # regenerate_template); its patch budget is the generator's rule for the
+    # lot (generate_chain.spec_patch_limit), not the value a template stored
+    # by an older generator carries.
+    import generate_chain
+    template["task_spec"]["max_patch_bytes"] = generate_chain.spec_patch_limit(template["task_spec"])
     try:
         paths = real_write_paths(Path(source), lot["area"], lot["write_paths"], lot=lot)
         if sorted(template["task_spec"].get("write_path_patterns") or []) != paths:

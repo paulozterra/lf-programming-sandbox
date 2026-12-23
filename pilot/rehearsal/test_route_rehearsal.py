@@ -249,8 +249,10 @@ def test_concurrency_and_timeouts():
     doc = _workflow()
     assert doc["concurrency"]["cancel-in-progress"] is True
     assert "inputs.ref" in doc["concurrency"]["group"] and "inputs.kind" in doc["concurrency"]["group"]
-    for job in doc["jobs"].values():
-        assert job["timeout-minutes"] <= 30
+    for name, job in doc["jobs"].items():
+        # CHG-1203: the examiner job runs reference-lot's every visible
+        # command, as the T40 does: never above the T40's own 45 minutes.
+        assert job["timeout-minutes"] <= (45 if name == "examiner" else 30)
 
 
 def test_inputs_reach_the_tool_only_through_the_environment():

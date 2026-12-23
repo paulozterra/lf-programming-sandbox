@@ -164,7 +164,9 @@ CLEAN_LABEL_TIMEOUT = 5 * 60
 # reference-lot (CHG-1202): the side's registration of req-1571's Home lot by
 # exact reference (CHG-1049) on main, through the original Worker up to and
 # including its visible commands, with a synthetic proposal (no exam).
-REFERENCE_LOT_TIMEOUT = 20 * 60
+# CHG-1203: every visible command to the last one (two Worker runs when the
+# visual suite stops the first), each within its own timeout.
+REFERENCE_LOT_TIMEOUT = 35 * 60
 # blocked-lot (CHG-0966): the side's Worker gates and sweep R1 recovery for
 # the real lots of BLOCKED requests (req-1323, req-1306) and an open one
 # (req-1338), with the job's read-only token; notice and dispatch recorded.
