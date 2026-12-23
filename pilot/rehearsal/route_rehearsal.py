@@ -44,7 +44,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
          "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path",
          "rule-coverage", "early-t40", "shadow-proposal", "context-split", "clean-label",
-         "reference-lot")
+         "reference-lot", "wake-ready")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -161,6 +161,11 @@ EARLY_T40_TIMEOUT = 10 * 60
 # replayed on #1567 (21/12/2026) and two controls (read-only token, GitHub as
 # of each real moment, every write recorded, none sent).
 CLEAN_LABEL_TIMEOUT = 5 * 60
+# wake-ready (CHG-1154): the side's programmer wake step (lf-lot-ready) on the
+# real req1571frontend4 at its CP3.6 runs of 22/12/2026 (read-only token,
+# GitHub as of each moment, main at the registration's merge, every label
+# write recorded, none sent).
+WAKE_READY_TIMEOUT = 5 * 60
 # reference-lot (CHG-1202): the side's registration of req-1571's Home lot by
 # exact reference (CHG-1049) on main, through the original Worker up to and
 # including its visible commands, with a synthetic proposal (no exam).
@@ -880,6 +885,23 @@ def clean_label_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
     return value
 
 
+def wake_ready_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
+    """CHG-1154: the side's wake step on the real req1571frontend4, as of its
+    CP3.6 runs. Only the job's read-only GITHUB_TOKEN goes in (as GH_TOKEN);
+    the driver never sends a write."""
+    report = out_dir / "wake-ready.json"
+    env = clean_env()
+    if read_token:
+        env["GH_TOKEN"] = read_token
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("wake_ready_rehearsal.py")),
+                   str(tree), str(report)], tree, env, timeout=WAKE_READY_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_WAKE_READY_NO_REPORT",
+        "facts": {"status": "REHEARSAL_WAKE_READY_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
 def blocked_lot_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
     """CHG-0966: a blocked lot of a BLOCKED request gets no attempt (Worker gates
     and the sweep's R1 recovery) on real requests. Only the job's read-only
@@ -1194,6 +1216,8 @@ def cmd_side(args) -> int:
         value = early_t40_side(tree, out.parent, read_token)
     elif kind == "clean-label":
         value = clean_label_side(tree, out.parent, read_token)
+    elif kind == "wake-ready":
+        value = wake_ready_side(tree, out.parent, read_token)
     elif kind == "reference-lot":
         value = reference_lot_side(tree, out.parent)
     elif kind == "write-scope":
@@ -1280,7 +1304,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
                 "retire-trigger", "blocked-lot", "write-scope", "variant-path",
                 "rule-coverage", "early-t40", "shadow-proposal", "context-split", "clean-label",
-                "reference-lot"):
+                "reference-lot", "wake-ready"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},

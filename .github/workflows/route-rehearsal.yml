@@ -67,6 +67,9 @@ run-name: rehearsal ${{ inputs.kind || 'self-test' }} ${{ inputs.ref || github.h
 # CHG-1202 adds reference-lot: req-1571's Home lot by exact reference (CHG-1049)
 # registered by the side on main and run through the original Worker up to
 # and including its visible commands (examiner environment, synthetic proposal).
+# CHG-1154 adds wake-ready: the programmer wake step (lf-lot-ready) on the real
+# req1571frontend4 at its CP3.6 runs of 22/12/2026 (read-only token, GitHub as
+# of each moment, every label write recorded, none sent).
 # CHG-1201 adds clean-label: Policy C on an owner's ready-to-merge label of a
 # PR that is clean but started no Train (#1567, 21/12/2026) and two controls,
 # GitHub as of each real moment (read-only token, every write recorded, none sent).
@@ -101,7 +104,7 @@ on:
         description: Rehearsal kind
         required: true
         type: choice
-        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40, shadow-proposal, context-split, clean-label, reference-lot]
+        options: [t7-dry, data-flyway, suites-diff, registry-diff, sweep-dry, context-budget, exam-parity, backend-demo-login, chromium-pin, reuse-attested, ficha-readiness, exam-derivation, t7-remark, audit-ficha-brecha, exam-withdrawal, exam-contract, std-baseline, ficha-decision, technical-profile, ficha-deferred, reference-gate, native-precheck, retire-trigger, blocked-lot, write-scope, variant-path, rule-coverage, early-t40, shadow-proposal, context-split, clean-label, reference-lot, wake-ready]
       request:
         description: "t7-dry, t7-remark and context-split: request text, e.g. modifica <screen code>; context-budget: request folders (req-N) and/or registered, separated by spaces; std-baseline: commit to measure; shadow-proposal: <task> <40-hex commit of lf/shadow-proposal/<task>>"
         required: false
