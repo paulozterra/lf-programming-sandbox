@@ -3,10 +3,33 @@ import argparse,hashlib,json,re,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 STD=ROOT/"standards";DIR=STD/"skills"
-SLUGS=("spring-boot","nextjs","postgres-flyway")
 EXCLUDED_V1_DOMAINS=frozenset({"STD-PY","STD-SB","STD-IAC","STD-CONT"})
 def digest(raw):return hashlib.sha256(raw).hexdigest()
 def load_json(p):return json.loads(p.read_text(encoding="utf-8"))
+# CHG-1115: the skills are the folders of standards/skills/. The three of V1
+# keep their order; any other valid folder follows, by name. A folder that is
+# neither a skill nor one of the support folders below is an error.
+CORE_SLUGS=("spring-boot","nextjs","postgres-flyway")
+SUPPORT_DIRS=frozenset({"checks","selection","tests"})
+SLUG_NAME=re.compile(r"[a-z0-9][a-z0-9-]*")
+def skill_dirs(root=None):
+    """(slugs, errors): CORE_SLUGS first, then the other skill folders by name."""
+    root=DIR if root is None else root;errors=[]
+    names=sorted(p.name for p in root.iterdir() if p.is_dir() and p.name not in SUPPORT_DIRS)
+    slugs=[]
+    for name in [*CORE_SLUGS,*(n for n in names if n not in CORE_SLUGS)]:
+        folder=root/name;manifest=folder/"skill.json"
+        try:
+            ok=(SLUG_NAME.fullmatch(name) and folder.is_dir() and not folder.is_symlink()
+                and manifest.is_file() and not manifest.is_symlink())
+            obj=load_json(manifest) if ok else None
+        except (OSError,ValueError):obj=None
+        if (not isinstance(obj,dict) or obj.get("schema_version")!="LF_STACK_SKILL_V1"
+                or obj.get("skill_id")!=name):
+            errors.append("INVALID_SKILL_DIR:"+name);continue
+        slugs.append(name)
+    return tuple(slugs),errors
+SLUGS=skill_dirs()[0]
 def violations(skill,text,catalog,checks):
     errs=[]
     if not skill.get("catalog_compat"):errs.append("MISSING_SKILL_CATALOG_VERSION")
@@ -93,7 +116,7 @@ def main():
     a=sp.add_parser("assemble");a.add_argument("--pin",required=True);a.add_argument("--skills",default="spring-boot");a.add_argument("--domains",default="STD-BE,STD-API,STD-SEC,STD-GEN");a.add_argument("--out",required=True)
     q=p.parse_args();catalog=load_json(STD/"catalog.json");checks=load_json(DIR/"checks/stack-checks.json")
     if q.cmd=="validate":
-        errors=[]
+        errors=list(skill_dirs()[1])
         covered=set().union(*(set(load_json(DIR/slug/"skill.json")["domains"]) for slug in SLUGS))
         for domain in (d["id"] for d in catalog["domains"]):
             if domain not in covered and domain not in EXCLUDED_V1_DOMAINS:errors.append("UNCOVERED_DOMAIN")
