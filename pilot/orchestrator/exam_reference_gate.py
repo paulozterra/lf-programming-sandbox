@@ -27,10 +27,19 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import importlib.util
 import io
 import json
 import sys
 from pathlib import Path
+
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 PREFIX = "EXAM_REFERENCE_GATE"
 SPEC_UNRESOLVED = "SPEC_UNRESOLVED"
@@ -81,7 +90,7 @@ def template_binding(data: Path, request: str, task: str) -> tuple[Path, dict, d
 
 def simulated_registration(code_root: Path, data: Path, request: str, task: str,
                            source: Path, base: str, *,
-                           project: str = "lf_java") -> tuple[dict, dict[str, bytes]]:
+                           project: str = route_identity.PROJECT_REF) -> tuple[dict, dict[str, bytes]]:
     """(task_spec, generated context) of the registration the route would
     write for ``task`` on ``source`` at commit ``base`` (an ancestor of main,
     as lot_preflight requires). Writes nothing. Raises GateSpecUnresolved

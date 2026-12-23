@@ -33,6 +33,7 @@ stderr.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import sys
@@ -40,8 +41,16 @@ from pathlib import Path
 
 from pilot.orchestrator import programmer_assignment as pa
 
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 BRANCH_PREFIX = "lf/chain-programmer/"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
 STAMP = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:[.][0-9]+)?Z\Z")
 RUN_TASK = re.compile(

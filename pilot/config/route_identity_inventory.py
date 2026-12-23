@@ -62,6 +62,12 @@ EXCLUDED = (
     ("pilot/registry/", "registro de implementados (PR del registro); datos"),
     ("standards/changes/", "CHG de cada cambio, también los de cierre; datos"),
     ("pilot/config/route_identity.py", "la fuente única de estos valores"),
+    # CHG-1206: the programmer routine downloads this script alone from main and
+    # runs it before any clone exists, so it cannot read route_identity.py; its
+    # two URLs are the bootstrap pointer, and test_chg1206_identity_zone2 checks
+    # they equal ROUTE_REPO (and the curl line of PROGRAMADOR_AUTOMATICO.md too).
+    ("pilot/orchestrator/programmer_env.sh",
+     "arranque del programador: corre descargado solo, antes de clonar; sus URL se comparan con ROUTE_REPO"),
     ("pilot/config/route_identity_inventory.py", "el inventario nombra los literales que busca"),
 )
 TEST_REASON = ("las pruebas fijan los bytes esperados: cada constante reemplazada "

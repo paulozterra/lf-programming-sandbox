@@ -49,15 +49,25 @@ comments): anyone can comment on a public issue.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-REPO = "paulozterra/lf-programming-sandbox"
-BOT = "github-actions[bot]"
+# CHG-1206 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
+BOT = route_identity.ACTIONS_BOT
 CLAIM = "Examinador automático: escribiendo el examen"
 TERMINAL = ("Examinador automático: tarea bloqueada",
             "Examinador automático: examen publicado",
