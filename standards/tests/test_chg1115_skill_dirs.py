@@ -34,7 +34,8 @@ class SkillDirsTests(unittest.TestCase):
             write_skill(self.tmp, name)
 
     def test_today_gives_exactly_the_three_in_their_order(self):
-        self.assertEqual(skills.SLUGS, ("spring-boot", "nextjs", "postgres-flyway"))
+        # CHG-1116: quarkus-hexagonal entra sola, después de las tres, sin editar skills.py.
+        self.assertEqual(skills.SLUGS, ("spring-boot", "nextjs", "postgres-flyway", "quarkus-hexagonal"))
         self.assertEqual(skills.skill_dirs(), (skills.SLUGS, []))
 
     def test_new_valid_folders_follow_the_three_by_name(self):

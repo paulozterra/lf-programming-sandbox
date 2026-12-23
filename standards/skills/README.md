@@ -2,6 +2,10 @@
 
 **Solo** `spring-boot`, `nextjs` y `postgres-flyway`. No incluir Python, Supabase, Terraform ni contenedores como skills V1. Los controles STD-IAC y STD-CONT siguen POR_DEFINIR.
 
+**En sombra (CHG-1116):** `quarkus-hexagonal`, para el repo de producto (`paulozterra/saly-main`), con el dominio STD-BEQ pendiente de revisión del owner. Ningún lote de hoy la recibe: la ruta solo elige `spring-boot`, `nextjs` y `postgres-flyway`. Su conjunto `quarkus` declara `target_repo` y corre con `stack_checks.py run --set quarkus --root <clon>` (CHG-1115).
+
+**Pendiente para E3 (espejo de Maven):** con la caché vacía y el `settings.xml` del espejo en `conf/` de Maven 3.10, los proyectos Spring del sandbox bajan todo del espejo (0 artefactos de Central), pero Quarkus (`saly-main`, `core`) bajó 902 de 1937 de Central. La opción candidata para cuando la ruta corra Quarkus es pasar el archivo del espejo con `-s` y su ruta explícita: ya se midió y saca todo del espejo. Se confirma en E3 con el HOME vacío del Worker, donde los ajustes de usuario (`~/.m2`) no existen. Hoy no se cambia nada.
+
 El catálogo no se copia: `catalog_compat` indica major.minor compatible; la huella SHA-256 exacta se obtiene del pin del pedido y figura en el recibo. El selector usa evidencia verificable PG-03 y dominios PG-02; no selecciona el modelo. Las reglas pendientes se muestran como no obligatorias y se guardan en el recibo.
 
 Cristhian: incorporar resolver de skills, pin por pedido, selector externo determinista y recibos verificables al Worker v0.8. Mantener spec L3, arquitectura y copy fuera del paquete L2; no añadir agentes especialistas ni abrir acceso a Supabase.

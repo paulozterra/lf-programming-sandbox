@@ -1,0 +1,24 @@
+{
+  "schema_version": "LF_STACK_SKILL_V1",
+  "skill_id": "quarkus-hexagonal",
+  "skill_version": "0.1.0",
+  "catalog_compat": "0.7",
+  "glossary_compat": "0.4",
+  "domains": [
+    "STD-BEQ",
+    "STD-GEN",
+    "STD-API",
+    "STD-DB",
+    "STD-SEC",
+    "STD-LOG",
+    "STD-MSG",
+    "STD-AUD",
+    "STD-GIT",
+    "STD-NAV",
+    "STD-CONS"
+  ],
+  "exclude_rule_ids": [],
+  "check_set_ref": "quarkus",
+  "procedure_path": "SKILL.md",
+  "scope": "L2_STACK_ONLY"
+}
