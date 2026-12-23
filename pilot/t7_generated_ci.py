@@ -6,6 +6,7 @@ The caller must check out main, never PR head. No model and no hidden exams.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -14,6 +15,14 @@ import sys
 from auto_integrate import (
     BOT, GitHub, PolicyBlocked, eligible_pr, pr_files, verify_generated_content
 )
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 
 def main() -> int:
@@ -28,7 +37,7 @@ def main() -> int:
         remote = subprocess.run(["git", "rev-parse", "origin/main"], cwd=root,
                                 capture_output=True, text=True, check=True).stdout.strip()
         if local != remote or os.environ.get("GITHUB_REPOSITORY") != (
-                "paulozterra/lf-programming-sandbox"):
+                route_identity.ROUTE_REPO):
             raise PolicyBlocked("GENERATED_CONTENT_DRIFT")
         api = GitHub(os.environ.get("GH_TOKEN", ""))
         prs = api.pages("/pulls?state=open", None)

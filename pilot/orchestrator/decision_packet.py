@@ -38,6 +38,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -45,12 +46,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 SCHEMA = "PROGRAMMING_HUMAN_DECISION_PACKET_V1"
 REPORT_DIR_ENV = "LF_DECISION_PACKET_DIR"
 LABEL = "lf-request-decision"
 LABEL_COLOR = "D93F0B"
 LABEL_DESCRIPTION = "La ficha tiene huecos: el pedido espera una decisión antes de programación (PG-10)"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 SLUG = re.compile(r"req-([1-9][0-9]*)\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 PIN = re.compile(r"[0-9a-f]{64}\Z")

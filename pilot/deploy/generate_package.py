@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import copy
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -37,6 +38,14 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 if str(ROOT) not in sys.path:
@@ -46,17 +55,17 @@ if str(HERE) not in sys.path:
 
 import package_v2  # noqa: E402
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "paulozterra/lf-programming-sandbox")
+REPO = os.environ.get("GITHUB_REPOSITORY", route_identity.ROUTE_REPO)
 API = "https://api.github.com"
 PACKAGES_DIR = "deploy/packages"
 BRANCH_PREFIX = "lf/deploy-package/"
 CONFIG = HERE / "generator.json"
-MERGE = re.compile(r"Merge PR #([1-9][0-9]*) via sandbox-train\Z")
+MERGE = route_identity.MERGE_SUBJECT
 CHG = re.compile(r"\bCHG-[0-9]{4,}\b")
 SLUG = re.compile(r"req-[1-9][0-9]*\Z")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 MIGRATION = re.compile(r"V([0-9]+(?:[._][0-9]+)*)__[A-Za-z0-9_]+\.sql\Z")
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 COMPLETE = "CHAIN_COMPLETE_VERIFIED"
 
 

@@ -1,5 +1,6 @@
 """Shared lifecycle API doubles; stdlib only, safe for unittest and pytest."""
 import base64
+import importlib.util
 import json
 import tempfile
 from contextlib import contextmanager
@@ -8,6 +9,14 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from pilot.orchestrator import request_lifecycle as life
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 MERGE = "a" * 40
 HEAD = "b" * 40
@@ -83,7 +92,7 @@ def fake_api(entries, *, historical=None, issue_state="open", root=None, reopene
             return content(prior())
         if path == f"commits/{MERGE}":
             return {"sha": MERGE, "parents": [{"sha": PARENT}, {"sha": HEAD}],
-                    "commit": {"message": "Merge PR #77 via sandbox-train"}}
+                    "commit": {"message": route_identity.merge_subject(77)}}
         if path == "pulls/77":
             return {"number": 77, "merged": True, "merge_commit_sha": MERGE,
                     "merged_at": "2026-11-27T06:00:00Z",

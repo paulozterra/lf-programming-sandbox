@@ -34,6 +34,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -44,8 +45,16 @@ from pathlib import Path
 from pilot.ux import ux_request, visual_closure, visual_spec
 from pilot.github_tokens import gh_read_env
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 OK, SATISFIED, UNVERIFIED = "UX_ISSUE_OK", "UX_REQUEST_SATISFIED", "UX_ISSUE_UNVERIFIED"
 KIND_NAMES = {k: ux_request.config()[k]["label"] for k in (ux_request.REQUEST_KIND, ux_request.REVIEW_KIND)}
 # Requests T48 reviews: the same closed stages ux_review_request opens them for.
@@ -218,7 +227,7 @@ def main(argv=None) -> int:
                         help="comment once and close (satisfied) or put ux-blocked (unverified)")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
-    repo = os.environ.get("GITHUB_REPOSITORY") or "paulozterra/lf-programming-sandbox"
+    repo = os.environ.get("GITHUB_REPOSITORY") or route_identity.ROUTE_REPO
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or args.number < 1:
         print("UX_ISSUE_ARGS_INVALID", file=sys.stderr)
         return 2

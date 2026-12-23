@@ -19,6 +19,7 @@ request, as before: that is still the retry path. ``API_CALLS:UX_REVIEW:<n>``.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -29,7 +30,15 @@ from pathlib import Path
 from pilot.ux import ux_request, visual_closure
 from pilot.github_tokens import gh_read_env
 
-BOT = "github-actions[bot]"
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+BOT = route_identity.ACTIONS_BOT
 SLUG = re.compile(r"req-[1-9][0-9]*\Z")
 # CHG-1072: label and body lines come from the single format in ux_stage_v1.json
 # ("review_issue"), the same one ux_request.verify_review_issue validates.

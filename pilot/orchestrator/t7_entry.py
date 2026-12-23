@@ -12,6 +12,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.config.project_config import storage_path, storage
 
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -31,6 +32,14 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_reexamine, REEXAMINE_POLICY,
     stored_rule_equivalence)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SAFE = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
 
@@ -209,7 +218,7 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     # On replay use the existing sealed bytes, not a fresh API selection.
     baseline_context = None
     if (not (folder/"lots.json").exists() and re.fullmatch(r"req-[1-9][0-9]*",slug)
-            and os.environ.get("GITHUB_REPOSITORY")=="paulozterra/lf-programming-sandbox"
+            and os.environ.get("GITHUB_REPOSITORY")==route_identity.ROUTE_REPO
             and (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))):
         from pilot.orchestrator.pg06_baseline import plan_capture,actions_archive
         from pilot.orchestrator.request_lifecycle import github_issue_api,RequestStateError

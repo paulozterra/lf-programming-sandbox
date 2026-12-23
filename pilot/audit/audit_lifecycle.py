@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -9,7 +10,15 @@ import re
 from pilot.audit.historical_evidence import committed_base, ref_path
 from pilot.orchestrator import request_lifecycle as life
 
-BOT = "github-actions[bot]"
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+BOT = route_identity.ACTIONS_BOT
 AUDIT_BRANCH = re.compile(r"audit-(req-[1-9][0-9]*)\Z")
 AUDIT_PATH = re.compile(r"pilot/runs/[^/]+/audit(?:/|$)")
 

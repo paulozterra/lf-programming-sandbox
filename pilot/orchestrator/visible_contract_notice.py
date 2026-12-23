@@ -13,12 +13,21 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SLUG = re.compile(r"req-([1-9][0-9]*)\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
@@ -89,7 +98,7 @@ def notify(root: Path, report_file: Path, repo: str, gh=_gh) -> str:
     comments = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"])
     flat = [c for page in comments or [] for c in (page if isinstance(page, list) else [page])]
     if any(marker in str(c.get("body", "")) and (c.get("user") or {}).get("login")
-           == "github-actions[bot]" for c in flat if isinstance(c, dict)):
+           == route_identity.ACTIONS_BOT for c in flat if isinstance(c, dict)):
         return "VISIBLE_CONTRACT_NOTICE_ALREADY_POSTED"
     gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(report)})
     return "VISIBLE_CONTRACT_NOTICE_POSTED"

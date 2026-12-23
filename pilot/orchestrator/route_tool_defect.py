@@ -23,12 +23,21 @@ from pilot.config.project_config import storage_path, storage
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pilot/worker_v08"))
@@ -38,7 +47,7 @@ from native_feedback_delivery import _run_identity  # noqa: E402
 
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 PY = {"lf-python", "python", "python3", "python3.12"}
 
 
@@ -83,7 +92,7 @@ def feedback_for(issue: int, task: str, sha: str) -> dict:
     found = []
     for page in range(1, 6):
         rows = api_list(f"issues/{issue}/comments?per_page=100&page={page}")
-        found += [c for c in rows if (c.get("user") or {}).get("login") == "github-actions[bot]"
+        found += [c for c in rows if (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT
                   and marker in (c.get("body") or "")]
         if len(rows) < 100:
             break

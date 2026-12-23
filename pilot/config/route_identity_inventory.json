@@ -101,8 +101,8 @@
  ],
  "totals": {
   "repo": {
-   "files": 26,
-   "uses": 27
+   "files": 19,
+   "uses": 20
   },
   "owner": {
    "files": 3,
@@ -113,12 +113,12 @@
    "uses": 0
   },
   "head_filter": {
-   "files": 2,
-   "uses": 8
+   "files": 0,
+   "uses": 0
   },
   "merge_subject": {
-   "files": 11,
-   "uses": 17
+   "files": 7,
+   "uses": 9
   },
   "repo_env_guard": {
    "files": 20,
@@ -129,8 +129,8 @@
    "uses": 32
   },
   "bot": {
-   "files": 45,
-   "uses": 84
+   "files": 24,
+   "uses": 44
   },
   "required_check": {
    "files": 5,
@@ -156,23 +156,16 @@
  "kinds": {
   "repo": {
    "pilot/auto_integrate.py": 1,
-   "pilot/deploy/generate_package.py": 1,
    "pilot/orchestrator/atomize.py": 1,
    "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/chain_contract.py": 2,
    "pilot/orchestrator/chain_lots.py": 1,
    "pilot/orchestrator/implemented_registry.py": 1,
-   "pilot/orchestrator/issue_intake.py": 1,
    "pilot/orchestrator/native_infra_retry.py": 1,
    "pilot/orchestrator/native_verified_integration.py": 1,
    "pilot/orchestrator/package_to_lots.py": 1,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
-   "pilot/orchestrator/route_tool_defect.py": 1,
-   "pilot/orchestrator/t7_entry.py": 1,
-   "pilot/request_failure_notify.py": 1,
-   "pilot/t7_generated_ci.py": 1,
    "pilot/train_handoff.py": 1,
-   "pilot/ux/ux_issue.py": 1,
    "pilot/worker_v08/native_feedback_delivery.py": 1,
    "pilot/worker_v08/native_format_fix.py": 1,
    "pilot/worker_v08/native_precheck.py": 1,
@@ -188,19 +181,12 @@
    "standards/tools/changes.py": 1
   },
   "name": {},
-  "head_filter": {
-   "pilot/orchestrator/issue_intake.py": 2,
-   "pilot/request_failure_notify.py": 6
-  },
+  "head_filter": {},
   "merge_subject": {
    "pilot/auto_integrate.py": 1,
-   "pilot/deploy/generate_package.py": 1,
    "pilot/orchestrator/chain_lots.py": 2,
    "pilot/orchestrator/implemented_registry.py": 1,
-   "pilot/orchestrator/intervention_report.py": 4,
-   "pilot/orchestrator/lifecycle_test_support.py": 1,
    "pilot/orchestrator/pg06_baseline.py": 1,
-   "pilot/orchestrator/request_lifecycle.py": 2,
    "pilot/orchestrator/reuse_assessment.py": 1,
    "pilot/sandbox_train.py": 1,
    "pilot/train_handoff.py": 2
@@ -261,39 +247,18 @@
    ".github/workflows/native-verified-integration.yml": 2,
    ".github/workflows/pg37-evidence.yml": 2,
    ".github/workflows/t7-request.yml": 2,
-   "pilot/analysis_report_notification.py": 1,
-   "pilot/audit/audit_lifecycle.py": 1,
-   "pilot/audit/auditor_job.py": 2,
    "pilot/auto_integrate.py": 1,
-   "pilot/closure_policy.py": 1,
-   "pilot/deploy/generate_package.py": 1,
    "pilot/github_tokens.py": 1,
    "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/bot_ci_retry.py": 1,
    "pilot/orchestrator/bot_main_update.py": 1,
    "pilot/orchestrator/chain_lots.py": 11,
-   "pilot/orchestrator/closed_request_drafts.py": 1,
    "pilot/orchestrator/conflict_integration_replay.py": 1,
-   "pilot/orchestrator/decision_packet.py": 1,
    "pilot/orchestrator/feedback_scope.py": 1,
-   "pilot/orchestrator/ficha_gaps_notice.py": 1,
-   "pilot/orchestrator/intervention_report.py": 4,
-   "pilot/orchestrator/issue_intake.py": 3,
    "pilot/orchestrator/native_route_recovery.py": 2,
-   "pilot/orchestrator/pg37_publish.py": 1,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
-   "pilot/orchestrator/request_finalize.py": 1,
-   "pilot/orchestrator/request_memory.py": 2,
-   "pilot/orchestrator/route_tool_defect.py": 1,
-   "pilot/orchestrator/visible_contract_notice.py": 1,
-   "pilot/request_failure_notify.py": 13,
    "pilot/sandbox_train.py": 1,
    "pilot/sandbox_train_merge.py": 4,
-   "pilot/ux/ux_issue.py": 1,
-   "pilot/ux/ux_notice.py": 1,
-   "pilot/ux/ux_request.py": 1,
-   "pilot/ux/ux_review_request.py": 1,
-   "pilot/ux/ux_watchdog.py": 1,
    "pilot/worker_v08/native_feedback_delivery.py": 1,
    "pilot/worker_v08/native_format_fix.py": 1,
    "pilot/worker_v08/native_format_history.py": 1,

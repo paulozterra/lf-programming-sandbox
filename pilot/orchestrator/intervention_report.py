@@ -4,7 +4,7 @@
 Deterministic, evidence-only. It reads git history (and optionally GitHub
 label events) and classifies every change that belongs to a request:
 
-  AUTOMATIC          produced by github-actions[bot] (route machinery)
+  AUTOMATIC          produced by the Actions bot (route machinery)
   ALLOWED_HUMAN      the request text itself (pilot/runs/<p>/request.md)
   EXAMINER_EXPECTED  independent examiner material (encrypted exams, their
                      metadata, visible checks) committed by the examiner
@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -28,13 +29,21 @@ import sys
 from urllib.parse import urlencode
 from pathlib import Path
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 sys.path.insert(0, str(ROOT / "pilot/worker_v08"))
 sys.path.insert(0, str(ROOT / "vendor/programming-agent/src"))
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+BOT_EMAIL = f"41898282+{route_identity.ACTIONS_BOT}@users.noreply.github.com"
 CLAUDE_EMAIL = "noreply@anthropic.com"
 # CHG-1028: the git identity of the "Programador LF" routine, distinct from the
 # examiner's (CLAUDE). Its GitHub account is provisionally the owner's (owner
@@ -92,7 +101,7 @@ def git(*args: str) -> str:
 
 
 def actor(email: str, name: str) -> str:
-    if email == BOT_EMAIL or name == "github-actions[bot]" or name == "sandbox-train[bot]":
+    if email == BOT_EMAIL or name == route_identity.ACTIONS_BOT or name == route_identity.TRAIN_BOT:
         return "BOT"
     if email == CLAUDE_EMAIL:
         return "CLAUDE"
@@ -288,7 +297,7 @@ def collect(p: str, rev: str, extra_tasks=(), *, freeze=None) -> dict:
                     continue
                 merged = merges[0]
                 parents = git("show", "-s", "--format=%P", merged).split()
-                if len(parents) != 2 or not re.fullmatch(r"Merge PR #[1-9][0-9]* via sandbox-train",
+                if len(parents) != 2 or not re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN,
                     git("show", "-s", "--format=%s", merged).strip()):
                     continue
                 in_head = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor",
@@ -643,7 +652,7 @@ def _merge_time(sha, api):
     from pilot.orchestrator.pg06_baseline import REPO
     parents = git("show", "-s", "--format=%P", sha).split()
     title = git("show", "-s", "--format=%s", sha).strip()
-    match = re.fullmatch(r"Merge PR #([1-9][0-9]*) via sandbox-train", title)
+    match = re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN, title)
     if len(parents) != 2 or match is None:
         raise ValueError("MERGE_IDENTITY_UNRESOLVED")
     number = int(match.group(1))
@@ -1352,7 +1361,7 @@ def _intake(p, rev, history, *, root=None):
     intake = adds[0]
     parents = local_git("show", "-s", "--format=%P", intake).split()
     title = local_git("show", "-s", "--format=%s", intake).strip()
-    if len(parents) != 2 or not re.fullmatch(r"Merge PR #[1-9][0-9]* via sandbox-train", title):
+    if len(parents) != 2 or not re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN, title):
         raise ValueError("F1C_INTAKE_NOT_TRAIN")
     base, head = parents
     expected = {path, meta_path}
@@ -1546,7 +1555,7 @@ def _task_conditions(p, rev, history_rows, intake, *, projection=None):
         sealed = versions[0]
         try:
             parents = git("show", "-s", "--format=%P", sealed).split()
-            if (len(parents) != 2 or not re.fullmatch(r"Merge PR #[1-9][0-9]* via sandbox-train",
+            if (len(parents) != 2 or not re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN,
                     git("show", "-s", "--format=%s", sealed).strip())
                     or git("log", "-1", "--format=%ae", parents[1], "--", pack).strip() != BOT_EMAIL):
                 raise ValueError("F1C_PACK_PUBLICATION_UNRESOLVED")

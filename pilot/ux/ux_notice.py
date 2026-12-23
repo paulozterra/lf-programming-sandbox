@@ -22,6 +22,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -31,9 +32,17 @@ from pathlib import Path
 
 from pilot.ux import t7_stage, ux_request
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 SLUG = re.compile(r"req-([1-9][0-9]*)\Z")
 FIXTURE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 LABEL_COLOR = "5319E7"
 LABEL_DESCRIPTION = "La rutina UX deriva la especificación visual de la pantalla (CHG-1000)"
 

@@ -7,6 +7,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[1]))
 from pilot.config.project_config import storage_path, storage
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -16,13 +17,21 @@ from pathlib import Path
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 # The policy/watchdog are loaded in isolated python -I run_path tests too.
 # Resolve this pinned module from the trusted script directory, never cwd.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generated_ci_selection import last_executed_ci_run
 from native_registration_family import is_native_registration, registration_family
 
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 ROUTES = {
     "T7 main request auto-admission (trusted, no model)": "PEDIDO_T7_FALLIDO",
     "T9 issue request intake": "PEDIDO_INTAKE_FALLIDO",
@@ -103,7 +112,7 @@ def verified_stage_issue(api, run: dict) -> int | None:
             or pr.get("base", {}).get("ref") != "main"
             or pr.get("base", {}).get("repo", {}).get("full_name") != REPO
             or pr.get("head", {}).get("repo", {}).get("full_name") != REPO
-            or pr.get("user", {}).get("login") != "github-actions[bot]"):
+            or pr.get("user", {}).get("login") != route_identity.ACTIONS_BOT):
         return None
     branch = str(pr.get("head", {}).get("ref") or "")
     if not (re.fullmatch(r"lf/generated-t7/[0-9a-f]{12}(?:-req-[1-9][0-9]*)?", branch)
@@ -249,21 +258,21 @@ def verified_pg37_issue(api, run: dict) -> int | None:
     branch = title.removeprefix("CP3.7 ")
     if not re.fullmatch(r"lf/generated-t7/[0-9a-f]{12}(?:-req-[1-9][0-9]*)?", branch):
         return None
-    prs = api.api("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+    prs = api.api("GET", f"/pulls?state=all&head={route_identity.head_filter(branch)}&per_page=100")
     if not isinstance(prs, list) or len(prs) >= 100:
         return None
     # The PR *list* endpoint does not guarantee a 'merged' boolean.
     # Fetch the exact PR detail before trusting its Train provenance.
     candidates = [row for row in prs if
                   row.get("head", {}).get("ref") == branch
-                  and row.get("user", {}).get("login") == "github-actions[bot]"
+                  and row.get("user", {}).get("login") == route_identity.ACTIONS_BOT
                   and type(row.get("number")) is int]
     if len(candidates) != 1:
         return None
     pr = api.api("GET", f"/pulls/{candidates[0]['number']}")
     if (pr.get("merged") is not True
             or pr.get("head", {}).get("ref") != branch
-            or pr.get("user", {}).get("login") != "github-actions[bot]"
+            or pr.get("user", {}).get("login") != route_identity.ACTIONS_BOT
             or pr.get("base", {}).get("ref") != "main"
             or pr.get("base", {}).get("repo", {}).get("full_name") != REPO
             or pr.get("head", {}).get("repo", {}).get("full_name") != REPO):
@@ -349,11 +358,11 @@ def generated_ci_issue(api, run: dict) -> int | None:
     registry = re.fullmatch(r"lf/implemented-registry/[0-9a-f]{12}", branch)
     if not any((direct, register, integration, t7, exam, registry)):
         return None
-    prs = api.api("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+    prs = api.api("GET", f"/pulls?state=all&head={route_identity.head_filter(branch)}&per_page=100")
     if not isinstance(prs, list) or len(prs) >= 100:
         return None
     matches = [pr for pr in prs if isinstance(pr, dict)
-               and (pr.get("user") or {}).get("login") == "github-actions[bot]"
+               and (pr.get("user") or {}).get("login") == route_identity.ACTIONS_BOT
                and (pr.get("head") or {}).get("ref") == branch
                and (pr.get("head") or {}).get("sha") == sha
                and (pr.get("head") or {}).get("repo", {}).get("full_name") == REPO
@@ -585,7 +594,7 @@ def notification_lifecycle(api, number):
 
 
 T7_ROUTE = "T7 main request auto-admission (trusted, no model)"
-BOT_LOGINS = ("github-actions[bot]", "app/github-actions", "github-actions")
+BOT_LOGINS = (route_identity.ACTIONS_BOT, "app/github-actions", "github-actions")
 
 
 def t7_admitted_on_remote(api, number: int) -> str | None:
@@ -653,10 +662,10 @@ def emit(api: Github, run: dict, jobs: list[dict]) -> str:
     if trusted_origin:
         # Branch-title strings alone are insufficient: verify the original
         # lf/request/ PR was created by the trusted bot, including after merge.
-        prs = api.api("GET", f"/pulls?state=all&head=paulozterra:lf/request/req-{number}&per_page=100")
+        prs = api.api("GET", f"/pulls?state=all&head={route_identity.ROUTE_OWNER}:lf/request/req-{number}&per_page=100")
         if not isinstance(prs, list) or not any(
                 isinstance(pr, dict) and isinstance(pr.get("user"), dict)
-                and pr["user"].get("login") == "github-actions[bot]"
+                and pr["user"].get("login") == route_identity.ACTIONS_BOT
                 and isinstance(pr.get("head"), dict)
                 and pr["head"].get("ref") == f"lf/request/req-{number}"
                 for pr in prs):
@@ -678,7 +687,7 @@ def emit(api: Github, run: dict, jobs: list[dict]) -> str:
     legacy = f"<!-- LF_ROUTE_FAILURE_RUN:{run['id']} -->"
     comments = api.pages(f"/issues/{number}/comments")
     if any((marker in str(c.get("body", "")) or legacy in str(c.get("body", "")))
-           for c in comments if c.get("user", {}).get("login") == "github-actions[bot]"):
+           for c in comments if c.get("user", {}).get("login") == route_identity.ACTIONS_BOT):
         return "RUTA_ALREADY_NOTIFIED"
     stop = notification_lifecycle(api, number)
     if stop:
@@ -902,11 +911,11 @@ def notify_registry_unattributed(api: Github, run: dict) -> str:
             or not re.fullmatch(r"[0-9a-f]{40}", sha)
             or type(run.get("id")) is not int):
         return "RUTA_NOT_REGISTRY_PR"
-    prs = api.api("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+    prs = api.api("GET", f"/pulls?state=all&head={route_identity.head_filter(branch)}&per_page=100")
     if not isinstance(prs, list) or len(prs) >= 100:
         return "RUTA_NOT_REGISTRY_PR"
     matches = [pr for pr in prs if isinstance(pr, dict)
-               and (pr.get("user") or {}).get("login") == "github-actions[bot]"
+               and (pr.get("user") or {}).get("login") == route_identity.ACTIONS_BOT
                and (pr.get("head") or {}).get("ref") == branch
                and (pr.get("head") or {}).get("sha") == sha
                and (pr.get("head") or {}).get("repo", {}).get("full_name") == REPO
@@ -951,11 +960,11 @@ def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
     sha, branch = run["head_sha"], str(run.get("head_branch") or "")
     if not branch.startswith("lf/"):
         return "T20_NOT_RETRY_EXHAUSTION"
-    prs = api.api("GET", "/pulls?state=open&head=paulozterra:" + branch + "&per_page=100")
+    prs = api.api("GET", "/pulls?state=open&head=" + route_identity.head_filter(branch) + "&per_page=100")
     if not isinstance(prs, list) or len(prs) >= 100:
         return "T20_RETRY_PR_NOT_VERIFIED"
     matched = [p for p in prs if isinstance(p, dict)
-               and (p.get("user") or {}).get("login") == "github-actions[bot]"
+               and (p.get("user") or {}).get("login") == route_identity.ACTIONS_BOT
                and (p.get("head") or {}).get("sha") == sha
                and (p.get("head") or {}).get("ref") == branch
                and (p.get("head") or {}).get("repo", {}).get("full_name") == REPO
@@ -970,7 +979,7 @@ def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
         r"<!-- LF_T20_CI_RETRY:" + str(pr) + ":" + sha +
         r":([1-9][0-9]*) -->")
     origins = [int(m.group(1)) for row in comments if isinstance(row, dict)
-               and (row.get("user") or {}).get("login") == "github-actions[bot]"
+               and (row.get("user") or {}).get("login") == route_identity.ACTIONS_BOT
                for m in marker.finditer(str(row.get("body") or ""))]
     if len(set(origins)) != 1 or run["id"] <= origins[0]:
         return "T20_NOT_RETRY_EXHAUSTION"
@@ -1018,7 +1027,7 @@ def notify_t20_retry_exhaustion(api: Github, run: dict) -> str:
     stuck_marker = f"<!-- LF_BOT_CI_STUCK:{pr}:{sha} -->"
     bodies = [str(row.get("body") or "") for row in api.pages(f"/issues/{number}/comments")
               if isinstance(row, dict)
-              and (row.get("user") or {}).get("login") == "github-actions[bot]"]
+              and (row.get("user") or {}).get("login") == route_identity.ACTIONS_BOT]
     notified = any(done in body for body in bodies)
     if notified and any(stuck_marker in body for body in bodies):
         return "T20_RETRY_EXHAUSTION_ALREADY_NOTIFIED"
@@ -1178,10 +1187,10 @@ def audit_undispatched_requests(api: Github, all_runs: list[dict], now: datetime
             continue
         slug = f"req-{n}"
         branch = f"lf/request/{slug}"
-        prs = api.api("GET", f"/pulls?state=all&head=paulozterra:{branch}&per_page=100")
+        prs = api.api("GET", f"/pulls?state=all&head={route_identity.head_filter(branch)}&per_page=100")
         if not isinstance(prs, list) or not any(
                 isinstance(pr, dict) and isinstance(pr.get("user"), dict)
-                and pr["user"].get("login") == "github-actions[bot]"
+                and pr["user"].get("login") == route_identity.ACTIONS_BOT
                 and isinstance(pr.get("head"), dict)
                 and pr["head"].get("ref") == branch
                 for pr in prs):
@@ -1294,7 +1303,7 @@ def simulate(api, run_id: int) -> dict:
                    if code == WORKER_CODE else (None, None))
     body, ekb_code, info = notice(code, defect, why, marker, url, "", run.get("id"))
     already = any(marker in str(c.get("body", "")) for c in comments
-                  if (c.get("user") or {}).get("login") == "github-actions[bot]")
+                  if (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT)
     return {"mode": "SIMULACION", "run_id": run_id, "issue": number, "task": task,
             "code": code, "s1_defect_type": defect, "s1_reason": why,
             "body": body, "ekb_candidate": ekb_code, "info": info,

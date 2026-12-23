@@ -450,5 +450,7 @@ def test_consumers_are_the_config_files_zone1_and_zone2():
     out = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "route_identity", "--",
                           "*.py", "*.sh", "*.yml", ":!*test_*.py"],
                          capture_output=True, text=True, check=True).stdout.split()
-    assert sorted(out) == sorted({".github/workflows/ci.yml", "pilot/config/route_identity.py",
-                                  "pilot/config/route_identity_inventory.py", *z1.ZONE1, *ZONE2})
+    # CHG-1207: later zones add consumers; this one's files are all among them
+    # (test_chg1207_identity_zone3 checks the exact set).
+    assert {".github/workflows/ci.yml", "pilot/config/route_identity.py",
+            "pilot/config/route_identity_inventory.py", *z1.ZONE1, *ZONE2} <= set(out)

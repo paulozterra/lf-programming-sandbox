@@ -24,6 +24,7 @@ from pilot.audit import audit_lifecycle as al
 from pilot.orchestrator.request_lifecycle import RequestStateError
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -32,11 +33,19 @@ import sys
 import time
 from pathlib import Path
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 LABEL = "audit-request"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 MARK = re.compile(r"<!-- audit-request:(req-[a-z0-9-]{1,60}) -->")
 TITLE = re.compile(r"^\[AUDIT\]\[([a-z0-9_-]{1,40})\] ")
 FENCE = re.compile(r"```json\n(.*?)\n```", re.S)
@@ -135,7 +144,7 @@ def publish(request: str, project: str, issue: int, repo: str, summary: dict) ->
             raise JobError("AUDITOR_INPUT_CHANGED")
     git("checkout", "-b", branch)
     git("add", f"pilot/runs/{request}/audit")
-    git("-c", f"user.name={BOT}", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+    git("-c", f"user.name={BOT}", "-c", f"user.email=41898282+{BOT}@users.noreply.github.com",
         "commit", "-qm", f"[AUDIT][{project}] {request}: informe de auditoría (SHADOW)")
     # Also inspect committed changes: a clean worktree is not proof of scope.
     parts = git("diff", "--name-status", "--no-renames", "-z", "origin/main...HEAD").split("\0")

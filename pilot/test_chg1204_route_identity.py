@@ -262,10 +262,12 @@ def test_merge_subject_is_the_trains_own():
     source = (ROOT / "pilot/sandbox_train.py").read_text("utf-8")
     assert '"commit_title": f"Merge PR #{number} via sandbox-train"' in source
     assert ri.merge_subject(1605) == "Merge PR #1605 via sandbox-train"
+    # CHG-1207: generate_package now reads the module's compiled pattern.
     for path, name in (("pilot/orchestrator/implemented_registry.py", "MERGE"),
                        ("pilot/deploy/generate_package.py", "MERGE")):
         text = (ROOT / path).read_text("utf-8")
-        assert f'{name} = re.compile(r"{ri.MERGE_SUBJECT_PATTERN}\\Z")' in text, path
+        assert (f'{name} = re.compile(r"{ri.MERGE_SUBJECT_PATTERN}\\Z")' in text
+                or f"{name} = route_identity.MERGE_SUBJECT" in text), path
     assert ri.MERGE_SUBJECT.fullmatch("Merge PR #7 via sandbox-train").group(1) == "7"
     for bad in ("Merge PR #0 via sandbox-train", "Merge PR #7 via sandbox-train\n", "Merge PR #7"):
         assert ri.MERGE_SUBJECT.fullmatch(bad) is None
@@ -329,7 +331,8 @@ def test_project_ref():
 def test_head_filter():
     assert ri.head_filter("lf/request/req-1571") == "paulozterra:lf/request/req-1571"
     source = (ROOT / "pilot/orchestrator/issue_intake.py").read_text("utf-8")
-    assert 'head=paulozterra:{branch}' in source
+    # CHG-1207: issue_intake builds the same query with head_filter.
+    assert "head={route_identity.head_filter(branch)}" in source
     for bad in ("", "a:b", None):
         with pytest.raises(ValueError):
             ri.head_filter(bad)

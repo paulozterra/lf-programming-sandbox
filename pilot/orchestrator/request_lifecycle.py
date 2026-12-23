@@ -12,6 +12,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import base64
 from datetime import datetime, timezone
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -22,6 +23,14 @@ from pilot.orchestrator.request_finalize import (
     DECIDED, SUCCESS_STAGES, MainView, decode, validate_shared_registry,
 )
 from pilot.config.project_config import ProjectConfigError, storage, storage_path, template_path_pattern, repo_storage
+
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = re.compile(r"req-([1-9][0-9]*)\Z")
@@ -231,7 +240,7 @@ def control_state(request: str, api) -> str:
                 or head.get("sha") != parents[1]["sha"]):
             unresolved()
         if (commit.get("commit", {}).get("message", "").splitlines()[:1]
-                != [f"Merge PR #{number} via sandbox-train"]):
+                != [route_identity.MERGE_SUBJECT_TEMPLATE.format(number=number)]):
             unresolved()
         previous = read_control(api, parents[0]["sha"])
         historical = read_control(api, merge)
@@ -497,7 +506,7 @@ def _terminal_provenance(request, state, view, api):
             or parents[0].get("sha") != proof["base_sha"]
             or parents[1].get("sha") != pr.get("head", {}).get("sha")
             or commit.get("commit", {}).get("message", "").splitlines()[:1]
-                != [f"Merge PR #{number} via sandbox-train"]):
+                != [route_identity.MERGE_SUBJECT_TEMPLATE.format(number=number)]):
         unresolved()
     if merge != view.revision:
         comparison = api(f"compare/{merge}...{view.revision}")

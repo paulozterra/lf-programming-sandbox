@@ -7,7 +7,7 @@ public markers on the request Issue only, what each attempt did, and renders
 ``memoria_pedido.md`` for a variant or successor of the same task.
 
 Inputs (never anything else):
-* comments of the request Issue ``req-N`` written by ``github-actions[bot]``,
+* comments of the request Issue ``req-N`` written by the Actions bot (``route_identity.ACTIONS_BOT``),
   read with the shared M3 reader (``request_lifecycle.github_issue_api``), and
   validated exactly as their consumers do (B3/M2: canonical re-render):
   ``LF_S2_VERDICT``/``LF_S2_DATA`` (``native_s2_signal.parse_verdict``),
@@ -42,6 +42,7 @@ from pilot.config.project_config import storage_path, product_top_dirs
 import argparse
 from fnmatch import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -49,10 +50,18 @@ import subprocess
 import sys
 from pathlib import Path
 
+# CHG-1207 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = ROOT / "pilot" / "worker_v08"
 SCHEMA = "LF_REQUEST_MEMORY_V1"
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 REQUEST = re.compile(r"req-([1-9][0-9]{0,6})\Z")
 TASK = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
