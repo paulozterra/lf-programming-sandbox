@@ -604,7 +604,7 @@
 | CHG-1112 | ADDITIVE | Una regla reutilizada vuelve a examinarse en el lote que reescribe sus archivos |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1564 |
 | CHG-1113 | ADDITIVE | Catálogo de errores de la ruta: siete códigos con las lecciones del 07/12 al 21/12 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1569 |
 | CHG-1114 | ADDITIVE | T9 prepara solo los pedidos que puede cerrar, dentro de su tiempo, y avisa si se corta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1617 |
-| CHG-1115 | ADDITIVE | Checks que corren contra otro repo (target_repo y --root) y clasificación de checks, conjuntos y skills nuevos |  | paulozterra |  |
+| CHG-1115 | ADDITIVE | Checks que corren contra otro repo (target_repo y --root) y clasificación de checks, conjuntos y skills nuevos |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1622 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
