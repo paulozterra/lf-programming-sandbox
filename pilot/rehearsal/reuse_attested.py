@@ -31,12 +31,21 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import importlib.util
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 REQUEST = "req-990013"
 REAL_REQUEST, REAL_LOT, REAL_TASK = "req-1226", "SOL-001", "req1226frontend5"
@@ -97,7 +106,7 @@ def attempt(side: dict, root: Path, template: dict, task: str, area: str,
     writes = sorted(spec["task_spec"]["write_path_patterns"])
     row = {}
     try:
-        _, artifacts = rtc.register(spec, project="lf_java", area=area, lot_paths=writes,
+        _, artifacts = rtc.register(spec, project=route_identity.PROJECT_REF, area=area, lot_paths=writes,
                                     task_name=task, budget=spec["task_spec"].get("max_context_bytes", 240000),
                                     root=root, persist=False)
         receipt = json.loads(artifacts[f".lf/worker-context/{task}/receipt.json"])
@@ -190,7 +199,7 @@ def run(tree: Path) -> dict:
     rtc = side["rtc"]
     writes = sorted(real["task_spec"]["write_path_patterns"])
     try:
-        rtc.register(copy.deepcopy(real), project="lf_java", area="FRONTEND", lot_paths=writes,
+        rtc.register(copy.deepcopy(real), project=route_identity.PROJECT_REF, area="FRONTEND", lot_paths=writes,
                      task_name=REAL_TASK, budget=real["task_spec"]["max_context_bytes"],
                      root=tree, persist=False)
         facts["frontend5_register"] = "OK"

@@ -29,6 +29,7 @@ writes_sent (always 0), api_calls, api_lines, data_commit.
 """
 from __future__ import annotations
 
+import importlib.util
 import inspect
 import io
 import json
@@ -41,7 +42,15 @@ from contextlib import redirect_stderr
 from datetime import datetime, timezone
 from pathlib import Path
 
-REPO = "paulozterra/lf-programming-sandbox"
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
 DATA = "35a37cd0734ecf9eb1a08141e8180d0741da523b"
 REQUEST, ISSUE = "req-1571", 1571
 LABEL = "lf-lot-ready"

@@ -1,0 +1,52 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1205",
+  "title": "E0, PR 2: métricas, herramientas y ensayos leen la identidad de la ruta del módulo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner (E0, PR 2): reemplazar los literales de identidad de la zona de métricas, herramientas y ensayos, con el mismo comportamiento y los mismos bytes."
+  },
+  "reason": "Encargo del owner (E0, PR 2 de 7, zona 1: métricas, herramientas y ensayos), sobre main `ac88710b` (#1620, CHG-1204, integrado). **Mismo comportamiento y mismos bytes:** cada archivo de la zona lee su repo, bot, asunto del merge y `project_ref` de `pilot/config/route_identity.py` en vez de escribirlos a mano. Las etiquetas y los prefijos de rama quedan como están (congelados en E0, decisión del owner del 23/12).\n\n**Cómo cargan el módulo.** Estos archivos corren como script (`python3 pilot/metrics/request_timeline.py`), con `python3 -I` desde `route_rehearsal.py` o por la ruta del archivo en las pruebas, sin el paquete. Por eso cada uno carga `route_identity.py` **por su propia ruta** (`Path(__file__).resolve().parents[1] / \"config\" / \"route_identity.py\"`, con `importlib.util`), sin tocar `sys.path`: los ensayos que ponen delante el árbol de otro commit siguen resolviendo sus módulos igual que antes.\n\n**Regla 8: qué hacía cada archivo y de qué dependía, y qué conserva.**\n\n| Archivo | Uso de identidad antes | Para qué | Después |\n|---|---|---|---|\n| `metrics/request_timeline.py` | `REPO` literal | rutas de lectura `repos/{REPO}/…` (pulls, issues, comentarios) | `REPO = route_identity.ROUTE_REPO` |\n| `tools/measure_watchdog.py` | `REPO` literal | valor por defecto de `--repo` y de `fetch(...)` | igual |\n| `rehearsal/blocked_lot_rehearsal.py` | `REPO` literal | `recover(..., REPO, ...)` y `GITHUB_REPOSITORY` por defecto | igual |\n| `rehearsal/closure_auto_rehearsal.py` | `REPO` literal | lecturas `gh api repos/{REPO}/…` | igual |\n| `rehearsal/early_t40_rehearsal.py` | `REPO` literal | entorno y corrida sintética (`repository`, `head_repository`) | igual |\n| `rehearsal/wake_ready_rehearsal.py` | `REPO` literal | lecturas `gh api` | igual |\n| `rehearsal/retire_trigger_rehearsal.py` | `REPO` y `BOT` literales | `BOT` filtra los avisos del bot en el issue (solo cuenta los suyos) | `BOT = route_identity.ACTIONS_BOT` |\n| `rehearsal/variant_path_rehearsal.py` | `REPO`, el bot 5 veces y un asunto del Train | remoto del clon, autor de los commits sintéticos, logins sintéticos y el merge sintético del retiro | `ACTIONS_BOT`, `f\"41898282+{ACTIONS_BOT}@users.noreply.github.com\"` y `merge_subject(RETIRE_PR) + \" (ensayo CHG-0983)\"` |\n| `rehearsal/exam_parity.py` | asunto `Merge PR #1 via sandbox-train` | merge sintético del clon | `merge_subject(1)` |\n| `rehearsal/exam_withdrawal.py` | el repo dentro de dos sondas (`E2E_PROBE`, `PROOF_PROBE`) | las sondas corren en otro intérprete, sobre el clon (que puede ser un árbol anterior) | la primera línea de cada sonda es `ROUTE_REPO = '<valor del módulo>'`: la sonda **no importa** `route_identity` del clon |\n| `rehearsal/context_budget.py`, `reference_gate.py`, `reference_lot_worker.py`, `reuse_attested.py` | `\"lf_java\"` 7 veces | proyecto con que registran el lote de prueba | `route_identity.PROJECT_REF` |\n\nNo hay ninguna guarda `GITHUB_REPOSITORY` en la zona (el inventario da 0 en estos archivos). El único filtro de confianza tocado es `BOT` de `retire_trigger_rehearsal`, con su prueba negativa.\n\n**Fuera de este PR, a propósito.**\n- `standards/tools/changes.py` (la regla de `approved_by`): la sesión «Despliegue» trabaja en `standards/` a la vez. Va en la zona 3 o en un PR propio cuando termine.\n- `pilot/deploy/generate_package.py` (repo y asunto del merge): es del paquete de despliegue, que también toca esa sesión, y además toma el repo del entorno (`repo_env_other`). Va con el cierre (zona 3).\n- Los `GITHUB_REPOSITORY` sin comparar de los ensayos (`repo_env_other`, 7 líneas en la zona) quedan como están: pasarlos a `ROUTE_REPO` cambiaría su comportamiento en otro repo, y eso no es E0.\n\n**Inventario: antes → después** (solo usos de identidad; los demás tipos no cambian).\n\n| Tipo | Antes (CHG-1204) | Después | Quitados |\n|---|---|---|---|\n| repo | 46 usos en 43 archivos | 36 en 34 | 10 |\n| merge_subject | 19 en 13 | 17 en 11 | 2 |\n| bot | 100 en 56 | 94 en 54 | 6 |\n| project_ref | 19 en 14 | 12 en 10 | 7 |\n| guardas, `head=`, entorno, checks, etiquetas, prefijos | 28 / 9 / 32 / 31 / 271 / 312 | iguales | 0 |\n\n**Cómo se demuestra.**\n- `pilot/test_chg1205_identity_zone1.py` (44 casos): la zona ya no tiene literales de identidad; los totales de arriba; cada `REPO` y `BOT` vale lo mismo que su literal; el asunto del merge, el correo del bot y `project_ref` tienen los mismos bytes; las dos sondas empiezan con la línea del repo, ya no tienen el literal y siguen siendo Python válido, y las otras sondas no cambian; los 7 llamados con `project_ref` conservan sus argumentos; **cada archivo carga desde una copia limpia** con solo él y `route_identity.py` (`python3 -I`), y los dos scripts sueltos arrancan con `--help` desde un clon limpio; el cargador no toca `sys.path`; **prueba negativa del filtro del bot:** los avisos de `paulozterra`, `github-actions`, `sandbox-train[bot]`, `Github-Actions[bot]`, `github-actions[bot] ` y `dependabot[bot]` no cuentan, y el del bot sí; los únicos archivos que leen el módulo son los de la configuración y los de la zona.\n- `pilot/test_chg1204_route_identity.py`: los totales ya no se fijan exactos (lo hace cada zona); ahora ninguno puede superar el recuento de CHG-1204.\n- Pruebas existentes de la zona, sin cambios: `test_route_rehearsal`, `test_request_timeline`, `test_t52_watchdog_measure`, las de retiro de examen (CHG-0919, 0924, 0925, 0928, 0932), `test_s2_r1`, presupuesto de contexto y compuerta de referencia: 417 pasan.\n- **Ensayos reales (lecturas reales, sin escrituras), main contra esta rama, salidas comparadas:** `closure_auto_rehearsal.py` da los mismos 14 casos con los mismos resultados (`CLOSURE_AUTO_REHEARSAL_PASS` en los dos); `request_timeline.py req-1571` y `measure_watchdog.py` (22/12, 00:00 a 06:00 UTC) dan **la misma salida byte a byte**.\n- **Autoprueba de `route-rehearsal.yml`** (se dispara sola en este PR porque toca `pilot/rehearsal/`): corre con el código de la rama los ensayos de la zona que tienen caso (`exam-withdrawal` ×6, `context-budget` ×2, `variant-path` ×2, `reference-lot` ×2, `exam-parity`, `reuse-attested`, `reference-gate`, `retire-trigger`, `blocked-lot`, `early-t40`, `wake-ready`) y los compara con lo esperado.\n- **Plantillas, recibos y registros:** ningún archivo de la zona los produce; no cambian.\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n|---|---|---|---|---|---|\n| Los 14 archivos de la zona | `route_identity.py` (por ruta) | CI, `route-rehearsal.yml`, el owner a mano | sus literales de identidad pasan a leerse del módulo, con el mismo valor | cargador por ruta, sin `sys.path` | `test_chg1205_*`, ensayos reales y autoprueba |\n| Sondas de `exam_withdrawal` | el valor del módulo en el anfitrión | el clon (árbol de cualquier commit) | la línea `ROUTE_REPO = …` al inicio | el clon no necesita `route_identity` | `test_exam_withdrawal_probes_get_the_repository_first`, autoprueba ×6 |\n| Inventario (`route_identity_inventory.json`) | el escaneo | CI | quita 25 usos de la zona | regenerado con `--write` | `--check` y `test_chg1204_*` |\n| `ci.yml` | — | todo PR | la prueba nueva en la lista grande | — | este PR |\n| `standards/`, `pilot/deploy/` | — | — | **sin cambios** (otra sesión trabaja ahí) | zona 3 | — |\n\n**Presupuesto de API.** Ninguna llamada nueva: los archivos leen lo mismo que antes. Los ensayos de comparación se corrieron una vez por lado, a mano.\n\n**Lo que no se pudo probar o no se probó.** Los ensayos de la zona que no tienen caso en la autoprueba y necesitan GitHub o Postgres reales (`exam_rule_coverage_rehearsal`, `t9_report_rehearsal`) no se tocaron: no tienen literales de identidad (solo `repo_env_other`). Los canarios BACKEND, FRONTEND y DATA no aplican: el PR no toca el examinador ni el Worker.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/route_identity_inventory.json",
+      "pilot/metrics/request_timeline.py",
+      "pilot/rehearsal/blocked_lot_rehearsal.py",
+      "pilot/rehearsal/closure_auto_rehearsal.py",
+      "pilot/rehearsal/context_budget.py",
+      "pilot/rehearsal/early_t40_rehearsal.py",
+      "pilot/rehearsal/exam_parity.py",
+      "pilot/rehearsal/exam_withdrawal.py",
+      "pilot/rehearsal/reference_gate.py",
+      "pilot/rehearsal/reference_lot_worker.py",
+      "pilot/rehearsal/retire_trigger_rehearsal.py",
+      "pilot/rehearsal/reuse_attested.py",
+      "pilot/rehearsal/variant_path_rehearsal.py",
+      "pilot/rehearsal/wake_ready_rehearsal.py",
+      "pilot/test_chg1204_route_identity.py",
+      "pilot/test_chg1205_identity_zone1.py",
+      "pilot/tools/measure_watchdog.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1205.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

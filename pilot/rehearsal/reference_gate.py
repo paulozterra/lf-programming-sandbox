@@ -33,12 +33,21 @@ No exam, oracle, reference, secret or network; nothing is written to the tree
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1205 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script and with python3 -I,
+# without the package), never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 from types import SimpleNamespace
 
 REQUEST = "req-1338"
@@ -116,7 +125,7 @@ def clone(tree: Path, work: Path) -> Path:
 def publish_gate(side: dict, repo: Path, task: str, reference: Path) -> tuple[str, str | None]:
     """(publish_exam's verdict, the T40 gate's verdict) on the same simulated registration."""
     pe, rh = side["pe"], side["rh"]
-    a = SimpleNamespace(task=task, request=REQUEST, worktree=repo, reference=reference, project_ref="lf_java")
+    a = SimpleNamespace(task=task, request=REQUEST, worktree=repo, reference=reference, project_ref=route_identity.PROJECT_REF)
     try:
         with pe.gate_source(repo, a) as (spec, source, _scratch):
             patch = pe.reference_patch(repo, reference)
