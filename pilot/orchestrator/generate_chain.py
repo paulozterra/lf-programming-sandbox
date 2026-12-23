@@ -33,6 +33,31 @@ def save(path, value):
         with path.open("xb") as f:
             f.write(content)
 
+# CHG-1203 (owner, 22/12/2026): the patch budget of a lot. A FRONTEND lot that
+# runs the screen's visual suite builds a whole screen (req-1571: a reference
+# of ~80 KB) and cannot be split further: 120 000 bytes. Every other lot keeps
+# 60 000. The vendor Worker admits up to 1 000 000. One rule for the planner,
+# T26's regeneration, the simulated registration of publish_exam/T40 and the
+# programmer's uncharged precheck.
+MAX_PATCH_BYTES = 60000
+MAX_PATCH_BYTES_VISUAL = 120000
+VISUAL_SUITE_COMMAND = "frontend-visual-suite"   # pilot.ux.visual_lot.COMMAND
+
+
+def patch_limit(visual_suite) -> int:
+    """The lot's max_patch_bytes: VISUAL when it runs the visual suite."""
+    return MAX_PATCH_BYTES_VISUAL if visual_suite is not None else MAX_PATCH_BYTES
+
+
+def spec_patch_limit(spec: dict) -> int:
+    """The same rule read from a task_spec: its acceptance runs the visual
+    suite exactly when the generator gave the lot one (FRONTEND only)."""
+    commands = spec.get("acceptance_commands") if isinstance(spec, dict) else None
+    visual = any(isinstance(c, dict) and c.get("name") == VISUAL_SUITE_COMMAND
+                 for c in commands or [])
+    return MAX_PATCH_BYTES_VISUAL if visual else MAX_PATCH_BYTES
+
+
 def enforce_generated_scope(area: str, paths: list[str]) -> None:
     """No generator may issue a path that CP3.5 rejects for its area."""
     try:
@@ -847,7 +872,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             "base_head_sha":"<FILL_AT_REGISTRATION>",
             "source_snapshot_sha256":"<FILL_AT_REGISTRATION>",
             "max_attempts":1,"allow_deletions":False,"max_changed_files":len(paths),
-            "max_context_bytes":200000,"max_patch_bytes":60000,
+            "max_context_bytes":200000,"max_patch_bytes":patch_limit(visual_suite),
             "objective":(_characterization_objective(lot, requirement_by_id,
                                                      visual["path"] if visual is not None
                                                      and lot["area"] == "FRONTEND" else None)

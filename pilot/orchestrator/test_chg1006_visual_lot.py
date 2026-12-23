@@ -149,7 +149,10 @@ def test_enforced_lot_gets_the_suite_as_a_command_and_in_its_visual_material(mon
                           "timeout_seconds": 420, "max_output_bytes": 32000}]
         assert suite in new["objective"] and "tema" in new["objective"]
         assert "especificacion_visual.json" in new["objective"]
-        for key in set(new) - {"acceptance_commands", "objective"}:
+        # CHG-1203: a FRONTEND lot with its visual suite gets the visual
+        # lots' patch limit (120 000; 60 000 without it).
+        assert (old["max_patch_bytes"], new["max_patch_bytes"]) == (60000, 120000)
+        for key in set(new) - {"acceptance_commands", "objective", "max_patch_bytes"}:
             assert new[key] == old[key], key
         validate_template_worker(copy.deepcopy(after[path]), "FRONTEND", pending_shas=True)
 

@@ -74,8 +74,12 @@ BLOCKED = "examiner-blocked"
 WORKING = "examiner-working"
 # Not the examiner's to correct: the T40 passes once main has the dependency
 # (CHG-1010) or the route can simulate the registration again.
+# CHG-1202: the Worker refuses the source tree (main plus the simulated
+# registration) before the reference is applied: the route's paths, never
+# the exam (VISIBLE_TRACKED_SOURCE_UNIVERSE_MISMATCH, req1571frontend4).
 NOT_EXAMINER = ("EXAM_DEPENDENCY_NOT_INTEGRATED", "EXAM_DEPENDENCY_UNVERIFIED",
-                "EXAM_REFERENCE_GATE:SPEC_UNRESOLVED", "REHEARSAL_EXAM_BRANCH_BASE_UNRESOLVED")
+                "EXAM_REFERENCE_GATE:SPEC_UNRESOLVED", "REHEARSAL_EXAM_BRANCH_BASE_UNRESOLVED",
+                "VISIBLE_TRACKED_SOURCE_UNIVERSE_MISMATCH")
 
 
 class Refused(ValueError):

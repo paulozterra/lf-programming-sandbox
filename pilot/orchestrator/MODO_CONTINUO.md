@@ -43,6 +43,8 @@ Los comandos Python generados por `generate_chain` usan `lf-python`, enlazado po
 - Buscar, leer o descifrar exámenes ocultos (`pilot/holdouts/`).
 - Poner etiquetas ni abrir o fusionar PRs a mano.
 - Tocar `vendor/`, `pilot/holdouts/`, `.github/` ni `pilot/sandbox_train*.py`.
+- Crear un archivo o carpeta cuyo nombre empiece con el de una carpeta vecina seguido de un carácter que ordena antes que `/` (espacio `!` `"` `#` `$` `%` `&` `'` `(` `)` `*` `+` `,` `-` `.`): por ejemplo `saly-inicio.tsx` junto a la carpeta `saly-inicio/`, o `saly-x.tsx` (o la carpeta `saly-x/`) junto a `saly/`. El Worker ordena las rutas de dos formas y debe obtener lo mismo; si no, rechaza esa tarea y todas las siguientes. La prueba previa y el envío lo rechazan sin cobrar intento, con `ORDEN_RUTAS_INCOMPATIBLE:<archivo>:<carpeta>/` (CHG-1202): usa `_` en vez de `-` o `.`, o pon el archivo dentro de la carpeta. Si el choque viene de las rutas que te asigna el lote, avisa: es de la ruta.
+- Enviar un parche más grande que el tope del lote: `max_patch_bytes` del `task_spec` (en el contrato de envío, `proposal_schema.max_patch_bytes`), contado en bytes UTF-8 del campo `patch`. Hoy es 120 000 para un lote FRONTEND que corre la suite visual de la pantalla (`frontend-visual-suite`) y 60 000 para los demás (CHG-1203). Mídelo antes de enviar (`len(patch.encode("utf-8"))`). La prueba previa y el envío lo rechazan sin cobrar intento, con `PARCHE_EXCEDE_TOPE:<bytes>:<tope>`: quita lo que la tarea no exige (comentarios, cambios de formato, archivos de más). Si aun así no cabe, avisa: es de la ruta.
 
 ## Quién hace qué
 | Paso | Responsable |

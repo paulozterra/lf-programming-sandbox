@@ -243,10 +243,11 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                 business = {prefix + "pantalla.json",
                             prefix + "reglas_negocio.json"}
                 # CHG-1049: material read by exact reference is listed in
-                # referencias.json (in the context) instead of being in it.
+                # its index (in the context) instead of being in it.
+                from context_references import INDEX
                 references = None
-                if prefix + "referencias.json" in context_paths:
-                    ref_path = historical / (prefix + "referencias.json")
+                if prefix + INDEX in context_paths:
+                    ref_path = historical / (prefix + INDEX)
                     if ref_path.is_symlink() or not ref_path.is_file():
                         return False
                     from context_references import stored_material

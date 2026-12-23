@@ -12,7 +12,9 @@ names, in REFERENCE_MATERIAL order). Its registration then:
     lot's generated folder on main: ``.lf/worker-context/<task>/referencias/<name>``
     (protected by ``.lf/**`` and listed in protected_path_patterns; not in
     context_path_patterns, so the Worker does not put it in the task pack);
-  * puts in the context ``referencias.json``: for each file its path, size
+  * puts in the context ``referencias_indice.json`` (CHG-1202; it was
+    ``referencias.json``, which sorts apart from ``referencias/`` in the Worker):
+    for each file its path, size
     and sha256, and the instruction to read it from the repository at the
     task's base commit (``base_head_sha``), where the registration committed it;
   * records the same list in the receipt (``context_references``).
@@ -31,7 +33,9 @@ import json
 
 SCHEMA = "LF_CONTEXT_REFERENCES_V1"
 FOLDER = "referencias"
-INDEX = "referencias.json"
+# CHG-1202: not "referencias.json": "." sorts before "/" as text but after
+# the folder in the Worker's walk (path_order); "_" sorts after "/" in both.
+INDEX = "referencias_indice.json"
 # Same order as pilot/orchestrator/lot_split.REFERENCE_MATERIAL.
 MATERIAL = ("pantalla.json", "especificacion_visual.json", "reglas_reexaminadas.json")
 NOTE = ("Material de toda la pantalla que no cupo en el contexto de este lote (CHG-1049). "
@@ -71,7 +75,7 @@ def index_bytes(task_name: str, referenced: dict[str, bytes]) -> bytes:
 
 
 def stored_material(raw: bytes) -> list[str] | None:
-    """The material names a stored referencias.json lists (T4 replay), or None."""
+    """The material names a stored index (INDEX) lists (T4 replay), or None."""
     try:
         doc = json.loads(raw.decode("utf-8"))
         names = [r["name"] for r in doc["references"]]

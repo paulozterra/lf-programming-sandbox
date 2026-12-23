@@ -29,7 +29,7 @@ from programming_agent_runner.hashutil import canonical_json_bytes, source_snaps
 from programming_agent_runner.worker_spec import parse_worker_task
 from programming_agent_runner.worker_oracle import load_hidden_oracle, assert_hidden_oracle_external
 from programming_agent_runner.worker_receipt import validate_worker_receipt
-from programming_agent_runner.worker_patch import parse_patch_proposal, inspect_patch
+from programming_agent_runner.worker_patch import PatchValidationError, parse_patch_proposal, inspect_patch
 from programming_agent_runner.verified_worker import run_verified_worker, validate_verified_worker_receipt
 import programming_agent_runner.verified_worker as verified_module
 import programming_agent_runner.worker_oracle as worker_oracle_module
@@ -260,8 +260,13 @@ def execute(control: Path, source: Path, proposal_checkout: Path,
     assert_hidden_oracle_external(source, oracle)
     # Check the proposal using the vendored schema/scope before consuming an attempt.
     stage["phase"] = "PREVALIDACION"
+    proposal_patch_size(submitted["proposal"], spec)
     proposal = parse_patch_proposal(submitted["proposal"], spec)
-    inspect_patch(proposal, spec)
+    facts = inspect_patch(proposal, spec)
+    # CHG-1202: a proposal that leaves main with a file next to a folder the
+    # Worker lists in another order is refused here, before the attempt is
+    # charged: once on main it would make the Worker refuse every task.
+    proposal_path_order(source, facts)
     stage["phase"] = "INFRAESTRUCTURA"
     # The trusted lifecycle step authorizes this job immediately before execute.
     # Do not read GitHub state here: acceptance commands run in this token-free step.
@@ -462,6 +467,46 @@ def _control_receipt(public, task, run_id, attempt, submitted, holdout_sha, *,
         proposal_status=proposal_status, control_status=control_status,
         control_reason=control_reason, control_scope=scope, defect_type=defect,
         charged=charged))
+
+
+# CHG-1203: the lot's patch budget, checked by the route before the Worker's
+# own check (worker_patch: "proposal patch exceeds max_patch_bytes", same
+# bytes, same limit), so the refusal names both numbers. Never charged: the
+# programmer's precheck and the submission both run it in PREVALIDACION.
+PATCH_SIZE_CODE = "PARCHE_EXCEDE_TOPE"
+
+
+def patch_size_text(size: int, limit: int) -> str:
+    return (f"{PATCH_SIZE_CODE}:{size}:{limit} el parche pesa {size} bytes y el tope del lote "
+            f"(max_patch_bytes) es {limit}: quita lo que no exige la tarea (comentarios, "
+            "archivos o cambios de formato de más); si aun así no cabe, avisa: es de la ruta.")
+
+
+def proposal_patch_size(value, spec) -> None:
+    """CHG-1203: raises PatchValidationError(PARCHE_EXCEDE_TOPE:<bytes>:<limit> ...)
+    when the proposal's patch (UTF-8 bytes, as the Worker counts them) is
+    over the lot's max_patch_bytes. Anything else is left to the Worker."""
+    patch = value.get("patch") if isinstance(value, dict) else None
+    limit = getattr(spec, "max_patch_bytes", None)
+    if not isinstance(patch, str) or type(limit) is not int:
+        return
+    try:
+        size = len(patch.encode("utf-8"))
+    except UnicodeEncodeError:
+        return
+    if size > limit:
+        raise PatchValidationError(patch_size_text(size, limit))
+
+
+def proposal_path_order(source: Path, facts) -> None:
+    """CHG-1202: the source with the proposal's paths written (and its deleted
+    paths gone) sorts the same as text and as the Worker's folder walk.
+    Raises PatchValidationError(ORDEN_RUTAS_INCOMPATIBLE:...) otherwise."""
+    from path_order import PathOrderConflict, check_tree
+    try:
+        check_tree(source, add=facts.changed_paths, remove=facts.deleted_paths)
+    except PathOrderConflict as exc:
+        raise PatchValidationError(str(exc)) from None
 
 
 def _reuse_gate(source: Path, raw_task: dict, patch_text: str) -> tuple[bool, str | None]:

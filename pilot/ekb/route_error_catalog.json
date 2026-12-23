@@ -2055,6 +2055,79 @@
           "CI"
         ]
       }
+    },
+    "ORDEN_DE_RUTAS_DISTINTO_EN_EL_WORKER": {
+      "categoria": "ENGINEERING_ORCHESTRATION",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "Un archivo junto a una carpeta que empieza con su mismo nombre hace que el Worker rechace la tarea por el orden de las rutas",
+      "descripcion": "El primer lote por referencias del Home (CHG-1049) dejaba el índice referencias.json junto a la carpeta referencias/. El Worker lista el repositorio dos veces y exige las dos listas iguales y en el mismo orden: git ordena como texto y el punto va antes que la barra; el recorrido de carpetas ordena por partes y la carpeta va antes. Mismo conjunto, otro orden: la T40 del examen falló con TRACKED_SOURCE_UNIVERSE_MISMATCH sin faltantes ni sobrantes. En main habría frenado todas las tareas siguientes.",
+      "patron": "El Worker o la T40 fallan con TRACKED_SOURCE_UNIVERSE_MISMATCH missing=[] extra=[] después de agregar un archivo o carpeta cuyo nombre empieza con el de una carpeta vecina seguido de un carácter que ordena antes que la barra (espacio, guion o punto, entre otros)",
+      "causa_raiz": "El código que agregó la ruta probó sus archivos sin pasar por el Worker real, cuya verificación de la copia de trabajo compara el orden de texto de git con el orden por carpetas del recorrido del disco",
+      "prevencion": "La ruta comprueba los dos órdenes del Worker (pilot/worker_v08/path_order.py) en el registro, en la prueba previa y antes de cobrar un intento, en la compuerta de la referencia del examen y en el CI de todo PR; los nombres nuevos de la ruta usan un guion bajo, que ordena igual de las dos formas, y todo cambio que agregue archivos al lote se ensaya con el Worker original",
+      "validacion": "pilot/worker_v08/test_chg1202_path_order.py predice exactamente lo que acepta y rechaza el Worker original y el CI corre path_order.py sobre el árbol del PR",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "git",
+          "ci"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "REGISTRO",
+          "CI"
+        ]
+      }
+    },
+    "TOPE_DE_PARCHE_FIJO_EXCEDE_PANTALLA": {
+      "categoria": "ENGINEERING_ORCHESTRATION",
+      "severidad": "High",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "LOUD_LATE",
+      "titulo": "El tope fijo del parche de 60 000 bytes no alcanza para una pantalla completa con su suite visual",
+      "descripcion": "El generador de la cadena fijaba max_patch_bytes en 60 000 para todos los lotes. El lote FRONTEND del Home, una pantalla completa con 294 casos visuales que no se puede partir, necesitaba una referencia de unos 80 000 bytes: publish_exam la dio por lista y la T40 falló con PROPOSAL_INVALID: proposal patch exceeds max_patch_bytes. El programador habría gastado sus intentos en el mismo límite.",
+      "patron": "La T40 o el Worker fallan con PROPOSAL_INVALID: proposal patch exceeds max_patch_bytes (o PATCH_REJECTED: cumulative patch exceeds max_patch_bytes) en un lote cuyo alcance no se puede reducir, después de que publish_exam o la prueba previa lo dieran por bueno",
+      "causa_raiz": "Un tope único fijado para lotes pequeños se aplicaba a todos los tipos de lote, y ninguna etapa anterior al Worker comparaba el parche con el tope del lote",
+      "prevencion": "El tope sale de una sola regla por tipo de lote (generate_chain.patch_limit: 120 000 para FRONTEND con suite visual, 60 000 para el resto), la usan el plan, la regeneración T26 y el registro simulado de publish_exam y la T40; publish_exam, la T40, la prueba previa y la corrida nativa rechazan antes con PARCHE_EXCEDE_TOPE:<bytes>:<tope> sin cobrar intento, y el ensayo reference-lot corre un parche de entre 60 000 y 120 000 bytes por todos los comandos visibles",
+      "validacion": "pilot/worker_v08/test_chg1203_patch_limit.py (regla, rechazo temprano, regeneración de req-1571 que solo cambia el tope del lote visual) y el autoensayo reference-lot-patch-size de route-rehearsal.yml",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE",
+          "FRONTEND"
+        ],
+        "stack": [
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "ci"
+        ],
+        "role": [
+          "Route",
+          "Builder",
+          "Examiner"
+        ],
+        "phase": [
+          "PLANIFICACION",
+          "REGISTRO",
+          "EXAMEN"
+        ]
+      }
     }
   }
 }
