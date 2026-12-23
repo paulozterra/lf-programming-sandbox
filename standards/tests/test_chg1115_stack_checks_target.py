@@ -150,6 +150,11 @@ class CliTests(unittest.TestCase):
         for name in cfg["sets"]:
             with self.subTest(set=name):
                 out = self.cli("run", "--set", name, "--dry-run")
+                if any(stack_checks.target_repo(cfg["checks"][c]) for c in cfg["sets"][name]):
+                    # Un conjunto de otro repo no corre sin --root (ni en seco).
+                    self.assertEqual((out.returncode, json.loads(out.stdout)["error"]),
+                                     (2, "TARGET_ROOT_REQUIRED"))
+                    continue
                 self.assertEqual(out.returncode, 0, out.stderr)
                 rows = json.loads(out.stdout)["results"]
                 self.assertEqual([r["check_id"] for r in rows], cfg["sets"][name])
@@ -194,8 +199,9 @@ class ChangesTests(unittest.TestCase):
     def test_transition_adding_a_shadow_set(self):
         old = stack_checks.load()
         new = with_target_set(old)
-        new["checks_version"] = "0.3.0"
-        art = [{"path": CHECKS_PATH, "from_version": old["checks_version"], "to_version": "0.3.0"}]
+        major, minor, _ = map(int, old["checks_version"].split("."))
+        new["checks_version"] = f"{major}.{minor + 1}.0"
+        art = [{"path": CHECKS_PATH, "from_version": old["checks_version"], "to_version": new["checks_version"]}]
         result = changes.check_transition({CHECKS_PATH: old}, {CHECKS_PATH: new}, [CHECKS_PATH], self.chg(art))
         self.assertEqual((result["findings"], result["detected_class"]), ([], ["ADDITIVE"]))
         same = copy.deepcopy(new)
