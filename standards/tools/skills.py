@@ -3,7 +3,7 @@ import argparse,hashlib,json,re,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 STD=ROOT/"standards";DIR=STD/"skills"
-SLUGS=("spring-boot","nextjs","postgres-flyway")
+SLUGS=("spring-boot","nextjs","postgres-flyway","quarkus-hexagonal")
 EXCLUDED_V1_DOMAINS=frozenset({"STD-PY","STD-SB","STD-IAC","STD-CONT"})
 def digest(raw):return hashlib.sha256(raw).hexdigest()
 def load_json(p):return json.loads(p.read_text(encoding="utf-8"))
