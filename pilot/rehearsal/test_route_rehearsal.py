@@ -470,8 +470,11 @@ def test_compare_records_a_note_without_deciding_the_verdict(tmp_path, monkeypat
     expect = [{"side": "ref", "fact": "status", "equals": "REHEARSAL_SWEEP_DONE"},
               {"side": "ref", "fact": "writes_executed", "equals": 0},
               {"side": "ref", "fact": "api_calls_total", "note": True}]
-    case = dict(_flyway_case(expect), kind="sweep-dry", base_sha="", ref_input="main")
-    big = {"facts": {"status": "REHEARSAL_SWEEP_DONE", "writes_executed": 0, "api_calls_total": 9999}}
+    # CHG-1212: a self-test case (its base skips without the App) whose ref
+    # side finished the sweep.
+    case = dict(_flyway_case(expect), id="sweep-ref-only", kind="sweep-dry", base_sha="", ref_input="main")
+    big = {"facts": {"status": "REHEARSAL_SWEEP_DONE", "writes_executed": 0, "api_calls_total": 9999,
+                     "sweep_finished": True}}
     skip = {"facts": {"status": "SKIPPED_NO_READER_APP"}}
     assert _compare(tmp_path / "a", monkeypatch, case, {"base": skip, "ref": big}, enforce=True) == 0
     [artifact] = (tmp_path / "a" / "res").glob("*.json")
@@ -2192,3 +2195,90 @@ def test_t9_rehearsal_never_writes_and_strips_only_date_fields():
     dry.call("DELETE", "/git/refs/heads/x")
     assert dry.call("GET", "/issues/1571")["state"] == "closed"
     assert [w["method"] for w in dry.writes] == ["POST", "PATCH", "DELETE"] and dry.reads == 1
+
+
+# ------------------------------------------- CHG-1212: sweep-dry compares a sweep
+def _sweep_side(**over):
+    value = {"status": "REHEARSAL_SWEEP_DONE", "error": None,
+             "outcomes": [{"status": "REQUEST_CLOSED"}, {"status": "BLOCKED"}]}
+    value.update(over)
+    return value
+
+
+def test_sweep_side_sweeps_the_base_main_on_both_sides(monkeypatch, tmp_path):
+    """CHG-1212: the ref side sweeps the base commit (main, with its main CI)
+    with its own code; before, it swept its own commit as if it were main and
+    stopped at WAITING_MAIN_CI after one call (run 51628421993)."""
+    case = {"max_calls": 500, "base_sha": "a" * 40, "ref_sha": "b" * 40}
+    seen = []
+    monkeypatch.setattr(rr, "quota", lambda token: 5000)
+
+    def fake(argv, cwd, env, timeout):
+        seen.append(argv[4])
+        Path(argv[5]).write_text(json.dumps(_sweep_side(gh_calls=3, api_calls_total=3)))
+        return {"stdout_tail": "API_CALLS:TOTAL:3\n", "stderr_tail": ""}
+
+    monkeypatch.setattr(rr, "execute", fake)
+    for label in ("base", "ref"):
+        out = tmp_path / label
+        out.mkdir()
+        value = rr.sweep_side(tmp_path, case, "t", label, out)
+        assert value["facts"]["sweep_main"] == "a" * 40
+        assert value["facts"]["sweep_finished"] is True
+    assert seen == ["a" * 40, "a" * 40]
+
+
+def test_sweep_finished_only_past_the_main_ci_gate():
+    assert rr.sweep_finished(_sweep_side())
+    assert rr.sweep_finished(_sweep_side(outcomes=[]))            # nothing left to do is a sweep
+    for gate in rr.SWEEP_GATE_STATUSES:
+        assert not rr.sweep_finished(_sweep_side(outcomes=[{"status": gate, "head_sha": "a" * 40}]))
+    assert not rr.sweep_finished(_sweep_side(status="REHEARSAL_CALL_CAP_REACHED"))
+    assert not rr.sweep_finished(_sweep_side(status="REHEARSAL_SWEEP_CRASHED", error="ChainBlocked: x"))
+    assert not rr.sweep_finished(_sweep_side(error="x"))
+    assert not rr.sweep_finished({"status": "REHEARSAL_SWEEP_NO_REPORT"})
+    assert not rr.sweep_finished(_sweep_side(outcomes=None))
+
+
+def _swept(finished=True, status="REHEARSAL_SWEEP_DONE"):
+    return {"facts": {"status": status, "sweep_finished": finished, "writes_executed": 0}}
+
+
+@pytest.mark.parametrize("enforce", (False, True))
+def test_sweep_dry_is_red_when_a_side_does_not_finish(enforce, tmp_path, monkeypatch):
+    """CHG-1212: dispatched by hand (no enforcement) too, a sweep-dry side that
+    did not finish the sweep fails the run instead of a green RECORDED."""
+    case = dict(_flyway_case([]), kind="sweep-dry", undo="")
+    for label, sides in (("ref", {"base": _swept(), "ref": _swept(False)}),
+                         ("base", {"base": _swept(False, "REHEARSAL_CALL_CAP_REACHED"), "ref": _swept()}),
+                         ("ref", {"base": _swept(), "ref": _swept(False, "REHEARSAL_QUOTA_INSUFFICIENT")}),
+                         ("base", {"base": _swept(None, "SKIPPED_NO_READER_APP"), "ref": _swept()}),
+                         ("base,ref", {"base": _swept(False), "ref": _swept(False)})):
+        folder = tmp_path / str(len(list(tmp_path.iterdir())))
+        assert _compare(folder, monkeypatch, case, sides, enforce=enforce) == 1
+        [artifact] = (folder / "res").glob("*.json")
+        assert json.loads(artifact.read_text())["verdict"] == "REHEARSAL_SWEEP_NOT_FINISHED:" + label
+    if not enforce:
+        assert _compare(tmp_path / "ok", monkeypatch, case,
+                        {"base": _swept(), "ref": _swept()}, enforce=False) == 0
+
+
+def test_sweep_dry_self_test_may_skip_only_the_base_without_the_app(tmp_path, monkeypatch):
+    """The PR self-test has no reader App: its base side skips by design; its
+    ref side must still finish the sweep."""
+    case = dict(_flyway_case([]), id="sweep-ref-branch", kind="sweep-dry", undo="")
+    skip = _swept(None, "SKIPPED_NO_READER_APP")
+    assert rr.sweep_unfinished(case, {"base": skip, "ref": _swept()}) == []
+    assert rr.sweep_unfinished(case, {"base": skip, "ref": _swept(False)}) == ["ref"]
+    assert rr.sweep_unfinished(dict(case, id="dispatch"), {"base": skip, "ref": _swept()}) == ["base"]
+
+
+def test_sweep_dry_self_test_has_a_ref_that_is_not_main():
+    cases = json.loads((ROOT / "pilot/rehearsal/self_test_cases.json").read_text())["cases"]
+    sweeps = [c for c in cases if c["kind"] == "sweep-dry"]
+    off_main = [c for c in sweeps if c["ref"] != "main"]
+    assert off_main
+    for case in sweeps:
+        want = {e["fact"]: e.get("equals") for e in case["expect"] if e.get("side") == "ref"}
+        assert want["sweep_finished"] is True
+        assert want["sweep_main"] == case["base"]          # the same main as the base side
