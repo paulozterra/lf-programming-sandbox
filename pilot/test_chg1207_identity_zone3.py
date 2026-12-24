@@ -521,4 +521,6 @@ def test_consumers_are_the_config_files_and_zones_1_to_3():
     # git grep's ":!*test_*.py" also leaves out lifecycle_test_support.py.
     expected = {".github/workflows/ci.yml", "pilot/config/route_identity.py",
                 "pilot/config/route_identity_inventory.py", *zones, *ZONE3}
-    assert sorted(out) == sorted(p for p in expected if not fnmatch.fnmatch(p, "*test_*.py"))
+    # CHG-1208: later zones add consumers; this one's files are all among them
+    # (test_chg1208_identity_zone4a checks the exact set).
+    assert {p for p in expected if not fnmatch.fnmatch(p, "*test_*.py")} <= set(out)

@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
 
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 HERE = Path(__file__).resolve().parent
 RULES = HERE / "atomize_rules_v1.json"
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 SAFE = re.compile(r"[a-z][a-z0-9-]{0,45}\Z")
 MODULE_SAFE = re.compile(r"[a-z0-9][a-z0-9-]{0,45}\Z")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
@@ -490,7 +499,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
            if reuse_assessment is not None else {}),
         "schema_version": "T1_ATOMIZED_INPUTS_V1",
         "simulation_only": True,
-        "project_ref": "lf_java",
+        "project_ref": route_identity.PROJECT_REF,
         "target_binding": {
             "repo_full_name": REPO,
             "base_head_sha": base_head_sha,

@@ -41,6 +41,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import contextlib
 import copy
+import importlib.util
 import io
 import json
 import os
@@ -49,6 +50,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ORCHESTRATOR = Path(__file__).resolve().parent
 ROOT = ORCHESTRATOR.parents[1]
@@ -107,7 +116,7 @@ def exactness(lot: dict, integrated: set[str]) -> str:
 
 
 def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
-            integrated: set[str] | frozenset = frozenset(), project: str = "lf_java") -> dict:
+            integrated: set[str] | frozenset = frozenset(), project: str = route_identity.PROJECT_REF) -> dict:
     """The CP3.4 verdict for one lot on the committed ``tree`` (see module doc)."""
     nlr, rtc = _modules()
     from pilot.config.project_config import storage_path

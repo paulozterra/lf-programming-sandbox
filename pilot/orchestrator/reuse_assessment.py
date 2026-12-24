@@ -11,9 +11,18 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.config.project_config import storage_path, storage
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
+
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 RULE_REF = re.compile(r"(?<![A-Za-z0-9_])(?:REQ|RULE)-[A-Za-z0-9_-]+")
@@ -161,7 +170,9 @@ def registry_entry(registry: dict, obligation: dict) -> dict | None:
     return own[0] if len(own) == 1 else None
 
 
-TRAIN_MERGE = re.compile(r"Merge PR #[1-9][0-9]* via sandbox-train\Z")
+# Only ever used with fullmatch as a yes/no test: the capture group of the
+# module pattern changes nothing (CHG-1208).
+TRAIN_MERGE = route_identity.MERGE_SUBJECT
 INTEGRATION_BRANCH = re.compile(r"lf/native-integration/[a-z][a-z0-9_-]{0,31}-run-[1-9][0-9]*\Z")
 
 

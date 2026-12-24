@@ -14,6 +14,7 @@ from pilot.config.project_config import storage_path, storage
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -25,11 +26,19 @@ import urllib.request
 from pilot.worker_v08.github_network_retry import transport_read
 from pilot.orchestrator.registry_citation import supersedes
 
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 SHA40 = re.compile(r"[a-f0-9]{40}\Z")
-MERGE = re.compile(r"Merge PR #([1-9][0-9]*) via sandbox-train\Z")
+MERGE = route_identity.MERGE_SUBJECT
 BRANCH = re.compile(r"lf/native-integration/([a-z][a-z0-9_-]{0,31})-run-([1-9][0-9]*)\Z")
 ROOT = Path(__file__).resolve().parents[2]
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 
 
 class RegistryBlocked(ValueError):

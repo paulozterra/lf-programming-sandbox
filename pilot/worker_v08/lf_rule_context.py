@@ -12,6 +12,14 @@ import json
 from pathlib import Path
 import re
 
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
 STD = ROOT / "standards"
 
@@ -44,7 +52,7 @@ def assigned_codes(area: str, *, root: Path = ROOT) -> list[str]:
     bindings = json.loads((root / "pilot/lf_profiles_pinned/stack_skills_exp/"
                            "project_stack_binding_fixtures.json").read_text("utf-8"))
     rows = [x for x in bindings.get("rows", [])
-            if x.get("project_ref") == "lf_java" and x.get("area") == role]
+            if x.get("project_ref") == route_identity.PROJECT_REF and x.get("area") == role]
     if not rows:
         raise RuleContextBlocked("DOMINIOS_NO_RESUELTOS")
     return [x["skill_code"] for x in sorted(rows, key=lambda x: x["priority"])]

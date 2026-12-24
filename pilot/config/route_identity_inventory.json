@@ -101,8 +101,8 @@
  ],
  "totals": {
   "repo": {
-   "files": 19,
-   "uses": 20
+   "files": 15,
+   "uses": 16
   },
   "owner": {
    "files": 3,
@@ -117,8 +117,8 @@
    "uses": 0
   },
   "merge_subject": {
-   "files": 7,
-   "uses": 9
+   "files": 5,
+   "uses": 7
   },
   "repo_env_guard": {
    "files": 20,
@@ -137,8 +137,8 @@
    "uses": 31
   },
   "project_ref": {
-   "files": 8,
-   "uses": 9
+   "files": 2,
+   "uses": 3
   },
   "label": {
    "files": 69,
@@ -156,14 +156,11 @@
  "kinds": {
   "repo": {
    "pilot/auto_integrate.py": 1,
-   "pilot/orchestrator/atomize.py": 1,
    "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/chain_contract.py": 2,
    "pilot/orchestrator/chain_lots.py": 1,
-   "pilot/orchestrator/implemented_registry.py": 1,
    "pilot/orchestrator/native_infra_retry.py": 1,
    "pilot/orchestrator/native_verified_integration.py": 1,
-   "pilot/orchestrator/package_to_lots.py": 1,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
    "pilot/train_handoff.py": 1,
    "pilot/worker_v08/native_feedback_delivery.py": 1,
@@ -172,7 +169,6 @@
    "pilot/worker_v08/native_push_failure_notify.py": 1,
    "pilot/worker_v08/native_run_history.py": 1,
    "pilot/worker_v08/native_s2_signal.py": 1,
-   "pilot/worker_v08/register_task_context.py": 1,
    "pilot/worker_v08/run_live_pilot.py": 1
   },
   "owner": {
@@ -185,9 +181,7 @@
   "merge_subject": {
    "pilot/auto_integrate.py": 1,
    "pilot/orchestrator/chain_lots.py": 2,
-   "pilot/orchestrator/implemented_registry.py": 1,
    "pilot/orchestrator/pg06_baseline.py": 1,
-   "pilot/orchestrator/reuse_assessment.py": 1,
    "pilot/sandbox_train.py": 1,
    "pilot/train_handoff.py": 2
   },
@@ -274,14 +268,8 @@
    "pilot/sandbox_train.py": 6
   },
   "project_ref": {
-   "pilot/orchestrator/atomize.py": 1,
-   "pilot/orchestrator/context_fit.py": 1,
-   "pilot/orchestrator/native_lot_registration.py": 1,
-   "pilot/orchestrator/package_to_lots.py": 1,
    "pilot/orchestrator/prepare_selector.sh": 2,
-   "pilot/orchestrator/selector_db.py": 1,
-   "pilot/worker_v08/exam_rehearsal.py": 1,
-   "pilot/worker_v08/lf_rule_context.py": 1
+   "pilot/worker_v08/exam_rehearsal.py": 1
   },
   "label": {
    ".github/ISSUE_TEMPLATE/nuevo-pedido.yml": 1,

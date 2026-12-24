@@ -17,12 +17,21 @@ from pilot.config.project_config import storage_path, storage
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ORCHESTRATOR = Path(__file__).resolve().parent
 ROOT = ORCHESTRATOR.parents[1]
@@ -473,7 +482,7 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
     # CHG-0893: EKB, memory and the Worker's exact context count, in one place
     # the route rehearsal can also run without a holdout.
     output, artifacts, _statuses = lot_context_registration(
-        root, folder, lot, paths, task_name, template, holdout.get("project_ref", "lf_java"))
+        root, folder, lot, paths, task_name, template, holdout.get("project_ref", route_identity.PROJECT_REF))
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)
