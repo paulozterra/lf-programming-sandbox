@@ -66,6 +66,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -74,8 +75,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 ROOT = Path(__file__).resolve().parents[2]
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 SCHEMA = "LF_NATIVE_S2_V1"
 HIDDEN_SCHEMA = "LF_NATIVE_S2_HIDDEN_V2"
 LOT_SCHEMA = "LF_S2_LOT_V1"
@@ -88,7 +97,7 @@ FAILS_INVALID = "LF_S2_FAILS_INVALID"
 MARKER = "LF_S2_VERDICT"
 DATA = "LF_S2_DATA"
 LOT_MARKER = "LF_S2_LOT_VERDICT"
-TRUSTED = "github-actions[bot]"
+TRUSTED = route_identity.ACTIONS_BOT
 # Owner decision 01/12 (option a): residual accepted for V2 (module docstring).
 # Any other value withholds the obligation (NO_DETERMINADA).
 FUNCTIONAL_OBLIGATION_POLICY = "ENABLED"

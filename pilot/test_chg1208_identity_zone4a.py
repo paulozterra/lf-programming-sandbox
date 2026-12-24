@@ -314,4 +314,5 @@ def test_consumers_are_the_config_files_and_zones_1_to_4a():
                          capture_output=True, text=True, check=True).stdout.split()
     expected = {".github/workflows/ci.yml", "pilot/config/route_identity.py",
                 "pilot/config/route_identity_inventory.py", *zones, *ZONE4A}
-    assert sorted(out) == sorted(p for p in expected if not fnmatch.fnmatch(p, "*test_*.py"))
+    # CHG-1209 (zone 4b) adds its own consumers; its test checks the exact set.
+    assert {p for p in expected if not fnmatch.fnmatch(p, "*test_*.py")} <= set(out)

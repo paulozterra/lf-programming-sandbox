@@ -620,6 +620,7 @@
 | CHG-1206 | ADDITIVE | E0, PR 3: el examinador y el programador leen la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1623 |
 | CHG-1207 | ADDITIVE | E0, PR 4: intake, avisos y cierre leen la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1625 |
 | CHG-1208 | ADDITIVE | E0, PR 5a: el registro lee la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1626 |
+| CHG-1209 | ADDITIVE | E0, PR 5b: el Worker y la prueba previa leen la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1627 |
 | CHG-1210 | EDITORIAL | El ensayo reference-lot no recorta el parche de su propuesta sintética |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1628 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |

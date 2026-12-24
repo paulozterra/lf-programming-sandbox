@@ -570,8 +570,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # workflow_dispatch after a 2-minute grace; a cancelled one is re-dispatched
     # up to TRAIN_REDISPATCH_LIMIT. Bot labels keep R4 (test_chg1201_clean_label_train).
     "pilot/auto_integrate.py": "b6580730ecbc0be903715563a70dad61d7f550c01ca44baadec6bcfaf8248568",
+    # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
+    # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
+    # (test_chg1209_identity_zone4b).
     "pilot/worker_v08/native_feedback_delivery.py":
-        "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+        "490f2ed2b4db1c3dad519adbf47e107f8df8a9928542738ef4f194dce4abdf38",
     # CHG-1027 (owner, 17/12/2026: raise the visible output limit of the
     # test-suite commands): F1C accepts a registered command equal to the
     # template's or to it with that limit (visible_output_limit.same_command);
@@ -598,8 +601,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # Worker admits a successor attempt while its effective attempts stay
     # under its row's budget (lot_recovery.require_available; with budget 1,
     # exactly require_unused); nothing else changes (test_chg1035_successor_budget).
+    # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
+    # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
+    # (test_chg1209_identity_zone4b).
     "pilot/worker_v08/native_run_history.py":
-        "c5d2d20f971f12017138d138667d1b92b0f18c25e10c956225140c4d924f8bfc",
+        "2c6d9ed8b952f30fe559a2d7f8d93f47fdd57cd33ac98644061cf7cde0b35534",
     # CHG-1024 (encargo del owner, 15/12/2026, retomado el 17/12/2026): allowed_paths
     # acota el alcance con frontend_routes.write_scope_fits (6 archivos más hasta 12
     # páginas del export, las vistas de referencia) en vez de len(paths) > 6; el
@@ -1104,7 +1110,10 @@ def test_r3_06_successor_counts_only_its_own_runs(tmp_path, monkeypatch):
 # the base (c91e2305); only the S2 summary universe changed.
 LEDGER_PINNED = {
     "pilot/orchestrator/chain_contract.py": "d135e3e3ea561e3538e412cc0636f10497b929e1a6466cfb0f00f9ce133e4063",
-    "pilot/worker_v08/native_feedback_delivery.py": "9db6118af46568958254e335cdc9fe3bad9e5be5428953183522d0d4f551de70",
+    # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
+    # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
+    # (test_chg1209_identity_zone4b).
+    "pilot/worker_v08/native_feedback_delivery.py": "490f2ed2b4db1c3dad519adbf47e107f8df8a9928542738ef4f194dce4abdf38",
 }
 FAILED_LOTS_SHA256 = "e0d39a368c40c12b84de9c797e0bb20ac5583d4ae9a02fef7900a6fb102195ae"
 

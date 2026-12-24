@@ -101,8 +101,8 @@
  ],
  "totals": {
   "repo": {
-   "files": 15,
-   "uses": 16
+   "files": 7,
+   "uses": 8
   },
   "owner": {
    "files": 3,
@@ -129,16 +129,16 @@
    "uses": 32
   },
   "bot": {
-   "files": 24,
-   "uses": 44
+   "files": 16,
+   "uses": 34
   },
   "required_check": {
    "files": 5,
    "uses": 31
   },
   "project_ref": {
-   "files": 2,
-   "uses": 3
+   "files": 1,
+   "uses": 2
   },
   "label": {
    "files": 69,
@@ -159,17 +159,9 @@
    "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/chain_contract.py": 2,
    "pilot/orchestrator/chain_lots.py": 1,
-   "pilot/orchestrator/native_infra_retry.py": 1,
    "pilot/orchestrator/native_verified_integration.py": 1,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
-   "pilot/train_handoff.py": 1,
-   "pilot/worker_v08/native_feedback_delivery.py": 1,
-   "pilot/worker_v08/native_format_fix.py": 1,
-   "pilot/worker_v08/native_precheck.py": 1,
-   "pilot/worker_v08/native_push_failure_notify.py": 1,
-   "pilot/worker_v08/native_run_history.py": 1,
-   "pilot/worker_v08/native_s2_signal.py": 1,
-   "pilot/worker_v08/run_live_pilot.py": 1
+   "pilot/train_handoff.py": 1
   },
   "owner": {
    "pilot/orchestrator/chain_lots.py": 1,
@@ -248,17 +240,9 @@
    "pilot/orchestrator/bot_main_update.py": 1,
    "pilot/orchestrator/chain_lots.py": 11,
    "pilot/orchestrator/conflict_integration_replay.py": 1,
-   "pilot/orchestrator/feedback_scope.py": 1,
-   "pilot/orchestrator/native_route_recovery.py": 2,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
    "pilot/sandbox_train.py": 1,
-   "pilot/sandbox_train_merge.py": 4,
-   "pilot/worker_v08/native_feedback_delivery.py": 1,
-   "pilot/worker_v08/native_format_fix.py": 1,
-   "pilot/worker_v08/native_format_history.py": 1,
-   "pilot/worker_v08/native_precheck.py": 1,
-   "pilot/worker_v08/native_push_failure_notify.py": 2,
-   "pilot/worker_v08/native_s2_signal.py": 1
+   "pilot/sandbox_train_merge.py": 4
   },
   "required_check": {
    ".github/workflows/ci.yml": 12,
@@ -268,8 +252,7 @@
    "pilot/sandbox_train.py": 6
   },
   "project_ref": {
-   "pilot/orchestrator/prepare_selector.sh": 2,
-   "pilot/worker_v08/exam_rehearsal.py": 1
+   "pilot/orchestrator/prepare_selector.sh": 2
   },
   "label": {
    ".github/ISSUE_TEMPLATE/nuevo-pedido.yml": 1,
