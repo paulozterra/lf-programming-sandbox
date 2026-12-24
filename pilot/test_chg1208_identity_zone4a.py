@@ -33,6 +33,7 @@ for _entry in (str(ROOT), str(ROOT / "pilot" / "orchestrator"), str(ROOT / "pilo
 from pilot.config import route_identity  # noqa: E402
 
 OLD_REPO = "paulozterra/lf-programming-sandbox"
+MAIN_2D2AB745 = "2d2ab745a8e594dcfd7095b6456de1cd4af3b958"   # #1625, the base of this PR
 OLD_PROJECT = "lf_java"
 OLD_MERGE = re.compile(r"Merge PR #([1-9][0-9]*) via sandbox-train\Z")
 OLD_TRAIN_MERGE = re.compile(r"Merge PR #[1-9][0-9]* via sandbox-train\Z")
@@ -143,11 +144,14 @@ def test_atomize_binds_the_same_project_and_repository():
     source = (ROOT / "pilot/orchestrator/atomize.py").read_text("utf-8")
     assert '"project_ref": route_identity.PROJECT_REF,' in source
     assert '"repo_full_name": REPO,' in source
-    # Every sealed atomized_inputs.json of the route carries these values.
-    sealed = sorted((ROOT / "pilot/runs").glob("req-*/atomized_inputs.json"))
+    # Every atomized_inputs.json sealed on main 2d2ab745 (CHG-0972: request
+    # data is read pinned to a commit, never from the live tree).
+    from pilot import pinned_repo
+    sealed = [p for p in pinned_repo.files("pilot/runs/", sha=MAIN_2D2AB745)
+              if p.endswith("/atomized_inputs.json")]
     assert sealed
     for path in sealed:
-        doc = json.loads(path.read_text("utf-8"))
+        doc = pinned_repo.read_json(path, sha=MAIN_2D2AB745)
         if doc.get("schema_version") == "T1_ATOMIZED_INPUTS_V1":
             assert doc["project_ref"] == route_identity.PROJECT_REF, path
             assert doc["target_binding"]["repo_full_name"] == route_identity.ROUTE_REPO, path
