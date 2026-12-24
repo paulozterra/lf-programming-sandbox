@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1210",
+  "title": "El ensayo reference-lot no recorta el parche de su propuesta sintética",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del owner (E0, PR 5b): reference-lot debe ejecutar el Worker de verdad; sobre el main de hoy su propuesta salía corrupta y no corría ningún comando."
+  },
+  "reason": "Defecto encontrado al ensayar el PR 5b de E0 (#1627, CHG-1209), que el owner pidió con `reference-lot` ejecutando el Worker de verdad. Sobre main `424897c7`, `reference-lot` (corrida 51604219469) salió en verde en los dos lados **sin correr ningún comando visible**: `commands: []`, los diez comandos `NOT_RUN`, `proposal_reason` `PATCH_REJECTED: git apply --check rejected the patch: error: corrupt patch at <stdin>:1089` y `cp35_apply` con el mismo error. El job sale en verde porque, lanzado a mano, el ensayo informa sin exigir (`REHEARSAL_ENFORCE` vacío); solo la autoprueba exige.\n\n**Causa (CHG-1203, mío).** `reference_lot_worker.py` armaba la propuesta sintética con `_git(scratch, \"diff\", …) + \"\\n\"`, y `_git` devuelve la salida con `.strip()`. La propuesta inserta un bloque de comentarios después de la primera línea de la página. Desde que el lote FRONTEND de req-1571 entró a main (981f35e6), la página `frontend/src/app/saly-adelantos/page.tsx` tiene una línea vacía justo donde termina el contexto del diff. `git diff` la escribe como una línea con un solo espacio, `strip()` la borraba y el parche quedaba corrupto. Los casos de la autoprueba están fijados a commits de antes de ese lote, por eso no lo detectaron.\n\n**Arreglo.** `diff_patch` devuelve la salida de `git diff` tal cual, sin recortar. Si el diff no termina en una línea vacía de contexto, el parche tiene los mismos bytes que antes.\n\n**El ensayo ya no sale en verde sin comandos (pedido del coordinador, 24/12).** `compare` sigue sin ponerse en rojo por un resultado del código ensayado; la autoprueba es la única que exige sus expectativas. La excepción nueva es acotada: un lado de `reference-lot` sale en rojo (`REHEARSAL_REFERENCE_LOT_NO_COMMANDS:<lado>`), también lanzado a mano, cuando el ensayo mismo falló. Eso pasa si el lado no dejó informe o terminó en error, o si el Worker no corrió ningún comando visible aunque nada lo detuvo antes: su verificación previa dio `PASS` y la propuesta está dentro del tope del lote. Una verificación previa que falla (el lado base de CHG-1202) o una propuesta que excede el tope (el lado base de CHG-1203) no corren comandos por diseño y siguen siendo resultados. Con esta regla, la corrida 51604219469 habría salido en rojo en los dos lados.\n\n**Regla 8: qué hacía y qué conserva.** El ensayo `reference-lot` registra el lote FRONTEND del Home de req-1571 por referencia, lo pasa por el `run_worker` original del vendor con una propuesta sintética de 60 a 120 KB, corre sus comandos visibles con la base de la T40 y después comprueba CP3.5 y F1C. Todo eso queda igual; solo cambia que el parche ya no se recorta. Nada fuera del ensayo cambia.\n\n**Cómo se demuestra.**\n- `test_reference_lot_proposal_patch_applies` (2 casos, en la lista de `test_route_rehearsal.py` del CI), con `synthetic_page` y `diff_patch` reales sobre un repo de prueba:\n  - con una página cuyo diff termina en una línea vacía, el parche nuevo se aplica, y el recortado de antes da `corrupt patch`;\n  - con una página sin esa línea vacía, el parche tiene los mismos bytes que antes y los dos se aplican.\n- `test_reference_lot_is_red_when_the_worker_runs_no_command` (con y sin exigencia), `test_reference_lot_keeps_a_refusal_of_the_rehearsed_code_as_a_result` y `test_reference_lot_self_test_cases_are_not_stalled`. Comprueban que un lado sin comandos con la verificación previa en `PASS` y el parche dentro del tope, un lado en error y un lado sin informe dan rojo. También que una verificación previa fallida o un parche que excede el tope siguen siendo resultados, y que ningún caso fijado de la autoprueba contradice la regla.\n- Reproducción local con la página real de main: el parche recortado da `corrupt patch at line 1091` y el nuevo se aplica.\n- Caso nuevo de la autoprueba, `reference-lot-live-page`, sobre main `424897c7`: en los dos lados, el parche se aplica, el Worker original corre todos sus comandos visibles con la base de la T40, la suite visual termina, CP3.5 aplica el parche (`PASS:1`) y F1C da `EQUAL:120000`. Lo corre la autoprueba de este PR y exige el resultado. **Resultado** (autoprueba 51606431611, 100 trabajos en verde; los 6 de `reference-lot`, incluidos los dos casos de antes, pasan): en los dos lados el parche de 89 959 bytes se aplica (`PATCH_APPLIED_IN_DISPOSABLE_WORKSPACE`), el Worker original corre los 11 comandos visibles en verde (`frontend-install`, `-lint`, `-types`, `-build`, `-prettier`, `-browser-visible`, `-visible-suite`, `-visual-suite`, `-generate-api`, `-typed-client-diff`, `-no-manual-fetch`; `ALL_ACCEPTANCE_COMMANDS_PASSED`, 277 y 224 s), la suite visual termina dentro de su tope (125 y 105 s de 420), CP3.5 da `PASS:1` y F1C `EQUAL:120000`. Los dos lados solo difieren en el commit y los tiempos.\n- La primera corrida del CI de este PR falló en «estándares» porque el CHG declaraba `ADDITIVE`; un cambio que solo toca el ensayo se detecta `EDITORIAL` (como CHG-1200), y se corrigió.\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n|---|---|---|---|---|---|\n| `reference_lot_worker.diff_patch` | `git diff` | el ensayo `reference-lot` (y su autoprueba) | el parche ya no se recorta | — | `test_reference_lot_proposal_patch_applies` |\n| `route_rehearsal.reference_lot_stalled` y `cmd_compare` | los hechos de cada lado | el resultado de `reference-lot` (a mano y en la autoprueba) | rojo cuando el Worker no corrió ningún comando sin que nada lo detuviera, o el lado falló | — | 3 pruebas nuevas |\n| `self_test_cases.json` | main `424897c7` y el commit del arreglo | la autoprueba de `route-rehearsal.yml` | un caso nuevo, `reference-lot-live-page` | — | la autoprueba de este PR |\n\n**Presupuesto de API.** Ninguna llamada nueva: el ensayo no lee GitHub.\n\n**Lo que no se probó.** Nada fuera del ensayo: el Worker, la T40 y CP3.5 de la ruta no cambian.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/rehearsal/reference_lot_worker.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1210.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1628"
+  }
+}

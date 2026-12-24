@@ -1472,6 +1472,26 @@ def summary_markdown(artifact: dict) -> str:
     return "\n".join(lines)
 
 
+def reference_lot_stalled(sides: dict) -> list[str]:
+    """CHG-1210: the reference-lot sides where the rehearsal itself failed: no
+    report or an error, or the original Worker ran no visible command although
+    nothing stopped it before them (its preflight passed and the proposal is
+    within the lot's patch limit). A preflight that fails, or a proposal over
+    the limit, is a result of the rehearsed code (both sides then rightly run
+    no command) and stays a result."""
+    stalled = []
+    for label in ("base", "ref"):
+        facts = (sides.get(label) or {}).get("facts")
+        if not isinstance(facts, dict):
+            continue                    # a missing side already fails
+        size, limit = facts.get("patch_bytes"), facts.get("patch_limit")
+        if (facts.get("status") != "REHEARSAL_REFERENCE_LOT_DONE"
+                or (facts.get("worker_preflight") == "PASS" and type(size) is int
+                    and type(limit) is int and size <= limit and not facts.get("commands"))):
+            stalled.append(label)
+    return stalled
+
+
 def cmd_compare(args) -> int:
     case = json.loads(os.environ["REHEARSAL_CASE"])
     folder = Path(args.dir)
@@ -1486,7 +1506,9 @@ def cmd_compare(args) -> int:
     expectations += check_diff(judged, diff)
     notes = record_notes(case["expect"], sides)
     missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
+    stalled = reference_lot_stalled(sides) if case["kind"] == "reference-lot" else []
     verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
+               "REHEARSAL_REFERENCE_LOT_NO_COMMANDS:" + ",".join(stalled) if stalled else
                "EXPECTATIONS_MET" if expectations and all(r["ok"] for r in expectations) else
                "EXPECTATIONS_NOT_MET" if expectations else "RECORDED")
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
@@ -1511,8 +1533,9 @@ def cmd_compare(args) -> int:
     print(json.dumps({"verdict": verdict, "artifact": name}))
     # A rehearsal records outcomes, it never fails on them (an expected FAIL
     # of the rehearsed code is a result). Only the self-test enforces its
-    # expectations, and a missing side always fails.
-    if missing or (args.enforce and verdict != "EXPECTATIONS_MET"):
+    # expectations, and a missing side always fails, as does a reference-lot
+    # side whose Worker ran no command with nothing stopping it (CHG-1210).
+    if missing or stalled or (args.enforce and verdict != "EXPECTATIONS_MET"):
         print(f"::error title=Ensayo::{verdict}")
         return 1
     return 0

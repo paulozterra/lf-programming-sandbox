@@ -101,6 +101,15 @@ def synthetic_page(text: str, target_bytes: int, path: str) -> str:
     return head + "\n" + "\n".join(lines) + "\n" + rest
 
 
+def diff_patch(root: Path) -> str:
+    """CHG-1210: the proposal's patch exactly as ``git diff`` writes it. Never
+    stripped: a hunk whose last context line is an empty line ends with a line
+    holding a single space, and removing it leaves a corrupt patch (what the
+    Worker rejected once the page started with a blank line after its import)."""
+    return subprocess.run(["git", "-C", str(root), "diff", "--no-ext-diff", "--no-renames"],
+                          check=True, capture_output=True, text=True).stdout
+
+
 def command_rows(receipt: dict) -> list[dict]:
     attempts = receipt.get("attempts") or []
     return list(attempts[0].get("acceptance") or []) if attempts else []
@@ -159,7 +168,7 @@ def main(argv: list[str]) -> int:
         facts["proposal_path"] = target
         page = scratch / target
         page.write_text(synthetic_page(page.read_text("utf-8"), target_bytes, target), "utf-8")
-        patch = _git(scratch, "diff", "--no-ext-diff", "--no-renames") + "\n"
+        patch = diff_patch(scratch)
         proposal = {"schema_version": 1, "summary": "Ensayo CHG-1203: propuesta sintética.",
                     "patch": patch, "changed_paths": [target]}
         facts["patch_bytes"] = len(patch.encode("utf-8"))
