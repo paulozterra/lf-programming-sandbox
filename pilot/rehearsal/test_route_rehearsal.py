@@ -1969,6 +1969,52 @@ def test_reference_lot_runs_in_the_workers_environment_with_no_token(monkeypatch
     assert diff["changed"] == ["worker_preflight"]
 
 
+def _reference_lot_worker():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "chg1210_reference_lot_worker", ROOT / "pilot/rehearsal/reference_lot_worker.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+PAGE_BLANK_CONTEXT = ('"use client";\n\nimport { View } from "@/lib/view";\n\n'
+                      'export default function Page() {\n  return <View />;\n}\n')
+PAGE_CODE_CONTEXT = ('"use client";\nimport { View } from "@/lib/view";\n'
+                     'export default function Page() {\n  return <View />;\n}\n')
+
+
+@pytest.mark.parametrize("page", (PAGE_BLANK_CONTEXT, PAGE_CODE_CONTEXT))
+def test_reference_lot_proposal_patch_applies(page, tmp_path):
+    """CHG-1210: the synthetic proposal's patch is git diff's output untouched,
+    so it applies whatever the page's context lines are. With the patch
+    stripped (CHG-1203), a page whose hunk ends on an empty line (req-1571's
+    Home page once its FRONTEND lot entered main) gave the Worker a corrupt
+    patch and no visible command ran."""
+    rlw = _reference_lot_worker()
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t.invalid",
+           "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    target = tmp_path / "page.tsx"
+    target.write_text(page, "utf-8")
+    subprocess.run([*git, "add", "page.tsx"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "page"], check=True)
+    target.write_text(rlw.synthetic_page(page, 90_000, "page.tsx"), "utf-8")
+    patch = rlw.diff_patch(tmp_path)
+    assert 85_000 <= len(patch.encode("utf-8")) <= 92_000
+    stripped = patch.strip() + "\n"
+    subprocess.run([*git, "checkout", "-q", "page.tsx"], check=True)
+    check = subprocess.run([*git, "apply", "--check", "-"], input=patch, text=True,
+                           capture_output=True)
+    assert check.returncode == 0, check.stderr
+    old = subprocess.run([*git, "apply", "--check", "-"], input=stripped, text=True,
+                         capture_output=True)
+    if page is PAGE_BLANK_CONTEXT:
+        assert patch.endswith("\n \n") and old.returncode != 0 and "corrupt patch" in old.stderr
+    else:   # the same bytes as before whenever the hunk does not end on an empty line
+        assert stripped == patch and old.returncode == 0
+
+
 def test_wake_ready_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
     """CHG-1154: the programmer wake step on the real req1571frontend4, as of
     its CP3.6 runs; the generic side jobs, only the job's read token."""
