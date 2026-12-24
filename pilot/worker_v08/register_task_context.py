@@ -15,6 +15,7 @@ import argparse
 import copy
 import glob
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -24,6 +25,14 @@ from derive_context import derive, ContextBlocked as DeriveBlocked
 from lot_preflight import check_task, LotBlocked
 from holdout_age import holdout_ref, AgeBlocked
 from visible_output_limit import with_visible_limits
+
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[2]
 PINROOT = ROOT / "pilot/lf_profiles_pinned"
@@ -294,7 +303,7 @@ def build_material(files: dict[str, bytes], project: str, area: str) -> tuple[by
             block("NEXTJS_PIN_MISSING")
         nextpin = json.loads(nextpin_path.read_text("utf-8"))
         if (nextpin.get("schema_version") != "LF_SANDBOX_NEXTJS_PIN_V1"
-                or nextpin.get("source_repository") != "paulozterra/lf-programming-sandbox"
+                or nextpin.get("source_repository") != route_identity.ROUTE_REPO
                 or nextpin.get("skill_path") != "standards/skills/nextjs/SKILL.md"
                 or nextpin.get("manifest_path") != "standards/skills/nextjs/skill.json"
                 or nextpin.get("skill_id") != "nextjs"

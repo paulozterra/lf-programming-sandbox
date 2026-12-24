@@ -16,9 +16,18 @@ from pilot.config.project_config import storage_path, storage
 import argparse
 from copy import deepcopy
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import sys
+
+# CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -211,9 +220,9 @@ def _planning_fixture(package, decision, base_head_sha):
     return {
         "schema_version": "CP33_SIMULATED_INPUTS_V1",
         "simulation_only": True,
-        "project_ref": "lf_java",
+        "project_ref": route_identity.PROJECT_REF,
         "target_binding": {
-            "repo_full_name": "paulozterra/lf-programming-sandbox",
+            "repo_full_name": route_identity.ROUTE_REPO,
             "base_head_sha": base_head_sha,
             "target_binding_ref": "fixture://f5-login/owner-decision",
         },

@@ -325,7 +325,10 @@ def test_labels_are_the_route_label_set():
 
 def test_project_ref():
     assert ri.PROJECT_REF == "lf_java"
-    assert '"project_ref": "lf_java"' in (ROOT / "pilot/orchestrator/package_to_lots.py").read_text("utf-8")
+    # CHG-1208: package_to_lots now reads it from the module (same value,
+    # test_chg1208_identity_zone4a); prepare_selector.sh keeps the literal.
+    assert '"project_ref": route_identity.PROJECT_REF' in (ROOT / "pilot/orchestrator/package_to_lots.py").read_text("utf-8")
+    assert "VALUES ('lf_java','BACKEND'" in (ROOT / "pilot/orchestrator/prepare_selector.sh").read_text("utf-8")
 
 
 def test_head_filter():
