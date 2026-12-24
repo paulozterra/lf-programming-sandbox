@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -26,7 +27,15 @@ import zipfile
 from pilot.orchestrator.request_lifecycle import (require_task_open, RequestStateError,
                                                   github_issue_api, ratelimit_line)
 
-REPOSITORY = "paulozterra/lf-programming-sandbox"
+# CHG-1213 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPOSITORY = route_identity.ROUTE_REPO
 WORKFLOW = ".github/workflows/worker-native.yml"
 ARTIFACTS = {"native-verified-patch": ("worker.patch", 1_000_000),
              "native-visible-feedback-and-cost": ("status.json", 32_000),
@@ -248,7 +257,7 @@ def chg_payload(number: int, task: str, run_id: int, patch_sha: str,
                                   "baseline_ref": "standards/baseline/",
                                   "expected_direction": "NON_INCREASING"},
         "security_pin_invalidation": {"invalidates": False, "affected_artifacts": []},
-        "requested_by": "agent:gpt", "approved_by": "paulozterra",
+        "requested_by": "agent:gpt", "approved_by": route_identity.OWNER_LOGIN,
         "evidence": {"pr_url": ""},
     }
 

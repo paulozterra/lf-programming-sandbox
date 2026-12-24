@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,14 @@ import signal
 import subprocess
 import sys
 import tempfile
+
+# CHG-1213 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,10 +62,10 @@ SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 # Exact existing CI steps, not a new list of executable acceptance commands.
 # Deliberately exclude shadow checks whose runner may mask a failure.
 COMMANDS = {
-    "time-service-lint": ("backend", "backend (Maven verify)",
+    "time-service-lint": ("backend", route_identity.REQUIRED_PR_CHECKS[0],
         "STD-BE-05 Spotless/Palantir (required for time-service)", ".",
         ["mvn", "-U", "-B", "-q", "-f", BACKEND_COMPONENT["build_file"], "spotless:check"]),
-    "time-service-build": ("backend", "backend (Maven verify)",
+    "time-service-build": ("backend", route_identity.REQUIRED_PR_CHECKS[0],
         "Compile and run staged reminders visible tests (no model)", ".",
         ["mvn", "-U", "-B", "-q", "-f", BACKEND_COMPONENT["build_file"], "test"]),
     "next-lint": (FRONTEND_JOB, f"{FRONTEND_JOB} (lint, tipos, build)",
@@ -274,7 +283,7 @@ def merge_readback(root, sha, api, *, branch_pattern=None):
     from pilot.train_handoff import verify_merge
     if not isinstance(sha, str) or not SHA40.fullmatch(sha):
         fail("SHA_INVALID")
-    match = re.fullmatch(r"Merge PR #([1-9][0-9]*) via sandbox-train",
+    match = re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN,
                          git(root, "show", "-s", "--format=%s", sha))
     if not match:
         fail("MERGE_PROVENANCE")

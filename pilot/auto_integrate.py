@@ -12,6 +12,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[1]))
 from pilot.config.project_config import storage_path, storage
 
 import base64
+import importlib.util
 import io
 import json
 import hashlib
@@ -26,6 +27,14 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+# CHG-1213 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 # The policy/watchdog are loaded in isolated python -I run_path tests too.
 # Resolve this pinned module from the trusted script directory, never cwd.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,18 +42,11 @@ from generated_ci_selection import latest_executed_checks
 from native_registration_family import is_native_registration
 from pilot.closure_policy import FAMILIES as CLOSURE_FAMILIES, KINDS as CLOSURE_KINDS
 
-REPOSITORY = "paulozterra/lf-programming-sandbox"
-BOT = "github-actions[bot]"
+REPOSITORY = route_identity.ROUTE_REPO
+BOT = route_identity.ACTIONS_BOT
 READY_LABEL = "ready-to-merge"
 HUMAN_COMMENT = "REVISION_HUMANA_REQUERIDA"
-REQUIRED = (
-    "backend (Maven verify)",
-    "frontend (lint, tipos, build)",
-    "estándares (catálogo y checks)",
-    "infra local (docker compose)",
-    "Worker pilot (offline budget, policy, vendor integrity)",
-    "native push policy (offline only)",
-)
+REQUIRED = route_identity.REQUIRED_PR_CHECKS
 NATIVE_WORKFLOW = ".github/workflows/worker-native.yml"
 TRIGGERS = {
     ".github/workflows/ci.yml": "ci",
@@ -227,7 +229,7 @@ def verify_ux_request(api, pr, paths):
     except UxPolicyBlocked:
         block("PR_PATH_NOT_ALLOWED")
     author = pr.get("user", {}).get("login")
-    if not re.fullmatch(r"[A-Za-z0-9-]{1,39}|github-actions\[bot\]", str(author)):
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,39}|" + re.escape(BOT), str(author)):
         block("UX_AUTHOR_UNTRUSTED")
     if author != BOT:
         perm = api.request("GET", f"/collaborators/{author}/permission")
@@ -304,7 +306,7 @@ def validate_checks(checks, head, required=REQUIRED):
     return {name: found[name]["id"] for name in required}
 
 
-STANDARDS_CHECK = "estándares (catálogo y checks)"
+STANDARDS_CHECK = route_identity.REQUIRED_PR_CHECKS[2]
 C9_BASELINE_STEP = "Circuito C9: baseline D11"
 
 
@@ -839,7 +841,7 @@ def original_request_merge(slug: str, root: Path) -> str:
     sha = history[0]
     summary = subprocess.run(["git", "show", "-s", "--format=%s", sha],
                              cwd=root, capture_output=True, text=True, check=True).stdout.strip()
-    if not re.fullmatch(r"Merge PR #[1-9][0-9]* via sandbox-train", summary):
+    if not re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN, summary):
         block("GENERATED_REQUEST_MERGE_UNVERIFIED")
     return sha
 
