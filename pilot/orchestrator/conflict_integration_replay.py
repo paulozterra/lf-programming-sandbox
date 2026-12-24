@@ -1,6 +1,7 @@
 """T46.1: bounded, fail-closed replay of one authenticated native PASS via CP3.5."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -10,10 +11,19 @@ from urllib.parse import urlencode
 from pilot.orchestrator.native_integration_replay import (
     _trusted_worker, WORKER_TITLE, REPLAY_TITLE, INTEGRATION_PATH,
 )
+from pathlib import Path
+
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 BRANCH = re.compile(r"lf/native-integration/([a-z][a-z0-9_-]{0,31})-run-([1-9][0-9]*)\Z")
 INTEGRATION = "native-verified-integration.yml"
-BOT = {"github-actions[bot]", "app/github-actions", "github-actions"}
+BOT = {route_identity.ACTIONS_BOT, *route_identity.ACTIONS_BOT_ALIASES}
 HISTORY_LIMIT = 100
 PAGE_LIMIT_ENV = "CP36_CP35_REPLAY_HISTORY_PAGE_LIMIT"
 FAIL_LIMIT_ENV = "CP36_CP35_REPLAY_FAILURE_LIMIT"

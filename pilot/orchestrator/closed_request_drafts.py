@@ -43,7 +43,7 @@ BRANCH = re.compile(
     r"lf/(?:chain-complete|chain-blocked|chain-terminal|chain-programmer|evidence)/"
     r"(req-[1-9][0-9]*|[a-z][a-z0-9_-]{0,63})-[0-9a-f]{12}")
 NUMBERED = re.compile(r"req-[1-9][0-9]*")
-BOT_LOGINS = frozenset({route_identity.ACTIONS_BOT, "app/github-actions", "github-actions"})
+BOT_LOGINS = frozenset({route_identity.ACTIONS_BOT, *route_identity.ACTIONS_BOT_ALIASES})
 LISTING = "pulls?state=open"
 LIST_LIMIT = 200
 CHG = "CHG-0868"

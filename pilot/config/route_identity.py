@@ -32,6 +32,12 @@ OWNER_LOGIN = "paulozterra"
 ACTIONS_BOT = "github-actions[bot]"
 TRAIN_BOT = "sandbox-train[bot]"
 BOTS = (ACTIONS_BOT, TRAIN_BOT)
+# Other spellings GitHub uses for the same Actions bot: `gh pr list --json
+# author` gives "app/github-actions", and some listings "github-actions"
+# (CHG-0809). Kept apart from ACTIONS_BOT on purpose (owner, CHG-1211): only
+# the places that already accepted them read this; a check that trusts
+# ACTIONS_BOT alone keeps comparing with ACTIONS_BOT.
+ACTIONS_BOT_ALIASES = ("app/github-actions", "github-actions")
 
 # The Train's merge commit subject, and the exact patterns readers match.
 MERGE_SUBJECT_TEMPLATE = "Merge PR #{number} via sandbox-train"

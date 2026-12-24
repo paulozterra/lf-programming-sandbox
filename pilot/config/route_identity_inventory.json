@@ -101,12 +101,12 @@
  ],
  "totals": {
   "repo": {
-   "files": 7,
-   "uses": 8
-  },
-  "owner": {
    "files": 3,
    "uses": 3
+  },
+  "owner": {
+   "files": 2,
+   "uses": 2
   },
   "name": {
    "files": 0,
@@ -117,8 +117,8 @@
    "uses": 0
   },
   "merge_subject": {
-   "files": 5,
-   "uses": 7
+   "files": 4,
+   "uses": 5
   },
   "repo_env_guard": {
    "files": 20,
@@ -129,12 +129,16 @@
    "uses": 32
   },
   "bot": {
-   "files": 16,
-   "uses": 34
+   "files": 12,
+   "uses": 20
+  },
+  "bot_alias": {
+   "files": 3,
+   "uses": 3
   },
   "required_check": {
-   "files": 5,
-   "uses": 31
+   "files": 4,
+   "uses": 27
   },
   "project_ref": {
    "files": 1,
@@ -156,15 +160,10 @@
  "kinds": {
   "repo": {
    "pilot/auto_integrate.py": 1,
-   "pilot/orchestrator/blocked_lot.py": 1,
-   "pilot/orchestrator/chain_contract.py": 2,
-   "pilot/orchestrator/chain_lots.py": 1,
    "pilot/orchestrator/native_verified_integration.py": 1,
-   "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
    "pilot/train_handoff.py": 1
   },
   "owner": {
-   "pilot/orchestrator/chain_lots.py": 1,
    "pilot/orchestrator/native_verified_integration.py": 1,
    "standards/tools/changes.py": 1
   },
@@ -172,7 +171,6 @@
   "head_filter": {},
   "merge_subject": {
    "pilot/auto_integrate.py": 1,
-   "pilot/orchestrator/chain_lots.py": 2,
    "pilot/orchestrator/pg06_baseline.py": 1,
    "pilot/sandbox_train.py": 1,
    "pilot/train_handoff.py": 2
@@ -235,19 +233,19 @@
    ".github/workflows/t7-request.yml": 2,
    "pilot/auto_integrate.py": 1,
    "pilot/github_tokens.py": 1,
-   "pilot/orchestrator/blocked_lot.py": 1,
    "pilot/orchestrator/bot_ci_retry.py": 1,
-   "pilot/orchestrator/bot_main_update.py": 1,
-   "pilot/orchestrator/chain_lots.py": 11,
-   "pilot/orchestrator/conflict_integration_replay.py": 1,
-   "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
+   "pilot/orchestrator/chain_lots.py": 1,
    "pilot/sandbox_train.py": 1,
    "pilot/sandbox_train_merge.py": 4
+  },
+  "bot_alias": {
+   "pilot/generated_ci_selection.py": 1,
+   "pilot/orchestrator/bot_ci_retry.py": 1,
+   "pilot/sandbox_train.py": 1
   },
   "required_check": {
    ".github/workflows/ci.yml": 12,
    "pilot/auto_integrate.py": 7,
-   "pilot/orchestrator/generated_conflict_recovery.py": 4,
    "pilot/orchestrator/pg06_baseline.py": 2,
    "pilot/sandbox_train.py": 6
   },

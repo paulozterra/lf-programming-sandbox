@@ -594,7 +594,7 @@ def notification_lifecycle(api, number):
 
 
 T7_ROUTE = "T7 main request auto-admission (trusted, no model)"
-BOT_LOGINS = (route_identity.ACTIONS_BOT, "app/github-actions", "github-actions")
+BOT_LOGINS = (route_identity.ACTIONS_BOT, *route_identity.ACTIONS_BOT_ALIASES)
 
 
 def t7_admitted_on_remote(api, number: int) -> str | None:
