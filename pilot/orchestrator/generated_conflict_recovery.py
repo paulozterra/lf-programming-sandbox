@@ -8,15 +8,29 @@ import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
+import importlib.util
 import json
 import re
 import tempfile
 
 from pilot.auto_integrate import BOT, accepted_branch_kind
 from pilot.native_registration_family import registration_family
+from pathlib import Path
+
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
-SAFE_BOT = {BOT, "app/github-actions", "github-actions"}
+SAFE_BOT = {BOT, *route_identity.ACTIONS_BOT_ALIASES}
+# The two jobs whose CI-derived failures this recovers (names of
+# REQUIRED_PR_CHECKS; test_chg1211 compares them with the old literals).
+WORKER_CHECK = route_identity.REQUIRED_PR_CHECKS[4]
+FRONTEND_CHECK = route_identity.REQUIRED_PR_CHECKS[1]
 GENERATED = {"registration", "integration", "implemented-registry", "generated-t7"}
 GENERATED_CHANGES_INDEX = "standards/CAMBIOS.md"
 TRAIN_CONFLICT = re.compile(r"TRAIN_BLOCKED BRANCH_CONFLICT(?:\s|$)")
@@ -95,18 +109,16 @@ def _ci_derived_failure(number: int, branch: str, sha: str, run, api, repo: str)
             continue
         failed = {j.get("name") for j in entries if isinstance(j, dict)
                   and j.get("conclusion") == "failure"}
-        if not failed.intersection({
-                "Worker pilot (offline budget, policy, vendor integrity)",
-                "frontend (lint, tipos, build)"}):
+        if not failed.intersection({WORKER_CHECK, FRONTEND_CHECK}):
             continue
         log = run("gh", "run", "view", str(candidate["id"]),
                   "--repo", repo, "--log")
         if not isinstance(log, str) or len(log) > 2_000_000:
             continue
-        if ("Worker pilot (offline budget, policy, vendor integrity)" in failed
+        if (WORKER_CHECK in failed
                 and CI_DERIVED_T2.search(log)):
             return "CI_DERIVED_T2 run " + str(candidate["id"])
-        if ("frontend (lint, tipos, build)" in failed
+        if (FRONTEND_CHECK in failed
                 and _ci_derived_gen().search(log)
                 and "Process completed with exit code 1" in log):
             return "CI_DERIVED_GEN_API run " + str(candidate["id"])

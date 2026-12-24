@@ -19,7 +19,7 @@ route_identity = importlib.util.module_from_spec(_RI)
 _RI.loader.exec_module(route_identity)
 
 ROOT=Path(__file__).resolve().parents[2]
-BOT_LOGINS=("app/github-actions",route_identity.ACTIONS_BOT,"github-actions")
+BOT_LOGINS=(route_identity.ACTIONS_BOT_ALIASES[0],route_identity.ACTIONS_BOT,route_identity.ACTIONS_BOT_ALIASES[1])
 READY_LABEL="ready-to-merge"
 CONTENT_CURRENT="CP37_CONTENT_CURRENT"
 

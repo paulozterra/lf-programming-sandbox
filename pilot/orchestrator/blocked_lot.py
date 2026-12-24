@@ -27,10 +27,19 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[1]))
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
 from pathlib import Path
+
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ROOT = Path(__file__).resolve().parents[2]
 CODE = "REQUEST_LOT_BLOCKED"
@@ -38,9 +47,9 @@ NO_LIST = "BLOCKED_LOT_IDS_MISSING"
 REQUEST = re.compile(r"req-[1-9][0-9]*\Z")
 REASON = re.compile(r"[A-Z0-9_:-]{1,80}\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 KINDS = ("worker", "precheck")
-BOT = "github-actions[bot]"
+BOT = route_identity.ACTIONS_BOT
 
 
 class BlockedLotError(ValueError):

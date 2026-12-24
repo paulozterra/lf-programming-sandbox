@@ -76,7 +76,7 @@ DATA_REASON = (".json y .md no se escanean: plantillas, recibos, registros, CHG,
                "e instrucciones son datos o texto cuyos bytes no cambian en E0")
 
 KINDS = ("repo", "owner", "name", "head_filter", "merge_subject", "repo_env_guard",
-         "repo_env_other", "bot", "required_check", "project_ref", "label",
+         "repo_env_other", "bot", "bot_alias", "required_check", "project_ref", "label",
          "branch_prefix", "split")
 
 _REPO = re.compile(re.escape(ri.ROUTE_REPO))
@@ -87,6 +87,8 @@ _MERGE = re.compile(r"via sandbox-train")
 _ENV = re.compile(r"GITHUB_REPOSITORY")
 _COMPARE = re.compile(r"!=|==|\bnot in\b")
 _BOT = re.compile("|".join(re.escape(b) for b in ri.BOTS))
+# CHG-1211: the Actions bot's other spellings, as quoted literals.
+_ALIAS = re.compile(r"[\"'](?:" + "|".join(re.escape(a) for a in ri.ACTIONS_BOT_ALIASES) + r")[\"']")
 _PROJECT = re.compile(r"[\"']" + re.escape(ri.PROJECT_REF) + r"[\"']")
 _LABEL = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(x) for x in
                     sorted(ri.LABELS, key=len, reverse=True)) + r")(?![\w-])")
@@ -162,6 +164,7 @@ def scan_text(path: str, text: str, checks: re.Pattern) -> dict[str, int]:
         if python_or_shell and _ENV.search(line):
             counts["repo_env_guard" if _COMPARE.search(line) else "repo_env_other"] += 1
         counts["bot"] += len(_BOT.findall(line))
+        counts["bot_alias"] += len(_ALIAS.findall(line))
         counts["required_check"] += len(checks.findall(line))
         counts["project_ref"] += len(_PROJECT.findall(line))
         counts["label"] += len(_LABEL.findall(line))

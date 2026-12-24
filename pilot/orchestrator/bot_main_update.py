@@ -33,15 +33,25 @@ CONFLICT_ONLY_GENERATED_CHANGES_INDEX is integrated by the Train itself.
 """
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 
 from pilot.auto_integrate import C9_BASELINE_STEP, STANDARDS_CHECK, accepted_branch_kind
 from pilot.generated_ci_selection import last_executed_ci_run
 from pilot.orchestrator.bot_ci_retry import SHA, MAX, _comment_rows, _listed, _marker, is_bot
+from pathlib import Path
+
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 MAX_UPDATES = 3
-BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+BOT_EMAIL = f"41898282+{route_identity.ACTIONS_BOT}@users.noreply.github.com"
 MARK = re.compile(r"<!-- LF_T20_MAIN_UPDATE:([1-9][0-9]*):([0-9a-f]{40}):([0-9a-f]{40}):([1-9][0-9]*) -->")
 # Families updated from main. generated-t7 content is pinned to its base
 # (auto_integrate.verify_generated_content) and is regenerated instead.

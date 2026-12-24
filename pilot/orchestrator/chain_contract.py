@@ -7,12 +7,21 @@ in particular a user-supplied completed lot ID is never a handoff proof.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
 
 from native_lot_binding import next_ready, NativeLotBlocked
 from native_lot_registration import canonical
+
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
@@ -79,10 +88,10 @@ def attest_merge(merge_sha: str, pr: dict, lots: dict,
         deny("MERGE_SHA_INVALID")
     if (pr.get("merged") is not True or pr.get("base", {}).get("ref") != "main"
             or pr.get("base", {}).get("repo", {}).get("full_name") !=
-            "paulozterra/lf-programming-sandbox"
+            route_identity.ROUTE_REPO
             or pr.get("merge_commit_sha") != merge_sha
             or pr.get("head", {}).get("repo", {}).get("full_name") !=
-            "paulozterra/lf-programming-sandbox"):
+            route_identity.ROUTE_REPO):
         deny("PR_NOT_MERGED_ON_MAIN")
     branch = pr.get("head", {}).get("ref", "")
     match = PR_HEAD.fullmatch(branch)

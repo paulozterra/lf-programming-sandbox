@@ -1109,7 +1109,10 @@ def test_r3_06_successor_counts_only_its_own_runs(tmp_path, monkeypatch):
 # R3-07: the attempt ledger and its historical consumers are byte-identical to
 # the base (c91e2305); only the S2 summary universe changed.
 LEDGER_PINNED = {
-    "pilot/orchestrator/chain_contract.py": "d135e3e3ea561e3538e412cc0636f10497b929e1a6466cfb0f00f9ce133e4063",
+    # CHG-1211 (E0, PR 6a, aprobado por el owner el 24/12/2026): el repo se lee de
+    # pilot/config/route_identity.py, con el mismo valor; nada más cambia
+    # (test_chg1211_identity_zone5a).
+    "pilot/orchestrator/chain_contract.py": "4a439acbdb9587f00457cb3a2dae7190f512f2d92d8d78f48ce37567f6577bf9",
     # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
     # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
     # (test_chg1209_identity_zone4b).

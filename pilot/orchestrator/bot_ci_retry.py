@@ -6,11 +6,21 @@ loop indefinitely. No labels, branch changes or PR edits are made.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 
 from pilot.auto_integrate import BOT, accepted_branch_kind
 from pilot.generated_ci_selection import last_executed_ci_run
+from pathlib import Path
+
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 MARK = re.compile(r"<!-- LF_T20_CI_RETRY:([1-9][0-9]*):([0-9a-f]{40}):([1-9][0-9]*) -->")
@@ -20,7 +30,7 @@ MAX = 100
 # listing with BOT alone dropped every bot PR, so T20 never retried in
 # production. Every bot identity check here accepts the three spellings that
 # chain_lots and generated_conflict_recovery already accept.
-BOT_LOGINS = frozenset({BOT, "app/github-actions", "github-actions"})
+BOT_LOGINS = frozenset({BOT, *route_identity.ACTIONS_BOT_ALIASES})
 
 
 def is_bot(login) -> bool:

@@ -17,6 +17,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
 from datetime import datetime, timezone
+import importlib.util
 import time
 import hashlib
 import json
@@ -59,18 +60,29 @@ from pilot.github_tokens import gh_read_env
 from native_lot_binding import next_ready
 from t4_admission import AdmissionBlocked, require_green_base, missing_exam, public_exam_request, registration_variant, protected_test_conflict
 
+# CHG-1211 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pilot/worker_v08"))
 
 ROOT = Path(__file__).resolve().parents[2]
 from pilot.config.project_config import ProjectConfigError, storage, storage_path, template_path_pattern, repo_storage
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 # CHG-0913: a bounded repository-relative path a CP35 code may name.
 CP35_PATH = r"([a-z0-9_.][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_.-]+){1,15})"
 CP35_PATH_SUFFIX = CP35_PATH + r"(?::INSPECT_BRANCH_BEFORE_RETRY)?"
 TRAIN = ".github/workflows/sandbox-train.yml"
 NATIVE = ".github/workflows/worker-native.yml"
 CI = ".github/workflows/ci.yml"
-MERGE_MESSAGE = re.compile(r"Merge PR #([1-9][0-9]*) via sandbox-train")
+MERGE_MESSAGE = re.compile(route_identity.MERGE_SUBJECT_PATTERN)
+# Every spelling of the Actions bot (CHG-0809): only the listings that
+# already accepted the three read it.
+BOT_LOGINS = (route_identity.ACTIONS_BOT, *route_identity.ACTIONS_BOT_ALIASES)
 SAFE_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z")
 
 
@@ -383,7 +395,7 @@ def validated_manual_integration(number: int, head: str) -> str:
     if sha not in set(run("git", "rev-list", "--first-parent", "HEAD").splitlines()):
         deny("MANUAL_INTEGRATION_NOT_TRAIN")
     if run("git", "log", "-1", "--format=%s", sha) != (
-            f"Merge PR #{number} via sandbox-train"):
+            route_identity.merge_subject(number)):
         deny("MANUAL_INTEGRATION_NOT_TRAIN")
     parents = run("git", "rev-list", "--parents", "-n", "1", sha).split()
     if len(parents) != 3 or parents[0] != sha:
@@ -717,7 +729,7 @@ def chg(root: Path, number: int, request: str, reason: str,
                                  "baseline_ref": "standards/baseline/",
                                  "expected_direction": "NON_INCREASING"},
         "security_pin_invalidation": {"invalidates": False, "affected_artifacts": []},
-        "requested_by": "agent:gpt", "approved_by": "paulozterra",
+        "requested_by": "agent:gpt", "approved_by": route_identity.OWNER_LOGIN,
         "evidence": {"pr_url": ""},
     }
     path = root / f"standards/changes/{ident}.json"
@@ -801,7 +813,7 @@ def close_stale_drafts(prefix: str, current: str, request: str | None = None) ->
         ref = str(item.get("headRefName", "")) if isinstance(item, dict) else ""
         login = str((item.get("author") or {}).get("login", "")) if isinstance(item, dict) else ""
         if (ref.startswith(prefix) and ref != prefix + current
-                and login in ("app/github-actions", "github-actions[bot]", "github-actions")):
+                and login in BOT_LOGINS):
             if request is not None:
                 require_open(request, lifecycle_api, root=ROOT)
             run("gh", "pr", "close", str(int(item["number"])), "--repo", REPO, "--delete-branch",
@@ -833,8 +845,7 @@ def close_failed_old_registration_drafts(task: str, head: str, request: str | No
                 or not isinstance(sha, str)
                 or not re.fullmatch(r"[0-9a-f]{40}", sha)
                 or row.get("isDraft") is not True
-                or (row.get("author") or {}).get("login") not in
-                   ("github-actions[bot]", "app/github-actions", "github-actions")):
+                or (row.get("author") or {}).get("login") not in BOT_LOGINS):
             continue
         number = row.get("number")
         if type(number) is not int or number < 1:
@@ -916,7 +927,7 @@ def comment_unrecoverable_conflict(row: dict, all_plans: list, reason: str) -> N
         deny("CONFLICT_RECOVERY_COMMENTS_INVALID")
     if any(marker in str(comment.get("body", ""))
            for comment in comments if isinstance(comment, dict)
-           and (comment.get("user") or {}).get("login") == "github-actions[bot]"):
+           and (comment.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
         return
     require_open(request, lifecycle_api, root=ROOT)
     run("gh", "issue", "comment", str(number), "--repo", REPO, "--body",
@@ -967,7 +978,7 @@ def notify_failed_conflict_replay(row: dict, all_plans: list,
             return
         if any(marker in str(c.get("body", ""))
                for c in comments
-               if (c.get("user") or {}).get("login") == "github-actions[bot]"):
+               if (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
             return
         require_open(request, lifecycle_api, root=ROOT)
         run("gh", "issue", "comment", str(number), "--repo", REPO,
@@ -1883,7 +1894,7 @@ def close_registration_drafts(task: str, comment: str, request: str | None = Non
         # CHG-0925: a re-anchor draft binds the exam too; it is closed with it.
         if (ref.startswith((f"lf/native-registration/{task}-",
                             f"lf/native-registration/reanchor-{task}-"))
-                and login in ("app/github-actions", "github-actions[bot]", "github-actions")):
+                and login in BOT_LOGINS):
             if request is not None:
                 require_open(request, lifecycle_api, root=ROOT)
             run("gh", "pr", "close", str(int(item["number"])), "--repo", REPO, "--delete-branch",
@@ -2280,7 +2291,7 @@ def route_request_metadata(request: str) -> bool:
     # commit, not an unverified file merely placed in pilot/runs/.
     history = run("git", "log", "-1", "--format=%ae",
                   "--", path.relative_to(ROOT).as_posix())
-    return history.strip() == "41898282+github-actions[bot]@users.noreply.github.com"
+    return history.strip() == f"41898282+{route_identity.ACTIONS_BOT}@users.noreply.github.com"
 
 
 GLOBAL_SWEEP_ERRORS = frozenset({
@@ -2379,7 +2390,7 @@ def per_request_block(request: str, phase: str, exc: Exception) -> dict:
                 if isinstance(comments, list) and len(comments) < 100 and not any(
                     marker in str(c.get("body", "")) for c in comments
                     if isinstance(c, dict) and (c.get("user") or {}).get("login")
-                    == "github-actions[bot]"):
+                    == route_identity.ACTIONS_BOT):
                     require_open(request, lifecycle_api, root=ROOT)
                     run("gh", "issue", "comment", str(number), "--repo", REPO,
                         "--body", marker + "\\nCP3.6 BLOCKED: " + code
@@ -2493,7 +2504,7 @@ def comment_task_pack_mismatch(request: str, task: str) -> None:
         deny("TASK_PACK_ISSUE_COMMENTS_INVALID")
     if any(marker in str(row.get("body", "")) for row in comments
            if isinstance(row, dict) and
-           (row.get("user") or {}).get("login") == "github-actions[bot]"):
+           (row.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
         return
     require_open(request, lifecycle_api, root=ROOT)
     run("gh", "issue", "comment", str(issue_number), "--repo", REPO,
@@ -2916,8 +2927,7 @@ def open_bot_drafts(prefix: str) -> list[str]:
         deny("PENDING_DRAFT_LIST_INVALID")
     return [str(item["headRefName"]) for item in rows
             if isinstance(item, dict) and str(item.get("headRefName", "")).startswith(prefix)
-            and str((item.get("author") or {}).get("login", "")) in
-                ("app/github-actions", "github-actions[bot]", "github-actions")]
+            and str((item.get("author") or {}).get("login", "")) in BOT_LOGINS]
 
 
 def draft_file(ref: str, path: str) -> bytes | None:
@@ -3526,7 +3536,7 @@ def retire_recovery_block(request, row, state=None):
     pr = api(f"pulls/{number}")
     merged = pr.get("merged")
     if (pr.get("number") != number or type(merged) is not bool
-            or pr.get("user", {}).get("login") != "github-actions[bot]"
+            or pr.get("user", {}).get("login") != route_identity.ACTIONS_BOT
             or pr.get("base", {}).get("ref") != "main"
             or pr.get("head", {}).get("sha") != row["blocked_pr_head"]
             or not re.fullmatch(r"lf/chain-blocked/" + re.escape(request)

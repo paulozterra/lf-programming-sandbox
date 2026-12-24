@@ -246,7 +246,8 @@ def test_repository_owner_and_name():
     assert (ri.ROUTE_OWNER, ri.ROUTE_NAME, ri.OWNER_LOGIN) == ("paulozterra", "lf-programming-sandbox", "paulozterra")
     for path, name in (("pilot/auto_integrate.py", "REPOSITORY"),
                        ("pilot/orchestrator/native_verified_integration.py", "REPOSITORY"),
-                       ("pilot/orchestrator/chain_lots.py", "REPO"),
+                       # CHG-1211: chain_lots.REPO reads the module now
+                       # (test_chg1211_identity_zone5a compares it).
                        ("pilot/train_handoff.py", "REPO")):
         assert module_constant(path, name) == ri.ROUTE_REPO, path
 
