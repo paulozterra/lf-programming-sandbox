@@ -90,8 +90,6 @@ def code(exc) -> str:
 def test_zone_has_no_identity_literal_left(rel):
     kinds = inventory()["kinds"]
     for kind in REPLACED_KINDS:
-        if (kind, rel) == ("owner", "pilot/orchestrator/native_verified_integration.py"):
-            continue    # outside the approval of its PINNED hash (see below)
         assert rel not in kinds[kind], (kind, rel)
 
 
@@ -138,14 +136,76 @@ def test_constants_equal_their_literals():
     assert route_identity.OWNER_LOGIN == OLD_OWNER
 
 
-def test_cp35_owner_approver_stays_literal():
-    """The owner's approval of the PINNED hash covers repository, bot, merge
-    subject and checks; the CHG approver login of CP3.5 is the owner's own
-    identity and stays a literal (listed in the inventory) until the owner says."""
+def test_cp35_approver_reads_the_module():
+    """Second approval of the owner (24/12/2026): the login that approves the
+    CHGs of CP3.5 is route_identity.OWNER_LOGIN; changes.py keeps the only
+    owner literal, for the final PR."""
     text = (ORCH / "native_verified_integration.py").read_text("utf-8")
-    assert '"requested_by": "agent:gpt", "approved_by": "paulozterra",' in text
-    assert set(inventory()["kinds"]["owner"]) == {"pilot/orchestrator/native_verified_integration.py",
-                                                   "standards/tools/changes.py"}
+    assert '"requested_by": "agent:gpt", "approved_by": route_identity.OWNER_LOGIN,' in text
+    assert set(inventory()["kinds"]["owner"]) == {"standards/tools/changes.py"}
+
+
+def _chg_bytes(module, *args):
+    return (json.dumps(module.chg_payload(*args), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def _old_nvi():
+    """native_verified_integration.py as it is on main before CHG-1213."""
+    import importlib.util
+    done = subprocess.run(["git", "-C", str(ROOT), "show",
+                           "fa33f735500d4d0f1a9669e319ae78346c3cd4f2:pilot/orchestrator/native_verified_integration.py"],
+                          capture_output=True, text=True, timeout=60)
+    if done.returncode:
+        pytest.skip("main before CHG-1213 is not in this clone")
+    path = ORCH / "_chg1213_old_nvi.py"
+    try:
+        path.write_text(done.stdout, "utf-8")
+        spec = importlib.util.spec_from_file_location("chg1213_old_nvi", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        path.unlink(missing_ok=True)
+    return module
+
+
+CP35_CASES = [
+    (58, "candidate", 999, "c" * 64, ["db/migration/V001__test.sql"], None),
+    (2401, "req1571frontend4", 51258652810, "d" * 64, ["frontend/src/app/saly-adelantos/page.tsx"],
+     {"generator": "api-client", "paths": ["frontend/src/api/schema.d.ts"]}),
+    (2999, "req9backend1", 1, "0" * 64, ["b.java", "a.java"], {"generator": None, "paths": []}),
+]
+
+
+@pytest.mark.parametrize("case", CP35_CASES, ids=lambda c: c[1])
+def test_cp35_chg_same_bytes_as_main(case):
+    assert _chg_bytes(nvi, *case) == _chg_bytes(_old_nvi(), *case)
+
+
+def test_cp35_chgs_on_main_are_rebuilt_byte_for_byte():
+    """Every CP3.5 CHG stored on main, rebuilt from its own fields with this
+    code, gives the same bytes (the pr_url is filled after the PR exists)."""
+    seen = 0
+    for path in sorted((ROOT / "standards/changes").glob("CHG-*.json")):
+        stored = json.loads(path.read_text("utf-8"))
+        title = stored.get("title", "")
+        if not title.startswith("CP3.5: integración verificada nativa "):
+            continue
+        m = re.fullmatch(r"CP3\.5: integración verificada nativa (\S+) \(run ([0-9]+)\)", title)
+        sha = re.search(r"SHA-256 ([0-9a-f]{64})", stored["reason"])
+        if not (m and sha and "derived" in stored
+                and stored["trigger"]["reference"] == "CP3.5 autorizado por Paulo; PR draft automático de PASS nativo"):
+            continue        # older CHG layouts, written by earlier code
+        derived = {"generator": stored["derived"]["generator"], "paths": stored["derived"]["paths"]}
+        ident = stored["change_id"]
+        worker = [p for p in stored["affected"]["paths"]
+                  if p not in derived["paths"] and p not in (f"standards/changes/{ident}.json", "standards/CAMBIOS.md")]
+        rebuilt = nvi.chg_payload(int(ident[4:]), m.group(1), int(m.group(2)), sha.group(1), worker, derived)
+        rebuilt["evidence"] = stored["evidence"]
+        if rebuilt != stored:
+            continue        # written before a later field change of CP3.5
+        assert (json.dumps(rebuilt, ensure_ascii=False, indent=2) + "\n").encode("utf-8") == path.read_bytes(), path
+        seen += 1
+    assert seen >= 39       # 39 of the 42 on main (fa33f735); the other 3 predate "derived"
 
 
 def test_validate_checks_default_is_the_same_list():
