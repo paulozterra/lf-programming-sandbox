@@ -101,12 +101,12 @@
  ],
  "totals": {
   "repo": {
-   "files": 3,
-   "uses": 3
+   "files": 0,
+   "uses": 0
   },
   "owner": {
-   "files": 2,
-   "uses": 2
+   "files": 1,
+   "uses": 1
   },
   "name": {
    "files": 0,
@@ -117,8 +117,8 @@
    "uses": 0
   },
   "merge_subject": {
-   "files": 4,
-   "uses": 5
+   "files": 1,
+   "uses": 1
   },
   "repo_env_guard": {
    "files": 20,
@@ -129,16 +129,16 @@
    "uses": 32
   },
   "bot": {
-   "files": 12,
-   "uses": 20
+   "files": 11,
+   "uses": 19
   },
   "bot_alias": {
    "files": 3,
    "uses": 3
   },
   "required_check": {
-   "files": 4,
-   "uses": 27
+   "files": 2,
+   "uses": 18
   },
   "project_ref": {
    "files": 1,
@@ -158,22 +158,14 @@
   }
  },
  "kinds": {
-  "repo": {
-   "pilot/auto_integrate.py": 1,
-   "pilot/orchestrator/native_verified_integration.py": 1,
-   "pilot/train_handoff.py": 1
-  },
+  "repo": {},
   "owner": {
-   "pilot/orchestrator/native_verified_integration.py": 1,
    "standards/tools/changes.py": 1
   },
   "name": {},
   "head_filter": {},
   "merge_subject": {
-   "pilot/auto_integrate.py": 1,
-   "pilot/orchestrator/pg06_baseline.py": 1,
-   "pilot/sandbox_train.py": 1,
-   "pilot/train_handoff.py": 2
+   "pilot/sandbox_train.py": 1
   },
   "repo_env_guard": {
    "pilot/auto_integrate.py": 1,
@@ -231,7 +223,6 @@
    ".github/workflows/native-verified-integration.yml": 2,
    ".github/workflows/pg37-evidence.yml": 2,
    ".github/workflows/t7-request.yml": 2,
-   "pilot/auto_integrate.py": 1,
    "pilot/github_tokens.py": 1,
    "pilot/orchestrator/bot_ci_retry.py": 1,
    "pilot/orchestrator/chain_lots.py": 1,
@@ -245,8 +236,6 @@
   },
   "required_check": {
    ".github/workflows/ci.yml": 12,
-   "pilot/auto_integrate.py": 7,
-   "pilot/orchestrator/pg06_baseline.py": 2,
    "pilot/sandbox_train.py": 6
   },
   "project_ref": {

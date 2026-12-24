@@ -569,7 +569,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # its pull_request Train cancelled by a later one) gets one Train by
     # workflow_dispatch after a 2-minute grace; a cancelled one is re-dispatched
     # up to TRAIN_REDISPATCH_LIMIT. Bot labels keep R4 (test_chg1201_clean_label_train).
-    "pilot/auto_integrate.py": "b6580730ecbc0be903715563a70dad61d7f550c01ca44baadec6bcfaf8248568",
+    # CHG-1213 (E0, PR 6b, aprobado por el owner el 24/12/2026): el repo, el bot, el
+    # asunto del merge y los checks requeridos se leen de pilot/config/route_identity.py,
+    # con los mismos valores; nada más cambia (test_chg1213_identity_zone6b).
+    "pilot/auto_integrate.py": "655db79d72648190fc76383d86a470fa1337571413abff122f7210920fc422f4",
     # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
     # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
     # (test_chg1209_identity_zone4b).
@@ -613,8 +616,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1065 (decisión del owner, 19/12/2026): next_chg numera solo dentro del rango
     # de la ruta (standards/changes/ranges.json, 2000-2999); el resto de la
     # integración no cambia (test_chg1065_ranges).
+    # CHG-1213 (E0, PR 6b, aprobado por el owner el 24/12/2026): el repo y el owner que
+    # aprueba los CHG se leen de pilot/config/route_identity.py,
+    # con los mismos valores; nada más cambia (test_chg1213_identity_zone6b).
     "pilot/orchestrator/native_verified_integration.py":
-        "533e071986d647f1d6e3123ee328d2480227b4bc31180b9f6c89489320779cfc",
+        "184074bc761ac1a5d5b6161c9c941923ace5f508f1f385df478c0183ec1f2313",
 }
 
 
