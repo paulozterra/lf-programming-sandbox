@@ -11,6 +11,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.config.project_config import storage_path, storage
 
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,15 @@ import re
 import subprocess
 import tempfile
 
-REPO = "paulozterra/lf-programming-sandbox"
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
 SCHEMA = "LF_NATIVE_VISIBLE_FEEDBACK_V1"
 CMD_KEYS = frozenset({"name", "status", "reason", "returncode",
                        "stdout_excerpt", "stderr_excerpt"})
@@ -195,7 +204,7 @@ def publish(run, api, repo: str, root: Path, task: str, sha: str,
         deny("PUBLISH_5")
     if any(key in str(c.get("body") or "")
            for c in comments if isinstance(c, dict)
-           and (c.get("user") or {}).get("login") == "github-actions[bot]"):
+           and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
         return "FEEDBACK_ALREADY_PUBLISHED"
     body = (key + "\nFeedback visible del Worker nativo (sin examen oculto).\n\n"
             + "**Tarea:** `" + task + "`\n"

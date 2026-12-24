@@ -13,6 +13,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.config.project_config import storage_path, storage
 
+import importlib.util
 import io
 from datetime import datetime, timezone
 import json
@@ -26,6 +27,14 @@ from pathlib import Path
 
 from native_attempt_guard import validate_attempt_history
 from github_network_retry import transport_read
+
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _MANUAL_TITLE = re.compile(r"lf-native-(?:(req-[1-9][0-9]*)-)?([a-z][a-z0-9_-]{0,31})-a([1-3])(?:-([0-9a-f]{40}))?\Z")
@@ -370,7 +379,7 @@ def admit_attempt(
     proposal_branch: str | None = None, github_output: Path | None = None,
     route_retry: bool = False,
 ) -> int:
-    if (repository != "paulozterra/lf-programming-sandbox" or
+    if (repository != route_identity.ROUTE_REPO or
         not token or _TASK.fullmatch(task or "") is None or
         (attempt is not None and (type(attempt) is not int or not 1 <= attempt <= 3)) or
         type(run_id) is not int or run_id <= 0 or run_attempt != 1 or

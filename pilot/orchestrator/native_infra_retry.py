@@ -18,11 +18,21 @@ from __future__ import annotations
 
 from pilot.orchestrator.request_lifecycle import RequestStateError
 
+import importlib.util
 import re
 
 from pilot.worker_v08.native_proposal_push_guard import (
     ProposalPushBlocked, validate_proposal_only,
 )
+from pathlib import Path
+
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 AUTO = re.compile(r"lf-native-auto-lf/native-proposal/([a-z][a-z0-9_-]{0,31})-([0-9a-f]{40})\Z")
@@ -248,7 +258,7 @@ def rehearse(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true", required=True)
     parser.add_argument("--task", required=True)
     parser.add_argument("--before-run", type=int)
-    parser.add_argument("--repo", default="paulozterra/lf-programming-sandbox")
+    parser.add_argument("--repo", default=route_identity.ROUTE_REPO)
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]
     calls = [0]

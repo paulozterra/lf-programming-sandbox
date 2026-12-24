@@ -16,6 +16,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 from pilot.config.project_config import ProjectConfigError, storage_path, storage
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -31,6 +32,14 @@ from pilot.worker_v08.native_route_defect import (
 from pilot.worker_v08.native_proposal_push_guard import (
     ProposalPushBlocked, validate_proposal_only,
 )
+
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 RUN_HISTORY = "actions/workflows/worker-native.yml/runs?per_page=100"
 RETRY_TITLE = re.compile(
@@ -171,7 +180,7 @@ def comment_defect(run, api, repo: str, evidence: dict,
         raise ValueError("ROUTE_DEFECT_COMMENT_HISTORY_INCOMPLETE")
     if any(marker in str(c.get("body") or "") for c in comments
            if isinstance(c, dict)
-           and (c.get("user") or {}).get("login") == "github-actions[bot]"):
+           and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
         return "ROUTE_DEFECT_ALREADY_RECORDED"
     body = (marker + "\n**ROUTE_DEFECT confirmado:** el intento "
             + str(evidence["attempt"]) + "/3 de `" + task + "` (SHA `" + sha
@@ -273,7 +282,7 @@ def comment_resubmit(run, api, repo: str, number: int, task: str,
     comments = _comments(run, repo, number, api_list)
     if any(marker in str(c.get("body") or "") for c in comments
            if isinstance(c, dict) and
-           (c.get("user") or {}).get("login") == "github-actions[bot]"):
+           (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
         return "ROUTE_DEFECT_RESUBMIT_ALREADY_NOTIFIED"
     msg = (marker + "\n**REENVÍO REQUERIDO:** `" + task + "` SHA `"
            + sha + "`: " + reason

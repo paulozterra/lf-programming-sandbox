@@ -27,10 +27,19 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parent))
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2] / "vendor/programming-agent/src"))
 
+import importlib.util
 import re
 import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
+
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 SCHEMA = "LF_NATIVE_FORMAT_FIX_V1"
 # Deterministic format checks and the formatter goal that fixes what they report.
@@ -265,7 +274,7 @@ def section(report: dict | None, budget: int, artifact_hint: str) -> str:
 # R3-07) and is not edited: the format fix of an attempt is a separate comment
 # with its own marker, published by the step after the T22 feedback.
 
-REPO = "paulozterra/lf-programming-sandbox"
+REPO = route_identity.ROUTE_REPO
 MAX_REPORT_BYTES = 1_500_000
 COMMENT_BUDGET = 60_000
 ARTIFACT = "native-format-fix"
@@ -355,7 +364,7 @@ def publish(run_cmd, api, repo: str, control: Path, task: str, sha: str, attempt
         if len(rows) < 100:
             break
     if any(key in str(c.get("body") or "") for c in comments if isinstance(c, dict)
-           and (c.get("user") or {}).get("login") == "github-actions[bot]"):
+           and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT):
         return "FORMAT_FIX_ALREADY_PUBLISHED"
     if len(comments) >= delivery.MAX - COMMENT_HEADROOM:
         return "FORMAT_FIX_SKIPPED_ISSUE_NEAR_COMMENT_LIMIT"

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -17,6 +18,14 @@ import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from unittest.mock import patch
+
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 PIN_WORKER = "298307e2f9cac72abfde2b181f3554b0e28bad24"
 PIN_ADAPTER = "5c981dfc77f8ffee1aa3cd66ab08a3b4d0051e2e"
@@ -193,7 +202,7 @@ def validate_common(private: Path) -> None:
     # its single target / holdout as a global authority for exercise-2.
     if (config.get("worker_commit") != PIN_WORKER
         or config.get("cost_adapter_source_commit") != PIN_ADAPTER
-        or config.get("source_repo") != "paulozterra/lf-programming-sandbox"):
+        or config.get("source_repo") != route_identity.ROUTE_REPO):
         block("PILOT_MANIFEST_SOURCE_DRIFT")
     if (config.get("limits") != {
             **LIMITS, "max_output_tokens": 8000, "allow_deletions": False,

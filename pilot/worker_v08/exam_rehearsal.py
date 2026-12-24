@@ -19,12 +19,21 @@ from pilot.config.project_config import storage_path, storage
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+
+# CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[1] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
 
 # A delayed/replayed step cannot reuse an old local admission.
 GATE_MAX_AGE_NS = 60 * 1_000_000_000
@@ -114,7 +123,7 @@ def pending_exam(data: Path, task: str) -> dict | None:
                 or not SHA64.fullmatch(sha)
                 or request_for_task(task, root=data, registered=False) != request):
             return None
-        project = meta.get("project_ref") if isinstance(meta.get("project_ref"), str) else "lf_java"
+        project = meta.get("project_ref") if isinstance(meta.get("project_ref"), str) else route_identity.PROJECT_REF
         return {"request": request, "holdout_ref": ref, "holdout_sha256": sha, "project_ref": project}
     except Exception:
         return None
