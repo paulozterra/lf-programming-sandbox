@@ -620,7 +620,7 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # aprueba los CHG se leen de pilot/config/route_identity.py,
     # con los mismos valores; nada más cambia (test_chg1213_identity_zone6b).
     "pilot/orchestrator/native_verified_integration.py":
-        "184074bc761ac1a5d5b6161c9c941923ace5f508f1f385df478c0183ec1f2313",
+        "4f4b3908873715f2a815f4601e9292441b260f52041ceeaee501593e38255000",
 }
 
 

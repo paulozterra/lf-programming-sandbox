@@ -90,17 +90,18 @@ def code(exc) -> str:
 def test_zone_has_no_identity_literal_left(rel):
     kinds = inventory()["kinds"]
     for kind in REPLACED_KINDS:
+        if (kind, rel) == ("owner", "pilot/orchestrator/native_verified_integration.py"):
+            continue    # outside the approval of its PINNED hash (see below)
         assert rel not in kinds[kind], (kind, rel)
 
 
 def test_only_the_final_pr_keeps_repo_merge_and_owner_literals():
     """After 6b, outside the module, the repository literal is gone; the merge
-    subject and the owner remain only in the files of the final PR that the
-    owner merges by hand (pilot/sandbox_train*.py, standards/tools/changes.py)."""
+    subject remains only in pilot/sandbox_train.py, in the final PR that the
+    owner merges by hand."""
     kinds = inventory()["kinds"]
     assert kinds["repo"] == {}
     assert set(kinds["merge_subject"]) == {"pilot/sandbox_train.py"}
-    assert set(kinds["owner"]) == {"standards/tools/changes.py"}
     assert set(kinds["required_check"]) == {".github/workflows/ci.yml", "pilot/sandbox_train.py"}
 
 
@@ -135,7 +136,16 @@ def test_constants_equal_their_literals():
     for command in ("time-service-lint", "time-service-build"):
         assert pg06_baseline.COMMANDS[command][1] == "backend (Maven verify)"
     assert route_identity.OWNER_LOGIN == OLD_OWNER
-    assert '"approved_by": route_identity.OWNER_LOGIN' in (ORCH / "native_verified_integration.py").read_text()
+
+
+def test_cp35_owner_approver_stays_literal():
+    """The owner's approval of the PINNED hash covers repository, bot, merge
+    subject and checks; the CHG approver login of CP3.5 is the owner's own
+    identity and stays a literal (listed in the inventory) until the owner says."""
+    text = (ORCH / "native_verified_integration.py").read_text("utf-8")
+    assert '"requested_by": "agent:gpt", "approved_by": "paulozterra",' in text
+    assert set(inventory()["kinds"]["owner"]) == {"pilot/orchestrator/native_verified_integration.py",
+                                                   "standards/tools/changes.py"}
 
 
 def test_validate_checks_default_is_the_same_list():

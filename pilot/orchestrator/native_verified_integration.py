@@ -257,7 +257,7 @@ def chg_payload(number: int, task: str, run_id: int, patch_sha: str,
                                   "baseline_ref": "standards/baseline/",
                                   "expected_direction": "NON_INCREASING"},
         "security_pin_invalidation": {"invalidates": False, "affected_artifacts": []},
-        "requested_by": "agent:gpt", "approved_by": route_identity.OWNER_LOGIN,
+        "requested_by": "agent:gpt", "approved_by": "paulozterra",
         "evidence": {"pr_url": ""},
     }
 
