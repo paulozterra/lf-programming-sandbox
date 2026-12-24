@@ -697,7 +697,11 @@ def sweep_side(tree: Path, case: dict, token: str, label: str, out_dir: Path) ->
     if remaining is None or remaining < case["max_calls"] + QUOTA_MARGIN:
         return {"status": "REHEARSAL_QUOTA_INSUFFICIENT", "quota_before": remaining,
                 "facts": {"status": "REHEARSAL_QUOTA_INSUFFICIENT"}}
-    sha = side_sha(case, label)
+    # CHG-1212: both sides sweep the same main (the base commit, on main and
+    # with its own main CI); only the code differs. Before, the ref side swept
+    # its own commit as if it were main, which has no main CI: the sweep
+    # stopped at WAITING_MAIN_CI after one call and compared nothing.
+    sha = case["base_sha"]
     report = out_dir / "sweep.json"
     run = execute([sys.executable, "-I", str(Path(__file__).with_name("dry_sweep.py")), str(tree), sha,
                    str(report), str(case["max_calls"])], tree, clean_env(token), timeout=25 * 60)
@@ -711,8 +715,43 @@ def sweep_side(tree: Path, case: dict, token: str, label: str, out_dir: Path) ->
                       "gh_calls": value.get("gh_calls"),
                       "writes_intercepted": len(value.get("writes_intercepted") or []),
                       "writes_executed": value.get("writes_executed", 0),
-                      "calls_used": (remaining - after) if after is not None else None}
+                      "calls_used": (remaining - after) if after is not None else None,
+                      "sweep_main": sha, "sweep_finished": sweep_finished(value)}
     return value
+
+
+# CHG-1212: what process() returns, alone, when it stops before sweeping.
+SWEEP_GATE_STATUSES = frozenset({"WAITING_MAIN_CI", "GITHUB_CI_ATASCADO", "IGNORED_SOURCE_EVENT"})
+
+
+def sweep_finished(value: dict) -> bool:
+    """CHG-1212: the side swept main to the end: dry_sweep finished without a
+    crash or the call cap, and process() went past its main CI gate (a lone
+    gate status means it compared nothing)."""
+    if value.get("status") != "REHEARSAL_SWEEP_DONE" or value.get("error"):
+        return False
+    outcomes = value.get("outcomes")
+    if not isinstance(outcomes, list):
+        return False
+    return not (len(outcomes) == 1 and isinstance(outcomes[0], dict)
+                and outcomes[0].get("status") in SWEEP_GATE_STATUSES)
+
+
+def sweep_unfinished(case: dict, sides: dict) -> list[str]:
+    """CHG-1212: the sweep-dry sides that did not finish the sweep, so the
+    rehearsal compared nothing there. The base side may skip without the reader
+    App only in the PR self-test (no secrets there); a dispatch needs both."""
+    unfinished = []
+    for label in ("base", "ref"):
+        facts = (sides.get(label) or {}).get("facts")
+        if not isinstance(facts, dict):
+            continue                    # a missing side already fails
+        if (label == "base" and case.get("id") != "dispatch"
+                and facts.get("status") == "SKIPPED_NO_READER_APP"):
+            continue
+        if facts.get("sweep_finished") is not True:
+            unfinished.append(label)
+    return unfinished
 
 
 def t9_side(tree: Path, case: dict, token: str, out_dir: Path) -> dict:
@@ -1507,8 +1546,10 @@ def cmd_compare(args) -> int:
     notes = record_notes(case["expect"], sides)
     missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
     stalled = reference_lot_stalled(sides) if case["kind"] == "reference-lot" else []
+    unswept = sweep_unfinished(case, sides) if case["kind"] == "sweep-dry" else []
     verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
                "REHEARSAL_REFERENCE_LOT_NO_COMMANDS:" + ",".join(stalled) if stalled else
+               "REHEARSAL_SWEEP_NOT_FINISHED:" + ",".join(unswept) if unswept else
                "EXPECTATIONS_MET" if expectations and all(r["ok"] for r in expectations) else
                "EXPECTATIONS_NOT_MET" if expectations else "RECORDED")
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
@@ -1534,8 +1575,9 @@ def cmd_compare(args) -> int:
     # A rehearsal records outcomes, it never fails on them (an expected FAIL
     # of the rehearsed code is a result). Only the self-test enforces its
     # expectations, and a missing side always fails, as does a reference-lot
-    # side whose Worker ran no command with nothing stopping it (CHG-1210).
-    if missing or stalled or (args.enforce and verdict != "EXPECTATIONS_MET"):
+    # side whose Worker ran no command with nothing stopping it (CHG-1210), as
+    # does a sweep-dry side that did not finish the sweep (CHG-1212).
+    if missing or stalled or unswept or (args.enforce and verdict != "EXPECTATIONS_MET"):
         print(f"::error title=Ensayo::{verdict}")
         return 1
     return 0
