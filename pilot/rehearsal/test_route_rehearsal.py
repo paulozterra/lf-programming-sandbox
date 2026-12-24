@@ -1969,6 +1969,111 @@ def test_reference_lot_runs_in_the_workers_environment_with_no_token(monkeypatch
     assert diff["changed"] == ["worker_preflight"]
 
 
+def _reference_lot_worker():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "chg1210_reference_lot_worker", ROOT / "pilot/rehearsal/reference_lot_worker.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+PAGE_BLANK_CONTEXT = ('"use client";\n\nimport { View } from "@/lib/view";\n\n'
+                      'export default function Page() {\n  return <View />;\n}\n')
+PAGE_CODE_CONTEXT = ('"use client";\nimport { View } from "@/lib/view";\n'
+                     'export default function Page() {\n  return <View />;\n}\n')
+
+
+@pytest.mark.parametrize("page", (PAGE_BLANK_CONTEXT, PAGE_CODE_CONTEXT))
+def test_reference_lot_proposal_patch_applies(page, tmp_path):
+    """CHG-1210: the synthetic proposal's patch is git diff's output untouched,
+    so it applies whatever the page's context lines are. With the patch
+    stripped (CHG-1203), a page whose hunk ends on an empty line (req-1571's
+    Home page once its FRONTEND lot entered main) gave the Worker a corrupt
+    patch and no visible command ran."""
+    rlw = _reference_lot_worker()
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t.invalid",
+           "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    target = tmp_path / "page.tsx"
+    target.write_text(page, "utf-8")
+    subprocess.run([*git, "add", "page.tsx"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "page"], check=True)
+    target.write_text(rlw.synthetic_page(page, 90_000, "page.tsx"), "utf-8")
+    patch = rlw.diff_patch(tmp_path)
+    assert 85_000 <= len(patch.encode("utf-8")) <= 92_000
+    stripped = patch.strip() + "\n"
+    subprocess.run([*git, "checkout", "-q", "page.tsx"], check=True)
+    check = subprocess.run([*git, "apply", "--check", "-"], input=patch, text=True,
+                           capture_output=True)
+    assert check.returncode == 0, check.stderr
+    old = subprocess.run([*git, "apply", "--check", "-"], input=stripped, text=True,
+                         capture_output=True)
+    if page is PAGE_BLANK_CONTEXT:
+        assert patch.endswith("\n \n") and old.returncode != 0 and "corrupt patch" in old.stderr
+    else:   # the same bytes as before whenever the hunk does not end on an empty line
+        assert stripped == patch and old.returncode == 0
+
+
+RAN = ["frontend-install:PASS", "frontend-lint:PASS"]
+
+
+def _lot_side(**facts):
+    base = {"status": "REHEARSAL_REFERENCE_LOT_DONE", "worker_preflight": "PASS",
+            "patch_bytes": 89_957, "patch_limit": 120_000, "commands": RAN}
+    return {"facts": {**base, **facts}}
+
+
+@pytest.mark.parametrize("enforce", (False, True))
+def test_reference_lot_is_red_when_the_worker_runs_no_command(enforce, tmp_path, monkeypatch):
+    """CHG-1210: dispatched by hand (no enforcement) too, a reference-lot side
+    whose Worker ran no visible command while nothing stopped it (preflight
+    PASS, patch within the limit) fails the run; the corrupt-patch run of
+    24/12 (51604219469) was green with every command NOT_RUN."""
+    case = dict(_flyway_case([]), kind="reference-lot", undo="")
+    stalled = _lot_side(commands=[], proposal_reason="PATCH_REJECTED: corrupt patch")
+    for label, sides in (("ref", {"base": _lot_side(), "ref": stalled}),
+                         ("base,ref", {"base": stalled, "ref": stalled}),
+                         ("ref", {"base": _lot_side(), "ref": {"facts": {"status": "REHEARSAL_REFERENCE_LOT_ERROR"}}}),
+                         ("base", {"base": {"facts": {"status": "REHEARSAL_REFERENCE_LOT_NO_REPORT"}},
+                                   "ref": _lot_side()})):
+        folder = tmp_path / label.replace(",", "-") / str(len(list(tmp_path.iterdir())))
+        assert _compare(folder, monkeypatch, case, sides, enforce=enforce) == 1
+        [artifact] = (folder / "res").glob("*.json")
+        assert json.loads(artifact.read_text())["verdict"] == "REHEARSAL_REFERENCE_LOT_NO_COMMANDS:" + label
+    if not enforce:     # by hand, two sides that ran their commands stay a result
+        assert _compare(tmp_path / "ok", monkeypatch, case,
+                        {"base": _lot_side(), "ref": _lot_side()}, enforce=False) == 0
+
+
+def test_reference_lot_keeps_a_refusal_of_the_rehearsed_code_as_a_result(tmp_path, monkeypatch):
+    """CHG-1210: a failing preflight (CHG-1202's base side) or a proposal over
+    the lot's limit (CHG-1203's base side) runs no command by design: still a
+    result, red only under the self-test's expectations."""
+    case = dict(_flyway_case([]), kind="reference-lot", undo="")
+    for name, side in (("preflight", _lot_side(commands=[], worker_preflight="TRACKED_SOURCE_UNIVERSE_MISMATCH")),
+                       ("limit", _lot_side(commands=[], patch_limit=60_000))):
+        assert _compare(tmp_path / name, monkeypatch, case,
+                        {"base": side, "ref": _lot_side()}, enforce=False) == 0
+    assert rr.reference_lot_stalled({"base": None, "ref": _lot_side()}) == []
+
+
+def test_reference_lot_self_test_cases_are_not_stalled():
+    """The pinned reference-lot cases expect no command only where the rehearsed
+    code refuses (preflight or limit): the new rule never contradicts them."""
+    cases = json.loads((ROOT / "pilot/rehearsal/self_test_cases.json").read_text())["cases"]
+    for case in (c for c in cases if c["kind"] == "reference-lot"):
+        for label in ("base", "ref"):
+            want = {e["fact"]: e["equals"] for e in case["expect"]
+                    if e.get("side") == label and "equals" in e}
+            if want.get("expected_green_failed") == []:
+                continue        # the commands ran
+            refused = (want.get("worker_preflight", "PASS") != "PASS"
+                       or "max_patch_bytes" in str(want.get("proposal_reason", ""))
+                       or want.get("patch_limit") == 60000)
+            assert refused, (case["id"], label)
+
+
 def test_wake_ready_runs_on_the_sides_with_only_the_read_token(monkeypatch, tmp_path):
     """CHG-1154: the programmer wake step on the real req1571frontend4, as of
     its CP3.6 runs; the generic side jobs, only the job's read token."""
