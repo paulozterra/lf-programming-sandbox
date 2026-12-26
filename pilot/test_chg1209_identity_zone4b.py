@@ -392,5 +392,8 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                           "*.py", "*.sh", "*.yml", ":!*test_*.py"],
                          capture_output=True, text=True, check=True).stdout.split()
     expected = {".github/workflows/ci.yml", "pilot/config/route_identity.py",
-                "pilot/config/route_identity_inventory.py", *zones, *ZONE4B}
+                "pilot/config/route_identity_inventory.py", *zones, *ZONE4B,
+                # CHG-1214 (E0, final A): the Train reads its required checks,
+                # and its lock names the module among the protected paths.
+                "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py"}
     assert sorted(out) == sorted(p for p in expected if not fnmatch.fnmatch(p, "*test_*.py"))

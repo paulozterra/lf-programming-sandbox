@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1214",
+  "title": "E0, final A: el Train lee sus checks requeridos del módulo, y el módulo entra a su candado",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (26/12/2026): PR final de E0 en dos; A agrega pilot/config/route_identity.py a check_tooling_unchanged y REQUIRED lee REQUIRED_PR_CHECKS, nada más."
+  },
+  "reason": "Encargo del owner (E0, PR final A, decisión del 26/12/2026), sobre main `7acf93a4` (#1631 integrado). Como pide el punto 1 de `pilot/ekb/README-train-maintenance.md`, este PR aísla el cambio del candado y de la lista de checks requeridos del Train; lo demás del Train (guardas, asunto del merge, bot) va en el PR final B, cuando este esté en main. Este PR lo fusiona el owner a mano: el Train lo rechaza por diseño (`BRANCH_CONFLICT_TOOLING_CHANGED`).\n\n**Qué cambia (solo esto).**\n1. `pilot/sandbox_train.py`: `REQUIRED = route_identity.REQUIRED_PR_CHECKS`, con el módulo cargado por su ruta (`pilot/config/route_identity.py`), nunca de `sys.path`. Los mismos 6 checks, en el mismo orden.\n2. `pilot/sandbox_train_merge.py`: `check_tooling_unchanged` suma `pilot/config/route_identity.py` a sus rutas protegidas, junto a `standards/tools/` y `pilot/sandbox_train*.py`.\n3. `pilot/ekb/README-train-maintenance.md`: la ruta nueva en el alcance del procedimiento.\n\n**El cambio del candado, y por qué.** El Train corre con el código de main y exige los checks de `REQUIRED`. Hasta hoy esa lista estaba escrita dentro de `sandbox_train.py`, que está protegido: cambiarla exigía el merge manual del owner. Si el Train la lee del módulo y el módulo no estuviera protegido, un PR que cambiara `route_identity.py` (por ejemplo, quitando un check) entraría por el Train y bajaría lo que el Train exige, sin el owner. Por eso el módulo entra al candado con la misma regla: un PR que lo toque da `BRANCH_CONFLICT_TOOLING_CHANGED` y sigue el procedimiento manual. Es un candado más amplio, no más débil: las rutas de antes siguen protegidas igual, y solo se agrega ese archivo exacto (no `pilot/config/` entero: el inventario y la configuración del proyecto siguen pasando por el Train). Efecto en el resto de la ruta: Política C (`auto_integrate.REQUIRED`, CHG-1213) lee ya la misma lista del módulo, que desde ahora también queda bajo el candado. Ningún PR abierto ni ninguna familia de PR de bot toca `route_identity.py`.\n\n**Regla 8: qué hacía y qué conserva.**\n\n| Pieza | Antes | Después |\n|---|---|---|\n| `sandbox_train.REQUIRED` | tupla literal de 6 checks | `route_identity.REQUIRED_PR_CHECKS`, la misma tupla en el mismo orden |\n| `check_tooling_unchanged` | `standards/tools/`, `pilot/sandbox_train*.py` | lo mismo, más `pilot/config/route_identity.py` |\n| el resto del Train | — | sin cambios (va en el final B) |\n| `sandbox-train.yml` | corre las pruebas del Train y `sandbox_train.py` desde main | sin cambios; `route_identity.py` está en el mismo checkout |\n\n**Los 6 checks** (`REQUIRED`, en este orden): `backend (Maven verify)`, `frontend (lint, tipos, build)`, `estándares (catálogo y checks)`, `infra local (docker compose)`, `Worker pilot (offline budget, policy, vendor integrity)`, `native push policy (offline only)`. Coinciden con el literal que reemplazan y con la regla de la rama `main` (`rules/branches/main`, leída el 26/12/2026: los mismos 6, en el mismo orden).\n\n**Inventario.** Checks requeridos: de 18 usos en 2 archivos (`ci.yml` 12, `sandbox_train.py` 6) a 12 en 1 (`ci.yml`, que no puede leer Python: excepción de CHG-1204). Los demás tipos no cambian.\n\n**Pruebas.**\n- `pilot/test_sandbox_train_merge.py` (repos git desechables reales): un PR que toca `pilot/config/route_identity.py` da `BRANCH_CONFLICT_TOOLING_CHANGED pilot/config/route_identity.py` antes de cualquier merge; las rutas de antes (`standards/tools/changes.py`, un archivo nuevo en `standards/tools/`, `pilot/sandbox_train.py`, `pilot/sandbox_train_merge.py`, `pilot/sandbox_train_guard.py`) siguen bloqueadas; otros archivos de `pilot/config/` (el inventario, `route_identity.py.bak`) no.\n- `pilot/test_sandbox_train_policy.py`: `REQUIRED` es el mismo tipo, los mismos 6 checks en el mismo orden y el mismo objeto que el del módulo; el módulo se lee por su ruta; el candado nombra las tres rutas.\n- `test_chg1204`, `test_chg1209` y `test_chg1213` (identidad): el Train es ahora lector del módulo y `ci.yml` es la única copia de los checks.\n- Las dos pruebas del Train como las corre `sandbox-train.yml` (`unittest discover -s pilot`), en el árbol de trabajo y desde un clon limpio; `sandbox_train.py` arranca desde un clon limpio con `workflow_entrypoint` y se detiene en `INVALID_PR_NUMBER` sin red.\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Prueba |\n|---|---|---|---|---|\n| `route_identity.py` | nada | el Train, Política C y las zonas 1 a 6b | entra al candado | `test_sandbox_train_merge` |\n| `sandbox_train.py` | el módulo, por su ruta | `sandbox-train.yml` | de dónde sale `REQUIRED` | `test_sandbox_train_policy` |\n| `sandbox_train_merge.py` | git | `sandbox_train.py` | una ruta más en el candado | `test_sandbox_train_merge` |\n| README del mantenimiento | — | el owner | el alcance | — |\n\n**Presupuesto de API.** Ninguna llamada nueva.\n\n**Lo que no se probó.** Un Train real sobre un PR que toque `route_identity.py`: lo prueba `prepare_merge` con repos git reales, sin red. La comparación en seco de las decisiones del Train con PR reales va en el final B, que es el que cambia sus guardas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/config/route_identity_inventory.json",
+      "pilot/ekb/README-train-maintenance.md",
+      "pilot/sandbox_train.py",
+      "pilot/sandbox_train_merge.py",
+      "pilot/test_chg1204_route_identity.py",
+      "pilot/test_chg1209_identity_zone4b.py",
+      "pilot/test_chg1213_identity_zone6b.py",
+      "pilot/test_sandbox_train_merge.py",
+      "pilot/test_sandbox_train_policy.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1214.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

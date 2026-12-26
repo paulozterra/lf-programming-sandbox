@@ -44,7 +44,10 @@ def check_tooling_unchanged(root, base_ref, expected_head):
     """Do not auto-merge PR-authored policy or Train code, even if merge is clean."""
     changed = git(
         root, "diff", "--name-only", "-z", base_ref + "..." + expected_head,
-        "--", "standards/tools/", ":(glob)pilot/sandbox_train*.py"
+        "--", "standards/tools/", ":(glob)pilot/sandbox_train*.py",
+        # CHG-1214 (owner, 26/12/2026): the Train's required checks now live in
+        # the route's identity module, so it is protected like the Train itself.
+        "pilot/config/route_identity.py"
     ).stdout
     paths = sorted(filter(None, changed.split("\0")))
     if paths:

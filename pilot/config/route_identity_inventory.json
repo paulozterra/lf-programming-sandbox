@@ -137,8 +137,8 @@
    "uses": 3
   },
   "required_check": {
-   "files": 2,
-   "uses": 18
+   "files": 1,
+   "uses": 12
   },
   "project_ref": {
    "files": 1,
@@ -235,8 +235,7 @@
    "pilot/sandbox_train.py": 1
   },
   "required_check": {
-   ".github/workflows/ci.yml": 12,
-   "pilot/sandbox_train.py": 6
+   ".github/workflows/ci.yml": 12
   },
   "project_ref": {
    "pilot/orchestrator/prepare_selector.sh": 2

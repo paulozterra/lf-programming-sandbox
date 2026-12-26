@@ -490,5 +490,37 @@ class CheckRecoveryTests(unittest.TestCase):
                                 and "RECOVERY_SKIPPED:" + reason in str(c)]
                     self.assertEqual(len(matching), 1)
 
+class RequiredChecksFromModule(unittest.TestCase):
+    """CHG-1214: REQUIRED is route_identity.REQUIRED_PR_CHECKS; the same six
+    checks, in the same order, as the literal it replaced and as main's branch
+    rule (read on 26/12/2026)."""
+
+    OLD = (
+        "backend (Maven verify)",
+        "frontend (lint, tipos, build)",
+        "estándares (catálogo y checks)",
+        "infra local (docker compose)",
+        "Worker pilot (offline budget, policy, vendor integrity)",
+        "native push policy (offline only)",
+    )
+
+    def test_same_six_checks_in_the_same_order(self):
+        self.assertIs(type(train.REQUIRED), tuple)
+        self.assertEqual(train.REQUIRED, self.OLD)
+        self.assertIs(train.REQUIRED, train.route_identity.REQUIRED_PR_CHECKS)
+
+    def test_module_is_read_by_its_path(self):
+        self.assertEqual(Path(train.route_identity.__file__).resolve(),
+                         (ROOT / "pilot/config/route_identity.py").resolve())
+
+    def test_module_is_inside_the_train_lock(self):
+        source = (ROOT / "pilot/sandbox_train_merge.py").read_text("utf-8")
+        start = source.index("def check_tooling_unchanged")
+        body = source[start:source.index("def prepare_merge")]
+        for path in ('"standards/tools/"', '":(glob)pilot/sandbox_train*.py"',
+                     '"pilot/config/route_identity.py"'):
+            self.assertIn(path, body)
+
+
 if __name__ == "__main__":
     unittest.main()

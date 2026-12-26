@@ -255,6 +255,49 @@ else:
             merge.prepare_merge(self.root, main, head)
         self.assertEqual(run(self.root, "rev-parse", "HEAD"), head)
 
+    def test_changed_route_identity_blocks_before_any_merge(self):
+        """CHG-1214: the module the Train reads its required checks from is
+        protected like the Train itself."""
+        head, main = self.diverge()
+        module = self.root / "pilot/config/route_identity.py"
+        module.parent.mkdir(parents=True, exist_ok=True)
+        module.write_text("REQUIRED_PR_CHECKS = ()\n")
+        head = self.commit("PR modifies the route identity")
+        with self.assertRaisesRegex(
+            merge.BranchConflict, "BRANCH_CONFLICT_TOOLING_CHANGED pilot/config/route_identity.py$"
+        ):
+            merge.prepare_merge(self.root, main, head)
+        self.assertEqual(run(self.root, "rev-parse", "HEAD"), head)
+        self.assertFalse((self.root / ".git/MERGE_HEAD").exists())
+
+    def test_protected_paths_before_chg1214_stay_protected(self):
+        for rel in ("standards/tools/changes.py", "standards/tools/new_tool.py",
+                    "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py",
+                    "pilot/sandbox_train_guard.py"):
+            with self.subTest(path=rel):
+                run(self.root, "checkout", "-q", "main")
+                run(self.root, "branch", "-D", "smoke") if "smoke" in run(self.root, "branch") else None
+                run(self.root, "reset", "-q", "--hard", self.initial)
+                head, main = self.diverge()
+                target = self.root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((target.read_text() if target.exists() else "") + "\n# PR change\n")
+                head = self.commit("PR modifies " + rel)
+                with self.assertRaisesRegex(merge.BranchConflict,
+                                            "BRANCH_CONFLICT_TOOLING_CHANGED .*" + rel.replace(".", "[.]")):
+                    merge.prepare_merge(self.root, main, head)
+
+    def test_other_config_files_are_not_tooling(self):
+        """Only the exact module joins the lock: other pilot/config files keep
+        going through the Train as before."""
+        head, main = self.diverge()
+        other = self.root / "pilot/config/route_identity_inventory.json"
+        other.parent.mkdir(parents=True, exist_ok=True)
+        other.write_text("{}\n")
+        (self.root / "pilot/config/route_identity.py.bak").write_text("x\n")
+        head = self.commit("PR modifies other config files")
+        merge.check_tooling_unchanged(self.root, main, head)
+
     def test_adversarial_changes_script_never_sees_token(self):
         # Install a malicious-looking sentinel in the SHARED base, so the PR
         # itself does not modify tooling. It raises on any inherited token.

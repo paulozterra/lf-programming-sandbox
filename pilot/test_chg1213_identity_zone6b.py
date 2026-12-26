@@ -100,7 +100,8 @@ def test_only_the_final_pr_keeps_repo_merge_and_owner_literals():
     kinds = inventory()["kinds"]
     assert kinds["repo"] == {}
     assert set(kinds["merge_subject"]) == {"pilot/sandbox_train.py"}
-    assert set(kinds["required_check"]) == {".github/workflows/ci.yml", "pilot/sandbox_train.py"}
+    # CHG-1214: the Train reads its required checks from the module too.
+    assert set(kinds["required_check"]) == {".github/workflows/ci.yml"}
 
 
 @pytest.mark.parametrize("rel", ZONE6B)
