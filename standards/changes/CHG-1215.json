@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1215",
+  "title": "E0, final B: las guardas, el asunto del merge y la identidad git del Train salen del módulo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (26/12/2026): PR final B de E0; las 5 guardas con ROUTE_REPO, el asunto con merge_subject(number) y el bot del módulo con los mismos bytes; changes.py no se toca."
+  },
+  "reason": "Encargo del owner (E0, PR final B, decisión del 26/12/2026), sobre main `6f1696e5`, con el final A (CHG-1214, #1632) ya integrado. Cierra E0 en el Train. Como toca `pilot/sandbox_train*.py`, el Train lo rechaza por diseño (`BRANCH_CONFLICT_TOOLING_CHANGED`) y lo fusiona el owner a mano, según `pilot/ekb/README-train-maintenance.md`.\n\n**Qué cambia.**\n1. `pilot/sandbox_train.py`: las 5 guardas de repositorio comparan con `route_identity.ROUTE_REPO`, un valor fijo del módulo, en lugar de `GITHUB_REPOSITORY`:\n   - `check_pr` (`FORK_REJECTED`);\n   - `ready_if_labeled_draft` (`FORK_REJECTED`, antes del GraphQL);\n   - `approve_pending_runs` (solo aprueba corridas del repo de la ruta);\n   - `ci_workflow_runs_for_head(pending_approval=True)` (las corridas que frenan el despacho de reserva, T52);\n   - `recover_inconsistent_ci_job` (`RECOVERY_SKIPPED:CI_FOREIGN_REPO`).\n   El asunto del merge sale de `route_identity.merge_subject(number)`, con los mismos bytes (`Merge PR #<n> via sandbox-train`).\n2. `pilot/sandbox_train_merge.py`: el nombre y el correo del bot (`sandbox-train[bot]`, `41898282+github-actions[bot]@users.noreply.github.com`) salen de `TRAIN_BOT` y `ACTIONS_BOT`, con los mismos bytes, en `configure_bot_identity` y en el commit de la mezcla.\n3. `standards/tools/changes.py` no se toca: su login del owner queda escrito a mano, en el inventario, con una prueba que lo compara con `OWNER_LOGIN` (`changes.py` también corre sobre árboles viejos sin `route_identity.py`, ver CHG-1214).\n\n**Regla 8: qué hacía y qué conserva.**\n\n| Pieza | Antes | Después |\n|---|---|---|\n| 5 guardas de repo | `== / != os.environ[\"GITHUB_REPOSITORY\"]` | `== / != route_identity.ROUTE_REPO` |\n| base de la API y URL del clon | `GITHUB_REPOSITORY` | sin cambios: solo nombran a dónde leer, no deciden quién es la ruta |\n| asunto del merge | f-string literal | `merge_subject(number)`, mismos bytes |\n| identidad git del bot | 4 literales | `BOT_NAME` y `BOT_EMAIL` del módulo, mismos bytes |\n| etiquetas, prefijos de rama, slug `github-actions` | literales | sin cambios (congelados por el inventario) |\n\nEn el repo de la ruta, `GITHUB_REPOSITORY` vale lo mismo que `ROUTE_REPO`, así que las decisiones son las mismas. Fuera de él (un fork que copiara el workflow) las guardas pasan a rechazar todo: más estrictas, nunca más permisivas. Ninguna guarda relaja nada.\n\n**Inventario.**\n- `repo_env_guard`: 28 usos en 20 archivos → 23 en 19 (sale `sandbox_train.py`).\n- `merge_subject`: 1 en 1 → 0. Fuera del módulo ya no queda ningún asunto escrito a mano.\n- `bot`: 19 en 11 → 15 en 10 (sale `sandbox_train_merge.py`).\n- `owner`: sin cambios, 1 en `standards/tools/changes.py`, a propósito.\n- Los demás tipos no cambian.\n\n**Pruebas.**\n- `pilot/test_chg1215_identity_final_b.py` (unittest, como el Train):\n  - cada constante vale lo mismo que antes (repo, asunto para varios números, nombre y correo del bot);\n  - una prueba negativa por guarda, con `GITHUB_REPOSITORY` igual a la ruta, al de un fork, vacío y ausente: un fork, otro repo del owner (`paulozterra/saly-main`), otras mayúsculas, un espacio al final, un nombre parecido, un valor vacío y el campo ausente se rechazan; la ruta pasa;\n  - solo quedan dos lecturas de `GITHUB_REPOSITORY`, ninguna es una comparación;\n  - `configure_bot_identity` escribe los mismos bytes en un repo git real;\n  - el literal de `changes.py` es `OWNER_LOGIN` y el inventario lo lista.\n- **Sin red y sin token.** `setUpModule` quita del entorno todos los tokens (`GH_TOKEN`, `GITHUB_TOKEN`, `LF_GH_READ_TOKEN` y los de Enterprise) y hace fallar cualquier conexión de socket, búsqueda DNS y `urlopen` durante todo el módulo, no solo `graphql`. Una prueba comprueba el bloqueo, y otra que los dos clientes del Train (REST y GraphQL) chocan con él aun con un token de prueba. Además, el módulo pasa dentro de un espacio de red vacío (`unshare -rn`), sin token.\n- Las pruebas existentes del Train (`test_sandbox_train_policy`, `_merge`, `_retry`), de identidad y de S2 siguen en verde; `test_sandbox_train_retry` usaba un repo inventado (`o/r`) en la corrida pendiente y ahora usa el de la ruta.\n\n**La petición que pudo salir en la primera versión de la prueba.** En la primera versión local (antes de subir nada), la prueba de `ready_if_labeled_draft` con la ruta solo interceptaba `api`, no `graphql`, y el entorno de la sesión tenía token. Para cada uno de los 4 valores de `GITHUB_REPOSITORY`, `graphql` pudo enviar un `POST https://api.github.com/graphql` con la mutación `markPullRequestReadyForReview` y `pullRequestId` = `PR_x`, un id inventado de la prueba. Pudieron salir hasta 4 peticiones. No cambió nada: `PR_x` no es un id global válido de GitHub y no corresponde a ningún PR, así que la mutación solo puede responder con error. El Train lo convirtió en `DRAFT_READY_FAILED` y la prueba pasó sin notarlo. No sé si el proxy de la sesión dejó salir la petición. Se corrigió antes de subir el PR: `graphql` queda interceptado en esa prueba y todo el módulo corre sin red y sin token.\n\n**Comparación en seco con main `6f1696e5`, con PR reales** (lecturas reales; el PR y main fijados al momento; toda escritura interceptada; la mezcla local hecha de verdad en un clon desechable, sin push):\n\n| Caso | PR | Decisión con main | Con la rama | Detalle |\n|---|---|---|---|---|\n| limpio | #1631 (`c8cc2107` sobre `fa33f735`) | llega al merge | igual | `PUT /pulls/1631/merge` con `commit_title` `Merge PR #1631 via sandbox-train`, mismo payload; 15 lecturas en cada lado |\n| desactualizado | #1616 (`6318d25d` sobre `365de642`) | mezcla local y push | igual | el árbol de la mezcla es `ea89c090`, el mismo del commit real del Train `1d0e2731`; autor y committer `sandbox-train[bot] <41898282+github-actions[bot]@users.noreply.github.com>` |\n| choque solo en `CAMBIOS.md` | #1627 (`23c16c0a` sobre `a399f4dc`) | mezcla con `CAMBIOS.md` regenerado y push | igual | árbol `fd533903`, el mismo del commit real del Train `51330f0e` |\n| toca `standards/tools/` | #1622 (`58ffb11b` sobre `e650c1a3`) | `BRANCH_CONFLICT_TOOLING_CHANGED standards/tools/changes.py,…/skills.py,…/stack_checks.py` | igual | 4 lecturas |\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Prueba |\n|---|---|---|---|---|\n| `route_identity.py` | nada | el Train y las zonas 1 a 6b | nada (ya en el candado, CHG-1214) | — |\n| `sandbox_train.py` | el módulo, por su ruta | `sandbox-train.yml` | guardas y asunto | `test_chg1215`, comparación en seco |\n| `sandbox_train_merge.py` | el módulo, por su ruta; git | `sandbox_train.py` | identidad del bot | `test_chg1215`, `test_sandbox_train_merge` |\n| `standards/tools/changes.py` | — | CI, Train, `std_baseline` | nada | `test_chg1215` (literal contra `OWNER_LOGIN`) |\n\n**Presupuesto de API.** Ninguna llamada nueva.\n\n**Lo que no se probó.** Un Train real con escrituras (push, aprobación de corridas, merge): solo sus lecturas y decisiones con PR reales, interceptando las escrituras. Un Train lanzado desde un fork: lo cubren las pruebas negativas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/route_identity_inventory.json",
+      "pilot/sandbox_train.py",
+      "pilot/sandbox_train_merge.py",
+      "pilot/test_chg1204_route_identity.py",
+      "pilot/test_chg1213_identity_zone6b.py",
+      "pilot/test_chg1215_identity_final_b.py",
+      "pilot/test_sandbox_train_retry.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1215.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

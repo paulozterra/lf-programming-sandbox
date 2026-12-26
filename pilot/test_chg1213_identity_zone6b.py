@@ -99,7 +99,8 @@ def test_only_the_final_pr_keeps_repo_merge_and_owner_literals():
     owner merges by hand."""
     kinds = inventory()["kinds"]
     assert kinds["repo"] == {}
-    assert set(kinds["merge_subject"]) == {"pilot/sandbox_train.py"}
+    # CHG-1215 (E0, final B): the Train writes the module's subject too.
+    assert kinds["merge_subject"] == {}
     # CHG-1214: the Train reads its required checks from the module too.
     assert set(kinds["required_check"]) == {".github/workflows/ci.yml"}
 

@@ -272,7 +272,8 @@ def test_bots_and_ready_label():
 def test_merge_subject_is_the_trains_own():
     """The exact subject sandbox_train writes, and the readers' patterns."""
     source = (ROOT / "pilot/sandbox_train.py").read_text("utf-8")
-    assert '"commit_title": f"Merge PR #{number} via sandbox-train"' in source
+    # CHG-1215 (E0, final B): the Train writes the module's subject.
+    assert '"commit_title": route_identity.merge_subject(number)}' in source
     assert ri.merge_subject(1605) == "Merge PR #1605 via sandbox-train"
     # CHG-1207: generate_package now reads the module's compiled pattern.
     for path, name in (("pilot/orchestrator/implemented_registry.py", "MERGE"),
