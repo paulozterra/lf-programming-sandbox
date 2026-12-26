@@ -117,20 +117,20 @@
    "uses": 0
   },
   "merge_subject": {
-   "files": 1,
-   "uses": 1
+   "files": 0,
+   "uses": 0
   },
   "repo_env_guard": {
-   "files": 20,
-   "uses": 28
+   "files": 19,
+   "uses": 23
   },
   "repo_env_other": {
    "files": 25,
    "uses": 32
   },
   "bot": {
-   "files": 11,
-   "uses": 19
+   "files": 10,
+   "uses": 15
   },
   "bot_alias": {
    "files": 3,
@@ -164,9 +164,7 @@
   },
   "name": {},
   "head_filter": {},
-  "merge_subject": {
-   "pilot/sandbox_train.py": 1
-  },
+  "merge_subject": {},
   "repo_env_guard": {
    "pilot/auto_integrate.py": 1,
    "pilot/orchestrator/blocked_lot.py": 1,
@@ -181,7 +179,6 @@
    "pilot/orchestrator/t7_entry.py": 1,
    "pilot/request_failure_notify.py": 1,
    "pilot/request_stage_watchdog.py": 1,
-   "pilot/sandbox_train.py": 5,
    "pilot/t7_generated_ci.py": 1,
    "pilot/train_handoff.py": 2,
    "pilot/worker_v08/native_feedback_delivery.py": 1,
@@ -226,8 +223,7 @@
    "pilot/github_tokens.py": 1,
    "pilot/orchestrator/bot_ci_retry.py": 1,
    "pilot/orchestrator/chain_lots.py": 1,
-   "pilot/sandbox_train.py": 1,
-   "pilot/sandbox_train_merge.py": 4
+   "pilot/sandbox_train.py": 1
   },
   "bot_alias": {
    "pilot/generated_ci_selection.py": 1,

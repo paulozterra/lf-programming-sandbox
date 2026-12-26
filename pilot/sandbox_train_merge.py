@@ -6,6 +6,17 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import importlib.util
+
+# CHG-1215 (E0, final B): the Train's git identity comes from
+# pilot/config/route_identity.py, loaded by its path (never from sys.path), with
+# the same bytes. That file is inside check_tooling_unchanged (CHG-1214).
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+BOT_NAME = route_identity.TRAIN_BOT
+BOT_EMAIL = "41898282+" + route_identity.ACTIONS_BOT + "@users.noreply.github.com"
 
 CAMBIOS = "standards/CAMBIOS.md"
 
@@ -96,8 +107,8 @@ def prepare_merge(root, base_ref, expected_head):
     has_merge = (root / ".git" / "MERGE_HEAD").exists()
     dirty = git(root, "diff", "--cached", "--quiet", check=False).returncode != 0
     if has_merge or dirty:
-        git(root, "-c", "user.name=sandbox-train[bot]",
-            "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+        git(root, "-c", "user.name=" + BOT_NAME,
+            "-c", "user.email=" + BOT_EMAIL,
             "commit", "--no-verify", "-m",
             "Merge main into PR branch (sandbox-train)" if has_merge
             else "Render CAMBIOS from CHG records (sandbox-train)")
@@ -122,9 +133,8 @@ def prepare_merge(root, base_ref, expected_head):
 
 def configure_bot_identity(root):
     """Identity is local to the temporary clone, independent of runner HOME."""
-    git(root, "config", "--local", "user.name", "sandbox-train[bot]")
-    git(root, "config", "--local", "user.email",
-        "41898282+github-actions[bot]@users.noreply.github.com")
+    git(root, "config", "--local", "user.name", BOT_NAME)
+    git(root, "config", "--local", "user.email", BOT_EMAIL)
 
 
 def update_branch_locally(branch, expected_head, expected_main, token, repository):

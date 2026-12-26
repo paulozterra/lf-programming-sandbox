@@ -16,6 +16,9 @@ from orchestrator.stale_exam import pending_retire_pr
 
 # CHG-1214 (E0, final A): the required checks come from
 # pilot/config/route_identity.py, loaded by its path (never from sys.path).
+# CHG-1215 (E0, final B): so do the route's repository, compared with a fixed
+# value in every repository guard (the environment only names the API and the
+# clone, as before), and the merge subject.
 # That file is inside check_tooling_unchanged, like this one: a PR that changes
 # it is never merged by the Train.
 _RI = importlib.util.spec_from_file_location(
@@ -223,7 +226,7 @@ def check_pr(pr):
         raise TrainError("PR_CLOSED_OR_DRAFT")
     if pr["base"]["ref"] != "main":
         raise TrainError("BASE_NOT_MAIN")
-    if pr["head"]["repo"]["full_name"] != os.environ["GITHUB_REPOSITORY"]:
+    if pr["head"]["repo"]["full_name"] != route_identity.ROUTE_REPO:
         raise TrainError("FORK_REJECTED")
     if pr["head"]["ref"] == "main":
         raise TrainError("HEAD_IS_MAIN")
@@ -238,7 +241,7 @@ def ready_if_labeled_draft(number, pr):
     # Reject closed, forked or unlabeled drafts BEFORE invoking GraphQL.
     if pr["state"] != "open":
         raise TrainError("PR_CLOSED_OR_DRAFT")
-    if pr["head"]["repo"]["full_name"] != os.environ["GITHUB_REPOSITORY"]:
+    if pr["head"]["repo"]["full_name"] != route_identity.ROUTE_REPO:
         raise TrainError("FORK_REJECTED")
     if "ready-to-merge" not in {x["name"] for x in pr["labels"]}:
         raise TrainError("PR_CLOSED_OR_DRAFT")
@@ -302,7 +305,7 @@ def approve_pending_runs(sha):
     for run in result.get("workflow_runs", []):
         if (run.get("head_sha") == sha and run.get("event") == "pull_request"
                 and (run.get("path") or "").split("@")[0] in APPROVABLE_WORKFLOWS
-                and run.get("head_repository", {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]):
+                and run.get("head_repository", {}).get("full_name") == route_identity.ROUTE_REPO):
             try:
                 api("POST", f"/actions/runs/{run['id']}/approve", {}, expected=(200, 201, 204))
                 print(json.dumps({"event": "approved_pending_run", "run": run["id"], "head": sha}), flush=True)
@@ -363,7 +366,7 @@ def ci_workflow_runs_for_head(sha, pending_approval=False):
             if pending_approval:
                 if (waiting and run.get("event") == "pull_request"
                         and run.get("head_repository", {}).get("full_name")
-                        == os.environ["GITHUB_REPOSITORY"]):
+                        == route_identity.ROUTE_REPO):
                     runs.append(run)
             elif (not waiting and run.get("event")
                   in ("pull_request", "push", "workflow_dispatch")):
@@ -416,7 +419,7 @@ def recover_inconsistent_ci_job(sha, missing, found, recovery_attempts):
     if any(r.get("status") != "completed" for r in runs):
         return "RECOVERY_SKIPPED:CI_RUNNING"
     latest = max(runs, key=lambda r: (r["id"], r.get("run_attempt", 1)))
-    if latest.get("head_repository", {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]:
+    if latest.get("head_repository", {}).get("full_name") != route_identity.ROUTE_REPO:
         return "RECOVERY_SKIPPED:CI_FOREIGN_REPO"
     if latest.get("conclusion") != "success":
         return "RECOVERY_SKIPPED:CI_NOT_SUCCESS"
@@ -739,7 +742,7 @@ def run(number):
         try:
             merged = merge_with_retry(number, initial_head,
                                       {"sha": initial_head, "merge_method": "merge",
-                                       "commit_title": f"Merge PR #{number} via sandbox-train"},
+                                       "commit_title": route_identity.merge_subject(number)},
                                       branch=latest["head"]["ref"],
                                       lifecycle_guard=before_merge)
         except TrainError as exc:

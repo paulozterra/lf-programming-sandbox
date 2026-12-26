@@ -626,6 +626,7 @@
 | CHG-1212 | EDITORIAL | sweep-dry barre el mismo main en los dos lados y sale en rojo si un lado no termina |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1630 |
 | CHG-1213 | ADDITIVE | E0, PR 6b: CP3.5, Política C y la entrega al Train leen la identidad de la ruta del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1631 |
 | CHG-1214 | EDITORIAL | E0, final A: el Train lee sus checks requeridos del módulo, y el módulo entra a su candado |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1632 |
+| CHG-1215 | ADDITIVE | E0, final B: las guardas, el asunto del merge y la identidad git del Train salen del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1633 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

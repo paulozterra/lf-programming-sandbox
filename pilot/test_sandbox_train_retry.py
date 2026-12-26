@@ -76,7 +76,9 @@ class OwnChecksAndApproval(unittest.TestCase):
             if path.startswith("/actions/runs?head_sha="):
                 return {"workflow_runs": [{"id": 7, "head_sha": HEAD, "event": "pull_request",
                                            "path": ".github/workflows/ci.yml",
-                                           "head_repository": {"full_name": "o/r"}}]}
+                                           # CHG-1215: the guard compares with the route's
+                                           # fixed repository, not with GITHUB_REPOSITORY.
+                                           "head_repository": {"full_name": "paulozterra/lf-programming-sandbox"}}]}
             return {}
 
         with mock.patch.object(train, "api", side_effect=api), \
