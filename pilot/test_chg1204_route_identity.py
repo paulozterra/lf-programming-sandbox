@@ -22,6 +22,11 @@ if str(CONFIG) not in sys.path:
     sys.path.insert(0, str(CONFIG))
 
 import route_identity as ri  # noqa: E402
+
+# CHG-1213: the zone constants are read from the modules themselves.
+for _entry in (str(ROOT), str(ROOT / "pilot"), str(ROOT / "pilot" / "orchestrator")):
+    if _entry not in sys.path:
+        sys.path.append(_entry)
 import route_identity_inventory as inv  # noqa: E402
 
 
@@ -244,16 +249,22 @@ def test_every_bot_family_path_is_outside_the_scan(family):
 def test_repository_owner_and_name():
     assert ri.ROUTE_REPO == "paulozterra/lf-programming-sandbox"
     assert (ri.ROUTE_OWNER, ri.ROUTE_NAME, ri.OWNER_LOGIN) == ("paulozterra", "lf-programming-sandbox", "paulozterra")
-    for path, name in (("pilot/auto_integrate.py", "REPOSITORY"),
-                       ("pilot/orchestrator/native_verified_integration.py", "REPOSITORY"),
-                       # CHG-1211: chain_lots.REPO reads the module now
-                       # (test_chg1211_identity_zone5a compares it).
-                       ("pilot/train_handoff.py", "REPO")):
-        assert module_constant(path, name) == ri.ROUTE_REPO, path
+    # CHG-1211: chain_lots.REPO reads the module now (test_chg1211_identity_zone5a
+    # compares it). CHG-1213: so do auto_integrate.REPOSITORY,
+    # native_verified_integration.REPOSITORY and train_handoff.REPO
+    # (test_chg1213_identity_zone6b compares them with this same literal).
+    import auto_integrate
+    import native_verified_integration
+    import train_handoff
+    for module, name in ((auto_integrate, "REPOSITORY"), (native_verified_integration, "REPOSITORY"),
+                         (train_handoff, "REPO")):
+        assert getattr(module, name) == ri.ROUTE_REPO == "paulozterra/lf-programming-sandbox", name
 
 
 def test_bots_and_ready_label():
-    assert module_constant("pilot/auto_integrate.py", "BOT") == ri.ACTIONS_BOT == "github-actions[bot]"
+    # CHG-1213: auto_integrate.BOT reads the module (test_chg1213_identity_zone6b).
+    import auto_integrate
+    assert auto_integrate.BOT == ri.ACTIONS_BOT == "github-actions[bot]"
     assert module_constant("pilot/auto_integrate.py", "READY_LABEL") == ri.LABEL_READY == "ready-to-merge"
     assert ri.TRAIN_BOT == "sandbox-train[bot]"
 
@@ -283,7 +294,9 @@ def test_required_checks_copies_as_they_are():
     own CI): CHG-1204 reports it and does not choose; this test keeps both
     as they are so any change shows."""
     assert module_constant("pilot/sandbox_train.py", "REQUIRED") == ri.REQUIRED_PR_CHECKS
-    assert module_constant("pilot/auto_integrate.py", "REQUIRED") == ri.REQUIRED_PR_CHECKS
+    # CHG-1213: auto_integrate.REQUIRED is the module's list itself now.
+    import auto_integrate
+    assert auto_integrate.REQUIRED == ri.REQUIRED_PR_CHECKS
     jobs = json.loads((ROOT / ri.MAIN_CI_GATE_FILE).read_text("utf-8"))["required_jobs"]
     assert set(ri.REQUIRED_PR_CHECKS) < set(jobs) and len(jobs) == 12
     assert [j for j in jobs if j not in ri.REQUIRED_PR_CHECKS] == [

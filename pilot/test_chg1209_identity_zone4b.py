@@ -381,7 +381,9 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                        ("test_chg1207_identity_zone3.py", "ZONE3"),
                        ("test_chg1208_identity_zone4a.py", "ZONE4A"),
                        # CHG-1211 (zone 5a) reads the module too.
-                       ("test_chg1211_identity_zone5a.py", "ZONE5A")):
+                       ("test_chg1211_identity_zone5a.py", "ZONE5A"),
+                       # CHG-1213 (zone 6b) reads the module too.
+                       ("test_chg1213_identity_zone6b.py", "ZONE6B")):
         spec = importlib.util.spec_from_file_location("z4b_" + name[:-3], ROOT / "pilot" / name)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)

@@ -103,6 +103,9 @@ def _capture_fixture(tmp_path, monkeypatch, *, failure=False):
         deployed=(".github/workflows/ci.yml","pilot/workflow_entrypoint.py",
                   "pilot/orchestrator/pg06_baseline.py","pilot/orchestrator/pg37_evidence.py",
                   "pilot/train_handoff.py","pilot/config/project_config.py",
+                  # CHG-1213: pg06_baseline and train_handoff read the route's
+                  # identity from this module, by its path.
+                  "pilot/config/route_identity.py",
                   "pilot/config/active_project.json","pilot/config/projects/sandbox.json")
         r.commit(BOT,{path:(source_root/path).read_text() for path in deployed})
         sha=r.git("rev-parse","HEAD")

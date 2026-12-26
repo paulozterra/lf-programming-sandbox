@@ -11,6 +11,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[1]))
 from pilot.config.project_config import storage_path, storage
 
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,15 @@ from datetime import datetime, timezone
 import urllib.error
 import urllib.request
 
-REPO = "paulozterra/lf-programming-sandbox"
+# CHG-1213 (E0): the route's identity comes from pilot/config/route_identity.py,
+# loaded by its path (this file also runs as a script, outside the package),
+# never from sys.path.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REPO = route_identity.ROUTE_REPO
 MAP = Path(__file__).with_name("train_handoff_map_v1.json")
 CI_GATE = Path(__file__).with_name("train_main_ci_gate_v1.json")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
@@ -94,7 +103,7 @@ def verify_merge(pr: dict, commit: dict, number: int, sha: str,
     if (commit.get("sha") != sha or len(parents) != 2
             or parents[1].get("sha") != pr.get("head", {}).get("sha")
             or commit.get("commit", {}).get("message", "").splitlines()[0]
-               != f"Merge PR #{number} via sandbox-train"):
+               != route_identity.merge_subject(number)):
         raise HandoffBlocked("HANDOFF_MERGE_NOT_TRAIN")
     if first_parent:
         head = git("rev-parse", "HEAD")
@@ -430,7 +439,7 @@ def verify_t7_dispatch(slug: str, sha: str):
         raise HandoffBlocked("HANDOFF_REQUEST_INPUT_INVALID")
     if sha not in git("rev-list", "--first-parent", "HEAD").splitlines():
         raise HandoffBlocked("HANDOFF_REQUEST_NOT_ON_MAIN")
-    if not re.fullmatch(r"Merge PR #[1-9][0-9]* via sandbox-train",
+    if not re.fullmatch(route_identity.MERGE_SUBJECT_PATTERN,
                         git("log", "-1", "--format=%s", sha)):
         raise HandoffBlocked("HANDOFF_REQUEST_MERGE_INVALID")
     parents = git("rev-list", "--parents", "-n", "1", sha).split()
