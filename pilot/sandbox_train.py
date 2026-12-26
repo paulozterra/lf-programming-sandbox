@@ -8,18 +8,22 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import importlib.util
+from pathlib import Path
 from sandbox_train_merge import update_branch_locally, BranchConflict
 from native_registration_family import PREFIX, registration_family
 from orchestrator.stale_exam import pending_retire_pr
 
-REQUIRED = (
-    "backend (Maven verify)",
-    "frontend (lint, tipos, build)",
-    "estándares (catálogo y checks)",
-    "infra local (docker compose)",
-    "Worker pilot (offline budget, policy, vendor integrity)",
-    "native push policy (offline only)",
-)
+# CHG-1214 (E0, final A): the required checks come from
+# pilot/config/route_identity.py, loaded by its path (never from sys.path).
+# That file is inside check_tooling_unchanged, like this one: a PR that changes
+# it is never merged by the Train.
+_RI = importlib.util.spec_from_file_location(
+    "lf_route_identity", Path(__file__).resolve().parents[0] / "config" / "route_identity.py")
+route_identity = importlib.util.module_from_spec(_RI)
+_RI.loader.exec_module(route_identity)
+
+REQUIRED = route_identity.REQUIRED_PR_CHECKS
 MAX_RESTARTS = 3
 WAIT_SECONDS = 1500
 POLL_SECONDS = 20

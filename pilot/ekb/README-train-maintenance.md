@@ -1,7 +1,7 @@
 # Mantenimiento gobernado de herramientas protegidas del Train
 
 ## Alcance
-`standards/tools/` y `pilot/sandbox_train*.py` están protegidos por `check_tooling_unchanged`. El bloqueo BRANCH_CONFLICT_TOOLING_CHANGED es deliberado; no se elimina ni se reintenta como si fuera un fallo transitorio.
+`standards/tools/`, `pilot/sandbox_train*.py` y `pilot/config/route_identity.py` están protegidos por `check_tooling_unchanged`. El último entró con CHG-1214 (decisión del owner, 26/12/2026): de ese módulo lee el Train sus checks requeridos (`REQUIRED_PR_CHECKS`), así que cambiarlo exige este mismo procedimiento. El bloqueo BRANCH_CONFLICT_TOOLING_CHANGED es deliberado; no se elimina ni se reintenta como si fuera un fallo transitorio.
 
 ## Procedimiento excepcional propuesto al owner
 1. Crear PR independiente limitado a las rutas protegidas del Train, sus pruebas, el CHG y su vista derivada CAMBIOS.md. No mezclar lotes, cambios funcionales ni artefactos de pedidos. Si el diff altera el propio candado, las rutas protegidas o REQUIRED, aislar ese cambio de cualquier otra modificación del Train y exigir que la revisión independiente lo identifique y justifique expresamente.

@@ -293,7 +293,13 @@ def test_required_checks_copies_as_they_are():
     23/12/2026). train_main_ci_gate_v1.json is a different, longer list (main's
     own CI): CHG-1204 reports it and does not choose; this test keeps both
     as they are so any change shows."""
-    assert module_constant("pilot/sandbox_train.py", "REQUIRED") == ri.REQUIRED_PR_CHECKS
+    # CHG-1214: sandbox_train.REQUIRED is the module's list itself now, and the
+    # module is inside the Train's lock (test_sandbox_train_policy).
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("chg1204_sandbox_train", ROOT / "pilot/sandbox_train.py")
+    train = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(train)
+    assert train.REQUIRED == ri.REQUIRED_PR_CHECKS
     # CHG-1213: auto_integrate.REQUIRED is the module's list itself now.
     import auto_integrate
     assert auto_integrate.REQUIRED == ri.REQUIRED_PR_CHECKS
