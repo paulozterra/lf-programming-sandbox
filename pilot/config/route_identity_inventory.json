@@ -121,8 +121,8 @@
    "uses": 0
   },
   "repo_env_guard": {
-   "files": 19,
-   "uses": 23
+   "files": 20,
+   "uses": 24
   },
   "repo_env_other": {
    "files": 25,
@@ -176,6 +176,7 @@
    "pilot/orchestrator/pg06_baseline.py": 1,
    "pilot/orchestrator/pg37_publish.py": 2,
    "pilot/orchestrator/rehearsal_retire_trigger.py": 1,
+   "pilot/orchestrator/request_destination.py": 1,
    "pilot/orchestrator/t7_entry.py": 1,
    "pilot/request_failure_notify.py": 1,
    "pilot/request_stage_watchdog.py": 1,

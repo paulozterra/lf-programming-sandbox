@@ -3578,6 +3578,14 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                  "reason_code": "REQUEST_STATE_UNRESOLVED"}]
     if current != OPEN:
         return [{"request": request, "status": inactive_reason(current)}]
+    # CHG-1219 (E1-c): the destination gate, on the issue request_state read
+    # (no extra call). A label that does not match the request's destination
+    # holds this sweep: no effect and no state change. Removing the label lets
+    # the next sweep go on.
+    from pilot.orchestrator import request_destination
+    hold = request_destination.chain_code(request, seen_issue.get("issue"), root=ROOT)
+    if hold is not None:
+        return [{"request": request, "status": "DESTINATION_HOLD", "reason_code": hold}]
     # Historical Train receipts take precedence over attempt exhaustion.
     # Resolve completion before exam re-requests or the failed Worker ledger.
     completed = completed_lots(lots, bindings, history)
