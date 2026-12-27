@@ -53,8 +53,19 @@ Una expectativa con `"note": true` (con `side` y `fact`) es una nota: se registr
 ## Resultado
 Cada caso deja el artefacto `rehearsal-<kind>-<ref>-<run>.json` (esquema `LF_ROUTE_REHEARSAL_V1`: casos, ambos lados,
 diff, expectativas y veredicto) y un resumen en el job. Un resultado esperado de falla (por ejemplo, un U con el bug)
-se registra y el job queda verde: el ensayo registra, no juzga. Solo falla por entradas rechazadas
-(`REHEARSAL_*`, antes de correr nada) o si falta un lado. El constructor enlaza la corrida en el comentario del PR.
+se registra y el job queda verde: el ensayo registra, no juzga. Falla por entradas rechazadas
+(`REHEARSAL_*`, antes de correr nada), si falta un lado, y (CHG-1216) si un lado que corre no terminó su ensayo:
+`REHEARSAL_SIDE_UNFINISHED:<lado>=<parada>`. No terminar es acabar en error, sin informe, sin cuota, sin token, con un
+entorno roto o detenido antes de comparar. Cada tipo dice que terminó con su estado propio: `*_DONE` o, en T7, el estado
+del plan (`LOTS_PLANNED`, `REQUIRES_DECISION`...). Además, para `variant-path` y `rule-coverage` sin `stopped_at`; para
+`t9-report`, todos los informes `REPORT_BUILT` y ninguna preparación o cierre `*_FAILED`; para `chromium-pin`, el
+entorno con `rc` 0, las dos sondas con versión y el canario corrido; para `data-flyway`, la base desechable alcanzable
+(`REHEARSAL_FLYWAY_ENV_BROKEN` si no) y el reinicio con informe. `sweep-dry` y `reference-lot` conservan sus reglas.
+Un bloqueo que es el resultado esperado del caso se declara con `expect_stop` (en la autoprueba, una lista
+`{"side", "stop"}`; en un despacho, la entrada `expect_stop`, p. ej. `both=T7_BLOCKED:REUTILIZACION_INDETERMINADA`
+o `base=STOPPED_AT:3_publicacion`): solo se puede declarar `T7_BLOCKED:<código>`, `STOPPED_AT:<paso>` o
+`CHROMIUM_CANARY:<estado>`, nunca un error. Declarada y ocurrida, el ensayo sigue; declarada y no ocurrida, es una
+expectativa no cumplida. El constructor enlaza la corrida en el comentario del PR.
 
 ## Seguridad
 - Todo el workflow tiene permisos de solo lectura; no escribe en el repo, issues ni PR.

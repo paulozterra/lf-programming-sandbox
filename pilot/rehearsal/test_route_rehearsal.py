@@ -448,7 +448,9 @@ def _flyway_case(expect):
 
 
 def test_compare_records_an_expected_failure_without_failing(tmp_path, monkeypatch):
-    side = {"facts": {"verdict": "FAIL", "code": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED"}}
+    # CHG-1216: a real data-flyway side, finished: the Flyway restart failed.
+    side = {"facts": {"status": "REHEARSAL_FLYWAY_DONE", "verdict": "FAIL",
+                      "restart_status": "DATA_FLYWAY_RESTART_FAIL", "code": "DATA_FLYWAY_U_HISTORY_NOT_REVERTED"}}
     assert _compare(tmp_path, monkeypatch, _flyway_case([]), {"ref": side}, enforce=False) == 0
     [artifact] = (tmp_path / "res").glob("*.json")
     assert artifact.name == "rehearsal-data-flyway-lf-fix-u2-77.json"
@@ -460,7 +462,8 @@ def test_compare_records_an_expected_failure_without_failing(tmp_path, monkeypat
 
 def test_compare_enforces_expectations_only_in_the_self_test(tmp_path, monkeypatch):
     case = _flyway_case([{"side": "ref", "fact": "verdict", "equals": "PASS"}])
-    side = {"facts": {"verdict": "FAIL"}}
+    side = {"facts": {"status": "REHEARSAL_FLYWAY_DONE", "verdict": "FAIL",
+                      "restart_status": "DATA_FLYWAY_RESTART_FAIL"}}
     assert _compare(tmp_path / "a", monkeypatch, case, {"ref": side}, enforce=False) == 0
     assert _compare(tmp_path / "b", monkeypatch, case, {"ref": side}, enforce=True) == 1
 
@@ -2282,3 +2285,220 @@ def test_sweep_dry_self_test_has_a_ref_that_is_not_main():
         want = {e["fact"]: e.get("equals") for e in case["expect"] if e.get("side") == "ref"}
         assert want["sweep_finished"] is True
         assert want["sweep_main"] == case["base"]          # the same main as the base side
+
+
+# --------------------------------------------------------------- CHG-1216
+# A side that stops before comparing fails the rehearsal, dispatched by hand
+# too, unless the case declares that stop as its expected result.
+
+def _stop_side(status, **facts):
+    return {"status": status, "facts": {"status": status, **facts}}
+
+
+def _stop_case(kind, stops=(), case_id="dispatch"):
+    case = dict(_flyway_case([]), id=case_id, kind=kind, undo="")
+    case["expect_stop"] = list(stops)
+    return case
+
+
+def _stop_verdict(folder):
+    [artifact] = (folder / "res").glob("*.json")
+    return json.loads(artifact.read_text())["verdict"]
+
+
+T9_OK = dict(reports={"req-1571": "REPORT_BUILT"}, prepare_status="PREPARED", close_status="CLOSE_DRY_DONE")
+CHROMIUM_OK = dict(examiner_env_rc=0, examiner_browser_version="141.0", worker_browser_version="141.0",
+                   frontend_canary="EXAM_READY_TO_PUBLISH")
+# One row per group of CHG-1212's table: (group, kind, failing sides, a passing side).
+GROUPS = [
+    ("1 variant-path", "variant-path",
+     [_stop_side("REHEARSAL_VARIANT_PATH_DONE", stopped_at="3_publicacion"),
+      _stop_side("REHEARSAL_VARIANT_PATH_ERROR"), _stop_side("REHEARSAL_VARIANT_PATH_NO_REPORT"),
+      _stop_side("REHEARSAL_VARIANT_PATH_TOKEN_MISSING")],
+     _stop_side("REHEARSAL_VARIANT_PATH_DONE", stopped_at=None)),
+    ("2 t9-report", "t9-report",
+     [_stop_side("REHEARSAL_QUOTA_INSUFFICIENT"), _stop_side("REHEARSAL_T9_NO_REPORT"),
+      _stop_side("REHEARSAL_T9_DONE", **dict(T9_OK, reports={"req-1571": "REPORT_FAILED"})),
+      _stop_side("REHEARSAL_T9_DONE", **dict(T9_OK, reports={})),
+      _stop_side("REHEARSAL_T9_DONE", **dict(T9_OK, prepare_status="PREPARE_FAILED:KeyError")),
+      _stop_side("REHEARSAL_T9_DONE", **dict(T9_OK, close_status="CLOSE_DRY_FAILED:ValueError"))],
+     _stop_side("REHEARSAL_T9_DONE", **dict(T9_OK, prepare_status="NOT_RUN_MAIN_CODE", close_status=None))),
+    ("3 script kinds", "retire-trigger",
+     [_stop_side("REHEARSAL_RETIRE_TRIGGER_ERROR"), _stop_side("REHEARSAL_RETIRE_TRIGGER_NO_REPORT"),
+      _stop_side("REHEARSAL_RETIRE_TRIGGER_TOKEN_MISSING")],
+     _stop_side("REHEARSAL_RETIRE_TRIGGER_DONE")),
+    ("4 t7-dry", "t7-dry",
+     [_stop_side("T7_BLOCKED", blocked=""), _stop_side("T7_BLOCKED", blocked="REUTILIZACION_INDETERMINADA"),
+      _stop_side("REHEARSAL_SLUG_TAKEN"), _stop_side("T7_DONE")],
+     _stop_side("LOTS_PLANNED", blocked="")),
+    ("5 registry-diff", "registry-diff",
+     [_stop_side("REHEARSAL_QUOTA_INSUFFICIENT"), _stop_side("REHEARSAL_REGISTRY_BLOCKED")],
+     _stop_side("REHEARSAL_REGISTRY_DONE")),
+    ("6 chromium-pin", "chromium-pin",
+     [_stop_side("REHEARSAL_CHROMIUM_DONE", **dict(CHROMIUM_OK, examiner_env_rc=1)),
+      _stop_side("REHEARSAL_CHROMIUM_DONE", **dict(CHROMIUM_OK, worker_browser_version=None)),
+      _stop_side("REHEARSAL_CHROMIUM_DONE", **dict(CHROMIUM_OK, frontend_canary="REHEARSAL_CANARY_NOT_RUN")),
+      _stop_side("REHEARSAL_CHROMIUM_DONE", **dict(CHROMIUM_OK, frontend_canary="EXAM_REFERENCE_FAILS_VISIBLE:x"))],
+     _stop_side("REHEARSAL_CHROMIUM_DONE", **CHROMIUM_OK)),
+    ("7 suites-diff", "suites-diff",
+     [_stop_side("REHEARSAL_TESTS_ABSENT"), _stop_side("REHEARSAL_PYTEST_NO_REPORT")],
+     _stop_side("REHEARSAL_SUITES_DONE", failed_count=2)),
+    ("9 context-split", "context-split",
+     [_stop_side("CONTEXT_SPLIT_FAILED"), _stop_side("REHEARSAL_CONTEXT_SPLIT_NO_REPORT")],
+     _stop_side("CONTEXT_SPLIT_DONE")),
+    ("10 reference-gate", "reference-gate",
+     [_stop_side("REHEARSAL_REFERENCE_GATE_ERROR"), _stop_side("REHEARSAL_REFERENCE_GATE_NO_REPORT")],
+     _stop_side("REHEARSAL_REFERENCE_GATE_DONE")),
+    ("10 reuse-attested", "reuse-attested",
+     [_stop_side("REHEARSAL_REUSE_ERROR"), _stop_side("REHEARSAL_REUSE_NO_REPORT")], _stop_side("REHEARSAL_REUSE_DONE")),
+    ("10 context-budget", "context-budget",
+     [_stop_side("REHEARSAL_CONTEXT_NO_REPORT")], _stop_side("REHEARSAL_CONTEXT_DONE")),
+]
+
+
+@pytest.mark.parametrize("group,kind,failing,passing", GROUPS, ids=[g[0] for g in GROUPS])
+@pytest.mark.parametrize("enforce", (False, True))
+def test_a_side_that_stops_before_comparing_is_red(group, kind, failing, passing, enforce, tmp_path, monkeypatch):
+    for n, bad in enumerate(failing):
+        for label, sides in (("base", {"base": bad, "ref": passing}), ("ref", {"base": passing, "ref": bad}),
+                             ("base,ref", {"base": bad, "ref": bad})):
+            folder = tmp_path / f"{n}-{label}"
+            assert _compare(folder, monkeypatch, _stop_case(kind), sides, enforce=enforce) == 1, (bad, label)
+            verdict = _stop_verdict(folder)
+            assert verdict.startswith("REHEARSAL_SIDE_UNFINISHED:"), verdict
+            assert [x.split("=")[0] for x in verdict.split(":", 1)[1].split(",")] == label.split(",")
+    folder = tmp_path / "ok"
+    assert _compare(folder, monkeypatch, _stop_case(kind), {"base": passing, "ref": passing}, enforce=False) == 0
+    assert _stop_verdict(folder) == "RECORDED"
+
+
+def test_data_flyway_runs_one_side_and_is_red_when_its_environment_breaks(tmp_path, monkeypatch):
+    """Group 8: data-flyway still runs only the ref side; a broken environment,
+    a missing U or migration, or a restart that left no report fail it; the
+    restart's own FAIL is a result."""
+    case = _stop_case("data-flyway")
+    for bad in (_stop_side("REHEARSAL_FLYWAY_ENV_BROKEN", verdict="FAIL"), _stop_side("REHEARSAL_UNDO_ABSENT", verdict="FAIL"),
+                _stop_side("REHEARSAL_MIGRATION_ABSENT", verdict="FAIL"),
+                _stop_side("REHEARSAL_FLYWAY_DONE", verdict="FAIL", restart_status=None)):
+        folder = tmp_path / bad["status"] / str(bad["facts"].get("restart_status", "x"))
+        assert _compare(folder, monkeypatch, case, {"ref": bad}, enforce=False) == 1
+        assert _stop_verdict(folder).startswith("REHEARSAL_SIDE_UNFINISHED:ref=")
+    folder = tmp_path / "result"
+    result = _stop_side("REHEARSAL_FLYWAY_DONE", verdict="FAIL", restart_status="DATA_FLYWAY_RESTART_FAIL")
+    assert _compare(folder, monkeypatch, case, {"ref": result}, enforce=False) == 0
+    assert _stop_verdict(folder) == "RECORDED"
+
+
+def test_flyway_side_probes_the_database_before_any_migration(tmp_path, monkeypatch):
+    undo = "apps/x/src/main/resources/db/rollback/U2__a.sql"
+    (tmp_path / undo).parent.mkdir(parents=True)
+    (tmp_path / undo).write_text("-- u\n")
+    (tmp_path / "apps/x/src/main/resources/db/migration").mkdir(parents=True)
+    (tmp_path / "apps/x/src/main/resources/db/migration/V2__a.sql").write_text("-- v\n")
+    calls = []
+
+    def execute(cmd, cwd, env, timeout=None, **kw):
+        calls.append(cmd)
+        return {"rc": 2, "stdout_tail": "", "stderr_tail": "could not connect", "seconds": 0}
+    monkeypatch.setattr(rr, "execute", execute)
+    value = rr.flyway_side(tmp_path, {"undo": undo, "undo_from_sha": ""})
+    assert value["facts"] == {"status": "REHEARSAL_FLYWAY_ENV_BROKEN", "verdict": "FAIL"}
+    assert len(calls) == 1 and calls[0][:2] == ["psql", "-X"] and rr.GUARD in calls[0]
+
+
+def test_a_declared_stop_is_the_expected_result(tmp_path, monkeypatch):
+    blocked = _stop_side("T7_BLOCKED", blocked="REUTILIZACION_INDETERMINADA")
+    planned = _stop_side("LOTS_PLANNED", blocked="")
+    stop = {"side": "base", "stop": "T7_BLOCKED:REUTILIZACION_INDETERMINADA"}
+    # Declared for the side that stops: a result, not a failure.
+    for enforce in (False, True):
+        folder = tmp_path / f"declared-{enforce}"
+        assert _compare(folder, monkeypatch, _stop_case("t7-dry", [stop]), {"base": blocked, "ref": planned},
+                        enforce=enforce) == 0
+        assert _stop_verdict(folder) == "EXPECTATIONS_MET"
+    # Declared for the other side only: still red.
+    folder = tmp_path / "other-side"
+    assert _compare(folder, monkeypatch, _stop_case("t7-dry", [dict(stop, side="ref")]),
+                    {"base": blocked, "ref": planned}, enforce=False) == 1
+    # Declared but it did not happen: a result in a dispatch, red in the self-test.
+    folder = tmp_path / "absent"
+    assert _compare(folder, monkeypatch, _stop_case("t7-dry", [stop]), {"base": planned, "ref": planned},
+                    enforce=False) == 0
+    assert _stop_verdict(folder) == "EXPECTATIONS_NOT_MET"
+    assert _compare(tmp_path / "absent-enforced", monkeypatch, _stop_case("t7-dry", [stop]),
+                    {"base": planned, "ref": planned}, enforce=True) == 1
+    # A T7 failure without a code is never a result, even "declared".
+    crash = _stop_side("T7_BLOCKED", blocked="")
+    folder = tmp_path / "crash"
+    assert _compare(folder, monkeypatch, _stop_case("t7-dry", [dict(stop, stop="T7_BLOCKED:SIN_CODIGO")]),
+                    {"base": crash, "ref": planned}, enforce=False) == 1
+    # A stopped step and a canary's verdict are declarable too.
+    for kind, side, sig in (
+            ("variant-path", _stop_side("REHEARSAL_VARIANT_PATH_DONE", stopped_at="3_publicacion"), "STOPPED_AT:3_publicacion"),
+            ("chromium-pin", _stop_side("REHEARSAL_CHROMIUM_DONE", **dict(CHROMIUM_OK, frontend_canary="EXAM_X:y")),
+             "CHROMIUM_CANARY:EXAM_X:y")):
+        folder = tmp_path / kind
+        assert _compare(folder, monkeypatch, _stop_case(kind, [{"side": "base", "stop": sig}]),
+                        {"base": side, "ref": _stop_side(side["status"], **{
+                            **{k: v for k, v in side["facts"].items() if k != "status"},
+                            "stopped_at": None, "frontend_canary": "EXAM_READY_TO_PUBLISH"})},
+                        enforce=True) == 0
+
+
+def test_expect_stop_is_validated_before_anything_runs():
+    assert rr.parse_expect_stop("") == []
+    assert rr.parse_expect_stop("both=T7_BLOCKED:REUTILIZACION_INDETERMINADA") == [
+        {"side": "base", "stop": "T7_BLOCKED:REUTILIZACION_INDETERMINADA"},
+        {"side": "ref", "stop": "T7_BLOCKED:REUTILIZACION_INDETERMINADA"}]
+    assert rr.parse_expect_stop("base=STOPPED_AT:3_publicacion ref=STOPPED_AT:11_T40_fallido") == [
+        {"side": "base", "stop": "STOPPED_AT:3_publicacion"}, {"side": "ref", "stop": "STOPPED_AT:11_T40_fallido"}]
+    for bad in ("base=REHEARSAL_QUOTA_INSUFFICIENT", "ref=REHEARSAL_T9_NO_REPORT", "base=T7_BLOCKED",
+                "other=STOPPED_AT:x", "base=STOPPED_AT:x base=STOPPED_AT:y", "both=STOPPED_AT:x ref=STOPPED_AT:y",
+                "base=STOPPED_AT:a;rm", [{"side": "base"}], [{"side": "base", "stop": "X_ERROR"}], 7):
+        with pytest.raises(rr.Rejected, match="REHEARSAL_EXPECT_STOP_INVALID"):
+            rr.parse_expect_stop(bad)
+
+
+def test_the_workflow_passes_expect_stop_to_the_plan():
+    workflow = yaml.safe_load(WORKFLOW.read_text("utf-8"))
+    inputs = workflow[True]["workflow_dispatch"]["inputs"]
+    assert inputs["expect_stop"]["default"] == "" and inputs["expect_stop"]["required"] is False
+    assert "INPUT_EXPECT_STOP: ${{ inputs.expect_stop }}" in WORKFLOW.read_text("utf-8")
+
+
+def test_the_self_test_today_stays_green_with_its_declared_stops():
+    """The rehearsals that compare well today give the same: every side of the
+    last PR self-test (run 51637477331) passes the rule with the stops its cases
+    declare, and removing a declaration turns exactly that case red."""
+    facts = json.loads((ROOT / "pilot/rehearsal/fixtures/self_test_side_facts_chg1216.json").read_text())["cases"]
+    cases = json.loads((ROOT / "pilot/rehearsal/self_test_cases.json").read_text())["cases"]
+    assert sorted(facts) == sorted(c["id"] for c in cases)
+    declared = []
+    for case in cases:
+        built = dict(case, expect_stop=rr.parse_expect_stop(case.get("expect_stop")))
+        sides = {label: {"facts": value} for label, value in facts[case["id"]].items()}
+        failing, rows = rr.unfinished_sides(built, sides)
+        assert failing == [] and all(r["ok"] for r in rows), (case["id"], failing, rows)
+        if built["expect_stop"]:
+            declared.append(case["id"])
+            assert rr.unfinished_sides(dict(built, expect_stop=[]), sides)[0], case["id"]
+    assert sorted(declared) == ["rule-coverage-req1364", "t7-remark-login",
+                                "variant-path-req1364", "variant-t40-retire-req1364"]
+
+
+def test_every_kind_with_its_own_script_is_red_on_error_or_no_report():
+    """Group 3, every kind: its real DONE status (from the self-test facts)
+    passes; the same rehearsal ending in _ERROR or _NO_REPORT fails."""
+    facts = json.loads((ROOT / "pilot/rehearsal/fixtures/self_test_side_facts_chg1216.json").read_text())["cases"]
+    done = {}
+    for sides in facts.values():
+        for side in sides.values():
+            if side["status"].startswith("REHEARSAL_") and side["status"].endswith("_DONE"):
+                done.setdefault(side["kind"], side["status"])
+    assert len(done) >= 24, sorted(done)
+    for kind, status in sorted(done.items()):
+        if kind in ("t9-report", "chromium-pin", "data-flyway", "sweep-dry"):
+            continue                        # their DONE needs more facts; tested above
+        assert rr.side_stop(kind, _stop_side(status)) is None, kind
+        for bad in (status[:-5] + "_ERROR", status[:-5] + "_NO_REPORT"):
+            assert rr.side_stop(kind, _stop_side(bad)) == (bad, False), (kind, bad)

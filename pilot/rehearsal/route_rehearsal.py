@@ -216,6 +216,14 @@ AUDIT_FICHA_TIMEOUT = 10 * 60
 WITHDRAWAL_TIMEOUT = 10 * 60
 CASE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 NOTES = re.compile(r"[^\x00-\x1f\x7f`<>|]{0,300}")
+# CHG-1216: the stops a case may declare as its expected result. Only the
+# rehearsed code's own outcomes: a T7 block with its code, a rehearsal that
+# stopped at a named step, a canary's verdict. An error, a missing report or a
+# missing quota is never declarable.
+EXPECTED_STOP = re.compile(r"T7_BLOCKED:[A-Z0-9_]{1,80}|STOPPED_AT:[A-Za-z0-9_]{1,80}"
+                           r"|CHROMIUM_CANARY:[A-Za-z0-9_.:/-]{1,160}")
+EXPECT_STOP_TOKEN = re.compile(r"(base|ref|both)=(" + EXPECTED_STOP.pattern + r")")
+MAX_EXPECT_STOP = 4
 MAX_TESTS = 60
 MAX_CALLS = 3000
 DEFAULT_MAX_CALLS = 1300
@@ -298,6 +306,36 @@ def resolve_base(repo: Path, value: str) -> str:
     return commit
 
 
+def parse_expect_stop(raw) -> list[dict]:
+    """CHG-1216: the stops declared as the case's expected result, per side.
+    A self-test case lists {"side", "stop"}; a dispatch gives "side=STOP"
+    tokens (side base, ref or both)."""
+    if raw in (None, "", []):
+        return []
+    if isinstance(raw, str):
+        tokens = raw.split()
+        if len(tokens) > MAX_EXPECT_STOP:
+            raise Rejected("REHEARSAL_EXPECT_STOP_INVALID")
+        rows = []
+        for token in tokens:
+            match = EXPECT_STOP_TOKEN.fullmatch(token)
+            if not match:
+                raise Rejected("REHEARSAL_EXPECT_STOP_INVALID")
+            sides = ("base", "ref") if match.group(1) == "both" else (match.group(1),)
+            rows += [{"side": side, "stop": match.group(2)} for side in sides]
+    elif isinstance(raw, list):
+        rows = raw
+    else:
+        raise Rejected("REHEARSAL_EXPECT_STOP_INVALID")
+    if len(rows) > 2 * MAX_EXPECT_STOP or any(
+            not isinstance(r, dict) or set(r) != {"side", "stop"} or r["side"] not in ("base", "ref")
+            or not isinstance(r["stop"], str) or not EXPECTED_STOP.fullmatch(r["stop"]) for r in rows):
+        raise Rejected("REHEARSAL_EXPECT_STOP_INVALID")
+    if len({r["side"] for r in rows}) != len(rows):
+        raise Rejected("REHEARSAL_EXPECT_STOP_INVALID")     # one expected stop per side
+    return [{"side": r["side"], "stop": r["stop"]} for r in rows]
+
+
 def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
     """Validate one case; every field has a strict pattern, checked before anything runs."""
     if not CASE_ID.fullmatch(case_id):
@@ -318,7 +356,8 @@ def build_case(repo: Path, raw: dict, case_id: str = "dispatch") -> dict:
             "ref_sha": resolve_ref(repo, raw.get("ref") or "", "REF"),
             "base_sha": resolve_base(repo, raw.get("base") or ""), "notes": notes,
             "max_calls": max_calls, "request": "", "tests": [], "undo": "", "undo_from_sha": "",
-            "main_sha": "", "expect": raw.get("expect") or []}
+            "main_sha": "", "expect": raw.get("expect") or [],
+            "expect_stop": parse_expect_stop(raw.get("expect_stop"))}
     if (raw.get("main") or "").strip():
         if kind not in T7_KINDS:
             raise Rejected("REHEARSAL_MAIN_NOT_APPLICABLE")
@@ -406,7 +445,7 @@ def plan(repo: Path, environ: dict) -> list[dict]:
         raise Rejected("REHEARSAL_WORKFLOW_NOT_FROM_MAIN")
     raw = {k: environ.get("INPUT_" + k.upper(), "") for k in
            ("ref", "base", "kind", "request", "tests", "undo", "undo_ref", "max_calls", "notes",
-            "request_date", "visual_spec")}
+            "request_date", "visual_spec", "expect_stop")}
     return [build_case(repo, raw)]
 
 
@@ -752,6 +791,78 @@ def sweep_unfinished(case: dict, sides: dict) -> list[str]:
         if facts.get("sweep_finished") is not True:
             unfinished.append(label)
     return unfinished
+
+
+def side_stop(kind: str, side: dict) -> tuple[str, bool] | None:
+    """CHG-1216: why a side did not finish its rehearsal, or None when it did.
+
+    Returns (stop, declarable). A declarable stop is an outcome of the rehearsed
+    code (a T7 block with its code, a rehearsal stopped at a named step, a
+    canary's verdict): it fails unless the case declares it as expected. Any
+    other stop (an error, no report, no quota, a missing token, a broken
+    environment, a T7 failure without a code) always fails."""
+    facts = side.get("facts") if isinstance(side.get("facts"), dict) else {}
+    status = facts.get("status") or side.get("status")
+    if not isinstance(status, str) or not status:
+        return ("REHEARSAL_STATUS_ABSENT", False)
+    if kind in T7_KINDS:
+        if status == "T7_BLOCKED":
+            code = facts.get("blocked") or side.get("blocked") or ""
+            return (f"T7_BLOCKED:{code}", True) if code else ("T7_BLOCKED:SIN_CODIGO", False)
+        if status.startswith("REHEARSAL_") or status == "T7_DONE":
+            # T7_DONE: T7 exited 0 without saying what it planned.
+            return (status, False)
+        return None                     # LOTS_PLANNED, REQUIRES_DECISION, ...: T7's own result
+    if not status.endswith("_DONE"):
+        return (status, False)
+    if kind in ("variant-path", "rule-coverage") and facts.get("stopped_at"):
+        return ("STOPPED_AT:" + str(facts["stopped_at"]), True)
+    if kind in T9_KINDS:
+        reports = facts.get("reports")
+        if not isinstance(reports, dict) or not reports:
+            return ("T9_NO_REPORTS", False)
+        failed = sorted(f"{k}:{v}" for k, v in reports.items() if v != "REPORT_BUILT")
+        if failed:
+            return ("T9_REPORT_FAILED:" + ",".join(failed), False)
+        for key in ("prepare_status", "close_status"):
+            value = facts.get(key)
+            if isinstance(value, str) and "_FAILED" in value:
+                return (value, False)
+    if kind == "chromium-pin":
+        if facts.get("examiner_env_rc") != 0:
+            return (f"CHROMIUM_ENV_RC:{facts.get('examiner_env_rc')}", False)
+        missing = [who for who in ("examiner", "worker") if not facts.get(f"{who}_browser_version")]
+        if missing:
+            return ("CHROMIUM_PROBE_FAILED:" + ",".join(missing), False)
+        canary = facts.get("frontend_canary")
+        if not isinstance(canary, str) or canary.startswith("REHEARSAL_"):
+            return (f"CHROMIUM_CANARY_NOT_RUN:{canary}", False)
+        if canary != "EXAM_READY_TO_PUBLISH":
+            return ("CHROMIUM_CANARY:" + canary, True)
+    if kind == "data-flyway" and not facts.get("restart_status"):
+        return ("REHEARSAL_FLYWAY_RESTART_NO_REPORT", False)
+    return None
+
+
+def unfinished_sides(case: dict, sides: dict) -> tuple[list[str], list[dict]]:
+    """CHG-1216: the general rule. Every side that runs must finish its
+    rehearsal; a stop fails the rehearsal unless the case declares it as the
+    expected result for that side. sweep-dry keeps its own rule (CHG-1212).
+    Returns the failing stops and one expectation row per declared stop."""
+    declared = {row["side"]: row["stop"] for row in case.get("expect_stop") or []}
+    failing, rows = [], []
+    for label in ("base", "ref"):
+        side = sides.get(label)
+        if not runs_side(case, label) or side is None:
+            continue                    # a missing side already fails
+        stop = None if case["kind"] == "sweep-dry" else side_stop(case["kind"], side)
+        if label in declared:
+            actual = stop[0] if stop else "FINISHED"
+            rows.append({"side": label, "expect_stop": declared[label], "actual": actual,
+                         "ok": actual == declared[label]})
+        if stop and not (stop[1] and declared.get(label) == stop[0]):
+            failing.append(f"{label}={stop[0]}")
+    return failing, rows
 
 
 def t9_side(tree: Path, case: dict, token: str, out_dir: Path) -> dict:
@@ -1215,6 +1326,12 @@ def flyway_side(tree: Path, case: dict) -> dict:
         return {"status": "REHEARSAL_MIGRATION_ABSENT",
                 "facts": {"status": "REHEARSAL_MIGRATION_ABSENT", "verdict": "FAIL"}}
     chain = [found[k] for k in sorted(found)]
+    # CHG-1216: a broken environment (no database, not the disposable one) is
+    # not a result of the migrations: it stops the rehearsal, and fails it.
+    probe = execute(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-c", GUARD], tree, clean_env(), 60)
+    if probe["rc"] != 0:
+        return {"status": "REHEARSAL_FLYWAY_ENV_BROKEN", "probe": probe,
+                "facts": {"status": "REHEARSAL_FLYWAY_ENV_BROKEN", "verdict": "FAIL"}}
     base = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-1", "-c", GUARD,
             "-c", "DROP SCHEMA IF EXISTS public CASCADE", "-c", "CREATE SCHEMA public"]
     files = lambda paths: [x for p in paths for x in ("-f", p)]  # noqa: E731
@@ -1488,6 +1605,8 @@ def summary_markdown(artifact: dict) -> str:
     if case.get("undo"):
         lines.append(f"- U: `{case['undo']}`" + (f" (de `{case['undo_from_sha'][:12]}`)"
                                                  if case.get("undo_from_sha") else ""))
+    if case.get("expect_stop"):
+        lines.append("- parada esperada: " + ", ".join(f"`{r['side']}={r['stop']}`" for r in case["expect_stop"]))
     if case.get("notes"):
         lines.append(f"- notas: {case['notes']}")
     lines += ["", "| lado | hechos |", "|---|---|"]
@@ -1547,9 +1666,12 @@ def cmd_compare(args) -> int:
     missing = [label for label in ("base", "ref") if runs_side(case, label) and sides[label] is None]
     stalled = reference_lot_stalled(sides) if case["kind"] == "reference-lot" else []
     unswept = sweep_unfinished(case, sides) if case["kind"] == "sweep-dry" else []
+    unfinished, stop_rows = unfinished_sides(case, sides)
+    expectations += stop_rows
     verdict = ("REHEARSAL_SIDE_MISSING:" + ",".join(missing) if missing else
                "REHEARSAL_REFERENCE_LOT_NO_COMMANDS:" + ",".join(stalled) if stalled else
                "REHEARSAL_SWEEP_NOT_FINISHED:" + ",".join(unswept) if unswept else
+               "REHEARSAL_SIDE_UNFINISHED:" + ",".join(unfinished) if unfinished else
                "EXPECTATIONS_MET" if expectations and all(r["ok"] for r in expectations) else
                "EXPECTATIONS_NOT_MET" if expectations else "RECORDED")
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
@@ -1576,8 +1698,10 @@ def cmd_compare(args) -> int:
     # of the rehearsed code is a result). Only the self-test enforces its
     # expectations, and a missing side always fails, as does a reference-lot
     # side whose Worker ran no command with nothing stopping it (CHG-1210), as
-    # does a sweep-dry side that did not finish the sweep (CHG-1212).
-    if missing or stalled or unswept or (args.enforce and verdict != "EXPECTATIONS_MET"):
+    # does a sweep-dry side that did not finish the sweep (CHG-1212), as does
+    # any side that stopped before comparing, unless the case declares that
+    # stop as its expected result (CHG-1216).
+    if missing or stalled or unswept or unfinished or (args.enforce and verdict != "EXPECTATIONS_MET"):
         print(f"::error title=Ensayo::{verdict}")
         return 1
     return 0

@@ -140,6 +140,11 @@ on:
         required: false
         type: string
         default: ""
+      expect_stop:
+        description: "CHG-1216: a stop that is the case's expected result, as side=STOP (side base, ref or both; STOP T7_BLOCKED:<code>, STOPPED_AT:<step> or CHROMIUM_CANARY:<status>); empty: every side must finish"
+        required: false
+        type: string
+        default: ""
       notes:
         description: Short free text for the summary
         required: false
@@ -196,6 +201,7 @@ jobs:
           INPUT_NOTES: ${{ inputs.notes }}
           INPUT_REQUEST_DATE: ${{ inputs.request_date }}
           INPUT_VISUAL_SPEC: ${{ inputs.visual_spec }}
+          INPUT_EXPECT_STOP: ${{ inputs.expect_stop }}
         run: python3 -m pilot.workflow_entrypoint pilot/rehearsal/route_rehearsal.py plan
 
   # Base side: main code only (the base commit is checked to be on main). The
