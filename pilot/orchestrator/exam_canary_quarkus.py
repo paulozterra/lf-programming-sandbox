@@ -249,7 +249,8 @@ def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = 
         outcome["cases"] = cases
     if seen and status.startswith("EXAM_REFERENCE_FAILS_VISIBLE"):
         outcome["visible_failed"] = {"argv": " ".join(map(str, seen[-1]["argv"])),
-                                     "ended": seen[-1]["ended"]}
+                                     "ended": seen[-1]["ended"],
+                                     "tail": ec.sanitize_lines(seen[-1]["tail"] or "", 25)}
     finding = _finding(status, seen)
     if finding:
         outcome["finding"] = finding
@@ -315,7 +316,9 @@ def measure(worktree: Path) -> list[dict]:
                 origins: dict[str, int] = {}
                 for repo in DOWNLOADED.findall(output):
                     origins[repo] = origins.get(repo, 0) + 1
-                rows.append({"mode": mode, "goal": goal, "exit": code,
+                from pilot.orchestrator.exam_canary import sanitize_lines
+                tail = sanitize_lines(output, 25) if code != 0 else []
+                rows.append({"mode": mode, "goal": goal, "exit": code, "tail": tail,
                              "seconds": round(time.monotonic() - started, 1), "downloaded": origins,
                              "central": origins.get("central", 0),
                              "mirror": sum(n for repo, n in origins.items() if repo != "central")})
