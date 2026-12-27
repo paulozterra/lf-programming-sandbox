@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1219",
+  "title": "E1-c: la compuerta del destino del pedido en T7 y CP3.6",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (27/12/2026): división de E1 en cuatro PR; E1-c, compuerta del destino en T7 y CP3.6, con los tres casos adicionales del owner y las etiquetas en minúsculas; por el Train."
+  },
+  "reason": "Tercer PR de E1 (destino por pedido), con la división aprobada por el owner el 27/12/2026 y sus tres casos adicionales. Va por el Train. Apilado sobre E1-b (CHG-1218, #1637).\n\n**Qué hace.** `pilot/orchestrator/request_destination.py` es la compuerta del destino de un pedido.\n- **Sin etiqueta `lf-destino-*`, el pedido sigue igual que hoy.** No se lee `destinations.json` ni se agrega ninguna llamada.\n- **Mayúsculas:** los nombres de las etiquetas se pasan a minúsculas antes de `route_identity.destination_labels`, que no cambia (CHG-1217). GitHub no distingue mayúsculas en las etiquetas, así que `LF-Destino-saly` es una etiqueta de destino y bloquea el pedido, igual que `lf-destino-saly`.\n- **T7 (admisión):** `DESTINO_DESCONOCIDO` si la etiqueta no nombra un destino habilitado (en E1, cualquiera); `DESTINO_MULTIPLE` con dos; `REGISTRO_DESTINO_INCOHERENTE` si existe un `destination.json`.\n  - Un paso nuevo en `t7-request.yml`, después de `--filter-admitted` y antes de la lista vacía, saca de la lista de la corrida el pedido bloqueado. Los demás pedidos de la misma corrida se admiten como siempre.\n  - Al final del job, un paso comenta el código una sola vez en el issue (con su marcador) y agrega `lf-request-blocked`, y otro hace fallar la corrida. Así el vigilante también la ve.\n- **Barrido de T7 (`t7_pending_reconcile.select`):** aplica la misma compuerta al issue que `request_state` ya lee (0 llamadas). Un pedido bloqueado nunca se despacha, ni aunque la ruta cambie.\n- **Quitar la etiqueta lo retoma.** Con la compuerta en verde, las corridas de T7 anteriores al último aviso de destino del bot no cuentan, y el pedido vuelve por el camino normal. Las corridas posteriores cuentan como siempre: un fallo nuevo lo detiene otra vez.\n- **CP3.6:** con la compuerta, sobre el issue que ya lee (0 llamadas). Si las etiquetas no coinciden con el destino del pedido (en E1, el sandbox: ninguna), da `DESTINO_CAMBIADO` y retiene el pedido en ese barrido, sin efectos y sin cambiar su estado.\n  - **Cambio respecto de la división aprobada:** allí decía `block_request` (borrador `lf/chain-blocked/`). Un bloqueo así es definitivo y no cumpliría el caso 2 del owner (quitar la etiqueta permite seguir). Por eso es una retención que se levanta sola.\n- **Catálogo de errores:** la lección `DESTINO_DEL_PEDIDO_NO_VALIDO`, con los cuatro códigos, solo para la ruta (no llega a ningún lote), sin registrar.\n- **Ensayo nuevo `destination-gate`** en `route-rehearsal.yml`: lee los issues reales #1571 y #1520 (GET, token de lectura), les agrega etiquetas solo en memoria y aplica la compuerta del lado. Su caso de autoprueba está fijado a main `c3540053` (sin compuerta) y al primer commit de este PR.\n\n**Los tres casos del owner,** con su prueba:\n\n| Caso | Prueba |\n|---|---|\n| un pedido bloqueado por destino no vuelve a correr T7 en cada barrido | `test_owner_case_a_blocked_request_is_never_dispatched_again`: tres barridos seguidos, con la ruta cambiada, no lo seleccionan |\n| quitar la etiqueta mala permite seguir por el camino normal | `test_owner_case_removing_the_label_resumes_the_normal_path` (T7) y `test_cp36_holds_a_request_with_a_late_label_without_any_effect` (CP3.6) |\n| un pedido con destino malo no frena a otro de la misma corrida | `test_owner_case_a_bad_destination_does_not_stop_the_other_request` |\n| `LF-Destino-saly` bloquea el pedido | `test_owner_case_upper_case_label_blocks_the_request` |\n\n**Regla 8.**\n\n| Pieza | Antes | Después |\n|---|---|---|\n| T7, lista de la corrida | todos los pedidos del commit | los mismos, menos los bloqueados por destino; sin etiquetas, igual |\n| T7, fin del job | igual | dos pasos `always()`: aviso y fallo solo si hubo un bloqueo; sin bloqueo, no hacen nada |\n| barrido de T7 | lee el issue en `request_state` | lo guarda y aplica la compuerta; los comentarios se leen solo con la compuerta en verde, una corrida terminada que lo retendría y `lf-request-blocked` en el issue |\n| CP3.6, `process_one_plan` | sigue tras `request_state` OPEN | igual sin etiqueta; con una que no coincide, `DESTINATION_HOLD` |\n| vigilante | — | sin cambios: ve la corrida fallida como siempre |\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n|---|---|---|---|---|---|\n| `request_destination.py` | `route_identity`, `destinations.py` (por ruta) | T7, barrido, CP3.6, ensayo | nueva | — | `test_chg1219_request_destination` |\n| `t7-request.yml` | `request_destination.py` | — | filtro, aviso y fallo | sin etiqueta, igual | prueba del orden de los pasos |\n| `t7_pending_reconcile.select` | `request_state`, compuerta | T7 por cron | compuerta y corridas liberadas | sin etiqueta, igual | `test_r1_t7_reconcile` sin cambios y los casos del owner |\n| `chain_lots.process_one_plan` | `request_state`, compuerta | CP3.6 | retención | sin etiqueta, igual | prueba de CP3.6 |\n| `route_error_catalog.json` | — | `route_ekb` | una lección más | no llega a ningún lote | `test_f46` (65) y la prueba de la lección |\n| `route_rehearsal.py` | `destination_gate_rehearsal.py` | `route-rehearsal.yml` | tipo nuevo | — | `test_route_rehearsal` y autoprueba |\n\n**Presupuesto de API.**\n- T7: 1 lectura del issue por pedido de la corrida (`API_CALLS:T7_DESTINATION:<n>`). Las corridas de T7 son unas pocas por pedido y el cron elige uno a la vez: como máximo unas 6 por hora. El aviso usa 3 llamadas solo si hubo un bloqueo.\n- Barrido de T7: 0 llamadas, salvo 1 lectura de comentarios por pedido abierto con `lf-request-blocked` y una corrida terminada que lo retendría (`API_CALLS:T7_DESTINATION_RELEASE:1`). Hoy no hay ninguno: todos los pedidos abiertos tienen su análisis.\n- CP3.6: 0 llamadas.\n\n**Pruebas** (`pilot/test_chg1219_request_destination.py`, 39 casos, sin red ni token): las de arriba y además:\n- toda etiqueta de destino es desconocida en E1;\n- otras etiquetas no cuentan;\n- un `destination.json` es incoherente;\n- una lista de destinos inválida bloquea;\n- el camino común no lee ningún archivo de destino;\n- los pedidos sintéticos no tienen destino;\n- el filtro y el aviso rechazan otro repo, un fork, otras mayúsculas, un valor vacío y la variable ausente;\n- el aviso no se repite;\n- una línea falsa se rechaza;\n- un aviso de otro autor no libera el pedido;\n- sin `lf-request-blocked` no se leen comentarios;\n- el ensayo se conecta con el token de lectura;\n- la lección no llega a ningún lote;\n- el módulo carga solo con `python3 -I`.\n\n**Ensayo real, en local,** con el token de lectura y los issues reales #1571 y #1520: con main (`c3540053`), la compuerta no existe y las 16 variantes siguen. Con E1-c, el issue tal como está sigue en T7 y CP3.6; una etiqueta desconocida (también `LF-Destino-Saly`) da `DESTINO_DESCONOCIDO`, dos dan `DESTINO_MULTIPLE` y una tardía da `DESTINO_CAMBIADO`. Fueron 2 lecturas y 0 escrituras. Ningún pedido de main tiene `destination.json`.\n\n**Lo que no se probó.**\n- Una corrida real de T7 con una etiqueta de destino: haría falta un pedido real, y el owner no quiere pedidos por ahora.\n- El aviso y el fallo del job en GitHub: probados con un GitHub falso.\n- El ensayo `destination-gate` en `route-rehearsal.yml`: corre en la autoprueba del PR.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/route-rehearsal.yml",
+      ".github/workflows/t7-request.yml",
+      "pilot/config/route_identity_inventory.json",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/ekb/test_f46_ekb_codes.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/request_destination.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/rehearsal/destination_gate_rehearsal.py",
+      "pilot/rehearsal/fixtures/self_test_side_facts_chg1216.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/test_chg1209_identity_zone4b.py",
+      "pilot/test_chg1219_request_destination.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1219.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
