@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1217",
   "title": "E1-a: el prefijo de la etiqueta de destino y el archivo de destinos en el módulo de identidad",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner (27/12/2026): división de E1 en cuatro PR; E1-a, constantes del destino en route_identity.py, con merge manual del owner."
