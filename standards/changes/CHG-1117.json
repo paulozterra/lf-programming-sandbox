@@ -1,0 +1,45 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1117",
+  "title": "Canario de Quarkus informativo: BACKEND y DATA de saly-main por publish_exam, en un workflow propio",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo del coordinador del 26/12/2026 (Canario de Quarkus, informativo), sobre main 7f77f02a y saly-main 2ce3a2f1."
+  },
+  "reason": "Qué hace. Un canario informativo, aparte, para saber antes de tocar el Worker si la maquinaria de exámenes de hoy (publish_exam.rehearse, sin cambios) puede examinar código Quarkus. Ningún pedido lo usa, no bloquea a nadie, no toca pilot/holdouts/ ni usa claves. El código sale de un clon de paulozterra/saly-main en el commit fijado en un solo lugar (pilot/orchestrator/fixtures/quarkus_canary/source.json); antes de correr nada se comprueban el origen, el HEAD y que el árbol esté limpio. El repositorio es público: el clon no usa token ni la configuración global de git. Casos: BACKEND construye core (target/quarkus-app/quarkus-run.jar), lo arranca y comprueba /api/q/health y GET /api/info; mutantes: la respuesta de /api/info y una clase de domain que importa jakarta.ws.rs, que debe caer solo por domain_sin_quarkus_jakarta_ni_jpa de la prueba de arquitectura del producto. DATA aplica V1 con Flyway 11 (plugin de Maven 11.20.3), comprueba la tabla, corre la reversa U1 con psql y vuelve a aplicar; mutante: una U1 que deja V1 en el historial de Flyway. Los comandos visibles de estos lotes están escritos a mano en exam_canary_quarkus.py (verify y MigrationCycleTest del producto, con -s .github/maven/settings.xml): el generador de la ruta solo conoce el proyecto Spring del sandbox. Cuando el camino real frena en un punto atado al proyecto Spring del sandbox (FINDINGS: hoy, std-be-05-spotless-check de register_task_context.format_command, que publish_exam.standards_commands agrega a todo lote BACKEND), el caso se repite dejando fuera solo ese punto y se informa como DIAGNOSTIC: nunca es EXAM_READY_TO_PUBLISH ni pone el veredicto en verde. Un modo --measure cuenta los artefactos de Maven por origen con la caché vacía por fila y HOME aislado, con los ajustes globales T57 y con -s y ruta explícita. Workflow propio .github/workflows/quarkus-canary.yml: a mano y en los PR que tocan sus propios archivos; no es un check requerido (REQUIRED_PR_CHECKS no cambia) y sus hallazgos son avisos, no fallos (falla solo si la fuente o la corrida misma están rotas). Regla 8. Los tres canarios de hoy (exam_canary.py, sus fixtures, su SCOPE y el job examiner-canary de ci.yml) no cambian: los archivos nuevos quedan fuera de ese SCOPE. No se tocan publish_exam.py, generate_chain.py, examiner_env.sh, playwright_gate.py, pilot/worker_v08/, vendor/, pilot/config/, standards/tools/, pilot/sandbox_train*.py, route-rehearsal.yml ni pilot/rehearsal/. No se crean destinations.json ni el perfil de Saly. Segunda ronda (revisión del coordinador sobre 4f10b948): cada fila de --measure corre sobre su propia copia de los archivos versionados del clon, sin core/target (un target de otra fila, hecho con otro repositorio local, rompía el arranque de las pruebas de Quarkus con NoSuchFileException), y cuenta aparte las líneas de descarga y los avisos de DefaultArtifactResolver; hay filas con -q (package -DskipTests y verify) y con -q -ntp. Un paso nuevo, --prepare-cache, llena la caché de Maven compartida del runner (el ~/.m2 de la cuenta, que leen todos los comandos del ejecutor) desde un clon distinto del que se examina, medido aparte; después BACKEND y DATA corren otra vez con esa caché. El resultado con la caché vacía queda como hallazgo propio y el veredicto lleva la caché (QUARKUS_CANARY_VERDICT:<empty|prepared>:...). Cada mutante tiene su código de falla esperado (EXPECTED_CODES): CANARY_Q_INFO, solo CANARY_Q_ARCH_LAYER y CANARY_Q_DATA_ROLLBACK; el resultado dice si cayó por ese código. El tope de salida de 16000 bytes no cambia.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/quarkus-canary.yml",
+      "pilot/orchestrator/exam_canary_quarkus.py",
+      "pilot/orchestrator/fixtures/quarkus_canary/backend/exam.py",
+      "pilot/orchestrator/fixtures/quarkus_canary/backend/mut/arch-domain-jakarta/core/src/main/java/pe/saly/core/canary/domain/CanaryProbe.java",
+      "pilot/orchestrator/fixtures/quarkus_canary/backend/mut/info-name/core/src/main/java/pe/saly/core/InfoResource.java",
+      "pilot/orchestrator/fixtures/quarkus_canary/backend/trace.json",
+      "pilot/orchestrator/fixtures/quarkus_canary/data/exam.py",
+      "pilot/orchestrator/fixtures/quarkus_canary/data/mut/rollback-keeps-history/core/src/main/resources/db/rollback/U1__init.sql",
+      "pilot/orchestrator/fixtures/quarkus_canary/data/trace.json",
+      "pilot/orchestrator/fixtures/quarkus_canary/source.json",
+      "pilot/orchestrator/test_chg1117_quarkus_canary.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1117.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1634"
+  }
+}

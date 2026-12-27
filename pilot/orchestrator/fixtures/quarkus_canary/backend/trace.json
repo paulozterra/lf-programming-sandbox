@@ -1,0 +1,50 @@
+{
+  "CANARY_Q_ARCH_LAYER": {
+    "derived_from": [
+      "contract:core/src/test/java/pe/saly/architecture/CoreArchitecture.java"
+    ],
+    "trace": "contract:core/src/test/java/pe/saly/architecture/CoreArchitecture.java"
+  },
+  "CANARY_Q_ENV_ARCH": {
+    "derived_from": [
+      "env:the product's architecture test (ArchitectureTest) runs and reports"
+    ],
+    "trace": "env:the product's architecture test (ArchitectureTest) runs and reports"
+  },
+  "CANARY_Q_ENV_ARCH_OTHER": {
+    "derived_from": [
+      "env:only the layer rule may fail (any other rule is not this canary's mutant)"
+    ],
+    "trace": "env:only the layer rule may fail (any other rule is not this canary's mutant)"
+  },
+  "CANARY_Q_ENV_BUILD": {
+    "derived_from": [
+      "env:mvn package of core with the product's mirror settings (-s)"
+    ],
+    "trace": "env:mvn package of core with the product's mirror settings (-s)"
+  },
+  "CANARY_Q_ENV_MAVEN": {
+    "derived_from": [
+      "env:mvn on the fixed PATH"
+    ],
+    "trace": "env:mvn on the fixed PATH"
+  },
+  "CANARY_Q_ENV_START": {
+    "derived_from": [
+      "env:java -jar core/target/quarkus-app/quarkus-run.jar on 127.0.0.1:8080"
+    ],
+    "trace": "env:java -jar core/target/quarkus-app/quarkus-run.jar on 127.0.0.1:8080"
+  },
+  "CANARY_Q_HEALTH": {
+    "derived_from": [
+      "contract:core/src/main/resources/application.properties"
+    ],
+    "trace": "contract:core/src/main/resources/application.properties"
+  },
+  "CANARY_Q_INFO": {
+    "derived_from": [
+      "contract:core/src/main/java/pe/saly/core/InfoResource.java"
+    ],
+    "trace": "contract:core/src/main/java/pe/saly/core/InfoResource.java"
+  }
+}
