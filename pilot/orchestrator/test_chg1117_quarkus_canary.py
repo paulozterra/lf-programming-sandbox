@@ -152,5 +152,36 @@ def test_a_diagnostic_never_reads_as_ready(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["x", "--worktree", "w", "--area", "BACKEND"])
     assert qc.main() == 0
     out = capsys.readouterr().out.strip().splitlines()[-1]
-    assert out == ("QUARKUS_CANARY_VERDICT:NOT_READY:"
+    assert out == ("QUARKUS_CANARY_VERDICT:empty:NOT_READY:"
                    "BACKEND=EXAM_REFERENCE_FAILS_VISIBLE:std-be-05-spotless-check")
+
+
+def test_every_mutant_has_its_expected_failure_code_in_the_trace():
+    for area, expected in qc.EXPECTED_CODES.items():
+        mutants = {p.name for p in (qc.FIXTURES / area.lower() / "mut").iterdir() if p.is_dir()}
+        assert set(expected) == mutants, area
+        trace = json.loads((qc.FIXTURES / area.lower() / "trace.json").read_text("utf-8"))
+        assert all(code in trace and not trace[code]["trace"].startswith("env:")
+                   for code in expected.values()), area
+
+
+def test_each_measure_row_runs_on_tracked_files_without_a_target(tmp_path):
+    repo = tmp_path / "clone"
+    (repo / "core" / "target").mkdir(parents=True)
+    (repo / "core" / "target" / "left.jar").write_text("x", "utf-8")
+    (repo / "core" / "pom.xml").write_text("<project/>", "utf-8")
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.test"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "core/pom.xml"], check=True)
+    copy = qc.tracked_copy(repo, tmp_path / "work")
+    assert (copy / "core" / "pom.xml").is_file() and not (copy / "core" / "target").exists()
+
+
+def test_the_transfer_and_resolver_lines_are_counted_apart():
+    out = ("Downloading from google-maven-central: https://x/a.pom\n"
+           "Downloaded from google-maven-central: https://x/a.pom (0 B at 0 B/s)\n"
+           "[INFO] Downloaded from central: https://y/b.jar (1 kB at 1 kB/s)\n"
+           "WARN [org.ecl.aet.int.imp.DefaultArtifactResolver] something\n")
+    row = qc._row(0, out, 1.0, mode="explicit", goal="verify")
+    assert (row["transfer_lines"], row["resolver_warning_lines"]) == (3, 1)
+    assert (row["central"], row["mirror"]) == (1, 1)

@@ -64,27 +64,30 @@ jobs:
           bash pilot/orchestrator/examiner_env.sh --check
           echo "| examiner_env.sh | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
           echo "maven cache before the canary: $(du -sh ~/.m2 2>/dev/null || echo none)"
-      - name: Canary BACKEND through publish_exam
+      # 1. Empty cache: kept as its own finding (the account's ~/.m2 is absent).
+      - name: Canary BACKEND through publish_exam (empty Maven cache)
         shell: bash
         run: |
           set -euo pipefail
           . /tmp/lf-examiner.env
           start=$(date +%s)
           lf-python -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
-            --worktree "$RUNNER_TEMP/product" --area BACKEND --python /usr/local/bin/lf-python \
-            | tee "$RUNNER_TEMP/backend.jsonl"
-          echo "| canary BACKEND (route path + diagnostic) | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
-      - name: Canary DATA through publish_exam
+            --worktree "$RUNNER_TEMP/product" --area BACKEND --cache empty --python /usr/local/bin/lf-python \
+            | tee "$RUNNER_TEMP/backend-empty.jsonl"
+          echo "| canary BACKEND, empty cache | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+      - name: Canary DATA through publish_exam (empty Maven cache)
         shell: bash
         run: |
           set -euo pipefail
           . /tmp/lf-examiner.env
           start=$(date +%s)
           lf-python -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
-            --worktree "$RUNNER_TEMP/product" --area DATA --python /usr/local/bin/lf-python \
-            | tee "$RUNNER_TEMP/data.jsonl"
-          echo "| canary DATA | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
-      - name: Maven artifacts by origin (empty cache per row, isolated HOME)
+            --worktree "$RUNNER_TEMP/product" --area DATA --cache empty --python /usr/local/bin/lf-python \
+            | tee "$RUNNER_TEMP/data-empty.jsonl"
+          echo "| canary DATA, empty cache | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+      # 2. Origins and output size: each row on its own tracked copy (no core/target)
+      #    and its own empty local repository; the shared ~/.m2 is not touched.
+      - name: Maven artifacts by origin (empty cache per row, isolated HOME, no target)
         shell: bash
         run: |
           set -euo pipefail
@@ -92,7 +95,38 @@ jobs:
           start=$(date +%s)
           python3 -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
             --worktree "$RUNNER_TEMP/product" --measure | tee "$RUNNER_TEMP/measure.jsonl"
-          echo "| measure (4 cold rows) | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+          echo "| measure (7 cold rows) | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+      # 3. Prepared cache: filled from a SEPARATE clone, so the examined clone gets no target/.
+      - name: Prepare the Maven cache from a separate clone (measured apart)
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          start=$(date +%s)
+          python3 -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
+            --prepare-cache "$RUNNER_TEMP/warm" | tee "$RUNNER_TEMP/prepare.jsonl"
+          echo "| prepare cache (separate clone) | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+          test ! -e "$RUNNER_TEMP/product/core/target" && echo "examined clone: no core/target"
+      - name: Canary BACKEND through publish_exam (prepared Maven cache)
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          start=$(date +%s)
+          lf-python -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
+            --worktree "$RUNNER_TEMP/product" --area BACKEND --cache prepared --python /usr/local/bin/lf-python \
+            | tee "$RUNNER_TEMP/backend-prepared.jsonl"
+          echo "| canary BACKEND, prepared cache | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+      - name: Canary DATA through publish_exam (prepared Maven cache)
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          start=$(date +%s)
+          lf-python -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
+            --worktree "$RUNNER_TEMP/product" --area DATA --cache prepared --python /usr/local/bin/lf-python \
+            | tee "$RUNNER_TEMP/data-prepared.jsonl"
+          echo "| canary DATA, prepared cache | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
       - name: Verdict (informative; a finding is a warning, never a failure)
         if: always()
         shell: bash
@@ -103,16 +137,16 @@ jobs:
             echo "| step | seconds |"
             echo "|---|---|"
             cat "$RUNNER_TEMP/times.md" 2>/dev/null || true
-            for f in backend data measure; do
+            for f in backend-empty data-empty measure prepare backend-prepared data-prepared; do
               echo "#### $f"
               sed 's/^/    /' "$RUNNER_TEMP/$f.jsonl" 2>/dev/null || echo "    (no output)"
             done
           } >> "$GITHUB_STEP_SUMMARY"
-          for f in backend data; do
+          for f in backend-empty data-empty backend-prepared data-prepared; do
             verdict="$(grep -h '^QUARKUS_CANARY_VERDICT:' "$RUNNER_TEMP/$f.jsonl" 2>/dev/null || echo "QUARKUS_CANARY_VERDICT:MISSING:$f")"
             echo "$verdict"
             case "$verdict" in
-              QUARKUS_CANARY_VERDICT:READY:*) ;;
+              QUARKUS_CANARY_VERDICT:*:READY:*) ;;
               *) echo "::warning title=quarkus canary (informativo)::$verdict" ;;
             esac
           done

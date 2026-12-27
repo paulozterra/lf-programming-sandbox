@@ -78,6 +78,13 @@ CASES = {
     },
 }
 
+# The failure code each mutant must end with: the answer of /api/info, ONLY
+# the layer rule of the product's architecture test, and the rollback.
+EXPECTED_CODES = {
+    "BACKEND": {"info-name": "CANARY_Q_INFO", "arch-domain-jakarta": "CANARY_Q_ARCH_LAYER"},
+    "DATA": {"rollback-keeps-history": "CANARY_Q_DATA_ROLLBACK"},
+}
+
 # Points of today's code that are hard-wired to the sandbox's Spring project.
 # Each names the file, what it does today and what it should read from the
 # project's profile instead (the E3 list). `neutralize` leaves out exactly
@@ -247,6 +254,8 @@ def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = 
     if killed is not None:
         outcome["mutants_killed"] = killed
         outcome["cases"] = cases
+        outcome["mutants_as_expected"] = {
+            label: cases.get(label) == code for label, code in EXPECTED_CODES[name].items()}
     if seen and status.startswith("EXAM_REFERENCE_FAILS_VISIBLE"):
         outcome["visible_failed"] = {"argv": " ".join(map(str, seen[-1]["argv"])),
                                      "ended": seen[-1]["ended"],
@@ -273,60 +282,113 @@ def run(name: str, worktree: Path, python: str) -> dict:
 # of the vendor executor gets): "global" is the T57 settings that
 # examiner_env.sh installs in Maven's conf/ (what the Worker has today);
 # "explicit" adds the product's mirror settings with -s and an explicit path.
+# Every row runs on its own copy of the clone's git-tracked files (no
+# core/target: a target left by another row's local repository breaks
+# Quarkus's test bootstrap) and its own empty local repository.
 MEASURE_GOALS = {
     "verify": ["verify"],
     "flyway-migrate": ["org.flywaydb:flyway-maven-plugin:11.20.3:migrate"],
+    "package": ["-DskipTests", "package"],
 }
+MEASURE_PLAN = (
+    ("global", "verify", ()), ("global", "flyway-migrate", ()),
+    ("explicit", "verify", ()), ("explicit", "flyway-migrate", ()),
+    # Output size under the visible commands' flags: the vendor executor
+    # stops a command past max_output_bytes (16000 in CASES).
+    ("explicit", "package", ("-q",)),
+    ("explicit", "verify", ("-q",)),
+    ("explicit", "verify", ("-q", "-ntp")),
+)
 DOWNLOADED = re.compile(r"Downloaded from ([A-Za-z0-9._-]+): ")
+TRANSFER_LINE = re.compile(r"^(?:\[INFO\] )?Download(?:ing|ed) from ", re.MULTILINE)
+RESOLVER_LINE = re.compile(r"DefaultArtifactResolver")
+
+
+def tracked_copy(worktree: Path, dest: Path) -> Path:
+    """The clone's git-tracked files only, as publish_exam.clean_copy."""
+    from pilot.orchestrator.publish_exam import clean_copy
+    dest.mkdir(parents=True)
+    return clean_copy(worktree, dest)
+
+
+def _maven_env(home: Path) -> dict:
+    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(home), "LANG": "C.UTF-8", "CI": "true"}
+    for key in ("DB_URL", "DB_USERNAME", "DB_PASSWORD", "JAVA_HOME"):
+        if os.environ.get(key):
+            env[key] = os.environ[key]
+    env.update({"FLYWAY_URL": env.get("DB_URL", ""), "FLYWAY_USER": env.get("DB_USERNAME", ""),
+                "FLYWAY_PASSWORD": env.get("DB_PASSWORD", ""),
+                "FLYWAY_LOCATIONS": "filesystem:core/src/main/resources/db/migration"})
+    return env
+
+
+def _reset_database(env: dict) -> None:
+    subprocess.run(["psql", "-X", "-w", "-qAtc", "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public"],
+                   env={**env, **_pg(env)}, capture_output=True, timeout=60)
+
+
+def _maven(command: list[str], cwd: Path, env: dict) -> tuple[object, str, float]:
+    started = time.monotonic()
+    try:
+        done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True,
+                              timeout=COMMAND_CAP_SECONDS)
+        code, output = done.returncode, done.stdout + done.stderr
+    except subprocess.TimeoutExpired as exc:
+        code, output = "TIMEOUT", str(exc.stdout or "")
+    return code, output, round(time.monotonic() - started, 1)
+
+
+def _row(code, output: str, seconds: float, **fields) -> dict:
+    from pilot.orchestrator.exam_canary import sanitize_lines
+    origins: dict[str, int] = {}
+    for repo in DOWNLOADED.findall(output):
+        origins[repo] = origins.get(repo, 0) + 1
+    return {**fields, "exit": code, "seconds": seconds, "output_bytes": len(output.encode("utf-8")),
+            "transfer_lines": len(TRANSFER_LINE.findall(output)),
+            "resolver_warning_lines": len(RESOLVER_LINE.findall(output)),
+            "downloaded": origins, "central": origins.get("central", 0),
+            "mirror": sum(n for repo, n in origins.items() if repo != "central"),
+            "tail": sanitize_lines(output, 25) if code != 0 else []}
 
 
 def measure(worktree: Path) -> list[dict]:
     rows = []
-    plan = [(mode, goal, argv, []) for mode in ("global", "explicit") for goal, argv in MEASURE_GOALS.items()]
-    # Output size under the visible commands' flags: the vendor executor
-    # stops a command past max_output_bytes (16000 here).
-    plan += [("explicit", "verify", MEASURE_GOALS["verify"], ["-q"]),
-             ("explicit", "verify", MEASURE_GOALS["verify"], ["-q", "-ntp"])]
-    for mode, goal, argv, flags in plan:
+    for mode, goal, flags in MEASURE_PLAN:
         with tempfile.TemporaryDirectory(prefix="lf-quarkus-measure-") as tmp:
+            work = tracked_copy(worktree, Path(tmp) / "work")
             home = Path(tmp) / "home"
             home.mkdir()
-            env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(home),
-                   "LANG": "C.UTF-8", "CI": "true"}
-            for key in ("DB_URL", "DB_USERNAME", "DB_PASSWORD", "JAVA_HOME"):
-                if os.environ.get(key):
-                    env[key] = os.environ[key]
-            if goal == "flyway-migrate":
-                env.update({"FLYWAY_URL": env.get("DB_URL", ""), "FLYWAY_USER": env.get("DB_USERNAME", ""),
-                            "FLYWAY_PASSWORD": env.get("DB_PASSWORD", ""),
-                            "FLYWAY_LOCATIONS": "filesystem:core/src/main/resources/db/migration"})
-            # every row starts on an empty disposable database
-            subprocess.run(["psql", "-X", "-w", "-qAtc",
-                            "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public"],
-                           env={**env, **_pg(env)}, capture_output=True, timeout=60)
+            env = _maven_env(home)
+            _reset_database(env)   # every row starts on an empty disposable database
             settings = ["-s", SETTINGS] if mode == "explicit" else []
             # An empty HOME does not empty Maven's cache: Java takes user.home
             # from the system account, not from $HOME (java_user_home()), so
             # each row gets its own empty local repository.
             command = ["mvn", "-B", *flags, *settings, "-Dmaven.repo.local=" + str(Path(tmp) / "repo"),
-                       "-f", "core/pom.xml", *argv]
-            started = time.monotonic()
-            try:
-                done = subprocess.run(command, cwd=worktree, env=env, capture_output=True, text=True,
-                                      timeout=COMMAND_CAP_SECONDS)
-                code, output = done.returncode, done.stdout + done.stderr
-            except subprocess.TimeoutExpired as exc:
-                code, output = "TIMEOUT", str(exc.stdout or "")
-            origins: dict[str, int] = {}
-            for repo in DOWNLOADED.findall(output):
-                origins[repo] = origins.get(repo, 0) + 1
-            from pilot.orchestrator.exam_canary import sanitize_lines
-            tail = sanitize_lines(output, 25) if code != 0 else []
-            rows.append({"mode": mode, "goal": goal, "flags": " ".join(flags), "exit": code, "tail": tail,
-                         "output_bytes": len(output.encode("utf-8")),
-                         "seconds": round(time.monotonic() - started, 1), "downloaded": origins,
-                         "central": origins.get("central", 0),
-                         "mirror": sum(n for repo, n in origins.items() if repo != "central")})
+                       "-f", "core/pom.xml", *MEASURE_GOALS[goal]]
+            target_before = (work / "core" / "target").exists()
+            code, output, seconds = _maven(command, work, env)
+            rows.append(_row(code, output, seconds, mode=mode, goal=goal, flags=" ".join(flags),
+                             target_before=target_before))
+    return rows
+
+
+def prepare_cache(dest: Path) -> list[dict]:
+    """Fill the runner's shared Maven cache (the account's ~/.m2, which every
+    command of the vendor executor reads) from a SEPARATE clone, with the
+    goals the visible and hidden commands run. The clone that is examined is
+    never built here, so it gets no target/."""
+    info = fetch(dest)
+    rows = []
+    with tempfile.TemporaryDirectory(prefix="lf-quarkus-prepare-") as tmp:
+        env = _maven_env(Path(tmp))
+        for goal in ("verify", "flyway-migrate"):
+            _reset_database(env)
+            code, output, seconds = _maven(["mvn", "-B", "-q", "-s", SETTINGS, "-f", "core/pom.xml",
+                                            *MEASURE_GOALS[goal]], dest, env)
+            rows.append(_row(code, output, seconds, mode="explicit", goal=goal, flags="-q",
+                             clone=info["commit_sha"]))
+        _reset_database(env)
     return rows
 
 
@@ -355,14 +417,22 @@ def main() -> int:
     parser.add_argument("--worktree", type=Path, help="a verified clone (--fetch)")
     parser.add_argument("--measure", action="store_true",
                         help="only count Maven artifacts by origin (cold cache, isolated HOME)")
+    parser.add_argument("--prepare-cache", type=Path, metavar="DIR",
+                        help="fill the shared Maven cache from a separate clone in DIR (must not exist)")
+    parser.add_argument("--cache", choices=("empty", "prepared"), default="empty",
+                        help="label of the Maven cache the cases run with (kept apart in the verdict)")
     parser.add_argument("--area", type=str.upper, choices=(*CASES, "ALL"), default="ALL")
     parser.add_argument("--python", default="/usr/local/bin/lf-python")
     args = parser.parse_args()
     if args.fetch:
         print(json.dumps(fetch(args.fetch), sort_keys=True))
         return 0
+    if args.prepare_cache:
+        for row in prepare_cache(args.prepare_cache):
+            print(json.dumps({"prepare": row}, sort_keys=True), flush=True)
+        return 0
     if args.worktree is None:
-        parser.error("--worktree or --fetch")
+        parser.error("--worktree, --fetch or --prepare-cache")
     print(json.dumps({"source": verify(args.worktree)}, sort_keys=True), flush=True)
     if args.measure:
         home = java_user_home()
@@ -378,12 +448,15 @@ def main() -> int:
     names = list(CASES) if args.area == "ALL" else [args.area]
     verdicts = []
     for name in names:
-        outcome = run(name, args.worktree, args.python)
+        target = (args.worktree / "core" / "target").exists()
+        outcome = {**run(name, args.worktree, args.python), "cache": args.cache,
+                   "examined_clone_has_target": target}
         print(json.dumps(outcome, sort_keys=True), flush=True)
         verdicts.append(name + "=" + outcome["status"].split(":", 1)[0]
                         + (":" + outcome["finding"] if outcome.get("finding") else ""))
     ready = all(v.endswith("=EXAM_READY_TO_PUBLISH") for v in verdicts)
-    print("QUARKUS_CANARY_VERDICT:" + ("READY" if ready else "NOT_READY") + ":" + ",".join(verdicts))
+    print("QUARKUS_CANARY_VERDICT:" + args.cache + ":" + ("READY" if ready else "NOT_READY") + ":"
+          + ",".join(verdicts))
     return 0
 
 
