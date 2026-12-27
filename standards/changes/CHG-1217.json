@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1217",
+  "title": "E1-a: el prefijo de la etiqueta de destino y el archivo de destinos en el módulo de identidad",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (27/12/2026): división de E1 en cuatro PR; E1-a, constantes del destino en route_identity.py, con merge manual del owner."
+  },
+  "reason": "Primer PR de E1 (destino por pedido), con la división aprobada por el owner el 27/12/2026 sobre main `14f9e034`: cuatro PR separados (E1-a a E1-d), y el borrador que escribe `destination.json` queda para E2. Este PR lo fusiona el owner a mano: toca `pilot/config/route_identity.py`, que el candado del Train protege desde CHG-1214 (`BRANCH_CONFLICT_TOOLING_CHANGED`).\n\n**Qué agrega.** Dos constantes y una función en `route_identity.py`; nada las lee todavía:\n- `LABEL_DESTINATION_PREFIX = \"lf-destino-\"`: el owner pone una etiqueta con este prefijo y el id del destino en el issue del pedido;\n- `DESTINATIONS_FILE = \"pilot/config/destinations.json\"`: la lista cerrada de destinos, que agrega E1-b;\n- `destination_labels(labels)`: las etiquetas del issue con ese prefijo, ordenadas; `[]` si no hay ninguna, que es el caso de todo pedido de hoy. Solo decide el prefijo: un id desconocido o mal formado también cuenta, para que E1-c lo bloquee.\n\nSon un prefijo y una ruta, no etiquetas del repo: `LABELS` sigue con las mismas 17.\n\n**Inventario.** El prefijo cuenta como etiqueta en `route_identity_inventory.py`, así que escribirlo a mano en código de la ruta da `ROUTE_IDENTITY_INVENTORY_MISMATCH`, igual que cualquier etiqueta. Hoy ningún archivo de la ruta lo nombra, así que el inventario guardado no cambia: `ROUTE_IDENTITY_INVENTORY_OK`.\n\n**Nota para E2 (owner, 27/12/2026).** Antes de habilitar un destino real, el owner decide si `pilot/config/destinations.json` entra al candado del Train, porque ese archivo dirá en qué repo escribe la ruta. Queda anotado también en el comentario del módulo.\n\n**Regla 8.**\n\n| Pieza | Antes | Después |\n|---|---|---|\n| `route_identity.py` | identidad de la ruta: repo, dueño, bots, etiquetas, asunto, checks, prefijos | lo mismo, más el prefijo del destino, la ruta del archivo de destinos y `destination_labels` |\n| `route_identity_inventory.py` | congela las 17 etiquetas | también congela el prefijo del destino |\n| `LABELS`, `REQUIRED_PR_CHECKS`, `BRANCH_PREFIXES`, el asunto y las guardas | — | sin cambios |\n| candado del Train | protege `route_identity.py` | sin cambios: por eso este PR se fusiona a mano |\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n|---|---|---|---|---|---|\n| `LABEL_DESTINATION_PREFIX`, `destination_labels` | nada | E1-c (T7 y CP3.6) | nuevas | E1-c las importa | `test_chg1217_destination_identity` |\n| `DESTINATIONS_FILE` | nada | E1-b (lector de destinos) y E1-c | nueva | E1-b la importa | ídem |\n| inventario | `route_identity` | CI | cuenta el prefijo | sin cambio en el JSON | ídem e inventario OK |\n\n**Presupuesto de API.** Ninguna llamada: son constantes.\n\n**Pruebas** (`pilot/test_chg1217_destination_identity.py`, sin red ni token):\n- las constantes y que `LABELS` no cambia;\n- `destination_labels` con nombres y con objetos de GitHub, vacíos, mayúsculas, espacios, valores que no son texto y un prefijo sin id;\n- un literal nuevo del prefijo en `pilot/orchestrator/` o en `.github/workflows/` se cuenta;\n- el inventario guardado sigue OK;\n- el módulo carga solo, por su ruta, con `python3 -I`.\n\nPasan también las pruebas de identidad de E0 y las del Train (`test_sandbox_train_merge`, `test_sandbox_train_policy`), y la lista grande del CI.\n\n**Lo que no se probó.** El merge manual del owner sobre main: el Train lo rechazará por diseño, como a CHG-1214 y CHG-1215.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/route_identity.py",
+      "pilot/config/route_identity_inventory.py",
+      "pilot/test_chg1217_destination_identity.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1217.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

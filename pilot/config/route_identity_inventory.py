@@ -90,8 +90,11 @@ _BOT = re.compile("|".join(re.escape(b) for b in ri.BOTS))
 # CHG-1211: the Actions bot's other spellings, as quoted literals.
 _ALIAS = re.compile(r"[\"'](?:" + "|".join(re.escape(a) for a in ri.ACTIONS_BOT_ALIASES) + r")[\"']")
 _PROJECT = re.compile(r"[\"']" + re.escape(ri.PROJECT_REF) + r"[\"']")
-_LABEL = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(x) for x in
-                    sorted(ri.LABELS, key=len, reverse=True)) + r")(?![\w-])")
+# CHG-1217: the destination label prefix counts as a label (it is followed by
+# the destination id, so it has no right boundary).
+_LABEL = re.compile(r"(?<![\w-])(?:(?:" + "|".join(re.escape(x) for x in
+                    sorted(ri.LABELS, key=len, reverse=True)) + r")(?![\w-])|"
+                    + re.escape(ri.LABEL_DESTINATION_PREFIX) + ")")
 _PREFIX = re.compile(r"[\"'`](?:" + "|".join(re.escape(x) for x in
                      sorted(ri.BRANCH_PREFIXES, key=len, reverse=True)) + ")")
 
