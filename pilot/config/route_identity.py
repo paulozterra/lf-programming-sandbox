@@ -79,6 +79,30 @@ LABELS = (
     LABEL_UX_REQUEST, LABEL_UX_WORKING, LABEL_UX_REVIEW, LABEL_UX_BLOCKED,
 )
 
+# CHG-1217 (E1-a, owner 27/12/2026): the destination of a request. The owner
+# puts one label LABEL_DESTINATION_PREFIX + <destination id> on the request
+# issue; the closed list of destinations is DESTINATIONS_FILE. With no such
+# label the request is the sandbox's, byte for byte as before E1. These are a
+# prefix and a path, not labels of the repository: LABELS does not change.
+# E1 has one destination, the sandbox, which takes no label; any label with
+# this prefix stops the request (E1-c). Before a real destination is enabled
+# (E2), the owner decides whether DESTINATIONS_FILE joins the Train's lock,
+# since it will say which repository the route writes to.
+LABEL_DESTINATION_PREFIX = "lf-destino-"
+DESTINATIONS_FILE = "pilot/config/destinations.json"
+
+
+def destination_labels(labels) -> list[str]:
+    """The names among ``labels`` (names, or GitHub label objects) that carry
+    the destination prefix, sorted; [] when there is none (every request today).
+    Only the prefix decides: an unknown or malformed suffix is still one."""
+    names = []
+    for label in labels or ():
+        name = label.get("name") if isinstance(label, dict) else label
+        if isinstance(name, str) and name.startswith(LABEL_DESTINATION_PREFIX):
+            names.append(name)
+    return sorted(names)
+
 # Required checks: two lists with their own names (owner's decision (a),
 # CHG-1204, 23/12/2026); they are not merged:
 # - REQUIRED_PR_CHECKS: the checks a PR needs to merge, as main's branch rule,
