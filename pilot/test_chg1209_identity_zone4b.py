@@ -395,5 +395,7 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                 "pilot/config/route_identity_inventory.py", *zones, *ZONE4B,
                 # CHG-1214 (E0, final A): the Train reads its required checks,
                 # and its lock names the module among the protected paths.
-                "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py"}
+                "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py",
+                # CHG-1218 (E1-b): the destinations reader loads it by path.
+                "pilot/config/destinations.py"}
     assert sorted(out) == sorted(p for p in expected if not fnmatch.fnmatch(p, "*test_*.py"))
