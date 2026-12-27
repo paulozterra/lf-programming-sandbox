@@ -1,0 +1,7 @@
+{
+  "schema_version": "LF_QUARKUS_CANARY_SOURCE_V1",
+  "repo": "paulozterra/saly-main",
+  "commit_sha": "2ce3a2f14de3dadaaec2f30ce538a95f319279a3",
+  "component": "core",
+  "maven_settings": ".github/maven/settings.xml"
+}

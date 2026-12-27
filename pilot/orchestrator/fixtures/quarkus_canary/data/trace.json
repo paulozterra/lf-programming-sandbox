@@ -1,0 +1,38 @@
+{
+  "CANARY_Q_DATA_MIGRATION": {
+    "derived_from": [
+      "contract:core/src/main/resources/db/migration/V1__init.sql"
+    ],
+    "trace": "contract:core/src/main/resources/db/migration/V1__init.sql"
+  },
+  "CANARY_Q_DATA_REAPPLY": {
+    "derived_from": [
+      "contract:core/src/main/resources/db/rollback/U1__init.sql"
+    ],
+    "trace": "contract:core/src/main/resources/db/rollback/U1__init.sql"
+  },
+  "CANARY_Q_DATA_ROLLBACK": {
+    "derived_from": [
+      "contract:core/src/main/resources/db/rollback/U1__init.sql"
+    ],
+    "trace": "contract:core/src/main/resources/db/rollback/U1__init.sql"
+  },
+  "CANARY_Q_ENV_DATABASE": {
+    "derived_from": [
+      "env:disposable PostgreSQL of the Worker bridge"
+    ],
+    "trace": "env:disposable PostgreSQL of the Worker bridge"
+  },
+  "CANARY_Q_ENV_FLYWAY": {
+    "derived_from": [
+      "env:Flyway 11 (Maven plugin 11.20.3) with the product's mirror settings (-s)"
+    ],
+    "trace": "env:Flyway 11 (Maven plugin 11.20.3) with the product's mirror settings (-s)"
+  },
+  "CANARY_Q_ENV_MAVEN": {
+    "derived_from": [
+      "env:mvn on the fixed PATH"
+    ],
+    "trace": "env:mvn on the fixed PATH"
+  }
+}
