@@ -629,7 +629,7 @@
 | CHG-1214 | EDITORIAL | E0, final A: el Train lee sus checks requeridos del módulo, y el módulo entra a su candado |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1632 |
 | CHG-1215 | ADDITIVE | E0, final B: las guardas, el asunto del merge y la identidad git del Train salen del módulo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1633 |
 | CHG-1216 | EDITORIAL | route-rehearsal: rojo si un lado no termina su ensayo, salvo una parada declarada como esperada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1635 |
-| CHG-1217 | EDITORIAL | E1-a: el prefijo de la etiqueta de destino y el archivo de destinos en el módulo de identidad |  | paulozterra |  |
+| CHG-1217 | EDITORIAL | E1-a: el prefijo de la etiqueta de destino y el archivo de destinos en el módulo de identidad |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1636 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
