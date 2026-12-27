@@ -1,0 +1,593 @@
+{
+ "cases": {
+  "audit-ficha-brecha": {
+   "base": {
+    "kind": "audit-ficha-brecha",
+    "status": "REHEARSAL_AUDIT_FICHA_DONE"
+   },
+   "ref": {
+    "kind": "audit-ficha-brecha",
+    "status": "REHEARSAL_AUDIT_FICHA_DONE"
+   }
+  },
+  "audit-ficha-brecha-owner-closures": {
+   "base": {
+    "kind": "audit-ficha-brecha",
+    "status": "REHEARSAL_AUDIT_FICHA_DONE"
+   },
+   "ref": {
+    "kind": "audit-ficha-brecha",
+    "status": "REHEARSAL_AUDIT_FICHA_DONE"
+   }
+  },
+  "backend-demo-login": {
+   "base": {
+    "kind": "backend-demo-login",
+    "status": "REHEARSAL_PARITY_DONE"
+   },
+   "ref": {
+    "kind": "backend-demo-login",
+    "status": "REHEARSAL_PARITY_DONE"
+   }
+  },
+  "blocked-lot-req1323": {
+   "base": {
+    "kind": "blocked-lot",
+    "status": "REHEARSAL_BLOCKED_LOT_DONE"
+   },
+   "ref": {
+    "kind": "blocked-lot",
+    "status": "REHEARSAL_BLOCKED_LOT_DONE"
+   }
+  },
+  "budget-registered": {
+   "base": {
+    "kind": "context-budget",
+    "status": "REHEARSAL_CONTEXT_DONE"
+   },
+   "ref": {
+    "kind": "context-budget",
+    "status": "REHEARSAL_CONTEXT_DONE"
+   }
+  },
+  "budget-req1226": {
+   "base": {
+    "kind": "context-budget",
+    "status": "REHEARSAL_CONTEXT_DONE"
+   },
+   "ref": {
+    "kind": "context-budget",
+    "status": "REHEARSAL_CONTEXT_DONE"
+   }
+  },
+  "chromium-pin": {
+   "base": {
+    "examiner_browser_version": "153.0.8010.12",
+    "examiner_env_rc": 0,
+    "frontend_canary": "EXAM_READY_TO_PUBLISH",
+    "kind": "chromium-pin",
+    "status": "REHEARSAL_CHROMIUM_DONE",
+    "worker_browser_version": "141.0.7390.37"
+   },
+   "ref": {
+    "examiner_browser_version": "141.0.7390.37",
+    "examiner_env_rc": 0,
+    "frontend_canary": "EXAM_READY_TO_PUBLISH",
+    "kind": "chromium-pin",
+    "status": "REHEARSAL_CHROMIUM_DONE",
+    "worker_browser_version": "141.0.7390.37"
+   }
+  },
+  "clean-label-1567": {
+   "base": {
+    "kind": "clean-label",
+    "status": "REHEARSAL_CLEAN_LABEL_DONE"
+   },
+   "ref": {
+    "kind": "clean-label",
+    "status": "REHEARSAL_CLEAN_LABEL_DONE"
+   }
+  },
+  "context-split-home": {
+   "base": {
+    "kind": "context-split",
+    "status": "CONTEXT_SPLIT_DONE"
+   },
+   "ref": {
+    "kind": "context-split",
+    "status": "CONTEXT_SPLIT_DONE"
+   }
+  },
+  "context-split-home-v3": {
+   "base": {
+    "kind": "context-split",
+    "status": "CONTEXT_SPLIT_DONE"
+   },
+   "ref": {
+    "kind": "context-split",
+    "status": "CONTEXT_SPLIT_DONE"
+   }
+  },
+  "early-t40-req1364": {
+   "base": {
+    "kind": "early-t40",
+    "status": "REHEARSAL_EARLY_T40_DONE"
+   },
+   "ref": {
+    "kind": "early-t40",
+    "status": "REHEARSAL_EARLY_T40_DONE"
+   }
+  },
+  "exam-contract-synthetic": {
+   "base": {
+    "kind": "exam-contract",
+    "status": "REHEARSAL_CONTRACT_DONE"
+   },
+   "ref": {
+    "kind": "exam-contract",
+    "status": "REHEARSAL_CONTRACT_DONE"
+   }
+  },
+  "exam-derivation": {
+   "base": {
+    "kind": "exam-derivation",
+    "status": "REHEARSAL_DERIVATION_DONE"
+   },
+   "ref": {
+    "kind": "exam-derivation",
+    "status": "REHEARSAL_DERIVATION_DONE"
+   }
+  },
+  "exam-derivation-t40-registration": {
+   "base": {
+    "kind": "exam-derivation",
+    "status": "REHEARSAL_DERIVATION_DONE"
+   },
+   "ref": {
+    "kind": "exam-derivation",
+    "status": "REHEARSAL_DERIVATION_DONE"
+   }
+  },
+  "exam-reanchor-frontend5": {
+   "base": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   },
+   "ref": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   }
+  },
+  "exam-replacement-e2e": {
+   "base": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   },
+   "ref": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   }
+  },
+  "exam-replacement-second": {
+   "base": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   },
+   "ref": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   }
+  },
+  "exam-retire-t40-selection": {
+   "base": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   },
+   "ref": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   }
+  },
+  "exam-withdrawal": {
+   "base": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   },
+   "ref": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   }
+  },
+  "exam-withdrawal-registered": {
+   "base": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   },
+   "ref": {
+    "kind": "exam-withdrawal",
+    "status": "REHEARSAL_WITHDRAWAL_DONE"
+   }
+  },
+  "ficha-decision-saly-colab": {
+   "base": {
+    "kind": "ficha-decision",
+    "status": "REHEARSAL_FICHA_DECISION_DONE"
+   },
+   "ref": {
+    "kind": "ficha-decision",
+    "status": "REHEARSAL_FICHA_DECISION_DONE"
+   }
+  },
+  "ficha-deferred-saly-mfa": {
+   "base": {
+    "kind": "ficha-deferred",
+    "status": "REHEARSAL_FICHA_DEFERRED_DONE"
+   },
+   "ref": {
+    "kind": "ficha-deferred",
+    "status": "REHEARSAL_FICHA_DEFERRED_DONE"
+   }
+  },
+  "ficha-gaps-inventory": {
+   "base": {
+    "kind": "ficha-readiness",
+    "status": "REHEARSAL_FICHA_DONE"
+   },
+   "ref": {
+    "kind": "ficha-readiness",
+    "status": "REHEARSAL_FICHA_DONE"
+   }
+  },
+  "ficha-readiness": {
+   "base": {
+    "kind": "ficha-readiness",
+    "status": "REHEARSAL_FICHA_DONE"
+   },
+   "ref": {
+    "kind": "ficha-readiness",
+    "status": "REHEARSAL_FICHA_DONE"
+   }
+  },
+  "flyway-u2-known-bug": {
+   "ref": {
+    "kind": "data-flyway",
+    "restart_status": "DATA_FLYWAY_RESTART_FAIL",
+    "status": "REHEARSAL_FLYWAY_DONE",
+    "verdict": "FAIL"
+   }
+  },
+  "format-fix-req1338backend2": {
+   "base": {
+    "kind": "native-precheck",
+    "status": "REHEARSAL_NATIVE_PRECHECK_DONE"
+   },
+   "ref": {
+    "kind": "native-precheck",
+    "status": "REHEARSAL_NATIVE_PRECHECK_DONE"
+   }
+  },
+  "frontend-routes": {
+   "base": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   },
+   "ref": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   }
+  },
+  "native-precheck-req1338backend2": {
+   "base": {
+    "kind": "native-precheck",
+    "status": "REHEARSAL_NATIVE_PRECHECK_DONE"
+   },
+   "ref": {
+    "kind": "native-precheck",
+    "status": "REHEARSAL_NATIVE_PRECHECK_DONE"
+   }
+  },
+  "parity-data-canary": {
+   "base": {
+    "kind": "exam-parity",
+    "status": "REHEARSAL_PARITY_DONE"
+   },
+   "ref": {
+    "kind": "exam-parity",
+    "status": "REHEARSAL_PARITY_DONE"
+   }
+  },
+  "reference-gate-req1338": {
+   "base": {
+    "kind": "reference-gate",
+    "status": "REHEARSAL_REFERENCE_GATE_DONE"
+   },
+   "ref": {
+    "kind": "reference-gate",
+    "status": "REHEARSAL_REFERENCE_GATE_DONE"
+   }
+  },
+  "reference-lot-home": {
+   "base": {
+    "kind": "reference-lot",
+    "status": "REHEARSAL_REFERENCE_LOT_DONE"
+   },
+   "ref": {
+    "kind": "reference-lot",
+    "status": "REHEARSAL_REFERENCE_LOT_DONE"
+   }
+  },
+  "reference-lot-live-page": {
+   "base": {
+    "kind": "reference-lot",
+    "status": "REHEARSAL_REFERENCE_LOT_DONE"
+   },
+   "ref": {
+    "kind": "reference-lot",
+    "status": "REHEARSAL_REFERENCE_LOT_DONE"
+   }
+  },
+  "reference-lot-patch-size": {
+   "base": {
+    "kind": "reference-lot",
+    "status": "REHEARSAL_REFERENCE_LOT_DONE"
+   },
+   "ref": {
+    "kind": "reference-lot",
+    "status": "REHEARSAL_REFERENCE_LOT_DONE"
+   }
+  },
+  "registry-chg0875": {
+   "base": {
+    "kind": "registry-diff",
+    "status": "REHEARSAL_REGISTRY_DONE"
+   },
+   "ref": {
+    "kind": "registry-diff",
+    "status": "REHEARSAL_REGISTRY_DONE"
+   }
+  },
+  "retire-trigger-req1338": {
+   "base": {
+    "kind": "retire-trigger",
+    "status": "REHEARSAL_RETIRE_TRIGGER_DONE"
+   },
+   "ref": {
+    "kind": "retire-trigger",
+    "status": "REHEARSAL_RETIRE_TRIGGER_DONE"
+   }
+  },
+  "reuse-attested": {
+   "base": {
+    "kind": "reuse-attested",
+    "status": "REHEARSAL_REUSE_DONE"
+   },
+   "ref": {
+    "kind": "reuse-attested",
+    "status": "REHEARSAL_REUSE_DONE"
+   }
+  },
+  "rule-coverage-req1364": {
+   "base": {
+    "kind": "rule-coverage",
+    "status": "REHEARSAL_RULE_COVERAGE_DONE",
+    "stopped_at": "2_sin_caso"
+   },
+   "ref": {
+    "kind": "rule-coverage",
+    "status": "REHEARSAL_RULE_COVERAGE_DONE",
+    "stopped_at": null
+   }
+  },
+  "shadow-proposal-req1338backend2": {
+   "base": {
+    "kind": "shadow-proposal",
+    "status": "REHEARSAL_SHADOW_PROPOSAL_DONE"
+   },
+   "ref": {
+    "kind": "shadow-proposal",
+    "status": "REHEARSAL_SHADOW_PROPOSAL_DONE"
+   }
+  },
+  "std-baseline-jsx-text": {
+   "base": {
+    "kind": "std-baseline",
+    "status": "REHEARSAL_STD_BASELINE_DONE",
+    "verdict": "FAIL"
+   },
+   "ref": {
+    "kind": "std-baseline",
+    "status": "REHEARSAL_STD_BASELINE_DONE",
+    "verdict": "PASS"
+   }
+  },
+  "suites-chg0875": {
+   "base": {
+    "kind": "suites-diff",
+    "status": "REHEARSAL_SUITES_DONE"
+   },
+   "ref": {
+    "kind": "suites-diff",
+    "status": "REHEARSAL_SUITES_DONE"
+   }
+  },
+  "sweep-ref-branch": {
+   "base": {
+    "kind": "sweep-dry",
+    "status": "SKIPPED_NO_READER_APP"
+   },
+   "ref": {
+    "kind": "sweep-dry",
+    "status": "REHEARSAL_SWEEP_DONE",
+    "sweep_finished": true
+   }
+  },
+  "sweep-ref-only": {
+   "base": {
+    "kind": "sweep-dry",
+    "status": "SKIPPED_NO_READER_APP"
+   },
+   "ref": {
+    "kind": "sweep-dry",
+    "status": "REHEARSAL_SWEEP_DONE",
+    "sweep_finished": true
+   }
+  },
+  "t7-colab-chg0875": {
+   "base": {
+    "blocked": "",
+    "kind": "t7-dry",
+    "status": "LOTS_PLANNED"
+   },
+   "ref": {
+    "blocked": "",
+    "kind": "t7-dry",
+    "status": "LOTS_PLANNED"
+   }
+  },
+  "t7-colab-registry": {
+   "base": {
+    "blocked": "",
+    "kind": "t7-dry",
+    "status": "LOTS_PLANNED"
+   },
+   "ref": {
+    "blocked": "",
+    "kind": "t7-dry",
+    "status": "LOTS_PLANNED"
+   }
+  },
+  "t7-dated-home": {
+   "base": {
+    "blocked": "",
+    "kind": "t7-dry",
+    "status": "LOTS_PLANNED"
+   },
+   "ref": {
+    "blocked": "",
+    "kind": "t7-dry",
+    "status": "LOTS_PLANNED"
+   }
+  },
+  "t7-remark-login": {
+   "base": {
+    "blocked": "REUTILIZACION_INDETERMINADA",
+    "kind": "t7-remark",
+    "status": "T7_BLOCKED"
+   },
+   "ref": {
+    "blocked": "",
+    "kind": "t7-remark",
+    "status": "LOTS_PLANNED"
+   }
+  },
+  "t9-report-chg1114": {
+   "base": {
+    "close_status": null,
+    "kind": "t9-report",
+    "prepare_status": "NOT_RUN_MAIN_CODE",
+    "reports": {
+     "req-1520": "REPORT_BUILT",
+     "req-1571": "REPORT_BUILT"
+    },
+    "status": "REHEARSAL_T9_DONE"
+   },
+   "ref": {
+    "close_status": "CLOSE_DRY_DONE",
+    "kind": "t9-report",
+    "prepare_status": "PREPARED",
+    "reports": {
+     "req-1520": "REPORT_BUILT",
+     "req-1571": "REPORT_BUILT"
+    },
+    "status": "REHEARSAL_T9_DONE"
+   }
+  },
+  "technical-profile-req1201": {
+   "base": {
+    "kind": "technical-profile",
+    "status": "REHEARSAL_TECHNICAL_PROFILE_DONE"
+   },
+   "ref": {
+    "kind": "technical-profile",
+    "status": "REHEARSAL_TECHNICAL_PROFILE_DONE"
+   }
+  },
+  "technical-profile-v1-1": {
+   "base": {
+    "kind": "technical-profile",
+    "status": "REHEARSAL_TECHNICAL_PROFILE_DONE"
+   },
+   "ref": {
+    "kind": "technical-profile",
+    "status": "REHEARSAL_TECHNICAL_PROFILE_DONE"
+   }
+  },
+  "variant-path-req1364": {
+   "base": {
+    "kind": "variant-path",
+    "status": "REHEARSAL_VARIANT_PATH_DONE",
+    "stopped_at": "3_publicacion"
+   },
+   "ref": {
+    "kind": "variant-path",
+    "status": "REHEARSAL_VARIANT_PATH_DONE",
+    "stopped_at": "11_T40_fallido"
+   }
+  },
+  "variant-t40-retire-req1364": {
+   "base": {
+    "kind": "variant-path",
+    "status": "REHEARSAL_VARIANT_PATH_DONE",
+    "stopped_at": "11_T40_fallido"
+   },
+   "ref": {
+    "kind": "variant-path",
+    "status": "REHEARSAL_VARIANT_PATH_DONE",
+    "stopped_at": null
+   }
+  },
+  "wake-ready-1571": {
+   "base": {
+    "kind": "wake-ready",
+    "status": "REHEARSAL_WAKE_READY_DONE"
+   },
+   "ref": {
+    "kind": "wake-ready",
+    "status": "REHEARSAL_WAKE_READY_DONE"
+   }
+  },
+  "write-scope-req1338": {
+   "base": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   },
+   "ref": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   }
+  },
+  "write-scope-v1-1": {
+   "base": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   },
+   "ref": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   }
+  },
+  "write-scope-v6-2": {
+   "base": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   },
+   "ref": {
+    "kind": "write-scope",
+    "status": "REHEARSAL_WRITE_SCOPE_DONE"
+   }
+  }
+ },
+ "note": "CHG-1216: the facts each side of the PR self-test printed in route-rehearsal.yml run 51637477331 (24/12/2026, head c8dab914), trimmed to the keys side_stop reads. Statuses only: no request content.",
+ "run_id": 51637477331,
+ "schema_version": "LF_ROUTE_REHEARSAL_SIDE_FACTS_V1"
+}
