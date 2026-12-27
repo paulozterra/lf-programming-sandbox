@@ -282,46 +282,51 @@ DOWNLOADED = re.compile(r"Downloaded from ([A-Za-z0-9._-]+): ")
 
 def measure(worktree: Path) -> list[dict]:
     rows = []
-    for mode in ("global", "explicit"):
-        for goal, argv in MEASURE_GOALS.items():
-            with tempfile.TemporaryDirectory(prefix="lf-quarkus-measure-") as tmp:
-                home = Path(tmp) / "home"
-                home.mkdir()
-                env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(home),
-                       "LANG": "C.UTF-8", "CI": "true"}
-                for key in ("DB_URL", "DB_USERNAME", "DB_PASSWORD", "JAVA_HOME"):
-                    if os.environ.get(key):
-                        env[key] = os.environ[key]
-                if goal == "flyway-migrate":
-                    env.update({"FLYWAY_URL": env.get("DB_URL", ""), "FLYWAY_USER": env.get("DB_USERNAME", ""),
-                                "FLYWAY_PASSWORD": env.get("DB_PASSWORD", ""),
-                                "FLYWAY_LOCATIONS": "filesystem:core/src/main/resources/db/migration"})
-                # every row starts on an empty disposable database
-                subprocess.run(["psql", "-X", "-w", "-qAtc",
-                                "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public"],
-                               env={**env, **_pg(env)}, capture_output=True, timeout=60)
-                settings = ["-s", SETTINGS] if mode == "explicit" else []
-                # An empty HOME does not empty Maven's cache: Java takes user.home
-                # from the system account, not from $HOME (java_user_home()), so
-                # each row gets its own empty local repository.
-                command = ["mvn", "-B", *settings, "-Dmaven.repo.local=" + str(Path(tmp) / "repo"),
-                           "-f", "core/pom.xml", *argv]
-                started = time.monotonic()
-                try:
-                    done = subprocess.run(command, cwd=worktree, env=env, capture_output=True, text=True,
-                                          timeout=COMMAND_CAP_SECONDS)
-                    code, output = done.returncode, done.stdout + done.stderr
-                except subprocess.TimeoutExpired as exc:
-                    code, output = "TIMEOUT", str(exc.stdout or "")
-                origins: dict[str, int] = {}
-                for repo in DOWNLOADED.findall(output):
-                    origins[repo] = origins.get(repo, 0) + 1
-                from pilot.orchestrator.exam_canary import sanitize_lines
-                tail = sanitize_lines(output, 25) if code != 0 else []
-                rows.append({"mode": mode, "goal": goal, "exit": code, "tail": tail,
-                             "seconds": round(time.monotonic() - started, 1), "downloaded": origins,
-                             "central": origins.get("central", 0),
-                             "mirror": sum(n for repo, n in origins.items() if repo != "central")})
+    plan = [(mode, goal, argv, []) for mode in ("global", "explicit") for goal, argv in MEASURE_GOALS.items()]
+    # Output size under the visible commands' flags: the vendor executor
+    # stops a command past max_output_bytes (16000 here).
+    plan += [("explicit", "verify", MEASURE_GOALS["verify"], ["-q"]),
+             ("explicit", "verify", MEASURE_GOALS["verify"], ["-q", "-ntp"])]
+    for mode, goal, argv, flags in plan:
+        with tempfile.TemporaryDirectory(prefix="lf-quarkus-measure-") as tmp:
+            home = Path(tmp) / "home"
+            home.mkdir()
+            env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(home),
+                   "LANG": "C.UTF-8", "CI": "true"}
+            for key in ("DB_URL", "DB_USERNAME", "DB_PASSWORD", "JAVA_HOME"):
+                if os.environ.get(key):
+                    env[key] = os.environ[key]
+            if goal == "flyway-migrate":
+                env.update({"FLYWAY_URL": env.get("DB_URL", ""), "FLYWAY_USER": env.get("DB_USERNAME", ""),
+                            "FLYWAY_PASSWORD": env.get("DB_PASSWORD", ""),
+                            "FLYWAY_LOCATIONS": "filesystem:core/src/main/resources/db/migration"})
+            # every row starts on an empty disposable database
+            subprocess.run(["psql", "-X", "-w", "-qAtc",
+                            "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public"],
+                           env={**env, **_pg(env)}, capture_output=True, timeout=60)
+            settings = ["-s", SETTINGS] if mode == "explicit" else []
+            # An empty HOME does not empty Maven's cache: Java takes user.home
+            # from the system account, not from $HOME (java_user_home()), so
+            # each row gets its own empty local repository.
+            command = ["mvn", "-B", *flags, *settings, "-Dmaven.repo.local=" + str(Path(tmp) / "repo"),
+                       "-f", "core/pom.xml", *argv]
+            started = time.monotonic()
+            try:
+                done = subprocess.run(command, cwd=worktree, env=env, capture_output=True, text=True,
+                                      timeout=COMMAND_CAP_SECONDS)
+                code, output = done.returncode, done.stdout + done.stderr
+            except subprocess.TimeoutExpired as exc:
+                code, output = "TIMEOUT", str(exc.stdout or "")
+            origins: dict[str, int] = {}
+            for repo in DOWNLOADED.findall(output):
+                origins[repo] = origins.get(repo, 0) + 1
+            from pilot.orchestrator.exam_canary import sanitize_lines
+            tail = sanitize_lines(output, 25) if code != 0 else []
+            rows.append({"mode": mode, "goal": goal, "flags": " ".join(flags), "exit": code, "tail": tail,
+                         "output_bytes": len(output.encode("utf-8")),
+                         "seconds": round(time.monotonic() - started, 1), "downloaded": origins,
+                         "central": origins.get("central", 0),
+                         "mirror": sum(n for repo, n in origins.items() if repo != "central")})
     return rows
 
 
@@ -361,7 +366,10 @@ def main() -> int:
     print(json.dumps({"source": verify(args.worktree)}, sort_keys=True), flush=True)
     if args.measure:
         home = java_user_home()
+        version = subprocess.run(["mvn", "-v"], capture_output=True, text=True, timeout=60,
+                                 env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp"}).stdout
         print(json.dumps({"java_user_home_with_empty_HOME": home,
+                          "maven": next((l for l in version.splitlines() if l.startswith("Apache Maven")), "?"),
                           "maven_cache_there": (Path(home) / ".m2" / "repository").is_dir()},
                          sort_keys=True), flush=True)
         for row in measure(args.worktree):
