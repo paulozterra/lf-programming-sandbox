@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1119",
+  "title": "E3 A2: el generador toma del perfil los comandos de cada componente; component_service mantiene vivo y apaga siempre un servicio en primer plano",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): grupo A de E3; A2, el servicio que inicia un comando sigue vivo para el siguiente y siempre se apaga, también si un comando falla o vence; D2 y D8."
+  },
+  "reason": "Segundo PR del grupo A de E3, con la decisión del owner del 28/12/2026 (D2: `-s` en el argv; D8: `/api/q/health`). Va apilado sobre A1 (CHG-1118, #1639). No toca `standards/tools/`, `pilot/sandbox_train*.py`, `route_identity.py`, `vendor/` ni `pilot/worker_v08/`. Va por el Train.\n\n**Qué cambia.**\n- **`generate_chain.acceptance`** toma del perfil, con `project_config.component_commands`, el build de BACKEND, el arranque y la parada del servicio, la URL del contrato, el `infra_build`, el `install` de npm (FRONTEND e INFRA) y la carpeta de reversas de DATA. Ya no queda ningún literal de Spring en el generador. Recibe un `project` opcional; sin él usa el proyecto activo, como hoy.\n- **Servicio en primer plano** (`start` y `stop` en null, como `java -jar quarkus-run.jar`): `backend-start-openapi` y `backend-stop-openapi` pasan a ser `pilot/orchestrator/component_service.py start|stop`.\n- **`component_service.py` (nuevo):**\n  - `start` arranca el servicio bajo un supervisor, en una sesión propia, y vuelve cuando está listo (HTTP 2xx en la ruta del perfil, o TCP). Así sobrevive al `killpg` del ejecutor de `vendor/` y sigue vivo para el comando siguiente.\n  - El supervisor lo apaga siempre, con la primera de estas causas: `stop`; `start` muerto antes de confirmar (por ejemplo, el ejecutor lo cortó por tiempo); fin del plazo (`--lease`, que el generador calcula como la suma de los topes de los comandos que siguen a `start`, `stop` incluido, más 60 s); el espacio de trabajo borrado; o un `start` nuevo en el mismo puerto (otro intento).\n  - Nunca toca un proceso ajeno: el estado vive en `/tmp/lf-component-service-<uid>/<puerto>/` con modo 0700, y antes de actuar sobre un PID lo comprueba en `/proc`.\n  - `stop` falla si el servicio ya había muerto, como `spring-boot:stop`.\n- **DATA:** las reversas se reconocen por `rollback_root` del perfil, y la carpeta de migraciones sale del componente DATA del proyecto. Un componente con bloque propio no tiene todavía el reinicio con Flyway («V3»), que es de Spring, y se rechaza con `T3_DATA_FLYWAY_RESTART_NOT_CONFIGURED`. Un contrato sin `contract_url` se rechaza con `T2_CONTRACT_URL_NOT_CONFIGURED`.\n- **Canario de Quarkus:** el sondeo del generador lee el perfil de prueba `quarkus-canary`. Un paso nuevo, «Service lifecycle», corre los comandos BACKEND generados de `core` con el ejecutor de `vendor/` y el `quarkus-run.jar` real, en cinco casos. Sus disparadores no cambian.\n\n**Regla 8.**\n| Pieza | Antes | Después |\n|---|---|---|\n| BACKEND del sandbox | `mvn … package`, `spring-boot:start`, `/v3/api-docs`, `spring-boot:stop`, escritos en el generador | los mismos argv, que salen de `legacy_commands` (CHG-1118) |\n| INFRA y FRONTEND del sandbox | `mvn -U … -DskipTests package` y `npm --prefix … ci`, escritos | los mismos, del perfil |\n| reversa DATA | literal `\"/rollback/U\"` en cualquier parte de la ruta | empieza por `<rollback_root>/U`; en el sandbox es `<padre de migrations_root>/rollback/U`, lo mismo que ya exige `register_task_context`, así que el conjunto aceptado es igual; las 16 reversas guardadas caen ahí |\n| carpeta de migraciones | `atomize._migrations_root()` | la misma consulta al componente DATA, con el mismo código de error |\n| «V3» del sandbox | `data_flyway_restart.py` | igual |\n| `api_lot.py` y `worker_python_dependencies.py` | llaman a `acceptance()` | igual: en el sandbox reciben los mismos bytes |\n| disparadores del canario de Quarkus | sus propios archivos | igual |\n\n**Pruebas** (`pilot/orchestrator/test_chg1119_generator_profile.py`, 18, sin red ni token):\n- **Regeneración:** con el generador de `main` fijado (`a78a3086`) y con el de la rama, sobre los mismos datos, salen idénticos los 21 pedidos guardados (7 completos con plan y plantillas, el resto con el mismo rechazo) y `acceptance()` de los 134 lotes guardados, con y sin contrato. Cubre 21 nombres de comando de las cinco áreas. Además pasan los 44 casos congelados de T54 3b.\n- **Quarkus:** los comandos de `core` (build con `-s`, `component_service` con `/api/q/health`, contrato en `/api/q/openapi`, `infra_build`, DATA con `core/…/db/rollback/U<n>`) pasan el validador de comandos del Worker de `vendor/`. También se prueban los dos rechazos nuevos.\n- **Ciclo de vida con procesos reales** y el ejecutor de `vendor/` (`run_acceptance_suite`):\n  - el servicio contesta al comando siguiente y `stop` lo apaga;\n  - si el comando siguiente falla, el ejecutor no corre `stop` y el servicio se apaga al fin del plazo;\n  - si el comando siguiente vence, el ejecutor mata su grupo, el servicio sobrevive a ese `killpg` y se apaga al fin del plazo;\n  - si se borra el espacio de trabajo, se apaga;\n  - si el ejecutor mata `start` por tiempo, no queda nada;\n  - un servicio que no está listo a tiempo, o que termina solo, se apaga y deja la cola de su registro;\n  - un puerto ocupado por otro se rechaza sin tocar a su dueño;\n  - un intento nuevo en otro espacio toma el puerto;\n  - `stop` sin `start`, o después de una caída, falla.\n  Ninguna prueba deja procesos.\n\n**Lo que no se probó.**\n- `contract_validate --compare-live` y `infra_validate --check-data` con un proyecto Quarkus: en el canario se usa una sonda HTTP, porque `saly-main` no tiene `contracts/` ni la capa de la ruta hasta el espacio compuesto (A4 y B4).\n- El arranque del servicio en el Worker real (B3).\n- El gate de Playwright y el formato, que son de B3 y A3.\n\n**Hallazgo, sin cambio.** Hoy, si falla un comando entre `spring-boot:start` y `spring-boot:stop`, la JVM de Spring queda viva. En el examinador la limpia `publish_exam`, que es el subreaper; en el Worker queda hasta que termina el job. Spring no cambia (regla 8).\n\n**Presupuesto de API.** 0 llamadas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/quarkus-canary.yml",
+      "pilot/orchestrator/component_service.py",
+      "pilot/orchestrator/exam_canary_quarkus.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/generator_regeneration.py",
+      "pilot/orchestrator/test_chg1119_generator_profile.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1119.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
