@@ -143,7 +143,7 @@ Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revi
   hallazgos de reglas. Si el auditor ve un problema visual que rompe una regla (por ejemplo, un botón que no se ve
   y por eso no se puede usar), lo informa como hallazgo de la regla.
 
-## 3.5 Hallazgos heredados: corregidos o abiertos (CHG-1250)
+## 3.5 Hallazgos heredados: corregidos o abiertos (CHG-1125)
 Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.json` →
 `finding_policy.open_defects`), el auditor dice de cada uno si quedó corregido. Escribe
 `pilot/runs/<pedido>/audit/finding_verifications.json`:
@@ -199,4 +199,4 @@ indique; hasta entonces rige §5. El Train solo integra un PR de auditoría abie
 ## Límites
 Modo `SHADOW`: el informe no bloquea el pedido ni autoriza efectos
 (`promotion_authorized=false`). Las correcciones se proponen; se implementan en un
-pedido nuevo (CHG-1250: el issue `correccion-auditoria` lo deja preparado, §3.5).
+pedido nuevo (CHG-1125: el issue `correccion-auditoria` lo deja preparado, §3.5).

@@ -678,7 +678,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     closed = _closures_at(root, sha)
     cutoff_date = (_cutoff_date(root, sha) if any(
         c.get("resolution") == ACCEPTED_RISK for c in closed.values()) else None)
-    verified = _verified_closures_at(root, sha, tree, slug)   # CHG-1250
+    verified = _verified_closures_at(root, sha, tree, slug)   # CHG-1125
     defects, informed, invalid, closures_applied, accepted = [], [], [], [], []
     verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
@@ -734,7 +734,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
                     "status": "VIGENTE" if current else "VENCIDO"})
                 if current:
                     continue
-            # CHG-1250: with no owner closure, the newest later audit that
+            # CHG-1125: with no owner closure, the newest later audit that
             # verified this finding as corrected closes it (SIGUE_ABIERTO: open).
             verdict = verified.get(finding) if closure is None else None
             if (verdict is not None and verdict["rule_code"] == rule.group(1)
@@ -762,7 +762,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
 
 
 def _verified_closures_at(root: Path, sha: str, tree: set, slug: str) -> dict:
-    """CHG-1250: {finding: newest verification} from the audits at `sha`.
+    """CHG-1125: {finding: newest verification} from the audits at `sha`.
 
     A file that does not pass `finding_verifications.check` against its own
     report and reuse receipt at the same commit closes nothing."""
@@ -835,7 +835,7 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
         else:
             notes.append("HALLAZGO_FUERA_DEL_PEDIDO:" + d["finding"] + ":" + d["rule_code"])
     closed = sorted({d["finding"] for d in collected["closed"] if d["rule_code"] in rules})
-    for d in collected.get("verified_closures", []):   # CHG-1250: notes only
+    for d in collected.get("verified_closures", []):   # CHG-1125: notes only
         if d["rule_code"] in rules:
             notes.append("HALLAZGO_CERRADO_POR_AUDITORIA:" + d["finding"] + ":" + d["verified_by"])
     for d in sorted(collected.get("ficha_gaps", []), key=lambda x: x["finding"]):

@@ -1,4 +1,4 @@
-"""CHG-1250: validate_report checks finding_verifications.json when present."""
+"""CHG-1125: validate_report checks finding_verifications.json when present."""
 from __future__ import annotations
 
 import json

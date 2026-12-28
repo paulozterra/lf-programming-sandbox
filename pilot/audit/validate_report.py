@@ -12,7 +12,7 @@ Two layers, both deterministic:
    * every EKB code cited in the checklist exists in the live EKB (codes only);
    * CHG-0917: FICHA_BRECHA findings are well formed, and no DEFECT rests on
      a part of the ficha annotated as a gap.
-   * CHG-1250: finding_verifications.json, when present, answers only findings
+   * CHG-1125: finding_verifications.json, when present, answers only findings
      the request inherited, each backed by its own RULE task and evidence.
 """
 from __future__ import annotations
@@ -100,7 +100,7 @@ def request_gap_paths(report_file: Path, root: Path) -> list[str]:
 
 
 def verification_checks(report: dict, report_file: Path) -> list[str]:
-    """CHG-1250: the optional verifications file next to the report."""
+    """CHG-1125: the optional verifications file next to the report."""
     from pilot.orchestrator import finding_verifications as fv
     file = report_file.parent / fv.FILE
     if not file.exists():

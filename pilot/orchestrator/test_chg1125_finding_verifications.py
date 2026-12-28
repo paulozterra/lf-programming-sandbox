@@ -1,4 +1,4 @@
-"""CHG-1250: a later audit that verifies an inherited finding as corrected
+"""CHG-1125: a later audit that verifies an inherited finding as corrected
 closes it in T7, without an owner row; anything doubtful leaves it open."""
 from __future__ import annotations
 

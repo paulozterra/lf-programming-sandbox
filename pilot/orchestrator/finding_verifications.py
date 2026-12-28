@@ -1,4 +1,4 @@
-"""CHG-1250: a later audit verifies an inherited finding as corrected.
+"""CHG-1125: a later audit verifies an inherited finding as corrected.
 
 Until now an audit DEFECT stayed open until the owner wrote a CORRECTED row in
 pilot/registry/finding_closures.json, even when a later audit had already
