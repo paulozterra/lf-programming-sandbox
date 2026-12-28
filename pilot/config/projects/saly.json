@@ -1,0 +1,224 @@
+{
+  "schema_version": "LF_PROJECT_CONFIG_V2",
+  "project_id": "saly",
+  "storage": {
+    "requests_root": "pilot/runs",
+    "registrations_root": "pilot/worker_v08/native_tasks",
+    "chain_plans_root": "pilot/orchestrator/chain_plans",
+    "task_template_pattern": "pilot/runs/{request}/templates/{task}.task.json"
+  },
+  "components": {
+    "core": {
+      "kind": "maven",
+      "root": "core",
+      "build_file": "core/pom.xml",
+      "lock_file": null,
+      "source_roots": [
+        "core/src/main/java"
+      ],
+      "resource_roots": [
+        "core/src/main/resources"
+      ],
+      "test_roots": [
+        "core/src/test"
+      ],
+      "affected_test_roots": [
+        "core/src/test"
+      ],
+      "migrations_root": "core/src/main/resources/db/migration",
+      "config_files": [
+        "core/src/main/resources/application.properties"
+      ],
+      "generated_client": null,
+      "commands": {
+        "schema_version": "LF_COMPONENT_COMMANDS_V1",
+        "maven_settings": ".github/maven/settings.xml",
+        "build": [
+          "mvn",
+          "-B",
+          "-q",
+          "-s",
+          ".github/maven/settings.xml",
+          "-f",
+          "core/pom.xml",
+          "package"
+        ],
+        "infra_build": [
+          "mvn",
+          "-U",
+          "-B",
+          "-q",
+          "-s",
+          ".github/maven/settings.xml",
+          "-f",
+          "core/pom.xml",
+          "-DskipTests",
+          "package"
+        ],
+        "format_check": [
+          "mvn",
+          "-B",
+          "-q",
+          "-s",
+          ".github/maven/settings.xml",
+          "-f",
+          "core/pom.xml",
+          "spotless:check"
+        ],
+        "service": {
+          "run": [
+            "java",
+            "-Dquarkus.http.host=127.0.0.1",
+            "-Dquarkus.http.port=8080",
+            "-jar",
+            "core/target/quarkus-app/quarkus-run.jar"
+          ],
+          "start": null,
+          "stop": null,
+          "port": 8080,
+          "readiness": {
+            "kind": "http",
+            "path": "/api/q/health",
+            "timeout_seconds": 120
+          },
+          "contract_url": "http://127.0.0.1:8080/api/q/openapi?format=json"
+        },
+        "rollback_root": "core/src/main/resources/db/rollback",
+        "prepare_cache": [
+          [
+            "mvn",
+            "-B",
+            "-q",
+            "-s",
+            ".github/maven/settings.xml",
+            "-f",
+            "core/pom.xml",
+            "verify"
+          ],
+          [
+            "mvn",
+            "-B",
+            "-q",
+            "-s",
+            ".github/maven/settings.xml",
+            "-f",
+            "core/pom.xml",
+            "org.flywaydb:flyway-maven-plugin:11.20.3:migrate"
+          ]
+        ]
+      }
+    }
+  },
+  "areas": {
+    "CONTRATO": {
+      "write_prefixes": [
+        "contracts/"
+      ],
+      "project_roots": [
+        "contracts/"
+      ]
+    },
+    "INFRA": {
+      "write_prefixes": [
+        "core/"
+      ],
+      "project_roots": [
+        "core/"
+      ]
+    },
+    "DATA": {
+      "write_prefixes": [
+        "core/src/main/resources/db/"
+      ],
+      "project_roots": [
+        "core/src/main/resources/db/"
+      ]
+    },
+    "BACKEND": {
+      "write_prefixes": [
+        "core/src/main/java/"
+      ],
+      "project_roots": [
+        "core/src/main/java/"
+      ]
+    },
+    "FRONTEND": {
+      "write_prefixes": [
+        "web/"
+      ],
+      "project_roots": [
+        "web/"
+      ]
+    }
+  },
+  "lot_policy": {
+    "protected_base": [
+      ".github/**",
+      ".lf/**",
+      "pilot/**",
+      "vendor/**",
+      "core/src/test/**",
+      "core/pom.xml",
+      "core/src/main/resources/**",
+      "payments/**",
+      "deploy/**",
+      "tools/**"
+    ],
+    "areas": {
+      "CONTRATO": {
+        "unprotect": [],
+        "unprotect_if_written": [],
+        "protect": [],
+        "context_files": []
+      },
+      "BACKEND": {
+        "unprotect": [],
+        "unprotect_if_written": [],
+        "protect": [],
+        "context_files": []
+      },
+      "FRONTEND": {
+        "unprotect": [],
+        "unprotect_if_written": [],
+        "protect": [],
+        "context_files": []
+      },
+      "INFRA": {
+        "unprotect": [
+          "core/pom.xml",
+          "core/src/main/resources/**"
+        ],
+        "unprotect_if_written": [],
+        "protect": [
+          "core/src/main/resources/db/**",
+          "core/src/main/java/**"
+        ],
+        "context_files": [
+          "core/pom.xml",
+          "core/src/main/resources/application.properties"
+        ]
+      },
+      "DATA": {
+        "unprotect": [
+          "core/src/main/resources/**"
+        ],
+        "unprotect_if_written": [],
+        "protect": [
+          "core/src/main/resources/application.properties"
+        ],
+        "context_files": []
+      }
+    }
+  },
+  "protected_paths": [
+    "core/src/test/**"
+  ],
+  "write_roots": [
+    "contracts",
+    "core",
+    "pilot/orchestrator/chain_plans",
+    "pilot/runs",
+    "pilot/worker_v08/native_tasks",
+    "web"
+  ]
+}
