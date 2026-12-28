@@ -1,0 +1,83 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1122",
+  "title": "Catálogo 0.8.0: cinco reglas de clean code para Saly (STD-BEQ-09 a 13), pendientes y planeadas",
+  "change_class": "TIGHTENING",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 28/12/2026: sí a los límites de clean code para Saly, empezando por las reglas que se comprueban solas y sin bloquear."
+  },
+  "reason": "Qué cambia. Catálogo 0.7.0 → 0.8.0: cinco reglas de clean code en el dominio STD-BEQ (solo el proyecto saly, por el mapeo de CHG-1121), todas PENDIENTE_REVISION y en estado planned. STD-BEQ-09: métodos de hasta 30 líneas, complejidad ciclomática de hasta 10, clases de hasta 300 líneas y no más de 4 parámetros (PMD). STD-BEQ-10: sin bloques duplicados de 100 tokens o más (PMD CPD). STD-BEQ-11: manejo de errores, sin catch vacío, sin capturar Exception ni Throwable fuera del mapeador de errores de infrastructure y sin printStackTrace ni System.out (PMD y ArchUnit). STD-BEQ-12: inyección por constructor, sin @Inject en campos (ArchUnit). STD-BEQ-13: sin ciclos entre capacidades y solo infrastructure implementa los puertos de salida (ArchUnit), lo que CHG-1116 dejó fuera de BEQ-03. Corresponden a las reglas 09, 10, 11, 13 y 16 de la propuesta del 28/12/2026, renumeradas sin huecos; las 12, 14 y 15 de esa propuesta (dominio inmutable, código muerto y cobertura) no entran. Las cuatro skills pasan a catalog_compat 0.8 (spring-boot, nextjs y postgres-flyway 0.3.0 → 0.4.0, quarkus-hexagonal 0.2.0 → 0.3.0); sin eso todo lote frenaba con BLOCK_SKILL_CATALOG_PIN_MISMATCH. El pin de Next.js (pilot/nextjs_source_pin.json) apunta al commit de este PR que trae su skill.json. Por qué. Decisión del owner del 28/12/2026: aprueba los límites (30 líneas, 300 por clase, 4 parámetros, complejidad 10 y duplicados desde 100 tokens) y empezar por las reglas que se comprueban solas, primero sin bloquear. Por qué planned y no shadow. saly-main todavía no tiene PMD ni estas reglas de ArchUnit, así que hoy no corre ningún control; quedan planeadas hasta que el repo de producto las incluya (siguiente paso, en otro PR de paulozterra/saly-main) y se sumen al conjunto quarkus de stack-checks.json en sombra. Como el resto de STD-BEQ, el ensamblado las marca pendientes y no obligatorias. Regla 8. No se quita nada. lf_rule_context.material da, para BACKEND, FRONTEND, DATA, CONTRATO e INFRA, el mismo assembled_sha256 y las mismas reglas que main 7b24f364; en los recibos cambian solo catalog_sha256 y la huella de cada skill.json (fixtures spring-read). Pendiente del owner: aprobar el dominio STD-BEQ y el formato de errores (ProblemDetail o RestResponse).",
+  "artifacts": [
+    {
+      "artifact": "catalog",
+      "path": "standards/catalog.json",
+      "from_version": "0.7.0",
+      "to_version": "0.8.0"
+    },
+    {
+      "artifact": "skill",
+      "path": "standards/skills/spring-boot/skill.json",
+      "from_version": "0.3.0",
+      "to_version": "0.4.0"
+    },
+    {
+      "artifact": "skill",
+      "path": "standards/skills/nextjs/skill.json",
+      "from_version": "0.3.0",
+      "to_version": "0.4.0"
+    },
+    {
+      "artifact": "skill",
+      "path": "standards/skills/postgres-flyway/skill.json",
+      "from_version": "0.3.0",
+      "to_version": "0.4.0"
+    },
+    {
+      "artifact": "skill",
+      "path": "standards/skills/quarkus-hexagonal/skill.json",
+      "from_version": "0.2.0",
+      "to_version": "0.3.0"
+    }
+  ],
+  "affected": {
+    "rule_ids": [
+      "STD-BEQ-09",
+      "STD-BEQ-10",
+      "STD-BEQ-11",
+      "STD-BEQ-12",
+      "STD-BEQ-13"
+    ],
+    "term_ids": [],
+    "paths": [
+      "pilot/nextjs_source_pin.json",
+      "standards/CAMBIOS.md",
+      "standards/CATALOGO.md",
+      "standards/catalog.json",
+      "standards/changes/CHG-1122.json",
+      "standards/skills/nextjs/skill.json",
+      "standards/skills/postgres-flyway/skill.json",
+      "standards/skills/quarkus-hexagonal/skill.json",
+      "standards/skills/spring-boot/skill.json",
+      "standards/skills/tests/fixtures/spring-read-receipt.json",
+      "standards/skills/tests/fixtures/spring-read-with-nav-cons-receipt.json",
+      "standards/tests/test_chg1121_saly_scope.py",
+      "standards/tests/test_chg1122_saly_clean_code.py",
+      "standards/tests/test_standards.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
