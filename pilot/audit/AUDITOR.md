@@ -160,7 +160,7 @@ Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.j
   (`AUDIT_FINDING_VERIFICATION_INVALID:<motivo>`).
 - En T7, un `CORREGIDO` válido cierra el hallazgo sin fila del owner (`HALLAZGO_CERRADO_POR_AUDITORIA`);
   gana el veredicto del pedido más reciente. Una fila del owner en `finding_closures.json` sigue mandando.
-- Al publicarse el informe, `audit-request.yml` prepara un issue `audit-correction` por cada auditoría con
+- Al publicarse el informe, `audit-request.yml` prepara un issue `correccion-auditoria` por cada auditoría con
   defectos abiertos, con el enlace para abrir `modifica <ficha>`, y lo cierra cuando todos constan cerrados.
   El issue no arranca el pedido: lo abre el owner.
 
@@ -199,4 +199,4 @@ indique; hasta entonces rige §5. El Train solo integra un PR de auditoría abie
 ## Límites
 Modo `SHADOW`: el informe no bloquea el pedido ni autoriza efectos
 (`promotion_authorized=false`). Las correcciones se proponen; se implementan en un
-pedido nuevo (CHG-1250: el issue `audit-correction` lo deja preparado, §3.5).
+pedido nuevo (CHG-1250: el issue `correccion-auditoria` lo deja preparado, §3.5).
