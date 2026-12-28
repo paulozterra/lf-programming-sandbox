@@ -642,6 +642,7 @@
 | CHG-1222 | ADDITIVE | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1644 |
 | CHG-1223 | ADDITIVE | E2-c: destino saly apagado, solo con la ficha SALY-LOGIN-B2B |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1647 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
+| CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
 | CHG-1270 | ADDITIVE | P6 del Harness: una fila por intento con las columnas de la vara M1, solo lectura |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1648 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |

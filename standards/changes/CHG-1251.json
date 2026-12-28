@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1251",
+  "title": "P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): hacer el ensayo completo de la validación con el EKB antes de conectar el adaptador (CHG-1250)."
+  },
+  "reason": "Ensayo de regla 8 del adaptador de CHG-1250 con la skill de auditoría fijada y el EKB, antes de conectarlo. Base: main `a74c811`.\n\n**Ensayo, casos que pasan.** Las 11 líneas reales de `validate_report.py --all --ekb` de la corrida de audit-stage 52382762462 (skill fijada `35237a7` verificada, EKB leído: 1759 filas, solo códigos) pasan por el adaptador con `--ekb`: 11 PASS, los siete dominios en PASS, forma válida. La misma validación local con la skill fijada da 11/11 igual.\n\n**Ensayo, casos que deben fallar.** 60 variantes de tres reportes reales (req-186, req-1005, req-1571), publicados y sin publicar: revisión de origen, promoción, criterio sin cubrir, código EKB desconocido, brecha de ficha, esquema de la skill, procedencia, combinación, reporte ilegible y corrida sin EKB. En todas, si la ruta da error el adaptador da FAIL, con el mismo número de fallos, cada uno en su dominio, ninguno sin clasificar y forma válida; skill queda en `domains_not_run` cuando la procedencia falla, como en la ruta.\n\n**Hueco encontrado y corregido.** Si `validate_report.py` no puede leer el EKB o la configuración imprime `{\"status\": \"BLOCKED\"}` y sale con 1, pero el adaptador saltaba esa línea y salía con 0. Ahora `blocked_report` la vuelve un FAIL con el código de la ruta (dominio `ekb` si es del EKB y la corrida lo pidió, si no `input`), el resto de dominios en `domains_not_run`, y el adaptador sale con 1. El motivo solo se copia si es un código. `NO_AUDIT_REPORTS` sigue sin reporte y con 0, igual que la ruta.\n\n**Pruebas.** Tres nuevas en `pilot/harness/test_chg1250_validation_adapter.py` (ya corre en el CI), con los motivos reales de `ekb_reader.read_codes` y `audit_config.load`. Sin red, sin token.\n\n**Límites.** Sombra: no se conecta a ningún workflow, no lee secretos ni escribe en el Supabase de LF. No toca `validate_report.py`, `closure_policy.py` ni `policy_c_handoff.py`.\n\n**API:** 0 llamadas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/harness/test_chg1250_validation_adapter.py",
+      "pilot/harness/validation_adapter.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1251.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1657"
+  }
+}

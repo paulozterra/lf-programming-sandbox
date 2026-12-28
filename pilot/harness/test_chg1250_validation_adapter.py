@@ -215,3 +215,54 @@ def test_adapter_does_not_import_or_change_the_validators():
     assert "supabase" not in text.lower() and "requests" not in text
     for path in UNTOUCHED:
         assert (ROOT / path).is_file()
+
+
+# CHG-1251: ensayo con la skill fijada y el EKB. Si validate_report.py no pudo
+# leer el EKB o la configuración, imprime BLOCKED y sale con 1; el adaptador no
+# puede callar esa línea ni salir con 0.
+def _blocked_reasons(monkeypatch):
+    import audit_config
+    import ekb_reader
+    monkeypatch.delenv("LF_EKB_READONLY_URL", raising=False)
+    reasons = []
+    with pytest.raises(ekb_reader.EkbError) as exc:
+        ekb_reader.read_codes(audit_config.load("lf"))
+    reasons.append(str(exc.value))
+    with pytest.raises(audit_config.AuditConfigError) as exc:
+        audit_config.load("no-existe")
+    reasons.append(str(exc.value))
+    return reasons
+
+
+def test_blocked_line_is_a_fail_not_silence(tmp_path, monkeypatch, capsys):
+    ekb_reason, config_reason = _blocked_reasons(monkeypatch)
+    assert ekb_reason.startswith("AUDIT_EKB_UNAVAILABLE:")
+    lines = tmp_path / "lines.jsonl"
+    lines.write_text(json.dumps({"status": "BLOCKED", "reason": ekb_reason}) + "\n"
+                     + json.dumps({"status": "BLOCKED", "reason": config_reason}) + "\n", "utf-8")
+    out = tmp_path / "out"
+    assert va.main([str(lines), "--ekb", "--out", str(out)]) == 1
+    reports = sorted((json.loads(p.read_text("utf-8")) for p in out.glob("*.json")),
+                     key=lambda r: r["failures"][0]["domain"])
+    assert [r["verdict"] for r in reports] == ["FAIL", "FAIL"]
+    ekb, cfg = reports
+    assert ekb["failures"] == [{"domain": "ekb", "code": "AUDIT_EKB_UNAVAILABLE",
+                                "detail": {"reason": ekb_reason.split(":", 1)[1]}}]
+    assert "skill" in ekb["domains_not_run"] and "route" in ekb["domains_not_run"]
+    assert cfg["failures"][0]["domain"] == "input" and cfg["failures"][0]["code"] == config_reason.split(":")[0]
+    assert all(va.shape_errors(r) == [] and r["destination"] is None for r in reports)
+
+
+def test_blocked_without_ekb_flag_and_free_text_reason():
+    rep = va.blocked_report({"status": "BLOCKED", "reason": "AUDIT_EKB_UNAVAILABLE:x y@z"}, ekb_checked=False)
+    assert "ekb" not in rep["domains"]
+    assert rep["failures"] == [{"domain": "input", "code": "AUDIT_EKB_UNAVAILABLE"}]   # el texto libre no se copia
+    rep = va.blocked_report({"status": "BLOCKED"}, ekb_checked=True)
+    assert rep["failures"] == [{"domain": "input", "code": va.BLOCKED_CODE}] and rep["verdict"] == "FAIL"
+    assert va.shape_errors(rep) == []
+
+
+def test_no_audit_reports_stays_silent(tmp_path):
+    lines = tmp_path / "lines.jsonl"
+    lines.write_text(json.dumps({"status": "NO_AUDIT_REPORTS"}) + "\n", "utf-8")
+    assert va.main([str(lines), "--ekb"]) == 0          # igual que validate_report.py: sale con 0
