@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1222",
+  "title": "E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): E2 en cinco PR; E2-b, perfil saly con solo core, salud en /api/q/health, a partir de la ficha del canario de Quarkus y comprobado contra saly-main; por el Train."
+  },
+  "reason": "Encargo del owner (E2, decisión del 28/12/2026): E2-b agrega el perfil del producto `saly` en `pilot/config/projects/saly.json`, inerte hasta que su destino se encienda (E3/E4). Base: main `564e5cb6`. Entra por el Train.\n\n**De dónde sale.** De `pilot/orchestrator/fixtures/quarkus_canary/project.json`, el perfil de prueba del canario de Quarkus (CHG-1117 y CHG-1119), que ya pasó el validador y el canario contra `paulozterra/saly-main` en el commit que fija `fixtures/quarkus_canary/source.json`. Ese árbol lo leí entero el 28/12/2026, público y sin token. Cambia solo lo que no coincidía con el repo real:\n- `project_id`: `quarkus-canary` pasa a `saly`.\n- `lot_policy` y `protected_paths`: en la ficha seguían nombrando las rutas del sandbox (`apps/time-service/…`, `frontend/…`, `db/**`). En el perfil nombran las de `saly-main`: protegen `core/src/test/**`, `core/pom.xml`, `core/src/main/resources/**`, `payments/**`, `deploy/**` y `tools/**`, además del plano de control (`.github/**`, `.lf/**`, `pilot/**`, `vendor/**`). INFRA puede escribir `core/pom.xml` y `core/src/main/resources/**` salvo `db/**` y el código; DATA puede escribir `core/src/main/resources/**` salvo `application.properties`.\n\n**Qué declara.** Solo el componente `core` (Maven), con su bloque `commands` completo (CHG-1118). `payments` queda fuera del piloto, por decisión del owner, y protegido.\n- Build, infra_build y formato con `-s .github/maven/settings.xml`.\n- Servicio: `java -jar core/target/quarkus-app/quarkus-run.jar` en 127.0.0.1:8080.\n- Disponibilidad por HTTP en `/api/q/health` (decisión del owner), que es la salud que publica `core` porque cuelga de `quarkus.http.root-path=/api`.\n- Contrato en `http://127.0.0.1:8080/api/q/openapi?format=json`.\n- Rollback en `core/src/main/resources/db/rollback`.\n- Preparación de caché: `verify` y el `migrate` de Flyway 11.20.3.\n\n**Rutas comprobadas contra el árbol de `saly-main`.** Existen todas, salvo estas, declaradas a propósito:\n- `contracts/` (CONTRATO): la carpeta aún no existe en `saly-main`.\n- `web/` (FRONTEND): llega en E7.\n- `.lf/**`, `pilot/**`, `vendor/**`: plano de control; el validador los exige en `protected_base` y el CI de `saly-main` rechaza esas carpetas.\n- `core/target/quarkus-app/quarkus-run.jar` no es una ruta del perfil sino la salida del build.\n\n**Inerte (regla 8: el sandbox no cambia).**\n- `destinations.json` sigue con solo el sandbox: `enabled_projects() == {sandbox}`.\n- `LF_ACTIVE_PROJECT=saly` se rechaza y el proyecto activo sigue siendo `sandbox`.\n- Sin sección `deploy`: las herramientas del paquete no lo encuentran ni por `saly` ni por `saly-main`.\n- `sandbox.json` no cambia (su sha256 queda fijado en la prueba).\n- Ningún código lee todos los perfiles: `project_config` carga uno por nombre; `package_v2.find_deploy_profile` recorre la carpeta pero ignora los perfiles sin `deploy`.\n\n**Para «Despliegue» (CHG-1117 y siguientes).** `exam_canary.py` tiene `pilot/config/projects/*` en su alcance: este PR dispara el canario del examinador en el CI, y la copia del árbol que usa el canario incluirá `saly.json`. El canario de Quarkus no lo lee: sigue usando su propia ficha `fixtures/quarkus_canary/project.json`. El SHA de `saly-main` sigue escrito solo en `fixtures/quarkus_canary/source.json` (prueba de CHG-1117).\n\n**Pruebas (sin red, sin token).** `pilot/config/test_chg1222_saly_profile.py`, en un paso propio del CI:\n- el perfil valida por nombre;\n- solo `core`, con su bloque completo, salud y contrato;\n- difiere de la ficha del canario solo en `project_id`, `lot_policy` y `protected_paths`;\n- `payments` fuera;\n- cada ruta declarada existe en el árbol registrado de `saly-main` o está en la lista de pendientes, y cada pendiente de verdad falta;\n- el perfil es inerte;\n- `sandbox.json` no cambia;\n- una copia sin `commands` se rechaza.\n\n**API:** 0 llamadas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/projects/saly.json",
+      "pilot/config/test_chg1222_saly_profile.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1222.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1644"
+  }
+}

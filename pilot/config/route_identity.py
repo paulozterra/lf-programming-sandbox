@@ -126,6 +126,10 @@ BRANCH_PREFIXES = (
     "lf/implemented-registry/", "lf/request/", "lf/ux/", "lf/evidence/",
     "lf/chain-complete/", "lf/chain-blocked/", "lf/chain-terminal/",
     "lf/deploy-package/", "lf/chain-programmer/", "exam/", "audit-",
+    # CHG-1221 (E2-a): the owner-merged draft that writes a request's
+    # destination (pilot/runs/<request>/destination.json). Nothing writes it
+    # until E2-e; a remote destination is off until E3/E4.
+    "lf/chain-destination/",
 )
 
 # The route's project (pilot/config/projects; holdouts' project_ref).

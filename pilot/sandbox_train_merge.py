@@ -58,7 +58,11 @@ def check_tooling_unchanged(root, base_ref, expected_head):
         "--", "standards/tools/", ":(glob)pilot/sandbox_train*.py",
         # CHG-1214 (owner, 26/12/2026): the Train's required checks now live in
         # the route's identity module, so it is protected like the Train itself.
-        "pilot/config/route_identity.py"
+        "pilot/config/route_identity.py",
+        # CHG-1221 (E2-a, owner 28/12/2026): the list of destinations says in
+        # which repository the route writes a request's code and whether a
+        # destination is on; its validator decides what that list may say.
+        "pilot/config/destinations.json", "pilot/config/destinations.py"
     ).stdout
     paths = sorted(filter(None, changed.split("\0")))
     if paths:
