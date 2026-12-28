@@ -1,0 +1,70 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1121",
+  "title": "Reglas hexagonales (STD-BEQ) y skill quarkus-hexagonal solo para el proyecto saly",
+  "change_class": "TIGHTENING",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner del 28/12/2026: las reglas hexagonales se mapean para cumplirse solo con Saly, sin conflicto con el sandbox, hasta que se decida otra cosa."
+  },
+  "reason": "Qué cambia. La skill quarkus-hexagonal 0.1.0 → 0.2.0 declara `projects: [\"saly\"]` y `project_domains: [\"STD-BEQ\"]`: las reglas hexagonales STD-BEQ y su skill se exigen solo en el proyecto `saly` (perfil `pilot/config/projects/saly.json`, CHG-1222), y ninguna skill fuera de ese proyecto puede llevar STD-BEQ. `skills.py assemble` recibe el proyecto (`project`, opción `--project`): una skill con `projects` fuera de su proyecto, o sin proyecto, se detiene con SKILL_FUERA_DE_PROYECTO; las skills sin `projects` no cambian. `skills.py validate` suma `project_scope_errors`: proyectos que no existen (INVALID_SKILL_PROJECTS), dominios propios que la skill no declara (INVALID_PROJECT_DOMAINS) y una skill de otro alcance que lleva un dominio propio de saly (PROJECT_DOMAIN_LEAK). `changes.py` clasifica todo cambio de `projects` o `project_domains` como TIGHTENING. Por qué. Decisión del owner del 28/12/2026: mientras no se decida otra cosa, las reglas hexagonales se mapean para cumplirse solo con Saly, para que no entren en conflicto con el sandbox. Regla 8. No se quita nada en uso: ningún lote, workflow ni prueba ensambla hoy quarkus-hexagonal (README de skills, CHG-1116). Los lotes del sandbox (BACKEND, FRONTEND, DATA, CONTRATO, INFRA) reciben los mismos bytes: lf_rule_context.material no cambia y las skills spring-boot, nextjs y postgres-flyway dan el mismo texto y recibo con o sin proyecto (test_chg1121_saly_scope). Lo único que cambia de comportamiento: un lote del sandbox que pidiera la skill de Quarkus, que antes la habría recibido, ahora frena con DOMINIOS_NO_RESUELTOS. Las reglas STD-BEQ siguen PENDIENTE_REVISION y el catálogo no cambia (0.7.0). Queda pendiente del owner. Aprobar el texto de STD-BEQ-01 a 08, el formato de errores (ProblemDetail o RestResponse) y el bloque de clean code propuesto aparte. Cuando el destino saly se encienda (E3/E4), quien llame al ensamblado para ese destino pasa `project=\"saly\"`; hoy nadie lo hace.",
+  "artifacts": [
+    {
+      "artifact": "skill",
+      "path": "standards/skills/quarkus-hexagonal/skill.json",
+      "from_version": "0.1.0",
+      "to_version": "0.2.0"
+    },
+    {
+      "artifact": "tool",
+      "path": "standards/tools/skills.py",
+      "from_version": null,
+      "to_version": null,
+      "version_by": "git_sha"
+    },
+    {
+      "artifact": "tool",
+      "path": "standards/tools/changes.py",
+      "from_version": null,
+      "to_version": null,
+      "version_by": "git_sha"
+    }
+  ],
+  "affected": {
+    "rule_ids": [
+      "STD-BEQ-01",
+      "STD-BEQ-02",
+      "STD-BEQ-03",
+      "STD-BEQ-04",
+      "STD-BEQ-05",
+      "STD-BEQ-06",
+      "STD-BEQ-07",
+      "STD-BEQ-08"
+    ],
+    "term_ids": [],
+    "paths": [
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1121.json",
+      "standards/skills/README.md",
+      "standards/skills/quarkus-hexagonal/SKILL.md",
+      "standards/skills/quarkus-hexagonal/skill.json",
+      "standards/tests/test_chg1121_saly_scope.py",
+      "standards/tools/changes.py",
+      "standards/tools/skills.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}
