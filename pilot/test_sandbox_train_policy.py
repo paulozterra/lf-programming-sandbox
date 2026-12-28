@@ -521,6 +521,14 @@ class RequiredChecksFromModule(unittest.TestCase):
                      '"pilot/config/route_identity.py"'):
             self.assertIn(path, body)
 
+    def test_destinations_are_inside_the_train_lock(self):
+        """CHG-1221 (E2-a, owner 28/12/2026)."""
+        source = (ROOT / "pilot/sandbox_train_merge.py").read_text("utf-8")
+        start = source.index("def check_tooling_unchanged")
+        body = source[start:source.index("def prepare_merge")]
+        for path in ('"pilot/config/destinations.json"', '"pilot/config/destinations.py"'):
+            self.assertIn(path, body)
+
 
 if __name__ == "__main__":
     unittest.main()
