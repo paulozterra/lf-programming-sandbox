@@ -4,6 +4,8 @@
 Procedimiento genérico para un servicio Java 21 con Quarkus y Maven organizado por capas hexagonales. El catálogo se
 resuelve por el pin del pedido; las reglas STD-BEQ están pendientes de revisión del owner y no son obligatorias.
 Referencia viva: el componente `core` de `paulozterra/saly-main`.
+Alcance (CHG-1121): solo el proyecto `saly`. Fuera de ese perfil el ensamblado se detiene con
+`SKILL_FUERA_DE_PROYECTO`; los lotes del sandbox siguen con sus skills de siempre.
 
 ## Entradas
 Stack verificado, dominios PG-02, pin PG-01, contrato de la pantalla y la estructura de paquetes del componente.
