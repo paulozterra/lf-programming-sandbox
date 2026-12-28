@@ -170,7 +170,7 @@ def audit_report(errors: list[str], *, request: str | None, ekb_checked: bool,
     """Traduce los errores de validate_report.validate a lf-validation-report/v1."""
     destination, dest_error = resolve_destination(request, root=root)
     domains = [d for d in AUDIT_DOMAINS if d != "ekb" or ekb_checked]
-    rep = _Report("audit-report", [DESTINATION_DOMAIN, *domains], destination)
+    rep = _Report("audit_report", [DESTINATION_DOMAIN, *domains], destination)
     if dest_error:
         rep.fail(DESTINATION_DOMAIN, dest_error)
     else:
@@ -223,7 +223,7 @@ def closure_gate(kind: str, outcome, *, request: str | None, subject: dict | Non
     excepción ClosureBlocked (FAIL con su código)."""
     destination, dest_error = resolve_destination(request, root=root)
     domain = kind if kind in CLOSURE_KINDS else UNCLASSIFIED
-    rep = _Report("closure-gate", [DESTINATION_DOMAIN, domain], destination)
+    rep = _Report("closure_gate", [DESTINATION_DOMAIN, domain], destination)
     if dest_error:
         rep.fail(DESTINATION_DOMAIN, dest_error)
     else:

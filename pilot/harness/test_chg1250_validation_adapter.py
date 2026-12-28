@@ -135,7 +135,7 @@ def test_cli_writes_reports(tmp_path):
         json.dumps({"status": "NO_AUDIT_REPORTS"})]) + "\n", "utf-8")
     out = tmp_path / "out"
     assert va.main([str(lines), "--ekb", "--out", str(out)]) == 0
-    files = list(out.glob("audit-report-*.json"))
+    files = list(out.glob("audit_report-*.json"))
     assert len(files) == 1
     assert va.shape_errors(json.loads(files[0].read_text("utf-8"))) == []
 
