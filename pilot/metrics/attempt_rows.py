@@ -13,8 +13,8 @@ Lo que la ruta no mide se deja en ``None`` con su fuente en ``NOT_REPORTED`` o
 declaran ``tokens: NOT_REPORTED`` en su recibo de costo
 (``LF_NATIVE_INCREMENTAL_API_COST_V1``), así que ninguna fila trae tokens.
 
-Qué es un intento aquí: cada PR de un paso de la ruta (rama ``lf/...`` o
-``exam/...``) y cada reserva del examinador en un issue de examen. Un intento
+Qué es un intento aquí: cada PR de un paso de la ruta (los prefijos de rama de
+``request_timeline.STAGES``) y cada reserva del examinador en un issue de examen. Un intento
 con ``attempt_no`` > 1 repite el mismo paso de la misma tarea, y
 ``effect_repeat_of_attempt_id`` apunta al intento anterior.
 
