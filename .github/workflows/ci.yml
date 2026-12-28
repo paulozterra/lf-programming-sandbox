@@ -604,7 +604,7 @@ jobs:
         run: |
           python3 -m pytest -q pilot/orchestrator/test_chg1128_composite_source.py -p no:cacheprovider
           pin() { python3 -c "import json,sys; print(json.load(open('pilot/orchestrator/fixtures/quarkus_canary/source.json'))[sys.argv[1]])" "$1"; }
-          python3 pilot/orchestrator/composite_source.py --product-repo "$(pin repo)" \
+          python3 -m pilot.workflow_entrypoint pilot/orchestrator/composite_source.py --product-repo "$(pin repo)" \
             --product-sha "$(pin commit_sha)" --project saly \
             --request req-990021 --task req990021backend1 --output "$RUNNER_TEMP/composite" \
             || echo "::warning title=CHG-1128 composite source::the real composition did not run"
