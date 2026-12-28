@@ -29,6 +29,31 @@ COMPONENT_KEYS = frozenset({
     "test_roots", "affected_test_roots", "migrations_root", "config_files", "generated_client",
 })
 COMPONENT_KINDS = frozenset({"maven", "npm"})
+# CHG-1118 (E3 A1, owner 28/12/2026): one optional block per component says how
+# the route builds, checks, starts and prepares it. A component of the sandbox
+# project may omit it: it then gets today's Spring Boot / Next.js commands
+# (legacy_commands), byte for byte. Any other project must declare the block on
+# every component and never inherits those commands. A block, when present, is
+# complete: every key, with null only where a fact does not apply.
+COMPONENT_OPTIONAL_KEYS = frozenset({"commands"})
+COMMANDS_VERSION = "LF_COMPONENT_COMMANDS_V1"
+LEGACY_COMMANDS_PROJECT = "sandbox"
+COMMANDS_KEYS = {
+    "maven": frozenset({"schema_version", "maven_settings", "build", "infra_build",
+                        "format_check", "service", "rollback_root", "prepare_cache"}),
+    "npm": frozenset({"schema_version", "install", "service", "prepare_cache"}),
+}
+SERVICE_KEYS = frozenset({"run", "start", "stop", "port", "readiness", "contract_url"})
+READINESS_KEYS = frozenset({"kind", "path", "timeout_seconds"})
+READINESS_KINDS = frozenset({"tcp", "http"})
+# The program each command may run: a maven component runs Maven (its service
+# also java -jar); an npm component runs npm.
+COMMAND_PROGRAMS = {"maven": frozenset({"mvn"}), "npm": frozenset({"npm"})}
+SERVICE_PROGRAMS = {"maven": frozenset({"mvn", "java"}), "npm": frozenset({"npm"})}
+MAX_ARGV = 32
+MAX_PREPARE_COMMANDS = 8
+ARG = re.compile(r"[^\x00-\x1f\x7f]{1,512}\Z")
+LOCAL_URL = re.compile(r"http://127[.]0[.]0[.]1:(?P<port>[0-9]{1,5})(?P<path>/[A-Za-z0-9/_.?=&-]*)\Z")
 COMPONENT_NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
 GENERATED_CLIENT_KEYS = frozenset({"dir", "script", "generator"})
 NPM_SCRIPT = re.compile(r"[a-z][a-z0-9:_-]{0,63}\Z")
@@ -140,8 +165,102 @@ def _list_within(value: object, root: Path, parent: str, *, allow_empty: bool) -
     return paths
 
 
+def _argv(value: object, programs: frozenset[str]) -> list[str]:
+    """A command line: plain arguments, a known program, no absolute path or
+    parent segment (it runs from the checkout root)."""
+    if type(value) is not list or not value or len(value) > MAX_ARGV:
+        _deny()
+    for arg in value:
+        if not isinstance(arg, str) or not ARG.fullmatch(arg) or arg.startswith("/"):
+            _deny()
+        if ".." in arg.replace("\\", "/").split("/") or "/../" in arg:
+            _deny()
+    if value[0] not in programs:
+        _deny()
+    return value
+
+
+def _maven_argv(value: object, programs: frozenset[str], item: dict, settings: str | None) -> list[str]:
+    """A Maven command builds the component's own build file and passes the
+    declared settings with -s (owner D2), or none at all."""
+    argv = _argv(value, programs)
+    if argv[0] != "mvn":
+        return argv
+    pairs = [(argv[i], argv[i + 1]) for i in range(len(argv) - 1)]
+    if pairs.count(("-f", item["build_file"])) != 1 or argv.count("-f") != 1:
+        _deny()
+    if settings is None:
+        if "-s" in argv or "--settings" in argv:
+            _deny()
+    elif pairs.count(("-s", settings)) != 1 or argv.count("-s") != 1 or "--settings" in argv:
+        _deny()
+    return argv
+
+
+def _service(value: object, item: dict, settings: str | None) -> None:
+    service = _object(value, SERVICE_KEYS)
+    kind = item["kind"]
+    _maven_argv(service["run"], SERVICE_PROGRAMS[kind], item, settings)
+    # start/stop are a pair: both null (the route launches "run" and kills it)
+    # or both commands that return (Spring Boot's start/stop goals).
+    if (service["start"] is None) != (service["stop"] is None):
+        _deny()
+    for key in ("start", "stop"):
+        if service[key] is not None:
+            _maven_argv(service[key], COMMAND_PROGRAMS[kind], item, settings)
+    port = service["port"]
+    if type(port) is not int or not 1024 <= port <= 65535:
+        _deny()
+    ready = _object(service["readiness"], READINESS_KEYS)
+    if ready["kind"] not in READINESS_KINDS:
+        _deny()
+    if ready["kind"] == "tcp" and ready["path"] is not None:
+        _deny()
+    if ready["kind"] == "http" and (not isinstance(ready["path"], str)
+                                    or not DEPLOY_HEALTH.fullmatch(ready["path"])):
+        _deny()
+    if type(ready["timeout_seconds"]) is not int or not 1 <= ready["timeout_seconds"] <= 600:
+        _deny()
+    url = service["contract_url"]
+    if url is not None:
+        match = LOCAL_URL.fullmatch(url) if isinstance(url, str) else None
+        if match is None or int(match["port"]) != port:
+            _deny()
+
+
+def _commands(value: object, item: dict, root: Path) -> None:
+    kind = item["kind"]
+    block = _object(value, COMMANDS_KEYS[kind])
+    if block["schema_version"] != COMMANDS_VERSION:
+        _deny()
+    settings = None
+    if kind == "maven":
+        settings = block["maven_settings"]
+        if settings is not None:
+            settings = _path(settings, root)
+        for key in ("build", "infra_build", "format_check"):
+            _maven_argv(block[key], COMMAND_PROGRAMS[kind], item, settings)
+        if block["rollback_root"] is not None:
+            if item["migrations_root"] is None:
+                _deny()
+            _optional_path(block["rollback_root"], root, item["root"])
+            if _within(block["rollback_root"], item["migrations_root"]):
+                _deny()  # Flyway would apply the U<n> files as migrations
+    else:
+        _argv(block["install"], COMMAND_PROGRAMS[kind])
+    _service(block["service"], item, settings)
+    prepare = block["prepare_cache"]
+    if type(prepare) is not list or len(prepare) > MAX_PREPARE_COMMANDS:
+        _deny()
+    for argv in prepare:
+        _maven_argv(argv, COMMAND_PROGRAMS[kind], item, settings)
+
+
 def _component(item: object, root: Path) -> str:
-    item = _object(item, COMPONENT_KEYS)
+    keys = COMPONENT_KEYS
+    if type(item) is dict:
+        keys = COMPONENT_KEYS | (COMPONENT_OPTIONAL_KEYS & set(item))
+    item = _object(item, keys)
     if item["kind"] not in COMPONENT_KINDS:
         _deny()
     base = _path(item["root"], root)
@@ -167,6 +286,8 @@ def _component(item: object, root: Path) -> str:
             _deny()
         if item["kind"] != "npm":
             _deny()
+    if "commands" in item:
+        _commands(item["commands"], item, root)
     return base
 
 
@@ -306,6 +427,9 @@ def validate(data: object, *, root: Path = ROOT, project: str | None = None) -> 
         if not isinstance(name, str) or not COMPONENT_NAME.fullmatch(name):
             _deny()
         component_roots.append(_component(item, root))
+        # CHG-1118: only the sandbox's components may omit their commands.
+        if obj["project_id"] != LEGACY_COMMANDS_PROJECT and "commands" not in item:
+            _deny()
     if len(set(component_roots)) != len(component_roots):
         _deny()
     _areas(obj["areas"], root)
@@ -566,6 +690,67 @@ def component(name: str, project: str | None = None) -> dict:
     if found is None:
         _deny()
     return found
+
+
+def legacy_commands(item: dict) -> dict:
+    """CHG-1118: the commands the route writes today for a sandbox component
+    without a block (Spring Boot for maven, Next.js for npm), as a block.
+    Every argv equals today's literal in generate_chain.acceptance,
+    register_task_context.format_command and playwright_gate (pinned by
+    test_chg1118_component_commands)."""
+    if item["kind"] == "maven":
+        pom = item["build_file"]
+        mvn = ["mvn", "-B", "-q", "-f", pom]
+        migrations = item["migrations_root"]
+        return {
+            "schema_version": COMMANDS_VERSION,
+            "maven_settings": None,
+            "build": [*mvn, "package"],
+            "infra_build": ["mvn", "-U", "-B", "-q", "-f", pom, "-DskipTests", "package"],
+            "format_check": [*mvn, "spotless:check"],
+            "service": {
+                "run": [*mvn, "spring-boot:run",
+                        "-Dspring-boot.run.arguments=--server.address=127.0.0.1",
+                        "-Daether.remoteRepositoryFilter.prefixes=false"],
+                "start": [*mvn, "spring-boot:start"],
+                "stop": [*mvn, "spring-boot:stop"],
+                "port": 8080,
+                "readiness": {"kind": "tcp", "path": None, "timeout_seconds": 90},
+                "contract_url": "http://127.0.0.1:8080/v3/api-docs",
+            },
+            "rollback_root": (str(PurePosixPath(migrations).parent / "rollback")
+                              if migrations else None),
+            "prepare_cache": [],
+        }
+    root = item["root"]
+    return {
+        "schema_version": COMMANDS_VERSION,
+        "install": ["npm", "--prefix", root, "ci"],
+        "service": {
+            "run": ["npm", "--prefix", root, "run", "dev", "--", "--hostname", "127.0.0.1",
+                    "--port", "3000"],
+            "start": None,
+            "stop": None,
+            "port": 3000,
+            "readiness": {"kind": "tcp", "path": None, "timeout_seconds": 90},
+            "contract_url": None,
+        },
+        "prepare_cache": [],
+    }
+
+
+def component_commands(item: dict, project: str | None = None) -> dict:
+    """CHG-1118: the commands block of a component of `project` (the active
+    one by default): its own, or, only for the sandbox, today's commands.
+    Returns a copy; callers cannot change the loaded profile."""
+    name = active_project(root=CONFIG_ROOT) if project is None else project
+    if type(item) is not dict or item.get("kind") not in COMPONENT_KINDS:
+        _deny()
+    if "commands" in item:
+        return json.loads(json.dumps(item["commands"]))
+    if name != LEGACY_COMMANDS_PROJECT:
+        _deny()
+    return legacy_commands(item)
 
 
 def area_write_prefixes(area: str, project: str | None = None) -> tuple[str, ...]:
