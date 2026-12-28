@@ -593,9 +593,12 @@ jobs:
       - name: CHG-1222 saly profile (inert)
         run: python3 -m pytest -q pilot/config/test_chg1222_saly_profile.py -p no:cacheprovider
       # CHG-1125: a later audit closes the findings it verified as corrected, and an
-      # audit with open defects gets its correction request (audit-correction issue).
+      # audit with open defects gets its correction request (correccion-auditoria issue).
       - name: CHG-1125 audit findings back to correction
         run: python3 -m pytest -q pilot/orchestrator/test_chg1125_finding_verifications.py pilot/audit/test_chg1125_verification_checks.py pilot/audit/test_chg1125_correction_request.py -p no:cacheprovider
+      # CHG-1250 (P2 del Harness): adapter to lf-validation-report/v1, shadow only.
+      - name: CHG-1250 validation report adapter (shadow)
+        run: python3 -m pytest -q pilot/harness/test_chg1250_validation_adapter.py -p no:cacheprovider
       - name: T54 phase 2 storage equivalence and safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_storage_equivalence.py' -v
       - name: T54 phase 3a component map and area roots
