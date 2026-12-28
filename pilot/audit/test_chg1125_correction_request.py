@@ -1,4 +1,4 @@
-"""CHG-1250: one correccion-auditoria issue per audit with open defects."""
+"""CHG-1125: one correccion-auditoria issue per audit with open defects."""
 from __future__ import annotations
 
 import json

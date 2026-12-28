@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""CHG-1250: prepare the correction request of an audit with open defects.
+"""CHG-1125: prepare the correction request of an audit with open defects.
 
 Until now an audit DEFECT went back to Programming only if some later request
 touched the same rule (T7, CHG-0788); nothing asked for that request. This
 step, run by T48 (its workflow) on every push to main, reads the open
 findings exactly as T7 does (`collect_findings` at HEAD: owner closures,
-accepted risks, ficha gaps and, CHG-1250, later audits that verified the
+accepted risks, ficha gaps and, CHG-1125, later audits that verified the
 correction) and, per audited request with open CONFIRMED DEFECTs, opens one
 issue labelled `correccion-auditoria`:
 
