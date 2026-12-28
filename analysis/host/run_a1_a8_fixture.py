@@ -46,6 +46,23 @@ def _deferred_items(host, pinned: dict, result: dict) -> list[dict]:
     return deferred_items.package_items(host.deferred, deferred_items.attribute(items, absorbed))
 
 
+def _alcance(host, pinned: dict, result: dict):
+    """(package section, gaps a ``cubre`` declares, rule-3 violations) of a
+    ficha with ``alcance.json``. The validator runs over every rule A3 had
+    before the alcance took its out-of-scope ones out, so a ``cubre`` may
+    name a gap of a rule that is not built in this request."""
+    from analysis.host import alcance
+    screen = _screen_code(pinned, result)
+    a3 = result["stages"]["A3"]
+    applicable = [row["rule_code"] for row in a3.get("policy_scope_clear_rule_candidates", [])]
+    moved = [row["rule_code"] for row in a3.get("excluded_rule_items", [])
+             if str(row.get("exclusion_reason", "")).startswith("ALCANCE_")]
+    rows = _ficha_rows(pinned, applicable + moved, screen)
+    unknown = alcance.unknown_covers(rows, host.alcance)
+    _, declared = alcance.split_gaps(rows, host.alcance)
+    return alcance.package_section(host.alcance, declared, unknown), declared, unknown
+
+
 def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
     result = run_f2(fixtures=fixtures if fixtures is not None else LEGACY_FIXTURES, output_dir=output_dir, request=request)
     # Verified by F1 host SOURCE_PIN.json before this metadata is read.
@@ -125,6 +142,13 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
     # a mark, so historical packages stay byte for byte.
     if checked_host.deferred is not None:
         result["deferred_items"] = _deferred_items(checked_host, pinned, result)
+    # alcance.json (when pinned): declared partial stops in A8 and the gaps a
+    # pendiente already declares (A9). Same with or without the gate.
+    scope_declared, scope_unknown = [], []
+    if checked_host.alcance is not None:
+        from analysis.host import alcance
+        result["alcance"], scope_declared, scope_unknown = _alcance(checked_host, pinned, result)
+        alcance.apply_a8(a8, checked_host.alcance)
     if decision_gate:
         # Owner decision 13/12/2026 (new requests only, T7): a pending value of
         # the pinned ficha stops the analysis with REQUIRES_DECISION.
@@ -142,6 +166,12 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         spec = ficha_readiness.checklist()
         rows = ficha_readiness.gaps(contract, rules_by_ref, error_rule_codes=general,
                                     service_rules=service, checklist_spec=spec, pending=pending)
+        if checked_host.alcance is not None:
+            # A gap a pendiente of alcance.json declares is not a new BLOQUEA.
+            from analysis.host import alcance
+            rows, _ = alcance.split_gaps(rows, checked_host.alcance)
+            covered = {row.get("decision_code") for row in scope_declared}
+            pending = [d for d in pending if d.get("code") not in covered]
         pending = pending + ficha_readiness.blocking_decisions(rows, spec)
         # D15 (point 1): without a current technical profile, REQUIRES_DECISION.
         # A current one is pinned by the new request (T7 records it in the
@@ -153,6 +183,9 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         # Owner decision 14/12/2026: an incoherent deferral BLOQUEA.
         from analysis.host import deferred_items
         pending += deferred_items.decisions(checked_host.deferred)
+        if checked_host.alcance is not None:
+            # Rule 3: a cubre the validator does not produce BLOQUEA.
+            pending += alcance.decisions(checked_host.alcance, scope_unknown)
         result["technical_profile"] = profile_pin
         pending = sorted(pending, key=lambda d: d["code"])
         result["ficha_decisions_pending"] = pending
