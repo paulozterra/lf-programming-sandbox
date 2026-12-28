@@ -1,4 +1,4 @@
-# Catálogo de estándares LF · v0.7.0
+# Catálogo de estándares LF · v0.8.0
 
 > Archivo generado desde `standards/catalog.json` con `standards/tools/render_llm.py`. No editar a mano.
 
@@ -322,6 +322,31 @@ Waiver: prohibido (por defecto)
 ### STD-BEQ-08 · BLOCK · revisor PG-11
 
 Pruebas con `@QuarkusTest` y RestAssured contra la app arrancada; DevServices apagado en el CI y en el agente, con un PostgreSQL desechable explícito.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-09 · BLOCK · control pendiente
+
+Tamaño y complejidad en `src/main`: métodos de hasta 30 líneas, complejidad ciclomática de hasta 10 por método, clases de hasta 300 líneas y no más de 4 parámetros por método.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-10 · BLOCK · control pendiente
+
+Sin código duplicado en `src/main`: ningún bloque repetido de 100 tokens o más.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-11 · BLOCK · control pendiente
+
+Manejo de errores: ningún `catch` vacío; no se captura `Exception` ni `Throwable` fuera del mapeador de errores de `infrastructure`; ni `printStackTrace` ni `System.out`/`System.err`, los errores van al log.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-12 · BLOCK · control pendiente
+
+Inyección de dependencias por constructor: ninguna clase usa `@Inject` sobre un campo.
+Waiver: prohibido (por defecto)
+
+### STD-BEQ-13 · BLOCK · control pendiente
+
+Sin ciclos de dependencias entre capacidades, y solo `infrastructure` implementa los puertos de salida que declara `application`.
 Waiver: prohibido (por defecto)
 
 
