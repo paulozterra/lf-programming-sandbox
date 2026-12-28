@@ -287,6 +287,38 @@ else:
                                             "BRANCH_CONFLICT_TOOLING_CHANGED .*" + rel.replace(".", "[.]")):
                     merge.prepare_merge(self.root, main, head)
 
+    def test_destinations_block_before_any_merge(self):
+        """CHG-1221 (E2-a): the list of destinations and its validator are
+        protected like the Train itself; each one alone blocks the merge."""
+        for rel in ("pilot/config/destinations.json", "pilot/config/destinations.py"):
+            with self.subTest(path=rel):
+                run(self.root, "checkout", "-q", "main")
+                run(self.root, "branch", "-D", "smoke") if "smoke" in run(self.root, "branch") else None
+                run(self.root, "reset", "-q", "--hard", self.initial)
+                head, main = self.diverge()
+                target = self.root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("{}\n" if rel.endswith(".json") else "ENABLED = True\n")
+                head = self.commit("PR modifies " + rel)
+                with self.assertRaisesRegex(merge.BranchConflict,
+                                            "BRANCH_CONFLICT_TOOLING_CHANGED " + rel.replace(".", "[.]") + "$"):
+                    merge.prepare_merge(self.root, main, head)
+                self.assertEqual(run(self.root, "rev-parse", "HEAD"), head)
+                self.assertFalse((self.root / ".git/MERGE_HEAD").exists())
+
+    def test_project_profiles_and_lookalikes_are_not_tooling(self):
+        """CHG-1221: profiles (pilot/config/projects/*.json) stay outside the
+        lock, and only the two exact destination files join it."""
+        head, main = self.diverge()
+        config = self.root / "pilot/config"
+        (config / "projects").mkdir(parents=True, exist_ok=True)
+        (config / "projects/saly.json").write_text("{}\n")
+        (config / "destinations.json.bak").write_text("{}\n")
+        (config / "destinations_test.py").write_text("x = 1\n")
+        (config / "test_destinations.py").write_text("x = 1\n")
+        head = self.commit("PR modifies profiles and look-alike files")
+        merge.check_tooling_unchanged(self.root, main, head)
+
     def test_other_config_files_are_not_tooling(self):
         """Only the exact module joins the lock: other pilot/config files keep
         going through the Train as before."""

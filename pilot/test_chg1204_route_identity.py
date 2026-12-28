@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -399,3 +400,57 @@ def test_ci_only_runs_the_inventory_check():
     assert len(lines) == 3 and all(
         "route_identity_inventory.py --check" in line or "test_chg1204_route_identity.py" in line
         or "pilot/config/route_identity.py (inventario exacto)" in line for line in lines)
+
+
+# --- CHG-1221 (E2-a, owner 28/12/2026): the destination draft's branch prefix
+# and the Train lock over the list of destinations. No behaviour changes: no
+# code writes lf/chain-destination/ until E2-e.
+PREFIX = "lf/chain-destination/"
+BEFORE = (
+    "lf/native-registration/", "lf/native-integration/", "lf/native-proposal/",
+    "lf/native-precheck/", "lf/exam/", "lf/exam-retire/", "lf/generated-t7/",
+    "lf/implemented-registry/", "lf/request/", "lf/ux/", "lf/evidence/",
+    "lf/chain-complete/", "lf/chain-blocked/", "lf/chain-terminal/",
+    "lf/deploy-package/", "lf/chain-programmer/", "exam/", "audit-",
+)
+
+
+def test_chg1221_prefix_appended_without_touching_the_others():
+    assert ri.BRANCH_PREFIXES[:-1] == BEFORE
+    assert ri.BRANCH_PREFIXES[-1] == PREFIX
+    assert len(set(ri.BRANCH_PREFIXES)) == len(ri.BRANCH_PREFIXES)
+
+
+def test_chg1221_prefix_does_not_overlap_an_existing_family():
+    for other in BEFORE:
+        assert not PREFIX.startswith(other) and not other.startswith(PREFIX)
+
+
+def test_chg1221_nothing_writes_the_prefix_yet():
+    """E2-a only names it: no route code outside route_identity uses it."""
+    out = subprocess.run(["git", "grep", "-l", "-F", "chain-destination", "--", "pilot", ".github"],
+                         cwd=ROOT, capture_output=True, text=True, check=False).stdout.split()
+    assert set(out) <= {"pilot/config/route_identity.py", "pilot/test_chg1204_route_identity.py"}
+
+
+def test_chg1221_generated_draft_patterns_do_not_accept_it_yet():
+    """The three generated-draft patterns gain the prefix only in E2-e."""
+    for rel in ("pilot/orchestrator/closed_request_drafts.py",
+                "pilot/orchestrator/request_lifecycle.py",
+                "pilot/orchestrator/intervention_report.py"):
+        assert "chain-destination" not in (ROOT / rel).read_text("utf-8"), rel
+
+
+def test_chg1221_lock_paths_exact_and_in_order():
+    source = (ROOT / "pilot/sandbox_train_merge.py").read_text("utf-8")
+    body = source[source.index("def check_tooling_unchanged"):source.index("def prepare_merge")]
+    paths = re.findall(r'"((?:standards|:\(glob\)pilot|pilot)/[^"]*)"', body)
+    assert paths == ["standards/tools/", ":(glob)pilot/sandbox_train*.py",
+                     "pilot/config/route_identity.py",
+                     "pilot/config/destinations.json", "pilot/config/destinations.py"]
+
+
+def test_chg1221_inventory_still_ok():
+    out = subprocess.run([sys.executable, "pilot/config/route_identity_inventory.py", "--check"],
+                         cwd=ROOT, capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stdout + out.stderr

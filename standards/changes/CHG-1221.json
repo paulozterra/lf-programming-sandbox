@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1221",
+  "title": "E2-a: destinations.json y destinations.py en el candado del Train y prefijo lf/chain-destination/",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): E2 en cinco PR; E2-a mete destinations.json y destinations.py en el candado del Train y nombra el prefijo del borrador del destino; merge manual del owner."
+  },
+  "reason": "Encargo del owner (E2, decisión del 28/12/2026): división de E2 en cinco PR (E2-a a E2-e, CHG-1221 a 1225), con `pilot/config/destinations.json` y `pilot/config/destinations.py` dentro del candado del Train. Base: main `564e5cb6`. Como pide el punto 1 de `pilot/ekb/README-train-maintenance.md`, este PR aísla el cambio del candado; lo fusiona el owner a mano, porque el Train lo rechaza por diseño (`BRANCH_CONFLICT_TOOLING_CHANGED`: toca `pilot/sandbox_train_merge.py` y `pilot/config/route_identity.py`).\n\n**Qué cambia (solo esto).**\n1. `pilot/sandbox_train_merge.py`, `check_tooling_unchanged`: además de `standards/tools/`, `pilot/sandbox_train*.py` y `pilot/config/route_identity.py`, protege las dos rutas exactas `pilot/config/destinations.json` y `pilot/config/destinations.py`.\n   - Por qué: la lista dice en qué repo escribe la ruta el código de un pedido y si un destino está encendido, y su validador decide qué puede decir la lista. Un cambio ahí no debe entrar nunca solo con `ready-to-merge`; agregar, cambiar o encender un destino pasa por el merge manual del owner.\n   - Fuera del candado, a propósito: los perfiles `pilot/config/projects/*.json` (cambian más seguido y un perfil remoto no hace nada mientras su destino esté apagado) y cualquier otro archivo de `pilot/config/`.\n2. `pilot/config/route_identity.py`: `BRANCH_PREFIXES` suma, al final, `lf/chain-destination/`, el borrador que escribirá `pilot/runs/<pedido>/destination.json` (E2-e). Hoy nadie lo usa: `BRANCH_PREFIXES` solo alimenta el inventario de literales y sus pruebas; Política C, CP3.6 y el Train no lo leen.\n3. `pilot/ekb/README-train-maintenance.md`: alcance con las dos rutas nuevas y su motivo.\n\n**Qué hacía y qué conserva (regla 8).** `check_tooling_unchanged` hace un solo `git diff --name-only` sobre la lista de rutas y rechaza si hay alguna; sigue igual, con dos rutas más. Las rutas de antes siguen protegidas (prueba existente `test_protected_paths_before_chg1214_stay_protected`). Los 6 checks requeridos no cambian. Ningún pedido, plantilla, recibo ni registro cambia: el sandbox se comporta igual.\n\n**Pruebas (sin red, sin token).**\n- `pilot/test_sandbox_train_merge.py`: un PR que toca `destinations.json` o `destinations.py` da `BRANCH_CONFLICT_TOOLING_CHANGED <ruta>` antes de cualquier merge, sin `MERGE_HEAD`; un perfil `projects/saly.json` y archivos parecidos (`destinations.json.bak`, `destinations_test.py`, `test_destinations.py`) no se bloquean.\n- `pilot/test_sandbox_train_policy.py`: las dos rutas están en el cuerpo de `check_tooling_unchanged`.\n- `pilot/test_chg1204_route_identity.py`: el prefijo va al final sin tocar los 18 anteriores, no se solapa con ninguna familia, ningún código de `pilot/` ni `.github/` lo usa todavía, las tres expresiones de borradores generados no lo aceptan aún (eso es E2-e), la lista del candado es exacta y en orden, y el inventario de identidad sigue en OK.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/config/route_identity.py",
+      "pilot/ekb/README-train-maintenance.md",
+      "pilot/sandbox_train_merge.py",
+      "pilot/test_chg1204_route_identity.py",
+      "pilot/test_sandbox_train_merge.py",
+      "pilot/test_sandbox_train_policy.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1221.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
