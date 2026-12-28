@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1118",
+  "title": "E3 A1: bloque opcional de comandos por componente en el perfil; solo el sandbox hereda los de hoy",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): grupo A de E3 (A1 a A4, CHG-1118 a CHG-1121) y decisiones D1, D2, D3, D8 y D9; A1, un solo bloque opcional por componente, completo si existe, y otro proyecto sin bloque se rechaza."
+  },
+  "reason": "Primer PR de E3, grupo A (no toca el Worker), con la división y las decisiones del owner del 28/12/2026: D1 (`sandbox.json` no cambia), D2 (`-s` en el argv), D8 (disponibilidad en `/api/q/health`). Va por el Train: no toca `standards/tools/`, `pilot/sandbox_train*.py` ni `route_identity.py`.\n\n**Qué agrega.** Un bloque opcional `commands` por componente del perfil (`LF_COMPONENT_COMMANDS_V1`). Nada lo lee todavía: lo leen A2 (generador) y A3 (examinador).\n- **maven:** `maven_settings` (ruta o null), `build`, `infra_build`, `format_check`, `service` (`run`, `start`, `stop`, `port`, `readiness` {`kind` tcp|http, `path`, `timeout_seconds`}, `contract_url`), `rollback_root` y `prepare_cache` (lista de argv).\n- **npm:** `install`, `service` y `prepare_cache`.\n- **Regla del owner:** sin bloque, solo un componente del proyecto `sandbox` recibe los comandos de hoy (`legacy_commands`: Spring Boot para maven, Next.js para npm). Cualquier otro proyecto tiene que declarar el bloque en cada componente, o el perfil no carga (`PROJECT_CONFIG_INVALID`); `component_commands` tampoco le da nunca los de Spring, aunque reciba un componente sin validar. Un bloque, si está, va completo: todas las claves, con null solo donde el dato no aplica (`start` y `stop` van juntos).\n- **Validación del bloque:** programa conocido por tipo (`mvn`; el servicio también `java`; `npm`); argumentos sin caracteres de control, sin rutas absolutas ni `..`; cada `mvn` lleva una vez `-f <build_file>` del componente y una vez `-s <maven_settings>`, o ningún `-s` si es null; puerto 1024-65535; `readiness` http con ruta, tcp sin ruta; `contract_url` en `127.0.0.1` y en el mismo puerto; `rollback_root` dentro del componente y fuera de `migrations_root` (Flyway aplicaría los `U<n>`).\n- **Perfil de prueba de Quarkus:** `pilot/orchestrator/fixtures/quarkus_canary/project.json` (`quarkus-canary`, componente `core` de saly-main). Solo para pruebas; no es el perfil de E2 ni está en `pilot/config/projects/`.\n\n**Regla 8.**\n| Pieza | Antes | Después |\n|---|---|---|\n| `sandbox.json` | sin bloque | igual, byte a byte (D1) |\n| `load(\"sandbox\")`, `components()`, `area_component()`, `storage()` | — | mismo resultado |\n| comandos del sandbox | escritos en `generate_chain`, `register_task_context`, `playwright_gate` | esos mismos lugares, sin cambios; `legacy_commands` los repite y una prueba los fija |\n| otro proyecto | cargaba sin comandos | carga solo con el bloque en cada componente |\n| `test_t54_project_config::test_valid_synthetic_project` | copiaba el sandbox como `other` | la misma expectativa (`load == cfg`); la entrada lleva el bloque escrito, porque `other` ya no puede heredar |\n\n**Pruebas** (`pilot/config/test_chg1118_component_commands.py`, 17, sin red ni token):\n- `legacy_commands` es igual a los argv congelados de `test_t54_phase3b_legacy_acceptance.json` (`backend-package`, `backend-start-openapi`, `backend-stop-openapi`, la URL del contrato, `infra-build`, `frontend-install`, `infra-npm-ci`), a `format_command()` y a lo que arranca de verdad `playwright_gate` (argv, puertos 8080/3000 y espera de 90 s); `rollback_root` es la carpeta de `data_flyway_restart.rollback_dir()`;\n- los bloques de hoy, escritos, pasan la validación;\n- otro proyecto sin bloque, o con un componente sin bloque, no carga; con bloques completos sí;\n- cada clave que falta y 26 valores malos se rechazan;\n- el perfil de Quarkus valida y conserva sus comandos (`-s .github/maven/settings.xml`, `/api/q/health`).\n\nPasan también las de T54 (1, 2b, 3a, 3b, 3c, almacenamiento), CHG-1101, CHG-1218, identidad, el canario de Quarkus (CHG-1117) y el informe de intervención (relee perfiles históricos del sandbox, que no tienen bloque). Inventario de identidad OK.\n\n**Lo que no se probó.** Ningún consumidor lee el bloque todavía (A2 y A3); un perfil real de producto (E2).\n\n**Presupuesto de API.** 0 llamadas por pedido. Como toca `pilot/config/`, que está en `REGISTRY_CODE`, el registro de lo implementado se reconstruye completo una vez después del merge (como CHG-1101).",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/project_config.py",
+      "pilot/config/test_chg1118_component_commands.py",
+      "pilot/orchestrator/fixtures/quarkus_canary/project.json",
+      "pilot/test_t54_project_config.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1118.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1639"
+  }
+}

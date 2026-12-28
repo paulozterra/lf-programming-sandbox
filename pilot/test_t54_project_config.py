@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from config.project_config import ProjectConfigError, load, validate
+from config.project_config import ProjectConfigError, legacy_commands, load, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = json.loads((ROOT / "pilot/config/projects/sandbox.json").read_text("utf-8"))
@@ -21,6 +21,10 @@ class ProjectConfigTests(unittest.TestCase):
             root = Path(temp)
             cfg = copy.deepcopy(FIXTURE)
             cfg["project_id"] = "other"
+            # CHG-1118 (owner, 28/12/2026): a project other than the sandbox
+            # declares its commands on every component; it never inherits them.
+            for item in cfg["components"].values():
+                item["commands"] = legacy_commands(item)
             path = root / "pilot/config/projects/other.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps(cfg), encoding="utf-8")
