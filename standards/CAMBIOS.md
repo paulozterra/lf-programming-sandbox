@@ -613,6 +613,7 @@
 | CHG-1121 | TIGHTENING | Reglas hexagonales (STD-BEQ) y skill quarkus-hexagonal solo para el proyecto saly | skill 0.1.0 → 0.2.0, tool None → None, tool None → None | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1650 |
 | CHG-1122 | TIGHTENING | Catálogo 0.8.0: cinco reglas de clean code para Saly (STD-BEQ-09 a 13), pendientes y planeadas | catalog 0.7.0 → 0.8.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.2.0 → 0.3.0 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1653 |
 | CHG-1125 | ADDITIVE | La auditoría cierra los hallazgos que verifica corregidos y prepara el pedido de corrección |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1651 |
+| CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1656 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
@@ -641,8 +642,11 @@
 | CHG-1220 | ADDITIVE | E1-d: la clave de duplicados con el destino del pedido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1641 |
 | CHG-1221 | EDITORIAL | E2-a: destinations.json y destinations.py en el candado del Train y prefijo lf/chain-destination/ |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1643 |
 | CHG-1222 | ADDITIVE | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1644 |
+| CHG-1223 | ADDITIVE | E2-c: destino saly apagado, solo con la ficha SALY-LOGIN-B2B |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1647 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
+| CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
+| CHG-1270 | ADDITIVE | P6 del Harness: una fila por intento con las columnas de la vara M1, solo lectura |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1648 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

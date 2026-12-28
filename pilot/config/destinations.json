@@ -1,5 +1,5 @@
 {
-  "schema_version": "LF_ROUTE_DESTINATIONS_V1",
+  "schema_version": "LF_ROUTE_DESTINATIONS_V2",
   "destinations": {
     "sandbox": {
       "repo": "paulozterra/lf-programming-sandbox",
@@ -7,7 +7,19 @@
       "mode": "in_repo",
       "label": null,
       "enabled": true,
-      "registry_path": "pilot/registry/implemented.json"
+      "registry_path": "pilot/registry/implemented.json",
+      "fichas": null
+    },
+    "saly": {
+      "repo": "paulozterra/saly-main",
+      "project": "saly",
+      "mode": "remote",
+      "label": "lf-destino-saly",
+      "enabled": false,
+      "registry_path": "pilot/registry/destinations/saly/implemented.json",
+      "fichas": [
+        "SALY-LOGIN-B2B"
+      ]
     }
   }
 }
