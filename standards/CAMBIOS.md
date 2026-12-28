@@ -635,7 +635,7 @@
 | CHG-1218 | ADDITIVE | E1-b: la lista cerrada de destinos (solo el sandbox), el destino del pedido y LF_ACTIVE_PROJECT |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1637 |
 | CHG-1219 | ADDITIVE | E1-c: la compuerta del destino del pedido en T7 y CP3.6 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1638 |
 | CHG-1220 | ADDITIVE | E1-d: la clave de duplicados con el destino del pedido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1641 |
-| CHG-1222 | EDITORIAL | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra |  |
+| CHG-1222 | EDITORIAL | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1644 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
