@@ -1,4 +1,4 @@
-"""CHG-1250: one audit-correction issue per audit with open defects."""
+"""CHG-1250: one correccion-auditoria issue per audit with open defects."""
 from __future__ import annotations
 
 import json
@@ -55,7 +55,7 @@ def test_plan_lists_open_defects_and_governance_of_each_audit(repo):
     assert [d["finding"] for d in row["defects"]] == ["req-1:F-TRACE"]
     assert [g["finding"] for g in row["governance"]] == ["req-1:F-LOTS"]
     body = cr.issue_body("req-1", row, REPO)
-    assert body.startswith("<!-- audit-correction:req-1 -->")
+    assert body.startswith("<!-- correccion-auditoria:req-1 -->")
     assert "No \\| hay trace_code" in body
     assert "template=nuevo-pedido.yml&pedido=modifica%20SBX-X-LIST" in body
 
@@ -98,15 +98,15 @@ def test_opens_once_and_dry_run_writes_nothing(repo, monkeypatch):
     out, fake = _run(repo, monkeypatch, [])
     assert out["opened"] == [{"request": "req-1", "issue": 77}]
     assert fake.calls[0][1]["labels"] == [cr.LABEL]
-    existing = [{"number": 77, "state": "open", "body": "<!-- audit-correction:req-1 -->"}]
+    existing = [{"number": 77, "state": "open", "body": "<!-- correccion-auditoria:req-1 -->"}]
     out, fake = _run(repo, monkeypatch, existing)
     assert out["opened"] == [] and out["kept"] == [{"request": "req-1", "issue": 77}]
     assert fake.calls == []
 
 
 def test_issue_closes_when_every_defect_is_closed(repo, monkeypatch):
-    issues = [{"number": 5, "state": "open", "body": "<!-- audit-correction:req-2 -->"},
-              {"number": 6, "state": "closed", "body": "<!-- audit-correction:req-3 -->"}]
+    issues = [{"number": 5, "state": "open", "body": "<!-- correccion-auditoria:req-2 -->"},
+              {"number": 6, "state": "closed", "body": "<!-- correccion-auditoria:req-3 -->"}]
     out, fake = _run(repo, monkeypatch, issues)
     assert out["closed"] == [{"request": "req-2", "issue": 5}]
     assert [c[0][0] for c in fake.calls[1:]] == ["repos/owner/repo/issues/5/comments",

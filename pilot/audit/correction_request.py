@@ -3,11 +3,11 @@
 
 Until now an audit DEFECT went back to Programming only if some later request
 touched the same rule (T7, CHG-0788); nothing asked for that request. This
-step, run by T48 (audit-request.yml) on every push to main, reads the open
+step, run by T48 (its workflow) on every push to main, reads the open
 findings exactly as T7 does (`collect_findings` at HEAD: owner closures,
 accepted risks, ficha gaps and, CHG-1250, later audits that verified the
 correction) and, per audited request with open CONFIRMED DEFECTs, opens one
-issue labelled `audit-correction`:
+issue labelled `correccion-auditoria`:
 
 * the open defects (id, rule, file, defect) and, when a later request already
   inherited them, which one;
@@ -20,7 +20,7 @@ issue labelled `audit-correction`:
 When every defect of that audit is closed (verified or by the owner), the open
 issue is closed with a comment. A closed issue is never reopened here.
 
-Idempotent by the marker `<!-- audit-correction:<request> -->`. `--dry-run`
+Idempotent by the marker `<!-- correccion-auditoria:<request> -->`. `--dry-run`
 prints the plan and writes nothing; the workflow runs it in dry-run until the
 owner sets the repository variable AUDIT_CORRECTION_LIVE=true (rule 8).
 """
@@ -41,9 +41,9 @@ from request_trigger import gh, _paged  # noqa: E402
 from pilot.config.project_config import storage  # noqa: E402
 from pilot.orchestrator.reuse_assessment import ReuseBlocked, collect_findings  # noqa: E402
 
-LABEL = "audit-correction"
-MARK = "<!-- audit-correction:{request} -->"
-MARK_RE = re.compile(r"<!-- audit-correction:(req-[1-9][0-9]*) -->")
+LABEL = "correccion-auditoria"
+MARK = "<!-- correccion-auditoria:{request} -->"
+MARK_RE = re.compile(r"<!-- correccion-auditoria:(req-[1-9][0-9]*) -->")
 ORIGIN = re.compile(r"(req-[1-9][0-9]*):(F-[A-Z0-9][A-Z0-9_-]*)\Z")
 FICHA = re.compile(r"\A\s*(?:implementa|modifica)\s+(SBX-[A-Z0-9-]+)\b", re.IGNORECASE)
 FORM = "nuevo-pedido.yml"
@@ -150,7 +150,7 @@ def issue_body(request: str, row: dict, repo: str) -> str:
 
 
 def existing(repo: str) -> dict:
-    """{request: issue} of every audit-correction issue (open or closed)."""
+    """{request: issue} of every correccion-auditoria issue (open or closed)."""
     out = {}
     for item in _paged(f"repos/{repo}/issues?labels={LABEL}&state=all"):
         match = MARK_RE.search(item.get("body") or "")
