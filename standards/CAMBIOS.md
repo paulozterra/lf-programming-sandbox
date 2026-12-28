@@ -610,6 +610,7 @@
 | CHG-1118 | ADDITIVE | E3 A1: bloque opcional de comandos por componente en el perfil; solo el sandbox hereda los de hoy |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1639 |
 | CHG-1119 | ADDITIVE | E3 A2: el generador toma del perfil los comandos de cada componente; component_service mantiene vivo y apaga siempre un servicio en primer plano |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1640 |
 | CHG-1120 | ADDITIVE | E3 A3: el examinador toma del perfil el comando de formato, la caché preparada y los puertos; llega al Worker por lf_rule_gate y api_lot |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1642 |
+| CHG-1121 | TIGHTENING | Reglas hexagonales (STD-BEQ) y skill quarkus-hexagonal solo para el proyecto saly | skill 0.1.0 → 0.2.0, tool None → None, tool None → None | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1650 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
@@ -638,7 +639,9 @@
 | CHG-1220 | ADDITIVE | E1-d: la clave de duplicados con el destino del pedido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1641 |
 | CHG-1221 | EDITORIAL | E2-a: destinations.json y destinations.py en el candado del Train y prefijo lf/chain-destination/ |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1643 |
 | CHG-1222 | ADDITIVE | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1644 |
-| CHG-1250 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
+| CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
+| CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
+| CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

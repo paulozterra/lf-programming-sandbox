@@ -169,12 +169,8 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         spec = ficha_readiness.checklist()
         rows = ficha_readiness.gaps(contract, rules_by_ref, error_rule_codes=general,
                                     service_rules=service, checklist_spec=spec, pending=pending)
-        if checked_host.alcance is not None:
-            # A gap a pendiente of alcance.json declares is not a new BLOQUEA.
-            from analysis.host import alcance
-            rows, _ = alcance.split_gaps(rows, checked_host.alcance)
-            covered = {row.get("decision_code") for row in scope_declared}
-            pending = [d for d in pending if d.get("code") not in covered]
+        # alcance.json: declaring a BLOQUEA gap or a pending value in cubre
+        # does not lift it (Paulo 28/12/2026: BLOQUEA pauses the request).
         pending = pending + ficha_readiness.blocking_decisions(rows, spec)
         # D15 (point 1): without a current technical profile, REQUIRES_DECISION.
         # A current one is pinned by the new request (T7 records it in the
@@ -187,7 +183,8 @@ def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):
         from analysis.host import deferred_items
         pending += deferred_items.decisions(checked_host.deferred)
         if checked_host.alcance is not None:
-            # Rule 3: a cubre the validator does not produce BLOQUEA.
+            # Rule 3 (a cubre the validator does not produce) and por_retirar
+            # (no DELETE in the route yet) BLOQUEA.
             pending += alcance.decisions(checked_host.alcance, scope_unknown)
         result["technical_profile"] = profile_pin
         pending = sorted(pending, key=lambda d: d["code"])

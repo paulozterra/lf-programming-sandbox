@@ -10,18 +10,23 @@ y entra en ``SOURCE_PIN.json`` como la última entrada, con su sha256.
 Sin ``alcance.json`` la ruta se comporta como antes, byte por byte: todas las
 reglas vigentes son obligación (regla 8). Con él:
 
-* A3 toma la vigencia de los grupos. Solo ``cambia`` y ``por_retirar`` quedan
-  como candidatas de alcance; ``sigue_igual``, ``sin_comprobar``,
+* A3 toma la vigencia de los grupos. Solo ``cambia`` queda como candidata de
+  alcance; ``sigue_igual``, ``sin_comprobar``, ``por_retirar``,
   ``en_espera``, ``fuera`` y lo que frena un pendiente pasan a
   ``excluded_rule_items`` con ``exclusion_reason`` ``ALCANCE_<GRUPO>``.
-* A4 lleva ``alcance_obligations``: ``CREATE`` (``cambia`` COMPLETA),
-  ``MODIFY`` (``cambia`` DIFERENCIA) o ``DELETE`` (``por_retirar``).
+* A4 lleva ``alcance_obligations``: ``CREATE`` (``cambia`` COMPLETA) o
+  ``MODIFY`` (``cambia`` DIFERENCIA), y ``alcance_deletions_not_built``: cada
+  ``por_retirar`` como ``DELETE`` que no se construye. El resto de la ruta no
+  sabe llevar un retiro, así que un pedido nuevo con ``por_retirar`` se pausa
+  con ``REQUIRES_DECISION``.
 * A5: los pendientes con ``define = DUENO`` son las decisiones del dueño de
   esas reglas; como sus reglas salen del alcance, no se detectan otras.
 * A8 lleva ``alcance_partial_stops``: ``en_espera`` y ``frena`` frenan solo
   esas reglas, no todo el pedido.
 * A9: los huecos ``FICHA_INCOMPLETA`` que nombra algún ``cubre`` salen como
-  declarados (``alcance.huecos_declarados``) y no entran como BLOQUEA. Un
+  declarados (``alcance.huecos_declarados``). Declarar no libera: un hueco
+  BLOQUEA o un valor pendiente declarado sigue pausando el pedido nuevo
+  (``still_blocks``; decisión de Paulo del 28/12/2026). Un
   hueco AVISA que nadie declaró queda ``SIN_DEFINIR`` por defecto
   (``alcance.huecos_sin_definir``): la ficha no vuelve al analista. Un BLOQUEA
   no declarado sigue deteniendo el pedido nuevo (decisión del 13/12/2026).
@@ -58,7 +63,10 @@ BLOCK = "SBX_ALCANCE_INVALIDO"
 CLASSIFICATION = "FICHA_ALCANCE_INCOHERENTE"
 
 GROUPS = ("cambia", "sigue_igual", "sin_comprobar", "por_retirar", "en_espera")
-OBLIGATION_GROUPS = ("cambia", "por_retirar")
+# Only cambia is built. por_retirar is a DELETE the rest of the route (plan,
+# exam, worker) cannot carry yet: it never becomes a requirement and it
+# pauses a new request (REQUIRES_DECISION) until the route supports it.
+OBLIGATION_GROUPS = ("cambia",)
 ESTADOS = ("FICHA_LISTA", "CON_VACIOS", "LISTA_PARA_PRUEBAS", "CON_PREGUNTAS",
            "CON_CORRECCIONES", "FALTA_REVISION", "ENTRADA_INVALIDA")
 REVISION = ("APROBADA", "CON_OBSERVACIONES", "NO_HECHA")
@@ -248,6 +256,9 @@ def check(doc: dict, data: dict, fixture_id: str) -> dict:
                                     "campos": list(row["campos"])} if group == "cambia" else {})})
     if not obligations:
         _fail("sin_obligaciones")
+    deletions = [{"rule_code": row["regla"], "change_action": "DELETE", "group": "por_retirar",
+                  "route_support": "SIN_SOPORTE"}
+                 for row in doc["grupos"]["por_retirar"]]
     out_of_scope = {code: ("FRENA" if code in frena and group in OBLIGATION_GROUPS else group.upper())
                     for code, group in place.items()
                     if group not in OBLIGATION_GROUPS or code in frena}
@@ -265,6 +276,7 @@ def check(doc: dict, data: dict, fixture_id: str) -> dict:
         "schema_version": REPORT, "file": FILE, "fixture_id": fixture_id,
         "entrega": deepcopy(doc["entrega"]),
         "obligations": sorted(obligations, key=lambda r: r["rule_code"]),
+        "deletions": sorted(deletions, key=lambda r: r["rule_code"]),
         "out_of_scope": dict(sorted(out_of_scope.items())),
         "context_rules": sorted(r["regla"] for r in doc["grupos"]["sigue_igual"]),
         "partial_stops": sorted(stops, key=lambda r: r["rule_code"]),
@@ -314,6 +326,7 @@ def apply_a4(a4: dict, report: dict | None) -> dict:
     if not report or a4.get("status") == "BLOCKED":
         return a4
     a4["alcance_obligations"] = deepcopy(report["obligations"])
+    a4["alcance_deletions_not_built"] = deepcopy(report["deletions"])
     return a4
 
 
@@ -344,11 +357,24 @@ def unknown_covers(rows: list[dict], report: dict | None) -> list[tuple[str, str
 
 
 def decisions(report: dict | None, unknown: list[tuple[str, str]]) -> list[dict]:
-    """BLOQUEA decisions (decisions_pending shape) of rule-3 violations."""
+    """BLOQUEA decisions (decisions_pending shape): rule-3 violations and each
+    por_retirar rule, which the route cannot build as a DELETE yet."""
     if not report:
         return []
     screen = report["fixture_id"]
     out = []
+    for row in report["deletions"]:
+        rule = row["rule_code"]
+        out.append({
+            "code": f"REQUIRES_DECISION:{screen}:ALCANCE#por_retirar_sin_soporte/{rule}",
+            "screen": screen, "owner_ref": rule, "owner_kind": "ALCANCE",
+            "key": "por_retirar_sin_soporte", "value": rule,
+            "origin": {"ficha_path": f"ficha:{FILE}/grupos/por_retirar/{rule}",
+                       "source_refs": []},
+            "question": (f"El alcance pide retirar `{rule}`, pero la ruta todavía no sabe "
+                         "construir un retiro. ¿Se deja fuera de este pedido o se espera?"),
+            "options": [], "classification": CLASSIFICATION,
+        })
     for pendiente, gap in unknown:
         item = re.sub(r"[^A-Za-z0-9_.-]+", "_", gap)[:120]
         out.append({
@@ -384,11 +410,14 @@ def package_section(report: dict, declared: list[dict], unknown: list[tuple[str,
         "schema_version": REPORT, "file": FILE,
         "entrega": deepcopy(report["entrega"]),
         "obligations": deepcopy(report["obligations"]),
+        "deletions": deepcopy(report["deletions"]),
         "out_of_scope": deepcopy(report["out_of_scope"]),
         "context_rules": list(report["context_rules"]),
         "partial_stops": deepcopy(report["partial_stops"]),
         "owner_decisions": deepcopy(report["owner_decisions"]),
-        "huecos_declarados": [{"code": r["code"], "severity_without_alcance": r.get("severity"),
+        "huecos_declarados": [{"code": r["code"], "severity": r.get("severity"),
+                               "still_blocks": (r.get("severity") == "BLOQUEA"
+                                                or r.get("missing") == "valor_pendiente"),
                                "declared_by": sorted(owner.get(r["code"], []))}
                               for r in sorted(declared, key=lambda r: r["code"])],
         "huecos_sin_definir": [{"code": r["code"], "severity": r.get("severity"),

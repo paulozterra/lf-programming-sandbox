@@ -126,12 +126,12 @@ def test_without_alcance_nothing_changes():
 
 # ------------------------------------------------------------------ stages
 
-def test_only_cambia_and_por_retirar_are_obligations(tmp_path):
+def test_only_cambia_is_built(tmp_path):
     fixture = scoped(tmp_path, COLAB, colab_doc())
     source, built = package(fixture, COLAB_TEXT)
     a3 = source["stages"]["A3"]
     assert sorted(r["rule_code"] for r in a3["policy_scope_clear_rule_candidates"]) == [
-        "SBX-COLAB-R-DATA-COLLABORATORS", "SBX-COLAB-R-UI-BULK-BUTTON", "SBX-COLAB-R-UI-TABLE"]
+        "SBX-COLAB-R-DATA-COLLABORATORS", "SBX-COLAB-R-UI-BULK-BUTTON"]
     reasons = {r["rule_code"]: r["exclusion_reason"] for r in a3["excluded_rule_items"]}
     assert reasons == {
         "SBX-COLAB-R-DATA-COMPANIES": "ALCANCE_SIGUE_IGUAL",
@@ -139,11 +139,15 @@ def test_only_cambia_and_por_retirar_are_obligations(tmp_path):
         "SBX-COLAB-R-ISOLATION": "ALCANCE_SIN_COMPROBAR",
         "SBX-COLAB-R-UI-ROUTE": "ALCANCE_EN_ESPERA",
         "SBX-COLAB-R-LIST-OWN-COMPANY": "ALCANCE_FUERA",
+        "SBX-COLAB-R-UI-TABLE": "ALCANCE_POR_RETIRAR",
     }
     actions = {r["rule_code"]: r["change_action"] for r in source["stages"]["A4"]["alcance_obligations"]}
     assert actions == {"SBX-COLAB-R-DATA-COLLABORATORS": "MODIFY",
-                       "SBX-COLAB-R-UI-BULK-BUTTON": "CREATE",
-                       "SBX-COLAB-R-UI-TABLE": "DELETE"}
+                       "SBX-COLAB-R-UI-BULK-BUTTON": "CREATE"}
+    # por_retirar is a DELETE the route cannot build: never a requirement.
+    assert source["stages"]["A4"]["alcance_deletions_not_built"] == [
+        {"rule_code": "SBX-COLAB-R-UI-TABLE", "change_action": "DELETE", "group": "por_retirar",
+         "route_support": "SIN_SOPORTE"}]
     assert {r["source_requirement_id"] for r in built["requirements"]} == set(actions)
     profiles = {p["rule_code"]: p["implementation_scope"]
                 for p in source["stages"]["A5"]["rule_profiles"]["rules"]}
@@ -158,7 +162,7 @@ def test_only_cambia_and_por_retirar_are_obligations(tmp_path):
     assert section["context_rules"] == ["SBX-COLAB-R-DATA-COMPANIES", "SBX-COLAB-R-SESSION-REQUIRED"]
     assert section["huecos_declarados"] == [{
         "code": "FICHA_INCOMPLETA:SBX-COLAB-LIST:estados_visibles:EMPTY",
-        "severity_without_alcance": "AVISA", "declared_by": ["SBX-COLAB-P-ESTADOS"]}]
+        "severity": "AVISA", "still_blocks": False, "declared_by": ["SBX-COLAB-P-ESTADOS"]}]
     assert section["cubre_inexistente"] == []
     # An AVISA gap nobody declared is SIN_DEFINIR by default; no decision.
     undefined = {r["code"]: r for r in section["huecos_sin_definir"]}
@@ -173,23 +177,40 @@ def test_frena_takes_a_cambia_rule_out_too(tmp_path):
     doc["pendientes"][0]["frena"].append("SBX-COLAB-R-UI-BULK-BUTTON")
     source, built = package(scoped(tmp_path, COLAB, doc), COLAB_TEXT)
     assert {r["source_requirement_id"] for r in built["requirements"]} == {
-        "SBX-COLAB-R-DATA-COLLABORATORS", "SBX-COLAB-R-UI-TABLE"}
+        "SBX-COLAB-R-DATA-COLLABORATORS"}
     stops = {r["rule_code"]: r for r in source["a8"]["alcance_partial_stops"]}
     assert stops["SBX-COLAB-R-UI-BULK-BUTTON"] == {
         "rule_code": "SBX-COLAB-R-UI-BULK-BUTTON", "group": "cambia", "por": ["SBX-COLAB-P-RUTA"]}
 
 
+def test_por_retirar_pauses_a_new_request(tmp_path):
+    source, built = package(scoped(tmp_path, COLAB, colab_doc()), COLAB_TEXT, gate=True)
+    assert [d["code"] for d in source["ficha_decisions_pending"]] == [
+        "REQUIRES_DECISION:SBX-COLAB-LIST:ALCANCE#por_retirar_sin_soporte/SBX-COLAB-R-UI-TABLE"]
+    assert source["a8"]["decision"] == "REQUIRES_DECISION"
+    assert built["package_readiness_candidate"] == "REQUIRES_DECISION"
+    assert "SBX-COLAB-R-UI-TABLE" not in {r["source_requirement_id"] for r in built["requirements"]}
+
+
+def without_deletions() -> dict:
+    doc = colab_doc()
+    doc["fuera"] += [r["regla"] for r in doc["grupos"]["por_retirar"]]
+    doc["grupos"]["por_retirar"] = []
+    return doc
+
+
 def test_gated_and_gate_less_packages_are_the_same(tmp_path):
-    fixture = scoped(tmp_path, COLAB, colab_doc())
+    fixture = scoped(tmp_path, COLAB, without_deletions())
     _, plain = package(fixture, COLAB_TEXT)
     gated_source, gated = package(fixture, COLAB_TEXT, gate=True)
     assert gated_source["ficha_decisions_pending"] == []
     assert gated == plain
 
 
-def test_a_cubre_declares_a_bloquea_gap_and_a_pending_value(tmp_path):
-    """Saly login (req-1323 pin): its BLOQUEA gap and a pending value, declared
-    by pendientes, leave decisions_pending; a DUENO pendiente stops its rule."""
+def test_a_cubre_never_lifts_a_bloquea_gap_or_a_pending_value(tmp_path):
+    """Saly login (req-1323 pin): a BLOQUEA gap and a pending value declared in
+    cubre still pause the request (Paulo 28/12/2026); a DUENO pendiente
+    takes its rule out, and with it that rule's pending value."""
     host = FixtureHost(SALY)
     data = host.read_all(SALY_TEXT)
     doc = _doc("SBX-SALY-LOGIN")
@@ -211,8 +232,13 @@ def test_a_cubre_declares_a_bloquea_gap_and_a_pending_value(tmp_path):
     codes_before = {d["code"] for d in before["ficha_decisions_pending"]}
     codes = {d["code"] for d in source["ficha_decisions_pending"]}
     assert "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-DATA-ACCOUNTS#seed.3/cuenta_sin_contrasena" in codes_before
-    assert codes == {"REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts"}
-    assert {r["code"] for r in built["alcance"]["huecos_declarados"]} == {gap, pending}
+    mfa = "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-AUTH-MFA-BEFORE-SESSION#sandbox_policy"
+    assert mfa in codes_before
+    assert codes == codes_before - {mfa}
+    assert source["a8"]["decision"] == "REQUIRES_DECISION"
+    declared = {r["code"]: r for r in built["alcance"]["huecos_declarados"]}
+    assert set(declared) == {gap, pending}
+    assert all(r["still_blocks"] for r in declared.values())
     # BLOQUEA gaps are never SIN_DEFINIR by default (owner decision 13/12/2026).
     assert all(r["severity"] == "AVISA" for r in built["alcance"]["huecos_sin_definir"])
     assert held not in {r["source_requirement_id"] for r in built["requirements"]}
@@ -225,7 +251,8 @@ def test_a_cubre_the_validator_does_not_produce_blocks_a_new_request(tmp_path):
     source, built = package(fixture, COLAB_TEXT, gate=True)
     assert [d["code"] for d in source["ficha_decisions_pending"]] == [
         "REQUIRES_DECISION:SBX-COLAB-LIST:ALCANCE#cubre_inexistente/"
-        "FICHA_INCOMPLETA_SBX-COLAB-LIST_no_existe_nada"]
+        "FICHA_INCOMPLETA_SBX-COLAB-LIST_no_existe_nada",
+        "REQUIRES_DECISION:SBX-COLAB-LIST:ALCANCE#por_retirar_sin_soporte/SBX-COLAB-R-UI-TABLE"]
     assert source["a8"]["decision"] == "REQUIRES_DECISION"
     assert built["alcance"]["cubre_inexistente"] == [
         {"pendiente": "SBX-COLAB-P-ESTADOS", "code": "FICHA_INCOMPLETA:SBX-COLAB-LIST:no_existe:nada"}]
@@ -255,8 +282,8 @@ def test_an_incoherent_alcance_closes_the_readback(tmp_path, mutate, motive):
 
 def test_an_alcance_without_obligations_closes_the_readback(tmp_path):
     doc = colab_doc()
-    moved = doc["grupos"]["cambia"] + doc["grupos"]["por_retirar"]
-    doc["grupos"]["cambia"], doc["grupos"]["por_retirar"] = [], []
+    moved = doc["grupos"]["cambia"]
+    doc["grupos"]["cambia"] = []
     doc["fuera"] += [r["regla"] for r in moved]
     with pytest.raises(FixtureBlocked) as exc:
         FixtureHost(scoped(tmp_path, COLAB, doc)).read_all(COLAB_TEXT)
@@ -297,5 +324,5 @@ def test_the_route_accepts_a_scoped_ficha_end_to_end(tmp_path):
         assert result["state"]["stage"] == "INTAKE_ACCEPTED"
         built = result["package"]
         assert {r["source_requirement_id"] for r in built["requirements"]} == {
-            "SBX-COLAB-R-DATA-COLLABORATORS", "SBX-COLAB-R-UI-BULK-BUTTON", "SBX-COLAB-R-UI-TABLE"}
+            "SBX-COLAB-R-DATA-COLLABORATORS", "SBX-COLAB-R-UI-BULK-BUTTON"}
         assert built["alcance"]["file"] == alcance.FILE
