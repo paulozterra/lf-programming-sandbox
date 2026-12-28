@@ -33,7 +33,11 @@ Stack verificado, dominios PG-02, pin PG-01, contrato de la pantalla y la estruc
 - La app publica su OpenAPI en `/api/q/openapi` y solo con las operaciones que existen.
 - La salud del servicio es `/api/q/health`, responde 200 sin base de datos y no incluye la fuente de datos. El estado de
   la base se consulta aparte en `/api/q/health/group/database`.
-- Formato de errores: **pendiente de decisión del owner** (`ProblemDetail` o `RestResponse`). No elegir uno.
+- Formato de errores (decisión del owner del 28/12/2026, CHG-1131): `ProblemDetail` de RFC 9457, con el tipo de
+  contenido `application/problem+json` y los miembros `type`, `title`, `status`, `detail` e `instance`. Los errores de
+  varios campos viajan como miembro de extensión del mismo objeto. No usar `RestResponse` ni un sobre propio. La
+  traducción de excepciones vive en el mapeador de errores de `infrastructure` (`ExceptionMapper` o
+  `@ServerExceptionMapper`, el mismo que admite STD-BEQ-11). La salud y el OpenAPI no cambian de formato.
 
 ## Pruebas
 - Pruebas de la app arrancada y su contrato contra un PostgreSQL desechable explícito; DevServices apagado.
