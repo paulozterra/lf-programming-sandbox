@@ -42,8 +42,8 @@ def test_owner_case_upper_case_label_blocks_the_request():
     # lowers the names first, so this label is not "no label": it blocks.
     assert rd.route_identity.destination_labels(["LF-Destino-saly"]) == []
     assert rd.labels_of(issue("LF-Destino-saly")) == ["lf-destino-saly"]
-    assert rd.admission_code("req-901", issue("LF-Destino-saly")) == rd.UNKNOWN
-    assert rd.admission_code("req-901", issue("LF-DESTINO-SALY")) == rd.UNKNOWN
+    assert rd.admission_code("req-901", issue("LF-Destino-saly")) == rd.DISABLED   # CHG-1224
+    assert rd.admission_code("req-901", issue("LF-DESTINO-SALY")) == rd.DISABLED
 
 
 @pytest.mark.parametrize("labels", [(), ("ficha-incompleta",), ("lf-request-blocked",),
@@ -53,10 +53,11 @@ def test_a_request_without_destination_label_goes_on_as_before(labels):
     assert rd.chain_code("req-901", issue(*labels)) is None
 
 
-@pytest.mark.parametrize("label", ["lf-destino-saly", "lf-destino-sandbox", "lf-destino-",
-                                   "lf-destino-prueba"])
-def test_every_destination_label_is_unknown_in_e1(label):
-    assert rd.admission_code("req-901", issue(label)) == rd.UNKNOWN
+@pytest.mark.parametrize("label, code", [
+    ("lf-destino-saly", rd.DISABLED),               # CHG-1224: listed, but off
+    ("lf-destino-sandbox", rd.UNKNOWN), ("lf-destino-", rd.UNKNOWN), ("lf-destino-prueba", rd.UNKNOWN)])
+def test_every_destination_label_blocks(label, code):
+    assert rd.admission_code("req-901", issue(label)) == code
 
 
 def test_two_destination_labels_block_whatever_their_case():
@@ -121,12 +122,12 @@ def test_owner_case_a_bad_destination_does_not_stop_the_other_request(tmp_path, 
     listing, blocked = tmp_path / "list.txt", tmp_path / "blocked.txt"
     listing.write_text("pilot/runs/req-901/request.md\npilot/runs/req-902/request.md\n")
     gh = FakeGitHub({901: issue("LF-Destino-saly", number=901), 902: issue(number=902)})
-    assert rd.t7_filter(listing, blocked, gh=gh) == ["req-901 DESTINO_DESCONOCIDO"]
+    assert rd.t7_filter(listing, blocked, gh=gh) == ["req-901 DESTINO_DESHABILITADO"]
     assert listing.read_text() == "pilot/runs/req-902/request.md\n"
-    assert blocked.read_text() == "req-901 DESTINO_DESCONOCIDO\n"
+    assert blocked.read_text() == "req-901 DESTINO_DESHABILITADO\n"
     out = capsys.readouterr().out
     assert "API_CALLS:T7_DESTINATION:2" in out
-    assert "DESTINATION_GATE_BLOCKED:req-901:DESTINO_DESCONOCIDO" in out
+    assert "DESTINATION_GATE_BLOCKED:req-901:DESTINO_DESHABILITADO" in out
 
 
 def test_t7_filter_keeps_every_request_without_label(tmp_path, monkeypatch):
@@ -315,7 +316,7 @@ def test_t7_workflow_filters_before_admission_and_fails_at_the_end():
 def test_route_error_catalog_names_the_codes():
     catalog = json.loads((ROOT / "pilot/ekb/route_error_catalog.json").read_text())
     text = json.dumps(catalog)
-    for code in (rd.UNKNOWN, rd.MULTIPLE, rd.CHANGED, rd.INCOHERENT):
+    for code in (rd.UNKNOWN, rd.MULTIPLE, rd.CHANGED, rd.INCOHERENT, rd.DISABLED, rd.FICHA, rd.NOT_ADMIN):
         assert code in text
 
 
@@ -373,7 +374,8 @@ def test_the_rehearsal_on_this_tree_and_on_a_tree_without_the_gate(monkeypatch, 
     assert reads == [("paulozterra/lf-programming-sandbox", 1571), ("paulozterra/lf-programming-sandbox", 1520)]
     for number in (1571, 1520):
         assert facts[f"{number}_as_read_t7"] == facts[f"{number}_as_read_cp36"] == "GOES_ON"
-        assert facts[f"{number}_unknown_t7"] == facts[f"{number}_upper_t7"] == rd.UNKNOWN
+        assert facts[f"{number}_unknown_t7"] == rd.UNKNOWN
+        assert facts[f"{number}_upper_t7"] == rd.DISABLED                 # LF-Destino-Saly (CHG-1224)
         assert facts[f"{number}_multiple_t7"] == rd.MULTIPLE
         assert facts[f"{number}_upper_cp36"] == rd.CHANGED
     old = tmp_path / "old"

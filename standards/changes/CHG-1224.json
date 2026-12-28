@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1224",
+  "title": "E2-d: T7 rechaza un destino apagado, una ficha no habilitada o una etiqueta que no puso un administrador",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): E2 en cinco PR; E2-d agrega a T7 los controles de destino encendido, ficha habilitada y etiqueta puesta por un administrador."
+  },
+  "reason": "Encargo del owner (E2, división aprobada el 28/12/2026): cuarto PR, los controles de T7 para un pedido con etiqueta de destino. Va por el Train. Sobre E2-c (CHG-1223).\n\n**Qué cambia.** `request_destination.admission_code`, que ya usan T7 y su barrido, aplica estos controles a una etiqueta `lf-destino-*` que nombra un destino de la lista. Van del más barato al más caro y el primero que falla da el código:\n1. **Encendido.** Si el destino está apagado, `DESTINO_DESHABILITADO`. Es el caso de `saly` hoy.\n2. **Ficha.** El pedido se resuelve con el mismo catálogo que T7 (`request_catalog.resolve`) y se pasa a `destinations.check_ficha`. Si el destino no la acepta, `DESTINO_FICHA_NO_HABILITADA`. Un pedido cuya pantalla no se puede identificar da el mismo código; nunca pasa.\n3. **Destino guardado.** `REGISTRO_DESTINO_INCOHERENTE` si no coincide, como hoy. Nada escribe todavía `destination.json` (eso es E2-e).\n4. **Administrador.** El último evento de esa etiqueta en el issue debe ser que alguien la puso, y esa persona debe tener permiso `admin` en el repo. Si no, o si fue un bot, o si no se puede comprobar, `DESTINO_ETIQUETA_NO_AUTORIZADA`. Para seguir, un administrador la quita y la vuelve a poner.\n\n**Qué ve un pedido con `lf-destino-saly`.** Se rechaza igual que antes, con un código más claro: `DESTINO_DESHABILITADO` en vez de `DESTINO_DESCONOCIDO`. El aviso en el issue lo explica.\n\n**Qué hacía y qué conserva (regla 8).**\n- **Sin etiqueta de destino, nada cambia:** no se lee la lista, la ficha ni GitHub.\n- Una etiqueta que no está en la lista sigue dando `DESTINO_DESCONOCIDO`; dos, `DESTINO_MULTIPLE`.\n- CP3.6 (`chain_code`), la clave de duplicados, el aviso único, la liberación al quitar la etiqueta y el vigilante no cambian. El vigilante y la liberación reconocen el aviso por su marcador, con cualquier código.\n- La lección `DESTINO_DEL_PEDIDO_NO_VALIDO` suma los tres códigos nuevos. No llega a ningún lote.\n- Pruebas de CHG-1219 ajustadas: las que usaban `lf-destino-saly` como destino desconocido ahora esperan `DESTINO_DESHABILITADO`. Ningún caso deja de bloquear.\n\n**Mapa de piezas.**\n\n| Pieza | Quién la usa | Qué cambia | Prueba |\n|---|---|---|---|\n| `request_destination.admission_code` | `t7_filter`, `t7_pending_reconcile.select`, ensayo `destination-gate` | los controles 1, 2 y 4 | `test_chg1224_destination_controls` |\n| `t7_pending_reconcile.select` | T7 por cron | pasa sus lectores de eventos y permisos | la misma, con el barrido completo |\n| `route_error_catalog.json` | `route_ekb` | texto de una lección | `test_chg1219_request_destination` |\n\n**Presupuesto de API.** 0 llamadas nuevas hoy. Con un destino encendido y los demás controles en verde: 2 por pedido (eventos del issue y permiso), contadas en `API_CALLS:T7_DESTINATION`.\n\n**Pruebas (sin red, sin token).** `pilot/test_chg1224_destination_controls.py`: apagado sin lecturas; ficha aceptada, ajena, inexistente, ambigua, vacía, sin archivo o por enlace simbólico; permiso distinto de `admin`; etiqueta quitada, puesta por un bot o sin autor; el último autor cuenta, con cualquier mezcla de mayúsculas; T7 y el barrido con sus propios lectores; el texto de cada aviso. Como el validador no deja encender `saly`, los controles 2 a 4 se prueban con una copia de la lista en memoria y una ficha ficticia que solo tiene su código.\n\n**Ensayo real, en local,** con los issues #1571 y #1520 (2 lecturas, 0 escrituras; las etiquetas se agregan solo en memoria): tal como están siguen en T7 y CP3.6; `LF-Destino-Saly` da `DESTINO_DESHABILITADO`; una desconocida, `DESTINO_DESCONOCIDO`; dos, `DESTINO_MULTIPLE`.\n\n**Lo que no se probó.** Una corrida real de T7 con una etiqueta de destino (haría falta un pedido real) y la lectura real de quién puso la etiqueta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/orchestrator/request_destination.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/test_chg1219_request_destination.py",
+      "pilot/test_chg1224_destination_controls.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1224.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1659"
+  }
+}
