@@ -607,6 +607,7 @@
 | CHG-1115 | ADDITIVE | Checks que corren contra otro repo (target_repo y --root) y clasificación de checks, conjuntos y skills nuevos |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1622 |
 | CHG-1116 | TIGHTENING | Catálogo 0.7.0: dominio STD-BEQ (Quarkus hexagonal) en sombra, conjunto quarkus y skill quarkus-hexagonal | catalog 0.6.2 → 0.7.0, skill_checks 0.2.0 → 0.3.0, skill 0.2.0 → 0.3.0, skill 0.2.0 → 0.3.0, skill 0.2.1 → 0.3.0, skill None → 0.1.0 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1624 |
 | CHG-1117 | EDITORIAL | Canario de Quarkus informativo: BACKEND y DATA de saly-main por publish_exam, en un workflow propio |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1634 |
+| CHG-1118 | EDITORIAL | E3 A1: bloque opcional de comandos por componente en el perfil; solo el sandbox hereda los de hoy |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
