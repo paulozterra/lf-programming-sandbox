@@ -12,6 +12,8 @@ Two layers, both deterministic:
    * every EKB code cited in the checklist exists in the live EKB (codes only);
    * CHG-0917: FICHA_BRECHA findings are well formed, and no DEFECT rests on
      a part of the ficha annotated as a gap.
+   * CHG-1125: finding_verifications.json, when present, answers only findings
+     the request inherited, each backed by its own RULE task and evidence.
 """
 from __future__ import annotations
 
@@ -97,6 +99,24 @@ def request_gap_paths(report_file: Path, root: Path) -> list[str]:
     return [] if doc is None else [g["path"] for g in doc.get("gaps") or [] if isinstance(g.get("path"), str)]
 
 
+def verification_checks(report: dict, report_file: Path) -> list[str]:
+    """CHG-1125: the optional verifications file next to the report."""
+    from pilot.orchestrator import finding_verifications as fv
+    file = report_file.parent / fv.FILE
+    if not file.exists():
+        return []
+    try:
+        data = json.loads(file.read_text("utf-8"))
+    except (OSError, ValueError):
+        return ["AUDIT_FINDING_VERIFICATION_INVALID:UNREADABLE"]
+    reuse_file = report_file.parent.parent / "reuse_assessment.json"
+    try:
+        reuse = json.loads(reuse_file.read_text("utf-8")) if reuse_file.exists() else None
+    except (OSError, ValueError):
+        return ["AUDIT_FINDING_VERIFICATION_INVALID:REUSE_UNREADABLE"]
+    return fv.check(data, report_file.parent.parent.name, report, reuse)[1]
+
+
 def skill_checks(report: dict, skill_dir: Path, root: Path) -> list[str]:
     sys.path.insert(0, str(skill_dir / "scripts"))
     sys.path.insert(0, str(skill_dir / "validators"))
@@ -121,6 +141,7 @@ def validate(report_file: Path, skill_dir: Path, root: Path = ROOT,
         errors += ficha_checks(report, request_gap_paths(report_file, root))
     except Exception:
         errors.append("AUDIT_FICHA_GAPS_UNRESOLVED")
+    errors += verification_checks(report, report_file)
     try:
         with evidence_view(root, report_file, report, audit_input) as view:
             return errors + skill_checks(report, skill_dir, view)
