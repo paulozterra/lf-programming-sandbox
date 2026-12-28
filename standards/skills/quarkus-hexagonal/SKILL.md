@@ -34,10 +34,13 @@ Stack verificado, dominios PG-02, pin PG-01, contrato de la pantalla y la estruc
 - La salud del servicio es `/api/q/health`, responde 200 sin base de datos y no incluye la fuente de datos. El estado de
   la base se consulta aparte en `/api/q/health/group/database`.
 - Formato de errores (decisión del owner del 28/12/2026, CHG-1131): `ProblemDetail` de RFC 9457, con el tipo de
-  contenido `application/problem+json` y los miembros `type`, `title`, `status`, `detail` e `instance`. Los errores de
-  varios campos viajan como miembro de extensión del mismo objeto. No usar `RestResponse` ni un sobre propio. La
-  traducción de excepciones vive en el mapeador de errores de `infrastructure` (`ExceptionMapper` o
-  `@ServerExceptionMapper`, el mismo que admite STD-BEQ-11). La salud y el OpenAPI no cambian de formato.
+  contenido `application/problem+json` y los miembros `type`, `title`, `status`, `detail` e `instance`, más las
+  extensiones `code` (el código de texto del catálogo del proyecto) y `trace_code` que exige D2 (STD-API-04); nunca el
+  id interno del error. Los errores de varios campos viajan como otro miembro de extensión del mismo objeto. El formato
+  no es un sobre propio (`{success,data,error,meta}`) ni el cuerpo de `RestResponse`; la clase `RestResponse<T>` de
+  Quarkus solo puede usarse para devolver un `ProblemDetail` con su estado. La traducción de excepciones vive en el
+  mapeador de errores de `infrastructure` (`ExceptionMapper` o `@ServerExceptionMapper`, el mismo que admite
+  STD-BEQ-11). La salud y el OpenAPI no cambian de formato.
 
 ## Pruebas
 - Pruebas de la app arrancada y su contrato contra un PostgreSQL desechable explícito; DevServices apagado.
