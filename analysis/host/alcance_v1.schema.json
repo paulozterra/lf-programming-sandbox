@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sbx_ficha_alcance_v1",
+  "title": "SBX_FICHA_ALCANCE_V1",
+  "description": "Proyección saneada de cambios_y_pendientes.json (PROGRAMMING_ANALYSIS_LF v0.7) para la carpeta analysis/fixtures/sbx_<slug>/. Solo códigos SBX-, sin textos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "imitates", "fixture_id", "entrega", "grupos", "fuera", "pendientes", "dimensiones", "puentes", "preguntas_abiertas"],
+  "$defs": {
+    "regla": {"type": "string", "pattern": "^SBX-[A-Z0-9]+(-[A-Z0-9]+)+$"},
+    "pendiente": {"type": "string", "pattern": "^(SBX-[A-Z0-9]+(-[A-Z0-9]+)+|DEVUELTA:SBX-[A-Z0-9-]+|MODULO_SIN_FICHA)$"},
+    "define": {"enum": ["DUENO", "PRODUCTO", "PROCESOS", "DATOS", "SEGURIDAD", "UI", "ANALISTA", "QUIEN_PROGRAMA"]}
+  },
+  "properties": {
+    "schema_version": {"const": "SBX_FICHA_ALCANCE_V1"},
+    "imitates": {"const": "cambios_y_pendientes.json (PROGRAMMING_ANALYSIS_LF v0.7), saneado"},
+    "fixture_id": {"type": "string", "pattern": "^SBX-[A-Z0-9]+(-[A-Z0-9]+)+$"},
+    "entrega": {
+      "type": "object", "additionalProperties": false,
+      "required": ["estado", "huella_sha256", "leido_en", "revision_independiente"],
+      "properties": {
+        "estado": {"enum": ["FICHA_LISTA", "CON_VACIOS", "LISTA_PARA_PRUEBAS", "CON_PREGUNTAS", "CON_CORRECCIONES", "FALTA_REVISION", "ENTRADA_INVALIDA"]},
+        "huella_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "leido_en": {"type": "string", "format": "date"},
+        "revision_independiente": {"enum": ["APROBADA", "CON_OBSERVACIONES", "NO_HECHA"]}
+      }
+    },
+    "grupos": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cambia", "sigue_igual", "sin_comprobar", "por_retirar", "en_espera"],
+      "properties": {
+        "cambia": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["regla", "modo", "comprobada", "campos"],
+          "properties": {
+            "regla": {"$ref": "#/$defs/regla"},
+            "modo": {"enum": ["COMPLETA", "DIFERENCIA"]},
+            "comprobada": {"type": "boolean"},
+            "campos": {"type": "array", "items": {"type": "string", "pattern": "^[a-z_]+$"}}}}},
+        "sigue_igual": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["regla", "falta"],
+          "properties": {"regla": {"$ref": "#/$defs/regla"}, "falta": {"enum": [null, "PONER_EN_USO"]}}}},
+        "sin_comprobar": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["regla"], "properties": {"regla": {"$ref": "#/$defs/regla"}}}},
+        "por_retirar": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["regla"], "properties": {"regla": {"$ref": "#/$defs/regla"}}}},
+        "en_espera": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["regla", "por"],
+          "properties": {"regla": {"$ref": "#/$defs/regla"}, "por": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/pendiente"}}}}}
+      }
+    },
+    "fuera": {"type": "array", "items": {"$ref": "#/$defs/regla"}},
+    "pendientes": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["codigo", "define", "frena", "cubre"],
+      "properties": {
+        "codigo": {"$ref": "#/$defs/pendiente"},
+        "define": {"$ref": "#/$defs/define"},
+        "frena": {"type": "array", "items": {"$ref": "#/$defs/regla"}},
+        "cubre": {"type": "array", "items": {"type": "string", "pattern": "^FICHA_INCOMPLETA:SBX-[A-Z0-9-]+(:.+)?$"}}}}},
+    "dimensiones": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["codigo", "respuesta", "pendientes"],
+      "properties": {
+        "codigo": {"enum": ["ALCANCE", "REGLAS", "RECORRIDO", "VISUAL", "ACCESIBILIDAD", "DATOS", "SEGURIDAD", "SERVICIOS", "RAPIDEZ_Y_FALLAS", "PUESTA_EN_MARCHA"]},
+        "respuesta": {"enum": ["DEFINIDA", "FALTA", "NO_APLICA"]},
+        "pendientes": {"type": "array", "items": {"$ref": "#/$defs/pendiente"}}}}},
+    "puentes": {"type": "integer", "minimum": 0},
+    "preguntas_abiertas": {"type": "integer", "minimum": 0}
+  }
+}
