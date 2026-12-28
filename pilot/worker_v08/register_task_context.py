@@ -47,19 +47,23 @@ PROFILE = {"BACKEND": "prog_backend_exp", "FRONTEND": "prog_frontend_exp",
 PROFILE_CODE = {"BACKEND": "PERFIL-PROG-BACKEND-EXP",
                 "FRONTEND": "PERFIL-PROG-FRONTEND-EXP",
                 "DATA": "PERFIL-PROG-DATA-EXP"}
-def format_command() -> dict | None:
+def format_command(project: str | None = None) -> dict | None:
     """STD-BE-05 formatting gate on the project's BACKEND maven build (T54 3c).
 
     None when the project has no BACKEND maven component: there is nothing for
     Spotless to check, and no other area may be blocked for its absence.
+    CHG-1120 (E3 A3): the argv is the component's commands.format_check from
+    the profile (project_config.component_commands); the sandbox, without a
+    block, gets today's `mvn -B -q -f <pom> spotless:check`, byte for byte.
+    Name, timeout and output limit do not change.
     """
     from pilot.config import project_config as _project
-    if not [item for _, item in _project.area_components("BACKEND") if item["kind"] == "maven"]:
+    if not [item for _, item in _project.area_components("BACKEND", project) if item["kind"] == "maven"]:
         return None
+    component = _project.area_component("BACKEND", "maven", project)
     return {
         "name": "std-be-05-spotless-check",
-        "argv": ["mvn", "-B", "-q", "-f",
-                 _project.area_component("BACKEND", "maven")["build_file"], "spotless:check"],
+        "argv": _project.component_commands(component, project)["format_check"],
         "timeout_seconds": 600,
         "max_output_bytes": 16000,
     }
