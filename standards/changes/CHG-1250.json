@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1250",
+  "title": "La auditoría cierra los hallazgos que verifica corregidos y prepara el pedido de corrección",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): construir la conexión de la auditoría de vuelta a corrección."
+  },
+  "reason": "Encargo del owner (28/12/2026, revisión de la ruta): \"procede tbm con las conexiones que falta\". La revisión de la auditoría encontró que un hallazgo confirmado vuelve a Programación solo si otro pedido toca su regla (T7, CHG-0788), que nadie prepara ese pedido y que una corrección ya medida por una auditoría posterior no se cierra sin una fila manual del owner: la auditoría de req-1426 midió corregidos los 5 defectos de req-1364 y aun así el T7 de req-1520 los volvió a cargar como abiertos.\n\nQUÉ CAMBIA:\n- pilot/orchestrator/finding_verifications.py (nuevo, LF_AUDIT_FINDING_VERIFICATIONS_V1): el auditor de un pedido que heredó hallazgos (reuse_assessment.json finding_policy.open_defects) escribe pilot/runs/<pedido>/audit/finding_verifications.json con CORREGIDO o SIGUE_ABIERTO por hallazgo. CORREGIDO vale solo si la tarea RULE:<regla> del mismo informe es VERIFIED con motivo CUMPLE (no CUMPLE parcial), las evidencias son de esa tarea, el hallazgo lo heredó ese pedido y es de un pedido anterior.\n- reuse_assessment.collect_findings (T7): sin cierre del owner, el veredicto más reciente de una auditoría posterior cierra el hallazgo (va a closed, nota HALLAZGO_CERRADO_POR_AUDITORIA). Un archivo inválido no cierra nada ni detiene T7 (queda abierto, como antes). La forma del diccionario de la política no cambia: los recibos emitidos y el replay de PG-06 dan lo mismo, porque a un corte anterior el archivo no existe.\n- validate_report.py: valida el archivo cuando existe (AUDIT_FINDING_VERIFICATION_INVALID:<motivo>).\n- pilot/audit/correction_request.py (nuevo) y un paso en audit-request.yml (T48): por cada auditoría con defectos CONFIRMED abiertos (leídos como T7), un issue audit-correction con la lista, qué pedido posterior ya los heredó, el enlace al formulario de la ruta con 'modifica <ficha>' y los GOVERNANCE_GAP/FICHA_BRECHA para el owner o Análisis. Se cierra cuando todos constan cerrados. No arranca ningún pedido: issue_intake sigue exigiendo autor y formulario. continue-on-error y en dry-run hasta que el owner ponga la variable AUDIT_CORRECTION_LIVE=true.\n- AUDITOR.md §3.5 y auditor_prompt.md: el auditor responde por los hallazgos heredados.\n- ranges.json: serie nueva 1250-1299 para esta sesión.\n\nREGLA 8: (1) T7 reabría por regla con hallazgos abiertos y cerraba solo con finding_closures.json; T48 abría la solicitud de auditoría y la revisión UX. (2) Todo se conserva: la fila del owner sigue mandando sobre el veredicto del auditor; los DEFECT sin verificación reabren igual; el paso nuevo no falla la solicitud. (3) Ensayo local sobre main 7b24f364 con los informes reales: con los veredictos que salen de las tareas de req-1426 y req-1226, validate_report no da errores; T7 con las reglas de req-1520 cierra los 5 hallazgos de req-1364 (antes: 5 abiertos); de req-1226 quedan abiertos los de CUMPLE parcial (F-ERROR-TRACE-MISSING, F-HEX-IN-LIB-TOKENS) y se cierran F-LOCK-WINDOW, F-PENDING-NO-PROCESSING-LABEL, F-AUTH-TIMING-LOCKED, F-RATE-LIMITED-UNREACHABLE y F-SINGLE-FLIGHT-NO-PROCESSING-LABEL. Ese ensayo no agrega esos archivos a main: hacerlo es decisión del owner. El ensayo con route-rehearsal.yml queda pendiente.\n\nPruebas sin red: test_chg1250_finding_verifications, test_chg1250_verification_checks, test_chg1250_correction_request, más las de T7 y auditoría existentes.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/audit-request.yml",
+      ".github/workflows/ci.yml",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/auditor_prompt.md",
+      "pilot/audit/correction_request.py",
+      "pilot/audit/test_chg1250_correction_request.py",
+      "pilot/audit/test_chg1250_verification_checks.py",
+      "pilot/audit/validate_report.py",
+      "pilot/orchestrator/finding_verifications.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_chg1250_finding_verifications.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1250.json",
+      "standards/changes/ranges.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

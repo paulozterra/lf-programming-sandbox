@@ -15,6 +15,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+from pilot.orchestrator import finding_verifications as fv
 
 # CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
 # loaded by its path (this file also runs as a script, outside the package),
@@ -677,7 +678,9 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     closed = _closures_at(root, sha)
     cutoff_date = (_cutoff_date(root, sha) if any(
         c.get("resolution") == ACCEPTED_RISK for c in closed.values()) else None)
+    verified = _verified_closures_at(root, sha, tree, slug)   # CHG-1250
     defects, informed, invalid, closures_applied, accepted = [], [], [], [], []
+    verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
     for path in sorted(tree):
         match = report_path.fullmatch(path)
@@ -731,6 +734,14 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
                     "status": "VIGENTE" if current else "VENCIDO"})
                 if current:
                     continue
+            # CHG-1250: with no owner closure, the newest later audit that
+            # verified this finding as corrected closes it (SIGUE_ABIERTO: open).
+            verdict = verified.get(finding) if closure is None else None
+            if (verdict is not None and verdict["rule_code"] == rule.group(1)
+                    and verdict["verdict"] == fv.CORRECTED):
+                closures_applied.append(row)
+                verified_applied.append({**row, "verified_by": verdict["verified_by"]})
+                continue
             if f["kind"] != "DEFECT":
                 informed.append({**row, "kind": f["kind"]})
                 continue
@@ -746,7 +757,36 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
                             "file": debt["path"], "area": area, "problem": problem})
     return {"cutoff_commit": sha, "defects": defects, "informed": informed,
             "invalid_reports": invalid, "closed": closures_applied,
-            "accepted_risks": accepted, "rollback_debts": debts, "ficha_gaps": ficha_gaps}
+            "accepted_risks": accepted, "rollback_debts": debts, "ficha_gaps": ficha_gaps,
+            "verified_closures": verified_applied}
+
+
+def _verified_closures_at(root: Path, sha: str, tree: set, slug: str) -> dict:
+    """CHG-1250: {finding: newest verification} from the audits at `sha`.
+
+    A file that does not pass `finding_verifications.check` against its own
+    report and reuse receipt at the same commit closes nothing."""
+    runs = storage()["requests_root"].rstrip("/")
+    name = re.compile(re.escape(runs) + r"/([a-z][a-z0-9_-]{0,63})/audit/"
+                      + re.escape(fv.FILE) + r"\Z")
+    rows = []
+
+    def load(rel):
+        if rel not in tree:
+            return None
+        try:
+            return json.loads(_git_text(root, "show", sha + ":" + rel) or "")
+        except ValueError:
+            return None
+    for path in sorted(tree):
+        match = name.fullmatch(path)
+        if not match or match.group(1) == slug:
+            continue
+        request = match.group(1)
+        good, _ = fv.check(load(path), request, load(f"{runs}/{request}/audit/report.json"),
+                           load(f"{runs}/{request}/reuse_assessment.json"))
+        rows += good
+    return fv.latest(rows)
 
 
 def finding_areas(source) -> list[dict] | None:
@@ -795,6 +835,9 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
         else:
             notes.append("HALLAZGO_FUERA_DEL_PEDIDO:" + d["finding"] + ":" + d["rule_code"])
     closed = sorted({d["finding"] for d in collected["closed"] if d["rule_code"] in rules})
+    for d in collected.get("verified_closures", []):   # CHG-1250: notes only
+        if d["rule_code"] in rules:
+            notes.append("HALLAZGO_CERRADO_POR_AUDITORIA:" + d["finding"] + ":" + d["verified_by"])
     for d in sorted(collected.get("ficha_gaps", []), key=lambda x: x["finding"]):
         if d["rule_code"] in rules:   # notes only: the policy itself is the one of before
             notes.append(("HALLAZGO_FICHA_BRECHA_NO_REABRE:" if d["status"] == "BRECHA_VIGENTE"

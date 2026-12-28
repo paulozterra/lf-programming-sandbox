@@ -9,6 +9,8 @@ La entrada está en `pilot/runs/{request}/audit/audit_input_v2.json`.
 2. Escribe **solo** dentro de `pilot/runs/{request}/audit/`: `draft.json`
    (LF_ROUTE_AUDIT_DRAFT_V1), los reproductores y sus salidas en `evidence/`.
    No modifiques ningún otro archivo del repositorio: un paso posterior lo rechaza.
+   Si `pilot/runs/{request}/reuse_assessment.json` trae `finding_policy.open_defects`, escribe también
+   `finding_verifications.json` (AUDITOR.md §3.5): CORREGIDO o SIGUE_ABIERTO para cada uno.
 3. Un hallazgo es CONFIRMED solo si ejecutaste su reproductor (positivo y negativo).
    Mide lo que se pueda medir. Sin ejecución: HYPOTHESIS.
 4. Antes de terminar, ejecuta y deja en PASS:

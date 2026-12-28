@@ -143,6 +143,27 @@ Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revi
   hallazgos de reglas. Si el auditor ve un problema visual que rompe una regla (por ejemplo, un botón que no se ve
   y por eso no se puede usar), lo informa como hallazgo de la regla.
 
+## 3.5 Hallazgos heredados: corregidos o abiertos (CHG-1250)
+Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.json` →
+`finding_policy.open_defects`), el auditor dice de cada uno si quedó corregido. Escribe
+`pilot/runs/<pedido>/audit/finding_verifications.json`:
+```
+{"schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1", "request": "<pedido>",
+ "verifications": [{"finding": "<pedido anterior>:F-…", "rule_code": "<regla>",
+                    "verdict": "CORREGIDO" | "SIGUE_ABIERTO",
+                    "task": "RULE:<regla>", "evidence_refs": ["EV-…"]}]}
+```
+- `CORREGIDO` solo si la tarea `RULE:<regla>` de este informe es `VERIFIED` con motivo `CUMPLE` (no
+  `CUMPLE parcial`) y las evidencias citadas son de esa tarea; lo mismo que pide un `CONFIRMED`: medido,
+  no supuesto. Si falta algo, `SIGUE_ABIERTO`.
+- Solo hallazgos heredados por este pedido y de pedidos anteriores. `validate_report.py` rechaza lo demás
+  (`AUDIT_FINDING_VERIFICATION_INVALID:<motivo>`).
+- En T7, un `CORREGIDO` válido cierra el hallazgo sin fila del owner (`HALLAZGO_CERRADO_POR_AUDITORIA`);
+  gana el veredicto del pedido más reciente. Una fila del owner en `finding_closures.json` sigue mandando.
+- Al publicarse el informe, `audit-request.yml` prepara un issue `audit-correction` por cada auditoría con
+  defectos abiertos, con el enlace para abrir `modifica <ficha>`, y lo cierra cuando todos constan cerrados.
+  El issue no arranca el pedido: lo abre el owner.
+
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
 (`LF_ROUTE_AUDIT_DRAFT_V1`; ver `report_scaffold.py` y el ejemplo de `req-286`), más
@@ -178,4 +199,4 @@ indique; hasta entonces rige §5. El Train solo integra un PR de auditoría abie
 ## Límites
 Modo `SHADOW`: el informe no bloquea el pedido ni autoriza efectos
 (`promotion_authorized=false`). Las correcciones se proponen; se implementan en un
-pedido nuevo.
+pedido nuevo (CHG-1250: el issue `audit-correction` lo deja preparado, §3.5).
