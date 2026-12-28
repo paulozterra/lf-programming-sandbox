@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1225",
+  "title": "E2-e: el borrador que escribe el destino de un pedido (destination.json)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): E2 en cinco PR; E2-e agrega el borrador lf/chain-destination/ que escribe destination.json, con su visto bueno al cambio de intervention_report.py."
+  },
+  "reason": "Encargo del owner (E2, división aprobada el 28/12/2026): quinto PR. Va por el Train. Sobre E2-d (CHG-1224).\n\n**Qué agrega.** Un pedido con etiqueta de destino que pasa todos los controles de T7 (CHG-1224) pero todavía no tiene `pilot/runs/<pedido>/destination.json` da `DESTINO_SIN_REGISTRAR`: no se admite y no es un error. T7 escribe ese archivo en un borrador `lf/chain-destination/<pedido>-<sha12>`, como `lf/chain-programmer`. El owner lo confirma con `ready-to-merge`, el Train lo fusiona y el barrido de T7 admite el pedido.\n- **Contenido:** destino, repo del producto, el commit de `main` del producto en ese momento, y quién y cuándo puso la etiqueta.\n- **Todo se vuelve a comprobar** justo antes de escribir, con lecturas nuevas.\n- **Un solo borrador:** con uno abierto no se crea otro. El barrido lo pide solo si ningún otro pedido espera, así que no retrasa a nadie.\n- **La corrida que escribió el borrador no retiene el pedido:** cuando el archivo está en main, las corridas de T7 anteriores no cuentan.\n- **Un `destination.json` con otro repo, un commit o un autor inválido** da `REGISTRO_DESTINO_INCOHERENTE`.\n\n**Hoy no hace nada.** `saly` sigue apagado y el validador no deja encenderlo, así que T7 responde `DESTINO_DESHABILITADO` antes de llegar aquí.\n\n**Las tres expresiones de borradores generados** (`request_lifecycle`, `closed_request_drafts` e `intervention_report`) aceptan `chain-destination`, junto a `chain-programmer`: el borrador pertenece a su pedido, se cierra si el pedido se cierra y aparece en su informe. `intervention_report.py` está vigilado por huella en `test_s2_r1`: cambia una sola línea, con el visto bueno del owner, y se actualiza la huella.\n\n**Qué hacía y qué conserva (regla 8).** Sin etiqueta de destino, T7, su barrido y CP3.6 hacen lo mismo que antes: 0 lecturas y 0 llamadas nuevas. El paso nuevo de `t7-request.yml` termina sin hacer nada si no hay lista de pendientes. Política C no etiqueta el borrador. Las pruebas de CHG-1221 que decían «nadie usa aún el prefijo» ahora comprueban quién lo usa.\n\n**Presupuesto de API.** 0 hoy. Con un destino encendido, 4 lecturas por borrador (issue, eventos, permiso y main del producto) más las de cualquier borrador de CP3.6.\n\n**Pruebas (sin red, sin token).** `pilot/test_chg1225_destination_draft.py`: contenido exacto; permiso, etiqueta, issue cerrado y commit inválido; `saly` apagado; campos falsos; un solo borrador; lista falsa y otro repo; T7 saca el pedido sin fallar la corrida; el barrido no retrasa a otro pedido y retoma el registrado; el borrador pertenece solo a su pedido.\n\n**Límites y lo que no se probó.**\n- El borrador real en GitHub y su paso por el Train: no hay ningún destino encendido.\n- El `main` del producto se lee con el token del job, que alcanza para un repo público. Uno privado necesita la App de la ruta (E4).\n- Si el owner cierra el borrador sin fusionarlo y deja la etiqueta, el barrido crea otro. Para descartarlo se quita la etiqueta.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/t7-request.yml",
+      "pilot/orchestrator/closed_request_drafts.py",
+      "pilot/orchestrator/destination_draft.py",
+      "pilot/orchestrator/intervention_report.py",
+      "pilot/orchestrator/request_destination.py",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/orchestrator/t7_pending_reconcile.py",
+      "pilot/test_chg1204_route_identity.py",
+      "pilot/test_chg1209_identity_zone4b.py",
+      "pilot/test_chg1224_destination_controls.py",
+      "pilot/test_chg1225_destination_draft.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1225.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1647"
+  }
+}

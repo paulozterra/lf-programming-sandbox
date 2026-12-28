@@ -1090,7 +1090,7 @@ def request_ids_for_pr(branch: str, paths: list[str], *, root: Path = ROOT) -> s
         unresolved()
     direct = re.fullmatch(r"lf/request/(req-[1-9][0-9]*)", branch)
     # CHG-1029: chain-programmer is the owner-merged programmer assignment draft.
-    generated = re.fullmatch(r"lf/(?:chain-complete|chain-blocked|chain-terminal|chain-programmer|evidence)/(req-[1-9][0-9]*)-[0-9a-f]{12}", branch)
+    generated = re.fullmatch(r"lf/(?:chain-complete|chain-blocked|chain-terminal|chain-programmer|chain-destination|evidence)/(req-[1-9][0-9]*)-[0-9a-f]{12}", branch)
     if direct or generated:
         owner = (direct or generated).group(1)
         if requests and requests != {owner}:

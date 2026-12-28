@@ -598,8 +598,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1207 (E0, PR 4, aprobado por el owner el 23/12/2026): el correo y los nombres
     # del bot y el asunto del merge del Train se leen de pilot/config/route_identity.py,
     # con los mismos valores; nada más cambia (test_chg1207_identity_zone3).
+    # CHG-1225 (E2-e): el borrador lf/chain-destination/<req>-<sha12> pertenece a su
+    # pedido, como chain-programmer; nada más cambia (test_chg1225_destination_draft).
     "pilot/orchestrator/intervention_report.py":
-        "7d6559d119f4f86f340a9383677946c5573519c196ca725f77b911608e830336",
+        "6c3506dcc531aa085d0e02fc4e331066b5387186163e038ea2af17a44ca41640",
     # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
     # Worker admits a successor attempt while its effective attempts stay
     # under its row's budget (lot_recovery.require_available; with budget 1,

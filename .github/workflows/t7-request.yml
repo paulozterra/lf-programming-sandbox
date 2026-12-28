@@ -97,7 +97,8 @@ jobs:
           if [ -s "$RUNNER_TEMP/t7-requests.txt" ]; then
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_destination.py \
               --t7-filter "$RUNNER_TEMP/t7-requests.txt" \
-              --blocked "$RUNNER_TEMP/t7-destination-blocked.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+              --blocked "$RUNNER_TEMP/t7-destination-blocked.txt" \
+              --pending "$RUNNER_TEMP/t7-destination-pending.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           if [ ! -s "$RUNNER_TEMP/t7-requests.txt" ]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
@@ -113,6 +114,15 @@ jobs:
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/t7_entry.py --root . \
               --request-id "$slug" --base-head-sha "$base"
           done < "$RUNNER_TEMP/t7-requests.txt"
+      - name: Write the destination draft of a request that has none yet
+        # CHG-1225 (E2-e): lf/chain-destination/<request>-<sha12>, owner-merged.
+        # No file (every request of the sandbox): nothing is read or written.
+        if: always()
+        shell: bash
+        run: |
+          [ -s "$RUNNER_TEMP/t7-destination-pending.txt" ] || exit 0
+          python3 -m pilot.workflow_entrypoint pilot/orchestrator/destination_draft.py \
+            --pending "$RUNNER_TEMP/t7-destination-pending.txt" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish visible-test/contract report on the request issue
         # CHG-0889: blocked or not (unbound cases are a published warning).
         # Never changes the admission's outcome.
