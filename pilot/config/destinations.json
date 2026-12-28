@@ -1,0 +1,13 @@
+{
+  "schema_version": "LF_ROUTE_DESTINATIONS_V1",
+  "destinations": {
+    "sandbox": {
+      "repo": "paulozterra/lf-programming-sandbox",
+      "project": "sandbox",
+      "mode": "in_repo",
+      "label": null,
+      "enabled": true,
+      "registry_path": "pilot/registry/implemented.json"
+    }
+  }
+}

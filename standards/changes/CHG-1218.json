@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1218",
+  "title": "E1-b: la lista cerrada de destinos (solo el sandbox), el destino del pedido y LF_ACTIVE_PROJECT",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (27/12/2026): división de E1 en cuatro PR; E1-b, destinations.json con el sandbox como único destino, lector del destino del pedido y LF_ACTIVE_PROJECT; por el Train."
+  },
+  "reason": "Segundo PR de E1 (destino por pedido), con la división aprobada por el owner el 27/12/2026. Va por el Train. Sobre main `c3540053`, que ya tiene E1-a (CHG-1217).\n\n**Qué agrega.**\n- **`pilot/config/destinations.json`** (`LF_ROUTE_DESTINATIONS_V1`): la lista cerrada de destinos. En E1 tiene uno solo, `sandbox`: repo `paulozterra/lf-programming-sandbox`, proyecto `sandbox`, `mode: in_repo`, sin etiqueta, habilitado y con el registro `pilot/registry/implemented.json`.\n- **`pilot/config/destinations.py`**, que lee y valida esa lista:\n  - los valores de `sandbox` tienen que ser los de la ruta (`route_identity.ROUTE_REPO`) y los del registro (`implemented_registry.REGISTRY_FILE`); si no, `DESTINATIONS_INVALID`. El archivo nunca puede apuntar a otro repo sin que la carga falle;\n  - en E1 `sandbox` es el único destino aceptado: un destino `remote` se rechaza hasta E2;\n  - rechaza claves duplicadas, esquema distinto, claves de más o de menos, y enlaces simbólicos;\n  - `label_destination(etiqueta)`: el destino habilitado que nombra una etiqueta. En E1 siempre `None`, porque `sandbox` no lleva etiqueta;\n  - `request_destination(pedido)`: sin `pilot/runs/<pedido>/destination.json`, el destino es `sandbox`, como hoy. Un archivo que exista tiene que nombrar un destino habilitado que lleve etiqueta; en E1 no hay ninguno, así que da `REGISTRO_DESTINO_INCOHERENTE`. En E1 nadie lo escribe: el borrador que lo escribe es E2.\n- **`project_config.active_project()`** acepta `LF_ACTIVE_PROJECT` solo si es el proyecto de un destino habilitado (en E1, `sandbox`); cualquier otro valor, incluido el vacío, se rechaza. **Sin la variable no se lee nada nuevo:** los árboles parciales de `ci.yml` (cp3-2, p4, cp33) y `f5-package.yml`, que copian solo `active_project.json` y el perfil, siguen funcionando. Ningún workflow pone la variable.\n\nNada usa todavía `label_destination` ni `request_destination`: los usa E1-c.\n\n**Regla 8.**\n\n| Pieza | Antes | Después |\n|---|---|---|\n| `active_project()` | lee `active_project.json` | igual sin la variable; con ella, solo un destino habilitado |\n| `storage()`, `repo_storage()`, perfiles | — | sin cambios |\n| `destinations.json`, `destinations.py` | — | nuevos, sin lectores en producción todavía |\n| `test_chg1209_identity_zone4b` | lista de archivos que leen `route_identity` | suma `destinations.py` |\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n|---|---|---|---|---|---|\n| `destinations.json` | — | `destinations.py` | nuevo | — | `test_chg1218_destinations` |\n| `destinations.py` | `route_identity` (por ruta) | `project_config` (con la variable), E1-c | nuevo | E1-c lo importa | ídem |\n| `active_project()` | `active_project.json`; con la variable, `destinations.py` | todo `storage()` | rama nueva solo con la variable | sin variable, igual | ídem, árboles parciales |\n\n**Presupuesto de API.** Ninguna llamada: lee archivos del repo.\n\n**Pruebas** (`pilot/test_chg1218_destinations.py`, 28 casos, sin red ni token):\n- `sandbox` coincide con la ruta, el registro y `active_project.json`;\n- 15 formas inválidas de la lista se rechazan, más claves duplicadas, archivo ausente y enlace simbólico;\n- en E1 toda etiqueta es desconocida;\n- sin `destination.json` el destino es `sandbox`. Además, ningún archivo de `pilot/runs/` en main `14f9e034` es un `destination.json`; se lee pinchado a ese commit, como exige CHG-0972;\n- cualquier `destination.json` en E1 es incoherente, también uno mal formado;\n- sin la variable, `active_project()` no abre `destinations.json`, y un árbol parcial funciona;\n- con la variable solo vale `sandbox`, y sin `destinations.json` se rechaza;\n- ningún workflow pone la variable;\n- los módulos cargan solos desde una copia limpia con `python3 -I`.\n\nPasan también las pruebas de `pilot/config`, las de T54, `test_pg37_evidence` (árbol parcial) y la lista grande del CI.\n\n**Lo que no se probó.** Un job real con `LF_ACTIVE_PROJECT` puesto: ningún workflow lo pone en E1. Lo pondrá el job que resuelva un pedido con destino, en E2 o después.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/destinations.json",
+      "pilot/config/destinations.py",
+      "pilot/config/project_config.py",
+      "pilot/test_chg1209_identity_zone4b.py",
+      "pilot/test_chg1218_destinations.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1218.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1637"
+  }
+}

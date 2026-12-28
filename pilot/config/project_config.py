@@ -357,8 +357,34 @@ CONFIG_ROOT = ROOT
 ACTIVE_PROJECT_PATH = "pilot/config/active_project.json"
 
 
+# CHG-1218 (E1-b): the job that resolves a request may name its project in
+# this variable; it is accepted only if it is the project of an enabled
+# destination of pilot/config/destinations.json. Without the variable nothing
+# new is read: partial trees that copy only active_project.json keep working.
+ACTIVE_PROJECT_ENV = "LF_ACTIVE_PROJECT"
+
+
+def _override_project(value: str, root: Path) -> str:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "lf_route_destinations", Path(__file__).resolve().parent / "destinations.py")
+    destinations = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(destinations)
+    try:
+        allowed = destinations.enabled_projects(root=root)
+    except destinations.DestinationError:
+        _deny()
+    if not PROJECT_ID.fullmatch(value) or value not in allowed:
+        _deny()
+    load(value, root=root)
+    return value
+
+
 def active_project(*, root: Path = ROOT) -> str:
     root = Path(root)
+    import os
+    if ACTIVE_PROJECT_ENV in os.environ:
+        return _override_project(os.environ[ACTIVE_PROJECT_ENV], root)
     _path(ACTIVE_PROJECT_PATH, root)
     file = root / ACTIVE_PROJECT_PATH
     if not file.is_file():
