@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1127",
+  "title": "La auditoría muestra las reglas cumplidas y no cumplidas, con la regla oficial y su versión",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): mostrar en la auditoría qué reglas se cumplieron y guardar el código y la versión de la regla oficial."
+  },
+  "reason": "Encargo del owner (28/12/2026, revisión de la ruta, presentación SALY \"Modelo de trabajo\"): después de programar, la auditoría debe mostrar qué reglas se cumplieron y cuáles no, y la evidencia debe volver a la regla por ID y versión. Respuesta del owner: \"las preguntas para mi -> si\" (agregar la tabla y guardar código y versión de la regla oficial, solo eso).\n\nPROBLEMA: la auditoría ya escribe una tarea RULE:<código> por regla con motivo CUMPLE / CUMPLE parcial / INCUMPLE, pero ese veredicto vive solo en el texto del motivo. En req-1571 (Inicio de Saly) el H_REPORT dice que las 23 reglas están cubiertas y que no queda ninguna pendiente, mientras la auditoría encontró 2 reglas que no se cumplen y 4 a medias; 2 reglas diferidas ni aparecen. En los 11 informes de main hay 18 reglas con CUMPLE parcial o INCUMPLE sin ningún hallazgo propio ni citado: lo que se cumple a medias sin hallazgo nunca vuelve a corrección. Las reglas de la ficha no tienen versión ni regla oficial.\n\nQUÉ CAMBIA:\n- pilot/audit/rule_verdicts.py (nuevo, solo lectura): saca el veredicto del inicio del motivo (CUMPLE, CUMPLE_PARCIAL, INCUMPLE, DIFERIDA, NO_EVALUADA, SIN_FORMATO), junta todas las reglas del libro de reglas del pedido (state.json rule_ledger, también las diferidas), el código leído y las pruebas medidas (evidence_catalog), los casos del examen de cada lote, los hallazgos de la regla (y los que el motivo cita) y a quién vuelve cada uno (DEFECT a Programación, GOVERNANCE_GAP a Análisis y al equipo funcional, diferida al owner). Avisos: RULE_VERDICT_UNFORMATTED, RULE_VERDICT_WITHOUT_FINDING (salvo riesgo aceptado), RULE_VERDICT_CONTRADICTS_FINDING, RULE_VERDICT_NO_TASK. CLI --request <pedido> imprime la tabla Reglas cumplidas.\n- validate_report.py: muestra los avisos en rule_verdict_warnings, fuera de validate(); con --strict-rule-verdicts son errores. Ningún workflow lo enciende todavía.\n- auditor_job.py: el PR de auditoría que publica el bot lleva la tabla, y el comentario del issue su resumen. Si la tabla no se puede armar, se publica igual.\n- analysis/official_rule_refs/<ficha>.json (nuevo, SBX_OFFICIAL_RULE_REFS_V1): por regla SBX, el código y el número de versión de la regla oficial, o SIN_REGLA_OFICIAL. Solo código y versión, nunca contenido del Núcleo. Fuera de analysis/fixtures/ para no cambiar el SOURCE_PIN de ninguna ficha. Primer archivo: sbx_saly_home, con sus 23 reglas en SIN_REGLA_OFICIAL (lectura de solo lectura del Núcleo al 28/12/2026: ningún nodo ni regla de Inicio).\n- AUDITOR.md §3 y §5, auditor_prompt.md: formato fijo del motivo y hallazgo obligatorio para lo parcial o incumplido.\n\nREGLA 8: (1) Antes, la tarea RULE: con su motivo libre era el único registro del veredicto; validate_report fallaba solo por sus controles; el PR y el issue de auditoría daban conteos. (2) Todo se conserva: validate() no cambia, los avisos no fallan nada, el texto del PR empieza igual (prefijo del guardia) y la tabla va al final; ningún archivo de ficha ni su pin cambia. (3) Ensayo sobre los 11 informes reales de main: la tabla de req-1571 da 15 cumplen, 4 parcial, 2 no cumplen y 2 diferidas, con un solo aviso (THEME-RESOLUTION, motivo \"CUMPLE en Inicio\"); req-1520 da 24/2/4 con 1 no evaluada y 1 diferida y sin avisos. El modo estricto queda apagado hasta probarlo con la próxima auditoría real.\n\nPruebas sin red: test_chg1127_rule_verdicts, más test_a5_auditor_job, test_t49_1_audit y test_t46_audit_stage.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "analysis/official_rule_refs/README.md",
+      "analysis/official_rule_refs/sbx_saly_home.json",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/auditor_job.py",
+      "pilot/audit/auditor_prompt.md",
+      "pilot/audit/rule_verdicts.py",
+      "pilot/audit/test_chg1127_rule_verdicts.py",
+      "pilot/audit/validate_report.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1127.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/0"
+  }
+}

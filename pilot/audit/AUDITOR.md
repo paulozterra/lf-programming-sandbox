@@ -41,6 +41,16 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
   y seguir a sus dependencias (servicios reutilizados, contratos, consumidores).
 - **Una tarea por regla** (`RULE:<código>`): `VERIFIED` con evidencia y motivo
   `CUMPLE` / `CUMPLE parcial` / `INCUMPLE: ver <hallazgo>`; otro estado exige motivo.
+  **Veredicto por regla (CHG-1127):** el motivo empieza exactamente con `CUMPLE:`, `CUMPLE parcial:`,
+  `INCUMPLE:`, `DIFERIDA:` o `NO_EVALUADA:` (nada de "CUMPLE en…" ni "CUMPLE por…"). Un `INCUMPLE` o un
+  `CUMPLE parcial` tiene al menos un hallazgo con `code` `RULE:<esa regla>` o lo cita en el motivo
+  (`ver F-…`), o un riesgo aceptado del owner: lo que se cumple a medias sin hallazgo no vuelve a corrección.
+  Un `CUMPLE` no tiene un `DEFECT` de su misma regla. `pilot/audit/rule_verdicts.py --request <pedido>`
+  arma la tabla "Reglas cumplidas" (todas las reglas del libro, también las diferidas: veredicto, regla
+  oficial y versión si la ficha la declara en `analysis/official_rule_refs/`, código leído, pruebas medidas,
+  examen del lote, hallazgos y a quién vuelve: un `DEFECT` a Programación, un `GOVERNANCE_GAP` a Análisis y al
+  equipo funcional). `validate_report.py` muestra los avisos en `rule_verdict_warnings`; con
+  `--strict-rule-verdicts` son errores (apagado hasta ensayarlo con un pedido real, regla 8).
 - Revisar también cómo Análisis asignó cada regla a los lotes (`lots.json`).
 - **Foco: reglas no examinables (CHG-0911).** Si el resultado de un criterio lleva
   `FOCO_AUDITORIA:NO_EXAMINABLE:<motivo>`, el examen oculto del lote no la probó
@@ -160,6 +170,7 @@ Las dos validaciones deben dar `PASS` / `AUDIT_REPORT_VALID`.
   `audit-report`, que valida el EKB en vivo). Si pasa: etiqueta `ready-to-merge`.
 - Comentar en el issue: enlace al PR y resumen en español
   `Alcance | Hallazgos (n, severidad) | Reglas cumplidas/parciales/incumplidas | Límites`.
+  El bot agrega al PR la tabla "Reglas cumplidas" y al issue su resumen (CHG-1127).
 - Al fusionarse el informe, `audit-request.yml` cierra el issue solo.
 
 ## 5.1 Publicar por el bot (`audit-publish.yml`) — en ensayo
