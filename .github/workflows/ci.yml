@@ -595,6 +595,9 @@ jobs:
       # CHG-1222 (E2-b): the saly product's profile, inert until its destination is enabled.
       - name: CHG-1222 saly profile (inert)
         run: python3 -m pytest -q pilot/config/test_chg1222_saly_profile.py -p no:cacheprovider
+      # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
+      - name: CHG-1223 saly destination (off) and its fichas
+        run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider
       # CHG-1250 (P2 del Harness): adapter to lf-validation-report/v1, shadow only.
       - name: CHG-1250 validation report adapter (shadow)
         run: python3 -m pytest -q pilot/harness/test_chg1250_validation_adapter.py -p no:cacheprovider
