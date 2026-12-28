@@ -109,7 +109,15 @@ def report(name: str, outcome: dict, diagnostic: dict) -> None:
 # passes, seconds, PIDs alive or reaped as zombies) with whether the app ports
 # are still listening, each visible command and each oracle run, with the
 # seconds since the area started. Diagnostic only: verdicts are unchanged.
-APP_PORTS = (8080, 3000)    # playwright_gate BACKEND_PORT, FRONTEND_PORT
+APP_PORTS = (8080, 3000)    # playwright_gate BACKEND_PORT, FRONTEND_PORT (the sandbox's)
+
+
+def app_ports(project: str | None = None) -> tuple:
+    """CHG-1120 (E3 A3): the service ports of the project's components, maven
+    first, as the profile gives them (the sandbox: APP_PORTS, (8080, 3000))."""
+    from pilot.config import project_config as pc
+    items = sorted(pc.components(project).items(), key=lambda kv: (kv[1]["kind"] != "maven", kv[0]))
+    return tuple(dict.fromkeys(pc.component_commands(item, project)["service"]["port"] for _, item in items))
 # A visible command slower than this prints its sanitized output tail. The
 # canary also asks Maven (MAVEN_ARGS, logging only) for timestamped transfer
 # and resolver lines, which -q would hide, so a slow mvn shows what it waited on.
@@ -134,7 +142,7 @@ def timeline_line(name: str, offset: float, event: dict) -> str:
     head = f"[canary {name} +{offset:.1f}s] {kind}"
     if kind == "cleanup":
         alive = ",".join(f"{a['pid']}:{a['state']}:{a['comm']}" for a in event["alive"]) or "-"
-        ports = " ".join(f"{port}={'busy' if listening(port) else 'free'}" for port in APP_PORTS)
+        ports = " ".join(f"{port}={'busy' if listening(port) else 'free'}" for port in app_ports())
         return (f"{head} {event['outcome']} passes={event['passes']} {event['seconds']}s "
                 f"alive={alive} zombies={len(event['zombies'])} {ports}")
     if kind == "visible":

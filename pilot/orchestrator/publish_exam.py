@@ -1527,6 +1527,7 @@ def rehearse(root: Path, a, v2: bool):
     if reference_gate is not None:
         reference_gate()
     environment_doctor(root, a.request, a.task, a.python)   # CHG-0755: before any case
+    prepare_lot_cache(root, a.request, a.task, a.worktree)   # CHG-1120: only when declared
     # The reference must also pass the lot's VISIBLE commands, exactly as
     # the T40 rehearsal will run them (req-652: a BACKEND reference without
     # contract operations passed its own exam but failed T40).
@@ -1541,6 +1542,41 @@ def rehearse(root: Path, a, v2: bool):
     finally:
         _drop_visible_state()
     return raw, results, signal
+
+
+# CHG-1120 (E3 A3): reported by the examiner canary (diagnostic only).
+CACHE_DIAGNOSTIC = None
+
+
+def prepare_lot_cache(root: Path, request: str, task: str, worktree: Path) -> list:
+    """Before the visible preflight: the goals the lot's component declares in
+    commands.prepare_cache, on a separate copy of the worktree, with the
+    visible commands' environment (maven_cache_prepare). The sandbox declares
+    none: nothing runs. Not counted in the visible time budget."""
+    from pilot.orchestrator import maven_cache_prepare
+    area = lot_area(storage_path("requests_root", root=root) / request, task)
+    if area is None:
+        return []
+    commands = maven_cache_prepare.lot_prepare_commands(area)
+    if not commands:
+        return []
+    with tempfile.TemporaryDirectory(prefix="lf-exam-cache-env-") as runtime:
+        env = visible_env(Path(runtime))
+        # A goal of the Flyway Maven plugin reads FLYWAY_*: the same disposable
+        # database the exam gets (DB_URL is JDBC); the preflight cleans it next.
+        if env.get("DB_URL"):
+            env.update(FLYWAY_URL=env["DB_URL"], FLYWAY_USER=env.get("DB_USERNAME", ""),
+                       FLYWAY_PASSWORD=env.get("DB_PASSWORD", ""))
+        try:
+            rows = maven_cache_prepare.prepare(worktree, commands, env)
+        except maven_cache_prepare.CachePrepareError as exc:
+            if CACHE_DIAGNOSTIC is not None:
+                CACHE_DIAGNOSTIC(exc.args[1])
+            raise ExamBlocked("EXAM_" + exc.args[0]) from None
+    if CACHE_DIAGNOSTIC is not None:
+        CACHE_DIAGNOSTIC(rows)
+    print("EXAM_CACHE_PREPARED:" + ",".join(f"{r['index']}={r['seconds']}s" for r in rows), file=sys.stderr)
+    return rows
 
 
 def lifecycle_api(path):

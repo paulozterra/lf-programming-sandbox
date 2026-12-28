@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1120",
+  "title": "E3 A3: el examinador toma del perfil el comando de formato, la caché preparada y los puertos; llega al Worker por lf_rule_gate y api_lot",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): grupo A de E3; A3, format_command también lo usan lf_rule_gate.py y api_lot.py, así que llega al Worker: decirlo, probar bytes iguales en esos usos y agregar el ensayo reference-lot."
+  },
+  "reason": "Tercer PR del grupo A de E3 (decisiones D2 y D8 del owner). `register_task_context.format_command(project)` toma el argv de `commands.format_check` del componente BACKEND maven del perfil; el sandbox, sin bloque, recibe el de hoy byte a byte (`mvn -B -q -f apps/time-service/pom.xml spotless:check`, 600 s, 16 000 bytes). ESTE PR LLEGA AL WORKER: `lf_rule_gate.py` (crédito de STD-BE-05) y `api_lot.py` (admisión de lotes CONTRATO e INFRA) leen `format_command()`, igual que la registración (`register_task_context`) y `publish_exam.standards_commands`; `format_command_parity.py` prueba que los cuatro usos dan los mismos bytes que main sobre todos los datos guardados. Nuevo `maven_cache_prepare.py`: antes del preflight visible, `publish_exam.rehearse` corre los objetivos de `commands.prepare_cache` del componente del lote en una copia aparte de los archivos versionados (nunca en el árbol examinado: no deja `target/` ni reutiliza uno hecho con otro repositorio local); el sandbox declara `[]` y no corre nada nuevo. `exam_canary.app_ports()` sale del perfil (el sandbox sigue en 8080 y 3000). El canario de Quarkus corre el camino real con el perfil de prueba activo, sin sustituir `standards_commands`. Nota para B3: si un comando visible falla, el servicio que dejó vivo `component_service.py` dura hasta su plazo; el examen oculto del Worker solo corre tras un intento con todos los visibles en PASS, cuyo `start` toma el puerto del sobrante y cuyo `stop` lo apaga; `publish_exam` mata a los sobrevivientes como subreaper; y al borrarse el directorio temporal del Worker el sobrante se apaga en segundos. B3 debe arrancar el servicio del examen oculto también con `component_service.py` (o comprobar el puerto libre) y no con un arranque propio. No toca `standards/tools/`, `pilot/sandbox_train*.py`, `route_identity.py`, `vendor/`, los archivos de E1 ni `route-rehearsal.yml`.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/exam_canary_quarkus.py",
+      "pilot/orchestrator/format_command_parity.py",
+      "pilot/orchestrator/maven_cache_prepare.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/test_chg1120_examiner_profile.py",
+      "pilot/worker_v08/register_task_context.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1642"
+  }
+}
