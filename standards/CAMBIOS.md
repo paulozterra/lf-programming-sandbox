@@ -611,7 +611,7 @@
 | CHG-1119 | ADDITIVE | E3 A2: el generador toma del perfil los comandos de cada componente; component_service mantiene vivo y apaga siempre un servicio en primer plano |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1640 |
 | CHG-1120 | ADDITIVE | E3 A3: el examinador toma del perfil el comando de formato, la caché preparada y los puertos; llega al Worker por lf_rule_gate y api_lot |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1642 |
 | CHG-1121 | TIGHTENING | Reglas hexagonales (STD-BEQ) y skill quarkus-hexagonal solo para el proyecto saly | skill 0.1.0 → 0.2.0, tool None → None, tool None → None | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1650 |
-| CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/0 |
+| CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1656 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
