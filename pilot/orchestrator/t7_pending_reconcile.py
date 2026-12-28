@@ -284,7 +284,11 @@ def select(*, root: Path = ROOT) -> str | None:
             return value
         if request_state(request, recording, root=root) != OPEN:
             continue
-        hold = request_destination.admission_code(request, seen.get("issue"), root=root)
+        # CHG-1224: the label's author is read only for a destination that is on.
+        hold = request_destination.admission_code(
+            request, seen.get("issue"), root=root,
+            events=lambda number: chain_lots.api_list(f"issues/{number}/events"),
+            permission=lambda login: chain_lots.api(f"collaborators/{login}/permission"))
         if hold is not None:
             # A blocked destination is never dispatched; the owner removes the label.
             print(f"T7_DESTINATION_HOLD:{request}:{hold}", file=sys.stderr)

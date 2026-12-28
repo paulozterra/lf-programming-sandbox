@@ -642,6 +642,7 @@
 | CHG-1221 | EDITORIAL | E2-a: destinations.json y destinations.py en el candado del Train y prefijo lf/chain-destination/ |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1643 |
 | CHG-1222 | ADDITIVE | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1644 |
 | CHG-1223 | ADDITIVE | E2-c: destino saly apagado, solo con la ficha SALY-LOGIN-B2B |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1647 |
+| CHG-1224 | ADDITIVE | E2-d: T7 rechaza un destino apagado, una ficha no habilitada o una etiqueta que no puso un administrador |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1659 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
