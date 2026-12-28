@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1220",
+  "title": "E1-d: la clave de duplicados con el destino del pedido",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (27/12/2026): división de E1 en cuatro PR; E1-d, clave de duplicados (destino, pantalla) y control del registro; por el Train."
+  },
+  "reason": "Cuarto y último PR de E1 (destino por pedido), con la división aprobada por el owner el 27/12/2026. Va por el Train. Apilado sobre E1-c (CHG-1219, #1638).\n\n**Qué hace.**\n- **La clave de duplicados pasa de la pantalla sola a (destino, pantalla)** en `pilot/request_duplicate.py`. El destino sale de las etiquetas del issue que ya trae la lista de pedidos abiertos, así que no agrega ninguna lectura.\n  - Sin etiqueta `lf-destino-*`, el destino es `sandbox` y no se lee `destinations.json`: el resultado es el mismo de hoy.\n  - Los nombres se comparan en minúsculas, como hace GitHub y como en CHG-1219.\n  - Una etiqueta desconocida, o dos, forman su propia clave. T7 bloquea ese pedido de todos modos (CHG-1219), pero no debe esconder un pedido para otro destino ni quedar escondido por él.\n- **Control del registro en el CI:** ninguna entrada de `pilot/registry/implemented.json` tiene un `destination` distinto de `sandbox`, y el sandbox es el único destino habilitado. La prueba vale con cualquier estado del registro en E1, como pide la lección `PRUEBA_ATADA_AL_REGISTRO_VIVO` (CHG-1153).\n- **Los registros por pantalla no se tocan** (`rule_ledger` en `state.json`, `visual_ledger`, `ficha_gap_reviews.json`, `finding_closures`, `implemented.json`): con un solo destino, una fila sin destino cuenta como `sandbox` y no se reescribe ninguna. Sus lectores quedan para E4, junto al registro del lado remoto.\n\n**Regla 8.**\n\n| Pieza | Antes | Después |\n|---|---|---|\n| `request_duplicate.candidate` | mismo texto normalizado, misma pantalla, menos de 24 h | lo mismo y además el mismo destino; sin etiquetas de destino, igual |\n| `issue_intake` | llama a `candidate` | sin cambios |\n| registro de implementados | — | un control en el CI, sin cambios en el archivo |\n\n**Mapa de piezas.**\n\n| Pieza | De qué depende | Quién la usa | Qué cambia | Cómo se reconecta | Prueba |\n|---|---|---|---|---|---|\n| `request_duplicate.py` | `destinations.py` (por ruta, una vez), etiquetas del issue | `issue_intake` (T9) | clave (destino, pantalla) | sin etiqueta, igual | `test_chg1220_duplicate_destination`, `test_t12_concurrency` sin cambios |\n| `implemented.json` | — | registro, T7, CP3.4 | nada | — | control del destino en el CI |\n| `test_chg1209_identity_zone4b` | — | CI | suma el lector nuevo | — | la propia prueba |\n\n**Presupuesto de API:** 0 llamadas nuevas. La clave usa las etiquetas que ya vienen en la lista de pedidos abiertos.\n\n**Pruebas** (`pilot/test_chg1220_duplicate_destination.py`, 13 casos, sin red ni token):\n- sin etiquetas de destino, o con otras etiquetas, el resultado es el de antes;\n- el camino sin etiqueta no lee `destinations.json`;\n- otro destino no es duplicado: con etiqueta contra sin etiqueta, en los dos sentidos, dos etiquetas distintas y una contra dos;\n- el mismo destino y la misma pantalla sí lo son, también con otras mayúsculas o con las etiquetas en otro orden;\n- datos raros en las etiquetas cuentan como sandbox;\n- el registro no tiene otro destino.\n\n**Ensayo real, en local,** con lecturas reales y sin escrituras: los 30 pedidos `lf-request` del repo (1 lectura), todos tratados como abiertos para ponerlos frente a frente, con la clave de main y con la nueva. Los 28 que se pueden leer dan el mismo resultado, con 12 duplicados encontrados por las dos; 2 no tienen el formulario y se saltan igual en los dos lados. Ningún pedido tiene una etiqueta de destino.\n\n**Lo que no se probó.**\n- Un pedido real con etiqueta de destino: el owner no quiere pedidos por ahora.\n- La marca de duplicado en un issue real (`mark`), que no cambia.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/request_duplicate.py",
+      "pilot/test_chg1209_identity_zone4b.py",
+      "pilot/test_chg1220_duplicate_destination.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1220.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
