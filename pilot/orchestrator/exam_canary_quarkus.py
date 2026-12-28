@@ -29,6 +29,7 @@ never EXAM_READY_TO_PUBLISH and never turns the verdict green.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -93,7 +94,8 @@ EXPECTED_CODES = {
 FINDINGS = {
     "std-be-05-spotless-check": {
         "file": "pilot/worker_v08/register_task_context.py", "function": "format_command",
-        "today": "every BACKEND lot gets mvn -f <sandbox BACKEND build_file> spotless:check",
+        "today": "every BACKEND lot gets mvn -f <sandbox BACKEND build_file> spotless:check "
+                 "(until CHG-1120: format_command now reads the profile)",
         "profile": "the product component's build file, Maven settings (-s) and its format goal",
         "via": "pilot/orchestrator/publish_exam.py standards_commands",
     },
@@ -179,12 +181,8 @@ def generator_probe(area: str, paths: list[str], *, raw: bool = False) -> dict:
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
-    from pilot.config import project_config as pc
     from pilot.orchestrator.generate_chain import acceptance
     profile = json.loads((FIXTURES / "project.json").read_text("utf-8"))
-    real = pc._repo_config
-    pc._repo_config = lambda project=None: (json.loads(json.dumps(profile))
-                                            if project == profile["project_id"] else real(project))
 
     def run(**extra) -> dict:
         try:
@@ -193,14 +191,12 @@ def generator_probe(area: str, paths: list[str], *, raw: bool = False) -> dict:
             return {"blocked": str(exc).split("\n")[0][:200]}
         return {"commands": [{"name": c["name"], "argv": " ".join(c["argv"])} for c in commands],
                 "raw": commands}
-    try:
+    with active_profile():
         if area != "DATA":
             found = run()
         else:
             found = run(data_chain=[])
             found["flyway_restart"] = run(data_chain=[], data_flyway=True)
-    finally:
-        pc._repo_config = real
     if not raw:
         found.pop("raw", None)
         found.get("flyway_restart", {}).pop("raw", None)
@@ -215,7 +211,27 @@ def _finding(status: str, seen: list[dict]) -> str | None:
     return None
 
 
-def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = None) -> dict:
+@contextlib.contextmanager
+def active_profile():
+    """The test profile's components (fixtures/quarkus_canary/project.json)
+    in place of the active project's, for this process only: what E2 will do
+    with LF_ACTIVE_PROJECT for the real product profile. The storage (data
+    root, request folders) stays the active project's, read from its file."""
+    from pilot.config import project_config as pc
+    profile = json.loads((FIXTURES / "project.json").read_text("utf-8"))
+    pc.validate(profile)
+    name = profile["project_id"]
+    real_config = pc._repo_config
+    pc._repo_config = lambda project=None: (json.loads(json.dumps(profile))
+                                            if project in (None, name) else real_config(project))
+    try:
+        yield profile
+    finally:
+        pc._repo_config = real_config
+
+
+def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = None,
+             prepare: bool = True) -> dict:
     from pilot.orchestrator import exam_canary as ec
     from pilot.orchestrator import publish_exam as pe
     from pilot.orchestrator.exam_convention_v2 import exit_map
@@ -248,8 +264,20 @@ def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = 
         os.environ["MAVEN_ARGS"] = " ".join(filter(None, (saved[3], *ec.MAVEN_TRACE_ARGS)))
         if leave_out == "std-be-05-spotless-check":
             pe.standards_commands = lambda folder, task, commands: []
+        prepared: list = []
+        pe.CACHE_DIAGNOSTIC = prepared.extend
+        # The empty-cache finding (CHG-1117) is kept apart: there publish_exam's
+        # own preparation (CHG-1120) is switched off, as for a profile without
+        # prepare_cache; with "prepared" it runs, as for a real lot.
+        real_prepare = pe.prepare_lot_cache
+        if not prepare:
+            pe.prepare_lot_cache = lambda *a, **k: []
         try:
-            _, results, _ = pe.rehearse(data_root, args, True)
+            # CHG-1120 (E3 A3): the real path. The lot's project is the test
+            # profile, so publish_exam's own STD-BE-05 command and cache
+            # preparation come from core's commands (not a substitute).
+            with active_profile():
+                _, results, _ = pe.rehearse(data_root, args, True)
             status, killed = "EXAM_READY_TO_PUBLISH", len(results) - 1
             # Which failure code each case ended with (the fixtures are public).
             codes = {str(exit_code): code for code, exit_code in
@@ -260,6 +288,8 @@ def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = 
             status, killed = str(exc), None
         finally:
             pe.VISIBLE_DIAGNOSTIC, pe.CLEANUP_DIAGNOSTIC, pe.standards_commands = saved[:3]
+            pe.CACHE_DIAGNOSTIC = None
+            pe.prepare_lot_cache = real_prepare
             if saved[3] is None:
                 os.environ.pop("MAVEN_ARGS", None)
             else:
@@ -283,17 +313,24 @@ def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = 
         outcome["visible_failed"] = {"argv": " ".join(map(str, seen[-1]["argv"])),
                                      "ended": seen[-1]["ended"],
                                      "tail": ec.sanitize_lines(seen[-1]["tail"] or "", 25)}
+    outcome["cache_prepared"] = prepared
     finding = _finding(status, seen)
     if finding:
         outcome["finding"] = finding
     return outcome
 
 
+# CHG-1120: whether publish_exam's own cache preparation runs (main() sets it
+# from --cache: off for "empty", the CHG-1117 finding kept apart).
+PREPARE = True
+
+
 def run(name: str, worktree: Path, python: str) -> dict:
-    outcome = rehearse(name, worktree, python)
+    prepare = PREPARE
+    outcome = rehearse(name, worktree, python, prepare=prepare)
     outcome["generator_today"] = generator_probe(CASES[name]["area"], CASES[name]["write_paths"])
     if outcome.get("finding") and outcome["status"] != "EXAM_READY_TO_PUBLISH":
-        diagnostic = rehearse(name, worktree, python, leave_out=outcome["finding"])
+        diagnostic = rehearse(name, worktree, python, leave_out=outcome["finding"], prepare=prepare)
         diagnostic["canary"] += "_DIAGNOSTIC"
         diagnostic["left_out"] = outcome["finding"]
         diagnostic["note"] = "DIAGNOSTIC_ONLY: never EXAM_READY; one hard-wired point left out"
@@ -642,6 +679,8 @@ def main() -> int:
     verdicts = []
     for name in names:
         target = (args.worktree / "core" / "target").exists()
+        global PREPARE
+        PREPARE = args.cache == "prepared"
         outcome = {**run(name, args.worktree, args.python), "cache": args.cache,
                    "examined_clone_has_target": target}
         print(json.dumps(outcome, sort_keys=True), flush=True)

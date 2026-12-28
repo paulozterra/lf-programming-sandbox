@@ -609,6 +609,7 @@
 | CHG-1117 | EDITORIAL | Canario de Quarkus informativo: BACKEND y DATA de saly-main por publish_exam, en un workflow propio |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1634 |
 | CHG-1118 | ADDITIVE | E3 A1: bloque opcional de comandos por componente en el perfil; solo el sandbox hereda los de hoy |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1639 |
 | CHG-1119 | ADDITIVE | E3 A2: el generador toma del perfil los comandos de cada componente; component_service mantiene vivo y apaga siempre un servicio en primer plano |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1640 |
+| CHG-1120 | ADDITIVE | E3 A3: el examinador toma del perfil el comando de formato, la caché preparada y los puertos; llega al Worker por lf_rule_gate y api_lot |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1642 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
