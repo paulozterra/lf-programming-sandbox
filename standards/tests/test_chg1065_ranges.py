@@ -30,7 +30,9 @@ class RangesFileTests(unittest.TestCase):
                     "programador-claude": [(1028, 1037), (1150, 1199)],
                     "ux": [(1000, 1009), (1050, 1099)],
                     "despliegue": [(1100, 1149)],
-                    "harness": [(1250, 1299)]}
+                    "harness": [(1250, 1299)],
+                    # CHG-1300: the analista-alcance series (Paulo 28/12/2026).
+                    "analista-alcance": [(1300, 1319)]}
         found = {}
         for item in self.doc["series"]:
             found.setdefault(item["id"], []).append((item["from"], item["to"]))
@@ -64,11 +66,12 @@ class RangesFileTests(unittest.TestCase):
         self.assertEqual(chg_ranges.check(self.doc, change(2001)), [chg_ranges.RESERVED])
 
     def test_session_series_and_undeclared_numbers(self):
-        for number in (1010, 1043, 1065, 1110, 1150, 1199, 1200, 1249, 1250, 1299):
+        for number in (1010, 1043, 1065, 1110, 1150, 1199, 1200, 1249, 1250, 1299, 1300, 1319):
             self.assertEqual(chg_ranges.check(self.doc, change(number)), [])
         # CHG-1200: the examen-api series 1200-1249 (owner 21/12/2026).
         # CHG-1250: the harness series 1250-1299 (owner 28/12/2026).
-        for number in (999, 1300, 1999, 3000):
+        # CHG-1300: the analista-alcance series 1300-1319 (Paulo 28/12/2026).
+        for number in (999, 1320, 1999, 3000):
             self.assertEqual(chg_ranges.check(self.doc, change(number)),
                              [chg_ranges.UNDECLARED])
 

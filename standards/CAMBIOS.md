@@ -612,6 +612,7 @@
 | CHG-1120 | ADDITIVE | E3 A3: el examinador toma del perfil el comando de formato, la caché preparada y los puertos; llega al Worker por lf_rule_gate y api_lot |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1642 |
 | CHG-1121 | TIGHTENING | Reglas hexagonales (STD-BEQ) y skill quarkus-hexagonal solo para el proyecto saly | skill 0.1.0 → 0.2.0, tool None → None, tool None → None | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1650 |
 | CHG-1122 | TIGHTENING | Catálogo 0.8.0: cinco reglas de clean code para Saly (STD-BEQ-09 a 13), pendientes y planeadas | catalog 0.7.0 → 0.8.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.2.0 → 0.3.0 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1653 |
+| CHG-1125 | ADDITIVE | La auditoría cierra los hallazgos que verifica corregidos y prepara el pedido de corrección |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1651 |
 | CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1656 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
@@ -648,6 +649,7 @@
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
 | CHG-1270 | ADDITIVE | P6 del Harness: una fila por intento con las columnas de la vara M1, solo lectura |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1648 |
+| CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

@@ -1,0 +1,38 @@
+{
+  "schema_version": "SBX_FICHA_ALCANCE_V1",
+  "imitates": "cambios_y_pendientes.json (PROGRAMMING_ANALYSIS_LF v0.7), saneado",
+  "fixture_id": "SBX-DEMO-LOGIN",
+  "entrega": {"estado": "CON_VACIOS", "huella_sha256": "0000000000000000000000000000000000000000000000000000000000000000", "leido_en": "2026-12-28", "revision_independiente": "APROBADA"},
+  "grupos": {
+    "cambia": [
+      {"regla": "SBX-DEMO-LOGIN-R-LOCKOUT", "modo": "DIFERENCIA", "comprobada": true, "campos": ["valor_config"]},
+      {"regla": "SBX-DEMO-LOGIN-R-REMEMBER", "modo": "COMPLETA", "comprobada": true, "campos": []}
+    ],
+    "sigue_igual": [
+      {"regla": "SBX-DEMO-LOGIN-R-INT-LOGIN-API", "falta": null},
+      {"regla": "SBX-DEMO-LOGIN-R-EMAIL-FORMAT", "falta": "PONER_EN_USO"}
+    ],
+    "sin_comprobar": [{"regla": "SBX-DEMO-LOGIN-R-SESSION-SINGLE"}],
+    "por_retirar": [{"regla": "SBX-DEMO-LOGIN-R-LEGACY-CAPTCHA"}],
+    "en_espera": [{"regla": "SBX-DEMO-LOGIN-R-2FA", "por": ["SBX-DEMO-LOGIN-P-2FA-CANAL"]}]
+  },
+  "fuera": ["SBX-DEMO-LOGIN-R-ONBOARDING-B2C"],
+  "pendientes": [
+    {"codigo": "SBX-DEMO-LOGIN-P-2FA-CANAL", "define": "DUENO", "frena": ["SBX-DEMO-LOGIN-R-2FA"], "cubre": []},
+    {"codigo": "SBX-DEMO-LOGIN-P-TEXTO-ERROR-RED", "define": "UI", "frena": [], "cubre": ["FICHA_INCOMPLETA:SBX-DEMO-LOGIN:error_presentation:network"]}
+  ],
+  "dimensiones": [
+    {"codigo": "ALCANCE", "respuesta": "DEFINIDA", "pendientes": []},
+    {"codigo": "REGLAS", "respuesta": "FALTA", "pendientes": ["SBX-DEMO-LOGIN-P-2FA-CANAL"]},
+    {"codigo": "RECORRIDO", "respuesta": "DEFINIDA", "pendientes": []},
+    {"codigo": "VISUAL", "respuesta": "FALTA", "pendientes": ["SBX-DEMO-LOGIN-P-TEXTO-ERROR-RED"]},
+    {"codigo": "ACCESIBILIDAD", "respuesta": "DEFINIDA", "pendientes": []},
+    {"codigo": "DATOS", "respuesta": "NO_APLICA", "pendientes": []},
+    {"codigo": "SEGURIDAD", "respuesta": "DEFINIDA", "pendientes": []},
+    {"codigo": "SERVICIOS", "respuesta": "DEFINIDA", "pendientes": []},
+    {"codigo": "RAPIDEZ_Y_FALLAS", "respuesta": "DEFINIDA", "pendientes": []},
+    {"codigo": "PUESTA_EN_MARCHA", "respuesta": "NO_APLICA", "pendientes": []}
+  ],
+  "puentes": 0,
+  "preguntas_abiertas": 0
+}
