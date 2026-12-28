@@ -1,13 +1,13 @@
 {
   "schema_version": "LF_SANDBOX_NEXTJS_PIN_V1",
   "source_repository": "paulozterra/lf-programming-sandbox",
-  "source_commit_sha": "34f7f3a7ce31efba4edbd78477ba4a8b5303f061",
+  "source_commit_sha": "b321da7de51bc44eb40ca1a8be1e5c99acc9252b",
   "skill_path": "standards/skills/nextjs/SKILL.md",
   "manifest_path": "standards/skills/nextjs/skill.json",
   "skill_sha256": "fbb895672c9c13ff2725a3ce7405999d202d99882621d37058e4d116b97b9068",
-  "manifest_sha256": "b960f652c8e296e7b4ee09bb034c95c64d64ce1e8883ac0671767996de53d831",
+  "manifest_sha256": "a55f1b9e01e00aa8d69c3a810c6634fe05902d5391a65e9ba1bbc0edc377b79e",
   "skill_id": "nextjs",
-  "skill_version": "0.3.0",
+  "skill_version": "0.4.0",
   "area": "FRONTEND",
   "production_authority": false
 }

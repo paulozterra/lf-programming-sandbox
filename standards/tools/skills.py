@@ -46,6 +46,38 @@ def violations(skill,text,catalog,checks):
         if any(tuple(words[i:i+8]) in grams for i in range(max(0,len(words)-7))):
             errs.append("SKILL_RULE_TEXT_DUPLICATED");break
     return sorted(set(errs))
+# CHG-1121: a skill may be scoped to products. "projects" names the profiles in
+# pilot/config/projects/ that may receive it; "project_domains" names the domains
+# only those projects' skills may carry. Outside its projects the skill fails
+# closed (SKILL_FUERA_DE_PROYECTO); a skill without "projects" is unchanged.
+# A copy of standards/ alone (without pilot/) checks the shape, not the profiles.
+PROJECTS_DIR=ROOT/"pilot/config/projects"
+def project_scope_errors(manifests,projects_dir=None):
+    """manifests: {slug: skill.json}. Errors of the per-project mapping."""
+    projects_dir=PROJECTS_DIR if projects_dir is None else projects_dir;errs=[]
+    owned={}
+    for slug,obj in manifests.items():
+        projects=obj.get("projects");domains=obj.get("project_domains")
+        if projects is None and domains is None:continue
+        if (not isinstance(projects,list) or not projects or len(set(projects))!=len(projects)
+                or any(not isinstance(x,str) or not SLUG_NAME.fullmatch(x)
+                       or (projects_dir.is_dir() and not (projects_dir/f"{x}.json").is_file())
+                       for x in projects)):
+            errs.append("INVALID_SKILL_PROJECTS:"+slug);continue
+        if (not isinstance(domains,list) or not domains or len(set(domains))!=len(domains)
+                or any(d not in obj.get("domains",[]) for d in domains)):
+            errs.append("INVALID_PROJECT_DOMAINS:"+slug);continue
+        for d in domains:owned.setdefault(d,set()).update(projects)
+    for slug,obj in manifests.items():
+        mine=set(obj.get("projects") or ())
+        for d in obj.get("domains",[]):
+            if d in owned and not (mine and mine<=owned[d]):
+                errs.append(f"PROJECT_DOMAIN_LEAK:{d}:{slug}")
+    return sorted(set(errs))
+def check_project(obj,slug,project):
+    projects=obj.get("projects")
+    if projects is not None and project not in projects:
+        raise ValueError("SKILL_FUERA_DE_PROYECTO:"+slug)
 def inspect_repository(root):
     root=Path(root)
     evidence={}
@@ -76,13 +108,14 @@ def select(evidence,active):
     if evidence.get("flyway") and evidence.get("migration"):hits.append("postgres-flyway")
     if not hits:raise ValueError("STACK_UNRECOGNIZED: REQUIRES_DECISION")
     return hits
-def assemble(pin,selected,active):
+def assemble(pin,selected,active,project=None):
     catalog_bytes=(STD/"catalog.json").read_bytes();catalog=json.loads(catalog_bytes)
     actual=digest(catalog_bytes)
     if actual!=pin["catalog_sha256"]:raise ValueError("PIN_DIGEST_MISMATCH")
     skill_data=[];text_sections=[];ids=set();pending=[]
     for slug in selected:
         obj=load_json(DIR/slug/"skill.json")
+        check_project(obj,slug,project)
         if obj["catalog_compat"]!=".".join(pin["catalog_version"].split(".")[:2]):
             raise ValueError("BLOCK_SKILL_CATALOG_PIN_MISMATCH")
         if obj["glossary_compat"]!=".".join(load_json(STD/"glossary/base.json")["glossary_version"].split(".")[:2]):
@@ -113,7 +146,7 @@ def main():
     p=argparse.ArgumentParser();sp=p.add_subparsers(dest="cmd",required=True)
     sp.add_parser("validate")
     s=sp.add_parser("select");s.add_argument("--evidence");s.add_argument("--repo");s.add_argument("--domains",required=True)
-    a=sp.add_parser("assemble");a.add_argument("--pin",required=True);a.add_argument("--skills",default="spring-boot");a.add_argument("--domains",default="STD-BE,STD-API,STD-SEC,STD-GEN");a.add_argument("--out",required=True)
+    a=sp.add_parser("assemble");a.add_argument("--pin",required=True);a.add_argument("--skills",default="spring-boot");a.add_argument("--domains",default="STD-BE,STD-API,STD-SEC,STD-GEN");a.add_argument("--out",required=True);a.add_argument("--project")
     q=p.parse_args();catalog=load_json(STD/"catalog.json");checks=load_json(DIR/"checks/stack-checks.json")
     if q.cmd=="validate":
         errors=list(skill_dirs()[1])
@@ -123,12 +156,13 @@ def main():
         for slug in SLUGS:
             obj=load_json(DIR/slug/"skill.json")
             errors+=violations(obj,(DIR/slug/"SKILL.md").read_text(encoding="utf-8"),catalog,checks)
+        errors+=project_scope_errors({slug:load_json(DIR/slug/"skill.json") for slug in SLUGS})
         print(json.dumps({"findings":sorted(set(errors))}));return int(bool(errors))
     if q.cmd=="select":
         try:out=select(inspect_repository(q.repo) if q.repo else load_json(Path(q.evidence)),q.domains.split(","))
         except ValueError as e:print(json.dumps({"error":str(e),"skills":getattr(e,"selected_skills",[])}));return 1
         print(json.dumps({"skills":out}));return 0
-    try:content,receipt=assemble(load_json(Path(q.pin)),q.skills.split(","),q.domains.split(","))
+    try:content,receipt=assemble(load_json(Path(q.pin)),q.skills.split(","),q.domains.split(","),q.project)
     except (ValueError,KeyError) as e:print(json.dumps({"error":str(e)}));return 1
     out=Path(q.out);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(content,encoding="utf-8")
     out.with_suffix(".receipt.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")

@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1250",
+  "title": "P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): abrir P2 (validación) del plan para adecuar el Harness LF a la ruta, como adaptador aparte y sin tocar los módulos que cambia la etapa E4 del puente."
+  },
+  "reason": "Encargo del owner (28/12/2026, plan para adecuar el Harness LF a la ruta, parte P2): un adaptador aparte que traduce los reportes de validación actuales de la ruta al formato común del Harness, `lf-validation-report/v1` (verdict, domains, failures con domain/code y detail, failure_count, domains_not_run). Base: main `441129d`.\n\n**Qué es.** `pilot/harness/validation_adapter.py`, módulo nuevo. Solo traduce: no cambia ni reemplaza a ningún validador (regla 8) y no está conectado a ningún workflow; corre en sombra. Por la sección 4b del plan no edita `closure_policy.py`, `policy_c_handoff.py` ni `audit/validate_report.py` hasta que se fusione la etapa E4 del puente. No escribe en ninguna base ni llama a la red.\n\n**Dos fuentes.**\n- `audit_report` y `audit_report_from_line`: los errores de `validate_report.validate` (o una línea JSON de su salida). Cada error va a su dominio en el orden en que corre el validador: input, route, ekb, ficha, provenance, skill. Si la entrada no se pudo leer, los demás dominios quedan en `domains_not_run`; si la procedencia falla, `skill` no corrió. `ekb` se declara solo si la corrida consultó el EKB (`--ekb`). Un error sin dominio conocido va a `unclassified` y falla. Si la línea recortó errores (la salida guarda 50) o su status no coincide con sus errores, se agrega un fallo del adaptador.\n- `closure_gate`: el resultado de `closure_policy.verify` o su `ClosureBlocked`. Esa puerta corta en el primer bloqueo, así que su reporte tiene a lo sumo un fallo; los códigos de espera se marcan `waiting`.\n\n**Destino.** Cada reporte lleva el destino del pedido (id, repo y modo), resuelto con `pilot/config/destinations.py`; un registro incoherente falla en el dominio `destination` en vez de suponer el sandbox. Si el destino no es el propio sandbox, el texto libre de un fallo se reemplaza por su sha256: al repo público solo vuelven rutas, hashes y códigos.\n\n**`action`.** No se inventa: estos validadores no traen una acción por código.\n\n**Numeración.** Agrega la serie `harness` (1250-1299) en `standards/changes/ranges.json` para las partes del plan: P2 1250-1259, P4 1260-1269 y P6 1270-1279. `standards/tests/test_chg1065_ranges.py` fija las series del owner: se agrega `harness` y el ejemplo de número sin serie pasa de 1250 a 1300.\n\n**Pruebas (sin red, sin token).** `pilot/harness/test_chg1250_validation_adapter.py`, en un paso propio del CI. Los errores salen de los validadores reales (`route_checks`, `ficha_checks`, `validate`, `closure_policy.identity`), salvo los que necesitan git o la skill fijada. Cubren: todos los fallos con su dominio, la corrida limpia, entrada ilegible, procedencia fallida, errores de la skill y desconocidos, que todo código de `validate_report.py` tiene dominio, recorte y status de la línea, la escritura de archivos, el hash del reporte, el destino incoherente, el destino ajeno con solo hashes, la puerta de cierre (bloqueo, espera y PASS), la paridad de los códigos de espera con `closure_policy.WAIT` y el control de forma.\n\n**Ensayo (regla 8).** Pasado por el adaptador con los chequeos de ruta y ficha de los 11 reportes de auditoría reales de `pilot/runs/*/audit/`: los 11 dan PASS y forma válida. Falta el ensayo con la skill fijada y el EKB, que solo corre en audit-stage; el adaptador no se conecta a ningún flujo hasta pasarlo.\n\n**API:** 0 llamadas nuevas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/harness/test_chg1250_validation_adapter.py",
+      "pilot/harness/validation_adapter.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1250.json",
+      "standards/changes/ranges.json",
+      "standards/tests/test_chg1065_ranges.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1645"
+  }
+}
