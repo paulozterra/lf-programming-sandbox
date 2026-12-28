@@ -182,6 +182,10 @@ def classify_skill_fields(changes, path):
                 elif removed:effect="TIGHTENING"
             elif tail in ("catalog_compat","glossary_compat","check_set_ref"):
                 effect="TIGHTENING"
+            # CHG-1121: decide qué proyectos reciben la skill y qué dominios son solo suyos;
+            # cualquier cambio a ese mapeo se revisa como endurecimiento.
+            elif "projects" in parts or "project_domains" in parts:
+                effect="TIGHTENING"
         elif path.endswith("/stack-checks.json"):
             if tail=="checks_version":continue
             if tail=="status" and old in ("shadow","blocking") and new in ("shadow","blocking"):

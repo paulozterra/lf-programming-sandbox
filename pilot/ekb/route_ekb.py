@@ -854,6 +854,8 @@ def main(argv: list[str] | None = None) -> int:
     manual.add_argument("--execution-id", required=True)
     rc = sub.add_parser("record")
     rc.add_argument("--candidates", required=True, help="JSONL from the failure watchdog")
+    rc.add_argument("--receipts-out", help="CHG-1260: keep the writer's receipts as a JSON file "
+                    "outside the checkout (Harness evidence); absent → output unchanged")
     rg = sub.add_parser("register")
     rg.add_argument("--entry", required=True, help="JSON file with the new route error")
     rg.add_argument("--execution-id", required=True, help="gha-<run_id>-<attempt>")
@@ -886,8 +888,28 @@ def main(argv: list[str] | None = None) -> int:
                         rows.append({})
             run = os.environ.get("GITHUB_RUN_ID", "")
             attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
-            for result in record(rows, execution_id=f"gha-{run}-{attempt}"):
+            results = record(rows, execution_id=f"gha-{run}-{attempt}")
+            for result in results:
                 print(json.dumps(result))
+            if a.receipts_out:
+                # CHG-1260: observability only, like record itself; never fails the step.
+                try:
+                    import importlib.util
+                    spec = importlib.util.spec_from_file_location(
+                        "lf_route_ekb_harness_evidence", Path(__file__).resolve().parent / "harness_evidence.py")
+                    harness_evidence = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(harness_evidence)
+                    out = Path(a.receipts_out)
+                    if _inside_repo(out):
+                        raise EkbError("ROUTE_EKB_OUT_INSIDE_REPO")
+                    doc = harness_evidence.receipt_document(
+                        rows, results, execution_id=f"gha-{run}-{attempt}")
+                    out.write_bytes(harness_evidence.canonical(doc))
+                    print(json.dumps({"status": "EKB_RECEIPTS_KEPT", "items": len(doc["items"]),
+                                      "receipt_sha256": doc["receipt_sha256"]}))
+                except (EkbError, ValueError, OSError) as exc:
+                    reason = str(exc) if isinstance(exc, EkbError) else "ROUTE_EKB_RECEIPTS_NOT_KEPT"
+                    print(json.dumps({"status": "SKIPPED", "reason": reason}))
             return 0
         elif a.cmd == "register-catalogued":
             print(json.dumps(register_catalogued(a.code, a.reference, execution_id=a.execution_id)))
