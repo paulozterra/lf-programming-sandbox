@@ -598,6 +598,15 @@ jobs:
       # CHG-1260 (P4): the route's EKB as shadow evidence for the Harness rule EKB_PREVENTION_CLOSURE.
       - name: CHG-1260 EKB evidence for the Harness (shadow)
         run: python3 -m pytest -q pilot/ekb/test_chg1260_harness_evidence.py -p no:cacheprovider
+      # CHG-1128 (E3 A4): composed workspace of a product in another repository; nothing uses it yet.
+      # The real composition reads the public product without a token: a network failure is a warning.
+      - name: CHG-1128 composite source (unused)
+        run: |
+          python3 -m pytest -q pilot/orchestrator/test_chg1128_composite_source.py -p no:cacheprovider
+          python3 pilot/orchestrator/composite_source.py --product-repo paulozterra/saly-main \
+            --product-sha 2ce3a2f14de3dadaaec2f30ce538a95f319279a3 --project saly \
+            --request req-990021 --task req990021backend1 --output "$RUNNER_TEMP/composite" \
+            || echo "::warning title=CHG-1128 composite source::the real composition did not run"
       - name: T54 phase 2 storage equivalence and safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_storage_equivalence.py' -v
       - name: T54 phase 3a component map and area roots
