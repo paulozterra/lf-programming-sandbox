@@ -65,10 +65,19 @@ def gate(tree: Path):
     return module
 
 
+def requests_root(tree: Path) -> Path:
+    # The requests storage root from the configuration (T54), under the side's tree.
+    path = Path(__file__).resolve().parents[1] / "config/project_config.py"
+    spec = importlib.util.spec_from_file_location("rehearsal_project_config", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.storage_path("requests_root", root=tree)
+
+
 def rehearse(tree: Path, token: str) -> dict:
     side, ri = gate(tree), identity(tree)
     facts = {"gate": "PRESENT" if side else "ABSENT", "api_calls": 0, "writes_sent": 0}
-    facts["requests_with_destination_json"] = len(list((tree / "pilot/runs").glob("*/destination.json")))
+    facts["requests_with_destination_json"] = len(list(requests_root(tree).glob("*/destination.json")))
     for number in ISSUES:
         issue = read_issue(ri.ROUTE_REPO, number, token)
         facts["api_calls"] += 1
