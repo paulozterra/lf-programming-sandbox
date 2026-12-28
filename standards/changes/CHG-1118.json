@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1118",
   "title": "E3 A1: bloque opcional de comandos por componente en el perfil; solo el sandbox hereda los de hoy",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner (28/12/2026): grupo A de E3 (A1 a A4, CHG-1118 a CHG-1121) y decisiones D1, D2, D3, D8 y D9; A1, un solo bloque opcional por componente, completo si existe, y otro proyecto sin bloque se rechaza."
