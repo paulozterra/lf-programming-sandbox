@@ -1,0 +1,63 @@
+{
+  "schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1",
+  "request": "req-1426",
+  "verifications": [
+    {
+      "finding": "req-1364:F-BE-DB-DOWN-500",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-DB",
+        "EV-BE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1364:F-FE-NO-BLUR-VALIDATION",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-ST-RUN"
+      ]
+    },
+    {
+      "finding": "req-1364:F-FE-NO-CLIENT-TIMEOUT",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN",
+        "EV-FE-EXTRA",
+        "EV-POL"
+      ]
+    },
+    {
+      "finding": "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY",
+      "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-FICHA",
+        "EV-CONTRACT"
+      ]
+    },
+    {
+      "finding": "req-1364:F-SEC-USER-ENUM-TIMING-COST",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN",
+        "EV-BE-T04"
+      ]
+    }
+  ]
+}

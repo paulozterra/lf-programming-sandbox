@@ -1,0 +1,128 @@
+{
+  "schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1",
+  "request": "req-1226",
+  "verifications": [
+    {
+      "finding": "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
+      "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-B2B-R-ERROR-SAFE-MESSAGE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FE-RUN",
+        "EV-FICHA"
+      ]
+    },
+    {
+      "finding": "req-1005:F-ERROR-TRACE-MISSING",
+      "rule_code": "SBX-B2B-R-ERROR-TRACE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-B2B-R-ERROR-TRACE",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-OAS"
+      ]
+    },
+    {
+      "finding": "req-1005:F-HEX-IN-LIB-TOKENS",
+      "rule_code": "SBX-B2B-R-DESIGN-NO-HARDCODE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-B2B-R-DESIGN-NO-HARDCODE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FICHA"
+      ]
+    },
+    {
+      "finding": "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+      "rule_code": "SBX-B2B-R-DATA-ATTEMPTS",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-B2B-R-DATA-ATTEMPTS",
+      "evidence_refs": [
+        "EV-B2BSVC",
+        "EV-V1",
+        "EV-BE-RUN",
+        "EV-BE-RESTART"
+      ]
+    },
+    {
+      "finding": "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-286:F-AUTH-TIMING-LOCKED",
+      "rule_code": "SBX-B2B-R-AUTH-GENERIC",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-B2B-R-AUTH-GENERIC",
+      "evidence_refs": [
+        "EV-B2BSVC",
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ]
+    },
+    {
+      "finding": "req-286:F-ERROR-CTA-NOT-ACTIONABLE",
+      "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-B2B-R-ERROR-SAFE-MESSAGE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FE-RUN",
+        "EV-FICHA"
+      ]
+    },
+    {
+      "finding": "req-286:F-ERROR-TRACE-MISSING",
+      "rule_code": "SBX-B2B-R-ERROR-TRACE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-B2B-R-ERROR-TRACE",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-OAS"
+      ]
+    },
+    {
+      "finding": "req-286:F-HEX-IN-LIB-TOKENS",
+      "rule_code": "SBX-B2B-R-DESIGN-NO-HARDCODE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-B2B-R-DESIGN-NO-HARDCODE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FICHA"
+      ]
+    },
+    {
+      "finding": "req-286:F-RATE-LIMITED-UNREACHABLE",
+      "rule_code": "SBX-B2B-R-AUTH-OUTCOMES",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-B2B-R-AUTH-OUTCOMES",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-OAS",
+        "EV-BE-RUN"
+      ]
+    },
+    {
+      "finding": "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    }
+  ]
+}
