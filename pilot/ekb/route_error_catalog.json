@@ -2231,6 +2231,42 @@
           "INTEGRACION"
         ]
       }
+    },
+    "LOTE_CERRADO_CON_INTENTOS_FALLIDOS": {
+      "categoria": "EKB",
+      "severidad": "Medium",
+      "lifecycle_phase": "EXECUTION",
+      "consumer_role": [
+        "Builder",
+        "Auditor"
+      ],
+      "root_cause_family": "R2_NO_VE",
+      "detectability": "SILENT",
+      "titulo": "Un lote se integró después de intentos fallidos que nadie notificó",
+      "descripcion": "El lote cerró INTEGRADO, pero antes tuvo intentos que no pasaron el examen o el CI. Como la corrida final salió en verde, el vigilante no avisó y el aprendizaje de esos intentos no llegó al EKB.",
+      "patron": "La memoria del pedido muestra intentos con resultado distinto de PASS en la familia de un lote INTEGRADO, sin aviso del vigilante para sus corridas",
+      "causa_raiz": "El registro del EKB solo recibía fallos notificados; un fallo corregido en un intento posterior quedaba sin aviso",
+      "prevencion": "Al cerrar el pedido, revisar la memoria del pedido y registrar cada lote integrado con intentos fallidos sin aviso (harness_evidence silent)",
+      "validacion": "pilot/ekb/test_chg1260_harness_evidence.py",
+      "aplicabilidad": {
+        "area": [
+          "ROUTE"
+        ],
+        "stack": [
+          "GITHUB_ACTIONS",
+          "PYTHON_ROUTE"
+        ],
+        "tool": [
+          "github_api"
+        ],
+        "role": [
+          "Route"
+        ],
+        "phase": [
+          "EXAMEN",
+          "INTEGRACION"
+        ]
+      }
     }
   }
 }

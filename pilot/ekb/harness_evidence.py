@@ -34,9 +34,12 @@ Three pieces (plan P4):
    (``route_ekb.py record --receipts-out`` writes them; the workflow step that
    keeps the file waits for bridge stage E4).
 3. ``silent_failures`` — lots that closed INTEGRADO after failed attempts the
-   watchdog never notified. They make the second fact due; in shadow they are
-   listed, never registered (no catalogued code for them yet, and no new
-   writes to the EKB from this module).
+   watchdog never notified. They make the second fact due. Owner decision
+   (28/12/2026): they are learned under the catalogued code
+   ``LOTE_CERRADO_CON_INTENTOS_FALLIDOS``. ``silent_candidates`` turns them
+   into rows for ``route_ekb.py record`` (one per lot); this module never
+   calls the writer itself, and the workflow step that sends them waits for
+   bridge stage E4.
 """
 from __future__ import annotations
 
@@ -72,6 +75,7 @@ REQUEST = re.compile(r"req-[1-9][0-9]{0,8}")
 LOT = re.compile(r"[\w.-]{1,80}")
 EXECUTION_ID = r.EXECUTION_ID
 MAX_ITEMS = 50
+SILENT_CODE = "LOTE_CERRADO_CON_INTENTOS_FALLIDOS"
 
 
 class EvidenceError(ValueError):
@@ -309,11 +313,15 @@ def learning(receipts: list[dict], *, request: str, destination: dict,
                       "HARNESS_EKB_NOT_LEARNED:" + str(item.get("status")) + ":" + str(cand.get("code")),
                       "Catalogar el código en route_error_catalog.json o recuperar el writer, y registrar")
     silent_lots = (silent or {}).get("lots") or []
+    silent_code = r.route_code(SILENT_CODE)
+    learned_runs = {x["run_id"] for x in learned if x["codigo"] == silent_code}
     for row in silent_lots:
-        _fail(failures, "SILENT_FAILURES",
-              "HARNESS_EKB_SILENT_FAILURE_UNLEARNED:" + row["task"],
-              "Lote cerrado con intentos fallidos sin aviso: registrar su aprendizaje "
-              "(código catalogado por decidir; en sombra solo se lista)")
+        runs = {a.get("run_id") for a in row.get("failed_attempts") or []} - {None}
+        if not runs & learned_runs:
+            _fail(failures, "SILENT_FAILURES",
+                  "HARNESS_EKB_SILENT_FAILURE_UNLEARNED:" + row["task"],
+                  "Registrar el lote con " + SILENT_CODE + " (silent --candidates-out y "
+                  "route_ekb.py record; el paso del workflow espera a E4)")
     due = bool(items_seen or silent_lots or any(f["domain"] == "RECEIPT_SHAPE" for f in failures))
     evidence = {"due": due, "learned": learned[:MAX_ITEMS], "items_seen": items_seen,
                 "silent_failure_lots": [row["task"] for row in silent_lots][:MAX_ITEMS],
@@ -359,13 +367,28 @@ def silent_failures(memory: dict, *, request: str, destination: dict,
              "rule_scope": a.get("rule_scope"), "rule_sha256": a.get("rule_sha256"),
              "proposal_sha": a.get("proposal_sha")}
             for a in sorted(failed, key=lambda a: (a["task"], a.get("attempt") or 0))][:MAX_ITEMS],
-            "registration": "SHADOW_NOT_REGISTERED"})
+            "registration": "PENDING_E4"})
     doc = {"schema_version": SCHEMA, "kind": "SILENT_FAILURES", "mode": MODE,
            "request": request, "destination": destination, "lots": lots,
            "memory_sha256": sha256(canonical(memory)),
            "effect_authority": False, "writes": 0}
     doc["evidence_sha256"] = sha256(canonical(doc))
     return doc
+
+
+def silent_candidates(silent: dict) -> list[dict]:
+    """Rows for ``route_ekb.record``: one per silent lot, its first failed run."""
+    if not (isinstance(silent, dict) and silent.get("kind") == "SILENT_FAILURES"
+            and silent.get("evidence_sha256") == sha256(canonical(
+                {k: v for k, v in silent.items() if k != "evidence_sha256"}))):
+        raise EvidenceError("HARNESS_EKB_SILENT_INVALID")
+    rows = []
+    for lot in silent["lots"]:
+        runs = [a["run_id"] for a in lot["failed_attempts"]
+                if type(a.get("run_id")) is int and a["run_id"] > 0]
+        if runs:
+            rows.append({"code": SILENT_CODE, "run_id": runs[0], "request": silent["request"]})
+    return rows[:20]
 
 
 def _family_of():
@@ -419,6 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     sl = sub.choices["silent"]
     sl.add_argument("--memory", required=True, help="request_memory.build JSON")
     sl.add_argument("--notified", help="watchdog candidates JSONL (their run_id are excluded)")
+    sl.add_argument("--candidates-out", help="JSONL for route_ekb.py record, outside the checkout")
     a = ap.parse_args(argv)
     try:
         dest = destination_block(a.destination, code_sha=a.code_sha)
@@ -442,6 +466,13 @@ def main(argv: list[str] | None = None) -> int:
             doc = silent_failures(memory, request=a.request, destination=dest,
                                   notified_run_ids=notified)
             summary = {"silent_failure_lots": len(doc["lots"])}
+            if a.candidates_out:
+                out = Path(a.candidates_out)
+                if r._inside_repo(out):
+                    raise EvidenceError("HARNESS_EKB_OUT_INSIDE_REPO")
+                rows = silent_candidates(doc)
+                out.write_text("".join(json.dumps(x) + "\n" for x in rows), "utf-8")
+                summary["candidates"] = len(rows)
         _write(Path(a.out), doc)
         print(json.dumps({"status": "HARNESS_EKB_EVIDENCE", "kind": a.cmd, **summary,
                           "evidence_sha256": doc["evidence_sha256"]}))

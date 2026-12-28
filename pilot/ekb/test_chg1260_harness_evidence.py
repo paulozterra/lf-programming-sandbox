@@ -223,11 +223,11 @@ class SilentFailures(unittest.TestCase):
                     "result": result, "rule_scope": "RN-01", "rule_sha256": "c" * 64,
                     "obligation": "texto de la obligación", "visible_failed": ["mvn test"]}
         return {"schema_version": "LF_REQUEST_MEMORY_V1", "request": "req-1260", "issue": 1260,
-                "attempts": [attempt("req1260backend1", 1, "FAIL", 501),
-                             attempt("req1260backend1", 2, "PASS", 502),
-                             attempt("req1260backend2", 1, "FAIL", 601),
-                             attempt("req1260frontend1", 1, "FAIL", 701),
-                             attempt("req1260frontend1", 2, "PASS", 702)],
+                "attempts": [attempt("req1260backend1", 1, "FAIL", 52369000501),
+                             attempt("req1260backend1", 2, "PASS", 52369000502),
+                             attempt("req1260backend2", 1, "FAIL", 52369000601),
+                             attempt("req1260frontend1", 1, "FAIL", 52369000701),
+                             attempt("req1260frontend1", 2, "PASS", 52369000702)],
                 "lot_verdicts": [
                     {"task": "req1260backend1", "outcome": "INTEGRADO", "evidence": "d" * 40},
                     {"task": "req1260backend2", "outcome": "AGOTADO", "evidence": "AGOTADO"},
@@ -235,11 +235,11 @@ class SilentFailures(unittest.TestCase):
 
     def test_integrated_lot_with_unnotified_failed_attempt_is_listed(self):
         doc = h.silent_failures(self.memory(), request="req-1260", destination=dest(),
-                                notified_run_ids={701})
+                                notified_run_ids={52369000701})
         self.assertEqual([x["task"] for x in doc["lots"]], ["req1260backend1"])
         attempt = doc["lots"][0]["failed_attempts"][0]
-        self.assertEqual((attempt["attempt"], attempt["run_id"], attempt["result"]), (1, 501, "FAIL"))
-        self.assertEqual(doc["lots"][0]["registration"], "SHADOW_NOT_REGISTERED")
+        self.assertEqual((attempt["attempt"], attempt["run_id"], attempt["result"]), (1, 52369000501, "FAIL"))
+        self.assertEqual(doc["lots"][0]["registration"], "PENDING_E4")
         text = json.dumps(doc, ensure_ascii=False)
         self.assertNotIn("texto de la obligación", text)
         self.assertNotIn("mvn test", text)
@@ -252,14 +252,47 @@ class SilentFailures(unittest.TestCase):
                          ["req1260backend1", "req1260frontend1"])
         self.assertEqual(doc["evidence_payload"]["silent_evidence_sha256"], silent["evidence_sha256"])
 
+    def test_silent_lots_become_catalogued_candidates_and_then_learned(self):
+        silent = h.silent_failures(self.memory(), request="req-1260", destination=dest())
+        rows = h.silent_candidates(silent)
+        self.assertEqual(rows, [{"code": h.SILENT_CODE, "run_id": 52369000501, "request": "req-1260"},
+                                {"code": h.SILENT_CODE, "run_id": 52369000701, "request": "req-1260"}])
+        entry = r.catalog_entry(h.SILENT_CODE, run_id=52369000501, request="req-1260", cfg=r.load_config())
+        self.assertEqual(entry["codigo"], "LF-ROUTE-LOTE-CERRADO-CON-INTENTOS-FALLIDOS")
+        self.assertEqual(entry["detectability"], "SILENT")
+        tmp = Path(tempfile.mkdtemp())
+        answer = json.dumps({"classification": "NEW_ERROR", "error_code": entry["codigo"],
+                             "frequency_after": 1, "event_id": 11}) + "\n"
+        results = r.record(rows, execution_id="gha-123456789-1",
+                           env={"LF_EKB_ROUTE_WRITE_URL": URL}, psql=fake_psql(tmp, answer))
+        receipt = h.receipt_document(rows, results, execution_id="gha-123456789-1")
+        doc = h.learning([receipt], request="req-1260", destination=dest(), silent=silent)
+        self.assertIs(doc["facts"][h.FACT_LEARNING], True, doc["validation_report"])
+        # Only one lot learned → the other stays listed and the fact is false.
+        one = h.receipt_document(rows[:1], results[:1], execution_id="gha-123456789-1")
+        doc = h.learning([one], request="req-1260", destination=dest(), silent=silent)
+        self.assertEqual(codes(doc), ["HARNESS_EKB_SILENT_FAILURE_UNLEARNED"])
+
+    def test_silent_code_is_not_offered_to_builders(self):
+        # A Route code: adding it does not change any lot's ekb.md.
+        for area in ("BACKEND", "FRONTEND", "DATA", "CONTRATO", "INFRA"):
+            self.assertNotIn("LF-ROUTE-LOTE-CERRADO-CON-INTENTOS-FALLIDOS",
+                             r.select_codes(r.load_catalog(), r.lot_profile(area, SKILLS)))
+
+    def test_tampered_silent_document_gives_no_candidates(self):
+        silent = h.silent_failures(self.memory(), request="req-1260", destination=dest())
+        silent["request"] = "req-9"
+        with self.assertRaisesRegex(h.EvidenceError, "SILENT_INVALID"):
+            h.silent_candidates(silent)
+
     def test_successor_attempts_belong_to_their_lot(self):
         mem = self.memory()
         mem["lot_verdicts"] = [mem["lot_verdicts"][0]]
-        mem["attempts"] = [a for a in mem["attempts"] if a["run_id"] == 502]
-        mem["attempts"].append({**self.memory()["attempts"][0], "task": "req1260backend12", "run_id": 900})
+        mem["attempts"] = [a for a in mem["attempts"] if a["run_id"] == 52369000502]
+        mem["attempts"].append({**self.memory()["attempts"][0], "task": "req1260backend12", "run_id": 52369000900})
         doc = h.silent_failures(mem, request="req-1260", destination=dest())
         # The successor req1260backend12 belongs to req1260backend1's family ...
-        self.assertEqual([a["run_id"] for a in doc["lots"][0]["failed_attempts"]], [900])
+        self.assertEqual([a["run_id"] for a in doc["lots"][0]["failed_attempts"]], [52369000900])
         # ... unless it is a lot of its own (the longest lot task wins).
         mem["lot_verdicts"].append({"task": "req1260backend12", "outcome": "AGOTADO",
                                     "evidence": "AGOTADO"})
