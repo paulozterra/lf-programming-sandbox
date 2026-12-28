@@ -78,6 +78,7 @@ class FixtureHost:
         self.target = None
         self.raw = None
         self.deferred = None
+        self.alcance = None
         self.source_prefix = "fixture://" + self.root.name + "/"
 
     def read_all(self, request_text: str | None = None):
@@ -104,6 +105,12 @@ class FixtureHost:
         entries = manifest.get("files")
         target = manifest.get("fixture_id")
         names = [x.get("file") for x in entries if isinstance(x, dict)] if isinstance(entries, list) else None
+        # The ficha's alcance.json (SBX_FICHA_ALCANCE_V1) is optional and, when
+        # pinned, is the last entry. Without it the pin reads as before.
+        from analysis.host import alcance
+        scoped = bool(names) and names[-1] == alcance.FILE
+        if scoped:
+            names = names[:-1]
         # semantic_signals.json is a legacy optional source, not an admission
         # dependency for newly pinned 12-source or 13-source screens.
         if (manifest.get("schema_version") != "SBX_FIXTURE_PIN_V1"
@@ -114,6 +121,7 @@ class FixtureHost:
         data = {}
         self.target = target
         self.provenance = {}
+        self.alcance = None
         for entry in entries:
             if (not isinstance(entry, dict)
                     or not isinstance(entry.get("file"), str)
@@ -136,6 +144,12 @@ class FixtureHost:
                 block("SBX_FIXTURE_SOURCE_IDENTITY_INVALID:" + name)
             data[name] = obj
             self.provenance[name] = self.source_prefix + name + "@" + digest
+        scope_doc = data.pop(alcance.FILE, None) if scoped else None
+        if scoped:
+            try:
+                self.alcance = alcance.check(scope_doc, data, target)
+            except alcance.AlcanceInvalido as exc:
+                block(str(exc))
         data = self._deferred(data)
         if request_text is not None:
             legacy = data.get("semantic_signals.json", {})
@@ -143,6 +157,8 @@ class FixtureHost:
                 data = self._from_request(data, request_text)
         elif "semantic_signals.json" not in data:
             block("ANALISIS_SENALES_NO_DERIVABLES")
+        if self.alcance is not None and "semantic_signals.json" in data:
+            alcance.filter_signals(data["semantic_signals.json"], self.alcance)
         return data
 
     def _deferred(self, data: dict) -> dict:
@@ -390,6 +406,9 @@ class FixtureHost:
         }, a3_sources)
         if a3.get("status") == "BLOCKED":
             block("SBX_A3_BLOCKED:" + ",".join(a3.get("blocking_codes", [])))
+        # alcance.json (when pinned): A3 takes currentness from its groups.
+        from analysis.host import alcance
+        a3 = alcance.apply_a3(a3, self.alcance)
         inventory = data["inventory.json"]
         readback = {
             "schema_version": "A4_EXISTING_IMPACT_CORE_READBACK_V1",
@@ -406,6 +425,7 @@ class FixtureHost:
         if a4.get("status") == "BLOCKED" or (
                 a4.get("blocking_codes") and a4.get("business") != "LF"):
             block("SBX_A4_BLOCKED:" + ",".join(a4.get("blocking_codes", [])))
+        a4 = alcance.apply_a4(a4, self.alcance)
         policy = json.loads((STAGE / "steps/a5/contracts/deterministic_decision_sources_v1.json").read_text())
         a5_sources = {
             "schema_version": "A5_GOVERNED_DECISION_READBACK_V1",

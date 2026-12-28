@@ -62,6 +62,8 @@ AUDIT_CODES = (
     ("AUDIT_CRITERIA_UNCOVERED", "route", True),
     ("AUDIT_CRITERIA_UNJUSTIFIED", "route", True),
     ("AUDIT_EKB_CODE_UNKNOWN", "ekb", True),
+    # CHG-1125: finding_verifications.json next to the report (route check).
+    ("AUDIT_FINDING_VERIFICATION_INVALID", "route", True),
     ("AUDIT_FINDING_FICHA_BRECHA_INVALID", "ficha", True),
     ("AUDIT_FINDING_FICHA_BRECHA", "ficha", True),
     ("AUDIT_FICHA_GAPS_UNRESOLVED", "ficha", False),

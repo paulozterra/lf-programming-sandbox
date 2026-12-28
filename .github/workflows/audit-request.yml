@@ -70,3 +70,17 @@ jobs:
           args=()
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           python3 -m pilot.workflow_entrypoint pilot/ux/ux_review_request.py "${args[@]}"
+      # CHG-1125: an audit with open CONFIRMED defects gets one correccion-auditoria
+      # issue with the request that corrects it; closed when every defect is closed.
+      # Dry-run (plan in the log) until the owner sets AUDIT_CORRECTION_LIVE=true.
+      # Never fails the audit request.
+      - name: Prepare the correction request of audits with open defects (CHG-1125)
+        if: always()
+        continue-on-error: true
+        env:
+          LIVE: ${{ vars.AUDIT_CORRECTION_LIVE == 'true' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          args=(--repository "$GITHUB_REPOSITORY")
+          if [ "$DRY_RUN" = "true" ] || [ "$LIVE" != "true" ]; then args+=(--dry-run); fi
+          python3 -m pilot.workflow_entrypoint pilot/audit/correction_request.py "${args[@]}"

@@ -17,6 +17,20 @@ from the destination the request already carries stops the request:
 Label names are compared in lower case: GitHub label names are case-insensitive,
 so a name like ``LF-Destino-Saly`` is a destination label, written in any case.
 route_identity.destination_labels itself is unchanged (CHG-1217).
+
+CHG-1224 (E2-d): T7's controls for a label that names a listed destination
+other than the sandbox, cheapest first; the first one that fails is the code:
+
+1. the destination is on, else ``DESTINO_DESHABILITADO`` (``saly`` today);
+2. it accepts the request's ficha (``destinations.check_ficha``), else
+   ``DESTINO_FICHA_NO_HABILITADA``; a request whose screen cannot be resolved
+   is refused with the same code, never let through;
+3. it is the destination the request already carries;
+4. a repository admin (never a bot) put the label that is on the issue now,
+   else ``DESTINO_ETIQUETA_NO_AUTORIZADA``. Only this one reads GitHub (the
+   issue's events and one permission), and only for a destination that is on.
+
+A request without a destination label reaches none of them.
 """
 from __future__ import annotations
 
@@ -53,7 +67,11 @@ MULTIPLE = "DESTINO_MULTIPLE"
 CHANGED = "DESTINO_CAMBIADO"
 INCOHERENT = "REGISTRO_DESTINO_INCOHERENTE"
 INVALID = "DESTINATIONS_INVALID"
-CODES = (UNKNOWN, MULTIPLE, CHANGED, INCOHERENT, INVALID)
+DISABLED = "DESTINO_DESHABILITADO"
+FICHA = "DESTINO_FICHA_NO_HABILITADA"           # destinations.check_ficha
+NOT_ADMIN = "DESTINO_ETIQUETA_NO_AUTORIZADA"
+CODES = (UNKNOWN, MULTIPLE, CHANGED, INCOHERENT, INVALID, DISABLED, FICHA, NOT_ADMIN)
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")      # never a "[bot]"
 PREFIX = route_identity.LABEL_DESTINATION_PREFIX
 LABEL_BLOCKED = route_identity.LABEL_REQUEST_BLOCKED
 SLUG = re.compile(r"req-([1-9][0-9]{0,8})\Z")
@@ -92,19 +110,74 @@ class _Blocked(Exception):
     pass
 
 
-def admission_code(request: str, issue, *, root: Path = ROOT) -> str | None:
-    """T7: None when the request goes to the sandbox as before, else its code."""
+def _listed(label: str, root: Path) -> tuple[str, dict] | None:
+    """The listed destination, on or off, that ``label`` names (CHG-1224)."""
+    for name, item in destinations.load(root=root).items():
+        if item["label"] is not None and item["label"] == label:
+            return name, item
+    return None
+
+
+def _check_ficha(target: str, request: str, root: Path) -> None:
+    """CHG-1224: the request's screen, as T7 resolves it, is in the
+    destination's list. A screen that cannot be resolved is not in it."""
+    path = Path(root) / destinations.REQUESTS_ROOT / request / "request.md"
+    catalog = _load("lf_request_catalog", "analysis/host/request_catalog.py")
+    try:
+        if path.is_symlink():
+            raise _Blocked(FICHA)
+        code, _ = catalog.resolve(Path(root), path.read_bytes())
+        destinations.check_ficha(target, code, root=root)
+    except (OSError, catalog.CatalogueBlocked) as exc:
+        raise _Blocked(FICHA) from exc
+    except destinations.DestinationError as exc:
+        raise _Blocked(FICHA if FICHA in str(exc) else INVALID) from exc
+
+
+def label_author(label: str, events) -> str | None:
+    """Who put ``label`` on the issue, from the issue's events (oldest first):
+    the actor of its last event, when that event added it."""
+    rows = [e for e in events or () if isinstance(e, dict) and e.get("event") in ("labeled", "unlabeled")
+            and str((e.get("label") or {}).get("name") or "").lower() == label]
+    if not rows or rows[-1]["event"] != "labeled":
+        return None
+    login = (rows[-1].get("actor") or {}).get("login")
+    return login if isinstance(login, str) and LOGIN.fullmatch(login) else None
+
+
+def _by_admin(label: str, number: int, events, permission) -> bool:
+    if events is None or permission is None:
+        return False                             # no way to check it: refused
+    author = label_author(label, events(number))
+    if author is None:
+        return False
+    value = permission(author)
+    return isinstance(value, dict) and value.get("permission") == "admin"
+
+
+def admission_code(request: str, issue, *, root: Path = ROOT, events=None,
+                   permission=None) -> str | None:
+    """T7: None when the request goes to its destination (the sandbox as
+    before), else its code. ``events(number)`` lists the issue's events and
+    ``permission(login)`` reads a collaborator's permission; both are called
+    only for a destination that is on (CHG-1224)."""
     try:
         labels = labels_of(issue)
         if len(labels) > 1:
             return MULTIPLE
         target = "sandbox"
         if labels:
-            target = destinations.label_destination(labels[0], root=root)
-            if target is None:
+            listed = _listed(labels[0], root)
+            if listed is None:
                 return UNKNOWN
+            target, item = listed
+            if not item["enabled"]:
+                return DISABLED
+            _check_ficha(target, request, root)
         if _recorded(request, root) != target:
             return INCOHERENT
+        if labels and not _by_admin(labels[0], int(request[4:]), events, permission):
+            return NOT_ADMIN
         return None
     except _Blocked as exc:
         return str(exc)
@@ -219,6 +292,18 @@ def t7_filter(listing: Path, blocked: Path, *, root: Path = ROOT, gh=_gh) -> lis
     repo = _repository()
     lines = [line for line in listing.read_text("utf-8").splitlines() if line.strip()]
     kept, out, calls = [], [], 0
+
+    def events(number):
+        nonlocal calls
+        calls += 1
+        pages = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/events?per_page=100"])
+        return [e for page in pages or [] for e in (page if isinstance(page, list) else [page])]
+
+    def permission(login):
+        nonlocal calls
+        calls += 1
+        return gh([f"repos/{repo}/collaborators/{login}/permission"])
+
     for line in lines:
         match = LIST_LINE.fullmatch(line)
         if match is None:
@@ -226,7 +311,7 @@ def t7_filter(listing: Path, blocked: Path, *, root: Path = ROOT, gh=_gh) -> lis
         request = match.group(1)
         issue = gh([f"repos/{repo}/issues/{request[4:]}"])
         calls += 1
-        code = admission_code(request, issue, root=root)
+        code = admission_code(request, issue, root=root, events=events, permission=permission)
         if code is None:
             kept.append(line)
         else:
@@ -242,15 +327,23 @@ def t7_filter(listing: Path, blocked: Path, *, root: Path = ROOT, gh=_gh) -> lis
 
 def body(request: str, code: str) -> str:
     why = {
-        UNKNOWN: f"la etiqueta `{PREFIX}…` no nombra un destino habilitado. En E1 el único destino "
-                 "es el sandbox, que no lleva etiqueta.",
+        UNKNOWN: f"la etiqueta `{PREFIX}…` no nombra un destino de la ruta. El sandbox no lleva "
+                 "etiqueta.",
+        DISABLED: f"el destino de la etiqueta `{PREFIX}…` existe, pero está apagado. Lo enciende el owner "
+                  "por PR; la etiqueta sola no basta.",
+        FICHA: "el destino no acepta la ficha de este pedido, o la ficha no se pudo identificar.",
+        NOT_ADMIN: f"la etiqueta `{PREFIX}…` no la puso un administrador del repositorio, o no se pudo "
+                   "comprobar quién la puso.",
         MULTIPLE: f"el issue tiene más de una etiqueta `{PREFIX}…`.",
         INCOHERENT: "el destino guardado del pedido no coincide con sus etiquetas.",
         INVALID: "la lista de destinos de la ruta no es válida.",
     }.get(code, "el destino no se pudo verificar.")
     return (marker(request, code) + "\n**Destino del pedido** (T7, CHG-1219): `" + code + "`: " + why
-            + " El pedido no se admite. Quita la etiqueta equivocada y la ruta lo retoma sola "
-              "en el próximo barrido; no hace falta otro cambio.")
+            + " El pedido no se admite. " + (
+                "Un administrador debe quitar la etiqueta y volver a ponerla; la ruta retoma el pedido sola "
+                "en el próximo barrido." if code == NOT_ADMIN else
+                "Quita la etiqueta equivocada y la ruta lo retoma sola "
+                "en el próximo barrido; no hace falta otro cambio."))
 
 
 def t7_notice(blocked: Path, *, gh=_gh) -> int:
