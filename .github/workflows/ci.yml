@@ -599,6 +599,9 @@ jobs:
       # CHG-1250 (P2 del Harness): adapter to lf-validation-report/v1, shadow only.
       - name: CHG-1250 validation report adapter (shadow)
         run: python3 -m pytest -q pilot/harness/test_chg1250_validation_adapter.py -p no:cacheprovider
+      # CHG-1260 (P4): the route's EKB as shadow evidence for the Harness rule EKB_PREVENTION_CLOSURE.
+      - name: CHG-1260 EKB evidence for the Harness (shadow)
+        run: python3 -m pytest -q pilot/ekb/test_chg1260_harness_evidence.py -p no:cacheprovider
       - name: T54 phase 2 storage equivalence and safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_storage_equivalence.py' -v
       - name: T54 phase 3a component map and area roots
