@@ -98,7 +98,18 @@ def test_closures_registry_holds_only_owner_approved_closures():
     assert findings == ["req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY",
                         "req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT",
                         "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
-                        "req-286:F-ERROR-CTA-NOT-ACTIONABLE"]
+                        "req-286:F-ERROR-CTA-NOT-ACTIONABLE",
+                        # CHG-1132: corrections verified by the audits of req-1426 and req-1226.
+                        "req-1364:F-BE-DB-DOWN-500",
+                        "req-1364:F-FE-NO-BLUR-VALIDATION",
+                        "req-1364:F-FE-NO-CLIENT-TIMEOUT",
+                        "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY",
+                        "req-1364:F-SEC-USER-ENUM-TIMING-COST",
+                        "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+                        "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+                        "req-286:F-AUTH-TIMING-LOCKED",
+                        "req-286:F-RATE-LIMITED-UNREACHABLE",
+                        "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL"]
     assert sorted(_closures_at(ROOT, "HEAD")) == sorted(findings)  # T7 accepts it as is
 
 
