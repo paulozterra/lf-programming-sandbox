@@ -276,7 +276,9 @@ def test_no_comment_read_without_the_blocked_label(tmp_path, monkeypatch):
 def test_cp36_holds_a_request_with_a_late_label_without_any_effect(monkeypatch):
     from pilot.orchestrator import chain_lots
     effects = []
-    monkeypatch.setattr(chain_lots, "lifecycle_api", lambda path: issue("LF-Destino-saly"))
+    # CHG-1220: already flagged, so the hold's notice costs nothing here.
+    monkeypatch.setattr(chain_lots, "lifecycle_api",
+                        lambda path: issue("LF-Destino-saly", "lf-request-blocked"))
     monkeypatch.setattr(chain_lots, "request_state", lambda request, api, **k: (api("issues/901"), "OPEN")[1])
     class Past(Exception):
         pass
@@ -287,7 +289,8 @@ def test_cp36_holds_a_request_with_a_late_label_without_any_effect(monkeypatch):
     monkeypatch.setattr(chain_lots, "completed_lots", completed)
     out = chain_lots.process_one_plan("req-901", {"lots": []}, {}, {}, SHA, "TRAIN", True, False,
                                       None, [])
-    assert out == [{"request": "req-901", "status": "DESTINATION_HOLD", "reason_code": rd.CHANGED}]
+    assert out == [{"request": "req-901", "status": "DESTINATION_HOLD", "reason_code": rd.CHANGED,
+                    "notice": "DESTINATION_NOTICE_ALREADY_FLAGGED"}]
     assert effects == []
     # Without the label the same sweep goes on past the gate.
     monkeypatch.setattr(chain_lots, "lifecycle_api", lambda path: issue())
@@ -408,37 +411,59 @@ def test_the_lesson_is_catalogued_and_reaches_no_builder_lot():
 # ------------------------------------------------------------------ CP3.6 leaves nothing half-done
 
 def test_cp36_hold_starts_no_branch_claim_attempt_or_write(monkeypatch):
-    """The hold returns right after request_state: no git or gh command (no
-    branch, no PR, no label, no comment, no dispatch), no other GitHub read,
-    and none of the steps that register, request an exam, claim a lot or
-    start a Worker attempt."""
+    """The hold returns right after request_state. Its only effects are the
+    CHG-1220 notice on the issue: one comments read, one comment and the
+    blocked label, the first time; nothing at all once the label is there.
+    No branch, PR, dispatch, registration, exam request, claim or Worker
+    attempt, and no state change."""
     from pilot.orchestrator import chain_lots
-    touched = []
+    touched, writes, reads = [], [], []
 
     def forbidden(name):
         def call(*a, **k):
             touched.append(name)
             raise AssertionError(name)
         return call
-    monkeypatch.setattr(chain_lots, "run", forbidden("run"))
+
+    def run(*argv):
+        assert argv[:2] == ("gh", "issue") and argv[2] in ("comment", "edit"), argv
+        assert argv[2] == "comment" or argv[-2:] == ("--add-label", "lf-request-blocked"), argv
+        writes.append(argv[2])
+        return ""
+
+    def api_list(path):
+        assert path == "issues/901/comments", path
+        reads.append(path)
+        return []
+    monkeypatch.setattr(chain_lots, "run", run)
     monkeypatch.setattr(chain_lots, "api", forbidden("api"))
-    monkeypatch.setattr(chain_lots, "api_list", forbidden("api_list"))
+    monkeypatch.setattr(chain_lots, "api_list", api_list)
     for name in ("completed_lots", "lot_recoveries", "block_request", "programmer_assignment_step",
                  "programmer_wake_step", "close_orphan_variant_exam_requests",
                  "reconcile_complete_chain", "s2_lot_verdicts"):
         monkeypatch.setattr(chain_lots, name, forbidden(name))
-    reads = []
+    current = issue("lf-destino-saly")
 
     def lifecycle(path):
         reads.append(path)
-        return issue("lf-destino-saly")
+        return current
     monkeypatch.setattr(chain_lots, "lifecycle_api", lifecycle)
     monkeypatch.setattr(chain_lots, "request_state", lambda request, api, **k: (api("issues/901"), "OPEN")[1])
     state = {"stage": "LOTS_PLANNED"}
-    out = chain_lots.process_one_plan("req-901", {"lots": [{"lot_id": "a"}]}, state,
-                                      {"a": {"task_name": "req901a"}}, SHA, "TRAIN", True, False, None, [])
-    assert out == [{"request": "req-901", "status": "DESTINATION_HOLD", "reason_code": rd.CHANGED}]
-    assert touched == [] and reads == ["issues/901"]
+    args = ({"lots": [{"lot_id": "a"}]}, state, {"a": {"task_name": "req901a"}}, SHA, "TRAIN", True,
+            False, None, [])
+    out = chain_lots.process_one_plan("req-901", *args)
+    assert out == [{"request": "req-901", "status": "DESTINATION_HOLD", "reason_code": rd.CHANGED,
+                    "notice": "DESTINATION_NOTICE_POSTED"}]
+    assert touched == [] and writes == ["comment", "edit"]
+    assert reads == ["issues/901", "issues/901/comments"]
+    # The next sweeps see the label on the issue request_state already read.
+    current = issue("lf-destino-saly", "lf-request-blocked")
+    for _ in range(3):
+        assert chain_lots.process_one_plan("req-901", *args)[0]["notice"] == \
+            "DESTINATION_NOTICE_ALREADY_FLAGGED"
+    assert touched == [] and writes == ["comment", "edit"]
+    assert reads == ["issues/901", "issues/901/comments"] + ["issues/901"] * 3
     assert state == {"stage": "LOTS_PLANNED"}                # no state change either
 
 

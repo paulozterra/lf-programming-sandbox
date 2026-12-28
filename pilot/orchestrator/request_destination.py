@@ -127,6 +127,58 @@ def chain_code(request: str, issue, *, root: Path = ROOT) -> str | None:
         return INVALID
 
 
+# --------------------------------------------------------------------------- CP3.6 notice
+# CHG-1220: a CP3.6 hold is explained once on the request issue. Its own marker,
+# so T7's release (released_after, MARKER) never counts it.
+HOLD_MARKER = re.compile(r"<!-- LF_DESTINATION_HOLD:(req-[1-9][0-9]{0,8}):([A-Z_]+) -->")
+
+
+def hold_marker(request: str, code: str) -> str:
+    return f"<!-- LF_DESTINATION_HOLD:{request}:{code} -->"
+
+
+def hold_body(request: str, code: str) -> str:
+    why, how = {
+        CHANGED: (f"las etiquetas `{PREFIX}…` del issue no coinciden con el destino del pedido "
+                  "(en E1, el sandbox, que no lleva etiqueta).",
+                  f"Quita la etiqueta `{PREFIX}…` y el pedido sigue solo en el próximo barrido. "
+                  "En E1 un pedido no puede cambiar de destino; para otro destino hace falta un pedido nuevo."),
+        INCOHERENT: ("el destino guardado del pedido (`destination.json`) no coincide con lo que la ruta admite.",
+                     "Lo revisa el owner: la ruta no lo corrige sola."),
+        INVALID: ("la lista de destinos de la ruta (`pilot/config/destinations.json`) no es válida.",
+                  "Se corrige por PR en la lista; el pedido sigue solo en el barrido siguiente."),
+    }.get(code, ("el destino no se pudo verificar.", "Lo revisa el owner."))
+    return (hold_marker(request, code) + "\n**Destino del pedido** (CP3.6, CHG-1220): `" + code + "`: "
+            + why + " La cadena queda retenida, sin efectos: no se crean ramas, reclamos ni intentos "
+              "y su estado no cambia. " + how + f" La etiqueta `{LABEL_BLOCKED}` solo marca el aviso; "
+              "quitarla no hace falta para seguir.")
+
+
+def cp36_notice(request: str, issue, code: str, *, comments, comment, add_label) -> str:
+    """Explain a CP3.6 hold once on the request issue.
+
+    The issue is the one request_state already read. With LABEL_BLOCKED
+    on it the request is already flagged: nothing is read or written, so the
+    following sweeps cost no call. Without it: one comments read, the notice if
+    its marker is not there yet, and the label (which then stops the reads)."""
+    if code not in (CHANGED, INCOHERENT, INVALID) or not isinstance(issue, dict):
+        return "DESTINATION_NOTICE_SKIPPED"
+    names = {str((x or {}).get("name", "")).lower() for x in issue.get("labels") or [] if isinstance(x, dict)}
+    if LABEL_BLOCKED in names:
+        print("API_CALLS:CP36_DESTINATION_NOTICE:0")
+        return "DESTINATION_NOTICE_ALREADY_FLAGGED"
+    number = int(request[4:])
+    rows = comments(number)
+    sign = hold_marker(request, code)
+    posted = any(isinstance(c, dict) and sign in str(c.get("body") or "")
+                 and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT for c in rows or ())
+    if not posted:
+        comment(number, hold_body(request, code))
+    add_label(number, LABEL_BLOCKED)
+    print(f"API_CALLS:CP36_DESTINATION_NOTICE:{2 if posted else 3}")
+    return "DESTINATION_NOTICE_LABELLED" if posted else "DESTINATION_NOTICE_POSTED"
+
+
 def released_after(comments, request: str) -> str:
     """created_at of the route's latest destination-block notice for request ("" if none).
 

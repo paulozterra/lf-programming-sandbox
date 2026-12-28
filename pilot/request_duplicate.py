@@ -38,6 +38,42 @@ def screen(root: Path, value: str) -> str:
         return matches[0] if len(matches) == 1 else ""
 
 
+_DESTINATIONS = None
+
+
+def _destinations():
+    """pilot/config/destinations.py of this checkout, loaded by path once."""
+    global _DESTINATIONS
+    if _DESTINATIONS is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "request_duplicate_destinations",
+            Path(__file__).resolve().parent / "config/destinations.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _DESTINATIONS = module
+    return _DESTINATIONS
+
+
+def destination(issue: dict) -> str:
+    """CHG-1220 (E1-d): the destination half of the duplicate key, from the
+    issue's labels (no extra read). No destination label: the sandbox, as every
+    request before E1, without reading destinations.json. Label names are
+    compared in lower case, as GitHub does (CHG-1219). An unknown or repeated
+    label keeps its own key: T7 blocks such a request anyway, and it must not
+    hide (or be hidden by) a request for another target."""
+    module = _destinations()
+    prefix = module.route_identity.LABEL_DESTINATION_PREFIX
+    names = sorted({str(x.get("name", "")).lower() for x in issue.get("labels") or []
+                    if isinstance(x, dict) and str(x.get("name", "")).lower().startswith(prefix)})
+    if not names:
+        return module.SANDBOX
+    if len(names) == 1:
+        known = module.label_destination(names[0])
+        return known if known is not None else names[0]
+    return "+".join(names)
+
+
 def candidate(api, issue: dict, text: str, *, root: Path) -> int | None:
     from pilot.orchestrator.issue_intake import request_text, metadata
     info = metadata(issue)
@@ -45,6 +81,8 @@ def candidate(api, issue: dict, text: str, *, root: Path) -> int | None:
     target = screen(root, text)
     if not target:
         return None
+    # CHG-1220 (E1-d): the key is (destination, screen), not the screen alone.
+    where = destination(issue)
     signature = normalized(text)
     matches = []
     for page in range(1, 11):
@@ -68,7 +106,8 @@ def candidate(api, issue: dict, text: str, *, root: Path) -> int | None:
             except (KeyError, TypeError, ValueError):
                 continue
             if (timedelta(0) <= created - stamp <= timedelta(hours=24)
-                    and normalized(other) == signature and screen(root, other) == target):
+                    and normalized(other) == signature and screen(root, other) == target
+                    and destination(row) == where):
                 matches.append(row["number"])
         if len(rows) < 100:
             break
