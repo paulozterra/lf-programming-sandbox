@@ -23,7 +23,8 @@
       "analysis/host/test_alcance.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1250.json",
-      "standards/changes/ranges.json"
+      "standards/changes/ranges.json",
+      "standards/tests/test_chg1065_ranges.py"
     ]
   },
   "existing_code_impact": {
