@@ -10,11 +10,13 @@ import argparse
 import json
 from pathlib import Path
 import re
+import sys
 
 from pilot.config.project_config import storage_path
 from pilot.orchestrator.request_lifecycle import request_state, OPEN
 from pilot.orchestrator import chain_lots
 from pilot.auto_integrate import original_request_merge
+from pilot.orchestrator import request_destination
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = re.compile(r"req-[1-9][0-9]*\Z")
@@ -237,6 +239,25 @@ def decision_resume(root: Path, request: str, request_file: Path, runs: list[dic
     return "RESUME"
 
 
+def released_matches(request: str, issue, matches: list[dict]) -> list[dict]:
+    """CHG-1219 (E1-c): runs before the latest destination-block notice do not count.
+
+    Only when the gate passes now (the caller checked), a finished T7 run would
+    hold the request and the issue carries the blocked label: then one read of
+    the issue's comments. Otherwise no call and the runs are unchanged."""
+    labels = {x.get("name") for x in (issue or {}).get("labels") or [] if isinstance(x, dict)}
+    if (request_destination.LABEL_BLOCKED not in labels
+            or not any(row.get("status") == "completed"
+                       and row.get("conclusion") in ("success", "failure") for row in matches)):
+        return matches
+    comments = chain_lots.api_list(f"issues/{request[4:]}/comments")
+    print("API_CALLS:T7_DESTINATION_RELEASE:1", file=sys.stderr)
+    released = request_destination.released_after(comments, request)
+    if not released:
+        return matches
+    return [row for row in matches if str(row.get("created_at") or "") > released]
+
+
 def select(*, root: Path = ROOT) -> str | None:
     request_root = storage_path("requests_root", root=root)
     if not request_root.is_dir():
@@ -253,7 +274,20 @@ def select(*, root: Path = ROOT) -> str | None:
             raise ValueError("R1_T7_REQUEST_PATH_INVALID")
         if (folder / "analysis.json").exists() or (folder / "state.json").exists():
             continue
-        if request_state(request, chain_lots.api, root=root) != OPEN:
+        # CHG-1219 (E1-c): keep the issue request_state reads anyway, so the
+        # destination gate costs no extra call.
+        seen = {}
+        def recording(path, _number=request[4:]):
+            value = chain_lots.api(path)
+            if path == "issues/" + _number:
+                seen["issue"] = value
+            return value
+        if request_state(request, recording, root=root) != OPEN:
+            continue
+        hold = request_destination.admission_code(request, seen.get("issue"), root=root)
+        if hold is not None:
+            # A blocked destination is never dispatched; the owner removes the label.
+            print(f"T7_DESTINATION_HOLD:{request}:{hold}", file=sys.stderr)
             continue
         metadata = folder / "request_meta.json"
         if metadata.is_symlink() or not metadata.is_file():
@@ -278,6 +312,7 @@ def select(*, root: Path = ROOT) -> str | None:
                    (row.get("display_title") in ("T7 " + request, "T7 " + source)
                     or (row.get("head_sha") == source and
                         row.get("event") == "push"))]
+        matches = released_matches(request, seen.get("issue"), matches)
         failures = [row for row in matches if row.get("status") == "completed"
                     and row.get("conclusion") == "failure"]
         # A failed T7 is retried only when trusted main changed the route's own

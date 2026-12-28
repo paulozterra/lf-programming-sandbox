@@ -397,5 +397,10 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                 # and its lock names the module among the protected paths.
                 "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py",
                 # CHG-1218 (E1-b): the destinations reader loads it by path.
-                "pilot/config/destinations.py"}
+                "pilot/config/destinations.py",
+                # CHG-1219 (E1-c): the destination gate loads it by path.
+                "pilot/orchestrator/request_destination.py",
+                "pilot/rehearsal/destination_gate_rehearsal.py",
+                # CHG-1220 (E1-d): the duplicate key reads the destination prefix.
+                "pilot/request_duplicate.py"}
     assert sorted(out) == sorted(p for p in expected if not fnmatch.fnmatch(p, "*test_*.py"))

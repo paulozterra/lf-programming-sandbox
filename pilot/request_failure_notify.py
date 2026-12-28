@@ -597,6 +597,26 @@ T7_ROUTE = "T7 main request auto-admission (trusted, no model)"
 BOT_LOGINS = (route_identity.ACTIONS_BOT, *route_identity.ACTIONS_BOT_ALIASES)
 
 
+# CHG-1219 (E1-c): the T7 step that fails the run after the destination gate
+# took a request out of it (.github/workflows/t7-request.yml).
+DESTINATION_GATE_STEP = "Fail the run when the destination gate blocked a request"
+
+
+def destination_gate_only(jobs) -> bool:
+    """True when the only failed step of the run is the destination gate's.
+    Any other failed step (or none, or odd data): False, notify as before."""
+    failed = []
+    for job in jobs or []:
+        if not isinstance(job, dict):
+            return False
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict):
+                return False
+            if step.get("conclusion") in ("failure", "timed_out", "cancelled"):
+                failed.append(step.get("name"))
+    return failed == [DESTINATION_GATE_STEP]
+
+
 def t7_admitted_on_remote(api, number: int) -> str | None:
     """CHG-0808 (H3): why req-<number> is already admitted by T7 on the remote
     (its analysis on main, or an open generated T7 PR touching its folder).
@@ -689,6 +709,14 @@ def emit(api: Github, run: dict, jobs: list[dict]) -> str:
     if any((marker in str(c.get("body", "")) or legacy in str(c.get("body", "")))
            for c in comments if c.get("user", {}).get("login") == route_identity.ACTIONS_BOT):
         return "RUTA_ALREADY_NOTIFIED"
+    # CHG-1219 (E1-c): a T7 run failed only by its destination gate was already
+    # notified by T7 itself (the code, once per request and code, and the
+    # blocked label). No second comment; the label is already there.
+    if (stage == T7_ROUTE and destination_gate_only(jobs)
+            and route_identity.LABEL_REQUEST_BLOCKED in labels
+            and any(f"<!-- LF_DESTINATION_BLOCK:req-{number}:" in str(c.get("body", ""))
+                    for c in comments if c.get("user", {}).get("login") == route_identity.ACTIONS_BOT)):
+        return "RUTA_DESTINO_YA_AVISADO"
     stop = notification_lifecycle(api, number)
     if stop:
         return stop

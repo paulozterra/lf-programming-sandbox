@@ -3578,6 +3578,27 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                  "reason_code": "REQUEST_STATE_UNRESOLVED"}]
     if current != OPEN:
         return [{"request": request, "status": inactive_reason(current)}]
+    # CHG-1219 (E1-c): the destination gate, on the issue request_state read
+    # (no extra call). A label that does not match the request's destination
+    # holds this sweep: no effect and no state change. Removing the label lets
+    # the next sweep go on.
+    from pilot.orchestrator import request_destination
+    hold = request_destination.chain_code(request, seen_issue.get("issue"), root=ROOT)
+    if hold is not None:
+        # CHG-1220: explained once on the issue (no branch, claim, attempt or
+        # state change). Best effort: a failed notice never lifts the hold.
+        try:
+            notice = request_destination.cp36_notice(
+                request, seen_issue.get("issue"), hold,
+                comments=lambda number: api_list(f"issues/{number}/comments"),
+                comment=lambda number, text: run("gh", "issue", "comment", str(number),
+                                                 "--repo", REPO, "--body", text),
+                add_label=lambda number, label: run("gh", "issue", "edit", str(number),
+                                                    "--repo", REPO, "--add-label", label))
+        except (ChainBlocked, ValueError, KeyError, OSError, TypeError, subprocess.SubprocessError):
+            notice = "DESTINATION_NOTICE_FAILED"
+        return [{"request": request, "status": "DESTINATION_HOLD", "reason_code": hold,
+                 "notice": notice}]
     # Historical Train receipts take precedence over attempt exhaustion.
     # Resolve completion before exam re-requests or the failed Worker ledger.
     completed = completed_lots(lots, bindings, history)
