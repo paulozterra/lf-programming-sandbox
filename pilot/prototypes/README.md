@@ -13,6 +13,12 @@ Nunca hay nada en claro en esta carpeta: el CI (`pilot/ux/prototype_store.py ver
   repo sobre `pilot/prototypes/**` la pone el owner.
 - Quién descifra: solo la rutina UX, en su carpeta temporal privada, con la clave de su entorno privado
   (`PILOT_PROTOTYPE_AGE_KEY`). Ningún workflow de este repo público tiene esa clave.
+- **CHG-1082 (decisión del owner del 28/12/2026): diseño de Figma por el navegador.** Una pantalla diseñada en Figma
+  entra como instantánea `SBX_FIGMA_SNAPSHOT_V1`: los PNG exportados desde el navegador y un índice
+  (`figma_snapshot.json`), armados fuera del repo con `python3 -m pilot.ux.figma_snapshot build` y registrados con
+  `prototype_store.py register --bundle SBX_FIGMA_SNAPSHOT_V1`, por PR humano como hoy. Mismo archivo, misma clave y
+  mismas comprobaciones; el bloque de la ficha lleva `"bundle": "SBX_FIGMA_SNAPSHOT_V1"`. Nunca entran en claro el
+  enlace del archivo, los nombres de las capas ni las imágenes.
 
 ## Clave: una nueva, no la de los exámenes
 La rutina UX tiene que descifrar prototipos y **no** debe poder leer exámenes (regla 4); el Worker y el examinador

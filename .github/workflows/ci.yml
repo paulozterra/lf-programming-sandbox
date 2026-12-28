@@ -472,6 +472,7 @@ jobs:
           python3 -m pip install --disable-pip-version-check --no-input --only-binary=:all: Pillow==13.0.0
           python3 -m pilot.workflow_entrypoint pilot/ux/prototype_store.py age-check
           python3 -m pytest -q pilot/ux/test_chg1005_pq_recipient.py -p no:cacheprovider
+          python3 -m pytest -q pilot/ux/test_chg1082_figma_snapshot.py -p no:cacheprovider
           age --version
           python3 -m pytest -q pilot/ux/test_chg1000_ux_stage.py pilot/ux/test_chg1003_ux_watchdog.py -p no:cacheprovider
           python3 -m pilot.workflow_entrypoint pilot/ux/prototype_store.py verify
