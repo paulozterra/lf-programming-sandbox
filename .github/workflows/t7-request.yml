@@ -91,6 +91,14 @@ jobs:
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/t7_pending_reconcile.py \
               --filter-admitted "$RUNNER_TEMP/t7-requests.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
+          # CHG-1219 (E1-c): the destination gate takes a blocked request out of
+          # this run's list, so the others are admitted as before. The issue is
+          # commented and the job fails in the last steps of this job.
+          if [ -s "$RUNNER_TEMP/t7-requests.txt" ]; then
+            python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_destination.py \
+              --t7-filter "$RUNNER_TEMP/t7-requests.txt" \
+              --blocked "$RUNNER_TEMP/t7-destination-blocked.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           if [ ! -s "$RUNNER_TEMP/t7-requests.txt" ]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -209,6 +217,20 @@ jobs:
         # a failure fails the job and wakes the route watchdog.
         if: always()
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/decision_packet.py --root . --reports "$RUNNER_TEMP/decision-packets"
+      - name: Publish the destination block on the request issue
+        # CHG-1219 (E1-c): comment the code once and add the blocked label.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_destination.py --t7-notice "$RUNNER_TEMP/t7-destination-blocked.txt"
+      - name: Fail the run when the destination gate blocked a request
+        # CHG-1219 (E1-c): never silent; the other requests were already staged.
+        if: always()
+        shell: bash
+        run: |
+          if [ -s "$RUNNER_TEMP/t7-destination-blocked.txt" ]; then
+            sed 's/^/DESTINATION_GATE_BLOCKED:/' "$RUNNER_TEMP/t7-destination-blocked.txt"
+            exit 1
+          fi
       - name: Stop selector's disposable database
         if: always()
         run: docker stop selector-disposable-db || true
