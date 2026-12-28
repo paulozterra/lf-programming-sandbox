@@ -108,17 +108,29 @@ DATA_VISIBLE_PREFIX = ("-c", DATA_VISIBLE_GUARD,
 DATA_VERSION = re.compile(r"V([1-9][0-9]*)__[a-z][a-z0-9_]*[.]sql\Z")
 
 
-def data_chain_paths(paths, chain, migration=None):
+def _data_roots(project=None):
+    """CHG-1119: (migrations root, rollback root) of the project's DATA maven
+    component. The rollback root is the profile's commands.rollback_root (the
+    sandbox, without a block: <parent of migrations_root>/rollback, as the
+    registration's own check in register_task_context requires)."""
+    component=_project.area_component("DATA","maven",project)
+    root=component["migrations_root"]
+    if not root:
+        raise ValueError("ATOM_MIGRATIONS_ROOT_NOT_CONFIGURED")
+    rollback=_project.component_commands(component,project)["rollback_root"]
+    return root.rstrip("/")+"/", (rollback.rstrip("/")+"/U" if rollback else None)
+
+
+def data_chain_paths(paths, chain, migration=None, project=None):
     """CHG-0795: (migration, rollback, prior migrations) of a DATA "V2" lot.
     The prior migrations are the lot's data_prior_migrations: paths in the
     configured migrations root, strictly ascending versions, all older than
     the lot's own migration. CHG-0873: a lot that only rewrites an integrated
     rollback U<n> passes its integrated migration V<n> (data_lot_migration,
     read-only); the lot then writes that U and no migration."""
-    from pilot.orchestrator import atomize
-    root=atomize._migrations_root().rstrip("/")+"/"
+    root,rollback=_data_roots(project)
     written=[p for p in paths if p.startswith(root) and DATA_VERSION.fullmatch(p[len(root):])]
-    undo=[p for p in paths if "/rollback/U" in p]
+    undo=[p for p in paths if rollback is not None and p.startswith(rollback)]
     if migration is not None:
         if (written or len(undo)!=1 or not isinstance(migration,str)
                 or not migration.startswith(root)
@@ -164,9 +176,37 @@ def lot_data_migration(lot):
     return lot.get("data_lot_migration")
 
 
+SERVICE_TOOL="pilot/orchestrator/component_service.py"
+
+
+def _area_component_named(area, kind, project=None):
+    """(name, component) of the single `kind` component serving `area`."""
+    component=_project.area_component(area,kind,project)
+    return next(n for n,c in _project.area_components(area,project) if c==component),component
+
+
+def service_start_argv(name, service, lease):
+    """CHG-1119: the visible command that starts a foreground service and
+    returns once it is ready (component_service.py)."""
+    ready=service["readiness"]
+    argv=["python3",SERVICE_TOOL,"start","--name",name,"--port",str(service["port"]),
+          "--ready",ready["kind"]]
+    if ready["path"] is not None:
+        argv += ["--path",ready["path"]]
+    return [*argv,"--ready-timeout",str(ready["timeout_seconds"]),"--lease",str(lease),
+            "--",*service["run"]]
+
+
+def service_stop_argv(name, service):
+    return ["python3",SERVICE_TOOL,"stop","--name",name,"--port",str(service["port"])]
+
+
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
                data_chain=None, data_flyway=False, data_migration=None, visual_suite=None,
-               visual_elements=None, visual_part_elements=None):
+               visual_elements=None, visual_part_elements=None, project=None):
+    # CHG-1119: every build, install and service command comes from the
+    # project profile's component commands (project_config.component_commands;
+    # the sandbox, without a block, gets today's, byte for byte).
     def item(name, argv, timeout=600):
         if argv and Path(argv[0]).name in ("python", "python2", "python3", "python3.12"):
             argv = ["lf-python", *argv[1:]]
@@ -184,23 +224,33 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
              "--module",module])]
     if area=="BACKEND":
         # T54 phase 3b: build file from the project's maven component.
-        pom=_project.area_component("BACKEND","maven")["build_file"]
-        result=[item("backend-package",["mvn","-B","-q","-f",pom,"package"])]
+        name,component=_area_component_named("BACKEND","maven",project)
+        commands=_project.component_commands(component,project)
+        result=[item("backend-package",commands["build"])]
         if has_contract:
-            result += [
-                item("backend-start-openapi",["mvn","-B","-q","-f",pom,
-                                              "spring-boot:start"]),
-                item("backend-contract-operations",
-                     ["python3","pilot/orchestrator/contract_validate.py",
-                      "--compare-live","http://127.0.0.1:8080/v3/api-docs"]),
-                item("backend-stop-openapi",["mvn","-B","-q","-f",pom,
-                                             "spring-boot:stop"]),
-            ]
+            service=commands["service"]
+            if service["contract_url"] is None:
+                raise ValueError("T2_CONTRACT_URL_NOT_CONFIGURED")
+            contract=item("backend-contract-operations",
+                          ["python3","pilot/orchestrator/contract_validate.py",
+                           "--compare-live",service["contract_url"]])
+            if service["start"] is not None:
+                # spring-boot:start returns once the application is up.
+                start=item("backend-start-openapi",service["start"])
+                stop=item("backend-stop-openapi",service["stop"])
+            else:
+                # A foreground service (Quarkus: java -jar): component_service
+                # keeps it alive for the next command and always stops it.
+                stop=item("backend-stop-openapi",service_stop_argv(name,service))
+                lease=contract["timeout_seconds"]+stop["timeout_seconds"]+60
+                start=item("backend-start-openapi",service_start_argv(name,service,lease),
+                           service["readiness"]["timeout_seconds"]+60)
+            result += [start,contract,stop]
         return result
     if area=="FRONTEND":
-        web=_project.area_component("FRONTEND","npm")
+        web=_project.area_component("FRONTEND","npm",project)
         client=web["generated_client"]
-        result=[item("frontend-install",["npm","--prefix",web["root"],"ci"]),
+        result=[item("frontend-install",_project.component_commands(web,project)["install"]),
                 item("frontend-lint",["python3","standards/tools/stack_checks.py","run","--set","nextjs","--check-id","next-lint"]),
                 item("frontend-types",["python3","standards/tools/stack_checks.py","run","--set","nextjs","--check-id","next-typecheck"]),
                 item("frontend-build",["python3","standards/tools/stack_checks.py","run","--set","nextjs","--check-id","next-build"]),
@@ -238,19 +288,17 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
               "--check-infra","--root","."]
         for dependency in infra_dependencies:
             argv += ["--dependency-id",dependency["id"]]
-        infra=_project.area_components("INFRA")
+        infra=_project.area_components("INFRA",project)
         if any(cfg_file in paths for _,c in infra if c["kind"]=="maven"
                for cfg_file in c["config_files"]):
             argv += ["--database"]
         result=[item("infra-allowlist-and-env",argv)]
         for _,c in infra:
             if c["kind"]=="maven" and c["build_file"] in paths:
-                result.append(item("infra-build",["mvn","-U","-B","-q","-f",
-                                                  c["build_file"],
-                                                  "-DskipTests","package"]))
+                result.append(item("infra-build",_project.component_commands(c,project)["infra_build"]))
         for _,c in infra:
             if c["kind"]=="npm" and c["build_file"] in paths:
-                result.append(item("infra-npm-ci",["npm","--prefix",c["root"],"ci"]))
+                result.append(item("infra-npm-ci",_project.component_commands(c,project)["install"]))
                 if c["generated_client"] is not None:
                     result.append(item("infra-generated-client",
                         ["npm","--prefix",c["root"],"run",c["generated_client"]["script"]]))
@@ -263,7 +311,7 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         # migrations fixed at planning in version order, then the lot's. The
         # rollback visible also reverts and reapplies the lot's migration
         # (STD-DB-08). The recreation gate runs inside check_data (--objects).
-        migration,undo,chain=data_chain_paths(paths,data_chain,data_migration)
+        migration,undo,chain=data_chain_paths(paths,data_chain,data_migration,project)
         prefix=["psql","-X","-v","ON_ERROR_STOP=1","-1",*DATA_VISIBLE_PREFIX]
         files=[x for p in [*chain,migration] for x in ("-f",p)]
         rollback=[*prefix,*files,"-f",undo,"-f",migration]
@@ -277,6 +325,11 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
                                                       "--objects",*lot_migration,"--check-data",*paths]),
                     item("data-migration-visible",[*prefix,*files],180),
                     item("data-rollback-visible",rollback,180)]
+        # CHG-1119: data_flyway_restart starts the sandbox's Spring service
+        # (--spring.flyway.target); a component with its own commands block
+        # has no such restart yet (a later schema of the block).
+        if "commands" in _project.area_component("DATA","maven",project):
+            raise ValueError("T3_DATA_FLYWAY_RESTART_NOT_CONFIGURED")
         # CHG-0871 ("V3" lots, STD-DB-08): the lint also requires the lot's
         # U<n> to remove its own version from Flyway's history, and a fourth
         # visible starts the real service with Flyway, applies U<n> and starts

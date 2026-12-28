@@ -32,6 +32,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,9 +52,9 @@ COMMAND_CAP_SECONDS = 900          # one visible or hidden command
 STEP_CAP_SECONDS = 35 * 60         # publish_exam.WORKER_STEP_BUDGET_SECONDS
 SETTINGS = ".github/maven/settings.xml"
 
-# The visible commands a Quarkus lot should get. Written here by hand: the
-# route's generator (generate_chain.acceptance) only knows the sandbox's
-# Spring project today (FINDINGS). E3 should produce these from the profile.
+# The visible commands this canary examines. Written here by hand: E3 A2
+# (CHG-1119) makes the generator produce a Quarkus lot's commands from the
+# profile (generator_today, below); A3 puts them on the examiner's real path.
 MVN = ["mvn", "-B", "-q", "-s", SETTINGS, "-f", "core/pom.xml"]
 CASES = {
     "BACKEND": {
@@ -170,18 +171,40 @@ def write_request(data_root: Path, case: dict) -> None:
         "acceptance_commands": case["visible"]}}), "utf-8")
 
 
-def generator_probe(area: str, paths: list[str]) -> dict:
-    """What the route's own generator gives a Quarkus lot today (E3 evidence)."""
+def generator_probe(area: str, paths: list[str], *, raw: bool = False) -> dict:
+    """What the route's own generator gives a Quarkus lot (E3 evidence). CHG-1119
+    (A2): the generator reads the test profile fixtures/quarkus_canary/project.json
+    (project "quarkus-canary"); DATA shows the "V2" commands and the code of the
+    "V3" Flyway restart, which a component with its own commands has not yet."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
+    from pilot.config import project_config as pc
     from pilot.orchestrator.generate_chain import acceptance
-    extra = {"data_chain": [], "data_flyway": True} if area == "DATA" else {}
+    profile = json.loads((FIXTURES / "project.json").read_text("utf-8"))
+    real = pc._repo_config
+    pc._repo_config = lambda project=None: (json.loads(json.dumps(profile))
+                                            if project == profile["project_id"] else real(project))
+
+    def run(**extra) -> dict:
+        try:
+            commands = acceptance(area, paths, has_contract=True, project=profile["project_id"], **extra)
+        except Exception as exc:  # the finding is the refusal itself
+            return {"blocked": str(exc).split("\n")[0][:200]}
+        return {"commands": [{"name": c["name"], "argv": " ".join(c["argv"])} for c in commands],
+                "raw": commands}
     try:
-        commands = acceptance(area, paths, has_contract=True, **extra)
-    except Exception as exc:  # the finding is the refusal itself
-        return {"blocked": str(exc).split("\n")[0][:200]}
-    return {"commands": [{"name": c["name"], "argv": " ".join(c["argv"])} for c in commands]}
+        if area != "DATA":
+            found = run()
+        else:
+            found = run(data_chain=[])
+            found["flyway_restart"] = run(data_chain=[], data_flyway=True)
+    finally:
+        pc._repo_config = real
+    if not raw:
+        found.pop("raw", None)
+        found.get("flyway_restart", {}).pop("raw", None)
+    return found
 
 
 def _finding(status: str, seen: list[dict]) -> str | None:
@@ -410,6 +433,165 @@ def _pg(env: dict) -> dict:
             "PGUSER": env.get("DB_USERNAME", ""), "PGPASSWORD": env.get("DB_PASSWORD", "")}
 
 
+# CHG-1119 (E3 A2): the generated BACKEND commands of core, run by the vendor
+# runner itself (one session per command, its group killed on TIMEOUT, nothing
+# after the first failure), with the product's real quarkus-run.jar.
+PROBE = """
+import json, os, sys, time, urllib.request
+mode, url = sys.argv[1], sys.argv[2]
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+state = f"/tmp/lf-component-service-{os.getuid()}/8080/service.json"
+open("seen.pid", "w").write(str(json.load(open(state))["service_pid"]))
+info = json.loads(opener.open("http://127.0.0.1:8080/api/info", timeout=10).read())
+spec = json.loads(opener.open(url, timeout=10).read())
+print(json.dumps({"info": info, "openapi_has_info": "/api/info" in spec.get("paths", {})}))
+if info.get("service") != "core" or "/api/info" not in spec.get("paths", {}):
+    sys.exit(1)
+if mode == "fail":
+    sys.exit(1)
+if mode == "hang":
+    time.sleep(3600)
+"""
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+def _port_8080_open() -> bool:
+    import socket
+    with socket.socket() as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex(("127.0.0.1", 8080)) == 0
+
+
+def _gone_after(pid: int, within: float) -> float | None:
+    """Seconds until the service process and its port are gone, or None."""
+    begun = time.monotonic()
+    while time.monotonic() - begun < within:
+        if not _pid_alive(pid) and not _port_8080_open():
+            return round(time.monotonic() - begun, 1)
+        time.sleep(0.5)
+    return None
+
+
+def service_lifecycle(worktree: Path) -> list[dict]:
+    vendor = str(ROOT / "vendor/programming-agent/src")
+    if vendor not in sys.path:
+        sys.path.insert(0, vendor)
+    from programming_agent_runner.worker_commands import run_acceptance_suite
+    from programming_agent_runner.worker_spec import AcceptanceCommand
+    generated = generator_probe("BACKEND", CASES["BACKEND"]["write_paths"], raw=True)["raw"]
+    package, start, contract, stop = generated
+    url = contract["argv"][-1]
+
+    def cmd(item: dict, argv=None, timeout=None) -> AcceptanceCommand:
+        return AcceptanceCommand(item["name"], tuple(argv or item["argv"]),
+                                 timeout or item["timeout_seconds"], item["max_output_bytes"])
+
+    def lease(item: dict, seconds: int) -> AcceptanceCommand:
+        argv = list(item["argv"])
+        argv[argv.index("--lease") + 1] = str(seconds)
+        return cmd(item, argv)
+
+    def probe(mode: str, timeout: int = 60) -> AcceptanceCommand:
+        return AcceptanceCommand("backend-contract-probe", ("lf-python", "probe.py", mode, url), timeout, 16000)
+
+    def summary(results) -> list:
+        out = []
+        for r in results:
+            last = (r.stdout.strip().splitlines() or [""])[-1]
+            try:
+                status = json.loads(last).get("status")
+            except ValueError:
+                status = None
+            out.append({"name": r.name, "status": r.status, "reason": r.reason,
+                        "service": status, "seconds": round(r.duration_ms / 1000, 1)})
+        return out
+
+    rows: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="lf-quarkus-service-") as tmp:
+        base = tracked_copy(worktree, Path(tmp) / "base")
+        tool = base / "pilot/orchestrator"
+        tool.mkdir(parents=True)
+        shutil.copy(ROOT / "pilot/orchestrator/component_service.py", tool / "component_service.py")
+        (base / "probe.py").write_text(PROBE, "utf-8")
+        begun = time.monotonic()
+        built = subprocess.run(package["argv"], cwd=base, env=_maven_env(Path(tmp) / "home"),
+                               capture_output=True, text=True, timeout=COMMAND_CAP_SECONDS)
+        rows.append({"case": "package", "argv": " ".join(package["argv"]), "exit": built.returncode,
+                     "seconds": round(time.monotonic() - begun, 1),
+                     "jar": (base / "core/target/quarkus-app/quarkus-run.jar").is_file()})
+        if built.returncode != 0:
+            rows[-1]["tail"] = (built.stdout + built.stderr)[-1500:]
+            return rows
+
+        def workspace(name: str) -> Path:
+            dest = Path(tmp) / name
+            shutil.copytree(base, dest, symlinks=True)
+            return dest
+
+        def seen(ws: Path) -> int | None:
+            try:
+                return int((ws / "seen.pid").read_text())
+            except (OSError, ValueError):
+                return None
+
+        # 1. the next command passes; stop ends the service.
+        ws = workspace("passes")
+        results = run_acceptance_suite(ws, (cmd(start), probe("ok"), cmd(stop)))
+        pid = seen(ws)
+        gone = _gone_after(pid, 15) if pid else None
+        rows.append({"case": "next_command_passes", "commands": summary(results), "service_pid_seen": bool(pid),
+                     "gone_seconds_after_stop": gone,
+                     "as_expected": [r.status for r in results] == ["PASS"] * 3 and gone is not None})
+        # 2. the next command fails: the runner never runs stop; the lease ends it.
+        for case, mode, timeout in (("next_command_fails", "fail", 60), ("next_command_times_out", "hang", 10)):
+            ws = workspace(case)
+            results = run_acceptance_suite(ws, (lease(start, 30), probe(mode, timeout), cmd(stop)))
+            pid = seen(ws)
+            alive = bool(pid) and _pid_alive(pid)
+            gone = _gone_after(pid, 30 + 30) if pid else None
+            rows.append({"case": case, "lease": 30, "commands": summary(results),
+                         "alive_after_failure": alive, "gone_seconds_after_failure": gone,
+                         "as_expected": len(results) == 2 and results[0].status == "PASS"
+                         and results[1].reason == ("EXIT_NONZERO" if mode == "fail" else "TIMEOUT")
+                         and alive and gone is not None})
+        # 3. the workspace disappears (the Worker removes its temporary directory).
+        ws = workspace("workspace_gone")
+        results = run_acceptance_suite(ws, (lease(start, 900), probe("fail")))
+        pid = seen(ws)
+        alive = bool(pid) and _pid_alive(pid)
+        shutil.rmtree(ws)
+        gone = _gone_after(pid, 30) if pid else None
+        rows.append({"case": "workspace_removed", "lease": 900, "commands": summary(results),
+                     "alive_before_removal": alive, "gone_seconds_after_removal": gone,
+                     "as_expected": alive and gone is not None})
+        # 4. a later attempt in another workspace takes the port over.
+        old_ws = workspace("attempt_1")
+        run_acceptance_suite(old_ws, (lease(start, 900), probe("fail")))
+        old = seen(old_ws)
+        new_ws = workspace("attempt_2")
+        results = run_acceptance_suite(new_ws, (cmd(start), probe("ok"), cmd(stop)))
+        new = seen(new_ws)
+        took = json.loads((results[0].stdout.strip().splitlines() or ["{}"])[-1]).get("took_over")
+        gone = _gone_after(new, 15) if new else None
+        rows.append({"case": "next_attempt_takes_over", "commands": summary(results), "took_over": took,
+                     "old_service_gone": bool(old) and not _pid_alive(old), "gone_seconds_after_stop": gone,
+                     "as_expected": [r.status for r in results] == ["PASS"] * 3 and took is True
+                     and bool(old) and not _pid_alive(old) and gone is not None})
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fetch", type=Path, metavar="DIR",
@@ -423,6 +605,8 @@ def main() -> int:
                         help="label of the Maven cache the cases run with (kept apart in the verdict)")
     parser.add_argument("--area", type=str.upper, choices=(*CASES, "ALL"), default="ALL")
     parser.add_argument("--python", default="/usr/local/bin/lf-python")
+    parser.add_argument("--service-lifecycle", action="store_true",
+                        help="CHG-1119: core's generated BACKEND commands through the vendor runner")
     args = parser.parse_args()
     if args.fetch:
         print(json.dumps(fetch(args.fetch), sort_keys=True))
@@ -434,6 +618,15 @@ def main() -> int:
     if args.worktree is None:
         parser.error("--worktree, --fetch or --prepare-cache")
     print(json.dumps({"source": verify(args.worktree)}, sort_keys=True), flush=True)
+    if args.service_lifecycle:
+        rows = service_lifecycle(args.worktree)
+        for row in rows:
+            print(json.dumps({"lifecycle": row}, sort_keys=True), flush=True)
+        cases = [r for r in rows if r["case"] != "package"]
+        ok = len(cases) == 5 and all(r["as_expected"] for r in cases)
+        print("QUARKUS_SERVICE_LIFECYCLE:" + ("OK" if ok else "FINDING") + ":"
+              + ",".join(r["case"] + "=" + str(r.get("as_expected", r.get("exit"))) for r in rows))
+        return 0
     if args.measure:
         home = java_user_home()
         version = subprocess.run(["mvn", "-v"], capture_output=True, text=True, timeout=60,

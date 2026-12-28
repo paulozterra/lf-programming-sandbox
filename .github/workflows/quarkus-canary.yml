@@ -127,6 +127,18 @@ jobs:
             --worktree "$RUNNER_TEMP/product" --area DATA --cache prepared --python /usr/local/bin/lf-python \
             | tee "$RUNNER_TEMP/data-prepared.jsonl"
           echo "| canary DATA, prepared cache | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
+      # 4. CHG-1119: core's generated BACKEND commands (component_service) through
+      #    the vendor runner with the real quarkus-run.jar: alive for the next
+      #    command, and always stopped (stop, failure, timeout, workspace, new attempt).
+      - name: Service lifecycle with the real core (generated commands, vendor runner)
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          start=$(date +%s)
+          lf-python -m pilot.workflow_entrypoint pilot/orchestrator/exam_canary_quarkus.py \
+            --worktree "$RUNNER_TEMP/product" --service-lifecycle | tee "$RUNNER_TEMP/lifecycle.jsonl"
+          echo "| service lifecycle (5 cases) | $(( $(date +%s) - start )) s |" >> "$RUNNER_TEMP/times.md"
       - name: Verdict (informative; a finding is a warning, never a failure)
         if: always()
         shell: bash
@@ -137,7 +149,7 @@ jobs:
             echo "| step | seconds |"
             echo "|---|---|"
             cat "$RUNNER_TEMP/times.md" 2>/dev/null || true
-            for f in backend-empty data-empty measure prepare backend-prepared data-prepared; do
+            for f in backend-empty data-empty measure prepare backend-prepared data-prepared lifecycle; do
               echo "#### $f"
               sed 's/^/    /' "$RUNNER_TEMP/$f.jsonl" 2>/dev/null || echo "    (no output)"
             done
@@ -150,3 +162,9 @@ jobs:
               *) echo "::warning title=quarkus canary (informativo)::$verdict" ;;
             esac
           done
+          lifecycle="$(grep -h '^QUARKUS_SERVICE_LIFECYCLE:' "$RUNNER_TEMP/lifecycle.jsonl" 2>/dev/null || echo "QUARKUS_SERVICE_LIFECYCLE:MISSING")"
+          echo "$lifecycle"
+          case "$lifecycle" in
+            QUARKUS_SERVICE_LIFECYCLE:OK:*) ;;
+            *) echo "::warning title=quarkus canary (informativo)::$lifecycle" ;;
+          esac
