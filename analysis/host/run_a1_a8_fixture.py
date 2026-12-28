@@ -60,7 +60,10 @@ def _alcance(host, pinned: dict, result: dict):
     rows = _ficha_rows(pinned, applicable + moved, screen)
     unknown = alcance.unknown_covers(rows, host.alcance)
     _, declared = alcance.split_gaps(rows, host.alcance)
-    return alcance.package_section(host.alcance, declared, unknown), declared, unknown
+    # Only gaps of the rules this request builds can be SIN_DEFINIR here.
+    undefined = alcance.undefined_gaps(_ficha_rows(pinned, applicable, screen), host.alcance)
+    return (alcance.package_section(host.alcance, declared, unknown, undefined),
+            declared, unknown)
 
 
 def run_f3(fixtures=None, output_dir=None, request=None, decision_gate=False):

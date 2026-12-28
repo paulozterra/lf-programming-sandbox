@@ -21,7 +21,10 @@ reglas vigentes son obligación (regla 8). Con él:
 * A8 lleva ``alcance_partial_stops``: ``en_espera`` y ``frena`` frenan solo
   esas reglas, no todo el pedido.
 * A9: los huecos ``FICHA_INCOMPLETA`` que nombra algún ``cubre`` salen como
-  declarados (``alcance.huecos_declarados``) y no entran como BLOQUEA.
+  declarados (``alcance.huecos_declarados``) y no entran como BLOQUEA. Un
+  hueco AVISA que nadie declaró queda ``SIN_DEFINIR`` por defecto
+  (``alcance.huecos_sin_definir``): la ficha no vuelve al analista. Un BLOQUEA
+  no declarado sigue deteniendo el pedido nuevo (decisión del 13/12/2026).
 
 Lo que comprueba (``SBX_ALCANCE_INVALIDO:<motivo>`` cierra la lectura):
 
@@ -361,7 +364,17 @@ def decisions(report: dict | None, unknown: list[tuple[str, str]]) -> list[dict]
     return sorted(out, key=lambda d: d["code"])
 
 
-def package_section(report: dict, declared: list[dict], unknown: list[tuple[str, str]]) -> dict:
+def undefined_gaps(rows: list[dict], report: dict | None) -> list[dict]:
+    """Owner decision 28/12/2026: a gap the validator finds and no ``cubre``
+    declares is SIN_DEFINIR by default, not a reason to send the ficha back
+    to the analyst. Only AVISA gaps: a BLOQUEA gap still stops a new request
+    (owner decision 13/12/2026)."""
+    left, _ = split_gaps(rows, report)
+    return [r for r in left if r.get("severity") == "AVISA"]
+
+
+def package_section(report: dict, declared: list[dict], unknown: list[tuple[str, str]],
+                    undefined: list[dict] | None = None) -> dict:
     """The package's ``alcance`` (only when the ficha has ``alcance.json``)."""
     owner = {}
     for pendiente, codes in report["covers"].items():
@@ -378,6 +391,9 @@ def package_section(report: dict, declared: list[dict], unknown: list[tuple[str,
         "huecos_declarados": [{"code": r["code"], "severity_without_alcance": r.get("severity"),
                                "declared_by": sorted(owner.get(r["code"], []))}
                               for r in sorted(declared, key=lambda r: r["code"])],
+        "huecos_sin_definir": [{"code": r["code"], "severity": r.get("severity"),
+                                "state": "SIN_DEFINIR"}
+                               for r in sorted(undefined or [], key=lambda r: r["code"])],
         "cubre_inexistente": [{"pendiente": p, "code": c} for p, c in unknown],
         "puentes": report["puentes"], "preguntas_abiertas": report["preguntas_abiertas"],
     }

@@ -160,6 +160,11 @@ def test_only_cambia_and_por_retirar_are_obligations(tmp_path):
         "code": "FICHA_INCOMPLETA:SBX-COLAB-LIST:estados_visibles:EMPTY",
         "severity_without_alcance": "AVISA", "declared_by": ["SBX-COLAB-P-ESTADOS"]}]
     assert section["cubre_inexistente"] == []
+    # An AVISA gap nobody declared is SIN_DEFINIR by default; no decision.
+    undefined = {r["code"]: r for r in section["huecos_sin_definir"]}
+    assert "FICHA_INCOMPLETA:SBX-COLAB-LIST:estados_visibles:EMPTY" not in undefined
+    assert "FICHA_INCOMPLETA:SBX-COLAB-LIST:estados_visibles:LOCKED" in undefined
+    assert all(r["state"] == "SIN_DEFINIR" and r["severity"] == "AVISA" for r in undefined.values())
     assert built["package_readiness_candidate"] == "READY_CANDIDATE"
 
 
@@ -208,6 +213,8 @@ def test_a_cubre_declares_a_bloquea_gap_and_a_pending_value(tmp_path):
     assert "REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-R-DATA-ACCOUNTS#seed.3/cuenta_sin_contrasena" in codes_before
     assert codes == {"REQUIRES_DECISION:SBX-SALY-LOGIN:SBX-SALY-LOGIN-P-LOCKOUT#max_failed_attempts"}
     assert {r["code"] for r in built["alcance"]["huecos_declarados"]} == {gap, pending}
+    # BLOQUEA gaps are never SIN_DEFINIR by default (owner decision 13/12/2026).
+    assert all(r["severity"] == "AVISA" for r in built["alcance"]["huecos_sin_definir"])
     assert held not in {r["source_requirement_id"] for r in built["requirements"]}
 
 
