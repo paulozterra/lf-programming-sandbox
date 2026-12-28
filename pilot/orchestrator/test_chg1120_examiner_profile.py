@@ -105,6 +105,9 @@ def test_quarkus_gets_its_own_format_cache_and_port():
         assert maven_cache_prepare.lot_prepare_commands("BACKEND") == commands["prepare_cache"]
         assert maven_cache_prepare.lot_prepare_commands("DATA") == commands["prepare_cache"]
         assert exam_canary.app_ports() == (8080,)
+        # The data root and request folders stay the active project's (the
+        # canary run of e20d1beb failed with PROJECT_CONFIG_INVALID here).
+        assert storage_path("requests_root", root=ROOT) == ROOT / "pilot/runs"
     assert format_command() == LEGACY_FORMAT   # restored
 
 

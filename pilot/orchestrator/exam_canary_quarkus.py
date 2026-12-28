@@ -213,21 +213,21 @@ def _finding(status: str, seen: list[dict]) -> str | None:
 
 @contextlib.contextmanager
 def active_profile():
-    """The test profile (fixtures/quarkus_canary/project.json) as the active
-    project, for this process only: what E2 will do with LF_ACTIVE_PROJECT for
-    the real product profile."""
+    """The test profile's components (fixtures/quarkus_canary/project.json)
+    in place of the active project's, for this process only: what E2 will do
+    with LF_ACTIVE_PROJECT for the real product profile. The storage (data
+    root, request folders) stays the active project's, read from its file."""
     from pilot.config import project_config as pc
     profile = json.loads((FIXTURES / "project.json").read_text("utf-8"))
     pc.validate(profile)
     name = profile["project_id"]
-    real_config, real_active = pc._repo_config, pc.active_project
+    real_config = pc._repo_config
     pc._repo_config = lambda project=None: (json.loads(json.dumps(profile))
                                             if project in (None, name) else real_config(project))
-    pc.active_project = lambda **_: name
     try:
         yield profile
     finally:
-        pc._repo_config, pc.active_project = real_config, real_active
+        pc._repo_config = real_config
 
 
 def rehearse(name: str, worktree: Path, python: str, *, leave_out: str | None = None,
