@@ -20,11 +20,12 @@ DATA = Path(sys.argv[2]).resolve()
 sys.path[:0] = [str(CODE / "pilot/orchestrator"), str(CODE)]
 
 import generate_chain  # noqa: E402
+from pilot.config.project_config import storage_path  # noqa: E402
 
 
 def main() -> int:
     out = {}
-    for folder in sorted((DATA / "pilot/runs").glob("req-*/")):
+    for folder in sorted(storage_path("requests_root", root=DATA).glob("req-*/")):
         lots_file = folder / "lots.json"
         if not lots_file.is_file():
             continue
