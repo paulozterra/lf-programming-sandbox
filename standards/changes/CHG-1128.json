@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1128",
+  "title": "E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía)",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): grupo A de E3; A4, el espacio de trabajo se arma con los archivos del producto y la capa de la ruta, sin conectarlo todavía. Número 1128 aceptado por el owner el mismo día (el 1121 lo usó #1650)."
+  },
+  "reason": "Cuarto y último PR del grupo A de E3. Nuevo `pilot/orchestrator/composite_source.py`: junta los archivos del producto en un commit exacto (repositorio público, leído sin token y con un entorno de Git sin credenciales ni configuración del trabajo) con la capa de la ruta, y deja un checkout de Git con un solo commit. NADIE LO USA: ningún workflow, generador ni Worker lo importa (una prueba lo comprueba); la ruta de hoy no cambia (regla 8: no se quita ni reemplaza nada). SHA repetible: el commit no tiene padres y su autor, fecha y mensaje son fijos, así que el SHA depende solo del contenido; de dónde salió cada archivo (SHA del producto y de la ruta, lista de la capa) va en el recibo que imprime, nunca dentro del espacio. Carpetas reservadas: si el producto trae `pilot`, `standards`, `.lf` o `analysis` en la raíz (carpeta, archivo, enlace o submódulo, en mayúsculas o minúsculas) se detiene con COMPOSITE_RESERVED_PATH; también se detiene ante enlaces, submódulos, rutas inseguras o un `.gitignore` del producto que ocultaría archivos de la capa. Capa cerrada, leída de un commit de la ruta: las ocho herramientas de los comandos visibles de CONTRATO, BACKEND, DATA e INFRA y lo que cargan, el perfil del proyecto, `request.md`, `reuse_assessment.json` y los skeleton de ESTE pedido, y el contexto de ESTE lote. Nunca `pilot/holdouts/`, otros pedidos, otros lotes, `standards/`, `analysis/` ni `vendor/`. Un archivo se genera: `pilot/config/active_project.json` con el proyecto del producto, porque los comandos del Worker corren sin variables de entorno y el archivo de la ruta nombra al sandbox. Pendiente para el grupo B, comprobado aquí y no corregido: `infra_validate.py` lee `dependency_allowlist_v1.json`, que solo conoce las rutas del sandbox, y rechaza los lotes DATA (T3_DATA_MIGRATION_PATH_INVALID) e INFRA (T3_BASE_MANIFEST_MISSING) de saly; el commit compuesto no tiene padres, así que el control de `worker-native.yml` que exige que la base sea antecesora de main lo rechazaría; y las herramientas de FRONTEND no están en la capa porque ningún perfil de producto tiene un componente npm. Sin probar: un lote real, el Worker real y el examinador sobre este espacio.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/composite_source.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1656"
+  }
+}
