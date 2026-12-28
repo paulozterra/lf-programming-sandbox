@@ -428,6 +428,9 @@ jobs:
       - name: T17 standards contract for five generated branch types and CI recovery (offline)
         run: |
           python3 -m pytest -q pilot/orchestrator/test_t17_generated_standards.py pilot/orchestrator/test_t17_recovery_watchdog.py pilot/orchestrator/test_t17_4_conflict_recovery.py pilot/test_t17_1_ci_selection.py pilot/worker_v08/test_t32_examiner_defect.py pilot/orchestrator/test_t31_publish_exam.py pilot/orchestrator/test_t58_auto_examiner.py pilot/orchestrator/test_chg1022_examiner_claim.py pilot/orchestrator/test_chg1045_claim_expiry.py pilot/orchestrator/test_chg1026_exam_t40_failure.py pilot/orchestrator/test_chg1042_t40_infra_rerun.py pilot/metrics/test_request_timeline.py -p no:cacheprovider
+      # CHG-1270 (P6 del Harness): one row per attempt with the M1 columns, read-only, shadow only.
+      - name: CHG-1270 M1 attempt rows (shadow)
+        run: python3 -m pytest -q pilot/metrics/test_chg1270_attempt_rows.py -p no:cacheprovider
       - name: T17.2 Policy C notification coverage for every accepted bot branch (offline)
         run: |
           python3 -m pytest -q pilot/test_policy_c_handoff.py -p no:cacheprovider
@@ -592,6 +595,9 @@ jobs:
       # CHG-1222 (E2-b): the saly product's profile, inert until its destination is enabled.
       - name: CHG-1222 saly profile (inert)
         run: python3 -m pytest -q pilot/config/test_chg1222_saly_profile.py -p no:cacheprovider
+      # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
+      - name: CHG-1223 saly destination (off) and its fichas
+        run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider
       # CHG-1250 (P2 del Harness): adapter to lf-validation-report/v1, shadow only.
       - name: CHG-1250 validation report adapter (shadow)
         run: python3 -m pytest -q pilot/harness/test_chg1250_validation_adapter.py -p no:cacheprovider
