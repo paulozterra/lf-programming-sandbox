@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1222",
   "title": "E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "OWNER",
     "reference": "Decisión del owner (28/12/2026): E2 en cinco PR; E2-b, perfil saly con solo core, salud en /api/q/health, a partir de la ficha del canario de Quarkus y comprobado contra saly-main; por el Train."
