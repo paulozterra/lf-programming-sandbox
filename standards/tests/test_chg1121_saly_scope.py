@@ -55,7 +55,8 @@ class SalyScopeTests(unittest.TestCase):
         quarkus = manifests()["quarkus-hexagonal"]
         _, receipt = skills.assemble(pin(), ["quarkus-hexagonal"], quarkus["domains"], "saly")
         beq = [x for x in receipt["rule_ids"] if x.startswith("STD-BEQ-")]
-        self.assertEqual(beq, [f"STD-BEQ-0{n}" for n in range(1, 9)])
+        # CHG-1122 suma STD-BEQ-09 a 13 (clean code), también pendientes.
+        self.assertEqual(beq, [f"STD-BEQ-{n:02d}" for n in range(1, 14)])
         self.assertTrue(set(beq) <= set(receipt["pending_rule_ids"]))
 
     def test_sandbox_skills_give_the_same_bytes_with_or_without_project(self):
@@ -109,8 +110,9 @@ class ScopeValidationTests(unittest.TestCase):
         old = json.loads((REPO / SKILL).read_text(encoding="utf-8"))
         new = copy.deepcopy(old)
         new["projects"] = ["saly", "otro"]
-        new["skill_version"] = "0.3.0"
-        art = [{"path": SKILL, "from_version": old["skill_version"], "to_version": "0.3.0"}]
+        major, minor, _ = map(int, old["skill_version"].split("."))
+        new["skill_version"] = f"{major}.{minor + 1}.0"
+        art = [{"path": SKILL, "from_version": old["skill_version"], "to_version": new["skill_version"]}]
         chg = {"schema_version": "LF_STANDARD_CHANGE_V1", "change_id": "CHG-9998",
                "change_class": "TIGHTENING", "title": "t", "reason": "r",
                "trigger": {"kind": "TEST", "reference": "fixture"}, "artifacts": art,
