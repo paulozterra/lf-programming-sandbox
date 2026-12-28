@@ -35,7 +35,7 @@ EVENTS = [
 
 
 def rows():
-    return ar.project("req-1571", EVENTS, SANDBOX, NOW)
+    return ar.project("req-999999", EVENTS, SANDBOX, NOW)
 
 
 def test_one_row_per_attempt_only():
@@ -87,7 +87,7 @@ def test_rows_carry_destination_and_no_free_text():
                "telemetry_source", *ar.UNREPORTED, *ar.UNMEASURED}
     for x in rows():
         assert set(x) == allowed
-        assert x["destination"] == SANDBOX and x["execution_id"] == "req-1571"
+        assert x["destination"] == SANDBOX and x["execution_id"] == "req-999999"
 
 
 def test_summary_counts():
@@ -99,7 +99,7 @@ def test_summary_counts():
 
 
 def test_build_uses_real_destination_and_markdown():
-    doc = ar.build("req-1571", now=NOW, collect=lambda request: (None, EVENTS))
+    doc = ar.build("req-999999", now=NOW, collect=lambda request: (None, EVENTS))
     assert doc["schema_version"] == "LF_ROUTE_M1_ATTEMPT_ROWS_V1"
     assert doc["destination"]["id"] == "sandbox" and doc["destination"]["mode"] == "in_repo"
     assert doc["measured_at"] == "2026-12-23T13:00:00Z"
@@ -114,8 +114,8 @@ def test_incoherent_destination_fails_closed(tmp_path):
                 "pilot/config/route_identity.py"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_bytes((ROOT / rel).read_bytes())
-    run = tmp_path / "pilot/runs/req-1571"
+    run = tmp_path / "pilot/runs/req-999999"
     run.mkdir(parents=True)
     (run / "destination.json").write_text('{"schema_version": "x"}', encoding="utf-8")
     with pytest.raises(Exception, match="REGISTRO_DESTINO_INCOHERENTE"):
-        ar.build("req-1571", now=NOW, root=tmp_path, collect=lambda request: (None, EVENTS))
+        ar.build("req-999999", now=NOW, root=tmp_path, collect=lambda request: (None, EVENTS))
