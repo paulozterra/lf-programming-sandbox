@@ -403,3 +403,155 @@ def test_the_lesson_is_catalogued_and_reaches_no_builder_lot():
     for area, skills in (("FRONTEND", ["NEXTJS"]), ("BACKEND", ["SPRINGBOOT_EXP"]), ("DATA", ["FLYWAY_EXP"])):
         profile = r.lot_profile(area, skills)
         assert r.select_codes(catalog, profile) == r.select_codes(before, profile), area
+
+
+# ------------------------------------------------------------------ CP3.6 leaves nothing half-done
+
+def test_cp36_hold_starts_no_branch_claim_attempt_or_write(monkeypatch):
+    """The hold returns right after request_state: no git or gh command (no
+    branch, no PR, no label, no comment, no dispatch), no other GitHub read,
+    and none of the steps that register, request an exam, claim a lot or
+    start a Worker attempt."""
+    from pilot.orchestrator import chain_lots
+    touched = []
+
+    def forbidden(name):
+        def call(*a, **k):
+            touched.append(name)
+            raise AssertionError(name)
+        return call
+    monkeypatch.setattr(chain_lots, "run", forbidden("run"))
+    monkeypatch.setattr(chain_lots, "api", forbidden("api"))
+    monkeypatch.setattr(chain_lots, "api_list", forbidden("api_list"))
+    for name in ("completed_lots", "lot_recoveries", "block_request", "programmer_assignment_step",
+                 "programmer_wake_step", "close_orphan_variant_exam_requests",
+                 "reconcile_complete_chain", "s2_lot_verdicts"):
+        monkeypatch.setattr(chain_lots, name, forbidden(name))
+    reads = []
+
+    def lifecycle(path):
+        reads.append(path)
+        return issue("lf-destino-saly")
+    monkeypatch.setattr(chain_lots, "lifecycle_api", lifecycle)
+    monkeypatch.setattr(chain_lots, "request_state", lambda request, api, **k: (api("issues/901"), "OPEN")[1])
+    state = {"stage": "LOTS_PLANNED"}
+    out = chain_lots.process_one_plan("req-901", {"lots": [{"lot_id": "a"}]}, state,
+                                      {"a": {"task_name": "req901a"}}, SHA, "TRAIN", True, False, None, [])
+    assert out == [{"request": "req-901", "status": "DESTINATION_HOLD", "reason_code": rd.CHANGED}]
+    assert touched == [] and reads == ["issues/901"]
+    assert state == {"stage": "LOTS_PLANNED"}                # no state change either
+
+
+# ------------------------------------------------------------------ route notice and watchdog
+
+def _watchdog():
+    import importlib.util as iu
+    spec = iu.spec_from_file_location("chg1219_notify", ROOT / "pilot/request_failure_notify.py")
+    module = iu.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class WatchdogGitHub:
+    def __init__(self, labels, comments):
+        self.labels, self.comments, self.writes = list(labels), list(comments), []
+
+    def api(self, method, path, body=None):
+        if method == "GET" and path.startswith("/pulls?state=all"):
+            return [{"user": {"login": "github-actions[bot]"}, "head": {"ref": "lf/request/req-160"}}]
+        if method == "GET" and path == "/issues/160":
+            return {"number": 160, "state": "open", "labels": [{"name": n} for n in self.labels]}
+        if method == "POST":
+            self.writes.append((path, body))
+            if path.endswith("/labels"):
+                self.labels += [n for n in body["labels"] if n not in self.labels]
+            if path.endswith("/comments"):
+                self.comments.append({"user": {"login": "github-actions[bot]"}, "body": body["body"]})
+            return {}
+        raise AssertionError((method, path))
+
+    def pages(self, path):
+        return self.comments
+
+
+def _t7_run(notify):
+    return {"id": 777, "name": notify.T7_ROUTE, "path": ".github/workflows/t7-request.yml@refs/heads/main",
+            "event": "workflow_dispatch", "display_title": "T7 req-160", "conclusion": "failure",
+            "repository": {"full_name": notify.REPO},
+            "html_url": f"https://github.com/{notify.REPO}/actions/runs/777"}
+
+
+def _jobs(*failed):
+    steps = [{"name": "Resolve exactly the requests submitted in this main commit", "conclusion": "success"},
+             {"name": "Publish the destination block on the request issue", "conclusion": "success"}]
+    steps += [{"name": n, "conclusion": "failure"} for n in failed]
+    return [{"name": "admit", "conclusion": "failure", "steps": steps}]
+
+
+def _route_notice(monkeypatch, tmp_path):
+    """The T7 notice step, run for real against the watchdog's fake GitHub."""
+    monkeypatch.setenv("GITHUB_REPOSITORY", "paulozterra/lf-programming-sandbox")
+    blocked = tmp_path / "blocked.txt"
+    blocked.write_text("req-160 DESTINO_DESCONOCIDO\n")
+    return blocked
+
+
+def test_route_notice_and_watchdog_comment_once_and_keep_the_label(monkeypatch, tmp_path):
+    notify = _watchdog()
+    monkeypatch.setattr(notify, "notification_lifecycle", lambda api, number: None)
+    monkeypatch.setattr(notify, "t7_admitted_on_remote", lambda api, number: None)
+    hub = WatchdogGitHub(["lf-request", "ficha-incompleta"], [])
+    gh = FakeGitHub({160: {"number": 160, "state": "open",
+                           "labels": [{"name": "lf-request"}, {"name": "LF-Destino-saly"}]}})
+    # The route's notice (inside the T7 job) writes into the same issue.
+    gh.comments = {}
+    assert rd.t7_notice(_route_notice(monkeypatch, tmp_path), gh=gh) == 0
+    hub.comments += gh.comments["160"]
+    hub.labels.append("lf-request-blocked")
+    run = _t7_run(notify)
+    assert notify.destination_gate_only(_jobs(notify.DESTINATION_GATE_STEP))
+    assert notify.emit(hub, run, _jobs(notify.DESTINATION_GATE_STEP)) == "RUTA_DESTINO_YA_AVISADO"
+    assert hub.writes == []                                   # no second comment, no label write
+    assert sorted(hub.labels) == ["ficha-incompleta", "lf-request", "lf-request-blocked"]
+    # A second T7 run of the same merge (push and Train hand-off): the route
+    # notice is not repeated and the watchdog stays silent again.
+    assert rd.t7_notice(_route_notice(monkeypatch, tmp_path), gh=gh) == 0
+    assert len(gh.comments["160"]) == 1
+    assert notify.emit(hub, dict(run, id=778), _jobs(notify.DESTINATION_GATE_STEP)) == "RUTA_DESTINO_YA_AVISADO"
+    assert hub.writes == []
+    # The route only ever adds the label (POST .../labels, never a PUT that
+    # would replace the issue's labels), so the watchdog's and the owner's stay.
+    label_writes = [p for p in gh.posts if p[0].endswith("/labels")]
+    assert label_writes and all(body == {"labels": ["lf-request-blocked"]} for _, body in label_writes)
+    assert all(c[:2] == ["-X", "POST"] for c in gh.calls if c[0] == "-X")
+
+
+@pytest.mark.parametrize("why", ["another_step", "no_notice", "no_label"])
+def test_watchdog_notifies_as_before_otherwise(monkeypatch, why):
+    notify = _watchdog()
+    monkeypatch.setattr(notify, "notification_lifecycle", lambda api, number: None)
+    monkeypatch.setattr(notify, "t7_admitted_on_remote", lambda api, number: None)
+    notice = {"user": {"login": "github-actions[bot]"},
+              "body": rd.marker("req-160", rd.UNKNOWN) + "\nDestino del pedido"}
+    labels = ["lf-request", "lf-request-blocked"]
+    comments = [notice]
+    failed = [notify.DESTINATION_GATE_STEP]
+    if why == "another_step":
+        failed = ["Resolve exactly the requests submitted in this main commit", notify.DESTINATION_GATE_STEP]
+    elif why == "no_notice":
+        comments = []
+    else:
+        labels = ["lf-request"]
+    hub = WatchdogGitHub(labels, comments)
+    assert notify.emit(hub, _t7_run(notify), _jobs(*failed)) == "RUTA_NOTIFIED"
+    assert [p for p, _ in hub.writes if p.endswith("/comments")] == ["/issues/160/comments"]
+    assert "lf-request-blocked" in hub.labels
+
+
+def test_the_watchdog_step_name_is_the_workflow_step():
+    notify = _watchdog()
+    text = (ROOT / ".github/workflows/t7-request.yml").read_text()
+    assert f"- name: {notify.DESTINATION_GATE_STEP}\n" in text
+    assert not notify.destination_gate_only([])
+    assert not notify.destination_gate_only([{"steps": [{"name": "x", "conclusion": "failure"}]}])
+    assert not notify.destination_gate_only(["odd"])
