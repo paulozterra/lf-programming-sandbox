@@ -86,8 +86,13 @@ def modify_scope_from_a4(a4):
 
 
 def partition(fronts, requirements, sections, effective_rules, *, scope,
-              create_empty_inventory, modify_scope=None, finding_areas=None):
+              create_empty_inventory, modify_scope=None, finding_areas=None,
+              context_refs=None):
     modify_scope = modify_scope or {}
+    # alcance.json: source refs of the rules this request does not build
+    # (sigue_igual, sin_comprobar, en_espera, fuera, frena). Empty without it.
+    context_refs = frozenset(context_refs or ())
+    context_sections = set()
     policy = _policy()
     if not isinstance(scope, str) or not scope:
         raise FrontBindingGap("A9_SCOPE_INVALID")
@@ -110,6 +115,8 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
     excluded = []
 
     def add(area, source_ref, section_ref):
+        if source_ref in context_refs and source_ref not in by_ref:
+            return
         if source_ref not in by_ref:
             gaps.append("A9_SECTION_RULE_WITHOUT_APPROVED_REQUIREMENT:" + source_ref)
             return
@@ -156,6 +163,8 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
                         or len(refs) != len(set(refs))):
                     gaps.append("A9_SECTION_RULE_REFS_MISSING:" + suffix)
                     continue
+                if context_refs and all(r in context_refs for r in refs):
+                    context_sections.add(ref)
                 for rule_ref in sorted(refs):
                     if not isinstance(rule_ref, str) or not rule_ref:
                         gaps.append("A9_SECTION_RULE_REF_INVALID:" + suffix)
@@ -261,6 +270,12 @@ def partition(fronts, requirements, sections, effective_rules, *, scope,
                 "execution_area": None, "execution_area_source_ref": None})
         elif front.get("status") == "NOT_APPLICABLE":
             excluded.append({**front, "obligation_mode": "NOT_APPLICABLE"})
+        elif source in context_sections and source not in linked_sections:
+            # Only rules out of the alcance back this section: context.
+            excluded.append({**front, "obligation_mode": "NOT_APPLICABLE",
+                "reason": "ALCANCE_RULES_OUT_OF_SCOPE",
+                "execution_area": None, "execution_area_source_ref": None,
+                "evidence_refs": sorted(set(front["evidence_refs"] + [source]))})
         elif ("#contract/" in source and source not in linked_sections):
             if source.endswith("#contract/context") or source.endswith("#contract/metadata"):
                 excluded.append({**front, "obligation_mode": "NOT_APPLICABLE",

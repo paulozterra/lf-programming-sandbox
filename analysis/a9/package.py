@@ -260,6 +260,14 @@ def _snapshot(result, requirements, fronts, scopes, classification):
     return snap
 
 
+def _alcance_context_refs(result):
+    """Source refs of the rules alcance.json leaves out of this request."""
+    effective = result["rule_sources"]["effective"]
+    return sorted(effective[code]["source_ref"] for code in result["alcance"]["out_of_scope"]
+                  if isinstance(effective.get(code), dict)
+                  and isinstance(effective[code].get("source_ref"), str))
+
+
 def build(result, request_raw):
     if not isinstance(result, dict) or not isinstance(request_raw, bytes):
         fail("F4_A9_INPUT_INVALID")
@@ -352,7 +360,9 @@ def build(result, request_raw):
             scope=scope_id, create_empty_inventory=empty_create,
             modify_scope=modify_scope,
             **({"finding_areas": result["finding_areas"]}
-               if "finding_areas" in result else {}))
+               if "finding_areas" in result else {}),
+            **({"context_refs": _alcance_context_refs(result)}
+               if result.get("alcance") else {}))
     except FrontBindingGap as exc:
         fail(str(exc))
     from analysis.a9.front_bindings import MODIFY_NON_BLOCKING_A4_GAPS, a4_gap_code
@@ -402,6 +412,8 @@ def build(result, request_raw):
         # Owner decision 14/12/2026: only when the ficha defers something.
         **({"deferred_items": deepcopy(result["deferred_items"])}
            if result.get("deferred_items") else {}),
+        # The ficha's alcance.json: only when it is pinned.
+        **({"alcance": deepcopy(result["alcance"])} if result.get("alcance") else {}),
         "programming_context_snapshot": snapshot,
         "applicable_rules": deepcopy(snapshot["applicable_rules"]),
         "applicable_invariants": deepcopy(snapshot["applicable_invariants"]),
