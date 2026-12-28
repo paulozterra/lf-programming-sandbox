@@ -1,0 +1,35 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1132",
+  "title": "Cierres del owner de 10 hallazgos ya corregidos y verificados por auditorías posteriores",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): cerrar con filas propias en finding_closures.json los hallazgos que req-1226 y req-1426 verificaron corregidos, en lugar del PR #1652 (bloqueado por AUDIT_SCOPE_UNVERIFIED)."
+  },
+  "reason": "Diez filas CORRECTED (esquema V1 dentro del registro V3) en pilot/registry/finding_closures.json. Cada una cita el PR que integró la corrección y la tarea RULE: de la auditoría posterior que la midió con CUMPLE completo:\n- req-1364: F-BE-DB-DOWN-500, F-SEC-LOCKOUT-RELEASED-EARLY y F-SEC-USER-ENUM-TIMING-COST (PR #1489, req1426backend3); F-FE-NO-BLUR-VALIDATION y F-FE-NO-CLIENT-TIMEOUT (PR #1505, req1426frontend5). Verificación: auditoría de req-1426.\n- req-1005: F-LOCK-WINDOW-SHORTER-THAN-POLICY (PR #1260, req1226backend3) y F-PENDING-NO-PROCESSING-LABEL (PR #1296, req1226frontend5).\n- req-286: F-AUTH-TIMING-LOCKED y F-RATE-LIMITED-UNREACHABLE (PR #1260), y F-SINGLE-FLIGHT-NO-PROCESSING-LABEL (PR #1296). Verificación: auditoría de req-1226.\nNo se cierran F-ERROR-TRACE-MISSING ni F-HEX-IN-LIB-TOKENS de req-286 y req-1005, porque su tarea quedó en CUMPLE parcial. Efecto en T7 (collect_findings a la cabeza): req-1364 queda sin defectos abiertos; req-286 y req-1005 quedan con 2 cada uno. Sin cambios de código.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/registry/finding_closures.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1132.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

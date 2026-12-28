@@ -614,6 +614,7 @@
 | CHG-1122 | TIGHTENING | Catálogo 0.8.0: cinco reglas de clean code para Saly (STD-BEQ-09 a 13), pendientes y planeadas | catalog 0.7.0 → 0.8.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.2.0 → 0.3.0 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1653 |
 | CHG-1125 | ADDITIVE | La auditoría cierra los hallazgos que verifica corregidos y prepara el pedido de corrección |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1651 |
 | CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1656 |
+| CHG-1132 | EDITORIAL | Cierres del owner de 10 hallazgos ya corregidos y verificados por auditorías posteriores |  | paulozterra |  |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
