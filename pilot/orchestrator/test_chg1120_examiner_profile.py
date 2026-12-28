@@ -44,20 +44,29 @@ LEGACY_FORMAT = {"name": "std-be-05-spotless-check",
 
 
 # ---------------------------------------------------------------- rule 8
-def _parity(code: Path) -> tuple[dict, str]:
-    done = subprocess.run([sys.executable, str(PARITY), str(code), str(ROOT)], cwd=ROOT,
+@pytest.fixture(scope="module")
+def pinned_main(tmp_path_factory) -> Path:
+    """main at MAIN, code and stored request data (CHG-0972: never the live tree)."""
+    return pinned_repo.checkout(tmp_path_factory.mktemp("pinned") / "main", MAIN, paths=None)
+
+
+def _parity(code: Path, data: Path) -> tuple[dict, str]:
+    done = subprocess.run([sys.executable, str(PARITY), str(code), str(data)], cwd=ROOT,
                           capture_output=True, text=True, timeout=600, check=True)
     head, body = done.stdout.split("\n", 1)
     return json.loads(head), body
 
 
-def test_every_use_of_the_format_command_gives_main_s_bytes(tmp_path):
+def test_every_use_of_the_format_command_gives_main_s_bytes(pinned_main, tmp_path):
     """format_command, lf_rule_gate (STD-BE-05 credit), api_lot.admit and
-    publish_exam.standards_commands on every stored task: main == branch."""
-    main = pinned_repo.checkout(tmp_path / "main", MAIN, paths=None)
-    shutil.copy(PARITY, main / "pilot/orchestrator/format_command_parity.py")   # same driver
-    before_head, before = _parity(main)
-    after_head, after = _parity(ROOT)
+    publish_exam.standards_commands on every task stored at MAIN: main's code
+    == this branch's code, on the same pinned data."""
+    driver = tmp_path / "format_command_parity.py"     # same driver on both sides
+    shutil.copy(PARITY, driver)
+    main_code = pinned_repo.checkout(tmp_path / "code", MAIN, paths=None)
+    shutil.copy(driver, main_code / "pilot/orchestrator/format_command_parity.py")
+    before_head, before = _parity(main_code, pinned_main)
+    after_head, after = _parity(ROOT, pinned_main)
     assert after == before and after_head == before_head
     out = json.loads(after)
     assert out["format_command"] == {"flat": LEGACY_FORMAT, "package": LEGACY_FORMAT}
@@ -73,8 +82,8 @@ def test_the_sandbox_format_command_is_today_s():
     assert format_command() == LEGACY_FORMAT
 
 
-def test_every_registered_format_command_is_the_current_one():
-    runs = storage_path("requests_root", root=ROOT)
+def test_every_registered_format_command_is_the_current_one(pinned_main):
+    runs = storage_path("requests_root", root=pinned_main)
     found = []
     for pack in runs.glob("*/proposal_requests/*.task-pack.json"):
         for command in json.loads(pack.read_text("utf-8"))["user_payload"]["task"]["acceptance_commands"]:
@@ -83,21 +92,24 @@ def test_every_registered_format_command_is_the_current_one():
     assert len(found) >= 15 and all(c == LEGACY_FORMAT for c in found)
 
 
-def test_the_sandbox_prepares_no_cache_and_keeps_its_app_ports(monkeypatch):
+def test_the_sandbox_prepares_no_cache_and_keeps_its_app_ports(monkeypatch, pinned_main):
     for area in sorted(pc.AREAS):
         assert maven_cache_prepare.lot_prepare_commands(area) == []
     # publish_exam's step runs nothing for a stored sandbox lot.
     monkeypatch.setattr(maven_cache_prepare, "prepare",
                         lambda *a, **k: pytest.fail("no preparation for the sandbox"))
-    runs = storage_path("requests_root", root=ROOT)
-    for template in sorted(runs.glob("req-*/templates/*.task.json"))[:40]:
-        assert publish_exam.prepare_lot_cache(ROOT, template.parents[1].name,
-                                              template.name.split(".")[0], ROOT) == []
+    runs = storage_path("requests_root", root=pinned_main)
+    templates = sorted(runs.glob("req-*/templates/*.task.json"))
+    assert len(templates) >= 40
+    for template in templates:
+        assert publish_exam.prepare_lot_cache(pinned_main, template.parents[1].name,
+                                              template.name.split(".")[0], pinned_main) == []
     assert exam_canary.app_ports() == exam_canary.APP_PORTS == (8080, 3000)
 
 
 # -------------------------------------------------------------- Quarkus
-def test_quarkus_gets_its_own_format_cache_and_port():
+def test_quarkus_gets_its_own_format_cache_and_port(tmp_path):
+    sandbox_runs = storage_path("requests_root", root=tmp_path)
     with exam_canary_quarkus.active_profile() as profile:
         commands = profile["components"]["core"]["commands"]
         assert format_command() == {**LEGACY_FORMAT, "argv": commands["format_check"]}
@@ -107,7 +119,7 @@ def test_quarkus_gets_its_own_format_cache_and_port():
         assert exam_canary.app_ports() == (8080,)
         # The data root and request folders stay the active project's (the
         # canary run of e20d1beb failed with PROJECT_CONFIG_INVALID here).
-        assert storage_path("requests_root", root=ROOT) == ROOT / "pilot/runs"
+        assert storage_path("requests_root", root=tmp_path) == sandbox_runs
     assert format_command() == LEGACY_FORMAT   # restored
 
 
