@@ -645,7 +645,7 @@
 | CHG-1223 | ADDITIVE | E2-c: destino saly apagado, solo con la ficha SALY-LOGIN-B2B |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1647 |
 | CHG-1224 | ADDITIVE | E2-d: T7 rechaza un destino apagado, una ficha no habilitada o una etiqueta que no puso un administrador |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1659 |
 | CHG-1225 | ADDITIVE | E2-e: el borrador que escribe el destino de un pedido (destination.json) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1660 |
-| CHG-1226 | ADDITIVE | La etiqueta de destino puesta por una app no cuenta, y un fallo al leer su autor frena solo ese pedido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1647 |
+| CHG-1226 | ADDITIVE | La etiqueta de destino puesta por una app no cuenta, y un fallo al leer su autor frena solo ese pedido |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1662 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
