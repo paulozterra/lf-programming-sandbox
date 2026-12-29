@@ -42,6 +42,11 @@ as when a Claude session labels with the owner's account) is not an admin's own.
 If GitHub fails while reading who put it, only that request is refused, with
 ``DESTINO_AUTOR_NO_COMPROBADO``; the others of the run go on and the sweep tries
 again by itself.
+
+CHG-1227: T7 runs blocked again with the same code (the push and the Train
+hand-off of one merge, or GitHub failing twice) refresh the one notice with their
+time, so the sweep forgives them too. The author's reads and the notice are tried
+up to three times in the same run before giving up.
 """
 from __future__ import annotations
 
@@ -57,6 +62,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,6 +106,20 @@ def marker(request: str, code: str) -> str:
 
 
 MARKER = re.compile(r"<!-- LF_DESTINATION_BLOCK:(req-[1-9][0-9]{0,8}):([A-Z_]+) -->")
+# CHG-1227: when T7 last blocked the request with that code, in the same notice.
+AGAIN = re.compile(r"<!-- LF_DESTINATION_BLOCK_AGAIN:([0-9TZ:-]{20}) -->")
+WAITS = (2, 5)                                   # seconds before the 2nd and 3rd try
+GITHUB_ERRORS = (RuntimeError, ValueError, OSError, subprocess.SubprocessError)
+
+
+def _tried(call):
+    """``call()``, again after each of WAITS while GitHub fails (CHG-1227)."""
+    for wait in WAITS:
+        try:
+            return call()
+        except GITHUB_ERRORS:
+            time.sleep(wait)
+    return call()
 
 
 def labels_of(issue) -> list[str]:
@@ -223,7 +244,7 @@ def admission_code(request: str, issue, *, root: Path = ROOT, events=None,
         if labels:
             try:
                 by_admin = _by_admin(labels[0], int(request[4:]), events, permission)
-            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            except GITHUB_ERRORS:
                 return UNREAD                    # CHG-1226: only this request
             if not by_admin:
                 return NOT_ADMIN
@@ -302,7 +323,8 @@ def cp36_notice(request: str, issue, code: str, *, comments, comment, add_label)
 
 
 def released_after(comments, request: str) -> str:
-    """created_at of the route's latest destination-block notice for request ("" if none).
+    """Time of the route's latest destination block notified for request ("" if none):
+    the notice's created_at, or its last refresh (CHG-1227).
 
     T7 runs created before it are not counted by the hourly sweep once the
     gate passes again: the owner removed the wrong label (CHG-1219)."""
@@ -314,7 +336,9 @@ def released_after(comments, request: str) -> str:
             continue
         found = MARKER.search(str(comment.get("body") or ""))
         if found and found.group(1) == request:
-            latest = max(latest, str(comment.get("created_at") or ""))
+            again = AGAIN.search(str(comment.get("body") or ""))
+            latest = max(latest, str(comment.get("created_at") or ""),
+                         again.group(1) if again and STAMP.fullmatch(again.group(1)) else "")
     return latest
 
 
@@ -347,14 +371,18 @@ def t7_filter(listing: Path, blocked: Path, *, pending: Path | None = None, root
     kept, out, waiting, calls = [], [], [], 0
 
     def events(number):
-        nonlocal calls
-        calls += 1
-        return issue_events(gh, repo, number)
+        def read():
+            nonlocal calls
+            calls += 1
+            return issue_events(gh, repo, number)
+        return _tried(read)
 
     def permission(login):
-        nonlocal calls
-        calls += 1
-        return gh([f"repos/{repo}/collaborators/{login}/permission"])
+        def read():
+            nonlocal calls
+            calls += 1
+            return gh([f"repos/{repo}/collaborators/{login}/permission"])
+        return _tried(read)
 
     for line in lines:
         match = LIST_LINE.fullmatch(line)
@@ -407,6 +435,34 @@ def body(request: str, code: str) -> str:
                 "en el próximo barrido; no hace falta otro cambio."))
 
 
+def _notify(repo: str, request: str, code: str, gh, done: list) -> str:
+    """One notice per request and code. Blocked again: the same comment is
+    refreshed, not repeated (CHG-1227). Safe to call again after a failure: the
+    comments are read first, so one that did get posted is not posted twice.
+    ``done`` keeps what this run already wrote: its own retry is not a new block."""
+    number = request[4:]
+    issue = gh([f"repos/{repo}/issues/{number}"])
+    if not isinstance(issue, dict) or issue.get("pull_request") or issue.get("state") != "open":
+        return "DESTINATION_NOTICE_ISSUE_NOT_OPEN"
+    comments = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"])
+    flat = [c for page in comments or [] for c in (page if isinstance(page, list) else [page])]
+    sign = marker(request, code)
+    mine = [c for c in flat if isinstance(c, dict) and sign in str(c.get("body") or "")
+            and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT]
+    if not mine:
+        done[:] = ["POSTED"]                     # before: its answer may be lost
+        gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(request, code)})
+    elif not done:
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        gh(["-X", "PATCH", f"repos/{repo}/issues/comments/{int(mine[-1]['id'])}"],
+           {"body": f"{body(request, code)}\n\n<!-- LF_DESTINATION_BLOCK_AGAIN:{now} -->\n"
+                    f"_Volvió a pasar: {now} (UTC)._"})
+        done[:] = ["REFRESHED"]
+    gh(["-X", "POST", f"repos/{repo}/issues/{number}/labels"],
+       {"labels": [route_identity.LABEL_REQUEST_BLOCKED]})
+    return f"DESTINATION_NOTICE_{done[0]}:{code}"
+
+
 def t7_notice(blocked: Path, *, gh=_gh) -> int:
     repo = _repository()
     if not blocked.is_file():
@@ -415,28 +471,14 @@ def t7_notice(blocked: Path, *, gh=_gh) -> int:
     failed = False
     for line in blocked.read_text("utf-8").splitlines():
         request, _, code = line.partition(" ")
-        match = SLUG.fullmatch(request)
-        if match is None or code not in CODES:
+        if SLUG.fullmatch(request) is None or code not in CODES:
             print("DESTINATION_NOTICE_LINE_INVALID")
             failed = True
             continue
-        number = match.group(1)
+        done: list = []
         try:
-            issue = gh([f"repos/{repo}/issues/{number}"])
-            if (not isinstance(issue, dict) or issue.get("pull_request")
-                    or issue.get("state") != "open"):
-                print(f"{request}:DESTINATION_NOTICE_ISSUE_NOT_OPEN")
-                continue
-            comments = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"])
-            flat = [c for page in comments or [] for c in (page if isinstance(page, list) else [page])]
-            sign = marker(request, code)
-            if not any(sign in str(c.get("body") or "") and (c.get("user") or {}).get("login")
-                       == route_identity.ACTIONS_BOT for c in flat if isinstance(c, dict)):
-                gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(request, code)})
-            gh(["-X", "POST", f"repos/{repo}/issues/{number}/labels"],
-               {"labels": [route_identity.LABEL_REQUEST_BLOCKED]})
-            print(f"{request}:DESTINATION_NOTICE_POSTED:{code}")
-        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+            print(f"{request}:{_tried(lambda: _notify(repo, request, code, gh, done))}")
+        except (*GITHUB_ERRORS, KeyError, TypeError) as exc:
             print(f"{request}:DESTINATION_NOTICE_FAILED:{type(exc).__name__}")
             failed = True
     return 1 if failed else 0

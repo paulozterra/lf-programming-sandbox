@@ -25,6 +25,11 @@ FAILURES = [RuntimeError("DESTINATION_GATE_GITHUB_FAILED"), ValueError("GITHUB_T
             OSError("x"), subprocess.TimeoutExpired("gh", 60)]
 
 
+@pytest.fixture(autouse=True)
+def no_wait(monkeypatch):
+    monkeypatch.setattr(rd, "WAITS", (0, 0))     # CHG-1227: the tries, without the seconds
+
+
 def test_a_label_put_through_an_app_is_not_the_admins(tmp_path, saly_on):
     reads = Reads([{**event(), **APP}])
     assert code(tree(tmp_path, destination="saly"), reads) == rd.NOT_ADMIN
