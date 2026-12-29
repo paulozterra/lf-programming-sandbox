@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1230",
   "title": "Ensayo destination-gate: el destino saly encendido solo en memoria",
-  "change_class": "ADDITIVE",
+  "change_class": "EDITORIAL",
   "trigger": {
     "kind": "OWNER",
     "reference": "Encargo A2 del plan de ensayo del login de Saly, autorizado por el owner (29/12/2026): ampliar el ensayo `destination-gate`. No incluye integrar el PR ni encender `saly`."
