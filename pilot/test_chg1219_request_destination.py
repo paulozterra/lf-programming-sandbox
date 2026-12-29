@@ -5,6 +5,7 @@ No network and no token: GitHub is a fake in every test.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -389,6 +390,33 @@ def test_the_rehearsal_on_this_tree_and_on_a_tree_without_the_gate(monkeypatch, 
     before = dg.rehearse(old, "t")
     assert before["gate"] == "ABSENT"
     assert {v for k, v in before.items() if k.endswith(("_t7", "_cp36"))} == {"GOES_ON"}
+
+
+def test_the_rehearsal_with_saly_on_in_memory_only(tmp_path):
+    # CHG-1230 (rehearsal A2). Its own process, as in the workflow: it imports the side's package.
+    script = ("import importlib.util, json, pathlib, sys\n"
+              "spec = importlib.util.spec_from_file_location('dg', sys.argv[1])\n"
+              "dg = importlib.util.module_from_spec(spec); spec.loader.exec_module(dg)\n"
+              "print(json.dumps(dg.rehearse_memory(pathlib.Path(sys.argv[2]))))\n")
+
+    def run(tree):
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", script, str(ROOT / "pilot/rehearsal/destination_gate_rehearsal.py"),
+             str(tree)], capture_output=True, text=True, timeout=120, env={"PATH": os.environ["PATH"]})
+        assert done.returncode == 0, done.stderr
+        return json.loads(done.stdout)
+    listed = ROOT / "pilot/config/destinations.json"
+    before, facts = listed.read_bytes(), run(ROOT)
+    assert listed.read_bytes() == before and facts["memory_file_unchanged"] is True
+    assert facts["memory_saly"] == "ON_IN_MEMORY" and facts["memory_other_calls"] == 0
+    assert facts["memory_saly_enabled_in_file"] is rd.destinations.load()["saly"]["enabled"]
+    for case, code in (("admin", rd.PENDING), ("app", rd.NOT_ADMIN),
+                       ("events_down", rd.UNREAD), ("permission_down", rd.UNREAD)):
+        assert (facts[f"memory_{case}"], facts[f"memory_{case}_other"]) == (code, "GOES_ON"), case
+    for case in ("draft", "recorded"):
+        assert [facts[f"memory_twice_{case}_{k}"] for k in ("blocks", "while_down", "after", "notices")] == [
+            [rd.UNREAD, rd.UNREAD], "HELD", "SELECTED", 1], case
+    assert run(tmp_path) == {"memory_saly": "NOT_LISTED"}
 
 
 def test_the_rehearsal_reports_a_missing_token(tmp_path, monkeypatch):
