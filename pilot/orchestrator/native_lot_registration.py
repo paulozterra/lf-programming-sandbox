@@ -262,7 +262,8 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     entries (listed in ekb_manifest.json). Last, only where the registration
     used to stop (CHG-1061, context_yield): once more without the code of the
     other implementation area, with the memory and the EKB back, trimmed again
-    as above. If the rest alone exceeds the budget, the registration stops
+    as above; then (CHG-1229), only for a FRONTEND characterization lot, the
+    browser gate's source is read in the repository by path and sha256. If the rest alone exceeds the budget, the registration stops
     here, before any commit.
     """
     budget = template["task_spec"].get("max_context_bytes", 240000)
@@ -273,11 +274,12 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     view_extra: dict = {}
     foreign_extra: dict = {}
     reference_extra: dict = {}
+    repository_extra: dict = {}
 
     def build(memory_extra: dict, ekb: bytes | None, ekb_manifest: bytes | None):
         # CHG-1021: the view, when asked for; CHG-1061: the foreign sources out.
         # CHG-1049: the screen-wide material by exact reference, last.
-        extra = {**memory_extra, **view_extra, **foreign_extra, **reference_extra}
+        extra = {**memory_extra, **view_extra, **foreign_extra, **repository_extra, **reference_extra}
         # CHG-1112: the text of the reused rules the lot's exam examines again
         # (absent field: the same registration as before).
         if "reexamined_requirement_ids" in lot:
@@ -316,6 +318,20 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         print("API_CALLS:CP34_FOREIGN_SOURCES:0", file=sys.stderr)
         return True
 
+    def use_repository() -> bool:
+        """CHG-1229: once, after the foreign sources, and only for a FRONTEND
+        characterization lot whose context has the browser gate's source."""
+        nonlocal repository_extra
+        from context_references import repository_files, REPOSITORY_STATUS
+        if (repository_extra or lot.get("lot_kind") != "CHARACTERIZATION" or lot["area"] != "FRONTEND"
+                or not repository_files(template_context, paths)):
+            return False
+        repository_extra = {"reference_repository_files": True}
+        log(repository_references=REPOSITORY_STATUS)
+        # API budget: decided from the template's paths; no GitHub call.
+        print("API_CALLS:CP34_REPOSITORY_REFERENCES:0", file=sys.stderr)
+        return True
+
     def use_references() -> bool:
         """CHG-1049: once, after everything else, and only for a lot the plan
         marks (lot_split context_references: no split of it fits)."""
@@ -342,10 +358,10 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             over = "CONTEXT_BUDGET_EXCEEDED" in str(exc) or (
                 "CONTEXTO_NEGOCIO_ESPECIFICACION_VISUAL_EXCEDE" in str(exc)
                 and "especificacion_visual.json" in (lot.get("context_references") or []))
-            if not over or not (use_view() or use_foreign() or use_references()):
+            if not over or not (use_view() or use_foreign() or use_repository() or use_references()):
                 raise
     first_view, first_foreign = dict(view_extra), dict(foreign_extra)
-    first_reference = dict(reference_extra)
+    first_reference, first_repository = dict(reference_extra), dict(repository_extra)
     output, artifacts = first, first_artifacts
     # T56: consult the EKB for this lot (area, its skills, its paths). Only
     # a trusted step with the read secret adds ekb.md; it never blocks.
@@ -372,6 +388,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             try:
                 if (ekb is None and ekb_manifest is None and not memory_extra
                         and view_extra == first_view and foreign_extra == first_foreign
+                        and repository_extra == first_repository
                         and reference_extra == first_reference):
                     output, artifacts = first, first_artifacts
                 else:
@@ -395,6 +412,9 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                 if foreign_extra:
                     from context_yield import STATUS
                     statuses["foreign_sources"] = STATUS
+                if repository_extra:
+                    from context_references import REPOSITORY_STATUS
+                    statuses["repository_references"] = REPOSITORY_STATUS
                 if reference_extra:
                     statuses["context_references"] = "CONTEXT_REFERENCES:" + "+".join(
                         reference_extra["reference_material"])
@@ -416,6 +436,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                 if fixed is None:
                     base, base_artifacts = ((first, first_artifacts)
                                             if view_extra == first_view and foreign_extra == first_foreign
+                                            and repository_extra == first_repository
                                             and reference_extra == first_reference
                                             else build({}, None, None))
                     counted = template_context
@@ -426,6 +447,10 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
                         from context_yield import foreign_sources
                         gone = set(foreign_sources(template_context, lot["area"]))
                         counted = [p for p in counted if p not in gone]
+                    if repository_extra:
+                        from context_references import repository_files
+                        gone = set(repository_files(template_context, paths))
+                        counted = [p for p in counted if p not in gone]
                     fixed = max(worker_context_bytes(root, base["task_spec"], base_artifacts),
                                 expanded_context_size(root, counted, set(base_artifacts))
                                 + sum(map(len, base_artifacts.values())))
@@ -434,8 +459,9 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
             log(route_ekb=ekb_status)
         # CHG-1061: where it used to stop, start the fitting again without the
         # foreign sources, with the memory and the EKB as they first came.
+        # CHG-1229: then, a FRONTEND characterization lot, with the gate read in place.
         # CHG-1049: then, for a lot the plan marks, with its references.
-        if not (use_foreign() or use_references()):
+        if not (use_foreign() or use_repository() or use_references()):
             break
         memory_extra, memory_status, ekb, ekb_manifest, ekb_status = start
         rounds, fixed = done + FIT_ROUNDS, None

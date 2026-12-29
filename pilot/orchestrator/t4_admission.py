@@ -314,6 +314,9 @@ def _legacy_template_matches(root: Path, newest: str, template_path: str,
                     # it, since references come after it.
                     **({"yield_foreign_sources": True}
                        if receipt.get("context_yielded_foreign_sources") else {}),
+                    # CHG-1229: the same for the browser gate read in place.
+                    **({"reference_repository_files": True}
+                       if receipt.get("context_repository_references") else {}),
                     # CHG-1027: replayed with the limit rule it was registered with.
                     visible_output_limits=limits_applied(registered))
                 return rebuilt.get("task_spec") == registered
