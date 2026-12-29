@@ -37,9 +37,14 @@ class PolicyTests(unittest.TestCase):
         data = WORKFLOW.read_text()
         self.assertNotIn("pull_request_target", data)
         # T47: exactly one owner secret, only in the merge step (workflow-file pushes).
-        self.assertEqual(re.findall(r"secrets\.[A-Z_]+", data), ["secrets.TRAIN_PUSH_TOKEN"])
+        # CHG-1231: plus the read-only App's pair, only in its own token step.
+        self.assertEqual(re.findall(r"secrets\.[A-Z_]+", data),
+                         ["secrets.LF_READER_APP_ID", "secrets.LF_READER_APP_PRIVATE_KEY",
+                          "secrets.TRAIN_PUSH_TOKEN"])
         merge = data.split("- name: Merge checked HEAD; fail closed", 1)[1].split("- name:", 1)[0]
         self.assertIn("GH_TOKEN: ${{ secrets.TRAIN_PUSH_TOKEN || github.token }}", merge)
+        self.assertIn("LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}", merge)
+        self.assertEqual(data.count("LF_GH_READ_TOKEN:"), 1)
         self.assertIn("actions: write", data)
         self.assertIn("contents: write", data)
         self.assertIn("pull-requests: write", data)
