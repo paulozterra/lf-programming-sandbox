@@ -20,7 +20,7 @@ requests_with_destination_json, api_calls, writes_sent (always 0).
 
 CHG-1230 (rehearsal A2): the side's gate with ``saly`` ON IN MEMORY ONLY. The
 list in the repository is not changed and stays off. A throwaway git repository
-holds a fictitious ficha (MEMORY_FICHA), a request with the destination label
+holds a fictitious ficha (fixtures/destination_gate), a request with the destination label
 and one without it; GitHub is simulated (no token, no network). The side's own
 t7_filter, t7_notice and hourly sweep (t7_pending_reconcile.select) decide.
 Only request_state (the simulated issue's lifecycle), the check of the job's
@@ -56,8 +56,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 ISSUES = (1571, 1520)
-# CHG-1230: fictitious; no request, issue or ficha of the route has these.
-MEMORY_FICHA = "DEMO-ENSAYO-DESTINO"
+# CHG-1230: fictitious; no request, issue or ficha of the route has these. The
+# ficha's code is data, never a literal of the route's code (T2 general guard).
+MEMORY_FICHA = Path(__file__).resolve().with_name("fixtures") / "destination_gate" / "SOURCE_PIN.json"
 MEMORY_REQUEST, MEMORY_OTHER = 999999901, 999999902
 MEMORY_ADMIN = "ensayo-admin"
 
@@ -189,15 +190,15 @@ class SimulatedGitHub:
         return {}
 
 
-def memory_repository(root: Path, storage: Path, ri, item: dict, *, recorded: bool) -> None:
+def memory_repository(root: Path, storage: Path, ri, item: dict, code: str, *, recorded: bool) -> None:
     """A throwaway repository with the fictitious ficha and the two requests."""
     ficha = root / "analysis/fixtures/demo_ensayo_destino"
     ficha.mkdir(parents=True)
-    (ficha / "SOURCE_PIN.json").write_text(json.dumps({"fixture_id": MEMORY_FICHA}), "utf-8")
+    (ficha / "SOURCE_PIN.json").write_text(json.dumps({"fixture_id": code}), "utf-8")
     for number in (MEMORY_REQUEST, MEMORY_OTHER):
         folder = storage / f"req-{number}"
         folder.mkdir(parents=True)
-        (folder / "request.md").write_text(f"Implementa {MEMORY_FICHA}\n", "utf-8")
+        (folder / "request.md").write_text(f"Implementa {code}\n", "utf-8")
         (folder / "request_meta.json").write_text(json.dumps({"issue": number}), "utf-8")
 
     def commit(subject, hours):
@@ -283,7 +284,8 @@ def rehearse_memory(tree: Path) -> dict:
     before = listed.read_bytes()
     on = copy.deepcopy(rd.destinations.load(root=tree))
     facts = {"memory_saly": "ON_IN_MEMORY", "memory_saly_enabled_in_file": on["saly"]["enabled"]}
-    on["saly"].update(enabled=True, fichas=[MEMORY_FICHA])
+    code = json.loads(MEMORY_FICHA.read_text("utf-8"))["fixture_id"]
+    on["saly"].update(enabled=True, fichas=[code])
     label, real = on["saly"]["label"], []
 
     def refuse(*args, **_kwargs):
@@ -309,7 +311,7 @@ def rehearse_memory(tree: Path) -> dict:
                 root = Path(folder).resolve() / "repo"
                 root.mkdir()
                 storage = r1.storage_path("requests_root", root=root)
-                memory_repository(root, storage, rd.route_identity, on["saly"], recorded=recorded)
+                memory_repository(root, storage, rd.route_identity, on["saly"], code, recorded=recorded)
                 github = SimulatedGitHub(rd.route_identity, label, **options)
                 if case.startswith("twice"):
                     facts |= {f"memory_{case}_{k}": v
