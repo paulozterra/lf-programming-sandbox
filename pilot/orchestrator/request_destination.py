@@ -435,10 +435,11 @@ def body(request: str, code: str) -> str:
                 "en el próximo barrido; no hace falta otro cambio."))
 
 
-def _notify(repo: str, request: str, code: str, gh) -> str:
+def _notify(repo: str, request: str, code: str, gh, done: list) -> str:
     """One notice per request and code. Blocked again: the same comment is
     refreshed, not repeated (CHG-1227). Safe to call again after a failure: the
-    comments are read first, so one that did get posted is not posted twice."""
+    comments are read first, so one that did get posted is not posted twice.
+    ``done`` keeps what this run already wrote: its own retry is not a new block."""
     number = request[4:]
     issue = gh([f"repos/{repo}/issues/{number}"])
     if not isinstance(issue, dict) or issue.get("pull_request") or issue.get("state") != "open":
@@ -449,15 +450,17 @@ def _notify(repo: str, request: str, code: str, gh) -> str:
     mine = [c for c in flat if isinstance(c, dict) and sign in str(c.get("body") or "")
             and (c.get("user") or {}).get("login") == route_identity.ACTIONS_BOT]
     if not mine:
+        done[:] = ["POSTED"]                     # before: its answer may be lost
         gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(request, code)})
-    else:
+    elif not done:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         gh(["-X", "PATCH", f"repos/{repo}/issues/comments/{int(mine[-1]['id'])}"],
            {"body": f"{body(request, code)}\n\n<!-- LF_DESTINATION_BLOCK_AGAIN:{now} -->\n"
                     f"_Volvió a pasar: {now} (UTC)._"})
+        done[:] = ["REFRESHED"]
     gh(["-X", "POST", f"repos/{repo}/issues/{number}/labels"],
        {"labels": [route_identity.LABEL_REQUEST_BLOCKED]})
-    return f"DESTINATION_NOTICE_{'REFRESHED' if mine else 'POSTED'}:{code}"
+    return f"DESTINATION_NOTICE_{done[0]}:{code}"
 
 
 def t7_notice(blocked: Path, *, gh=_gh) -> int:
@@ -472,8 +475,9 @@ def t7_notice(blocked: Path, *, gh=_gh) -> int:
             print("DESTINATION_NOTICE_LINE_INVALID")
             failed = True
             continue
+        done: list = []
         try:
-            print(f"{request}:{_tried(lambda: _notify(repo, request, code, gh))}")
+            print(f"{request}:{_tried(lambda: _notify(repo, request, code, gh, done))}")
         except (*GITHUB_ERRORS, KeyError, TypeError) as exc:
             print(f"{request}:DESTINATION_NOTICE_FAILED:{type(exc).__name__}")
             failed = True

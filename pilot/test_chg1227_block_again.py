@@ -105,6 +105,20 @@ def test_the_second_block_refreshes_the_same_notice(tmp_path, capsys):
     assert "DESTINATION_NOTICE_REFRESHED:DESTINO_AUTOR_NO_COMPROBADO" in capsys.readouterr().out
 
 
+def test_only_the_routes_own_notice_is_refreshed(tmp_path):
+    bot, sign = "github-actions[bot]", rd.body("req-901", rd.UNREAD)
+    rows = [(1, "paulozterra", sign), (2, bot, rd.body("req-901", rd.UNKNOWN)),
+            (3, bot, rd.body("req-902", rd.UNREAD)), (4, bot, sign), (5, bot, "otro aviso de la ruta"),
+            (6, "someone", "> " + sign), (7, "claude[bot]", sign)]
+    gh = FakeGitHub({901: issue()}, {"901": [
+        {"id": n, "user": {"login": login}, "body": text} for n, login, text in rows]})
+    assert rd.t7_notice(blocked_file(tmp_path, rd.UNREAD), gh=gh) == 0
+    assert [p[0].rsplit("/", 1)[1] for p in gh.posts] == ["4", "labels"]
+    after = {c["id"]: c["body"] for c in gh.comments["901"]}
+    assert len(after) == len(rows) and rd.AGAIN.search(after.pop(4))
+    assert after == {n: text for n, _, text in rows if n != 4}     # the others, untouched
+
+
 # ------------------------------------------------------------------ case 2
 
 @pytest.mark.parametrize("where", ["/events", "/permission"])
@@ -131,13 +145,26 @@ def test_the_notice_gets_through_two_failures(tmp_path, waits, method, words):
     gh = Failing(2, method, words)
     assert rd.t7_notice(blocked_file(tmp_path, rd.UNREAD), gh=gh) == 0
     assert len(gh.comments["901"]) == 1 and gh.posts[-1][0].endswith("/labels")
+    assert gh.comments["901"][0]["body"] == rd.body("req-901", rd.UNREAD)   # happened once
     assert waits == [2, 5]
+
+
+@pytest.mark.parametrize("method, words", [("PATCH", "/comments/"), ("POST", "/labels")])
+def test_a_refresh_gets_through_two_failures_and_writes_once(tmp_path, capsys, method, words):
+    gh, path = Failing(0, method, words), blocked_file(tmp_path, rd.UNREAD)
+    assert rd.t7_notice(path, gh=gh) == 0
+    gh.times, gh.posts = 2, []
+    assert rd.t7_notice(path, gh=gh) == 0
+    assert [p[0].rsplit("/", 1)[1] for p in gh.posts] == [str(gh.comments["901"][0]["id"]), "labels"]
+    assert rd.AGAIN.search(gh.comments["901"][0]["body"])
+    assert "DESTINATION_NOTICE_REFRESHED" in capsys.readouterr().out
 
 
 def test_a_comment_whose_answer_was_lost_is_not_posted_twice(tmp_path):
     gh = Failing(1, "POST", "/comments", after=True)
     assert rd.t7_notice(blocked_file(tmp_path, rd.UNREAD), gh=gh) == 0
-    assert len(gh.comments["901"]) == 1
+    only, = gh.comments["901"]
+    assert only["body"] == rd.body("req-901", rd.UNREAD)
 
 
 def test_three_failures_are_reported(tmp_path, capsys, waits):
