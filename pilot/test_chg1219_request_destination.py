@@ -107,9 +107,14 @@ class FakeGitHub:
         self.calls.append(list(args))
         if args[0] == "-X":
             self.posts.append((args[2], payload))
-            if args[2].endswith("/comments"):
+            if args[1] == "PATCH":                       # CHG-1227: the notice, refreshed
+                one, = [c for rows in self.comments.values() for c in rows
+                        if args[2].endswith(f"/issues/comments/{c['id']}")]
+                one["body"] = payload["body"]
+            elif args[2].endswith("/comments"):
                 self.comments.setdefault(args[2].split("/")[-2], []).append(
-                    {"user": {"login": "github-actions[bot]"}, "body": payload["body"]})
+                    {"id": 5000 + len(self.posts), "user": {"login": "github-actions[bot]"},
+                     "body": payload["body"]})
             return {}
         path = args[-1]
         if "/comments" in path:
@@ -541,7 +546,7 @@ def test_route_notice_and_watchdog_comment_once_and_keep_the_label(monkeypatch, 
     assert hub.writes == []                                   # no second comment, no label write
     assert sorted(hub.labels) == ["ficha-incompleta", "lf-request", "lf-request-blocked"]
     # A second T7 run of the same merge (push and Train hand-off): the route
-    # notice is not repeated and the watchdog stays silent again.
+    # notice is refreshed (CHG-1227), not repeated, and the watchdog stays silent again.
     assert rd.t7_notice(_route_notice(monkeypatch, tmp_path), gh=gh) == 0
     assert len(gh.comments["160"]) == 1
     assert notify.emit(hub, dict(run, id=778), _jobs(notify.DESTINATION_GATE_STEP)) == "RUTA_DESTINO_YA_AVISADO"
@@ -550,7 +555,9 @@ def test_route_notice_and_watchdog_comment_once_and_keep_the_label(monkeypatch, 
     # would replace the issue's labels), so the watchdog's and the owner's stay.
     label_writes = [p for p in gh.posts if p[0].endswith("/labels")]
     assert label_writes and all(body == {"labels": ["lf-request-blocked"]} for _, body in label_writes)
-    assert all(c[:2] == ["-X", "POST"] for c in gh.calls if c[0] == "-X")
+    writes = [c for c in gh.calls if c[0] == "-X"]
+    assert [c[1] for c in writes] == ["POST", "POST", "PATCH", "POST"]
+    assert "/issues/comments/" in writes[2][2]                # its own notice, nothing else
 
 
 @pytest.mark.parametrize("why", ["another_step", "no_notice", "no_label"])
