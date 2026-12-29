@@ -400,6 +400,8 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                 "pilot/config/destinations.py",
                 # CHG-1219 (E1-c): the destination gate loads it by path.
                 "pilot/orchestrator/request_destination.py",
+                # CHG-1225 (E2-e): the destination draft reads it through that gate.
+                "pilot/orchestrator/destination_draft.py",
                 "pilot/rehearsal/destination_gate_rehearsal.py",
                 # CHG-1220 (E1-d): the duplicate key reads the destination prefix.
                 "pilot/request_duplicate.py"}

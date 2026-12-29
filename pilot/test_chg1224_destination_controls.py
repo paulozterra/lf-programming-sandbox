@@ -31,7 +31,8 @@ def issue(*names, number=901):
 
 
 def event(kind="labeled", actor="owner", label=LABEL):
-    return {"event": kind, "actor": {"login": actor} if actor else None, "label": {"name": label}}
+    return {"event": kind, "actor": {"login": actor} if actor else None, "label": {"name": label},
+            "created_at": "2026-12-28T00:00:00Z"}
 
 
 def tree(tmp_path, text=f"Implementa {OFFICIAL}", destination=None):
@@ -119,11 +120,11 @@ def test_a_symlinked_request_is_refused(tmp_path, saly_on):
     assert code(root, Reads()) == rd.FICHA
 
 
-def test_a_request_that_does_not_carry_the_destination_is_still_incoherent(tmp_path, saly_on):
-    # Writing destination.json is E2-e: until then nothing reaches saly.
-    reads = Reads()
-    assert code(tree(tmp_path), reads) == rd.INCOHERENT
-    assert reads.calls == []
+def test_a_request_without_its_destination_recorded_is_not_admitted(tmp_path, saly_on):
+    # CHG-1225: it waits for its draft, and only when an admin put the label.
+    root = tree(tmp_path)
+    assert code(root, Reads()) == rd.PENDING
+    assert code(root, Reads(permission="write")) == rd.NOT_ADMIN
 
 
 @pytest.mark.parametrize("level", ["write", "maintain", "triage", "read", "none", None])

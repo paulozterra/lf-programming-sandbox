@@ -31,6 +31,11 @@ other than the sandbox, cheapest first; the first one that fails is the code:
    issue's events and one permission), and only for a destination that is on.
 
 A request without a destination label reaches none of them.
+
+CHG-1225 (E2-e): a request that passes them all but has no destination.json yet
+is ``DESTINO_SIN_REGISTRAR``: not admitted and not an error. T7 writes the file
+in an owner-merged draft (destination_draft.py) and the sweep admits the
+request when it is on main.
 """
 from __future__ import annotations
 
@@ -71,6 +76,10 @@ DISABLED = "DESTINO_DESHABILITADO"
 FICHA = "DESTINO_FICHA_NO_HABILITADA"           # destinations.check_ficha
 NOT_ADMIN = "DESTINO_ETIQUETA_NO_AUTORIZADA"
 CODES = (UNKNOWN, MULTIPLE, CHANGED, INCOHERENT, INVALID, DISABLED, FICHA, NOT_ADMIN)
+PENDING = "DESTINO_SIN_REGISTRAR"                # CHG-1225: not a block, never in CODES
+DRAFT_PREFIX = next(x for x in route_identity.BRANCH_PREFIXES if x.endswith("/chain-destination/"))
+STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+SHA = re.compile(r"[0-9a-f]{40}\Z")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")      # never a "[bot]"
 PREFIX = route_identity.LABEL_DESTINATION_PREFIX
 LABEL_BLOCKED = route_identity.LABEL_REQUEST_BLOCKED
@@ -101,13 +110,30 @@ def _recorded(request: str, root: Path) -> str:
         # no destination: the sandbox, as before.
         return destinations.SANDBOX
     try:
-        return destinations.request_destination(request, root=root)
+        name = destinations.request_destination(request, root=root)
+        if name != destinations.SANDBOX:
+            _check_record(name, request, root)
+        return name
     except destinations.DestinationError as exc:
         raise _Blocked(INCOHERENT if INCOHERENT in str(exc) else INVALID) from exc
 
 
 class _Blocked(Exception):
     pass
+
+
+def _record_path(request: str, root: Path) -> Path:
+    return Path(root) / destinations.REQUESTS_ROOT / request / destinations.REQUEST_FILE
+
+
+def _check_record(name: str, request: str, root: Path) -> None:
+    """CHG-1225: the other fields of a destination.json that names ``name``."""
+    value = json.loads(_record_path(request, root).read_text("utf-8"))
+    if (value["product_repo"] != destinations.load(root=root)[name]["repo"]
+            or not SHA.fullmatch(str(value["product_base_sha_at_t7"]))
+            or not LOGIN.fullmatch(str(value["labeled_by"]))
+            or not STAMP.fullmatch(str(value["labeled_at"]))):
+        raise _Blocked(INCOHERENT)
 
 
 def _listed(label: str, root: Path) -> tuple[str, dict] | None:
@@ -134,24 +160,30 @@ def _check_ficha(target: str, request: str, root: Path) -> None:
         raise _Blocked(FICHA if FICHA in str(exc) else INVALID) from exc
 
 
-def label_author(label: str, events) -> str | None:
-    """Who put ``label`` on the issue, from the issue's events (oldest first):
-    the actor of its last event, when that event added it."""
+def label_event(label: str, events) -> tuple[str, str] | None:
+    """Who put ``label`` on the issue and when, from the issue's events (oldest
+    first): the actor of its last event, when that event added it."""
     rows = [e for e in events or () if isinstance(e, dict) and e.get("event") in ("labeled", "unlabeled")
             and str((e.get("label") or {}).get("name") or "").lower() == label]
     if not rows or rows[-1]["event"] != "labeled":
         return None
     login = (rows[-1].get("actor") or {}).get("login")
-    return login if isinstance(login, str) and LOGIN.fullmatch(login) else None
+    at = str(rows[-1].get("created_at") or "")
+    return (login, at) if isinstance(login, str) and LOGIN.fullmatch(login) and STAMP.fullmatch(at) else None
+
+
+def issue_events(gh, repo: str, number: int) -> list:
+    pages = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/events?per_page=100"])
+    return [e for page in pages or [] for e in (page if isinstance(page, list) else [page])]
 
 
 def _by_admin(label: str, number: int, events, permission) -> bool:
     if events is None or permission is None:
         return False                             # no way to check it: refused
-    author = label_author(label, events(number))
-    if author is None:
+    found = label_event(label, events(number))
+    if found is None:
         return False
-    value = permission(author)
+    value = permission(found[0])
     return isinstance(value, dict) and value.get("permission") == "admin"
 
 
@@ -174,11 +206,15 @@ def admission_code(request: str, issue, *, root: Path = ROOT, events=None,
             if not item["enabled"]:
                 return DISABLED
             _check_ficha(target, request, root)
-        if _recorded(request, root) != target:
+        recorded = _recorded(request, root)
+        path = _record_path(request, root)
+        pending = (target != destinations.SANDBOX and recorded == destinations.SANDBOX
+                   and not path.exists() and not path.is_symlink())
+        if recorded != target and not pending:
             return INCOHERENT
         if labels and not _by_admin(labels[0], int(request[4:]), events, permission):
             return NOT_ADMIN
-        return None
+        return PENDING if pending else None
     except _Blocked as exc:
         return str(exc)
     except destinations.DestinationError:
@@ -287,17 +323,20 @@ def _repository() -> str:
     return route_identity.ROUTE_REPO
 
 
-def t7_filter(listing: Path, blocked: Path, *, root: Path = ROOT, gh=_gh) -> list[str]:
-    """Remove blocked requests from T7's list; write ``<request> <code>`` lines to blocked."""
+def t7_filter(listing: Path, blocked: Path, *, pending: Path | None = None, root: Path = ROOT,
+              gh=_gh) -> list[str]:
+    """Remove blocked requests from T7's list; write ``<request> <code>`` lines to blocked.
+
+    A request whose destination is still to be recorded also leaves the list,
+    and its name goes to ``pending`` (CHG-1225); without that file it blocks."""
     repo = _repository()
     lines = [line for line in listing.read_text("utf-8").splitlines() if line.strip()]
-    kept, out, calls = [], [], 0
+    kept, out, waiting, calls = [], [], [], 0
 
     def events(number):
         nonlocal calls
         calls += 1
-        pages = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/events?per_page=100"])
-        return [e for page in pages or [] for e in (page if isinstance(page, list) else [page])]
+        return issue_events(gh, repo, number)
 
     def permission(login):
         nonlocal calls
@@ -314,13 +353,19 @@ def t7_filter(listing: Path, blocked: Path, *, root: Path = ROOT, gh=_gh) -> lis
         code = admission_code(request, issue, root=root, events=events, permission=permission)
         if code is None:
             kept.append(line)
+        elif code == PENDING and pending is not None:
+            waiting.append(request)
         else:
-            out.append(f"{request} {code}")
+            out.append(f"{request} {INCOHERENT if code == PENDING else code}")
     listing.write_text("".join(x + "\n" for x in kept), "utf-8")
     if out:
         with blocked.open("a", encoding="utf-8") as handle:
             handle.write("".join(x + "\n" for x in out))
+    if waiting:
+        with pending.open("a", encoding="utf-8") as handle:
+            handle.write("".join(x + "\n" for x in waiting))
     notices = [f"- DESTINATION_GATE_BLOCKED:{x.replace(' ', ':')}" for x in out]
+    notices += [f"- DESTINATION_GATE_PENDING:{x}" for x in waiting]
     print("\n".join(notices + [f"API_CALLS:T7_DESTINATION:{calls}"]))
     return out
 
@@ -387,11 +432,12 @@ def main(argv=None) -> int:
     mode.add_argument("--t7-filter", type=Path)
     mode.add_argument("--t7-notice", type=Path)
     parser.add_argument("--blocked", type=Path)
+    parser.add_argument("--pending", type=Path)
     args = parser.parse_args(argv)
     if args.t7_filter is not None:
         if args.blocked is None:
             raise SystemExit("DESTINATION_GATE_BLOCKED_FILE_MISSING")
-        t7_filter(args.t7_filter, args.blocked)
+        t7_filter(args.t7_filter, args.blocked, pending=args.pending)
         return 0
     return t7_notice(args.t7_notice)
 
