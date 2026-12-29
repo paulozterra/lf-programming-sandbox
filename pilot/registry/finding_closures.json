@@ -40,6 +40,116 @@
       "justification": "La ficha define la etiqueta de la acción sugerida de cada error (action_label), pero no si es botón o enlace ni qué hace (enfocar un campo, reenviar, volver al formulario, sin destino funcional). La corrección del hallazgo propone ese comportamiento sin respaldo en la ficha. Brecha de la ficha (CHG-0917), no defecto del código; vuelve a contar cuando la ficha defina la acción.",
       "resolution": "FICHA_BRECHA",
       "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+    },
+    {
+      "finding": "req-1364:F-BE-DB-DOWN-500",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "correction_ref": "PR #1489",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-FE-NO-BLUR-VALIDATION",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "correction_ref": "PR #1505",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-FE-NO-CLIENT-TIMEOUT",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "correction_ref": "PR #1505",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-TIMEOUT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY",
+      "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "correction_ref": "PR #1489",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-SECURITY-LOCKOUT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-SEC-USER-ENUM-TIMING-COST",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "correction_ref": "PR #1489",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+      "rule_code": "SBX-B2B-R-DATA-ATTEMPTS",
+      "correction_ref": "PR #1260",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-DATA-ATTEMPTS CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "correction_ref": "PR #1296",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-UX-SINGLE-FLIGHT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-286:F-AUTH-TIMING-LOCKED",
+      "rule_code": "SBX-B2B-R-AUTH-GENERIC",
+      "correction_ref": "PR #1260",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-AUTH-GENERIC CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-286:F-RATE-LIMITED-UNREACHABLE",
+      "rule_code": "SBX-B2B-R-AUTH-OUTCOMES",
+      "correction_ref": "PR #1260",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-AUTH-OUTCOMES CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "correction_ref": "PR #1296",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-UX-SINGLE-FLIGHT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
     }
   ],
   "schema_version": "T7_FINDING_CLOSURES_V3"
