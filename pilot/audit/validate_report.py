@@ -151,6 +151,16 @@ def validate(report_file: Path, skill_dir: Path, root: Path = ROOT,
         return errors + ["AUDIT_PROVENANCE:UNRESOLVED"]
 
 
+def rule_verdict_warnings(report_file: Path) -> list[str]:
+    """CHG-1127: verdict per rule (rule_verdicts.py). Warnings only, unless
+    --strict-rule-verdicts; never part of validate() (regla 8)."""
+    import rule_verdicts
+    try:
+        return rule_verdicts.load(report_file.resolve().parent.parent)["warnings"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ["RULE_VERDICT_UNREADABLE"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
@@ -158,6 +168,8 @@ def main() -> int:
     ap.add_argument("--report", type=Path, action="append", default=[])
     ap.add_argument("--all", action="store_true", help="every pilot/runs/*/audit/report.json")
     ap.add_argument("--ekb", action="store_true", help="check EKB codes live (needs the secret)")
+    ap.add_argument("--strict-rule-verdicts", action="store_true",
+                    help="CHG-1127: the rule verdict warnings fail the report (off until rehearsed)")
     a = ap.parse_args()
     try:
         config = load(a.project)
@@ -176,9 +188,13 @@ def main() -> int:
     failed = False
     for file in reports:
         errors = validate(file, a.skill_dir, ROOT, codes)
+        warnings = rule_verdict_warnings(file)
+        if a.strict_rule_verdicts:
+            errors, warnings = errors + warnings, []
         print(json.dumps({"report": str(file.relative_to(ROOT)) if file.is_absolute() else str(file),
                           "status": "AUDIT_REPORT_VALID" if not errors else "AUDIT_REPORT_INVALID",
-                          "errors": errors[:50], "error_count": len(errors)}))
+                          "errors": errors[:50], "error_count": len(errors),
+                          "rule_verdict_warnings": warnings[:50]}))
         failed |= bool(errors)
     if not reports:
         print(json.dumps({"status": "NO_AUDIT_REPORTS"}))
