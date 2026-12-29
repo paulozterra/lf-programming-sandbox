@@ -652,7 +652,7 @@
 | CHG-1227 | ADDITIVE | Un pedido que T7 bloqueó dos veces por su destino se retoma solo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1669 |
 | CHG-1228 | ADDITIVE | Un contrato ya examinado se reutiliza si solo le falta la separación por área de una regla que ya nombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1670 |
 | CHG-1229 | ADDITIVE | Un lote de caracterización de pantalla que no cabe lee la compuerta del navegador por ruta y sha256, y T7 lo mide |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1671 |
-| CHG-1230 | ADDITIVE | Ensayo destination-gate: el destino saly encendido solo en memoria |  |  |  |
+| CHG-1230 | ADDITIVE | Ensayo destination-gate: el destino saly encendido solo en memoria |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1672 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
