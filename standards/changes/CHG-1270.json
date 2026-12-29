@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1270",
+  "title": "P6 del Harness: una fila por intento con las columnas de la vara M1, solo lectura",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026): construir el lector de solo lectura de P6 (métricas) del plan para adecuar el Harness LF a la ruta, sin tocar los módulos que cambia la etapa E4 del puente."
+  },
+  "reason": "Encargo del owner (28/12/2026, plan para adecuar el Harness LF a la ruta, parte P6): un lector de solo lectura que saca una fila por intento de un pedido con las columnas de la vara M1 del Harness (la tabla de intentos por paso del Harness), para comparar la ruta y el Harness con la misma vara. Base: main `7b24f36`.\n\n**Qué es.** `pilot/metrics/attempt_rows.py`, módulo nuevo. Reutiliza `request_timeline.collect` (cargado por su ruta, sin editarlo) y proyecta sus eventos a filas: cada PR de un paso de la ruta y cada reserva del examinador es un intento. `attempt_no` cuenta los intentos del mismo paso y tarea; `effect_repeat_of_attempt_id` apunta al anterior y `wall_ms_since_previous_attempt` mide desde su inicio. No está conectado a ningún workflow, no escribe en el repo ni en ninguna base y solo lee la API de GitHub.\n\n**Sin estimar.** Lo que la ruta no mide queda en `None`: tokens, llamadas al modelo y tokens del juez con `tokens_source` `NOT_REPORTED` (el recibo nativo `LF_NATIVE_INCREMENTAL_API_COST_V1` declara `tokens: NOT_REPORTED`), y tiempos del Worker, juez, Edge y contexto con `NOT_MEASURED`.\n\n**Destino.** Cada fila lleva el destino del pedido (id, repo y modo) resuelto con `pilot/config/destinations.py`; un registro incoherente falla en vez de suponer el sandbox. Las filas solo traen números, nombres de paso y tarea, fechas y códigos, nunca texto de PRs o comentarios.\n\n**No toca el puente.** No edita `request_timeline.py`, `chain_lots`, `train_handoff`, `request_finalize`, `closure_policy`, `policy_c_handoff`, `validate_report` ni `sandbox_train` (sección 4b del plan).\n\n**Numeración.** Usa la serie `harness` (P6 1270-1279) que declara CHG-1250 (#1645) en `standards/changes/ranges.json`; este PR no edita ese archivo y depende de que #1645 entre antes.\n\n**Pruebas (sin red, sin token).** `pilot/metrics/test_chg1270_attempt_rows.py`, en un paso propio del CI: una fila por intento (el issue de examen y la publicación no cuentan), numeración y repeticiones, resultados y tiempos (incluido un PR abierto), tokens y tiempos no medidos siempre en `None`, columnas exactas sin texto libre, resumen, destino real del sandbox y destino incoherente.\n\n**Ensayo (regla 8).** Corrido contra GitHub en solo lectura con req-1571 (30 intentos, 8 repeticiones) y req-1520 (26 intentos, 8 repeticiones); los tiempos por paso coinciden con `request_timeline.py` y ninguna fila trae tokens.\n\n**API:** 0 llamadas nuevas al modelo; solo lecturas de GitHub al correrlo a mano.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/metrics/attempt_rows.py",
+      "pilot/metrics/test_chg1270_attempt_rows.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1270.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1648"
+  }
+}

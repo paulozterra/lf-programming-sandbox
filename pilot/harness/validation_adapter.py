@@ -62,6 +62,8 @@ AUDIT_CODES = (
     ("AUDIT_CRITERIA_UNCOVERED", "route", True),
     ("AUDIT_CRITERIA_UNJUSTIFIED", "route", True),
     ("AUDIT_EKB_CODE_UNKNOWN", "ekb", True),
+    # CHG-1125: finding_verifications.json next to the report (route check).
+    ("AUDIT_FINDING_VERIFICATION_INVALID", "route", True),
     ("AUDIT_FINDING_FICHA_BRECHA_INVALID", "ficha", True),
     ("AUDIT_FINDING_FICHA_BRECHA", "ficha", True),
     ("AUDIT_FICHA_GAPS_UNRESOLVED", "ficha", False),
@@ -69,6 +71,9 @@ AUDIT_CODES = (
     ("AUDIT_SKILL_VALIDATOR_UNAVAILABLE", "skill", True),
     ("SKILL", "skill", True),
 )
+BLOCKED = "BLOCKED"                          # línea de validate_report.py sin reporte (CHG-1251)
+BLOCKED_CODE = "AUDIT_STAGE_BLOCKED"
+BLOCKED_REASON = re.compile(r"[A-Z][A-Z0-9_:]{0,79}")
 SKILL_CODE = "AUDIT_SKILL_FINDING"          # SKILL:<texto libre del validador de la skill>
 UNCLASSIFIED = "unclassified"
 ADAPTER_DOMAIN = "adapter"
@@ -217,6 +222,24 @@ def audit_report_from_line(line: dict, *, ekb_checked: bool, root: Path = ROOT) 
     return report
 
 
+def blocked_report(line: dict, *, ekb_checked: bool) -> dict:
+    """CHG-1251: ``validate_report.py`` imprime ``{"status": "BLOCKED", "reason"}``
+    y sale con 1 cuando no puede leer la configuración del proyecto o el EKB
+    (``--ekb``); entonces no validó ningún reporte. Antes el adaptador saltaba
+    esa línea y salía con 0. Ahora es un FAIL con el código de la ruta (en
+    ``ekb`` si es del EKB y la corrida lo pidió; si no, en ``input``) y los
+    demás dominios en ``domains_not_run``. Sin pedido no hay destino; el
+    motivo solo se copia si es un código."""
+    domains = [d for d in AUDIT_DOMAINS if d != "ekb" or ekb_checked]
+    rep = _Report("audit_report", domains, None)
+    reason = line.get("reason") if isinstance(line.get("reason"), str) else ""
+    code = _code_of(reason) or BLOCKED_CODE
+    domain = "ekb" if ekb_checked and code.startswith("AUDIT_EKB_") else "input"
+    rest = reason.split(":", 1)[1] if ":" in reason else ""
+    rep.fail(domain, code, {"reason": rest} if BLOCKED_REASON.fullmatch(rest) else None)
+    return rep.result(subject=None)
+
+
 def closure_gate(kind: str, outcome, *, request: str | None, subject: dict | None = None,
                  root: Path = ROOT) -> dict:
     """Traduce closure_policy.verify: ``outcome`` es su dict (PASS) o la
@@ -328,12 +351,15 @@ def main(argv=None) -> int:
             line = json.loads(raw)
         except ValueError:
             line = None
-        if not isinstance(line, dict) or "report" not in line:
-            continue                                    # NO_AUDIT_REPORTS o BLOCKED: no hay reporte que traducir
-        report = audit_report_from_line(line, ekb_checked=a.ekb)
+        if isinstance(line, dict) and line.get("status") == BLOCKED and "report" not in line:
+            report = blocked_report(line, ekb_checked=a.ekb)   # CHG-1251: la etapa no validó nada
+        elif not isinstance(line, dict) or "report" not in line:
+            continue                                    # NO_AUDIT_REPORTS: no hay reporte que traducir
+        else:
+            report = audit_report_from_line(line, ekb_checked=a.ekb)
         if out is not None:
             write(report, out)
-        print(json.dumps({"report": line["report"], "verdict": report["verdict"],
+        print(json.dumps({"report": line.get("report"), "verdict": report["verdict"],
                           "failure_count": report["failure_count"],
                           "domains_not_run": report["domains_not_run"]}, ensure_ascii=False))
         status |= report["verdict"] != PASS

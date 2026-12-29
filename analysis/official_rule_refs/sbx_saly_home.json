@@ -1,0 +1,121 @@
+{
+  "schema_version": "SBX_OFFICIAL_RULE_REFS_V1",
+  "fixture": "sbx_saly_home",
+  "rules": [
+    {
+      "rule_code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-HOME-OPERATIONAL",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-LOGOUT",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-MAKER-CHECKER",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-QUICK-ACCESS",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-RECENT-OPERATIONS",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-SECTION-STATES",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-SESSION-IDLE",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-SESSION-REPLACED",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-SUPPORT-PENDING",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    },
+    {
+      "rule_code": "SBX-SALY-HOME-R-THEME-RESOLUTION",
+      "official": null,
+      "status": "SIN_REGLA_OFICIAL"
+    }
+  ]
+}

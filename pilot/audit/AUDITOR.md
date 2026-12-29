@@ -41,6 +41,16 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
   y seguir a sus dependencias (servicios reutilizados, contratos, consumidores).
 - **Una tarea por regla** (`RULE:<código>`): `VERIFIED` con evidencia y motivo
   `CUMPLE` / `CUMPLE parcial` / `INCUMPLE: ver <hallazgo>`; otro estado exige motivo.
+  **Veredicto por regla (CHG-1127):** el motivo empieza exactamente con `CUMPLE:`, `CUMPLE parcial:`,
+  `INCUMPLE:`, `DIFERIDA:` o `NO_EVALUADA:` (nada de "CUMPLE en…" ni "CUMPLE por…"). Un `INCUMPLE` o un
+  `CUMPLE parcial` tiene al menos un hallazgo con `code` `RULE:<esa regla>` o lo cita en el motivo
+  (`ver F-…`), o un riesgo aceptado del owner: lo que se cumple a medias sin hallazgo no vuelve a corrección.
+  Un `CUMPLE` no tiene un `DEFECT` de su misma regla. `pilot/audit/rule_verdicts.py --request <pedido>`
+  arma la tabla "Reglas cumplidas" (todas las reglas del libro, también las diferidas: veredicto, regla
+  oficial y versión si la ficha la declara en `analysis/official_rule_refs/`, código leído, pruebas medidas,
+  examen del lote, hallazgos y a quién vuelve: un `DEFECT` a Programación, un `GOVERNANCE_GAP` a Análisis y al
+  equipo funcional). `validate_report.py` muestra los avisos en `rule_verdict_warnings`; con
+  `--strict-rule-verdicts` son errores (apagado hasta ensayarlo con un pedido real, regla 8).
 - Revisar también cómo Análisis asignó cada regla a los lotes (`lots.json`).
 - **Foco: reglas no examinables (CHG-0911).** Si el resultado de un criterio lleva
   `FOCO_AUDITORIA:NO_EXAMINABLE:<motivo>`, el examen oculto del lote no la probó
@@ -143,6 +153,27 @@ Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revi
   hallazgos de reglas. Si el auditor ve un problema visual que rompe una regla (por ejemplo, un botón que no se ve
   y por eso no se puede usar), lo informa como hallazgo de la regla.
 
+## 3.5 Hallazgos heredados: corregidos o abiertos (CHG-1125)
+Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.json` →
+`finding_policy.open_defects`), el auditor dice de cada uno si quedó corregido. Escribe
+`pilot/runs/<pedido>/audit/finding_verifications.json`:
+```
+{"schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1", "request": "<pedido>",
+ "verifications": [{"finding": "<pedido anterior>:F-…", "rule_code": "<regla>",
+                    "verdict": "CORREGIDO" | "SIGUE_ABIERTO",
+                    "task": "RULE:<regla>", "evidence_refs": ["EV-…"]}]}
+```
+- `CORREGIDO` solo si la tarea `RULE:<regla>` de este informe es `VERIFIED` con motivo `CUMPLE` (no
+  `CUMPLE parcial`) y las evidencias citadas son de esa tarea; lo mismo que pide un `CONFIRMED`: medido,
+  no supuesto. Si falta algo, `SIGUE_ABIERTO`.
+- Solo hallazgos heredados por este pedido y de pedidos anteriores. `validate_report.py` rechaza lo demás
+  (`AUDIT_FINDING_VERIFICATION_INVALID:<motivo>`).
+- En T7, un `CORREGIDO` válido cierra el hallazgo sin fila del owner (`HALLAZGO_CERRADO_POR_AUDITORIA`);
+  gana el veredicto del pedido más reciente. Una fila del owner en `finding_closures.json` sigue mandando.
+- Al publicarse el informe, `audit-request.yml` prepara un issue `correccion-auditoria` por cada auditoría con
+  defectos abiertos, con el enlace para abrir `modifica <ficha>`, y lo cierra cuando todos constan cerrados.
+  El issue no arranca el pedido: lo abre el owner.
+
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
 (`LF_ROUTE_AUDIT_DRAFT_V1`; ver `report_scaffold.py` y el ejemplo de `req-286`), más
@@ -160,6 +191,7 @@ Las dos validaciones deben dar `PASS` / `AUDIT_REPORT_VALID`.
   `audit-report`, que valida el EKB en vivo). Si pasa: etiqueta `ready-to-merge`.
 - Comentar en el issue: enlace al PR y resumen en español
   `Alcance | Hallazgos (n, severidad) | Reglas cumplidas/parciales/incumplidas | Límites`.
+  El bot agrega al PR la tabla "Reglas cumplidas" y al issue su resumen (CHG-1127).
 - Al fusionarse el informe, `audit-request.yml` cierra el issue solo.
 
 ## 5.1 Publicar por el bot (`audit-publish.yml`) — en ensayo
@@ -178,4 +210,4 @@ indique; hasta entonces rige §5. El Train solo integra un PR de auditoría abie
 ## Límites
 Modo `SHADOW`: el informe no bloquea el pedido ni autoriza efectos
 (`promotion_authorized=false`). Las correcciones se proponen; se implementan en un
-pedido nuevo.
+pedido nuevo (CHG-1125: el issue `correccion-auditoria` lo deja preparado, §3.5).

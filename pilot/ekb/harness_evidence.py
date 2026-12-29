@@ -105,7 +105,8 @@ def destination_block(destination: str, *, code_sha: str | None = None,
         known = _destinations_module(root).load(root=root)
     except Exception:  # DestinationError or an unreadable file: fail closed
         raise EvidenceError("HARNESS_EKB_DESTINATIONS_INVALID") from None
-    if destination not in known:
+    # CHG-1223: a listed destination that is off (saly) stays unknown, as in label_destination.
+    if destination not in known or not known[destination]["enabled"]:
         raise EvidenceError("HARNESS_EKB_DESTINATION_UNKNOWN")
     if code_sha is not None and not (isinstance(code_sha, str) and SHA40.fullmatch(code_sha)):
         raise EvidenceError("HARNESS_EKB_CODE_SHA_INVALID")

@@ -49,7 +49,8 @@ def _edit(**fields):
 def test_the_sandbox_is_the_route_itself():
     sandbox = dst.load()["sandbox"]
     assert sandbox == {"repo": ri.ROUTE_REPO, "project": "sandbox", "mode": "in_repo", "label": None,
-                       "enabled": True, "registry_path": "pilot/registry/implemented.json"}
+                       "enabled": True, "registry_path": "pilot/registry/implemented.json",
+                       "fichas": None}  # CHG-1223: null = every ficha, as before
     sys.path.insert(0, str(ROOT))
     from pilot.orchestrator import implemented_registry
     assert sandbox["registry_path"] == implemented_registry.REGISTRY_FILE
@@ -61,8 +62,11 @@ def test_the_sandbox_is_the_route_itself():
     _edit(repo="paulozterra/saly-main"), _edit(repo="otro/lf-programming-sandbox"), _edit(repo=""),
     _edit(project="lf_java"), _edit(mode="remote"), _edit(label="lf-destino-sandbox"),
     _edit(enabled=False), _edit(registry_path="pilot/registry/destinations/x/implemented.json"),
-    {"schema_version": "LF_ROUTE_DESTINATIONS_V1", "destinations": {}},
-    {"schema_version": "LF_ROUTE_DESTINATIONS_V2", "destinations": SANDBOX["destinations"]},
+    {"schema_version": "LF_ROUTE_DESTINATIONS_V2", "destinations": {}},
+    # CHG-1223: the schema is V2; V1 and an unknown version are rejected.
+    {"schema_version": "LF_ROUTE_DESTINATIONS_V1", "destinations": SANDBOX["destinations"]},
+    {"schema_version": "LF_ROUTE_DESTINATIONS_V3", "destinations": SANDBOX["destinations"]},
+    _edit(fichas=[]), _edit(fichas=["SBX-SALY-LOGIN"]),
     {"schema_version": "LF_ROUTE_DESTINATIONS_V1", "destinations": SANDBOX["destinations"], "x": 1},
     {"schema_version": "LF_ROUTE_DESTINATIONS_V1", "destinations": dict(
         SANDBOX["destinations"], saly=dict(SANDBOX["destinations"]["sandbox"], repo="paulozterra/saly-main",
@@ -176,4 +180,5 @@ def test_the_modules_load_alone_from_a_clean_copy(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != pc.ACTIVE_PROJECT_ENV}
     out = subprocess.run([sys.executable, "-I", "-c", code], cwd=copy, capture_output=True, text=True,
                          timeout=60, env=env)
-    assert out.stdout.strip() == "['sandbox'] sandbox", out.stderr
+    # CHG-1223: saly is listed (off) and needs no profile to load.
+    assert out.stdout.strip() == "['saly', 'sandbox'] sandbox", out.stderr
