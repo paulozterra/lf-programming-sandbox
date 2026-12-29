@@ -613,7 +613,9 @@
 | CHG-1121 | TIGHTENING | Reglas hexagonales (STD-BEQ) y skill quarkus-hexagonal solo para el proyecto saly | skill 0.1.0 → 0.2.0, tool None → None, tool None → None | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1650 |
 | CHG-1122 | TIGHTENING | Catálogo 0.8.0: cinco reglas de clean code para Saly (STD-BEQ-09 a 13), pendientes y planeadas | catalog 0.7.0 → 0.8.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.3.0 → 0.4.0, skill 0.2.0 → 0.3.0 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1653 |
 | CHG-1125 | ADDITIVE | La auditoría cierra los hallazgos que verifica corregidos y prepara el pedido de corrección |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1651 |
+| CHG-1127 | ADDITIVE | La auditoría muestra las reglas cumplidas y no cumplidas, con la regla oficial y su versión |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1654 |
 | CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1656 |
+| CHG-1131 | ADDITIVE | Skill quarkus-hexagonal 0.3.1: Saly devuelve sus errores como ProblemDetail (RFC 9457) | skill 0.3.0 → 0.3.1 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1658 |
 | CHG-1132 | EDITORIAL | Cierres del owner de 10 hallazgos ya corregidos y verificados por auditorías posteriores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1661 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
@@ -645,6 +647,7 @@
 | CHG-1222 | ADDITIVE | E2-b: perfil saly (core, Quarkus) en pilot/config/projects, inerte |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1644 |
 | CHG-1223 | ADDITIVE | E2-c: destino saly apagado, solo con la ficha SALY-LOGIN-B2B |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1647 |
 | CHG-1224 | ADDITIVE | E2-d: T7 rechaza un destino apagado, una ficha no habilitada o una etiqueta que no puso un administrador |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1659 |
+| CHG-1225 | ADDITIVE | E2-e: el borrador que escribe el destino de un pedido (destination.json) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1660 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |

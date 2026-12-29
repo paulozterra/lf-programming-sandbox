@@ -266,6 +266,8 @@ def pr_body(request: str, issue: int, summary: dict, rehearsal: bool = False) ->
             f"Reglas: {summary['rules']} · controles de seguridad: {summary['security']} · "
             f"hallazgos: {summary['findings']} ({summary['confirmed']} confirmados).\n"
             "Validado antes de publicar (skill V2 + controles de la ruta); el CI añade el EKB en vivo. Modo SHADOW.")
+    if summary.get("verdict_table"):  # CHG-1127
+        body += "\n\n" + summary["verdict_table"]
     return body + ("\n\n" + REHEARSAL_LINE if rehearsal else "")
 
 
@@ -335,13 +337,26 @@ def validate_tree(root: Path, sha: str, prefix: str, skill_dir: Path) -> dict:
             if errors:
                 raise JobError("AUDITOR_REPORT_INVALID:" + ";".join(errors[:5]))
             report = json.loads(report_file.read_text("utf-8"))
+            verdicts = rule_verdict_summary(report_file.parent.parent, tree)
         finally:
             _git(root, "worktree", "remove", "--force", str(tree))
     tasks = [t.get("id", "") for t in report["audit_tasks"]]
     findings = report["findings"]
     return {"rules": sum(t.startswith("RULE:") for t in tasks),
             "security": sum(t.startswith("SEC:") for t in tasks),
-            "findings": len(findings), "confirmed": sum(f["status"] == "CONFIRMED" for f in findings)}
+            "findings": len(findings), "confirmed": sum(f["status"] == "CONFIRMED" for f in findings),
+            **verdicts}
+
+
+def rule_verdict_summary(request_dir: Path, root: Path) -> dict:
+    """CHG-1127: the rules met and not met, as a line and a table; nothing when
+    they cannot be read (the publication never depends on them)."""
+    from pilot.audit import rule_verdicts as rv
+    try:
+        result = rv.load(request_dir, root)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError):
+        return {}
+    return {"verdict_line": rv.summary_line(result), "verdict_table": rv.table(result)}
 
 
 def verify_branch(request: str, issue: int, repo: str, skill_dir: Path, rehearsal: bool = False,
@@ -395,7 +410,8 @@ def publish_branch(request: str, issue: int, repo: str, skill_dir: Path, rehears
         gh(f"repos/{repo}/issues/{issue}/comments", data={"body":
            f"Informe en el PR #{pr['number']} (publicado por el bot desde la rama de la tarea programada): "
            f"{summary['rules']} reglas, {summary['security']} controles de seguridad, {summary['findings']} hallazgos "
-           f"({summary['confirmed']} confirmados con reproductor). Se fusionará solo si el CI pasa."})
+           f"({summary['confirmed']} confirmados con reproductor). Se fusionará solo si el CI pasa."
+           + ("\n\n" + summary["verdict_line"] if summary.get("verdict_line") else "")})
     # Bot-token PRs fire no pull_request workflows: dispatch CI on the head, as publish does.
     for workflow in ("ci.yml", "audit-stage.yml"):
         al.require_audit_pr(pr, reader, root=ROOT)

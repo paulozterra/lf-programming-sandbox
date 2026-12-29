@@ -403,8 +403,8 @@ def test_ci_only_runs_the_inventory_check():
 
 
 # --- CHG-1221 (E2-a, owner 28/12/2026): the destination draft's branch prefix
-# and the Train lock over the list of destinations. No behaviour changes: no
-# code writes lf/chain-destination/ until E2-e.
+# and the Train lock over the list of destinations. Since
+# CHG-1225 (E2-e) destination_draft.py writes lf/chain-destination/.
 PREFIX = "lf/chain-destination/"
 BEFORE = (
     "lf/native-registration/", "lf/native-integration/", "lf/native-proposal/",
@@ -426,19 +426,23 @@ def test_chg1221_prefix_does_not_overlap_an_existing_family():
         assert not PREFIX.startswith(other) and not other.startswith(PREFIX)
 
 
-def test_chg1221_nothing_writes_the_prefix_yet():
-    """E2-a only names it: no route code outside route_identity uses it."""
+def test_chg1221_only_the_destination_draft_uses_the_prefix():
+    """CHG-1225 (E2-e): the draft's writer, the three patterns and their tests."""
     out = subprocess.run(["git", "grep", "-l", "-F", "chain-destination", "--", "pilot", ".github"],
                          cwd=ROOT, capture_output=True, text=True, check=False).stdout.split()
-    assert set(out) <= {"pilot/config/route_identity.py", "pilot/test_chg1204_route_identity.py"}
+    assert set(out) <= {"pilot/config/route_identity.py", "pilot/test_chg1204_route_identity.py",
+                        "pilot/orchestrator/request_destination.py", "pilot/orchestrator/destination_draft.py",
+                        "pilot/orchestrator/closed_request_drafts.py", "pilot/orchestrator/request_lifecycle.py",
+                        "pilot/orchestrator/intervention_report.py", "pilot/test_chg1225_destination_draft.py",
+                        "pilot/worker_v08/test_s2_r1.py", ".github/workflows/t7-request.yml"}
 
 
-def test_chg1221_generated_draft_patterns_do_not_accept_it_yet():
-    """The three generated-draft patterns gain the prefix only in E2-e."""
+def test_chg1225_the_three_generated_draft_patterns_accept_it():
+    """CHG-1225 (E2-e): the draft belongs to its request, like chain-programmer."""
     for rel in ("pilot/orchestrator/closed_request_drafts.py",
                 "pilot/orchestrator/request_lifecycle.py",
                 "pilot/orchestrator/intervention_report.py"):
-        assert "chain-destination" not in (ROOT / rel).read_text("utf-8"), rel
+        assert "chain-programmer|chain-destination|evidence" in (ROOT / rel).read_text("utf-8"), rel
 
 
 def test_chg1221_lock_paths_exact_and_in_order():
