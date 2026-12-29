@@ -1924,8 +1924,29 @@
         "SBX-SALY-HOME-VR-TOPBAR": "5044b9b63340afa5cd1c022395bb036c51df7ee731755c0f5a515878b6a1cac6",
         "SBX-SALY-HOME-VR-TYPE": "eb23d5d4916e0c9501aa6819a7e9a3de3294ed9031c76a4ac10bd53c7d819505"
       }
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "frontend/visible-tests/sol-ka9cee7154ee4.json",
+          "sha256": "abf6d65fc09edf5e0a566c7d718d7fc2f03e64ad9bf2c8d4263315e6cf57902d"
+        }
+      ],
+      "lot": "SOL-Ka9cee7154ee4",
+      "lot_kind": "CHARACTERIZATION",
+      "merge_sha": "841bec821742e8cbbccd03640048b6096fa93933",
+      "reasons": [
+        "CHARACTERIZATION_NOT_IMPLEMENTATION",
+        "CONTRACT_ENDPOINTS_NOT_DERIVABLE"
+      ],
+      "request": "req-1673",
+      "requirement_ids": [],
+      "rule_codes": [],
+      "status": "NO_DERIVABLE"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+  "source_main_sha": "841bec821742e8cbbccd03640048b6096fa93933"
 }
