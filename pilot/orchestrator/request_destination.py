@@ -36,6 +36,12 @@ CHG-1225 (E2-e): a request that passes them all but has no destination.json yet
 is ``DESTINO_SIN_REGISTRAR``: not admitted and not an error. T7 writes the file
 in an owner-merged draft (destination_draft.py) and the sweep admits the
 request when it is on main.
+
+CHG-1226: a label put through an app (the event's ``performed_via_github_app``,
+as when a Claude session labels with the owner's account) is not an admin's own.
+If GitHub fails while reading who put it, only that request is refused, with
+``DESTINO_AUTOR_NO_COMPROBADO``; the others of the run go on and the sweep tries
+again by itself.
 """
 from __future__ import annotations
 
@@ -75,7 +81,8 @@ INVALID = "DESTINATIONS_INVALID"
 DISABLED = "DESTINO_DESHABILITADO"
 FICHA = "DESTINO_FICHA_NO_HABILITADA"           # destinations.check_ficha
 NOT_ADMIN = "DESTINO_ETIQUETA_NO_AUTORIZADA"
-CODES = (UNKNOWN, MULTIPLE, CHANGED, INCOHERENT, INVALID, DISABLED, FICHA, NOT_ADMIN)
+UNREAD = "DESTINO_AUTOR_NO_COMPROBADO"          # CHG-1226: GitHub failed, not the label
+CODES = (UNKNOWN, MULTIPLE, CHANGED, INCOHERENT, INVALID, DISABLED, FICHA, NOT_ADMIN, UNREAD)
 PENDING = "DESTINO_SIN_REGISTRAR"                # CHG-1225: not a block, never in CODES
 DRAFT_PREFIX = next(x for x in route_identity.BRANCH_PREFIXES if x.endswith("/chain-destination/"))
 STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
@@ -162,10 +169,11 @@ def _check_ficha(target: str, request: str, root: Path) -> None:
 
 def label_event(label: str, events) -> tuple[str, str] | None:
     """Who put ``label`` on the issue and when, from the issue's events (oldest
-    first): the actor of its last event, when that event added it."""
+    first): the actor of its last event, when that event added it. None when an
+    app put it (CHG-1226): the event then names the person the app acts for."""
     rows = [e for e in events or () if isinstance(e, dict) and e.get("event") in ("labeled", "unlabeled")
             and str((e.get("label") or {}).get("name") or "").lower() == label]
-    if not rows or rows[-1]["event"] != "labeled":
+    if not rows or rows[-1]["event"] != "labeled" or rows[-1].get("performed_via_github_app"):
         return None
     login = (rows[-1].get("actor") or {}).get("login")
     at = str(rows[-1].get("created_at") or "")
@@ -212,8 +220,13 @@ def admission_code(request: str, issue, *, root: Path = ROOT, events=None,
                    and not path.exists() and not path.is_symlink())
         if recorded != target and not pending:
             return INCOHERENT
-        if labels and not _by_admin(labels[0], int(request[4:]), events, permission):
-            return NOT_ADMIN
+        if labels:
+            try:
+                by_admin = _by_admin(labels[0], int(request[4:]), events, permission)
+            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+                return UNREAD                    # CHG-1226: only this request
+            if not by_admin:
+                return NOT_ADMIN
         return PENDING if pending else None
     except _Blocked as exc:
         return str(exc)
@@ -377,8 +390,9 @@ def body(request: str, code: str) -> str:
         DISABLED: f"el destino de la etiqueta `{PREFIX}…` existe, pero está apagado. Lo enciende el owner "
                   "por PR; la etiqueta sola no basta.",
         FICHA: "el destino no acepta la ficha de este pedido, o la ficha no se pudo identificar.",
-        NOT_ADMIN: f"la etiqueta `{PREFIX}…` no la puso un administrador del repositorio, o no se pudo "
-                   "comprobar quién la puso.",
+        NOT_ADMIN: f"la etiqueta `{PREFIX}…` no la puso un administrador del repositorio desde GitHub. Una "
+                   "etiqueta puesta por un bot o a través de una app no cuenta.",
+        UNREAD: f"GitHub no respondió al comprobar quién puso la etiqueta `{PREFIX}…`.",
         MULTIPLE: f"el issue tiene más de una etiqueta `{PREFIX}…`.",
         INCOHERENT: "el destino guardado del pedido no coincide con sus etiquetas.",
         INVALID: "la lista de destinos de la ruta no es válida.",
@@ -387,6 +401,8 @@ def body(request: str, code: str) -> str:
             + " El pedido no se admite. " + (
                 "Un administrador debe quitar la etiqueta y volver a ponerla; la ruta retoma el pedido sola "
                 "en el próximo barrido." if code == NOT_ADMIN else
+                "No hay que hacer nada: la ruta lo vuelve a comprobar en el próximo barrido."
+                if code == UNREAD else
                 "Quita la etiqueta equivocada y la ruta lo retoma sola "
                 "en el próximo barrido; no hace falta otro cambio."))
 

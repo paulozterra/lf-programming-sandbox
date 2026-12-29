@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1226",
+  "title": "La etiqueta de destino puesta por una app no cuenta, y un fallo al leer su autor frena solo ese pedido",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Decisión del owner (28/12/2026, 17:08): dos arreglos a los controles de E2-d en un PR aparte, antes de encender saly."
+  },
+  "reason": "Encargo del owner (28/12/2026): dos arreglos a los controles de T7 de CHG-1224, antes de encender `saly`. Va por el Train, después de E2-e (CHG-1225).\n\n**1. Una etiqueta puesta a través de una app no cuenta como del administrador.** Cuando una sesión de Claude etiqueta con la cuenta del owner, GitHub registra al owner como autor y anota la app en `performed_via_github_app`. Hasta ahora esa etiqueta pasaba el control. Ahora da `DESTINO_ETIQUETA_NO_AUTORIZADA`: el destino lo elige una persona administradora desde GitHub.\n\n**2. Un fallo de GitHub al leer quién puso la etiqueta frena solo ese pedido.** Antes, la excepción cortaba el filtro de T7 o el barrido completo y los demás pedidos no avanzaban. Ahora ese pedido da `DESTINO_AUTOR_NO_COMPROBADO` y los demás siguen. No se admite por la duda. El barrido lo vuelve a comprobar solo, sin tocar la etiqueta.\n\n**Qué hacía y qué conserva (regla 8).** Un pedido sin etiqueta de destino sigue idéntico: estos dos controles solo corren con un destino encendido, y hoy no hay ninguno. Una etiqueta puesta por un administrador en GitHub sigue pasando. El fallo al leer el issue mismo, que ya existía para todos los pedidos, no cambia.\n\n**No se toca** quién puede poner `ready-to-merge` ni `lf-programmer-claude`: tienen su propio control.\n\n**Presupuesto de API.** 0 llamadas nuevas: el dato viene en el mismo evento.\n\n**Comprobado con datos reales, solo lectura.** Los eventos de #1657 y #1648 traen `performed_via_github_app` con la app; las etiquetas que el owner puso a mano en #1571 lo traen en nulo.\n\n**Pruebas (sin red, sin token).** `pilot/test_chg1226_label_author.py`: app y persona; el último evento decide; fallo de eventos y de permiso en T7 y en el barrido, con otro pedido en la misma corrida; el pedido se retoma cuando GitHub responde; sin etiqueta no se lee nada; el texto de los avisos.\n\n**Lo que no se probó.** Una corrida real de T7 con una etiqueta de destino.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/ekb/route_error_catalog.json",
+      "pilot/orchestrator/request_destination.py",
+      "pilot/test_chg1226_label_author.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1226.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1647"
+  }
+}
