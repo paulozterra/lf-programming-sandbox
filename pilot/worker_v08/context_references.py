@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 SCHEMA = "LF_CONTEXT_REFERENCES_V1"
 FOLDER = "referencias"
@@ -84,3 +85,45 @@ def stored_material(raw: bytes) -> list[str] | None:
     if doc.get("schema_version") != SCHEMA or names != [m for m in MATERIAL if m in names] or not names:
         return None
     return names
+
+
+# --- CHG-1229: a repository file read where it already is ---------------------
+#
+# A FRONTEND characterization lot writes one declarative suite for the browser
+# gate, so its context carries the gate's source (playwright_gate.py). When
+# that lot does not fit even without the other area's code (CHG-1061), the gate
+# leaves the context and is read by exact reference: it is NOT copied (it is in
+# the repository, protected, and the visible commands run it as before); the
+# index REPOSITORY_INDEX, in the context, gives its path, size and sha256.
+REPOSITORY_SCHEMA = "LF_CONTEXT_REPOSITORY_REFERENCES_V1"
+REPOSITORY_FILES = ("pilot/worker_v08/playwright_gate.py",)
+# "_" sorts after "/" both as text and by parts (CHG-1202).
+REPOSITORY_INDEX = "referencias_repositorio.json"
+REPOSITORY_STATUS = "REPOSITORY_REFERENCES:CONTEXT_BUDGET"
+REPOSITORY_NOTE = (
+    "Archivo del repositorio que no cupo en el contexto de este lote (CHG-1229). Es parte del paquete y es "
+    "obligatorio como si estuviera en él: léelo tal cual y completo del repositorio en el commit base de la "
+    "tarea (base_head_sha), en la ruta indicada, y comprueba que su sha256 coincide antes de escribir la "
+    "propuesta: define las claves y las aserciones que admite la suite. Es de solo lectura. Si no puedes "
+    "leerlo o el sha256 no coincide, no programes la propuesta: es un defecto de la ruta (ROUTE_DEFECT), no "
+    "de tu código.")
+
+
+def repository_files(paths, lot_paths) -> list[str]:
+    """The files of a FRONTEND characterization lot's context (its only write
+    is one suite of the visible-tests folder) that may be read in place."""
+    writes = list(lot_paths or [])
+    if len(writes) != 1 or not re.search(r"/visible-tests/sol-k[0-9a-f]{12}[.]json\Z", str(writes[0])):
+        return []
+    return [p for p in REPOSITORY_FILES if p in (paths or [])]
+
+
+def repository_index_bytes(task_name: str, files: dict[str, bytes]) -> bytes:
+    doc = {"schema_version": REPOSITORY_SCHEMA, "note": REPOSITORY_NOTE, "task": task_name,
+           "references": repository_rows(files)}
+    return (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def repository_rows(files: dict[str, bytes]) -> list[dict]:
+    return [{"path": k, "bytes": len(v), "sha256": hashlib.sha256(v).hexdigest()}
+            for k, v in sorted(files.items())]

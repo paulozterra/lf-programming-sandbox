@@ -137,7 +137,7 @@ def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
                     ekb_lookup=lambda *args: None)
                 row["verdict"] = FITS
                 row["dropped"] = sorted(k for k in ("reuse_view", "foreign_sources",
-                                                    "context_references") if k in statuses)
+                                                    "repository_references", "context_references") if k in statuses)
             except (nlr.NativeLotBlocked, rtc.ContextBlocked) as exc:
                 code = str(exc)
                 # register()'s own estimate refuses first on a large excess
@@ -161,7 +161,7 @@ def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
 
 
 @contextlib.contextmanager
-def snapshot(root: Path, placeholders: tuple[str, ...] = ()):
+def snapshot(root: Path, placeholders: tuple[str, ...] = (), extra: dict[str, bytes] | None = None):
     """``root``'s HEAD plus what ``root`` changed and did not commit, as the
     main CP3.4 will register on once that change is integrated (T7's plan
     PR): a disposable shared clone where that change is one local commit and
@@ -171,7 +171,10 @@ def snapshot(root: Path, placeholders: tuple[str, ...] = ()):
 
     ``placeholders``: files a lot's dependencies will write that do not exist
     yet, created EMPTY in the clone (a lower bound: their path counts, their
-    content will only add bytes). Never a file that already exists."""
+    content will only add bytes). Never a file that already exists.
+
+    ``extra`` (CHG-1229): files that will be on that main and ``root`` does not
+    have yet, with their content. Never a file that already exists."""
     root = Path(root)
     head = _git(root, "rev-parse", "HEAD")
     # Not _git: its strip() would eat the leading blank of the first " M" entry.
@@ -201,11 +204,11 @@ def snapshot(root: Path, placeholders: tuple[str, ...] = ()):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
-        for rel in sorted(set(placeholders)):
+        for rel, raw in sorted({**dict.fromkeys(placeholders, b""), **(extra or {})}.items()):
             target = work / rel
             if not target.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(b"")
+                target.write_bytes(raw)
                 entries.append("?? " + rel)
         if entries:
             _git(work, "add", "--all")
@@ -242,6 +245,18 @@ def pending_writes(lot: dict, lots: dict, integrated: set[str]) -> tuple[str, ..
                          if isinstance(path, str)}))
 
 
+def published_plan(root: Path, run: str) -> dict[str, bytes]:
+    """CHG-1229: T7's plan PR (t7-request.yml) copies the chain T7 generated to
+    the request's folder; CP3.4 reads it there to accept the suite that a
+    FRONTEND characterization lot writes (lot_preflight). T7 measures before
+    that copy, so the measured tree carries it already."""
+    from pilot.config.project_config import storage_path, storage
+    source = storage_path("chain_plans_root", root=Path(root)) / (run + ".json")
+    if source.is_symlink() or not source.is_file():
+        return {}
+    return {storage()["requests_root"].rstrip("/") + "/" + run + "/chain_plan.json": source.read_bytes()}
+
+
 def t7_rows(root: Path, run: str, lots: dict, chain: dict,
             only: set[str] | None = None) -> dict[str, dict]:
     """{lot id: measure row} of every lot (or of ``only``) on the tree T7
@@ -257,7 +272,7 @@ def t7_rows(root: Path, run: str, lots: dict, chain: dict,
         if lot["id"] in bindings and (only is None or lot["id"] in only):
             groups.setdefault(pending_writes(lot, lots, set()), []).append(lot)
     for placeholders, members in sorted(groups.items()):
-        with snapshot(root, placeholders) as tree:
+        with snapshot(root, placeholders, published_plan(root, run)) as tree:
             for lot in members:
                 binding = bindings[lot["id"]]
                 template = json.loads((Path(tree) / binding["template_path"]).read_text("utf-8"))

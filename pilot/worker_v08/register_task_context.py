@@ -398,6 +398,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              reexamined_requirement_ids: list[str] | None = None,
              yield_foreign_sources: bool = False,
              reference_material: list[str] | None = None,
+             reference_repository_files: bool = False,
              visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
     # CHG-1027: visible_output_limits=False only to replay a registration
     # written before CHG-1027 (t4_admission, visible_output_limit.limits_applied).
@@ -552,6 +553,24 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         yielded = foreign_sources(spec.get("context_path_patterns", []) + derived["context_paths"], area)
         if not yielded:
             block("FUENTES_AJENAS_SIN_FUENTES")
+    # CHG-1229: only when the registration asks for it, as the step after that
+    # one: the browser gate's source of a FRONTEND characterization lot is read
+    # in the repository by path and sha256 (context_references), not here.
+    # Absent -> identical to registrations before it.
+    in_place: dict[str, bytes] = {}
+    if reference_repository_files:
+        from fnmatch import fnmatch
+        from context_references import repository_files
+        for name in repository_files(spec.get("context_path_patterns", []), lot_paths):
+            path = root / name
+            if path.is_symlink() or not path.is_file():
+                block("REFERENCIA_REPOSITORIO_AUSENTE")
+            if not any(isinstance(p, str) and fnmatch(name, p)
+                       for p in spec.get("protected_path_patterns", [])):
+                block("REFERENCIA_REPOSITORIO_NO_PROTEGIDA")
+            in_place[name] = path.read_bytes()
+        if not in_place:
+            block("REFERENCIA_REPOSITORIO_SIN_ARCHIVOS")
     reuse_view = None
     if reuse_view_requirements is not None:
         from reuse_view import build as build_reuse_view, ReuseViewInvalid
@@ -618,6 +637,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         from context_references import INDEX, index_bytes, reference_path
         references_raw = index_bytes(task_name, referenced)
         names.append(INDEX)
+    repository_raw = None
+    if in_place:
+        from context_references import REPOSITORY_INDEX, repository_index_bytes, repository_rows
+        repository_raw = repository_index_bytes(task_name, in_place)
+        names.append(REPOSITORY_INDEX)
     # T56: known errors from the EKB, looked up by a trusted step (already
     # sanitised). Absent → byte-identical to registrations before T56.
     if ekb_markdown is not None:
@@ -659,6 +683,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             context.append(selected_path)
     if yielded:
         context = [p for p in context if p not in yielded]
+    if in_place:
+        context = [p for p in context if p not in in_place]
     protected = list(dest.get("protected_path_patterns", []))
     writes = list(dest.get("write_path_patterns", []))
     if any(any(p == w or w.startswith(".lf/worker-context/") for w in writes) for p in paths):
@@ -687,7 +713,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         commands = with_visible_limits(commands)
     existing = expanded_context_size(
         root, [p for p in dest.get("context_path_patterns", [])
-               if (reuse_view is None or p != report_refs[0]) and p not in yielded], set(paths))
+               if (reuse_view is None or p != report_refs[0]) and p not in yielded
+               and p not in in_place], set(paths))
     receipt = {
         "schema_version": "LF_WORKER_PINNED_CONTEXT_RECEIPT_V1",
         "status": "CANDIDATE_SANDBOX_ONLY",
@@ -716,6 +743,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                            **{k: digest(v) for k, v in sorted(business.items())},
                            **({INDEX: digest(references_raw)}
                               if references_raw is not None else {}),
+                           **({REPOSITORY_INDEX: digest(repository_raw)}
+                              if repository_raw is not None else {}),
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
                            **({"ekb_manifest.json": digest(ekb_manifest)}
                               if ekb_manifest is not None else {}),
@@ -739,6 +768,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                                     "sha256": digest(referenced[k]), "bytes": len(referenced[k])}
                                    for k in reference_material if k in referenced]}
            if referenced else {}),
+        # CHG-1229: the repository files the model reads in place.
+        **({"context_repository_references": repository_rows(in_place)} if in_place else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},
         "production_authority": False,
@@ -752,6 +783,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     values.extend(business[k] for k in sorted(business))
     if references_raw is not None:
         values.append(references_raw)
+    if repository_raw is not None:
+        values.append(repository_raw)
     if ekb_markdown is not None:
         values.append(ekb_markdown)
     if ekb_manifest is not None:
