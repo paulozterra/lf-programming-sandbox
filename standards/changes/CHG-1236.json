@@ -18,6 +18,7 @@
       "pilot/orchestrator/context_fit_notice.py",
       "pilot/orchestrator/t7_entry.py",
       "pilot/orchestrator/test_chg1236_context_fit_notice.py",
+      "pilot/test_chg1209_identity_zone4b.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1236.json"
     ]
