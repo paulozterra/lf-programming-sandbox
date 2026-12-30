@@ -9,6 +9,7 @@ import subprocess
 
 import pytest
 
+from pilot import pinned_repo
 from pilot.orchestrator import inherited_defects as ind
 from pilot.orchestrator.reuse_assessment import ReuseBlocked, stored_inherited
 from pilot.worker_v08 import business_context as bc
@@ -16,6 +17,8 @@ from pilot.worker_v08 import business_context as bc
 ROOT = Path(__file__).resolve().parents[2]
 RULE, FILE, OTHER = "SBX-X-R-API", "frontend/src/x.ts", "frontend/src/y.ts"
 REPORT = "pilot/runs/req-1/audit/report.json"
+# main with req-1673 closed: its data is read at this commit (CHG-0972).
+MAIN_AEEA215 = "aeea2158b0dcdf6161ac71aea22c08a13594e8c8"
 
 
 def _finding(fid, **changes):
@@ -139,16 +142,17 @@ def test_the_repository_starts_in_shadow_and_a_bad_config_only_reports(tmp_path)
     assert ind.mode(bad) == (ind.SHADOW, "CONFIG_INVALIDA")
 
 
-def test_real_request_every_inherited_defect_reaches_exactly_one_lot():
+def test_real_request_every_inherited_defect_reaches_exactly_one_lot(tmp_path):
     """req-1673 inherited 8 defects by identifier only; with the policy each one
     reaches its lot with its text."""
-    folder = ROOT / "pilot/runs/req-1673"
+    root = pinned_repo.checkout(tmp_path / "main", MAIN_AEEA215)
+    folder = root / pinned_repo.storage_roots()[0] / "req-1673"
     reuse = json.loads((folder / "reuse_assessment.json").read_text("utf-8"))
     lots = json.loads((folder / "lots.json").read_text("utf-8"))["lots"]
     reuse[ind.KEY] = {"version": ind.VERSION, "mode": ind.SHADOW}
     got = []
     for lot in lots:
-        rows = ind.lot_details(ROOT, reuse, area=lot["area"], requirement_ids=lot["requirement_ids"],
+        rows = ind.lot_details(root, reuse, area=lot["area"], requirement_ids=lot["requirement_ids"],
                                write_paths=lot["write_paths"])
         assert not (lot.get("lot_kind") and rows)
         got += rows
