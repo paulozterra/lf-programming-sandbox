@@ -133,6 +133,10 @@ def replay_title(source_id: int) -> str:
     return "CP3.5 recovery native-run-" + str(source_id)
 
 
+def integration_branch(task: str, source_id: int) -> str:
+    return "lf/native-integration/" + task + "-run-" + str(source_id)
+
+
 def unjudged_failure(job) -> str | None:
     """CHG-1233: the name of the step that stopped this CP3.5 job before it
     judged or published anything, else None (any doubt is None).
@@ -228,7 +232,7 @@ def _relaunch_unjudged(run, api, repo: str, root: Path, integration_runs, worker
         registration = storage_path("registrations_root", root=root) / (task + ".json")
         if not registration.is_file() or registration.is_symlink():
             continue
-        branch = "lf/native-integration/" + task + "-run-" + str(source_id)
+        branch = integration_branch(task, source_id)
         if run("git", "ls-remote", "origin", "refs/heads/" + branch).strip():
             results.append({"status": "INTEGRATION_ALREADY_PUBLISHED",
                             "source_run_id": source_id, "task": task})
@@ -289,7 +293,7 @@ def recover(head: str, run, api, repo: str, root: Path,
             validate_write_paths(record["task_spec"]["write_path_patterns"])
         except (ValueError, KeyError, TypeError, OSError, WriteScopeError):
             continue
-        branch = "lf/native-integration/" + task + "-run-" + str(source_id)
+        branch = integration_branch(task, source_id)
         remote = run("git", "ls-remote", "origin", "refs/heads/" + branch)
         if remote.strip():
             results.append({"status": "INTEGRATION_ALREADY_PUBLISHED",
