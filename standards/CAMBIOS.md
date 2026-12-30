@@ -689,4 +689,4 @@
 | CHG-2038 | EDITORIAL | CP3.5: integración verificada nativa req1673frontend3 (run 52632307223) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1686 |
 | CHG-2040 | EDITORIAL | CP3.5: integración verificada nativa req1673backend1 (run 52629983987) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1690 |
 | CHG-2042 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1695 |
-| CHG-2043 | EDITORIAL | CP3.5: integración verificada nativa req1673backend2 (run 52657827302) |  | paulozterra |  |
+| CHG-2043 | EDITORIAL | CP3.5: integración verificada nativa req1673backend2 (run 52657827302) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1696 |
