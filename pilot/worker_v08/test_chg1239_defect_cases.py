@@ -16,10 +16,13 @@ for entry in (str(ROOT), str(Path(__file__).resolve().parent)):
 import exam_defect_coverage as edc                               # noqa: E402
 import exam_derivation as ed                                     # noqa: E402
 import exam_rehearsal as rh                                      # noqa: E402
+from pilot import pinned_repo                                     # noqa: E402
 from pilot.orchestrator import examiner_brief as eb              # noqa: E402
 from pilot.orchestrator import inherited_defects as ind          # noqa: E402
 from pilot.orchestrator import publish_exam as pe                # noqa: E402
 
+# main with req-1673 closed: its data is read at this commit (CHG-0972).
+MAIN_AEEA215 = "aeea2158b0dcdf6161ac71aea22c08a13594e8c8"
 TASK, REQUEST, FILE, RULE = "req2backend1", "req-2", "a/X.java", "SBX-X-R-API"
 A, B = "req-1:F-A", "req-1:F-B"
 LOT = {"id": "SOL-001", "area": "BACKEND", "requirement_ids": ["REQ-" + RULE], "write_paths": [FILE]}
@@ -139,20 +142,17 @@ def test_the_t40_recomputes_the_published_list(monkeypatch, tmp_path):
     assert _t40(monkeypatch, tmp_path, {}, None) == (None, "")
 
 
-def test_the_brief_shows_each_defect_of_the_real_request():
+def test_the_brief_shows_each_defect_of_the_real_request(tmp_path):
     """req-1673 with the policy: the FRONTEND lot's brief lists its 7 defects."""
-    folder = ROOT / "pilot/runs/req-1673"
+    root = pinned_repo.checkout(tmp_path / "main", MAIN_AEEA215)
+    folder = root / pinned_repo.storage_roots()[0] / "req-1673"
     lots = json.loads((folder / "lots.json").read_text("utf-8"))["lots"]
     lot = next(x for x in lots if x["area"] == "FRONTEND" and not x.get("lot_kind"))
-    assert eb.inherited_for(ROOT, folder, lot) is None   # its receipt has no policy
+    assert eb.inherited_for(root, folder, lot) is None   # its receipt has no policy
     reuse = json.loads((folder / "reuse_assessment.json").read_text("utf-8"))
     reuse[ind.KEY] = {"version": ind.VERSION, "mode": ind.SHADOW}
-
-    class Folder:
-        def __truediv__(self, name):
-            return SimpleNamespace(is_file=lambda: True, is_symlink=lambda: False,
-                                   read_text=lambda enc: json.dumps(reuse))
-    value = eb.inherited_for(ROOT, Folder(), lot)
+    (folder / "reuse_assessment.json").write_text(json.dumps(reuse), encoding="utf-8")
+    value = eb.inherited_for(root, folder, lot)
     assert len(value["defects"]) == 7
     text = eb.render_md({"task": "t", "area": "FRONTEND", "request": "req-1673", "lot": lot["id"],
                          "base_head_sha": "x", "issue": 1, "depends_on": [], "write_paths": [], "rules": {},
