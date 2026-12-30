@@ -1,0 +1,12 @@
+{
+  "schema_version": "LF_ROUTE_STACK_PIN_V1",
+  "project": "saly",
+  "area": "BACKEND",
+  "skill_id": "quarkus-hexagonal",
+  "skill_version": "0.3.1",
+  "skill_sha256": "4a4d56f679a3bf48b9745e1b39dcf8f1de52256bf056d714492a0da705058505",
+  "manifest_sha256": "e7bcae5bc3a5b3be4b9e849cfd4db09d99705b6b5b9f9e49bb0e6e20dd1a7804",
+  "standard_family": "STD-BEQ",
+  "format_rule_id": "STD-BEQ-05",
+  "production_authority": false
+}
