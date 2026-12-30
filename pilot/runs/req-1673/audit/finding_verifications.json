@@ -1,0 +1,86 @@
+{
+  "schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1",
+  "request": "req-1673",
+  "verifications": [
+    {
+      "finding": "req-1571:F-BE-NUL-QUERY-500",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-SALY-HOME-R-INT-HOME-API",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-DIALOG-SHIFT-TAB-ESCAPES",
+      "rule_code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-EXPIRED-NO-REFERENCE-CODE",
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-FOLLOWUP-TEXT-MISSING-MOBILE",
+      "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-GATEWAY-AS-UNEXPECTED",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-SALY-HOME-R-INT-HOME-API",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-HARDCODED-MEASURES",
+      "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-ST-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-REFERENCE-HEADING-NOT-FOCUSED",
+      "rule_code": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1571:F-FE-SESSION-CHECK-NO-TIMEOUT",
+      "rule_code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    }
+  ]
+}
