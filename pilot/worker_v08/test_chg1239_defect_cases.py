@@ -157,5 +157,6 @@ def test_the_brief_shows_each_defect_of_the_real_request():
     text = eb.render_md({"task": "t", "area": "FRONTEND", "request": "req-1673", "lot": lot["id"],
                          "base_head_sha": "x", "issue": 1, "depends_on": [], "write_paths": [], "rules": {},
                          "inherited_defects": value, "context_files": {}, "visible_acceptance_commands": [],
+                         "existing_write_path_content": {},
                          "publish": {"command": [], "branch": "b", "paths": [], "trace_kinds": []}})
     assert text.count("### `defect:req-1571:F-FE-") == 7 and "EXAM_NOTE:DEFECTO_SIN_CASO" in text
