@@ -6,9 +6,12 @@
 # CHG-0931 (convention v3): it also simulates one API response the way every
 # new exam must: declared in LF_API_RESPONSES (publish_exam and the T40 keep it
 # against the lot's contract) and served only by the preamble's lf_api_route.
+# CHG-1232: and it starts the screen with the preamble's common start, twice:
+# the second start works only if the first was closed completely.
 import json
 import os
 import subprocess
+import urllib.request
 from pathlib import Path
 
 
@@ -54,6 +57,16 @@ if gate.returncode != 0:
     if any(marker in output for marker in ENV_MARKERS):
         fail("CANARY_ENV_BROWSER the local app or Chromium did not start")
     fail("CANARY_ENV_BROWSER the browser gate failed")
+
+for _ in range(2):
+    base = lf_start_screen()
+    if base is None:
+        fail("CANARY_ENV_SCREEN the common start did not start the screen")
+    with urllib.request.urlopen(base + "/", timeout=60) as answer:
+        if answer.status != 200:
+            fail("CANARY_ENV_SCREEN the screen did not answer")
+    if not lf_stop_screen():
+        fail("CANARY_ENV_SCREEN the screen was not closed")
 
 # The declared response, through the helper: the page never reaches a server.
 # Chromium in the exam's own process is the Worker's pinned build, as the
