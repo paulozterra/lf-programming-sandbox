@@ -24,7 +24,7 @@ como siempre. Serie CHG-1038 a CHG-1041.
 | `ci.yml` en main | Frena CP3.6 | **T27.1** `train_handoff` (`rerun-failed-jobs` una vez con `run_attempt==1`) | `PEDIDO_RELEVO_FALLIDO` (`BASE_NO_VERDE`) | Cubierto para el main del Train |
 | `exam-rehearsal.yml` (T40) en el registro | El examen se retira | E2 `exam-rehearsal-retire`; `exam_t40_failure` solo con línea de veredicto | — | **P1: decidido por el owner (18/12), CHG-1042 (#1504)** |
 | `exam-rehearsal.yml` (T40) en `exam/*` | Check rojo; el Train se frena | `exam_t40_failure` solo con veredicto | — | **P2: decidido por el owner (18/12), CHG-1042 (#1504)** |
-| `sandbox-train.yml` (Train) | El PR queda etiquetado; Política C pide revisión | GET 5xx en `sandbox_train`; `retry_transient_trains` para `TRAIN_BLOCKED` transitorios (hasta 3, `LF_TRAIN_RETRY`) | — | Cubierto para el paso del merge. Pendiente P3 |
+| `sandbox-train.yml` (Train) | El PR queda etiquetado; Política C pide revisión | GET 5xx en `sandbox_train`; `retry_transient_trains` para `TRAIN_BLOCKED` transitorios (hasta 3, `LF_TRAIN_RETRY`). CHG-1235: también si el control que falló pasó después en el mismo HEAD, o si se renovó el límite de GitHub (`API_RATE_LIMIT`, CHG-1234) | — | Cubierto para el paso del merge. Pendiente P3 |
 | `train-handoff.yml` | Despacho de T7 y puerta de main | T7 por cron y CP3.6 por `workflow_run` | `PEDIDO_RELEVO_FALLIDO` | Cubierto en parte |
 | `t7-request.yml` (T7) | El pedido no se admite | Se reintenta si cambió el código de la ruta (hasta 3) | `PEDIDO_T7_FALLIDO` | **Pendiente P4** |
 | `request-intake.yml` (T9) | Sin PR de bot | Barrido cada 10 min, idempotente | `PEDIDO_INTAKE_FALLIDO` | Cubierto. Pendiente P5 |

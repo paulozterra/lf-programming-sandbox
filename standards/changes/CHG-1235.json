@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1235",
+  "title": "El Train se vuelve a lanzar solo cuando una prueba inestable ya pasó en el mismo código o cuando se renueva el límite de GitHub",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo de Paulo (29 y 30/12/2026): recuperación automática del Train; casos reales #1682 y #1674."
+  },
+  "reason": "Encargo de Paulo (tarjeta del 29/12/2026, 22:23, y mensaje del 30/12/2026, 15:38, hora de Lima): soluciones generales, con tope de intentos y sin relanzar nunca un fallo real. Autoriza prepararlo en borrador. **El contenido y la integración todavía no tienen el sí de Paulo**, por eso `approved_by` está vacío.\n\n**Qué pasaba.**\n- **#1682, corrida 52610688895.** Una prueba inestable falló y detuvo el Train. La ruta repitió el CI y pasó, con el mismo código, pero el Train no volvió a arrancar: hubo que relanzarlo a mano.\n- **#1674, corrida 52582738982.** El límite de llamadas a GitHub detuvo el Train y también hubo que relanzarlo a mano.\n\n**Qué cambia, para cualquier PR con `ready-to-merge` del propio repo.** El barrido CP3.6 (`retry_transient_trains`) ya relanzaba algunos Trains de PR del bot. Ahora también:\n1. **Prueba inestable.** Solo si cada control que el Train vio fallar volvió a correr después, en el mismo HEAD, y pasó. Además, ningún otro control puede estar fallando, corriendo o faltando. La prueba es la ejecución nueva de ese control, no el texto del registro.\n2. **Límite de GitHub.** Espera a que se renueve, más un minuto, y solo si el PR conserva el HEAD que el Train leía. Necesita CHG-1234, que escribe esa hora; sin él, esta parte no hace nada.\n\n**Tope:** 3 relanzamientos por PR, el mismo de hoy y compartido, y uno por cada Train caído. Esperar no gasta intentos. Cada relanzamiento deja un comentario en el PR.\n\n**Lo que nunca se relanza.** Un control que no volvió a pasar, un conflicto, un PR sin la etiqueta, cerrado o con otro HEAD, y cualquier caso sin prueba completa.\n\n**Qué se conserva (regla 8).** El Train relanzado revisa todo de nuevo. Los motivos anteriores siguen solo para los PR del bot que ya cubrían. Un PR de integración etiquetado por Paulo lo sigue relanzando Política C (T42). Este cambio no repite ningún CI: eso sigue siendo de T20, una vez por HEAD y solo para PR del bot. En un PR de otra persona, el relanzamiento ocurre si alguien repite el CI y pasa.\n\n**Presupuesto de API.** Solo por cada PR etiquetado cuyo último Train falló: su registro y sus comentarios, y una o dos páginas de controles si el motivo fue un control.\n\n**Pruebas.** `test_chg1235_train_recovery.py` (sin red). Una prueba anterior exigía no leer el registro de un PR ajeno a las familias del bot; ahora exige que no se escriba nada. Ensayo con los datos reales de #1682, solo lectura (2 llamadas): antes del segundo CI no relanza; después, sí.\n\n**Lo que no se probó.** Un relanzamiento real en GitHub.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/REINTENTO_INFRA.md",
+      "pilot/orchestrator/bot_main_update.py",
+      "pilot/orchestrator/test_chg1235_train_recovery.py",
+      "pilot/orchestrator/test_h1_train_retry.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1235.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}
