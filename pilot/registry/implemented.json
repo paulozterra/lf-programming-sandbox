@@ -1799,7 +1799,13 @@
         "SBX-SALY-HOME-R-NAV-BY-PERMISSION": "94b4b8c5d3a1de279eee8e0a84b6f81d69bf1cd04806897d3866c3a4ce43dffd",
         "SBX-SALY-HOME-R-SECTION-STATES": "192f5592daed93ee4ef415a610fa39bdb7152c9258170ae8f2751d6455400660"
       },
-      "status": "ATTESTED"
+      "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "4557c9dccf9c0b9963297aed21cef074baa846b6",
+          "rule_code": "SBX-SALY-HOME-R-INT-HOME-API"
+        }
+      ]
     },
     {
       "area": "FRONTEND",
@@ -1966,8 +1972,35 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "files": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "lot": "SOL-001",
+      "merge_sha": "4557c9dccf9c0b9963297aed21cef074baa846b6",
+      "reasons": [],
+      "request": "req-1673",
+      "requirement_ids": [
+        "REQ-SBX-SALY-HOME-R-INT-HOME-API"
+      ],
+      "rule_codes": [
+        "SBX-SALY-HOME-R-INT-HOME-API"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-HOME-R-INT-HOME-API": "f47b4536f434a947ed188857c57ebeea97aa558466eddbd7e6d0e8caf60f46c1"
+      },
+      "status": "ATTESTED"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "e66f51c75b426a0d19ff562f80bec0f5fe0b4761"
+  "source_main_sha": "4557c9dccf9c0b9963297aed21cef074baa846b6"
 }
