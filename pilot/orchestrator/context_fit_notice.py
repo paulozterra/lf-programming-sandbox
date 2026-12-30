@@ -29,6 +29,8 @@ from pathlib import Path
 
 from pilot.orchestrator import visible_contract_notice as notices
 
+route_identity = notices.route_identity   # CHG-1207: never written by hand
+
 REPORT_DIR_ENV = "LF_CONTEXT_FIT_REPORT_DIR"
 UNKNOWN = "CAUSA_NO_DECLARADA"
 CODE = re.compile(r"[A-Z][A-Z0-9_]{2,79}\Z")
@@ -110,12 +112,12 @@ def notify(root: Path, report_file: Path, repo: str, gh=notices._gh) -> str:
         return "CONTEXT_FIT_NOTICE_ISSUE_INVALID"
     issue = gh([f"repos/{repo}/issues/{number}"])
     if (not isinstance(issue, dict) or issue.get("pull_request") or issue.get("state") != "open"
-            or "lf-request" not in {x.get("name") for x in issue.get("labels", [])}):
+            or route_identity.LABEL_REQUEST not in {x.get("name") for x in issue.get("labels", [])}):
         return "CONTEXT_FIT_NOTICE_ISSUE_NOT_OPEN"
     comments = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"])
     flat = [c for page in comments or [] for c in (page if isinstance(page, list) else [page])]
     if any(marker(report) in str(c.get("body", "")) and (c.get("user") or {}).get("login")
-           == notices.route_identity.ACTIONS_BOT for c in flat if isinstance(c, dict)):
+           == route_identity.ACTIONS_BOT for c in flat if isinstance(c, dict)):
         return "CONTEXT_FIT_NOTICE_ALREADY_POSTED"
     gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(report)})
     return "CONTEXT_FIT_NOTICE_POSTED"
@@ -126,10 +128,6 @@ def main(argv=None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--reports", type=Path, required=True)
     args = parser.parse_args(argv)
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
-        print("CONTEXT_FIT_NOTICE_REPO_INVALID", file=sys.stderr)
-        return 1
     files = sorted(args.reports.glob("req-*.json")) if args.reports.is_dir() else []
     if not files:
         print("CONTEXT_FIT_NOTICE_NONE")
@@ -137,7 +135,7 @@ def main(argv=None) -> int:
     failed = False
     for report_file in files:
         try:
-            outcome = notify(args.root.resolve(), report_file, repo)
+            outcome = notify(args.root.resolve(), report_file, route_identity.ROUTE_REPO)
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError,
                 subprocess.SubprocessError) as exc:
             outcome, failed = "CONTEXT_FIT_NOTICE_FAILED:" + type(exc).__name__, True

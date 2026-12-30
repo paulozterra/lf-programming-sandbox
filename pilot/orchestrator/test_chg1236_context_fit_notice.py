@@ -70,7 +70,6 @@ def test_nothing_to_say_writes_nothing_and_makes_no_call(reports, monkeypatch, c
     # A lot that does not fit has its own way out (split or decision packet).
     notice.write("req-77", SHA, [_row("t", "DATA", cf.FITS), _row("u", "FRONTEND", cf.EXCEEDS)])
     assert not reports.exists()
-    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
     monkeypatch.setattr(notice, "notify", lambda *a: pytest.fail("no report, no call"))
     assert notice.main(["--reports", str(reports)]) == 0
     assert "CONTEXT_FIT_NOTICE_NONE" in capsys.readouterr().out
