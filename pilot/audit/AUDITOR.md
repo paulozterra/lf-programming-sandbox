@@ -165,7 +165,24 @@ Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.j
 ```
 - `CORREGIDO` solo si la tarea `RULE:<regla>` de este informe es `VERIFIED` con motivo `CUMPLE` (no
   `CUMPLE parcial`) y las evidencias citadas son de esa tarea; lo mismo que pide un `CONFIRMED`: medido,
-  no supuesto. Si falta algo, `SIGUE_ABIERTO`.
+  no supuesto. Si falta algo del defecto, `SIGUE_ABIERTO`; si lo que falta es otra parte de la regla, el punto
+  siguiente.
+- **Un defecto se cierra por separado (CHG-1237).** Si el defecto ya no se reproduce pero su regla sigue en
+  `CUMPLE parcial:` o `INCUMPLE:` por otra causa, no se deja abierto: el archivo usa
+  `"schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V2"` y esa fila `CORREGIDO` agrega dos campos:
+  ```
+  "defect_check": {"executed": true, "reproduced": false,
+                   "evidence_ref": "pilot/runs/<pedido>/audit/evidence/<archivo>.json#/results/<n>",
+                   "control_ref": "pilot/runs/<pedido>/audit/evidence/<archivo>.json#/results/<n>"},
+  "rest_in": ["F-<hallazgo de este informe>", "<pedido anterior>:F-<heredado que sigue abierto>"]
+  ```
+  - `defect_check`: se repitió el reproductor de **ese** defecto sobre el código nuevo y no se reprodujo, con su
+    control. Los archivos son capturas de las evidencias citadas en la fila.
+  - `rest_in`: dónde queda anotado lo que le falta a la regla. Cada uno es un hallazgo `CONFIRMED` de la misma regla
+    en este informe (`DEFECT` o `GOVERNANCE_GAP`), o un heredado de la misma regla que este archivo responde
+    `SIGUE_ABIERTO`. Un `INCUMPLE` exige al menos un `DEFECT`. Todo hallazgo de la regla que el motivo cite va en la
+    lista. Si lo que falta no tiene hallazgo, primero se escribe el hallazgo.
+  - No sirve si queda parte del mismo defecto: entonces es `SIGUE_ABIERTO`.
 - Solo hallazgos heredados por este pedido y de pedidos anteriores. `validate_report.py` rechaza lo demás
   (`AUDIT_FINDING_VERIFICATION_INVALID:<motivo>`).
 - En T7, un `CORREGIDO` válido cierra el hallazgo sin fila del owner (`HALLAZGO_CERRADO_POR_AUDITORIA`);
