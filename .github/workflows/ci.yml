@@ -602,6 +602,9 @@ jobs:
       # audit with open defects gets its correction request (correccion-auditoria issue).
       - name: CHG-1125 audit findings back to correction
         run: python3 -m pytest -q pilot/orchestrator/test_chg1125_finding_verifications.py pilot/audit/test_chg1125_verification_checks.py pilot/audit/test_chg1125_correction_request.py -p no:cacheprovider
+      # CHG-1238: a lot receives each inherited audit defect with its text (new requests only).
+      - name: CHG-1238 inherited defects reach their lot
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1238_inherited_defects.py -p no:cacheprovider
       # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
       - name: CHG-1223 saly destination (off) and its fichas
         run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider

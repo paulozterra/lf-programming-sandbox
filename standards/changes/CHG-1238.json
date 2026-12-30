@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1238",
+  "title": "El lote recibe cada defecto heredado con lo esperado y la prueba del auditor",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo de Paulo (30/12/2026): preparar en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir."
+  },
+  "reason": "Encargo de Paulo (30/12/2026, 17:00, hora de Lima; tarjeta «¿Preparo en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir?», respuesta «Sí, prepararlo»). Autoriza prepararlo en borrador; no aprueba este contenido ni su integración.\n\nQUÉ PASABA: T7 entrega al pedido los defectos abiertos de auditorías anteriores, pero el lote solo recibía su identificador, su regla y su archivo. En req-1673 el programador no recibió qué pasa, qué se espera ni cómo lo midió el auditor, aunque todo eso está en el informe de req-1571.\n\nQUÉ CAMBIA, solo para pedidos nuevos que heredan defectos de una auditoría:\n- inherited_defects.py (nuevo): qué defectos tocan a cada lote (su área, su regla y su archivo de escritura) y su texto, leído del informe exacto que T7 registró (por su blob de git).\n- El recibo de T7 anota inherited_defects con su modo, tomado de inherited_defects_v1.json: SHADOW. Pasarlo a ENFORCED es otra decisión del owner. En este cambio el modo no bloquea nada.\n- business_context.py: el contexto del lote lleva defectos_heredados.json con qué pasa, qué se espera, la corrección propuesta, la prueba del auditor y su control, y qué archivos propuestos no puede escribir el lote.\n- Si el texto parece un secreto, se omite y se dice dónde leerlo. Si pasa de 12 000 bytes, la causa y la corrección propuesta quedan en el informe.\n- PG-06 reproduce el recibo con ese dato.\n\nREGLA 8: (1) Antes: solo identificadores. (2) Se conserva todo: un recibo sin inherited_defects se reproduce igual y su registro no cambia; las deudas de reversa (rollback-debt) siguen en su propio ciclo. No toca plan_lots.py, generate_chain.py ni register_task_context.py. (3) Ensayo local con los datos reales de req-1673: los 8 defectos llegan cada uno a un solo lote, con su texto; el lote de pantalla pasa de 176 904 a 189 039 bytes, de 200 000. La primera parte de T7 (hasta el recibo) corrida sobre el commit de ese pedido cambia el recibo solo en ese dato.\n\nSIN PROBAR: T7 completo en local (falta el entorno de selección: SELECTOR_REQUIERE_ENTORNO, igual sin este cambio) y un pedido real. En un lote que ya casi no cabe, este archivo puede obligar a repartirlo más.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/inherited_defects.py",
+      "pilot/orchestrator/inherited_defects_v1.json",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1238_inherited_defects.py",
+      "pilot/worker_v08/business_context.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1238.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": null,
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1"
+  }
+}
