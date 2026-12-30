@@ -278,7 +278,8 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     reads the screen-wide material by exact reference if that fits (CHG-1049);
     otherwise it stops the request with the PG-10 packet (REPARTO_INSUFICIENTE:
     the owner decides). Returns the plan and chain T7 goes on with."""
-    from pilot.orchestrator import context_fit
+    from pilot.orchestrator import context_fit, context_fit_notice
+    base = (halt or {}).get("base_sha")
     try:
         mode = context_fit.effective_mode(root, slug)
     except Exception:  # noqa: BLE001 - an unreadable policy only reports, as before
@@ -290,6 +291,7 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
         for line in lines:
             print(line, file=sys.stderr)
         _summary(lines[:1])
+        context_fit_notice.write(slug, base, error=type(exc).__name__)
         if halt is not None and mode == context_fit.ENFORCED:
             # ENFORCED: a plan whose lots were not measured does not go on.
             raise EntryBlocked("CONTEXTO_LOTE_INDETERMINADO") from exc
@@ -299,6 +301,9 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     for line in lines:
         print(line, file=sys.stderr)
     _summary([line for line in lines if not line.startswith("API_CALLS:")])
+    # CHG-1236: a lot the dry run could not register is said on the request's
+    # issue now, not when its exam blocks. Only a report; nothing stops here.
+    context_fit_notice.write(slug, base, rows.values())
     if (halt is None or mode != context_fit.ENFORCED
             or not any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values())):
         return lots, chain
