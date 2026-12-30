@@ -234,6 +234,26 @@ def test_the_notice_waits_for_the_relaunch_and_the_last_failure_is_notified():
     assert defer(reads, integration(), [job(moved=False)], soon) is None and reads.paths == []
 
 
+def test_a_cancelled_relaunch_never_hides_the_failure():
+    soon, late = ENDED + timedelta(minutes=5), ENDED + timedelta(hours=2)
+    defer = notify.integration_retry_deferral
+    first, second = (recovery(FAILED + n, conclusion="cancelled") for n in (1, 2))
+    # Both cancelled: nothing is left to relaunch, so the original is notified.
+    assert defer(Reads([first, second]), integration(), [job()], soon) is None
+    # The first failed and the last was cancelled: the first is the one to notify.
+    failed = recovery(FAILED + 1)
+    assert defer(Reads([failed, second]), failed, [job()], soon) is None
+    assert defer(Reads([failed, second]), integration(), [job()], soon) == notify.INFRA_RELAUNCHED
+    # One cancelled: the next may come, one hour from that cancellation.
+    recent = recovery(FAILED + 1, conclusion="cancelled",
+                      updated_at=(late - timedelta(minutes=5)).isoformat())
+    assert defer(Reads([recent]), integration(), [job()], late) == notify.INFRA_PENDING
+    assert defer(Reads([first]), integration(), [job()], late) is None
+    # Still running, or the second one ran: it carries its own result.
+    running = recovery(FAILED + 2, status="in_progress", conclusion=None)
+    assert defer(Reads([first, running]), integration(), [job()], late) == notify.INFRA_RELAUNCHED
+
+
 def test_a_failed_relaunch_is_bound_to_its_request():
     bound = notify.bound_integration_relaunch(Reads(), recovery(FAILED + 1))
     assert notify._worker_title_task(bound) == TASK and bound["id"] == FAILED + 1

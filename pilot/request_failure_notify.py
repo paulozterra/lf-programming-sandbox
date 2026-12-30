@@ -280,15 +280,20 @@ def integration_retry_deferral(api, run: dict, jobs: list[dict],
     source = _cp35_source(api, run)
     if source is None:
         return None
-    relaunches = [row["id"] for row in _cp35_rows(api, "workflow_dispatch")
+    relaunches = [row for row in _cp35_rows(api, "workflow_dispatch")
                   if row.get("display_title") == replay_title(source)]
-    if any(number > run["id"] for number in relaunches):
+    # A cancelled relaunch delivered nothing and has no notice of its own: it
+    # spends the limit but never replaces this notice.
+    later = [row for row in relaunches if row["id"] > run["id"]]
+    if any(row.get("conclusion") not in ("cancelled", "skipped") for row in later):
         return INFRA_RELAUNCHED
     if len(relaunches) >= MAX_RELAUNCHES:
         return None
     try:
-        ended = datetime.fromisoformat(str(run.get("updated_at")).replace("Z", "+00:00"))
-    except ValueError:
+        # After a cancelled relaunch, the hour for the next one starts again.
+        ended = max(datetime.fromisoformat(str(row.get("updated_at")).replace("Z", "+00:00"))
+                    for row in [run, *later])
+    except (ValueError, TypeError):
         return None
     now = now or datetime.now(timezone.utc)
     if timedelta(0) <= now - ended < timedelta(seconds=RETRY_GRACE_SECONDS):
