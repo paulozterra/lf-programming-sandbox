@@ -102,6 +102,45 @@ def test_a_managed_dependency_needs_the_bom_at_an_exact_version(saly, product, t
         infra_validate.check_infra(product)
 
 
+FLYWAY = dep("io.quarkus", "quarkus-flyway", "1.0.0.Final")
+MANAGEMENT = "<dependencyManagement><dependencies>"
+OTHER_BOM = dep("org.example", "other-bom", "1.0.0").replace(
+    "</dependency>", "<type>pom</type><scope>import</scope></dependency>")
+
+
+def managing(entry, *, after=False):
+    end = "</dependencies></dependencyManagement>"
+    return pom(DEPS).replace(end, entry + end) if after else pom(DEPS).replace(MANAGEMENT, MANAGEMENT + entry)
+
+
+def with_project(extra):
+    return pom(DEPS).replace("</project>", extra + "</project>")
+
+
+@pytest.mark.parametrize("text", [
+    managing(FLYWAY), managing(FLYWAY, after=True),
+    managing(FLYWAY.replace("quarkus-flyway", " quarkus-flyway\n")),
+    managing(FLYWAY.replace("quarkus-flyway", "${name}")), managing(OTHER_BOM),
+    with_project("<parent><groupId>a</groupId><artifactId>b</artifactId><version>1</version></parent>"),
+    with_project(f"<profiles><profile>{MANAGEMENT}{FLYWAY}</dependencies></dependencyManagement></profile></profiles>"),
+    with_project(f"<profiles><profile><dependencies>{FLYWAY}</dependencies></profile></profiles>"),
+    with_project("<profiles><profile><properties><q.v>1.0.0</q.v></properties></profile></profiles>")],
+    ids=["before", "after", "spaces", "property", "other-bom", "parent", "profile-management",
+         "profile-dependency", "profile-property"])
+def test_a_version_that_does_not_come_from_the_bom_is_refused(saly, product, text):
+    (product / POM).write_text(text)
+    with pytest.raises(infra_lot.DependencyBlocked, match="T3_DEPENDENCY_MISSING_OR_UNPINNED"):
+        infra_validate.check_infra(product)
+    # T1 does not take it for a missing dependency either.
+    with pytest.raises(infra_lot.DependencyBlocked, match="DEPENDENCIA_VERSION_NO_PERMITIDA"):
+        infra_lot.unresolved({}, [{"area": "DATA"}], product)
+
+
+def test_managing_another_dependency_is_still_accepted(saly, product):
+    (product / POM).write_text(managing(dep("org.example", "unrelated", "1.0.0")))
+    assert infra_validate.check_infra(product)
+
+
 def test_a_literal_database_password_is_refused(saly, product):
     text = (product / PROPS).read_text().replace("${DB_PASSWORD:}", "x")
     (product / PROPS).write_text(text)

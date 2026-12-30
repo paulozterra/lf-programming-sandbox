@@ -27,6 +27,7 @@ def deny(reason):
 # list here and never inherits the sandbox's paths or dependencies.
 PROJECT_POLICIES = "pilot/orchestrator/dependency_allowlists"
 MANAGED = "MANAGED"   # the version comes from the target's imported BOM
+NOT_FROM_BOM = "NOT_FROM_BOM"   # declared without version, but the BOM does not decide it
 
 
 def policy_ref(project=None):
@@ -119,6 +120,28 @@ def _bom_imported(tree, ns, bom):
     return re.fullmatch(r"[0-9]+(?:[.][0-9]+)+(?:[.-][a-zA-Z0-9]+)*", version) is not None
 
 
+def _overridden(tree, ns, bom):
+    """The coordinates whose version the manifest takes from somewhere else
+    than the BOM, or None when that cannot be told for any of them. In Maven an
+    entry of dependencyManagement wins over an imported BOM, and a parent,
+    another BOM or a profile may carry one that is not visible here."""
+    if tree.find("m:parent", ns) is not None:
+        return None
+    for profile in tree.findall("m:profiles/m:profile", ns):
+        if any(profile.find("m:" + part, ns) is not None
+               for part in ("dependencyManagement", "dependencies", "properties")):
+            return None
+    found = set()
+    for entry in tree.findall("m:dependencyManagement/m:dependencies/m:dependency", ns):
+        key = tuple(entry.findtext("m:" + part, "", ns).strip() for part in ("groupId", "artifactId"))
+        if key == (bom["group_id"], bom["artifact_id"]):
+            continue
+        if entry.findtext("m:scope", "", ns).strip() == "import" or any("$" in part for part in key):
+            return None
+        found.add(key)
+    return found
+
+
 def installed(root, config):
     observed = {}
     targets = config["targets"]
@@ -131,11 +154,14 @@ def installed(root, config):
         ns = {"m": "http://maven.apache.org/POM/4.0.0"}
         bom = targets["maven"].get("bom")
         managed = bom is not None and _bom_imported(tree, ns, bom)
+        overridden = _overridden(tree, ns, bom) if managed else set()
         for entry in tree.findall("m:dependencies/m:dependency", ns):
             g = entry.findtext("m:groupId", default="", namespaces=ns)
             a = entry.findtext("m:artifactId", default="", namespaces=ns)
             v = entry.findtext("m:version", default=None, namespaces=ns)
-            observed[("maven", g, a)] = MANAGED if v is None and managed else v
+            if v is None and managed:
+                v = MANAGED if overridden is not None and (g, a) not in overridden else NOT_FROM_BOM
+            observed[("maven", g, a)] = v
     if "npm" in targets:
         pkg = json.loads(_manifest(root, targets["npm"]["manifest"]))
         if not isinstance(pkg, dict):
