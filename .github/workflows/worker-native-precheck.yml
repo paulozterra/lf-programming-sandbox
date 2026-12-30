@@ -252,17 +252,42 @@ jobs:
             /tmp/lf-python-runtime/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()'
       - name: Check vendored source integrity before execution
         run: python3 control/pilot/worker_v08/verify_vendor.py
+      # CHG-1142: same composition as the Worker; remote=false for any other lot.
+      - name: Compose the workspace of a product in another repository
+        id: workspace
+        env:
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          python3 control/pilot/orchestrator/composite_lot.py prepare --control control \
+            --task "$NATIVE_TASK" --output source --github-output "$GITHUB_OUTPUT" \
+            --github-env "$GITHUB_ENV" 2> /tmp/precheck-composite.err
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            code="$(sed -n 's/^BLOCKED://p' /tmp/precheck-composite.err 2>/dev/null | head -n 1 | cut -d: -f1)"
+            [[ "$code" =~ ^[A-Z][A-Z0-9_]+$ ]] || code=NATIVE_PRECHECK_COMPOSITE_FAILED
+            python3 control/pilot/worker_v08/native_precheck.py refuse \
+              --control control --public "$RUNNER_TEMP/native-precheck-public" --code "$code"
+            printf '%s\n' "$code" >&2
+            exit 1
+          fi
       - name: Admit task and registered base (same preflight as the Worker)
         id: task
         env:
           GH_TOKEN: ${{ github.token }}
           NATIVE_TASK: ${{ steps.source.outputs.task }}
+          REMOTE: ${{ steps.workspace.outputs.remote }}
         shell: bash
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/native-precheck-preflight.out"
+          args=()
+          if [ "$REMOTE" = "true" ]; then args=(--source source); fi
           set +e
-          python3 control/pilot/worker_v08/native_run.py preflight \
+          python3 control/pilot/worker_v08/native_run.py preflight "${args[@]}" \
             --control control --task "$NATIVE_TASK" --github-output "$out" 2> /tmp/precheck-preflight.err
           result=$?
           set -e
@@ -280,6 +305,7 @@ jobs:
           rm -f "$out"
           printf 'base_sha=%s\n' "$base" >> "$GITHUB_OUTPUT"
       - name: Ensure task base is an ancestor of trusted main
+        if: ${{ steps.workspace.outputs.remote != 'true' }}
         env:
           TASK_BASE_SHA: ${{ steps.task.outputs.base_sha }}
         run: git -C control merge-base --is-ancestor "$TASK_BASE_SHA" HEAD
@@ -298,6 +324,7 @@ jobs:
           python3 control/pilot/orchestrator/blocked_lot.py --control control
           --task "$NATIVE_TASK" --sha "$PROPOSAL_SHA" --notify precheck
       - name: Checkout task baseline commit from main
+        if: ${{ steps.workspace.outputs.remote != 'true' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ steps.task.outputs.base_sha }}
@@ -318,6 +345,14 @@ jobs:
           test "$(git -C proposal rev-parse HEAD)" = "$PROPOSAL_SHA"
           test -f "proposal/pilot/native_proposals/${{ steps.source.outputs.task }}.json"
           test ! -L "proposal/pilot/native_proposals/${{ steps.source.outputs.task }}.json"
+      - name: Prepare the product's Maven cache (CHG-1142)
+        if: ${{ steps.workspace.outputs.remote == 'true' }}
+        timeout-minutes: 12
+        env:
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+        run: >-
+          python3 control/pilot/orchestrator/composite_lot.py cache --control control
+          --task "$NATIVE_TASK" --source source
       - name: "Precheck: envelope, T7/T8 and visible commands (no exam, no attempt)"
         id: precheck
         timeout-minutes: 35

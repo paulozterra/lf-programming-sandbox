@@ -165,8 +165,15 @@ def test_the_variable_names_only_an_enabled_destination(tmp_path, monkeypatch):
 
 
 def test_no_workflow_sets_the_variable():
+    # CHG-1142: the Worker's clean environment (env -i) may only pass on the value
+    # composite_lot.py wrote for a lot of an enabled destination; no file sets one.
+    passed_on = '${LF_ACTIVE_PROJECT:+"LF_ACTIVE_PROJECT=$LF_ACTIVE_PROJECT"}'
     for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
-        assert pc.ACTIVE_PROJECT_ENV not in path.read_text("utf-8"), path.name
+        text = path.read_text("utf-8")
+        if path.name == "worker-native.yml":
+            assert text.count(passed_on) == 1
+            text = text.replace(passed_on, "")
+        assert pc.ACTIVE_PROJECT_ENV not in text, path.name
 
 
 def test_the_modules_load_alone_from_a_clean_copy(tmp_path):

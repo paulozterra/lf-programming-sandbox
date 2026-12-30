@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1142",
+  "title": "E3 B3: el Worker arma el espacio de trabajo de un lote cuyo producto vive en otro repositorio",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (30/12/2026): preparar en borrador el grupo B de E3 (soporte de Quarkus en la ruta). No incluye integrar ni encender saly."
+  },
+  "reason": "El Worker solo sabía partir de un commit de este repo. Un registro puede llevar ahora la clave opcional composite (destino, repo del producto, su commit y el commit de la ruta) y el Worker y su precheck componen esas dos fuentes, exigen que ambos commits estén en su main y que el SHA compuesto sea el registrado. Un lote del sandbox no lleva la clave: los pasos responden remote=false y lo demás corre igual. Ningún destino remoto está encendido, así que hoy no se usa. Falta el ensayo real de Quarkus en el Worker. La prueba de CHG-1218 (ningún workflow fija el proyecto activo) sigue igual para todos, salvo una línea exacta de worker-native.yml que solo transmite el valor que escribió composite_lot.py; ninguno lo fija.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/worker-native-precheck.yml",
+      ".github/workflows/worker-native.yml",
+      "pilot/orchestrator/composite_lot.py",
+      "pilot/orchestrator/composite_source.py",
+      "pilot/orchestrator/native_infra_retry.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1142_composite_lot.py",
+      "pilot/test_chg1218_destinations.py",
+      "pilot/worker_v08/lot_preflight.py",
+      "pilot/worker_v08/native_run.py",
+      "pilot/worker_v08/register_task_context.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1142.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

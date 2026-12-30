@@ -848,7 +848,8 @@ def native_registration_bytes(task_spec: dict, holdout_sha256: str,
                               holdout_reference: str | None = None,
                               task_name: str | None = None,
                               template_path: str | None = None,
-                              template_sha256: str | None = None) -> bytes:
+                              template_sha256: str | None = None,
+                              composite: dict | None = None) -> bytes:
     """Same two-key schema consumed by native_run.load_registration."""
     if not isinstance(holdout_sha256, str) or not SHA64.fullmatch(holdout_sha256):
         block("NATIVE_HOLDOUT_SHA_INVALID")
@@ -867,6 +868,12 @@ def native_registration_bytes(task_spec: dict, holdout_sha256: str,
             block("NATIVE_TEMPLATE_SHA_INVALID")
         result["template_path"] = template_path
         result["template_sha256"] = template_sha256
+    if composite is not None:
+        from pilot.orchestrator.composite_lot import check_record, CompositeLotBlocked
+        try:
+            result["composite"] = check_record(composite)
+        except CompositeLotBlocked as exc:
+            block(str(exc))
     if holdout_reference is not None:
         try:
             result["holdout_ref"] = holdout_ref(task_name, holdout_reference)

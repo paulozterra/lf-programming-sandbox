@@ -56,6 +56,7 @@ PRE_ADMISSION_STEPS = (
     "Smoke-test isolated Node, npm, Java and disposable PostgreSQL",
     "Install fixed Playwright Chromium headless for FRONTEND acceptance",
     "Check vendored source integrity before execution",
+    "Compose the workspace of a product in another repository",      # CHG-1142: reads the product by network
 )
 MAX = 100
 

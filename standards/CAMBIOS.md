@@ -619,6 +619,7 @@
 | CHG-1132 | EDITORIAL | Cierres del owner de 10 hallazgos ya corregidos y verificados por auditorías posteriores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1661 |
 | CHG-1140 | ADDITIVE | E3 B1: los lotes de un producto se registran con la skill de la ruta que fija su perfil |  |  |  |
 | CHG-1141 | ADDITIVE | E3 B2: cada proyecto declara qué rutas y cuántas puede escribir un lote; saly deja de chocar con las listas del sandbox |  |  |  |
+| CHG-1142 | ADDITIVE | E3 B3: el Worker arma el espacio de trabajo de un lote cuyo producto vive en otro repositorio |  |  |  |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
