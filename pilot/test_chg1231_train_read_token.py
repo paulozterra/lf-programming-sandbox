@@ -73,8 +73,10 @@ class FakeGitHub:
                  "path": ".github/workflows/ci.yml", "head_repository": {"full_name": REPO}}]}
         if "/check-runs?" in path:
             return {"check_runs": [{"id": i, "name": name, "head_sha": self.head,
-                                    "app": {"slug": "github-actions"}, "status": "completed",
-                                    "conclusion": "success"}
+                                    "app": {"slug": "github-actions"},
+                                    # CHG-1234: green only once run 5 is approved
+                                    "status": "completed" if self.approved else "queued",
+                                    "conclusion": "success" if self.approved else None}
                                    for i, name in enumerate(train.REQUIRED, 1)]}
         if path == "/commits/" + MERGED:
             return {"parents": [{"sha": MAIN}, {"sha": self.head}]}
