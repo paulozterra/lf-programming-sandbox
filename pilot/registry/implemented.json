@@ -1919,6 +1919,28 @@
         "SBX-SALY-HOME-R-THEME-RESOLUTION": "7537a09d8b0bd80ebb45af5e88696564d07585124d840c9f6f75a19fa9771da4"
       },
       "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+          "rule_code": "SBX-SALY-HOME-R-A11Y-INTERACTION"
+        },
+        {
+          "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+          "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION"
+        },
+        {
+          "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+          "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS"
+        },
+        {
+          "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+          "rule_code": "SBX-SALY-HOME-R-INT-HOME-API"
+        },
+        {
+          "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+          "rule_code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED"
+        }
+      ],
       "visual_fingerprints": {
         "SBX-SALY-HOME-VR-CONTEXT": "f1563c7b32a5b8a764c0f85f3131782319dc8f28e6951f68beef76ae3bcf6fa3",
         "SBX-SALY-HOME-VR-NAV": "f1a21e5f9723a4798f4c9a1268deddc49383966a2f30979ba8f65594e8277cd4",
@@ -1999,8 +2021,70 @@
         "SBX-SALY-HOME-R-INT-HOME-API": "f47b4536f434a947ed188857c57ebeea97aa558466eddbd7e6d0e8caf60f46c1"
       },
       "status": "ATTESTED"
+    },
+    {
+      "area": "FRONTEND",
+      "endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "files": [
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "eac1311a58648a0245e24578cdc5c023918d62557baad3f222418d5b7780e18f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "0ba94b574b9da500f593a3ae14575cba1b7306d70c472b097bebb03ce3eff163"
+        }
+      ],
+      "lot": "SOL-002",
+      "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+      "projected_rule_codes": [
+        "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+        "SBX-SALY-HOME-R-INT-HOME-API",
+        "SBX-SALY-HOME-R-INT-SESSION-REQUIRED"
+      ],
+      "reasons": [],
+      "request": "req-1673",
+      "requirement_ids": [
+        "REQ-SBX-SALY-HOME-R-A11Y-INTERACTION",
+        "REQ-SBX-SALY-HOME-R-ATTENTION-SECTION",
+        "REQ-SBX-SALY-HOME-R-DESIGN-TOKENS",
+        "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE-FRONTEND",
+        "REQ-SBX-SALY-HOME-R-INT-HOME-API-FRONTEND",
+        "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED-FRONTEND"
+      ],
+      "rule_codes": [
+        "SBX-SALY-HOME-R-A11Y-INTERACTION",
+        "SBX-SALY-HOME-R-ATTENTION-SECTION",
+        "SBX-SALY-HOME-R-DESIGN-TOKENS",
+        "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+        "SBX-SALY-HOME-R-INT-HOME-API",
+        "SBX-SALY-HOME-R-INT-SESSION-REQUIRED"
+      ],
+      "rule_fingerprints": {
+        "SBX-SALY-HOME-R-A11Y-INTERACTION": "244a37c5f09f9c0d60be5078a0c46072d4a4d01b622f8270dc2b0015eab4c5b5",
+        "SBX-SALY-HOME-R-ATTENTION-SECTION": "f4b5e855c5be2d6581360cde9cf98fe3634374692e3e0e1653f0551c62c5c17b",
+        "SBX-SALY-HOME-R-DESIGN-TOKENS": "491fe45cb5e2343dfaee90760a8f812c49b6485a7a52c3f2f69305e14b189f65",
+        "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE": "1fc52d8e34a21a6a524c6acd22585293e363c77fab38d8159823b33492a0c035",
+        "SBX-SALY-HOME-R-INT-HOME-API": "f47b4536f434a947ed188857c57ebeea97aa558466eddbd7e6d0e8caf60f46c1",
+        "SBX-SALY-HOME-R-INT-SESSION-REQUIRED": "62eaecd667306094243758063518776a0cc23d18c8d4db3eb861870ed7e30bf5"
+      },
+      "status": "ATTESTED",
+      "visual_fingerprints": {
+        "SBX-SALY-HOME-VR-CONTEXT": "f1563c7b32a5b8a764c0f85f3131782319dc8f28e6951f68beef76ae3bcf6fa3",
+        "SBX-SALY-HOME-VR-NAV": "f1a21e5f9723a4798f4c9a1268deddc49383966a2f30979ba8f65594e8277cd4",
+        "SBX-SALY-HOME-VR-PROFILE": "3d9cd5c0a3481985dc23e4f771cdd93d372edff0856e643b39a5d1af9c5a4573",
+        "SBX-SALY-HOME-VR-QUICK": "24fa6a7de863702a0bbb967be68abe2128d6b5f44ed659c2e54cbd33b84124f3",
+        "SBX-SALY-HOME-VR-SECTIONS": "d93aa9d2dc41ee409fc1a0c0d0f18dc59cba4498ff656ee1ff7fb2242afcd234",
+        "SBX-SALY-HOME-VR-SHELL": "5dae3c94e4a8efac3ebc59d9dbb4932f3a06401d7d36f0b1625aa3147fad9633",
+        "SBX-SALY-HOME-VR-SUPPORT": "fe7bb33b06f554ce0bcccaf4ba1733e71c46423c7aff88d5625fcdde6cdd5e89",
+        "SBX-SALY-HOME-VR-TOPBAR": "5044b9b63340afa5cd1c022395bb036c51df7ee731755c0f5a515878b6a1cac6",
+        "SBX-SALY-HOME-VR-TYPE": "eb23d5d4916e0c9501aa6819a7e9a3de3294ed9031c76a4ac10bd53c7d819505"
+      }
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "4557c9dccf9c0b9963297aed21cef074baa846b6"
+  "source_main_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6"
 }
