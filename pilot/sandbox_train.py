@@ -48,8 +48,18 @@ TRANSIENT_HTTP = (500, 502, 503, 504)
 NETWORK_RETRIES = 4
 
 
+def read_token():
+    """CHG-1231: reads use the route's read-only App token, never the owner's.
+
+    GH_TOKEN is the owner's TRAIN_PUSH_TOKEN, whose hourly budget is shared
+    with everything else that uses the owner's account. It stays for writes
+    only (merge, approve, dispatch, rerun, GraphQL, git push). Without the App
+    token (missing secret or failed step) reads use GH_TOKEN, as before."""
+    return os.environ.get("LF_GH_READ_TOKEN") or os.environ["GH_TOKEN"]
+
+
 def _api_once(method, path, payload, expected):
-    token = os.environ["GH_TOKEN"]
+    token = read_token() if method == "GET" else os.environ["GH_TOKEN"]
     base = "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"]
     data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(base + path, data=data, method=method, headers={
@@ -191,7 +201,7 @@ def merge_with_retry(number, head, payload, *, branch, clock=None, sleep=None, l
 
 
 def graphql(query: str, variables: dict) -> dict:
-    """GitHub GraphQL with the same workflow token as REST."""
+    """GitHub GraphQL (one mutation, a write) with the write token, as REST writes."""
     token = os.environ["GH_TOKEN"]
     body = json.dumps({"query": query, "variables": variables}).encode("utf-8")
     request = urllib.request.Request("https://api.github.com/graphql", data=body, method="POST", headers={
@@ -655,7 +665,7 @@ def guard_registry_merge(pr):
     local = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     if local != main_sha():
         raise TrainError("REGISTRY_MAIN_DRIFT")
-    reader = GitHub(os.environ["GH_TOKEN"], REPOSITORY)
+    reader = GitHub(read_token(), REPOSITORY)  # GET only
     try:
         paths = pr_files(reader, pr["number"])
         kind = eligible_pr(pr, paths, api=reader)
@@ -771,6 +781,10 @@ def main():
     raw = os.environ.get("TRAIN_PR", "")
     if not re.fullmatch(r"[1-9][0-9]{0,7}", raw):
         raise TrainError("INVALID_PR_NUMBER")
+    # Which budget the reads spend; never the token itself.
+    print(json.dumps({"event": "train_read_token", "source":
+                      "reader_app" if os.environ.get("LF_GH_READ_TOKEN") else "gh_token_fallback"}),
+          flush=True)
     run(int(raw))
 
 
