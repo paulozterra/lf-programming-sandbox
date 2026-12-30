@@ -151,7 +151,7 @@ def _checks(api, sha: str) -> list[dict] | None:
     if len(rows) != answer["total_count"]:
         return None
     rows = [r for r in rows if isinstance(r, dict) and r.get("head_sha") == sha
-            and "app/" + str((r.get("app") or {}).get("slug")) in route_identity.ACTIONS_BOT_ALIASES
+            and str((r.get("app") or {}).get("slug")) + "[bot]" == route_identity.ACTIONS_BOT
             and r.get("name") != TRAIN_OWN_CHECK]
     return rows if all(type(r.get("id")) is int for r in rows) else None
 
