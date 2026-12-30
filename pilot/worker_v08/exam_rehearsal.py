@@ -270,6 +270,11 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
     except Exception:
         return "EXAM_DERIVATION_CONTEXT_UNRESOLVED", False
     import exam_rule_coverage as erc
+    import exam_defect_coverage as edc
+    try:
+        context["defects"] = edc.lot_defects(data, request, lot)[0]   # CHG-1239
+    except edc.DefectCoverageError as exc:
+        return str(exc), False
     bound = erc.lot_rules(lot)
     patched = set(changed_paths(patch))
 
@@ -295,6 +300,39 @@ def derivation_failure(control: Path, data: Path, task: str, private: Path, hold
         # Public T40 output: the motive only, never the case or the contract part.
         return f"{prefix}:{api.VALOR_DISTINTO}", False
     return f"{prefix}:exit={key}:{motive}", False
+
+
+def defect_coverage(data: Path, task: str, private: Path, holdout_sha: str, raw_task: dict,
+                    *, request: str | None = None) -> tuple[str | None, str]:
+    """CHG-1239: (failure, note) of the inherited defects of the lot, from the
+    sealed derivation with main's code. SHADOW: only the note, with counts,
+    never a case. ENFORCED: a defect with neither case nor reason, or a
+    published list that is not the recomputed one, fails."""
+    from native_exam_control import load_reference_derivation
+    import exam_defect_coverage as edc
+    import exam_derivation as ed
+    from pilot.orchestrator.inherited_defects import ENFORCED
+    from pilot.orchestrator.request_lifecycle import request_for_task
+    try:
+        if request is None:
+            request = request_for_task(task, root=data)
+        nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
+        lot = ed.lot_for_task(data, request, nested if isinstance(nested, dict) else raw_task)
+        defects, mode = edc.lot_defects(data, request, lot)
+        meta = public_meta(data, task)
+        if not defects and not (isinstance(meta, dict) and edc.PUBLIC_KEY in meta):
+            return None, ""
+        loaded = load_reference_derivation(private, task, holdout_sha)
+        problem = edc.verify(defects, (loaded or {}).get("derivation"), meta)
+    except Exception:  # noqa: BLE001 - a fixed code, the T40 output is public
+        problem, mode, defects, meta = edc.INVALID, None, [], None
+    if problem is None:
+        missing = edc.without_case(edc.public_rows(meta))
+        note = f" defectos={len(defects) - len(missing)}/{len(defects)}"
+        problem = edc.WITHOUT_CASE if missing else None
+    else:
+        note = " defectos=" + problem
+    return (problem if mode == ENFORCED else None), note
 
 
 # CHG-0931: the interpreter of the exam-vs-contract control: the pinned
@@ -515,6 +553,11 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
             return "REHEARSAL_FAIL:" + uncovered
         notes = "" if legacy else contract_notes(data, task, private, holdout_sha, raw_task, source,
                                                  **request)
+        if not legacy:
+            missing_defects, defect_note = defect_coverage(data, task, private, holdout_sha, raw_task, **request)
+            if missing_defects is not None:
+                return "REHEARSAL_FAIL:" + missing_defects
+            notes += defect_note
         notes = (TEMPLATE_NOTE if pending is not None else "") + notes
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
         convention_v2 = load_reference_signal(private, task, holdout_sha) is not None

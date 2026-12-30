@@ -1241,6 +1241,7 @@ def check_derivation(root: Path, a, script: str, trace: dict, cases: dict, v2: b
     # CHG-0931: contract parts (contract:<file>#<pointer>) and, for a new
     # FRONTEND exam, SOLO_REGLA. An exam already published keeps the rules
     # it was published with.
+    context["defects"] = lot_defects(root, a, lot)[0]   # CHG-1239
     context["check_solo_regla"] = _new_exam(a, v2) and lot.get("area") == "FRONTEND"
     api = _api_contract()
     with tempfile.TemporaryDirectory(prefix="lf-exam-cite-") as tmp:
@@ -1299,6 +1300,52 @@ def check_rule_coverage(root: Path, a, signal: dict | None, derivation: dict | N
         return erc.build(bound, erc.covered(signal, derivation, bound), erc.declaration(raw))
     except erc.CoverageError as exc:
         raise ExamBlocked(str(exc)) from None
+
+
+def _defect_coverage():
+    """CHG-1239: the shared inherited-defect code (pilot/worker_v08)."""
+    _derivation()
+    import exam_defect_coverage
+    return exam_defect_coverage
+
+
+def lot_defects(root: Path, a, lot: dict) -> tuple[list[str], str | None]:
+    edc = _defect_coverage()
+    try:
+        return edc.lot_defects(root, a.request, lot)
+    except edc.DefectCoverageError as exc:
+        raise ExamBlocked(str(exc)) from None
+
+
+def check_defect_coverage(root: Path, a, derivation: dict | None, v2: bool) -> list[dict] | None:
+    """CHG-1239: every audit defect the lot inherited is named by a case
+    (``defect:<finding>`` in its derived_from) or declared not examinable
+    (``--defects-not-examinable``). Otherwise: a note while the request is in
+    SHADOW, EXAM_DEFECT_WITHOUT_CASE in ENFORCED. Returns what claude_meta
+    publishes; None for a lot without inherited defects."""
+    path = getattr(a, "defects_not_examinable", None)
+    edc = _defect_coverage()
+    if not _new_exam(a, v2):
+        if path is not None:
+            raise ExamBlocked("EXAM_DEFECT_COVERAGE_ONLY_FOR_NEW_EXAM")
+        return None
+    defects, mode = lot_defects(root, a, lot_row(root, a.request, a.task))
+    if not defects and path is None:
+        return None
+    try:
+        raw = None if path is None else json.loads(Path(path).read_text("utf-8"))
+        rows = edc.build(defects, edc.cited(derivation), edc.declaration(raw))
+    except edc.DefectCoverageError as exc:
+        raise ExamBlocked(str(exc)) from None
+    except (OSError, ValueError):
+        raise ExamBlocked(edc.INVALID) from None
+    missing = edc.without_case(rows)
+    if missing:
+        from pilot.orchestrator.inherited_defects import ENFORCED
+        if mode == ENFORCED:
+            raise ExamBlocked(edc.WITHOUT_CASE + ":" + ",".join(missing))
+        print("EXAM_NOTE:DEFECTO_SIN_CASO:" + ",".join(missing), file=sys.stderr)
+    return rows
 
 
 def _reference_gate():
@@ -1554,6 +1601,7 @@ def rehearse(root: Path, a, v2: bool):
     # Rule ledger cut 2: before any build, every lot rule has a case or a
     # declaration; the declaration is sealed with the reference.
     a.rule_coverage = check_rule_coverage(root, a, signal, a.derivation, v2)
+    a.defect_coverage = check_defect_coverage(root, a, a.derivation, v2)   # CHG-1239
     note = cases_note(script, signal, _new_exam(a, v2))
     for note in (note, screen_note(root, a, script, v2)):
         if note:
@@ -1670,6 +1718,10 @@ def main() -> int:
                    help="rule ledger cut 2: JSON {schema_version: LF_EXAM_NOT_EXAMINABLE_V1, rules: "
                         "{REQ-<code>: {reason: <catalogue>, note: <optional, private>}}}; every other "
                         "lot rule needs a case of the exam")
+    p.add_argument("--defects-not-examinable", type=Path, default=None,
+                   help="CHG-1239: JSON {schema_version: LF_EXAM_DEFECTS_NOT_EXAMINABLE_V1, defects: "
+                        "{<req>:F-...: {reason: <catalogue>, note: <optional, private>}}}; every other "
+                        "inherited defect of the lot needs a case that cites defect:<req>:F-...")
     p.add_argument("--convention", choices=("v2", "v1"), default="v2",
                    help="S2: v2 (default) for every new exam; v1 only with --add-reference "
                         "for a legacy exam already published")
@@ -1749,7 +1801,10 @@ def main() -> int:
             # Rule ledger cut 2: the fingerprint of the sealed declaration and
             # the rules declared not examinable with their reason (no case).
             **(_rule_coverage().public(a.rule_coverage) if getattr(a, "rule_coverage", None) is not None
-               else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
+               else {}),
+            # CHG-1239: per inherited defect: case, reason or neither (never which case).
+            **({_defect_coverage().PUBLIC_KEY: a.defect_coverage}
+               if getattr(a, "defect_coverage", None) else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
         # CHG-1232: what this rejection costs, and the only form of the code
         # that may leave the session (exam_rounds.py).

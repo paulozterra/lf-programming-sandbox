@@ -605,6 +605,9 @@ jobs:
       # CHG-1238: a lot receives each inherited audit defect with its text (new requests only).
       - name: CHG-1238 inherited defects reach their lot
         run: python3 -m pytest -q pilot/orchestrator/test_chg1238_inherited_defects.py -p no:cacheprovider
+      # CHG-1239: each inherited audit defect has a case of the exam or a reason (note in SHADOW).
+      - name: CHG-1239 a case per inherited defect
+        run: python3 -m pytest -q pilot/worker_v08/test_chg1239_defect_cases.py -p no:cacheprovider
       # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
       - name: CHG-1223 saly destination (off) and its fichas
         run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider
