@@ -137,6 +137,48 @@ def test_a_dry_run_that_fails_whole_is_said_too(reports, root, monkeypatch):
     hub = GitHub()
     assert notice.notify(root, reports / "req-77.json", REPO, hub) == "CONTEXT_FIT_NOTICE_POSTED"
     assert "`OSError`" in hub.posted[0] and "private text" not in hub.posted[0]
+    assert "El pedido se detuvo" in hub.posted[0]
+
+
+def _split(monkeypatch, insufficient):
+    """T7 with SOL-1 over its budget and SOL-2 unregistrable (task t2)."""
+    import t7_entry
+    monkeypatch.setattr(cf, "effective_mode", lambda root, run: cf.ENFORCED)
+    monkeypatch.setattr(t7_entry, "_summary", lambda lines: None)
+    monkeypatch.setattr(cf, "t7_rows", lambda *a, **k: {
+        "SOL-1": _row("t1", "FRONTEND", cf.EXCEEDS),
+        "SOL-2": {**_row("t2", "BACKEND", cf.UNMEASURED, "CODE_A"), "lot_id": "SOL-2"}})
+    plan = {"bindings": [{"lot_id": "SOL-1-A", "task_name": "t1"}, {"lot_id": "SOL-1-B", "task_name": "t2"},
+                         {"lot_id": "SOL-2", "task_name": "t3"}]}
+    monkeypatch.setattr(cf, "split_request", lambda *a: {
+        "lines": [], "insufficient": insufficient, "lots": {"lots": []}, "plan": plan})
+
+    def halt(*a, **k):
+        raise t7_entry.EntryBlocked(t7_entry.DECISION_BLOCKED)
+    monkeypatch.setattr(t7_entry, "_halt", halt)
+    from pilot.orchestrator import write_scope
+    monkeypatch.setattr(write_scope, "split_decisions", lambda *a: [])
+    return t7_entry, dict.fromkeys(("folder", "screen", "package", "source", "entries_before"),
+                                   None) | {"base_sha": SHA}
+
+
+def _text(reports):
+    return notice.body(json.loads((reports / "req-77.json").read_text("utf-8")))
+
+
+def test_after_a_split_the_lot_has_its_final_task_name(reports, monkeypatch):
+    t7_entry, halt = _split(monkeypatch, [])
+    t7_entry._context_fit(ROOT, "req-77", {"lots": []}, {"bindings": []}, halt=halt)
+    text = _text(reports)
+    assert "`t3` (BACKEND)" in text and "`t2`" not in text and "No detiene el pedido" in text
+
+
+def test_a_request_stopped_by_another_lot_is_not_said_to_go_on(reports, monkeypatch):
+    t7_entry, halt = _split(monkeypatch, [{"lot_id": "SOL-1"}])
+    with pytest.raises(t7_entry.EntryBlocked):
+        t7_entry._context_fit(ROOT, "req-77", {"lots": []}, {"bindings": []}, halt=halt)
+    text = _text(reports)
+    assert "`t2` (BACKEND)" in text and "El pedido se detuvo" in text and "No detiene" not in text
 
 
 def test_a_report_that_cannot_be_written_never_stops_t7(tmp_path, monkeypatch, capsys):

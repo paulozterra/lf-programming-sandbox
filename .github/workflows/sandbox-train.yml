@@ -45,11 +45,28 @@ jobs:
         run: python3 -m unittest discover -s pilot -p 'test_sandbox_train_policy.py' -v
       - name: Test CAMBIOS-only conflict policy with real Git
         run: python3 -m unittest discover -s pilot -p 'test_sandbox_train_merge.py' -v
+      - name: Route read token from the read-only App (optional; empty means GH_TOKEN)
+        # CHG-1231: the Train's reads get the route's own budget (CHG-0739), so
+        # they stop spending the owner's account. Missing secrets or a failed
+        # step leave the token empty and every read falls back to GH_TOKEN,
+        # exactly as before. Writes always keep GH_TOKEN.
+        id: read_token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ secrets.LF_READER_APP_ID }}
+          private-key: ${{ secrets.LF_READER_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
       - name: Merge checked HEAD; fail closed
         env:
           # T47: owner-provided token with Contents+Workflows write so PRs that
           # touch .github/workflows/ can be merged; falls back to github.token.
           GH_TOKEN: ${{ secrets.TRAIN_PUSH_TOKEN || github.token }}
+          LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}
         run: python3 -m pilot.workflow_entrypoint pilot/sandbox_train.py
       - name: Publish merge receipt (no custom secrets)
         if: success()

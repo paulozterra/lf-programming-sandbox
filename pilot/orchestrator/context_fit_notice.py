@@ -8,7 +8,8 @@ until now only a line in the run's log, so the cause came back hours later,
 at the lot's exam. T7 hands this step a report (``write``) only when there is
 something to say; the step comments it once on the request's issue.
 
-Warning only: it never stops a request nor a lot, and it closes nothing. The
+Warning only: it never stops a request nor a lot, and it closes nothing; when
+T7 stops the request for another lot (one that does not fit), it says so. The
 text is a lot, its area and the registration's own code with its first detail,
 both checked against a closed shape; never content, and never a holdout path.
 A normal request costs no GitHub call.
@@ -48,21 +49,26 @@ def cause(reason) -> str:
     return code
 
 
-def write(slug: str, base_sha, rows=(), *, error: str | None = None) -> None:
+def write(slug: str, base_sha, rows=(), *, error: str | None = None,
+          plan: dict | None = None, stopped: bool = False) -> None:
     """T7's side: the report of the lots that could not be registered (or of a
-    dry run that failed whole, ``error``: the exception's type). Nothing is
-    written when every lot was measured, nor outside the T7 workflow. Never
+    dry run that failed whole, ``error``: the exception's type). ``plan``: the
+    chain after a split, whose task names replace the measured ones (found by
+    lot id). ``stopped``: T7 stops the request. Nothing is written when every lot was measured, nor outside the T7 workflow. Never
     raises: the notice must not change the admission."""
     out = os.environ.get(REPORT_DIR_ENV)
     try:
-        lots = [{"task": r.get("task"), "area": r.get("area"), "cause": cause(r.get("reason")),
+        names = {b["lot_id"]: b["task_name"]
+                 for b in ((plan or {}).get("plan") or plan or {}).get("bindings", [])}
+        lots = [{"task": names.get(r.get("lot_id"), r.get("task")), "area": r.get("area"), "cause": cause(r.get("reason")),
                  "pending": r.get("exactness") == "LOWER_BOUND"}
                 for r in rows if r.get("verdict") == "UNMEASURED"]
         if not out or not (lots or error):
             return
         Path(out).mkdir(parents=True, exist_ok=True)
         (Path(out) / (slug + ".json")).write_text(json.dumps(
-            {"request": slug, "base_sha": base_sha, "lots": lots, "error": error},
+            {"request": slug, "base_sha": base_sha, "lots": lots, "error": error,
+             "stopped": bool(stopped)},
             ensure_ascii=False, indent=2, sort_keys=True) + "\n", "utf-8")
     except Exception as exc:  # noqa: BLE001 - reported, the admission goes on
         print("T7_CONTEXT_FIT_NOTICE:REPORT_NOT_WRITTEN:" + type(exc).__name__, file=sys.stderr)
@@ -78,7 +84,8 @@ def body(report: dict) -> str:
         kind = str(report["error"])
         kind = kind if NAME.fullmatch(kind) else UNKNOWN
         lines.append(f"El registro en seco de los lotes falló completo (`{kind}`), así que no se sabe "
-                     "si se pueden registrar. Revisar la corrida de T7.")
+                     "si se pueden registrar. Revisar la corrida de T7."
+                     + (" **El pedido se detuvo.**" if report.get("stopped") else ""))
         return "\n".join(lines)
     lines.append("Al planificar, la ruta registra cada lote en seco. Estos no pasaron y, si nada cambia, "
                  "pueden bloquearse al llegar a su examen:")
@@ -90,7 +97,12 @@ def body(report: dict) -> str:
         lines.append(f"- `{task}` ({area}): `{cause(lot.get('cause'))}`"
                      + (" (depende de otros lotes)" if lot.get("pending") else ""))
     lines.append("")
-    lines.append("**No detiene el pedido ni los demás lotes.** Conviene revisar la causa mientras avanzan.")
+    if report.get("stopped"):
+        lines.append("**El pedido se detuvo por otra causa:** un lote no cabe en su contexto. Conviene "
+                     "revisar también estas antes de reanudarlo.")
+    else:
+        lines.append("**No detiene el pedido ni los demás lotes.** Conviene revisar la causa mientras "
+                     "avanzan.")
     if pending:
         lines.append("Un lote que depende de otros se registró sin lo que ellos escribirán: su causa puede "
                      "desaparecer cuando se integren.")
