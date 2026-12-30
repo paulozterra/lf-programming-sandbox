@@ -319,13 +319,17 @@ def defect_coverage(data: Path, task: str, private: Path, holdout_sha: str, raw_
         nested = raw_task.get("task_spec") if isinstance(raw_task, dict) else None
         lot = ed.lot_for_task(data, request, nested if isinstance(nested, dict) else raw_task)
         defects, mode = edc.lot_defects(data, request, lot)
+    except Exception:  # noqa: BLE001 - derivation_failure already failed for this same context
+        return None, ""
+    meta = None
+    try:
         meta = public_meta(data, task)
         if not defects and not (isinstance(meta, dict) and edc.PUBLIC_KEY in meta):
             return None, ""
         loaded = load_reference_derivation(private, task, holdout_sha)
         problem = edc.verify(defects, (loaded or {}).get("derivation"), meta)
     except Exception:  # noqa: BLE001 - a fixed code, the T40 output is public
-        problem, mode, defects, meta = edc.INVALID, None, [], None
+        problem = edc.INVALID
     if problem is None:
         missing = edc.without_case(edc.public_rows(meta))
         note = f" defectos={len(defects) - len(missing)}/{len(defects)}"
