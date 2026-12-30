@@ -654,7 +654,7 @@
 | CHG-1229 | ADDITIVE | Un lote de caracterización de pantalla que no cabe lee la compuerta del navegador por ruta y sha256, y T7 lo mide |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1671 |
 | CHG-1231 | ADDITIVE | El Train lee con el token de la App lectora y usa el token del owner solo para escribir |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1676 |
 | CHG-1232 | ADDITIVE | Los exámenes ocultos no se bloquean por el arranque ni por los controles previos: arranque común, causa visible y topes separados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1700 |
-| CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  |  |  |
+| CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
