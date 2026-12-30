@@ -212,6 +212,9 @@ def render_ledger(ledger):
   exams=", ".join(f"{lot}: `{task}`" for lot,task in sorted(r["exams"].items())) or "-"
   lines.append(f"| {r['rule_code']} | {r['state']} | {', '.join(r['lots']) or '-'} | {exams} | {'; '.join(r['pending']) or '-'} |")
  lines+=["","Reglas no examinables (foco de la auditoría): "+("; ".join(f"`{f['requirement_id']}` ({f['reason']}, {f['lot']})" for f in ledger["audit_focus"]) or "ninguna")+".",""]
+ if "inherited_defects" in ledger:  # CHG-1240: only a request that inherited audit defects
+  from pilot.orchestrator.inherited_closure import report_lines
+  lines+=report_lines(ledger["inherited_defects"])
  return lines
 def render_programmers(programmers):
  """CHG-1028: who programmed each lot, only when the owner assigned some lot

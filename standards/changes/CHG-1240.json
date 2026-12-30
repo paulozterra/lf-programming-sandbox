@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1240",
+  "title": "El cierre del pedido revisa cada defecto heredado, en modo aviso",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo de Paulo (30/12/2026): preparar en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir."
+  },
+  "reason": "Encargo de Paulo (30/12/2026, 17:00, hora de Lima; tarjeta «¿Preparo en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir?», respuesta «Sí, prepararlo»). Autoriza prepararlo en borrador; no aprueba este contenido ni su integración. Va encima de CHG-1239.\n\nQUÉ PASABA: el libro de reglas del cierre pide evidencia por regla y no mira los defectos heredados. La auditoría que los vería corre después del cierre.\n\nQUÉ CAMBIA, solo para pedidos con la política de CHG-1238 en su recibo de T7:\n- El cierre da un estado a cada defecto: PROBADO (su lote está integrado y un caso de su examen lo nombra), ACEPTADO_POR_EL_OWNER (fila vigente de finding_closures.json para ese hallazgo y esa regla), NO_EXAMINABLE con su motivo, o ABIERTO con su causa.\n- La lista queda en state.json, en el H_REPORT y como foco de la auditoría posterior.\n- SHADOW: solo se muestra; el pedido cierra igual. Si el registro de aceptaciones no se puede leer, se avisa y también cierra.\n- ENFORCED (apagado; lo decide el owner en un PR propio): lo que no está probado ni aceptado deja su regla pendiente. Los controles que ya existen (CP3.6 y la política de cierre) no cierran con reglas pendientes; no hay un bloqueo nuevo. El barrido dice qué defectos faltan.\n- Los defectos nuevos, las observaciones y las deudas de rollback no entran.\n\nREGLA 8: (1) Antes: el cierre exigía evidencia por regla. (2) Se conserva entero. Un pedido sin la política da el mismo state.json y el mismo H_REPORT, byte por byte. (3) Ensayo local de solo lectura con los archivos de req-1673 y la política puesta en memoria: lista sus 8 defectos, todos ABIERTO:EXAMEN_SIN_LISTA_DE_DEFECTOS, porque sus exámenes son anteriores a CHG-1239.\n\nSIN PROBAR: un cierre real de un pedido con la política. PROBADO vale lo que vale el caso del examen: nadie comprueba automáticamente que ese caso falle con el defecto presente.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/build_input.py",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/inherited_closure.py",
+      "pilot/orchestrator/pg37_evidence.py",
+      "pilot/orchestrator/rule_ledger.py",
+      "pilot/orchestrator/test_chg1240_inherited_closure.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1240.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": null,
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1"
+  }
+}

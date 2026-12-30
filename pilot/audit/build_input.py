@@ -143,7 +143,11 @@ def audit_focus(folder: Path) -> list:
     if path.is_symlink() or not path.is_file():
         return []
     ledger = json.loads(path.read_text("utf-8")).get("rule_ledger")
-    return list(ledger.get("audit_focus") or []) if isinstance(ledger, dict) else []
+    if not isinstance(ledger, dict):
+        return []
+    # CHG-1240: plus every inherited audit defect the closure did not prove.
+    from pilot.orchestrator import inherited_closure
+    return list(ledger.get("audit_focus") or []) + inherited_closure.focus(ledger.get(inherited_closure.KEY))
 
 
 def completed_from_history(request: str) -> tuple[dict, dict]:

@@ -59,6 +59,13 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
   se audita leyendo el código y, si se puede, con un reproductor que fuerce esa condición;
   ninguna prueba la cubrió antes. La lista sale del libro de reglas que CHAIN_COMPLETE guardó
   en `state.json` (`rule_ledger.audit_focus`) y aparece en el H_REPORT.
+- **Foco: defectos heredados sin probar (CHG-1240).** Con el motivo
+  `DEFECTO_HEREDADO_SIN_PROBAR:<pedido>:F-…`, el pedido cerró sin que un caso de su examen probara
+  la corrección de ese defecto. Se repite el reproductor de su informe y se anota el resultado en
+  `finding_verifications.json` (§3.5). La lista completa, con el estado de cada uno, está en
+  `state.json` (`rule_ledger.inherited_defects`) y en el H_REPORT. En modo `ENFORCED` (el del recibo
+  de T7) el pedido no cierra mientras quede alguno sin probar ni aceptar por el owner en
+  `finding_closures.json`; en `SHADOW` solo se muestra. Un defecto nuevo o leve nunca impide cerrar.
 - **Un hallazgo es `CONFIRMED` solo con un reproductor ejecutado** (prueba positiva
   que muestra el defecto y negativa de control). Sin ejecución: `HYPOTHESIS`.
   Medir lo que se pueda medir (tiempos, estados, textos), no suponerlo.
