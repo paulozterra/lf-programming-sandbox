@@ -1,0 +1,80 @@
+{
+  "area": "BACKEND",
+  "note": "CHG-1112: reglas que ya se cumplían con el código reutilizado y que este lote reescribe (sus archivos están en tu escritura). Su examen las vuelve a examinar: deben seguir cumpliéndose tal cual; no las cambies ni las quites.",
+  "requirements": [
+    {
+      "acceptance_checks": [],
+      "outcome": "Desde 901 px la barra superior tiene dos selectores: Corporación y Empresa; hasta 900 px, un botón en una segunda fila abre «Seleccionar contexto» y nada se aplica hasta «Aplicar selección». Solo listan lo autorizado; Empresa incluye «Todas las empresas». Al cambiar, se descartan los datos del alcance anterior, se recalcula el menú y se vuelve a Inicio.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION-BACKEND",
+      "rule_code": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+      "titulos": [
+        "Selección de corporación y empresa"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "Corporaciones, empresas, permisos por cuenta y empresa, pendientes y operaciones recientes viven en tablas del sandbox con datos ficticios (los de test_data). Inicio solo lee; no hay operaciones reales.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED-BACKEND",
+      "rule_code": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "titulos": [
+        "Datos del portal para el sandbox"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "Los errores muestran título, mensaje, botón y código de referencia; nunca detalles técnicos.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "titulos": [
+        "Mensaje de error seguro"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "Después de validar la sesión se pide GET /api/saly/context con el token: nombre y perfil del usuario, corporaciones y empresas autorizadas, y permisos efectivos. El servidor decide; el navegador no amplía permisos.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "rule_code": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "titulos": [
+        "Contexto autorizado del usuario"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "Inicio solo se muestra con una sesión válida emitida por el login de Saly (SBX-SALY-LOGIN-R-INT-SESSION-ISSUE). Al entrar lee el token de sessionStorage (sbx-saly-session-token) y lo envía como Authorization: Bearer <token> en cada llamada. Sin token, va directo a /saly-login. Si una llamada responde 401, borra el token y muestra el aviso que corresponde al motivo: MISSING, INVALID, EXPIRED, REPLACED o LOGGED_OUT muestran SBX-SALY-HOME-E-SESSION-EXPIRED. No se muestran datos antes de validar la sesión.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "rule_code": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "titulos": [
+        "Inicio exige la sesión del login de Saly"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "Quien prepara (MAKER) ejecuta las operaciones autorizadas; quien autoriza (CHECKER) aprueba solo cuando el contrato de la operación lo exige. Los perfiles de esta ficha son datos de prueba.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-MAKER-CHECKER",
+      "rule_code": "SBX-SALY-HOME-R-MAKER-CHECKER",
+      "titulos": [
+        "Preparar y autorizar"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "El menú muestra, en este orden y solo si el usuario tiene permiso: Inicio, Colaboradores, Gestión de adelantos, Autorizaciones, Pagos y conciliación, Reportes. El ítem actual queda marcado.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "rule_code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "titulos": [
+        "Menú lateral según permisos"
+      ]
+    },
+    {
+      "acceptance_checks": [],
+      "outcome": "Cada sección muestra «Consultando…» mientras carga; si falla, un aviso de error con «Reintentar» (un error nunca se muestra como cero); si no hay datos, un mensaje de vacío.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SECTION-STATES",
+      "rule_code": "SBX-SALY-HOME-R-SECTION-STATES",
+      "titulos": [
+        "Carga, error y vacío por sección"
+      ]
+    }
+  ],
+  "run": "req-1673",
+  "schema_version": "LF_LOT_REEXAMINED_RULES_V1"
+}

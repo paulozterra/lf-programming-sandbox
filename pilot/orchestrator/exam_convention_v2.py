@@ -32,6 +32,13 @@ manifest keeps ``schema_version: 1`` and a single command).
   with every failure in order. An unknown code or any exception still gives
   1 for the whole exam. Only a body that calls ``lf_case`` gets this; every
   other oracle (published ones included) keeps its bytes.
+* CHG-1232: a body may start the screen with ``lf_start_screen()`` instead of
+  writing its own start: the project's own install and run commands, the wait
+  and the single retry of the browser gate, and the whole process tree closed
+  (``lf_stop_screen()``, also in ``finally``). It returns the base URL, or
+  None after writing one closed cause (ENV_CAUSES) to stderr; the body then
+  calls ``fail`` with its own ``env:`` code. Injected only into a body that
+  names it; every other oracle keeps its bytes.
 """
 from __future__ import annotations
 
@@ -46,7 +53,8 @@ SIGNAL_SCHEMA = "LF_S2_SIGNAL_V1"
 EXIT_MIN, EXIT_MAX = 64, 125
 FAIL_CODE = re.compile(r"""fail\(\s*f?["']([A-Z][A-Z0-9_]*)""")
 SIGNAL_DIGEST = re.compile(r'\A(?:[^\n]*\n){0,40}?_LF_SIGNAL_SHA256 = "([0-9a-f]{64})"\n')
-RESERVED = frozenset({"fail", "lf_cleanup", "lf_popen", "lf_case"})
+RESERVED = frozenset({"fail", "lf_cleanup", "lf_popen", "lf_case",
+                      "lf_start_screen", "lf_stop_screen"})
 EXIT_NAMES = frozenset({"exit", "quit", "SystemExit"})
 # Only exits that could carry a chosen code. kill/abort give a negative code
 # ("not determined") and process.kill() is legitimate cleanup.
@@ -342,6 +350,8 @@ def wrap(script: str, signal_sha256: str = "0" * 64) -> str:
                               body=repr(script), signal_sha256=signal_sha256)
     if uses_cases(script):
         wrapped = wrap_cases(wrapped)
+    if uses_screen(script):
+        wrapped = wrap_screen(wrapped)
     declared = _declared_api(script)
     if declared is None:
         return wrapped
@@ -353,13 +363,312 @@ def wrap(script: str, signal_sha256: str = "0" * 64) -> str:
     return wrapped.replace(*API_NAMESPACE)
 
 
+def _names(script: str) -> set[str]:
+    try:
+        tree = ast.parse(script)
+    except SyntaxError:
+        return set()
+    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+
+
 def uses_cases(script: str) -> bool:
     """CHG-1034: the body runs independent cases with lf_case."""
+    return CASE_NAME in _names(script)
+
+
+def uses_screen(script: str) -> bool:
+    """CHG-1232: the body names the common start (or its close)."""
+    return bool({"lf_start_screen", "lf_stop_screen"} & _names(script))
+
+
+# CHG-1232: ways to start a process in Python, for own_start().
+PROCESS_MODULES = frozenset({"subprocess", "pty", "multiprocessing"})
+PROCESS_CALLS = re.compile(r"(?:system|popen|Popen|fork|forkpty|posix_spawnp?|spawn[lv]p?e?"
+                           r"|create_subprocess_(?:exec|shell))\Z")
+SHELLS = frozenset({"sh", "bash", "/bin/sh", "/bin/bash"})
+BROWSER_GATE_NAME = "playwright_gate.py"
+
+
+def own_start(script: str) -> bool:
+    """CHG-1232: the body starts processes and never asks for the common start
+    (naming only lf_stop_screen does not count). Calling the browser gate with
+    a plain ``subprocess.run`` is not an own start: the gate brings its own."""
     try:
         tree = ast.parse(script)
     except SyntaxError:
         return False
-    return any(isinstance(node, ast.Name) and node.id == CASE_NAME for node in ast.walk(tree))
+    if "lf_start_screen" in _names(script):
+        return False
+    starts = background = gate = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            starts |= any(a.name.split(".")[0] in PROCESS_MODULES for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            starts |= (node.module or "").split(".")[0] in PROCESS_MODULES
+            background |= any(PROCESS_CALLS.match(a.name) for a in node.names)
+        elif isinstance(node, ast.Attribute):
+            background |= bool(PROCESS_CALLS.match(node.attr))
+        elif isinstance(node, ast.Name):
+            background |= node.id == "lf_popen"
+        elif isinstance(node, ast.keyword):
+            background |= node.arg == "shell"
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            background |= node.value in SHELLS
+            gate |= node.value.endswith(BROWSER_GATE_NAME)
+    return background or (starts and not gate)
+
+
+def screen_plan() -> dict:
+    """CHG-1232: how the active project starts its screen and its backend,
+    from the profile (project_config.component_commands), never written by
+    hand in an exam. Embedded in the oracle as data, so the oracle commits to
+    it: if the profile changes later, the exam is a new version."""
+    import sys
+    root = str(Path(__file__).resolve().parents[2])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from pilot.config import project_config as pc
+
+    def service(area: str, kind: str) -> dict:
+        item = pc.area_component(area, kind)
+        commands = pc.component_commands(item)
+        run = commands["service"]
+        return {"run": run["run"], "port": run["port"], "readiness": run["readiness"],
+                "install": commands.get("install"),
+                "installed": item["root"].rstrip("/") + "/node_modules" if kind == "npm" else None}
+    try:
+        plan = {"screen": service("FRONTEND", "npm")}
+    except (ValueError, KeyError, TypeError):
+        raise ConventionBlocked("EXAM_SCREEN_NOT_CONFIGURED") from None
+    try:
+        plan["backend"] = service("BACKEND", "maven")
+    except (ValueError, KeyError, TypeError):
+        plan["backend"] = None
+    return plan
+
+
+def wrap_screen(wrapped: str) -> str:
+    """CHG-1232: the lf_start_screen variant of an already wrapped oracle."""
+    if wrapped.count(API_ANCHOR) != 1 or wrapped.count(SCREEN_NAMESPACE[0]) != 1:
+        raise ConventionBlocked("EXAM_PREAMBLE_ANCHOR_MISSING")
+    helper = SCREEN_HELPER.replace("__LF_SCREEN_JSON__", repr(json.dumps(
+        screen_plan(), sort_keys=True, separators=(",", ":"))))
+    return wrapped.replace(API_ANCHOR, helper + API_ANCHOR).replace(*SCREEN_NAMESPACE)
+
+
+def env_cause(stderr) -> str | None:
+    """CHG-1232: the last closed cause the common start wrote, or None. Only
+    a word of ENV_CAUSES ever leaves this function."""
+    if not isinstance(stderr, str):
+        return None
+    found = [line[len(ENV_MARKER):] for line in stderr.splitlines() if line.startswith(ENV_MARKER)]
+    return found[-1] if found and found[-1] in ENV_CAUSES else None
+
+
+def declared_env_causes(script: str, trace: dict) -> dict[str, str]:
+    """CHG-1232: exit code -> cause for the ``env:`` codes whose trace starts
+    with a word of ENV_CAUSES (``env:NAVEGADOR_NO_DISPONIBLE ...``)."""
+    out = {}
+    for code, exit_code in exit_map(script).items():
+        kind, _, value = str(trace.get(code, "")).partition(":")
+        word = (value.split() or [""])[0]
+        if kind == "env" and word in ENV_CAUSES:
+            out[str(exit_code)] = word
+    return out
+
+
+# CHG-1232: the only words about an environment failure that become public.
+# They say what the machine did, never what the exam checks.
+ENV_MARKER = "LF_ENV_CAUSE:"
+ENV_UNDECLARED = "CAUSA_NO_DECLARADA"
+SCREEN_DIED = "PANTALLA_CAIDA"
+ENV_CAUSES = {
+    "PUERTO_OCUPADO": "otro proceso ya usaba el puerto de la aplicación",
+    "PUERTO_NO_LIBERADO": "la aplicación anterior no terminó de cerrarse",
+    "TIEMPO_AGOTADO": "la aplicación no respondió dentro del tiempo de espera",
+    "PROCESO_TERMINADO": "el proceso de la aplicación terminó antes de responder",
+    SCREEN_DIED: "la aplicación arrancó y se cayó durante el examen",
+    "NO_SE_PUDO_LANZAR": "el comando de arranque no se pudo ejecutar",
+    "DEPENDENCIAS_NO_INSTALADAS": "la instalación de dependencias falló o quedó incompleta",
+    "SERVICIO_NO_CONFIGURADO": "el proyecto no declara cómo se arranca ese servicio",
+    "COMPILACION_FALLIDA": "la compilación previa al examen falló",
+    "NAVEGADOR_NO_DISPONIBLE": "el navegador de pruebas no arrancó",
+    "BASE_NO_DISPONIBLE": "la base de datos desechable no respondió",
+    "HERRAMIENTA_AUSENTE": "falta una herramienta en el entorno",
+    "SERVICIO_NO_ARRANCA": "un servicio que el examen necesita no arrancó",
+    ENV_UNDECLARED: "falló la preparación del entorno; el examen no declaró la causa",
+}
+SCREEN_NAMESPACE = ('"fail": fail, "lf_cleanup"',
+                    '"fail": fail, "lf_start_screen": lf_start_screen, '
+                    '"lf_stop_screen": lf_stop_screen, "lf_cleanup"')
+# The processes stay in the exam's own session and group (a Worker timeout
+# kills the group), so they are found by a private mark in their environment
+# plus ancestry: killing npm alone leaves Next.js alive on the port.
+SCREEN_HELPER = r'''_LF_SCREEN = __LF_SCREEN_JSON__
+import json as _lf_json_screen
+import signal as _lf_signal
+import socket as _lf_socket
+import time as _lf_time
+_lf_services = _lf_json_screen.loads(_LF_SCREEN)
+_lf_screen_mark = _lf_os.urandom(16).hex()
+_lf_screen_procs = []
+_lf_screen_ports = set()
+_lf_screen_live = []
+_lf_screen_started = []
+_lf_screen_uninstalled = set()
+def _lf_screen_pids():
+    parents, found = {}, set()
+    mark = ("LF_EXAM_SCREEN=" + _lf_screen_mark).encode()
+    for entry in _lf_os.listdir("/proc"):
+        if not entry.isdigit() or int(entry) == _lf_os.getpid():
+            continue
+        try:
+            with open("/proc/" + entry + "/stat") as handle:
+                raw = handle.read()
+            fields = raw[raw.rindex(")") + 2:].split()
+            if fields[0] in ("Z", "X"):
+                continue
+            parents[int(entry)] = int(fields[1])
+            with open("/proc/" + entry + "/environ", "rb") as handle:
+                if mark in handle.read().split(b"\0"):
+                    found.add(int(entry))
+        except (OSError, ValueError, IndexError):
+            continue
+    found.update(p.pid for p in _lf_screen_procs if p.poll() is None and p.pid in parents)
+    grown = True
+    while grown:
+        new = {pid for pid, parent in parents.items() if parent in found and pid not in found}
+        grown = bool(new)
+        found |= new
+    return found
+def _lf_port_busy(port):
+    with _lf_socket.socket(_lf_socket.AF_INET, _lf_socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+def lf_stop_screen():
+    # A screen that had started and is gone before anyone closed it.
+    if any(p.poll() is not None or not _lf_port_busy(port) for p, port in _lf_screen_live):
+        print("LF_ENV_CAUSE:PANTALLA_CAIDA", file=_lf_sys.stderr, flush=True)
+    _lf_screen_live.clear()
+    deadline = _lf_time.monotonic() + 15
+    clean = 0
+    while _lf_time.monotonic() < deadline:
+        pids = _lf_screen_pids()
+        for pid in pids:
+            try:
+                _lf_os.kill(pid, _lf_signal.SIGKILL)
+            except OSError:
+                pass
+        for process in _lf_screen_procs:
+            process.poll()
+        clean = 0 if pids or any(_lf_port_busy(p) for p in _lf_screen_ports) else clean + 1
+        if clean >= 2:
+            _lf_screen_procs.clear()
+            _lf_screen_ports.clear()
+            return True
+        _lf_time.sleep(0.1)
+    return False
+_lf_hooks.append(lf_stop_screen)
+def _lf_screen_spawn(argv, log):
+    import subprocess
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                               env={**_lf_os.environ, "CI": "true", "NEXT_TELEMETRY_DISABLED": "1",
+                                    "LF_EXAM_SCREEN": _lf_screen_mark})
+    _lf_screen_procs.append(process)
+    return process
+def _lf_screen_ready(service, seconds):
+    # An open port is not a running screen: Next.js opens it before it
+    # compiles and may die there. Any complete answer counts (an error page is
+    # the exam's to judge); a profile with an http path needs its 200.
+    if not _lf_port_busy(service["port"]):
+        return False
+    import http.client
+    path = service["readiness"]["path"] if service["readiness"]["kind"] == "http" else None
+    link = http.client.HTTPConnection("127.0.0.1", service["port"], timeout=max(1, min(30, seconds)))
+    try:
+        link.request("GET", path or "/")
+        answer = link.getresponse()
+        answer.read(65536)
+        return path is None or answer.status == 200
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        link.close()
+def _lf_screen_cause(log, default):
+    size = _lf_os.fstat(log.fileno()).st_size
+    tail = _lf_os.pread(log.fileno(), 65536, max(0, size - 65536)).lower()
+    if _lf_re.search(rb"eaddrinuse|address already in use|port [0-9]+ (?:is|was already) in use", tail):
+        return "PUERTO_OCUPADO"
+    if _lf_re.search(rb"cannot find module|module not found|next: not found", tail):
+        return "DEPENDENCIAS_NO_INSTALADAS"
+    return default
+def _lf_screen_installed(path):
+    # Only a finished install of this copy counts: npm writes its lock last.
+    # A link to another folder is not one (Next.js rejects it); only the link
+    # goes, because npm ci would empty the folder behind it.
+    if _lf_os.path.islink(path):
+        _lf_os.unlink(path)
+    return _lf_os.path.isfile(path + "/.package-lock.json")
+def _lf_screen_ended(name, log):
+    cause = _lf_screen_cause(log, "PROCESO_TERMINADO")
+    if cause == "DEPENDENCIAS_NO_INSTALADAS":
+        _lf_screen_uninstalled.add(name)     # present but unusable: the retry installs
+    return cause
+def _lf_screen_service(name, deadline):
+    import tempfile
+    service = _lf_services[name]
+    if service is None:
+        return "SERVICIO_NO_CONFIGURADO"
+    with tempfile.TemporaryFile() as log:
+        try:
+            if service["install"] and (name in _lf_screen_uninstalled
+                                       or not _lf_screen_installed(service["installed"])):
+                _lf_screen_uninstalled.add(name)
+                process = _lf_screen_spawn(service["install"], log)
+                while process.poll() is None and _lf_time.monotonic() < deadline:
+                    _lf_time.sleep(0.2)
+                if process.poll() != 0:
+                    return "DEPENDENCIAS_NO_INSTALADAS"
+                _lf_screen_uninstalled.discard(name)
+            free = min(deadline, _lf_time.monotonic() + 10)
+            while _lf_port_busy(service["port"]):
+                if _lf_time.monotonic() >= free:
+                    return "PUERTO_OCUPADO"
+                _lf_time.sleep(0.3)
+            process = _lf_screen_spawn(service["run"], log)
+            _lf_screen_ports.add(service["port"])
+        except OSError:
+            return "NO_SE_PUDO_LANZAR"
+        limit = min(deadline, _lf_time.monotonic() + service["readiness"]["timeout_seconds"])
+        while _lf_time.monotonic() < limit:
+            if process.poll() is not None:
+                return _lf_screen_ended(name, log)
+            if _lf_screen_ready(service, limit - _lf_time.monotonic()):
+                _lf_time.sleep(0.5)
+                if process.poll() is None and _lf_port_busy(service["port"]):
+                    _lf_screen_started.append((process, service["port"]))
+                    return None
+            _lf_time.sleep(0.3)
+        return _lf_screen_cause(log, "TIEMPO_AGOTADO")
+def lf_start_screen(backend=False, seconds=240):
+    deadline = _lf_time.monotonic() + seconds
+    cause = None
+    for attempt in (1, 2):
+        if cause is not None:
+            if deadline - _lf_time.monotonic() < 15:
+                break
+            _lf_time.sleep(5)
+        cause = None if lf_stop_screen() else "PUERTO_NO_LIBERADO"
+        _lf_screen_started.clear()
+        for name in (("backend", "screen") if backend else ("screen",)):
+            cause = cause or _lf_screen_service(name, deadline)
+        if cause is None:
+            _lf_screen_live.extend(_lf_screen_started)
+            return "http://127.0.0.1:" + str(_lf_services["screen"]["port"])
+        lf_stop_screen()
+    print("LF_ENV_CAUSE:" + cause, file=_lf_sys.stderr, flush=True)
+    return None
+'''
 
 
 def wrap_cases(wrapped: str) -> str:

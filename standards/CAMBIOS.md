@@ -653,6 +653,7 @@
 | CHG-1228 | ADDITIVE | Un contrato ya examinado se reutiliza si solo le falta la separación por área de una regla que ya nombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1670 |
 | CHG-1229 | ADDITIVE | Un lote de caracterización de pantalla que no cabe lee la compuerta del navegador por ruta y sha256, y T7 lo mide |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1671 |
 | CHG-1231 | ADDITIVE | El Train lee con el token de la App lectora y usa el token del owner solo para escribir |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1676 |
+| CHG-1232 | ADDITIVE | Los exámenes ocultos no se bloquean por el arranque ni por los controles previos: arranque común, causa visible y topes separados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1700 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
@@ -683,3 +684,15 @@
 | CHG-2031 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1613 |
 | CHG-2032 | EDITORIAL | CP3.6: encadenamiento gobernado req-1571 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1614 |
 | CHG-2033 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1679 |
+| CHG-2034 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1682 |
+| CHG-2035 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1683 |
+| CHG-2036 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1684 |
+| CHG-2037 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1685 |
+| CHG-2038 | EDITORIAL | CP3.5: integración verificada nativa req1673frontend3 (run 52632307223) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1686 |
+| CHG-2040 | EDITORIAL | CP3.5: integración verificada nativa req1673backend1 (run 52629983987) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1690 |
+| CHG-2042 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1695 |
+| CHG-2043 | EDITORIAL | CP3.5: integración verificada nativa req1673backend2 (run 52657827302) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1696 |
+| CHG-2045 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1702 |
+| CHG-2046 | EDITORIAL | CP3.5: integración verificada nativa req1673frontend4 (run 52820876793) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1703 |
+| CHG-2048 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1706 |
+| CHG-2049 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1708 |
