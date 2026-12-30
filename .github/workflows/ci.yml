@@ -621,6 +621,8 @@ jobs:
             --product-sha "$(pin commit_sha)" --project saly \
             --request req-990021 --task req990021backend1 --output "$RUNNER_TEMP/composite" \
             || echo "::warning title=CHG-1128 composite source::the real composition did not run"
+      - name: CHG-1143 branch of a verified lot in its product
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1143_remote_branch.py
       - name: T54 phase 2 storage equivalence and safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_storage_equivalence.py' -v
       - name: T54 phase 3a component map and area roots
