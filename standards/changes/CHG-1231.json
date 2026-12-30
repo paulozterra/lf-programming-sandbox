@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1231",
+  "title": "El Train lee con el token de la App lectora y usa el token del owner solo para escribir",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Corrida 52582738982 del Train (#1674, pedido #1673), 29/12/2026 13:11 (Lima): HTTP 403 API rate limit exceeded en una lectura, con la cuota por hora de la cuenta del owner agotada."
+  },
+  "reason": "**Decisión del owner (29/12/2026, 14:18, hora de Lima; «Sí a las tres», punto 2): preparar este cambio en un PR en borrador.** **Decisión del owner (29/12/2026, 15:11, hora de Lima; «Sí, aprobar el contenido»): aprueba el contenido, revisado en `363a1710`.** No incluye integrar este PR: para eso hace falta otro sí con la versión final.\n\n**Qué pasaba.** Todo `sandbox_train.py` corría con `TRAIN_PUSH_TOKEN`, el token del owner. Su cuota por hora se comparte con todo lo que usa esa cuenta, así que un gasto ajeno detuvo el Train en una lectura y con él un pedido.\n\n**Qué cambia.**\n1. `sandbox-train.yml` pide el token de la App lectora de la ruta (CHG-0739) con el mismo paso fijado y opcional de `train-handoff.yml`, y lo entrega solo al paso que integra.\n2. En `sandbox_train.py`, todo GET (también el lector del registro global) usa ese token. Las escrituras siguen con `GH_TOKEN`: integrar, aprobar corridas, despachar, relanzar un job, la mutación GraphQL que saca de borrador y el `git push`.\n3. `no_token_env` tampoco entrega el token de la App a los scripts del PR.\n4. El registro de la corrida dice con qué cuota lee (`train_read_token`: `reader_app` o `gh_token_fallback`), sin mostrar el token.\n\n**Qué se conserva (regla 8).** Las mismas consultas en el mismo orden, los controles, las esperas y los mensajes de rechazo. El Train nunca usa la App para escribir. Si faltan los secretos de la App o falla su paso, lee con `GH_TOKEN`, como hoy.\n\n**Permisos de las lecturas.** La App tiene Actions, Checks, Contents, Issues, Pull requests y Metadata, solo de lectura, y cubren todas: `pulls` y sus archivos (Pull requests), `issues` y sus eventos (Issues), `commits/<sha>/check-runs` (Checks), `actions/...` (Actions), y `git/*`, `compare`, `commits` y `contents` (Contents). El mismo paso, con los mismos permisos, generó su token en el traspaso 52576780462 de hoy.\n\n**Límites.** Si la cuota de la App se agota a mitad de una corrida, el Train se detiene con el mismo mensaje de hoy y no pasa al token del owner. Si la cuenta del owner no tiene cuota, las lecturas siguen, pero la primera escritura obligatoria se detiene. La App ya atiende los barridos de CP3.6, el vigilante, R1 y el traspaso, que ahora comparten su cuota con el Train.\n\n**Presupuesto de API.** 0 llamadas nuevas de lectura; cambia la cuota que las paga.\n\n**Pruebas (sin red).** `pilot/test_chg1231_train_read_token.py` corre el Train real de un PR en borrador y atrasado hasta su recibo, con un GitHub simulado que anota el token de cada llamada; también sin el token de la App y con cada cuota agotada. Con el `sandbox_train.py` anterior, 8 de sus 13 casos fallan.\n\n**Lo que no se probó.** Una corrida real del Train con la App.\n\n**Integración.** El Train rechaza los PR que tocan `sandbox_train*.py`: lo integra el owner a mano.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/sandbox-train.yml",
+      "pilot/orchestrator/test_route_read_token.py",
+      "pilot/sandbox_train.py",
+      "pilot/sandbox_train_merge.py",
+      "pilot/test_chg1231_train_read_token.py",
+      "pilot/test_sandbox_train_merge.py",
+      "pilot/test_sandbox_train_policy.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1231.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1676"
+  }
+}
