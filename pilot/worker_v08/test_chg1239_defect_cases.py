@@ -160,3 +160,19 @@ def test_the_brief_shows_each_defect_of_the_real_request(tmp_path):
                          "existing_write_path_content": {},
                          "publish": {"command": [], "branch": "b", "paths": [], "trace_kinds": []}})
     assert text.count("### `defect:req-1571:F-FE-") == 7 and "EXAM_NOTE:DEFECTO_SIN_CASO" in text
+
+
+def test_the_t40_keeps_the_mode_when_the_sealed_part_is_unreadable(monkeypatch, tmp_path):
+    """ENFORCED never passes on an unreadable derivation; a context that cannot
+    be resolved is the derivation control's failure, not a second note."""
+    import native_exam_control as nec
+
+    def broken(*a):
+        raise ValueError("x")
+    _reuse(tmp_path, ind.ENFORCED)
+    monkeypatch.setattr(rh, "public_meta", lambda *a: {})
+    monkeypatch.setattr(nec, "load_reference_derivation", broken)
+    call = (tmp_path, TASK, tmp_path, "0" * 64, {})
+    assert rh.defect_coverage(*call, request=REQUEST) == (edc.INVALID, " defectos=" + edc.INVALID)
+    monkeypatch.setattr(ed, "lot_for_task", broken)
+    assert rh.defect_coverage(*call, request=REQUEST) == (None, "")
