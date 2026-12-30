@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1233",
+  "title": "La integración de un lote se relanza sola si main avanzó antes de publicar, con tope y sin repetir fallos reales",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo de Paulo (29 y 30/12/2026): recuperación automática de fallos pasajeros; caso real 52630704272 (backend1 de #1673)."
+  },
+  "reason": "Encargo de Paulo (tarjeta del 29/12/2026, 22:23, y mensaje del 30/12/2026, 15:38, hora de Lima): que la ruta se recupere sola de fallos pasajeros, con soluciones generales, con tope de intentos y sin relanzar nunca un fallo real. Esa respuesta autoriza prepararlo en borrador. **El contenido y la integración todavía no tienen el sí de Paulo**, por eso `approved_by` está vacío.\n\n**Qué pasaba.** La integración de un lote (CP3.5) prepara el cambio sobre `main` y comprueba, justo antes de publicar, que `main` no avanzó. Si avanzó, se detiene sin publicar nada (`CP35_MAIN_MOVED_BEFORE_PUBLICATION`). Eso no juzga el lote, pero nadie la relanzaba: en la corrida 52630704272 (29/12/2026, backend1 de #1673) hizo falta un relanzamiento a mano. Era el pendiente P9 de `REINTENTO_INFRA.md`.\n\n**Qué cambia, para cualquier lote de cualquier pedido.**\n1. **CP3.5 dice por qué se detuvo.** Solo si `main` avanzó antes de publicar, corre el paso «main avanzó antes de publicar». La ruta mira ese paso, nunca el texto del registro.\n2. **El barrido CP3.6 la relanza sola** (T24, `native_integration_replay`), en una corrida nueva sobre el `main` actual. También si falló un paso anterior a la integración (descarga, Python, Node, dependencias): ahí tampoco se juzgó nada.\n3. **Tope:** 2 relanzamientos por corrida aprobada del Worker. Cuentan todos, también los cancelados y los hechos a mano.\n4. **Aviso:** `PEDIDO_INTEGRACION_FALLIDA` espera mientras se puede relanzar (hasta una hora) y sale si se agota el tope o si el relanzamiento no llegó. Cada relanzamiento deja una línea en el pedido, como los del Worker (CHG-1041).\n5. **Un hueco que se cierra:** si fallaba un relanzamiento de la integración, el vigilante no sabía de qué pedido era y no avisaba. Ahora avisa.\n\n**Lo que nunca se relanza.** Un parche que ya no aplica, una base vencida, una ruta no permitida, el control de estándares o cualquier otro fallo dentro de la integración. Tampoco si la rama ya se publicó, si hay una corrida en curso, si el pedido se cerró o si el mismo lote ya tiene una aprobación más nueva.\n\n**Qué se conserva (regla 8).** CP3.5 vuelve a comprobar todo desde cero en cada corrida: la aprobación del Worker, el parche, la base, el alcance y los estándares. El relanzamiento por `CP35_TASK_SCOPE_UNSAFE` sigue igual, una vez. La reposición tras un conflicto (T46) conserva su límite y su propio aviso. El Worker no se vuelve a ejecutar y no se cobra ningún intento.\n\n**Presupuesto de API.** 0 listados nuevos en el barrido. Por cada integración fallida de un pedido abierto, una lectura de sus pasos por barrido; por cada relanzamiento, hasta 3 lecturas para dar el número de la corrida nueva. En el vigilante, 2 lecturas, y solo para una integración que se detuvo sin juzgar.\n\n**Pruebas.** `test_chg1233_main_moved_relaunch.py` (33, sin red). Ensayo en seco con el historial real, solo lectura (6 llamadas), como estaba antes del relanzamiento manual: con los pasos reales de 52630704272 no relanza nada, porque esa corrida es anterior al paso nuevo; con el paso nuevo puesto, habría relanzado exactamente la corrida 52629983987, la misma que se relanzó a mano.\n\n**Lo que no se probó.** El recorrido completo en GitHub: que `main` avance durante una integración real y el barrido la relance. No se provocó, porque obliga a mover `main`.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/native-verified-integration.yml",
+      "pilot/orchestrator/REINTENTO_INFRA.md",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/native_integration_replay.py",
+      "pilot/orchestrator/native_verified_integration.py",
+      "pilot/orchestrator/test_chg1233_main_moved_relaunch.py",
+      "pilot/request_failure_notify.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1233.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}
