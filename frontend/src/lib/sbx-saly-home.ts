@@ -9,6 +9,7 @@ import {
   salyClearRejectedSession,
   salyTokens,
   salyValidateSession,
+  type SalySessionStatus,
 } from "@/lib/sbx-saly-login";
 
 export const SALY_CONTEXT_KEY = "sbx-saly-context";
@@ -20,7 +21,9 @@ export const SALY_HOME_TIMEOUT_SECONDS = 15;
 const MILLISECONDS_PER_SECOND = 1000;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
+const HTTP_BAD_GATEWAY = 502;
 const HTTP_UNAVAILABLE = 503;
+const HTTP_GATEWAY_TIMEOUT = 504;
 
 const api = createClient<paths>({
   baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? "",
@@ -328,6 +331,27 @@ export const salyHomeTokens = {
     quick_gap_mobile: 8,
     link_width_attention_mobile: 152,
     link_width_recent_mobile: 106,
+    topbar_height_tablet: 114,
+    topbar_height_mobile: 120,
+    touch_target_mobile: 44,
+    support_bar_height: 50,
+    support_button_width: 209,
+    attention_card_height: 64,
+    attention_panel_card_height: 52,
+    attention_toggle_height: 46,
+    panel_toggle_height: 54,
+    quick_height: 56,
+    quick_height_tablet: 58,
+    quick_height_mobile: 70,
+    table_row_height: 41,
+    logo_wide_width: 120,
+    logo_wide_height: 45,
+    logo_square_width: 44,
+    logo_square_height: 44,
+    logo_mobile_width: 100,
+    logo_mobile_height: 42,
+    logo_tablet_size: 36,
+    session_notice_milliseconds: 3000,
   },
 } as const;
 
@@ -501,7 +525,12 @@ function failure(
   }
   if (status === HTTP_FORBIDDEN)
     return { ok: false, code: "SBX-SALY-HOME-E-FORBIDDEN", traceCode };
-  if (status === HTTP_UNAVAILABLE)
+  // A gateway or availability failure is a load problem, never an unexpected error.
+  if (
+    status === HTTP_BAD_GATEWAY ||
+    status === HTTP_UNAVAILABLE ||
+    status === HTTP_GATEWAY_TIMEOUT
+  )
     return { ok: false, code: "SBX-SALY-HOME-E-LOAD", traceCode };
   return { ok: false, code: fallback, traceCode };
 }
@@ -510,6 +539,24 @@ function timeoutSignal(): AbortSignal {
   return AbortSignal.timeout(
     SALY_HOME_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND,
   );
+}
+
+// The session check of the login has no waiting limit of its own: here it shares the Home timeout, no retries.
+export async function salyCheckSession(
+  token: string,
+): Promise<SalySessionStatus> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<SalySessionStatus>((resolve) => {
+    timer = setTimeout(
+      () => resolve("unavailable"),
+      SALY_HOME_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND,
+    );
+  });
+  try {
+    return await Promise.race([salyValidateSession(token), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function salyFetchContext(
@@ -568,11 +615,20 @@ export async function salyLogout(token: string): Promise<void> {
   salyClearRejectedSession();
 }
 
+const REFERENCE_TITLE_ID = "sbx-saly-reference-title";
+
 type PlaceholderStatus = "checking" | "with-session" | "without-session";
 
 // "Vista de referencia": destination of the menu entries whose module does not exist yet.
 export function SalyReferenceView(): ReactElement {
   const [status, setStatus] = useState<PlaceholderStatus>("checking");
+  useEffect(() => {
+    // Navigating here moves the focus to the page title.
+    if (status !== "checking")
+      document
+        .getElementById(REFERENCE_TITLE_ID)
+        ?.focus({ preventScroll: true });
+  }, [status]);
   useEffect(() => {
     let mounted = true;
     const token = salyStoredToken();
@@ -581,7 +637,7 @@ export function SalyReferenceView(): ReactElement {
         if (mounted) setStatus("without-session");
       });
     } else {
-      void salyValidateSession(token).then((result) => {
+      void salyCheckSession(token).then((result) => {
         if (!mounted) return;
         if (result === "rejected") salyClearRejectedSession();
         setStatus(result === "rejected" ? "without-session" : "with-session");
@@ -624,7 +680,11 @@ export function SalyReferenceView(): ReactElement {
           null,
           createElement(
             "h1",
-            { style: type.type_heading },
+            {
+              id: REFERENCE_TITLE_ID,
+              tabIndex: -1,
+              style: { ...type.type_heading, outline: "none" },
+            },
             salyHomeTexts.referenceTitle,
           ),
           createElement(
