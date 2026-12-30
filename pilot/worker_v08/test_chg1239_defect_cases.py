@@ -82,9 +82,11 @@ def test_enforced_does_not_publish_a_defect_without_case(tmp_path):
         _publish(tmp_path, _derivation(A))
 
 
-def test_requests_planned_before_and_published_exams_keep_their_controls(tmp_path):
+def test_requests_planned_before_and_published_exams_keep_their_controls(tmp_path, monkeypatch):
     _reuse(tmp_path, None)
-    assert _publish(tmp_path, {}) is None
+    with monkeypatch.context() as m:
+        m.setattr(pe, "lot_row", lambda *a: pytest.fail("reads the lot of a request without the policy"))
+        assert _publish(tmp_path, {}) is None
     _reuse(tmp_path, ind.ENFORCED)
     assert _publish(tmp_path, {}, add_reference=True) is None
     with pytest.raises(pe.ExamBlocked, match="ONLY_FOR_NEW_EXAM"):
