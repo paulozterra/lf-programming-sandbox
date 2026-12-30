@@ -54,7 +54,7 @@ public class SbxSalyHomeService {
 
     public HomeResponse home(String authorization, String corporation, String company) {
         AuthorizedSession session = authorize(authorization);
-        if (corporation == null || corporation.isBlank() || company == null || company.isBlank()) {
+        if (invalidCode(corporation) || invalidCode(company)) {
             throw new ForbiddenException();
         }
         boolean allCompanies = ALL_COMPANIES.equals(company);
@@ -80,6 +80,11 @@ public class SbxSalyHomeService {
                 ? recentOperations(session.accountId(), corporation, company, allCompanies)
                 : null;
         return new HomeResponse(operations, new Scope(company, corporation, label), tasks);
+    }
+
+    /** A missing, blank or NUL-bearing code is an invalid request (the database cannot store NUL in text). */
+    private static boolean invalidCode(String code) {
+        return code == null || code.isBlank() || code.indexOf('\u0000') >= 0;
     }
 
     private List<String> permissions(String profile) {
