@@ -1,0 +1,800 @@
+{
+  "base_commit": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6",
+  "results": [
+    {
+      "name": "screen_rules",
+      "as_expected": false,
+      "observed": {
+        "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE": {
+          "areas_with_exam": [
+            "BACKEND",
+            "FRONTEND"
+          ],
+          "rule_given_to_frontend_worker": true,
+          "rule_given_to_backend_worker": true
+        },
+        "SBX-SALY-HOME-R-NAV-BY-PERMISSION": {
+          "areas_with_exam": [
+            "BACKEND"
+          ],
+          "rule_given_to_frontend_worker": false,
+          "rule_given_to_backend_worker": true
+        },
+        "SBX-SALY-HOME-R-SECTION-STATES": {
+          "areas_with_exam": [
+            "BACKEND"
+          ],
+          "rule_given_to_frontend_worker": false,
+          "rule_given_to_backend_worker": true
+        }
+      }
+    },
+    {
+      "name": "control_rules",
+      "as_expected": true,
+      "observed": {
+        "SBX-SALY-HOME-R-ATTENTION-SECTION": {
+          "areas_with_exam": [
+            "FRONTEND"
+          ],
+          "rule_given_to_frontend_worker": true,
+          "rule_given_to_backend_worker": false
+        },
+        "SBX-SALY-HOME-R-RECENT-OPERATIONS": {
+          "areas_with_exam": [
+            "FRONTEND"
+          ],
+          "rule_given_to_frontend_worker": true,
+          "rule_given_to_backend_worker": false
+        }
+      }
+    },
+    {
+      "name": "literal_measures_page",
+      "as_expected": false,
+      "observed": {
+        "count": 182,
+        "lines": 82,
+        "literals": [
+          [
+            342,
+            "font-size: 14px"
+          ],
+          [
+            343,
+            "line-height: 20px"
+          ],
+          [
+            344,
+            "font-weight: 400"
+          ],
+          [
+            358,
+            "font-size: 20px"
+          ],
+          [
+            358,
+            "line-height: 28px"
+          ],
+          [
+            360,
+            "border-radius: 8px"
+          ],
+          [
+            360,
+            "font-weight: 600"
+          ],
+          [
+            365,
+            "gap: 10px"
+          ],
+          [
+            368,
+            "font-size: 12px"
+          ],
+          [
+            368,
+            "line-height: 16px"
+          ],
+          [
+            368,
+            "font-weight: 600"
+          ],
+          [
+            369,
+            "font-size: 14px"
+          ],
+          [
+            369,
+            "line-height: 20px"
+          ],
+          [
+            369,
+            "font-weight: 400"
+          ],
+          [
+            370,
+            "padding: 14px 12px 10px"
+          ],
+          [
+            370,
+            "font-size: 12px"
+          ],
+          [
+            370,
+            "line-height: 16px"
+          ],
+          [
+            370,
+            "font-weight: 400"
+          ],
+          [
+            371,
+            "padding: 14px 12px 6px"
+          ],
+          [
+            372,
+            "gap: 12px"
+          ],
+          [
+            372,
+            "border-radius: 8px"
+          ],
+          [
+            372,
+            "font-weight: 600"
+          ],
+          [
+            375,
+            "font-weight: 400"
+          ],
+          [
+            384,
+            "gap: 12px"
+          ],
+          [
+            388,
+            "font-size: 11px"
+          ],
+          [
+            388,
+            "line-height: 14px"
+          ],
+          [
+            389,
+            "height: 25px"
+          ],
+          [
+            389,
+            "border-radius: 4px"
+          ],
+          [
+            389,
+            "font-size: 14px"
+          ],
+          [
+            389,
+            "line-height: 20px"
+          ],
+          [
+            389,
+            "font-weight: 600"
+          ],
+          [
+            390,
+            "height: 32px"
+          ],
+          [
+            391,
+            "width: 105px"
+          ],
+          [
+            391,
+            "height: 33px"
+          ],
+          [
+            391,
+            "border-radius: 8px"
+          ],
+          [
+            391,
+            "font-size: 12px"
+          ],
+          [
+            391,
+            "line-height: 16px"
+          ],
+          [
+            391,
+            "font-weight: 400"
+          ],
+          [
+            392,
+            "gap: 10px"
+          ],
+          [
+            392,
+            "height: 38px"
+          ],
+          [
+            392,
+            "border-radius: 8px"
+          ],
+          [
+            393,
+            "width: 32px"
+          ],
+          [
+            393,
+            "height: 32px"
+          ],
+          [
+            393,
+            "font-size: 12px"
+          ],
+          [
+            393,
+            "line-height: 16px"
+          ],
+          [
+            393,
+            "font-weight: 700"
+          ],
+          [
+            394,
+            "font-size: 14px"
+          ],
+          [
+            394,
+            "line-height: 20px"
+          ],
+          [
+            394,
+            "font-weight: 700"
+          ],
+          [
+            395,
+            "font-size: 12px"
+          ],
+          [
+            395,
+            "line-height: 16px"
+          ],
+          [
+            396,
+            "border-radius: 8px"
+          ],
+          [
+            397,
+            "height: 44px"
+          ],
+          [
+            399,
+            "gap: 8px"
+          ],
+          [
+            399,
+            "border-radius: 8px"
+          ],
+          [
+            401,
+            "font-size: 12px"
+          ],
+          [
+            401,
+            "line-height: 16px"
+          ],
+          [
+            402,
+            "font-size: 14px"
+          ],
+          [
+            402,
+            "line-height: 20px"
+          ],
+          [
+            402,
+            "font-weight: 600"
+          ],
+          [
+            405,
+            "width: 99px"
+          ],
+          [
+            405,
+            "height: 44px"
+          ],
+          [
+            407,
+            "gap: 8px"
+          ],
+          [
+            409,
+            "border-radius: 9px"
+          ],
+          [
+            411,
+            "padding: 16px"
+          ],
+          [
+            412,
+            "padding: 16px"
+          ],
+          [
+            414,
+            "gap: 12px"
+          ],
+          [
+            415,
+            "font-size: 22px"
+          ],
+          [
+            415,
+            "line-height: 30px"
+          ],
+          [
+            415,
+            "font-weight: 700"
+          ],
+          [
+            417,
+            "font-size: 14px"
+          ],
+          [
+            417,
+            "line-height: 20px"
+          ],
+          [
+            418,
+            "font-size: 12px"
+          ],
+          [
+            418,
+            "line-height: 16px"
+          ],
+          [
+            419,
+            "line-height: 16px"
+          ],
+          [
+            420,
+            "gap: 8px"
+          ],
+          [
+            421,
+            "gap: 12px"
+          ],
+          [
+            422,
+            "font-size: 20px"
+          ],
+          [
+            422,
+            "line-height: 28px"
+          ],
+          [
+            422,
+            "font-weight: 700"
+          ],
+          [
+            423,
+            "font-size: 12px"
+          ],
+          [
+            423,
+            "line-height: 16px"
+          ],
+          [
+            424,
+            "gap: 8px"
+          ],
+          [
+            425,
+            "gap: 6px"
+          ],
+          [
+            425,
+            "min-height: 32px"
+          ],
+          [
+            425,
+            "font-size: 12px"
+          ],
+          [
+            425,
+            "line-height: 16px"
+          ],
+          [
+            425,
+            "font-weight: 600"
+          ],
+          [
+            426,
+            "gap: 4px"
+          ],
+          [
+            426,
+            "font-size: 14px"
+          ],
+          [
+            426,
+            "line-height: 20px"
+          ],
+          [
+            430,
+            "border-radius: 12px"
+          ],
+          [
+            432,
+            "gap: 10px"
+          ],
+          [
+            434,
+            "gap: 12px"
+          ],
+          [
+            435,
+            "width: 40px"
+          ],
+          [
+            435,
+            "height: 40px"
+          ],
+          [
+            435,
+            "border-radius: 10px"
+          ],
+          [
+            437,
+            "font-size: 14px"
+          ],
+          [
+            437,
+            "line-height: 20px"
+          ],
+          [
+            437,
+            "font-weight: 700"
+          ],
+          [
+            438,
+            "font-size: 12px"
+          ],
+          [
+            438,
+            "line-height: 16px"
+          ],
+          [
+            439,
+            "font-size: 22px"
+          ],
+          [
+            439,
+            "line-height: 28px"
+          ],
+          [
+            439,
+            "font-weight: 700"
+          ],
+          [
+            441,
+            "gap: 8px"
+          ],
+          [
+            441,
+            "border-radius: 10px"
+          ],
+          [
+            441,
+            "font-weight: 700"
+          ],
+          [
+            445,
+            "height: 24px"
+          ],
+          [
+            445,
+            "border-radius: 20px"
+          ],
+          [
+            445,
+            "font-size: 12px"
+          ],
+          [
+            445,
+            "line-height: 16px"
+          ],
+          [
+            445,
+            "font-weight: 600"
+          ],
+          [
+            446,
+            "border-radius: 12px"
+          ],
+          [
+            449,
+            "width: 30px"
+          ],
+          [
+            449,
+            "height: 30px"
+          ],
+          [
+            454,
+            "gap: 12px"
+          ],
+          [
+            456,
+            "gap: 4px"
+          ],
+          [
+            457,
+            "width: 32px"
+          ],
+          [
+            457,
+            "height: 32px"
+          ],
+          [
+            457,
+            "border-radius: 8px"
+          ],
+          [
+            458,
+            "width: 28px"
+          ],
+          [
+            458,
+            "height: 28px"
+          ],
+          [
+            459,
+            "font-size: 14px"
+          ],
+          [
+            459,
+            "line-height: 20px"
+          ],
+          [
+            459,
+            "font-weight: 700"
+          ],
+          [
+            460,
+            "height: 44px"
+          ],
+          [
+            460,
+            "font-weight: 600"
+          ],
+          [
+            462,
+            "font-size: 14px"
+          ],
+          [
+            462,
+            "line-height: 20px"
+          ],
+          [
+            463,
+            "padding: 10px 12px"
+          ],
+          [
+            463,
+            "font-size: 12px"
+          ],
+          [
+            463,
+            "line-height: 16px"
+          ],
+          [
+            463,
+            "font-weight: 600"
+          ],
+          [
+            465,
+            "font-weight: 700"
+          ],
+          [
+            466,
+            "gap: 6px"
+          ],
+          [
+            466,
+            "height: 20px"
+          ],
+          [
+            466,
+            "border-radius: 20px"
+          ],
+          [
+            466,
+            "font-size: 12px"
+          ],
+          [
+            466,
+            "line-height: 16px"
+          ],
+          [
+            466,
+            "font-weight: 600"
+          ],
+          [
+            467,
+            "width: 6px"
+          ],
+          [
+            467,
+            "height: 6px"
+          ],
+          [
+            471,
+            "gap: 2px 12px"
+          ],
+          [
+            471,
+            "padding: 12px"
+          ],
+          [
+            472,
+            "font-size: 12px"
+          ],
+          [
+            472,
+            "line-height: 16px"
+          ],
+          [
+            474,
+            "padding: 12px 0"
+          ],
+          [
+            475,
+            "gap: 4px"
+          ],
+          [
+            475,
+            "padding: 16px"
+          ],
+          [
+            476,
+            "font-size: 14px"
+          ],
+          [
+            476,
+            "line-height: 20px"
+          ],
+          [
+            476,
+            "font-weight: 700"
+          ],
+          [
+            478,
+            "font-size: 12px"
+          ],
+          [
+            478,
+            "line-height: 16px"
+          ],
+          [
+            479,
+            "border-radius: 8px"
+          ],
+          [
+            479,
+            "font-weight: 600"
+          ],
+          [
+            481,
+            "gap: 8px"
+          ],
+          [
+            481,
+            "border-radius: 12px"
+          ],
+          [
+            481,
+            "font-weight: 600"
+          ],
+          [
+            482,
+            "padding: 17px"
+          ],
+          [
+            483,
+            "gap: 12px"
+          ],
+          [
+            483,
+            "font-size: 14px"
+          ],
+          [
+            483,
+            "line-height: 20px"
+          ],
+          [
+            483,
+            "font-weight: 400"
+          ],
+          [
+            486,
+            "font-size: 20px"
+          ],
+          [
+            486,
+            "line-height: 28px"
+          ],
+          [
+            486,
+            "font-weight: 700"
+          ],
+          [
+            488,
+            "gap: 4px"
+          ],
+          [
+            489,
+            "font-size: 12px"
+          ],
+          [
+            489,
+            "line-height: 16px"
+          ],
+          [
+            489,
+            "font-weight: 600"
+          ],
+          [
+            490,
+            "height: 37px"
+          ],
+          [
+            490,
+            "border-radius: 8px"
+          ],
+          [
+            490,
+            "font-size: 12px"
+          ],
+          [
+            490,
+            "line-height: 16px"
+          ],
+          [
+            490,
+            "font-weight: 600"
+          ],
+          [
+            491,
+            "height: 44px"
+          ],
+          [
+            492,
+            "height: 44px"
+          ],
+          [
+            492,
+            "border-radius: 8px"
+          ],
+          [
+            492,
+            "font-weight: 600"
+          ],
+          [
+            494,
+            "gap: 5px"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "literal_measures_control_lib",
+      "as_expected": true,
+      "observed": {
+        "count": 0,
+        "lines": 0,
+        "literals": []
+      }
+    }
+  ]
+}

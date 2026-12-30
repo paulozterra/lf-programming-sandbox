@@ -22,9 +22,9 @@ CAMBIOS = "standards/CAMBIOS.md"
 
 
 def no_token_env():
-    """Never expose the workflow write token to checked-out PR scripts."""
+    """Never expose the workflow tokens (write or App read) to checked-out PR scripts."""
     return {k: v for k, v in os.environ.items()
-            if k not in ("GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN")}
+            if k not in ("GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN", "LF_GH_READ_TOKEN")}
 
 
 class BranchConflict(Exception):

@@ -223,11 +223,13 @@ else:
     def test_pr_scripts_do_not_receive_write_token(self):
         from unittest.mock import patch
         with patch.dict(os.environ, {"GH_TOKEN": "secret", "GITHUB_TOKEN": "secret2",
-                                     "ACTIONS_RUNTIME_TOKEN": "secret3"}):
+                                     "ACTIONS_RUNTIME_TOKEN": "secret3",
+                                     "LF_GH_READ_TOKEN": "secret4"}):
             child_env = merge.no_token_env()
             self.assertNotIn("GH_TOKEN", child_env)
             self.assertNotIn("GITHUB_TOKEN", child_env)
             self.assertNotIn("ACTIONS_RUNTIME_TOKEN", child_env)
+            self.assertNotIn("LF_GH_READ_TOKEN", child_env)  # CHG-1231
 
     def test_changed_changes_py_blocks_before_any_merge(self):
         head, main = self.diverge(conflict_cambios=True)
@@ -338,7 +340,7 @@ else:
         sentinel = (
             "import os\n"
             "if any(os.getenv(k) for k in "
-            "('GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN')):\n"
+            "('GH_TOKEN','GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','LF_GH_READ_TOKEN')):\n"
             "    raise RuntimeError('TOKEN_EXPOSED')\n"
         )
         script.write_text(sentinel + original)
@@ -350,13 +352,14 @@ else:
         def scrubbed_run(*args, **kwargs):
             child_env = kwargs.get("env")
             self.assertIsNotNone(child_env, "All subprocesses must set explicit env")
-            for name in ("GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN"):
+            for name in ("GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN", "LF_GH_READ_TOKEN"):
                 self.assertNotIn(name, child_env)
             observed.append(args[0])
             return real_run(*args, **kwargs)
         with patch.dict(os.environ, {"GH_TOKEN": "secret",
                                       "GITHUB_TOKEN": "other",
-                                      "ACTIONS_RUNTIME_TOKEN": "third"}), \
+                                      "ACTIONS_RUNTIME_TOKEN": "third",
+                                      "LF_GH_READ_TOKEN": "fourth"}), \
              patch.object(merge.subprocess, "run", side_effect=scrubbed_run):
             merged = merge.prepare_merge(self.root, main, head)
         self.assertGreaterEqual(len(observed), 10)
