@@ -1748,11 +1748,11 @@ def main() -> int:
             **(_rule_coverage().public(a.rule_coverage) if getattr(a, "rule_coverage", None) is not None
                else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
-        print(str(exc))
         # CHG-1232: what this rejection costs, and the only form of the code
         # that may leave the session (exam_rounds.py).
         from pilot.orchestrator.exam_rounds import result_line
         print(result_line(str(exc), getattr(a, "phase", "PREFLIGHT")), file=sys.stderr)
+        print(str(exc))
         visual_hint(ROOT, a.request, a.task, str(exc))
         return 1
     print(json.dumps({"status": "EXAM_READY_TO_PUBLISH", "task": a.task,
