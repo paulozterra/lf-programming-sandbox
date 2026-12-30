@@ -1,0 +1,121 @@
+{
+  "area": "BACKEND",
+  "note": "Reglas de negocio del lote copiadas del paquete A9 del pedido. Son obligatorias y prevalecen sobre cualquier suposición; las reglas técnicas (STD-*) están en lf_rules.md.",
+  "requirements": [
+    {
+      "acceptance_checks": [
+        "Pendientes y operaciones recientes se piden a GET /api/saly/home?corporation=<código>&company=<código o all> con el token. El servidor valida el alcance: si no está autorizado responde 403. Los pendientes vienen sumados por tipo; sin permiso approvals el campo tasks viene null. Las operaciones vienen ya ordenadas de la más nueva a la más antigua, máximo 3; sin permiso history el campo recent_operations viene null."
+      ],
+      "evidence_refs": [
+        "supabase://lf_ops.reglas/9453"
+      ],
+      "outcome": "Pendientes y operaciones recientes se piden a GET /api/saly/home?corporation=<código>&company=<código o all> con el token. El servidor valida el alcance: si no está autorizado responde 403. Los pendientes vienen sumados por tipo; sin permiso approvals el campo tasks viene null. Las operaciones vienen ya ordenadas de la más nueva a la más antigua, máximo 3; sin permiso history el campo recent_operations viene null.",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-HOME-API",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "rules": [
+        {
+          "categoria": "api",
+          "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+          "source_ref": "supabase://lf_ops.reglas/9453",
+          "source_status": "VIGENTE",
+          "titulo": "Datos de Inicio por alcance",
+          "valor_config": {
+            "auth": "Authorization: Bearer",
+            "contract_profile_refs": [
+              "P1.1",
+              "P1.2",
+              "P1.3",
+              "P1.4",
+              "P1.5",
+              "P1.7",
+              "P1.9",
+              "P1.10",
+              "P1.12",
+              "P1.13",
+              "P1.14"
+            ],
+            "errors": {
+              "401": "SBX-SALY-LOGIN-R-INT-SESSION-ISSUE.transport.rejection (ficha del login v6.4)",
+              "403": {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-HOME-E-FORBIDDEN",
+                  "trace_code": "string"
+                }
+              },
+              "500": {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-HOME-E-UNEXPECTED",
+                  "trace_code": "string"
+                }
+              },
+              "503": {
+                "body": {
+                  "correlation_id": "string",
+                  "error_code": "SBX-SALY-HOME-E-LOAD",
+                  "trace_code": "string"
+                }
+              }
+            },
+            "invalid_request_handling": {
+              "cases": [
+                "falta corporation o company",
+                "código inexistente o no autorizado",
+                "company que no pertenece a la corporación"
+              ],
+              "schema_validation_error_responses": "DENY: el contrato no declara 400 ni 422",
+              "server_response": "403 con SBX-SALY-HOME-E-FORBIDDEN"
+            },
+            "method": "GET",
+            "obligation_areas": [
+              "BACKEND",
+              "FRONTEND"
+            ],
+            "origin": "SANDBOX_PROPOSAL",
+            "query": {
+              "company": "código autorizado o all",
+              "corporation": "código autorizado"
+            },
+            "query_required": [
+              "corporation",
+              "company"
+            ],
+            "response": {
+              "body": {
+                "recent_operations": [
+                  {
+                    "company_code": "string",
+                    "company_name": "string",
+                    "label": "string",
+                    "operation_date": "YYYY-MM-DD",
+                    "status": "string"
+                  }
+                ],
+                "scope": {
+                  "company": "string | all",
+                  "corporation": "string",
+                  "label": "string"
+                },
+                "tasks": [
+                  {
+                    "count": "entero > 0",
+                    "label": "string",
+                    "task_type": "LOAD_REQUESTS | HR_EXCEPTIONS"
+                  }
+                ]
+              },
+              "http_status": 200,
+              "recent_operations_max": 3,
+              "recent_operations_without_permission": null,
+              "tasks_without_permission": null
+            },
+            "route": "/api/saly/home"
+          }
+        }
+      ]
+    }
+  ],
+  "run": "req-1673",
+  "schema_version": "LF_LOT_BUSINESS_RULES_V1"
+}
