@@ -1945,8 +1945,29 @@
       "requirement_ids": [],
       "rule_codes": [],
       "status": "NO_DERIVABLE"
+    },
+    {
+      "area": "BACKEND",
+      "endpoints": [],
+      "files": [
+        {
+          "path": "apps/time-service/src/test/java/lf/sandbox/time/sbxsalyhome/SolK2c3b78437dc2CharacterizationTest.java",
+          "sha256": "4f580f6f80ee53a9cc7d12669730b560896cb965184581ae6c14e5baf7db8331"
+        }
+      ],
+      "lot": "SOL-K2c3b78437dc2",
+      "lot_kind": "CHARACTERIZATION",
+      "merge_sha": "e66f51c75b426a0d19ff562f80bec0f5fe0b4761",
+      "reasons": [
+        "CHARACTERIZATION_NOT_IMPLEMENTATION",
+        "CONTRACT_ENDPOINTS_NOT_DERIVABLE"
+      ],
+      "request": "req-1673",
+      "requirement_ids": [],
+      "rule_codes": [],
+      "status": "NO_DERIVABLE"
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "841bec821742e8cbbccd03640048b6096fa93933"
+  "source_main_sha": "e66f51c75b426a0d19ff562f80bec0f5fe0b4761"
 }
