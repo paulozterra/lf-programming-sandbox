@@ -1329,6 +1329,8 @@ def check_defect_coverage(root: Path, a, derivation: dict | None, v2: bool) -> l
         if path is not None:
             raise ExamBlocked("EXAM_DEFECT_COVERAGE_ONLY_FOR_NEW_EXAM")
         return None
+    if path is None and lot_defects(root, a, {})[1] is None:
+        return None   # a request without the policy: nothing else is read
     defects, mode = lot_defects(root, a, lot_row(root, a.request, a.task))
     if not defects and path is None:
         return None
