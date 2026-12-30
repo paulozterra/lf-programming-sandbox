@@ -1,0 +1,13 @@
+{
+ "task_pack_sha256": "2793669dbdbcf577825406db25ead761cd09b9261773878cdd055322453f9380",
+ "proposal_sha256": "fc38ee186e3e4cd0a9afd238db9bb3e1176a09a78a6976195d713ca45a29d86b",
+ "proposal": {
+  "schema_version": 1,
+  "summary": "Home API: una consulta con corporation o company que contiene NUL (%00) se responde 403 SBX-SALY-HOME-E-FORBIDDEN en lugar de 500 por el rechazo de la base; mismo resultado que faltante o vacío. Sin otros cambios de comportamiento.",
+  "patch": "diff --git a/apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java b/apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java\n--- a/apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java\n+++ b/apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java\n@@ -54,7 +54,7 @@\n \n     public HomeResponse home(String authorization, String corporation, String company) {\n         AuthorizedSession session = authorize(authorization);\n-        if (corporation == null || corporation.isBlank() || company == null || company.isBlank()) {\n+        if (invalidCode(corporation) || invalidCode(company)) {\n             throw new ForbiddenException();\n         }\n         boolean allCompanies = ALL_COMPANIES.equals(company);\n@@ -82,6 +82,11 @@\n         return new HomeResponse(operations, new Scope(company, corporation, label), tasks);\n     }\n \n+    /** A missing, blank or NUL-bearing code is an invalid request (the database cannot store NUL in text). */\n+    private static boolean invalidCode(String code) {\n+        return code == null || code.isBlank() || code.indexOf('\\u0000') >= 0;\n+    }\n+\n     private List<String> permissions(String profile) {\n         return jdbc.query(\n                 \"SELECT permission FROM sbx_saly_profile_permissions WHERE profile = ? ORDER BY id\",\n",
+  "changed_paths": [
+   "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java"
+  ]
+ },
+ "author": "CLAUDE_NATIVE"
+}
