@@ -694,4 +694,4 @@
 | CHG-2045 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1702 |
 | CHG-2046 | EDITORIAL | CP3.5: integración verificada nativa req1673frontend4 (run 52820876793) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1703 |
 | CHG-2048 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1706 |
-| CHG-2049 | ADDITIVE | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra |  |
+| CHG-2049 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra |  |
