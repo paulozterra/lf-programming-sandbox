@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
@@ -22,9 +23,47 @@ def deny(reason):
     raise DependencyBlocked(reason)
 
 
-def policy():
+# CHG-1141 (E3 B2): the sandbox keeps POLICY; every other project has its own
+# list here and never inherits the sandbox's paths or dependencies.
+PROJECT_POLICIES = "pilot/orchestrator/dependency_allowlists"
+MANAGED = "MANAGED"   # the version comes from the target's imported BOM
+
+
+def policy_ref(project=None):
+    """Repository path of the project's list (the active project's by default)."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pilot.config import project_config
     try:
-        data = json.loads(POLICY.read_text(encoding="utf-8"))
+        name = project or project_config.active_project(root=project_config.CONFIG_ROOT)
+    except project_config.ProjectConfigError:
+        deny("T3_ALLOWLIST_INVALID")
+    if name == project_config.LEGACY_COMMANDS_PROJECT:
+        return "pilot/orchestrator/" + POLICY.name
+    return f"{PROJECT_POLICIES}/{name}.json"
+
+
+def policy_file(project=None):
+    ref = policy_ref(project)
+    if not ref.startswith(PROJECT_POLICIES + "/"):
+        return POLICY
+    path = ROOT / ref
+    if path.is_symlink() or not path.is_file():
+        deny("T3_ALLOWLIST_PROJECT_MISSING")
+    return path
+
+
+def allowed_paths(config):
+    """The exact files an INFRA lot may write."""
+    targets = config["targets"].values()
+    return (set(config["database"]["config_files"]) | {t["manifest"] for t in targets}
+            | {t["lockfile"] for t in targets if t.get("lockfile")})
+
+
+def policy(project=None):
+    source = policy_file(project)
+    try:
+        data = json.loads(source.read_text(encoding="utf-8"))
     except (ValueError, OSError):
         deny("T3_ALLOWLIST_INVALID")
     if (data.get("schema_version") != "T3_DEPENDENCY_ALLOWLIST_V1"
@@ -37,11 +76,16 @@ def policy():
     for target, spec in data["targets"].items():
         if target not in ("maven", "npm") or not isinstance(spec.get("dependencies"), list):
             deny("T3_ALLOWLIST_INVALID")
+        bom = spec.get("bom")
+        if (spec.get("version_strategy") == "BOM") != (bom is not None) or (bom is not None and (
+                target != "maven" or not isinstance(bom, dict) or set(bom) != {"group_id", "artifact_id"})):
+            deny("T3_ALLOWLIST_INVALID")
         for item in spec["dependencies"]:
             if (not isinstance(item, dict) or not isinstance(item.get("id"), str)
                     or not SAFE_ID.fullmatch(item["id"])
                     or not isinstance(item.get("version"), str)
-                    or not re.fullmatch(r"[0-9]+(?:[.][0-9]+)*(?:[.-][a-zA-Z0-9]+)*", item["version"])
+                    or not (item["version"] == MANAGED if bom is not None else
+                            re.fullmatch(r"[0-9]+(?:[.][0-9]+)*(?:[.-][a-zA-Z0-9]+)*", item["version"]))
                     or item["id"] in seen):
                 deny("T3_ALLOWLIST_INVALID")
             seen.add(item["id"])
@@ -61,6 +105,20 @@ def _manifest(root, name):
     return p.read_text(encoding="utf-8")
 
 
+def _bom_imported(tree, ns, bom):
+    """The manifest imports the BOM at one exact version (literal or property)."""
+    found = [e for e in tree.findall("m:dependencyManagement/m:dependencies/m:dependency", ns)
+             if (e.findtext("m:groupId", "", ns), e.findtext("m:artifactId", "", ns))
+             == (bom["group_id"], bom["artifact_id"])]
+    if len(found) != 1 or found[0].findtext("m:scope", "", ns) != "import":
+        return False
+    version = found[0].findtext("m:version", "", ns).strip()
+    prop = re.fullmatch(r"[$][{]([A-Za-z0-9._-]+)[}]", version)
+    if prop:
+        version = tree.findtext("m:properties/m:" + prop[1], "", ns).strip()
+    return re.fullmatch(r"[0-9]+(?:[.][0-9]+)+(?:[.-][a-zA-Z0-9]+)*", version) is not None
+
+
 def installed(root, config):
     observed = {}
     targets = config["targets"]
@@ -71,11 +129,13 @@ def installed(root, config):
         except ET.ParseError:
             deny("T3_POM_INVALID")
         ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+        bom = targets["maven"].get("bom")
+        managed = bom is not None and _bom_imported(tree, ns, bom)
         for entry in tree.findall("m:dependencies/m:dependency", ns):
             g = entry.findtext("m:groupId", default="", namespaces=ns)
             a = entry.findtext("m:artifactId", default="", namespaces=ns)
             v = entry.findtext("m:version", default=None, namespaces=ns)
-            observed[("maven", g, a)] = v
+            observed[("maven", g, a)] = MANAGED if v is None and managed else v
     if "npm" in targets:
         pkg = json.loads(_manifest(root, targets["npm"]["manifest"]))
         if not isinstance(pkg, dict):
@@ -181,6 +241,6 @@ def infra_atom(package, atoms, root=ROOT):
         "outcome_id": "OUTCOME-INFRA-" + signature,
         "business_outcome": "Preparar únicamente dependencias permitidas y configuración de base trazada",
         "missing_dependencies": missing,
-        "policy_ref": "pilot/orchestrator/dependency_allowlist_v1.json",
+        "policy_ref": policy_ref(),
         "source_refs": sorted({x.get("front_id", "") for x in impacted if x.get("front_id")})
     }

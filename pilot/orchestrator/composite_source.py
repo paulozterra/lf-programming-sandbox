@@ -206,7 +206,8 @@ def layer_entries(repo: Path, sha: str, *, project: str, request: str,
 
     profile = f"{project_config.CONFIG_DIR}/{project}.json"
     entries = {}
-    for path in (*TOOLS, profile):
+    # CHG-1141: the project's own dependency list; infra_lot reads it there.
+    for path in (*TOOLS, profile, f"pilot/orchestrator/dependency_allowlists/{project}.json"):
         found = _tree(repo, sha, path)
         if set(found) != {path}:
             _deny("COMPOSITE_LAYER_MISSING:" + path)

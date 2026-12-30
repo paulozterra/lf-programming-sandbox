@@ -188,11 +188,9 @@ def select_area(paths: list[str], declared: str) -> str:
     if declared == "INFRA":
         # An INFRA task is explicitly a BACKEND-profile alias, restricted
         # to allowlisted configuration files, never an arbitrary multi-area task.
-        rule_path = Path(__file__).resolve().parents[1] / "orchestrator/dependency_allowlist_v1.json"
-        allowlist = json.loads(rule_path.read_text(encoding="utf-8"))
-        allowed = set(allowlist["database"]["config_files"]) | {
-            x["manifest"] for x in allowlist["targets"].values()} | {
-            allowlist["targets"]["npm"]["lockfile"]}
+        from pilot.orchestrator import infra_lot
+        allowlist = json.loads(infra_lot.policy_file().read_text(encoding="utf-8"))
+        allowed = infra_lot.allowed_paths(allowlist)
         if (allowlist.get("schema_version") != "T3_DEPENDENCY_ALLOWLIST_V1"
                 or not set(paths).issubset(allowed)
                 or len(set(paths)) != len(paths)):

@@ -1021,10 +1021,7 @@ def _t3_infra_lots(package, fixture, lots):
     if missing != atom["missing_dependencies"]:
         blocked("T3_DEPENDENCY_DRIFT")
     paths = atom.get("paths", [])
-    configured = allowlist["database"]["config_files"]
-    allowed = set(configured) | {
-        x["manifest"] for x in allowlist["targets"].values()} | {
-        allowlist["targets"]["npm"]["lockfile"]}
+    allowed = infra_lot.allowed_paths(allowlist)
     if (not paths or len(paths) > allowlist["infra"]["max_changed_files"]
             or len(paths) != len(set(paths)) or set(paths) - allowed):
         blocked("T3_INFRA_SCOPE_INVALID")

@@ -1,0 +1,49 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1141",
+  "title": "E3 B2: cada proyecto declara qué rutas y cuántas puede escribir un lote; saly deja de chocar con las listas del sandbox",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (30/12/2026): preparar en borrador el grupo B de E3 (soporte de Quarkus en la ruta). No incluye integrar ni encender saly."
+  },
+  "reason": "Segundo cambio del grupo B de E3. Cierra lo que CHG-1128 dejó comprobado: `infra_validate` rechazaba los lotes DATA (T3_DATA_MIGRATION_PATH_INVALID) e INFRA (T3_BASE_MANIFEST_MISSING) de `saly`, porque la única lista era la del sandbox.\n\n**Qué cambia.**\n- **Dependencias y archivos de INFRA y DATA:** `infra_lot.policy()` toma la lista del proyecto activo. La del sandbox es la misma de siempre (`dependency_allowlist_v1.json`); la de `saly` está en `dependency_allowlists/saly.json`. Un proyecto sin lista se detiene (T3_ALLOWLIST_PROJECT_MISSING). `allowed_paths` reemplaza cuatro copias del mismo cálculo.\n- **Dependencias sin versión propia:** `version_strategy: BOM`. Se aceptan solo si el `pom.xml` importa el BOM declarado con una versión exacta; una versión escrita a mano en la dependencia se rechaza.\n- **Rutas que planifica T1:** `atomize_routes/<proyecto>.json`. `saly` declara DATA con su reversa y BACKEND: un lote por capacidad con seis archivos por capa (dominio, puertos de entrada y salida, servicio, recurso y adaptador), según la decisión D4 del owner del 30/12/2026; si no cabe, se divide. FRONTEND no está declarado: se detiene con ATOM_ROUTES_AREA_NOT_DECLARED:FRONTEND, en vez de planificar carpetas del sandbox.\n- **Archivos por lote:** `lot_policy.max_lot_files` opcional, de 6 a 12. Nadie lo declara: el tope sigue en 6.\n- **Primer contrato de un producto:** puede crear `contracts/`, que `saly-main` todavía no tiene.\n- **Espacio compuesto (CHG-1128):** la capa suma la lista del proyecto.\n\n**Regla 8.** Para el sandbox: misma lista, mismas rutas de T1, mismo tope y la misma exigencia de que `contracts/` exista; hay pruebas de cada una.\n\n**Sin probar.** Un pedido real de `saly`; el destino sigue apagado.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/project_config.py",
+      "pilot/orchestrator/atomize.py",
+      "pilot/orchestrator/atomize_routes/saly.json",
+      "pilot/orchestrator/composite_source.py",
+      "pilot/orchestrator/dependency_allowlists/saly.json",
+      "pilot/orchestrator/frontend_routes.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/infra_lot.py",
+      "pilot/orchestrator/native_lot_binding.py",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1141_project_scope.py",
+      "pilot/worker_v08/lot_preflight.py",
+      "pilot/worker_v08/register_task_context.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1141.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

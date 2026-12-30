@@ -65,6 +65,9 @@ AREAS = frozenset(AREA_ORDER)
 CONTROL_PLANE_PROTECTED = (".github/**", ".lf/**", "pilot/**", "vendor/**")
 AREA_KEYS = frozenset({"write_prefixes", "project_roots"})
 LOT_POLICY_AREA_KEYS = frozenset({"unprotect", "unprotect_if_written", "protect", "context_files"})
+# CHG-1141: how many files one lot may write. Absent: 6, as before.
+DEFAULT_LOT_FILES = 6
+MAX_LOT_FILES = 12
 REQUIRED_TOP = frozenset({
     "schema_version", "project_id", "storage", "components", "areas",
     "lot_policy", "protected_paths", "write_roots",
@@ -323,7 +326,13 @@ def _lot_policy(value: object, root: Path) -> None:
     protected_base applies to every lot; an area may only unprotect entries of
     the base (never invent a hole), and add globs or exact context files.
     """
-    value = _object(value, frozenset({"protected_base", "areas"}))
+    keys = frozenset({"protected_base", "areas"})
+    if type(value) is dict and "max_lot_files" in value:
+        keys |= {"max_lot_files"}
+        if (type(value["max_lot_files"]) is not int
+                or not DEFAULT_LOT_FILES <= value["max_lot_files"] <= MAX_LOT_FILES):
+            _deny()
+    value = _object(value, keys)
     base = _paths(value["protected_base"], root, glob=True)
     if not set(CONTROL_PLANE_PROTECTED) <= set(base):
         _deny()
@@ -801,6 +810,11 @@ def all_test_roots(project: str | None = None) -> tuple[str, ...]:
 
 def lot_policy(project: str | None = None) -> dict:
     return _repo_config(project)["lot_policy"]
+
+
+def lot_file_limit(project: str | None = None) -> int:
+    """CHG-1141: the files one lot of the project may write."""
+    return lot_policy(project).get("max_lot_files", DEFAULT_LOT_FILES)
 
 
 def area_components(area: str, project: str | None = None) -> list[tuple[str, dict]]:
