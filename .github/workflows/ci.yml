@@ -598,6 +598,9 @@ jobs:
       # CHG-1222 (E2-b): the saly product's profile, inert until its destination is enabled.
       - name: CHG-1222 saly profile (inert)
         run: python3 -m pytest -q pilot/config/test_chg1222_saly_profile.py -p no:cacheprovider
+      # CHG-1243: what a finding still lacks can be recorded in a later one (RECORDED_IN).
+      - name: CHG-1243 a defect recorded in a later finding is not inherited twice
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1243_recorded_in.py -p no:cacheprovider
       # CHG-1125: a later audit closes the findings it verified as corrected, and an
       # audit with open defects gets its correction request (correccion-auditoria issue).
       - name: CHG-1125 audit findings back to correction

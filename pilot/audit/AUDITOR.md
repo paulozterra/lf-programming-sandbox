@@ -144,6 +144,17 @@ brief y `pilot/runs/<pedido>/ficha_gaps.json` listan lo que la ficha no define.
   de corte del pedido; cuando la ficha la define, el hallazgo vuelve a contar (`HALLAZGO_FICHA_DEFINIDA_REABRE`).
   El auditor no edita ese registro.
 
+## 3.3.1 Lo que falta quedó en un hallazgo posterior (CHG-1243)
+Cuando una auditoría posterior confirma con otro hallazgo lo que le falta a uno anterior, **el owner** puede cerrar el
+anterior con una fila `"resolution": "RECORDED_IN"` en `pilot/registry/finding_closures.json` (esquema
+`T7_FINDING_CLOSURES_V4`: `recorded_in`, `justification`). No significa «corregido»: evita que el siguiente pedido
+reciba el mismo defecto dos veces.
+- Vale solo si `recorded_in` es un `DEFECT` `CONFIRMED` de un pedido **posterior**, de la **misma regla** y la misma
+  área, en el commit de corte (`HALLAZGO_RECOGIDO_EN`). Si no, el anterior sigue abierto
+  (`HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE`).
+- El hallazgo posterior sigue su propio camino: queda abierto hasta que se corrija o el owner lo cierre.
+- El auditor no edita ese registro: si dos hallazgos se repiten, lo dice en su resumen.
+
 ## 3.4 Reparto con la revisión UX (CHG-1007)
 Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revisión después de integrar el FRONTEND
 (issue `UX_REVIEW: <ficha> (<pedido>)`, sección "Revisión UX" del H_REPORT). El reparto es este:

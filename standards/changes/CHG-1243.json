@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1243",
+  "title": "Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Auditoría de req-1673 (#1711): T7 contaría 10 defectos abiertos del Home, 5 de req-1571 repetidos o ya corregidos y 5 de req-1673."
+  },
+  "reason": "Encargo del owner (30/12/2026, 18:38, hora de Lima; respuesta «1,2,3 si», donde el punto 3 era «Defectos antiguos del Home: recomiendo Sí, cerrar los cinco»). Esa respuesta autoriza cerrar los cinco y preparar este cambio en borrador; no incluye integrar este PR ni crear el pedido de corrección.\n\n**Qué pasaba.** La auditoría de req-1673 confirmó con hallazgos nuevos lo que les faltaba a cuatro defectos de req-1571. Los dos juegos quedaban abiertos, así que el siguiente pedido recibiría cada defecto dos veces. El registro de cierres solo admitía corrección, riesgo aceptado o brecha de ficha: ninguno describe ese caso, y anotarlos como corregidos sería falso.\n\n**Qué cambia.**\n1. `finding_closures.json` admite el esquema V4 con filas `RECORDED_IN` del owner: `recorded_in` y `justification`. La fila cierra el hallazgo anterior solo si el otro es un DEFECT CONFIRMED de un pedido posterior, de la misma regla y la misma área, en el commit de corte. Si no, el anterior sigue abierto. Como solo apunta a un pedido posterior, no puede haber ciclos.\n2. T7 lo anota en su registro (`HALLAZGO_RECOGIDO_EN` o `HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE`). El issue de corrección que se cierra por esto dice dónde quedó lo que falta y que no está corregido.\n3. Cinco filas para el Home: `req-1571:F-BE-NUL-QUERY-500`, corregido en #1696 y medido por la auditoría de req-1673 (403 en los dos casos); y cuatro recogidos en req-1673: `F-FE-EXPIRED-NO-REFERENCE-CODE`, `F-FE-FOLLOWUP-TEXT-MISSING-MOBILE`, `F-FE-GATEWAY-AS-UNEXPECTED` y `F-FE-HARDCODED-MEASURES`.\n4. `AUDITOR.md` §3.3.1 lo explica.\n\n**Es general.** Sirve para cualquier pedido y regla; el Home solo aporta filas de datos.\n\n**Qué se conserva (regla 8).** Las filas y los esquemas V1, V2 y V3 se leen igual. Ningún defecto desaparece: el posterior sigue abierto hasta que se corrija o el owner lo cierre. Un registro mal formado sigue deteniendo T7.\n\n**Relación con CHG-1237 (#1715).** Aquel deja que una auditoría futura cierre un defecto por separado; este cubre defectos que ya quedaron repetidos. No tocan los mismos archivos de código.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1243_recorded_in.py`. Dos pruebas anteriores se actualizan porque fijan el inventario del registro y la primera versión de esquema desconocida (ahora V5). Con los informes reales, los defectos abiertos del Home pasan de 10 a 5, los de req-1673.\n\n**Lo que no se probó.** Un pedido real de corrección con estas filas.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/correction_request.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_chg1243_recorded_in.py",
+      "pilot/orchestrator/test_rule_coverage.py",
+      "pilot/orchestrator/test_t7_accepted_risk.py",
+      "pilot/registry/finding_closures.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1243.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}
