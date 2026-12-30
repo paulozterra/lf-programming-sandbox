@@ -45,6 +45,12 @@ owner decides. A claim without LIVENESS_MARKER (posted before this procedure)
 never expires, as before. Only comments of trusted accounts count (author
 association OWNER, MEMBER or COLLABORATOR; the route bot for its own
 comments): anyone can comment on a public issue.
+
+CHG-1232: a rejection before the exam ran, or of the environment, does not
+spend a vuelta; it has its own limit (exam_rounds.py). The ALIVE comment then
+also carries both counts (SPENT_MARK), so a session that takes the task again
+goes on from them: ``claim_status`` gives them, and the claim check prints
+them as ``spent`` with ``--task`` (same single read).
 """
 from __future__ import annotations
 
@@ -86,6 +92,10 @@ LIMIT_MARK = re.compile(r"<!-- LF_EXAMINER_CLAIM_EXPIRED_LIMIT:([a-z][a-z0-9_-]{
 EXPIRY_MINUTES = 90
 MAX_RETAKES = 2
 MAX_ROUNDS = 3
+# CHG-1232: rejections that do not spend a vuelta, each with its own limit.
+SPENT_MARK = re.compile(r"<!-- LF_EXAMINER_SPENT:([a-z][a-z0-9_-]{0,31}):([0-9]{1,2}):([0-9]{1,2}) -->")
+MAX_PREFLIGHT = 6
+MAX_ENVIRONMENT = 3
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
@@ -200,6 +210,11 @@ def claim_status(comments: list, task: str, now: datetime,
     rounds = [int(m.group(2)) for r in rows if _trusted(r)
               for m in ALIVE_MARK.finditer(str(r.get("body") or "")) if m.group(1) == task]
     out = {"rounds_spent": max(0, max(rounds, default=0) - 1), "retakes": retakes}
+    marks = [(int(m.group(2)), int(m.group(3))) for r in rows if _trusted(r)
+             for m in SPENT_MARK.finditer(str(r.get("body") or "")) if m.group(1) == task]
+    if marks:   # CHG-1232: absent when nothing of the kind was spent
+        out["preflight_spent"] = max(p for p, _ in marks)
+        out["environment_spent"] = max(e for _, e in marks)
     segment = [r for r in rows if not cuts or _key(r) > _key(cuts[-1])]
     claims = [r for r in segment if _trusted(r) and _starts(r, CLAIM)]
     if not claims:
@@ -253,12 +268,27 @@ def still_holds(comments: list, own_id: int, task: str) -> str:
     return "HOLD"
 
 
-def alive_body(task: str, round_number: int) -> str:
-    """The examiner's signal at the start of round `round_number` (no exam content)."""
+def alive_body(task: str, round_number: int, preflight: int = 0, environment: int = 0) -> str:
+    """The examiner's signal at the start of round `round_number` (no exam
+    content). CHG-1232: with what was spent without running the exam, if any."""
     if not (1 <= round_number <= MAX_ROUNDS):
         raise ValueError("ROUND_INVALID")
-    return (f"{ALIVE} (vuelta {round_number}/{MAX_ROUNDS}).\n"
+    if not (0 <= preflight <= MAX_PREFLIGHT and 0 <= environment <= MAX_ENVIRONMENT):
+        raise ValueError("SPENT_INVALID")
+    body = (f"{ALIVE} (vuelta {round_number}/{MAX_ROUNDS}).\n"
             f"<!-- LF_EXAMINER_ALIVE:{task}:{round_number} -->")
+    if preflight or environment:
+        body += (f"\nSin gastar vuelta: controles previos {preflight}/{MAX_PREFLIGHT}, "
+                 f"fallos de entorno {environment}/{MAX_ENVIRONMENT}.\n"
+                 f"<!-- LF_EXAMINER_SPENT:{task}:{preflight}:{environment} -->")
+    return body
+
+
+def spent(comments: list, task: str) -> dict:
+    """CHG-1232: what the current round of `task` has already spent."""
+    status = claim_status(comments, task, datetime.now(timezone.utc))
+    return {"execution": status["rounds_spent"], "preflight": status.get("preflight_spent", 0),
+            "environment": status.get("environment_spent", 0)}
 
 
 def _comments(repo: str, issue: int) -> tuple[list, int]:
@@ -285,7 +315,7 @@ def main(argv=None) -> int:
     p.add_argument("--settle", type=int, default=SETTLE_SECONDS)
     p.add_argument("--still-holds", action="store_true",
                    help="CHG-1045: is --comment-id (own claim) still the holder? (needs --task)")
-    p.add_argument("--task")
+    p.add_argument("--task", help="with a claim check: also print what the round already spent")
     a = p.parse_args(argv)
     if a.still_holds:
         if not a.task or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", a.task):
@@ -300,16 +330,18 @@ def main(argv=None) -> int:
         print(json.dumps({"issue": a.issue, "comment_id": a.comment_id, "verdict": verdict}))
         return 0 if verdict == "HOLD" else 3 if verdict.startswith("LOST") else 2
     time.sleep(max(0, min(a.settle, 60)))
-    calls = 0
+    calls, extra = 0, {}
     try:
         comments, calls = _comments(a.repo, a.issue)
         verdict = decide(comments, a.comment_id)
+        if a.task:
+            extra = {"spent": spent(comments, a.task)}
     except (subprocess.SubprocessError, OSError, ValueError) as exc:
         known = str(exc) if str(exc) in ("COMMENTS_INVALID", "TOO_MANY_COMMENTS") else None
         verdict = "CLAIM_UNVERIFIED:" + (known or ("COMMENTS_INVALID" if isinstance(exc, ValueError)
                                                    else "GITHUB_READ"))
     print(f"API_CALLS:EXAMINER_CLAIM:{calls}", file=sys.stderr)
-    print(json.dumps({"issue": a.issue, "comment_id": a.comment_id, "verdict": verdict}))
+    print(json.dumps({"issue": a.issue, "comment_id": a.comment_id, "verdict": verdict, **extra}))
     return 0 if verdict == "CLAIM_WON" else 3 if verdict.startswith("CLAIM_LOST") else 2
 
 

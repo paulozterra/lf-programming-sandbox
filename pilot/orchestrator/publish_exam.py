@@ -511,8 +511,24 @@ def _outcome(result) -> str:
     return reason + ":" + (str(code) if type(code) is int else "none")
 
 
+def _exam_outcome(result, signal: dict, causes: dict | None) -> str:
+    """CHG-1232: like _outcome, but an environment failure says its closed
+    cause instead of a number: ``ENV:<cause>`` when the exam ended with an
+    ``env:`` code (the common start's own cause, the one its trace declares,
+    or CAUSA_NO_DECLARADA) or could not even be launched."""
+    from pilot.orchestrator.exam_convention_v2 import ENV_UNDECLARED, env_cause
+    if getattr(result, "status", None) == "BLOCKED":
+        return "ENV:NO_SE_PUDO_LANZAR"
+    code = getattr(result, "returncode", None)
+    if (getattr(result, "reason", None) != "EXIT_NONZERO" or type(code) is not int
+            or str(code) not in signal or signal[str(code)] is not None):
+        return _outcome(result)
+    return "ENV:" + (env_cause(getattr(result, "stderr", None))
+                     or (causes or {}).get(str(code)) or ENV_UNDECLARED)
+
+
 def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path],
-                python: str, signal: dict) -> dict:
+                python: str, signal: dict, causes: dict | None = None) -> dict:
     """Reference: PASS. Each mutant: FAIL + EXIT_NONZERO + a reserved code
     mapped to an obligation (timeout, output limit, start failure, exception
     or an env: code do not count). Cleanup is checked after every run and
@@ -529,7 +545,8 @@ def exercise_v2(raw: bytes, worktree: Path, reference: Path, mutants: list[Path]
             _reset_case_database()
             results[label], seconds[label] = run_oracle_v2(raw, case, python)
     if results["reference"].status != "PASS":
-        raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS:" + _outcome(results["reference"]))
+        raise ExamBlocked("EXAM_REFERENCE_DOES_NOT_PASS:"
+                          + _exam_outcome(results["reference"], signal, causes))
     weak = sorted(k for k, result in results.items()
                   if k != "reference" and not functional_failure(result, signal))
     if weak:
@@ -588,6 +605,17 @@ def cases_note(script: str, signal: dict | None, new_exam: bool) -> str | None:
     if len({o for o in signal.values() if o is not None}) < 2:
         return None
     return "EXAM_NOTE:SIN_CASOS"
+
+
+def screen_note(root: Path, a, script: str, v2: bool) -> str | None:
+    """CHG-1232, first step (a note, not a block): a NEW FRONTEND exam that
+    starts processes by itself does not get the common start's retry, full
+    close nor its public cause."""
+    from pilot.orchestrator.exam_convention_v2 import _names, uses_screen
+    if not _new_exam(a, v2) or uses_screen(script) or "lf_popen" not in _names(script):
+        return None
+    folder = storage_path("requests_root", root=root) / a.request
+    return "EXAM_NOTE:SIN_ARRANQUE_COMUN" if lot_area(folder, a.task) == "FRONTEND" else None
 
 
 def time_budget(visible_seconds: float, hidden_seconds: float) -> None:
@@ -812,7 +840,11 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
                     # CHG-1026: the Worker kills it at the same size (req1426backend2).
                     raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name + ":" + OUTPUT_LIMIT_EXCEEDED)
                 if code != 0:
-                    raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name)
+                    # CHG-1232: the browser gate says when the app or the
+                    # browser did not start; that is not the reference's content.
+                    start = VISIBLE_START["cause"] if BROWSER_GATE in argv else None
+                    raise ExamBlocked("EXAM_REFERENCE_FAILS_VISIBLE:" + name
+                                      + (":" + start if start else ""))
             elapsed = time.monotonic() - started
         finally:
             if subreaper:
@@ -822,6 +854,15 @@ def visible_preflight(root: Path, request: str, task: str, worktree: Path,
 
 
 OUTPUT_LIMIT_EXCEEDED = "OUTPUT_LIMIT_EXCEEDED"
+# CHG-1232: the browser gate's own last word when the last visible command
+# ended because the app or the browser did not start; None otherwise.
+VISIBLE_START = {"cause": None}
+
+
+def _start_cause(output) -> str | None:
+    from pilot.orchestrator.exam_rounds import APP_START
+    lines = _tail(output).split()
+    return lines[-1] if lines and lines[-1] in APP_START else None
 
 
 def visible_env(runtime_root: Path | None = None) -> dict:
@@ -877,6 +918,7 @@ def _visible_command(argv: list, case: Path, timeout: int, task: str | None = No
     import time
     from pilot.worker_v08.worker_db_env import TASK_NAME
     started = time.monotonic()
+    VISIBLE_START["cause"] = None
 
     def timed(ended: str, output=None) -> None:
         if CLEANUP_DIAGNOSTIC is not None:
@@ -936,6 +978,7 @@ def _run_visible(argv, case, env, output, timeout, max_output, timed, signal, ti
         return OUTPUT_LIMIT_EXCEEDED
     timed("EXIT:" + str(code), output)
     if code != 0:
+        VISIBLE_START["cause"] = _start_cause(output)
         _diagnose(argv, "EXIT:" + str(code), output)
     return code
 
@@ -967,6 +1010,9 @@ def visual_hint(root: Path, request: str, task: str, code: str) -> bool:
     """Print VISUAL_HINT (stderr) for a visual lot's empty or visibly failing
     reference. Anything unreadable prints nothing: the verdict never changes."""
     if not any(code == c or code.startswith(c + ":") for c in VISUAL_HINT_CODES):
+        return False
+    from pilot.orchestrator.exam_rounds import APP_START
+    if code.rsplit(":", 1)[-1] in APP_START:   # CHG-1232: the start, not the content
         return False
     try:
         from pilot.ux import visual_ledger
@@ -1466,7 +1512,9 @@ def rehearse(root: Path, a, v2: bool):
     CHG-0755: one function shared by main() and the examiner canary
     (exam_canary.py), so the canary exercises exactly this sequence.
     ``root`` is the data root of the request (ROOT in main()).
-    Returns (raw oracle, results, signal)."""
+    Returns (raw oracle, results, signal). CHG-1232: ``a.phase`` says how far
+    it went (PREFLIGHT, ENVIRONMENT, EXECUTION): what a rejection costs."""
+    a.phase = "PREFLIGHT"
     script = a.script.read_text("utf-8")
     lint_script(script)
     lint_timeout(a.timeout)
@@ -1504,8 +1552,9 @@ def rehearse(root: Path, a, v2: bool):
     # declaration; the declaration is sealed with the reference.
     a.rule_coverage = check_rule_coverage(root, a, signal, a.derivation, v2)
     note = cases_note(script, signal, _new_exam(a, v2))
-    if note:
-        print(note, file=sys.stderr)
+    for note in (note, screen_note(root, a, script, v2)):
+        if note:
+            print(note, file=sys.stderr)
     if v2:
         # R1 B4: the oracle commits to the diagnostic map. holdout_sha256
         # (immutable once registered) therefore pins it: another trace is
@@ -1526,15 +1575,19 @@ def rehearse(root: Path, a, v2: bool):
     reference_gate = getattr(a, "reference_gate", None)
     if reference_gate is not None:
         reference_gate()
+    a.phase = "ENVIRONMENT"
     environment_doctor(root, a.request, a.task, a.python)   # CHG-0755: before any case
     prepare_lot_cache(root, a.request, a.task, a.worktree)   # CHG-1120: only when declared
+    a.phase = "EXECUTION"
     # The reference must also pass the lot's VISIBLE commands, exactly as
     # the T40 rehearsal will run them (req-652: a BACKEND reference without
     # contract operations passed its own exam but failed T40).
     try:
         visible_seconds = visible_preflight(root, a.request, a.task, a.worktree, a.reference, a.python)
         if v2:
-            exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal)
+            from pilot.orchestrator.exam_convention_v2 import declared_env_causes
+            exercised = exercise_v2(raw, a.worktree, a.reference, mutants, a.python, signal,
+                                    declared_env_causes(script, trace))
             results = exercised["results"]
             time_budget(visible_seconds, exercised["reference_seconds"])
         else:
@@ -1696,6 +1749,10 @@ def main() -> int:
                else {})}, indent=2, ensure_ascii=False) + "\n", "utf-8")
     except (ExamBlocked, RequestStateError) as exc:
         print(str(exc))
+        # CHG-1232: what this rejection costs, and the only form of the code
+        # that may leave the session (exam_rounds.py).
+        from pilot.orchestrator.exam_rounds import result_line
+        print(result_line(str(exc), getattr(a, "phase", "PREFLIGHT")), file=sys.stderr)
         visual_hint(ROOT, a.request, a.task, str(exc))
         return 1
     print(json.dumps({"status": "EXAM_READY_TO_PUBLISH", "task": a.task,

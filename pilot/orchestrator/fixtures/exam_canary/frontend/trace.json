@@ -17,6 +17,12 @@
       "env:node and npm on the Worker fixed PATH"
     ]
   },
+  "CANARY_ENV_SCREEN": {
+    "trace": "env:SERVICIO_NO_ARRANCA common start of the screen (CHG-1232)",
+    "derived_from": [
+      "env:SERVICIO_NO_ARRANCA common start of the screen (CHG-1232)"
+    ]
+  },
   "CANARY_HOME_TEXT": {
     "trace": "contract:frontend/src/app/page.tsx",
     "derived_from": [

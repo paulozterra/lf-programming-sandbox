@@ -59,10 +59,12 @@ Poner la etiqueta `examiner-working` al issue (evita que otra corrida la tome), 
 
 ```bash
 cid=$(gh api repos/paulozterra/lf-programming-sandbox/issues/<n>/comments -f body="$(printf 'Examinador automático: escribiendo el examen\n<!-- LF_EXAMINER_LIVENESS_V1 -->')" --jq .id)
-python3 pilot/orchestrator/examiner_claim.py --issue <n> --comment-id "$cid"
+python3 pilot/orchestrator/examiner_claim.py --issue <n> --comment-id "$cid" --task <task>
 ```
 
 Espera 10 s, lee una vez los comentarios del issue (1 llamada) y responde:
+
+Con `--task <task>` (CHG-1232), la misma lectura da también `spent`: lo que la vuelta actual ya gastó en ejecuciones, controles previos y fallos de entorno (§4.1). Usarlo siempre: los topes siguen desde ahí.
 
 - `CLAIM_WON` (código 0): este reclamo fue el primero de la vuelta actual. Seguir con §2.
 - `CLAIM_LOST:<id>` (código 3): otra corrida reclamó antes (comentario `<id>`). **Dejar la tarea**: no tocar etiquetas, no comentar, no escribir el examen. No cuenta entre las 2 tareas de la corrida; se puede seguir con la siguiente `pending` de la cola ya leída, con su propio reclamo y su propia comprobación.
@@ -97,7 +99,7 @@ El reclamo vence: si la sesión que reclamó muere (corte de la sesión, límite
 **Retomar un reclamo vencido** (`"claim_expired": true` en la cola):
 
 1. Reclamar como en §1, con la marca y la comprobación `CLAIM_WON`. La etiqueta `examiner-working` ya está; se quita `exam-retry`.
-2. Seguir en la vuelta `rounds_spent + 1`. La vuelta interrumpida no cuenta: de ella no hay resultado. Las vueltas gastadas se saben por los comentarios de señal de vida del issue; si la sesión anterior no dio ninguna, `rounds_spent` es 0.
+2. Seguir en la vuelta `rounds_spent + 1`, con los controles previos y fallos de entorno que ya se gastaron (`preflight_spent`, `environment_spent`; si no vienen, 0; §4.1). La vuelta interrumpida no cuenta: de ella no hay resultado. Las vueltas gastadas se saben por los comentarios de señal de vida del issue; si la sesión anterior no dio ninguna, `rounds_spent` es 0.
 3. Lo que escribió la sesión anterior se perdió con ella: el examen se escribe de nuevo desde §2. Si hay PR `exam/<task>` abierto (`"exam_pr_open": true`), se corrige en esa rama, como en §5.
 
 **Tope.** Tras dos retomas automáticas en la misma vuelta, un tercer vencimiento lo anuncia la ruta con `EXAMINADOR_RECLAMO_VENCIDO_TOPE`, sin `exam-retry`. La tarea pasa a `claim_expired_limit` y decide el owner: quitar `examiner-working` y poner `exam-retry`, como con `examiner-blocked`. Esa decisión reinicia la cuenta de retomas.
@@ -133,6 +135,21 @@ python3 pilot/orchestrator/examiner_brief.py --request <req> --task <task> \
     - `publish_exam.py` verifica en cada mutante que la lista sea válida y empiece por su código de salida (`EXAM_CASES_SIGNAL_INVALID:<mutante>`). Un examen nuevo con dos o más obligaciones y sin `lf_case` se publica igual, con la nota `EXAM_NOTE:SIN_CASOS` en stderr (primer paso: nota, no bloqueo; el veredicto solo podría nombrar la primera regla).
     - `lf_case` es un nombre reservado (`EXAM_V2_LINT_FAIL_REDEFINED`). Un examen sin `lf_case` conserva su oráculo byte a byte.
   - Limpieza: registrar con `lf_cleanup(fn)` (backend, archivos, base) y arrancar procesos con `lf_popen(...)`; el preámbulo los cierra en `finally`, también ante `fail` o excepción. Ante un timeout el Worker mata el grupo de procesos completo. La base desechable se reinicia antes de cada ejecución del Worker, pero **el examen oculto no arranca con la base vacía**: corre justo después de los comandos visibles, sobre la base que ellos dejan (CHG-0897). `publish_exam.py` reproduce ese estado: guarda la base que dejan los visibles en el preflight y cada caso (referencia, mutantes, sonda de timeout) arranca de una copia. En BACKEND, `backend-package` corre las pruebas automáticas del servidor en su propio esquema (`sbx_tests`, CHG-0908): lo que siembran (por ejemplo la cuenta demo con un hash de prueba) no llega al esquema de la aplicación, que solo tiene lo que escriben la aplicación y sus migraciones (y `backend-start-openapi`, que arranca la aplicación).
+  - **Arranque común de la pantalla (CHG-1232; obligatorio en todo examen FRONTEND nuevo que abra la aplicación por su cuenta).** El examen no escribe su propio arranque. El preámbulo define `lf_start_screen()` cuando el cuerpo lo nombra:
+
+    ```python
+    base = lf_start_screen()          # con el backend real: lf_start_screen(backend=True)
+    if base is None:
+        fail("ENV_PANTALLA la aplicación no arrancó")   # traza: env:SERVICIO_NO_ARRANCA …
+    ```
+
+    - Usa los comandos del perfil del proyecto (`npm ci` si faltan las dependencias, `npm run dev` y su puerto), espera como la compuerta del navegador (90 s por servicio), reintenta una vez y devuelve la URL base. Si no arranca, devuelve `None` y deja una causa cerrada para el aviso.
+    - Todo cabe en `seconds` (240 por defecto). Debe quedar por debajo del `--timeout` del examen (300 por defecto): si no, el Worker corta antes y la causa se pierde. Con `backend=True` suele hacer falta un `--timeout` mayor.
+    - `lf_stop_screen()` cierra el árbol de procesos completo y comprueba que el puerto quedó libre; devuelve `False` si no lo logra. Al terminar el examen se llama sola. Para reiniciar la aplicación basta con volver a llamar `lf_start_screen()`.
+    - **Dos tropiezos comprobados que evita:** `next build` seguido de `next start` nunca arranca (el proyecto usa `output: export`), y cerrar `npm` con `kill()` o `lf_popen` deja a Next.js vivo en el puerto, así que el segundo arranque falla.
+    - Un examen FRONTEND nuevo que usa `lf_popen` sin este arranque se publica igual, con la nota `EXAM_NOTE:SIN_ARRANQUE_COMUN` en stderr (primer paso: nota, no bloqueo). Llamar a `playwright_gate.py` desde el examen sigue valiendo: la compuerta ya trae su arranque.
+    - Los comandos del perfil quedan dentro del oráculo: si el perfil cambia, es una versión nueva del examen. Un examen que no nombra estas funciones conserva su oráculo byte a byte.
+  - **Causa de un código `env:` (CHG-1232).** La traza de un código `env:` empieza con una palabra del catálogo `ENV_CAUSES` (`exam_convention_v2.py`): por ejemplo `env:NAVEGADOR_NO_DISPONIBLE …`, `env:COMPILACION_FALLIDA …`, `env:BASE_NO_DISPONIBLE …`. Es lo único de la traza que puede salir en un aviso. Sin ella, el aviso dice `CAUSA_NO_DECLARADA`. Un código `env:` es solo para la preparación: nunca para algo que la pantalla o el servicio debe cumplir.
   - **El candidato se examina solo por interfaces externas** (HTTP, SQL, un subproceso cuyo código de salida nunca se propaga). **Nunca** importar ni ejecutar código del candidato en el intérprete del examen: nada de imports del workspace ni relativos, `importlib`, `runpy`, `sys.path`, `exec`/`eval` de archivos del candidato. Ese intérprete es el que emite la señal funcional.
   - El preámbulo, antes de cualquier otro import, quita el directorio de trabajo (el workspace del candidato) de `sys.path` (un `re.py` o `json.py` del candidato nunca sustituye la librería estándar), instala una guardia que rechaza cualquier módulo fuera de la instalación del intérprete (`ImportError` → salida 1, no determinado) y convierte en 1 un código reservado si se llegó a cargar código del workspace.
   - Lint AST (`EXAM_V2_LINT_*`), **disciplina del examinador, no un sandbox de Python**: rechaza `sys.exit`, `os._exit`, `exit`, `quit`, `SystemExit`, `os.exec*`, redefinir `fail`/`lf_cleanup`/`lf_popen` o nombres `_lf_*`, resolución dinámica (`getattr`/`setattr`/`vars`/`globals`/`locals`, atributos `__dunder__`), `exec`/`eval`/`compile`/`__import__`, la maquinaria de import (`importlib`, `runpy`, `pkgutil`, `ctypes`, `inspect`, `operator`…), imports relativos o con `*`, `sys.path`/`sys.modules`/`sys.meta_path`, y `except:` o `except BaseException` (tragarían `fail`). Donde la garantía no puede establecerse, el resultado es NO_DETERMINADA.
@@ -266,7 +283,7 @@ Antes de ejecutar cualquier caso, un "doctor" comprueba con el PATH fijo del ven
 - el runtime del intérprete `--python`;
 - la base desechable.
 
-Si falta algo, el doctor devuelve `EXAM_ENV_NOT_READY:<qué>` sin ejecutar nada. **Ese bloqueo no cuenta como vuelta**: se arregla el entorno con `examiner_env.sh` (o se informa lo que falta, ver §0.1) y se repite.
+Si falta algo, el doctor devuelve `EXAM_ENV_NOT_READY:<qué>` sin ejecutar nada. **Ese bloqueo no cuenta como vuelta**: se arregla el entorno con `examiner_env.sh` (o se informa lo que falta, ver §0.1) y se repite. Desde CHG-1232 cuenta en su propio tope, el de fallos de entorno (§4.1).
 
 **Dependencias integradas (CHG-1010).** Antes del doctor y de construir nada, `publish_exam.py` comprueba que cada lote del que depende el lote de la tarea esté integrado en la base del `--worktree`, por su tarea, su variante de registro o su sucesor.
 - `EXAM_DEPENDENCY_NOT_INTEGRATED:<lotes>`: la dependencia todavía no está en main. **No cuenta como vuelta.** No se escribe ni se publica nada; se deja la tarea pendiente y se reintenta cuando la dependencia esté integrada (normalmente CP3.6 no pide el examen antes).
@@ -280,7 +297,35 @@ Los rechazos del examen incluyen el motivo del ejecutor, sin ninguna salida del 
 
 Por ejemplo, `EXIT_NONZERO:1` es una excepción del examen; un 64–125 es el `fail` de ese índice; `TIMEOUT:none` es un timeout.
 
-Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`; `EXAM_REFERENCE_FAILS_VISIBLE:<comando>:OUTPUT_LIMIT_EXCEEDED` si su salida pasa el `max_output_bytes` del comando, que el Worker corta igual), referencia PASS en el examen, todos los mutantes con fallo funcional, limpieza acreditada tras cada ejecución y tras un timeout forzado que **debe** producirse (`EXAM_TIMEOUT_PROBE_NOT_TRIGGERED` si no): el publicador es *subreaper* de los procesos del examen, así que cualquier descendiente vivo, cambie o no su sesión o su entorno, bloquea (`EXAM_CLEANUP_LEAK`). También el presupuesto de tiempo (`EXAM_TIME_BUDGET_EXCEEDED`: visibles + oculto de la propuesta y control de referencia caben en los 35 min del paso del Worker) y el cifrado verificado. El ensayo T40 vuelve a medir el tiempo con el Worker original (`REHEARSAL_PASS time_budget=<n>/35min`). El presupuesto es una **estimación** (2 × el tiempo de la referencia), no el peor caso de una propuesta (O1). Si bloquea: leer el código, corregir y repetir. **Máximo 3 vueltas** por tarea.
+Exige que la referencia pase los comandos visibles del lote (`EXAM_REFERENCE_FAILS_VISIBLE:<comando>`; `EXAM_REFERENCE_FAILS_VISIBLE:<comando>:OUTPUT_LIMIT_EXCEEDED` si su salida pasa el `max_output_bytes` del comando, que el Worker corta igual), referencia PASS en el examen, todos los mutantes con fallo funcional, limpieza acreditada tras cada ejecución y tras un timeout forzado que **debe** producirse (`EXAM_TIMEOUT_PROBE_NOT_TRIGGERED` si no): el publicador es *subreaper* de los procesos del examen, así que cualquier descendiente vivo, cambie o no su sesión o su entorno, bloquea (`EXAM_CLEANUP_LEAK`). También el presupuesto de tiempo (`EXAM_TIME_BUDGET_EXCEEDED`: visibles + oculto de la propuesta y control de referencia caben en los 35 min del paso del Worker) y el cifrado verificado. El ensayo T40 vuelve a medir el tiempo con el Worker original (`REHEARSAL_PASS time_budget=<n>/35min`). El presupuesto es una **estimación** (2 × el tiempo de la referencia), no el peor caso de una propuesta (O1). Si bloquea: leer el código, corregir y repetir, según §4.1. **Máximo 3 vueltas** de ejecución por tarea.
+
+### 4.1 Qué gasta cada bloqueo (CHG-1232)
+
+Un bloqueo antes de ejecutar el examen, o por el entorno, no gasta una vuelta. Cada clase tiene su tope, por tarea y desde el último comentario terminal:
+
+| Clase | Qué es | Tope |
+|---|---|---|
+| `EXECUTION` | Se ejecutaron los comandos visibles o el examen, y falló el contenido. Es la vuelta de siempre | 3 |
+| `PREFLIGHT` | Un control anterior a toda ejecución: lint, traza, derivación, contrato, cobertura de reglas, alcance, controles de la referencia | 6 |
+| `ENVIRONMENT` | Falta una herramienta, no arrancó la aplicación o el navegador, falló la base o un código `env:` de la referencia | 3 |
+| `WAIT` | No depende del examinador: dependencia sin integrar, pedido cerrado, registro que no se puede simular | No gasta; la tarea queda pendiente, como hasta ahora |
+
+Donde esta guía dice que un código «cuenta como vuelta», se cuenta en la clase que imprime `publish_exam.py`. **Ningún control se relaja:** el examen se publica solo si los pasa todos, y la referencia tiene que pasar igual que antes.
+
+1. Al bloquear, `publish_exam.py` imprime en stderr `EXAM_ROUND:<clase>:<código público>`. Si terminó sin esa línea (un error inesperado), se usa `EXAM_ROUND:EXECUTION:EXAM_CODE_UNREADABLE`.
+2. Con esa línea y lo gastado hasta ahí:
+
+   ```bash
+   python3 pilot/orchestrator/exam_rounds.py --task <task> --result '<línea>' \
+     --execution <n> --preflight <n> --environment <n>
+   ```
+
+3. Según `next`:
+   - `RETRY`: publicar `comment` (es la señal de vida de §1.1, con lo gastado), comprobar `--still-holds` y repetir.
+   - `BLOCK`: §6, con `comment` tal cual.
+   - `WAIT`: dejar la tarea pendiente, sin `examiner-working`, como hasta ahora.
+
+Tras un `ENVIRONMENT`, volver a correr `examiner_env.sh` y repetir **sin cambiar lo que el examen exige**; solo se corrige su preparación si la causa está ahí. Tras un `PREFLIGHT`, revisar el examen entero contra §3 antes de repetir: los controles se detienen en el primer problema que encuentran.
 
 **Paridad con el Worker (CHG-1026).** Los comandos visibles corren con el entorno del ejecutor del Worker, no con el de la sesión: `PATH` fijo, `HOME` y `TMPDIR` vacíos y propios de cada comando (sin `~/.m2`, `JAVA_HOME`, `JAVA_TOOL_OPTIONS` ni el locale de la sesión), más la base desechable y las credenciales ficticias. También aplican su `max_output_bytes`: en req1426backend2 la referencia pasó aquí y falló en la T40 porque `backend-package` (`mvn -B -q package`, límite 32.000 bytes) ya escribe unos 28.000 a 31.000 bytes en main y cada contexto de Spring Boot de prueba agrega unos 3.000. Con `--show-visible-failure`, `publish_exam.py` muestra en stderr, solo en la sesión, cómo terminó el comando visible que falla y el final de su salida.
 
@@ -307,7 +352,7 @@ python3 pilot/orchestrator/examiner_t40_wait.py --pr <n> --task <task>   # hasta
 
 ## 6. Si no se logra
 
-Tras 3 vueltas sin éxito, y con `--still-holds` en `HOLD` (§1.1): etiqueta `examiner-blocked` en el issue, quitar `examiner-working`, comentario con el último código de bloqueo (sin contenido del examen). Es el único caso que requiere al owner, que al decidir quita `examiner-blocked` y pone `exam-retry`.
+Tras 3 vueltas de ejecución sin éxito (o al alcanzar otro tope de §4.1), y con `--still-holds` en `HOLD` (§1.1): etiqueta `examiner-blocked` en el issue, quitar `examiner-working`, y el comentario que da `exam_rounds.py` (§4.1), tal cual: trae el código público, la causa en palabras, qué tope se alcanzó y lo gastado. Lo mismo al alcanzar el tope de controles previos o el de entorno (CHG-1232). Nunca se copia al issue la salida de `publish_exam.py`: su código completo puede nombrar casos o mutantes. Es el único caso que requiere al owner, que al decidir quita `examiner-blocked` y pone `exam-retry`.
 
 ## 7. Resumen de la corrida
 
