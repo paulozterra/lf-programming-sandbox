@@ -118,6 +118,16 @@
     "status": "REHEARSAL_DESTINATION_GATE_DONE"
    }
   },
+  "destination-gate-saly-memory": {
+   "base": {
+    "kind": "destination-gate",
+    "status": "REHEARSAL_DESTINATION_GATE_DONE"
+   },
+   "ref": {
+    "kind": "destination-gate",
+    "status": "REHEARSAL_DESTINATION_GATE_DONE"
+   }
+  },
   "early-t40-req1364": {
    "base": {
     "kind": "early-t40",

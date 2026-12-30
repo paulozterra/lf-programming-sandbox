@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1230",
+  "title": "Ensayo destination-gate: el destino saly encendido solo en memoria",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo A2 del plan de ensayo del login de Saly, autorizado por el owner (29/12/2026): ampliar el ensayo `destination-gate`. No incluye integrar el PR ni encender `saly`."
+  },
+  "reason": "Encargo A2 (owner, 29/12/2026). Con `saly` apagado, T7 se detiene antes de comprobar quién puso la etiqueta de destino, así que el ensayo de hoy no llega a esos controles.\n\n**Qué cambia.** El ensayo `destination-gate` de `route-rehearsal` agrega una parte con `saly` encendido **solo en memoria**. La lista de destinos del repo no se toca y sigue apagada. Usa un repositorio desechable con una ficha ficticia, dos pedidos (uno con etiqueta y otro sin ella) y GitHub simulado, sin token ni red. Decide el código real de cada lado: el filtro y el aviso de T7 y el barrido.\n\n**Qué exige.**\n- Etiqueta puesta por un administrador: `DESTINO_SIN_REGISTRAR`.\n- Etiqueta puesta por una app: `DESTINO_ETIQUETA_NO_AUTORIZADA`.\n- GitHub falla al leer los eventos o el permiso: `DESTINO_AUTOR_NO_COMPROBADO`, y el otro pedido sigue.\n- Un pedido bloqueado dos veces espera mientras GitHub falla y se retoma cuando responde, con un solo aviso. Se prueba con el destino sin registrar y ya registrado; solo en el segundo el barrido cuenta las corridas anteriores de T7.\n\n**El ensayo distingue el código corregido del anterior.** La autoprueba nueva compara `main` tras E2-e (#1660), sin las correcciones #1662 y #1669, con `main` tras ambas. En el primero, la etiqueta de una app pasa, un fallo de GitHub detiene toda la corrida y el pedido bloqueado queda parado.\n\n**Qué se conserva (regla 8).** La parte con pedidos reales, sus hechos y su caso de autoprueba siguen iguales. Un lado sin `saly` responde `memory_saly: NOT_LISTED`. No cambia ningún código de la ruta ni el workflow.\n\n**Presupuesto de API.** 0 llamadas nuevas en la ruta y 0 en la parte nueva. El caso nuevo de autoprueba repite las 2 lecturas del ensayo por lado, solo en PR que tocan los ensayos.\n\n**Lo que no prueba.** Una corrida real de T7 con la etiqueta, la forma real de los eventos de GitHub, el borrador que registra el destino ni nada posterior a la entrada. Se reemplazan `request_state` (lee el estado de un issue que no existe), la comprobación del nombre del repo del job y las esperas entre reintentos.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/destination_gate_rehearsal.py",
+      "pilot/rehearsal/fixtures/destination_gate/SOURCE_PIN.json",
+      "pilot/rehearsal/fixtures/self_test_side_facts_chg1216.json",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/test_chg1219_request_destination.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1230.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1672"
+  }
+}
