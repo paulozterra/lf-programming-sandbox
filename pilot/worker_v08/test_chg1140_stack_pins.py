@@ -116,6 +116,7 @@ def copied(tmp_path: Path) -> Path:
     (lambda pin: pin.update(extra=1), "STACK_PIN_INVALID"),
     (lambda pin: pin.update(skill_id="../x"), "STACK_PIN_INVALID"),
     (lambda pin: pin.update(skill_sha256="0" * 64), "STACK_PIN_SHA_DRIFT"),
+    (lambda pin: pin.update(manifest_sha256="0" * 64), "STACK_PIN_SHA_DRIFT"),
     (lambda pin: pin.update(skill_version="9.9.9"), "STACK_PIN_METADATA_INVALID"),
     (lambda pin: pin.update(standard_family="STD-FE"), "STACK_PIN_METADATA_INVALID")])
 def test_a_wrong_pin_stops(tmp_path, saly, change, code):
@@ -129,9 +130,10 @@ def test_a_wrong_pin_stops(tmp_path, saly, change, code):
         stack_pin.load("BACKEND", root=root)
 
 
-def test_a_changed_skill_needs_a_new_pin(tmp_path, saly):
+@pytest.mark.parametrize("name", ["SKILL.md", "skill.json"])
+def test_a_changed_skill_needs_a_new_pin(tmp_path, saly, name):
     root = copied(tmp_path)
-    with (root / "standards/skills/quarkus-hexagonal/SKILL.md").open("a") as handle:
+    with (root / "standards/skills/quarkus-hexagonal" / name).open("a") as handle:
         handle.write("\n")
     with pytest.raises(stack_pin.StackPinInvalid, match="STACK_PIN_SHA_DRIFT"):
         stack_pin.load("BACKEND", root=root)
