@@ -41,7 +41,10 @@ JOBS = {   # (workflow, job) -> the only steps that receive LF_GH_READ_TOKEN
     ("train-handoff.yml", "watch"): {"Wait for exactly the expected next workflow or report stalled stage"},
     # CHG-0881: only the base side of a sweep-dry rehearsal (main code).
     ("route-rehearsal.yml", "base"): {"Base side"},
+    # CHG-1231: the Train reads with it; its writes keep the owner's token.
+    ("sandbox-train.yml", "merge"): {"Merge checked HEAD; fail closed"},
 }
+TRAIN_WRITE_TOKEN = "${{ secrets.TRAIN_PUSH_TOKEN || github.token }}"
 WORKFLOWS = {name for name, _ in JOBS}
 READ_ENV = "${{ steps.read_token.outputs.token }}"
 
@@ -308,7 +311,8 @@ def test_workflow_token_step_is_optional_pinned_and_read_only(name, job_name):
         if s.get("name") in read_steps:
             assert steps.index(s) > index
             assert s["env"]["LF_GH_READ_TOKEN"] == READ_ENV   # empty if the step failed
-            assert name == "chain-lots.yml" or s["env"]["GH_TOKEN"] == "${{ github.token }}"
+            assert name == "chain-lots.yml" or s["env"]["GH_TOKEN"] == (
+                TRAIN_WRITE_TOKEN if name == "sandbox-train.yml" else "${{ github.token }}")
     text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
     assert "echo" not in "\n".join(l for l in text.splitlines() if "LF_GH_READ_TOKEN" in l)
 
