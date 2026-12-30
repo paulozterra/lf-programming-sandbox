@@ -515,14 +515,17 @@ def _exam_outcome(result, signal: dict, causes: dict | None) -> str:
     """CHG-1232: like _outcome, but an environment failure says its closed
     cause instead of a number: ``ENV:<cause>`` when the exam ended with an
     ``env:`` code (the common start's own cause, the one its trace declares,
-    or CAUSA_NO_DECLARADA) or could not even be launched."""
-    from pilot.orchestrator.exam_convention_v2 import ENV_UNDECLARED, env_cause
+    or CAUSA_NO_DECLARADA) or could not even be launched. Any other failure
+    stays what it was, and adds PANTALLA_CAIDA when the screen had started and
+    died during the exam: the reason is visible, the vuelta is spent all the same."""
+    from pilot.orchestrator.exam_convention_v2 import ENV_UNDECLARED, SCREEN_DIED, env_cause
     if getattr(result, "status", None) == "BLOCKED":
         return "ENV:NO_SE_PUDO_LANZAR"
     code = getattr(result, "returncode", None)
     if (getattr(result, "reason", None) != "EXIT_NONZERO" or type(code) is not int
             or str(code) not in signal or signal[str(code)] is not None):
-        return _outcome(result)
+        died = env_cause(getattr(result, "stderr", None)) == SCREEN_DIED
+        return _outcome(result) + (":" + SCREEN_DIED if died else "")
     return "ENV:" + (env_cause(getattr(result, "stderr", None))
                      or (causes or {}).get(str(code)) or ENV_UNDECLARED)
 
@@ -609,10 +612,10 @@ def cases_note(script: str, signal: dict | None, new_exam: bool) -> str | None:
 
 def screen_note(root: Path, a, script: str, v2: bool) -> str | None:
     """CHG-1232, first step (a note, not a block): a NEW FRONTEND exam that
-    starts processes by itself does not get the common start's retry, full
-    close nor its public cause."""
-    from pilot.orchestrator.exam_convention_v2 import _names, uses_screen
-    if not _new_exam(a, v2) or uses_screen(script) or "lf_popen" not in _names(script):
+    starts processes by itself, in any way, does not get the common start's
+    install, retry, full close nor its public cause."""
+    from pilot.orchestrator.exam_convention_v2 import own_start
+    if not _new_exam(a, v2) or not own_start(script):
         return None
     folder = storage_path("requests_root", root=root) / a.request
     return "EXAM_NOTE:SIN_ARRANQUE_COMUN" if lot_area(folder, a.task) == "FRONTEND" else None

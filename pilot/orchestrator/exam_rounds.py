@@ -28,8 +28,17 @@ names, exit codes and lists of rules without a case never pass.
         --execution <n> --preflight <n> --environment <n>
 
 ``--result`` is the line publish_exam prints on stderr; the three numbers are
-what was already spent. Prints JSON: ``next`` (RETRY, BLOCK or WAIT), the new
-counts and the comment to post (``comment``; null for WAIT). No network.
+what was already spent (``spent`` of examiner_claim). Prints JSON: ``next``,
+the new counts and the comment to post (``comment``; null for WAIT). No network.
+
+``next``: RETRY (now), LATER, WAIT or BLOCK. LATER: the environment failed
+twice; a third try right away would block the task for a short outage, so the
+session ends without releasing its claim, the claim expires by itself
+(EXPIRY_MINUTES) and the route offers the task again with the count it had.
+
+Without ``--result`` it answers for a session that has just claimed the task:
+RETRY with the signal of the vuelta that starts, or BLOCK when a limit was
+already reached (the T40 of the third published exam failed).
 """
 from __future__ import annotations
 # Resolve the trusted repository package for direct script execution.
@@ -75,6 +84,11 @@ WORDS = frozenset(ENV_CAUSES) | frozenset({
 STANDARD = re.compile(r"STD-[A-Z]{2,4}-[0-9]{2}\Z")
 RESULT = re.compile(r"EXAM_ROUND:(EXECUTION|PREFLIGHT|ENVIRONMENT|WAIT):(\S{1,300})\Z")
 UNKNOWN_CODE = "EXAM_CODE_UNREADABLE"
+T40_CODE = "EXAM_REHEARSAL_FAILED"        # the T40 of the published exam failed
+LIMIT_CODE = "EXAM_LIMIT_REACHED"
+LATER = "LATER"
+LATER_TEXT = (f"El entorno falló dos veces: esta sesión termina y deja la tarea. A los "
+              f"{ec.EXPIRY_MINUTES} minutos sin señal, la ruta la ofrece otra vez, con lo gastado.")
 APP_START = ("APP_NO_ARRANCA", "NAVEGADOR_NO_DISPONIBLE")   # playwright_gate's fixed words
 
 
@@ -119,19 +133,28 @@ def explain(code: str) -> str | None:
             return ENV_CAUSES[word]
     if words[-1] == "APP_NO_ARRANCA":
         return "la aplicación no arrancó en un comando visible"
+    if words[0] == T40_CODE:
+        return "el ensayo T40 del último examen publicado falló y no quedan ejecuciones"
     if words[0] == "EXAM_ENV_NOT_READY":
         return "al entorno le falta: " + ", ".join(words[1:])
     return None
+
+
+def _counts(execution: int, preflight: int, environment: int) -> dict:
+    spent = {EXECUTION: execution, PREFLIGHT: preflight, ENVIRONMENT: environment}
+    if any(type(n) is not int or n < 0 for n in spent.values()):
+        raise ValueError("EXAM_ROUND_COUNT_INVALID")
+    return spent
 
 
 def decide(task: str, result: str, execution: int, preflight: int, environment: int) -> dict:
     match = RESULT.fullmatch(result.strip())
     if match is None:
         raise ValueError("EXAM_ROUND_RESULT_INVALID")
-    spent = {EXECUTION: execution, PREFLIGHT: preflight, ENVIRONMENT: environment}
-    if any(type(n) is not int or n < 0 for n in spent.values()):
-        raise ValueError("EXAM_ROUND_COUNT_INVALID")
+    spent = _counts(execution, preflight, environment)
     what, code = match.group(1), public_code(match.group(2))   # never trust a hand-written line
+    if what != WAIT and any(spent[k] >= LIMITS[k] for k in LIMITS):
+        return start(task, execution, preflight, environment)   # nothing was left to spend
     if what != WAIT:
         spent[what] += 1
     out = {"task": task, "kind": what, "code": code, "execution": spent[EXECUTION],
@@ -139,8 +162,14 @@ def decide(task: str, result: str, execution: int, preflight: int, environment: 
     if what == WAIT:
         return {**out, "next": WAIT, "comment": None}
     if spent[what] < LIMITS[what]:
-        return {**out, "next": "RETRY", "comment": ec.alive_body(
-            task, spent[EXECUTION] + 1, spent[PREFLIGHT], spent[ENVIRONMENT])}
+        alive = ec.alive_body(task, spent[EXECUTION] + 1, spent[PREFLIGHT], spent[ENVIRONMENT])
+        if what == ENVIRONMENT and spent[what] > 1:
+            return {**out, "next": LATER, "comment": alive + "\n" + LATER_TEXT}
+        return {**out, "next": "RETRY", "comment": alive}
+    return {**out, "next": "BLOCK", "comment": _notice(code, what, spent)}
+
+
+def _notice(code: str, what: str, spent: dict) -> str:
     cause = explain(code)
     lines = [f"{ec.TERMINAL[0]}: `{code}`."]
     if cause:
@@ -150,20 +179,34 @@ def decide(task: str, result: str, execution: int, preflight: int, environment: 
         f"{NAMES[k]} {spent[k]} de {LIMITS[k]}" for k in (EXECUTION, PREFLIGHT, ENVIRONMENT)) + ".")
     if spent[EXECUTION] == 0 and what != EXECUTION:
         lines.append("- Ninguna vuelta de ejecución se gastó.")
-    return {**out, "next": "BLOCK", "comment": "\n".join(lines)}
+    return "\n".join(lines)
+
+
+def start(task: str, execution: int, preflight: int, environment: int) -> dict:
+    """What a session that has just claimed the task does first."""
+    spent = _counts(execution, preflight, environment)
+    out = {"task": task, "kind": None, "code": None, "execution": execution,
+           "preflight": preflight, "environment": environment}
+    full = next((k for k in LIMITS if spent[k] >= LIMITS[k]), None)
+    if full is None:
+        return {**out, "next": "RETRY", "comment": ec.alive_body(
+            task, execution + 1, preflight, environment)}
+    code = T40_CODE if full == EXECUTION else LIMIT_CODE
+    return {**out, "kind": full, "code": code, "next": "BLOCK", "comment": _notice(code, full, spent)}
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     p.add_argument("--task", required=True)
-    p.add_argument("--result", required=True, help="publish_exam's EXAM_ROUND line")
+    p.add_argument("--result", help="publish_exam's EXAM_ROUND line; without it, the start of a session")
     for name in ("execution", "preflight", "environment"):
         p.add_argument("--" + name, type=int, required=True, help="already spent")
     a = p.parse_args(argv)
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", a.task):
         p.error("--task")
     try:
-        out = decide(a.task, a.result, a.execution, a.preflight, a.environment)
+        counts = (a.execution, a.preflight, a.environment)
+        out = start(a.task, *counts) if a.result is None else decide(a.task, a.result, *counts)
     except ValueError as exc:
         print(str(exc))
         return 2

@@ -50,7 +50,11 @@ CHG-1232: a rejection before the exam ran, or of the environment, does not
 spend a vuelta; it has its own limit (exam_rounds.py). The ALIVE comment then
 also carries both counts (SPENT_MARK), so a session that takes the task again
 goes on from them: ``claim_status`` gives them, and the claim check prints
-them as ``spent`` with ``--task`` (same single read).
+them as ``spent`` with ``--task`` (same single read). What was spent belongs
+to the task, not to the claim: "examen publicado" ends the claim round, but the
+T40 of that exam may still fail and the examiner corrects it within the same
+limits (_task_round). Only a block (of the examiner or of the route's T40
+step: the owner decides) or a withdrawal (E2) sets the count to zero.
 """
 from __future__ import annotations
 
@@ -78,6 +82,9 @@ CLAIM = "Examinador automático: escribiendo el examen"
 TERMINAL = ("Examinador automático: tarea bloqueada",
             "Examinador automático: examen publicado",
             "Examen retirado (E2)")
+PUBLISHED = TERMINAL[1]
+# CHG-1232: what sets the count of a task to zero, besides the route's T40 block.
+COUNT_RESET = (TERMINAL[0], TERMINAL[2])
 WINDOW_SECONDS = 1800
 SETTLE_SECONDS = 10
 PER_PAGE = 100
@@ -96,6 +103,9 @@ MAX_ROUNDS = 3
 SPENT_MARK = re.compile(r"<!-- LF_EXAMINER_SPENT:([a-z][a-z0-9_-]{0,31}):([0-9]{1,2}):([0-9]{1,2}) -->")
 MAX_PREFLIGHT = 6
 MAX_ENVIRONMENT = 3
+# The route's comments on a failed T40 of the exam PR (exam_t40_failure.py).
+T40_FAILED_MARK = re.compile(r"<!-- LF_EXAM_T40_FAILED:([a-z][a-z0-9_-]{0,31}):([0-9a-f]{12}):")
+T40_BLOCKED_MARK = re.compile(r"<!-- LF_EXAM_T40_BLOCKED:([a-z][a-z0-9_-]{0,31}):([0-9a-f]{12}):")
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
@@ -175,6 +185,32 @@ def _marks(row: dict, pattern, task: str) -> list:
     return [m for m in pattern.finditer(str(row.get("body") or "")) if m.group(1) == task]
 
 
+def _task_round(rows: list, task: str) -> list:
+    """CHG-1232: the comments that count for the limits of `task`: after its
+    last block or withdrawal. A published exam does not cut it."""
+    start = -1
+    for index, row in enumerate(rows):
+        if ((_starts(row, COUNT_RESET) and (_trusted(row) or _bot(row)))
+                or _marks(row, T40_BLOCKED_MARK, task)):
+            start = index
+    return rows[start + 1:]
+
+
+def _executions(rows: list, task: str) -> int:
+    """CHG-1232: vueltas spent in `rows` (_task_round). The highest ALIVE round
+    is the one in progress, so it does not count, unless its exam was already
+    published: whoever reads this again does so because that exam's T40
+    failed. Never less than the T40 failures the route announced."""
+    top, first = 0, -1
+    for index, row in enumerate(rows):
+        for m in ALIVE_MARK.finditer(str(row.get("body") or "")) if _trusted(row) else ():
+            if m.group(1) == task and int(m.group(2)) > top:
+                top, first = int(m.group(2)), index
+    published = any(_starts(r, PUBLISHED) and _trusted(r) for r in rows[first + 1:])
+    failed = {m.group(2) for r in rows for m in _marks(r, T40_FAILED_MARK, task)}
+    return max(max(top, 1) if published else top - 1, len(failed), 0)
+
+
 def claim_status(comments: list, task: str, now: datetime,
                  expiry_minutes: int = EXPIRY_MINUTES) -> dict:
     """CHG-1045: the state of the current claim of `task` from its issue's
@@ -193,8 +229,8 @@ def claim_status(comments: list, task: str, now: datetime,
     notice never holds the task again. holder: the comment id of the earliest
     trusted claim after the last notice; last_signal: ISO time of its last
     signal (the claim, or a later ALIVE or claim comment of the same
-    account); rounds_spent: vueltas known to be spent (the highest ALIVE
-    round started in the round, minus one: the interrupted one is not
+    account); rounds_spent: vueltas known to be spent since the last block or
+    withdrawal of the task (_executions; the interrupted one is not
     counted); retakes: expiries announced since the owner's last decision (a
     limit notice); expired_claim: the claim an EXPIRED or EXPIRED_LIMIT
     refers to."""
@@ -203,14 +239,13 @@ def claim_status(comments: list, task: str, now: datetime,
     except (KeyError, TypeError, ValueError):
         return {"status": "NO_CLAIM", "reason": "COMMENTS_INVALID", "holder": None,
                 "rounds_spent": 0, "retakes": 0}
+    counted = _task_round(rows, task)
     rows = _round(rows)
     cuts = [r for r in rows if _marks(r, EXPIRED_MARK, task) or _marks(r, LIMIT_MARK, task)]
     last_limit = max((i for i, r in enumerate(cuts) if _marks(r, LIMIT_MARK, task)), default=-1)
     retakes = sum(1 for r in cuts[last_limit + 1:] if _marks(r, EXPIRED_MARK, task))
-    rounds = [int(m.group(2)) for r in rows if _trusted(r)
-              for m in ALIVE_MARK.finditer(str(r.get("body") or "")) if m.group(1) == task]
-    out = {"rounds_spent": max(0, max(rounds, default=0) - 1), "retakes": retakes}
-    marks = [(int(m.group(2)), int(m.group(3))) for r in rows if _trusted(r)
+    out = {"rounds_spent": _executions(counted, task), "retakes": retakes}
+    marks = [(int(m.group(2)), int(m.group(3))) for r in counted if _trusted(r)
              for m in SPENT_MARK.finditer(str(r.get("body") or "")) if m.group(1) == task]
     if marks:   # CHG-1232: absent when nothing of the kind was spent
         out["preflight_spent"] = max(p for p, _ in marks)
@@ -285,7 +320,7 @@ def alive_body(task: str, round_number: int, preflight: int = 0, environment: in
 
 
 def spent(comments: list, task: str) -> dict:
-    """CHG-1232: what the current round of `task` has already spent."""
+    """CHG-1232: what `task` has already spent since its last block or withdrawal."""
     status = claim_status(comments, task, datetime.now(timezone.utc))
     return {"execution": status["rounds_spent"], "preflight": status.get("preflight_spent", 0),
             "environment": status.get("environment_spent", 0)}
@@ -315,7 +350,7 @@ def main(argv=None) -> int:
     p.add_argument("--settle", type=int, default=SETTLE_SECONDS)
     p.add_argument("--still-holds", action="store_true",
                    help="CHG-1045: is --comment-id (own claim) still the holder? (needs --task)")
-    p.add_argument("--task", help="with a claim check: also print what the round already spent")
+    p.add_argument("--task", help="with a claim check: also print what the task already spent")
     a = p.parse_args(argv)
     if a.still_holds:
         if not a.task or not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", a.task):
