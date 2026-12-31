@@ -654,7 +654,15 @@
 | CHG-1229 | ADDITIVE | Un lote de caracterización de pantalla que no cabe lee la compuerta del navegador por ruta y sha256, y T7 lo mide |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1671 |
 | CHG-1231 | ADDITIVE | El Train lee con el token de la App lectora y usa el token del owner solo para escribir |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1676 |
 | CHG-1232 | ADDITIVE | Los exámenes ocultos no se bloquean por el arranque ni por los controles previos: arranque común, causa visible y topes separados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1700 |
+| CHG-1233 | ADDITIVE | La integración de un lote se relanza sola si main avanzó antes de publicar, con tope y sin repetir fallos reales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1713 |
 | CHG-1234 | ADDITIVE | El Train no aprueba corridas que ya no hacen falta, cuenta la espera desde el fin del CI y dice cuándo se agotó el límite de GitHub |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1720 |
+| CHG-1235 | ADDITIVE | El Train se vuelve a lanzar solo cuando una prueba inestable ya pasó en el mismo código o cuando se renueva el límite de GitHub |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1719 |
+| CHG-1236 | ADDITIVE | T7 avisa en el pedido, con la causa, qué lotes no pudo registrar en seco |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1714 |
+| CHG-1237 | ADDITIVE | La auditoría cierra cada defecto heredado por separado, con su propia prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1715 |
+| CHG-1238 | ADDITIVE | El lote recibe cada defecto heredado con lo esperado y la prueba del auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1717 |
+| CHG-1239 | ADDITIVE | El examen tiene un caso por cada defecto heredado, o el motivo de no poder probarlo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1718 |
+| CHG-1240 | ADDITIVE | El cierre del pedido revisa cada defecto heredado, en modo aviso |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1721 |
+| CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |

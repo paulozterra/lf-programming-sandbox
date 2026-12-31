@@ -40,7 +40,7 @@ import sys
 from pathlib import Path
 
 SCHEMA = "LF_EXAM_DERIVATION_V1"
-KINDS = ("ficha", "rule", "contract", "request", "env")
+KINDS = ("ficha", "rule", "contract", "request", "env", "defect")   # defect: CHG-1239
 CASE_KEYS = {"trace", "derived_from", "expects"}
 MAX_ITEMS = 16
 MAX_ITEM = 300
@@ -117,7 +117,8 @@ def solo_regla(case, trace_kind: str) -> bool:
     items = case.get("derived_from") if isinstance(case, dict) else None
     if trace_kind == "env" or not isinstance(items, list) or not items:
         return False
-    return all(isinstance(i, str) and _kind(i)[0] in ("rule", "request") for i in items)
+    # CHG-1239: naming an inherited defect defines nothing by itself.
+    return all(isinstance(i, str) and _kind(i)[0] in ("rule", "request", "defect") for i in items)
 
 
 def _deferred_hit(text: str, deferred) -> bool:
@@ -134,12 +135,13 @@ def _no_contract_part(ref: str) -> str:
 def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, rule_codes: set,
                lot_rules: set, request: str, public_path, gaps: list[dict],
                check_solo_regla: bool = False, contract_citation=None,
-               contract_expect=None, deferred=()) -> tuple[str, str] | None:
+               contract_expect=None, deferred=(), defects=()) -> tuple[str, str] | None:
     """None when the case is derivable, else (prefix, motive): prefix is
     UNDERIVABLE, CONTRADICTS or CONTRADICTS_CONTRACT (CHG-0931, motive: the
     contract part). ``contract_citation(ref)`` and ``contract_expect(ref,
     value)`` read the contract (exam_api_contract.contract_resolvers);
-    without them a contract part does not resolve."""
+    without them a contract part does not resolve. ``defects`` (CHG-1239): the
+    inherited audit defects of the lot, the only ones a case may name."""
     contract_citation = contract_citation or _no_contract_part
     contract_expect = contract_expect or (lambda ref, value: RUTA_INEXISTENTE)
     items = case.get("derived_from") if isinstance(case, dict) else None
@@ -165,6 +167,10 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
         kind, value = _kind(item)
         if kind not in KINDS or not value:
             return UNDERIVABLE, CITA_INVALIDA
+        if kind == "defect":   # CHG-1239: names it, never derives the case
+            if value not in defects:
+                return UNDERIVABLE, RUTA_INEXISTENTE
+            continue
         kinds.add(kind)
         if kind == "ficha":
             if any(_under(item, gap) for gap in gap_paths):
@@ -197,6 +203,8 @@ def check_case(case: dict, *, trace_kind: str, contract: dict | None, resolve, r
                 return UNDERIVABLE, RUTA_INEXISTENTE
         elif kind == "env" and trace_kind != "env":
             return UNDERIVABLE, CITA_INVALIDA
+    if not kinds:
+        return UNDERIVABLE, SIN_DERIVACION
     if kinds == {"rule"} and cited_rules & gap_rules:
         return UNDERIVABLE, REGLA_CON_BRECHA
     if check_solo_regla and solo_regla(case, trace_kind):
