@@ -174,10 +174,14 @@ def material(root: Path, slug: str, requirement_ids: list[str], area: str,
     deferred = deferred_material(package, slug, area)
     if deferred is not None:
         out["diferido.json"] = deferred
+    inherited = inherited_material(Path(root), task_spec, slug, requirement_ids, area)
+    if inherited is not None:
+        out[INHERITED_FILE] = inherited
     visual = visual_material(Path(root), task_spec, slug, area, capped=visual_capped)
     if visual is not None:
         out["especificacion_visual.json"] = visual
     return {name: (visual_bytes(doc) if name == "especificacion_visual.json" else
+                   inherited_bytes(doc) if name == INHERITED_FILE else
                    (json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"))
             for name, doc in out.items()}
 
@@ -254,6 +258,63 @@ def deferred_material(package: dict, slug: str, area: str) -> dict | None:
         _fail("CONTEXTO_NEGOCIO_DIFERIDO_INVALIDO")
     return {"schema_version": "LF_LOT_DEFERRED_V1", "note": DEFERRED_NOTE,
             "run": slug, "area": area, "no_implementar_en_este_pedido": rows}
+
+
+INHERITED_FILE = "defectos_heredados.json"
+INHERITED_NOTE = ("Defectos que una auditoría anterior midió en archivos que este lote escribe y que siguen "
+                  "abiertos (CHG-1238). Corrige cada uno: lo obligatorio es `expected`, siempre dentro de la regla "
+                  "de la ficha. `proposed_correction` es una propuesta del auditor que nadie ejecutó: puedes "
+                  "resolverlo de otra forma. Antes de entregar, comprueba con `auditor_test` que cada defecto ya no "
+                  "se reproduce. `proposed_files_outside_the_lot` lista archivos que no puedes escribir: corrige "
+                  "desde los tuyos y, si no es posible, dilo en tu informe; no los modifiques.")
+_INHERITED_TEXTS = ("defect", "root_cause", "expected", "proposed_correction")
+# Over this size the two advisory texts stay in the audit report (`report`):
+# the context is for the lot; what happens, what is expected and the test stay.
+INHERITED_MAX_BYTES = 12_000
+
+
+def inherited_bytes(doc: dict) -> bytes:
+    """Compact, one line: these texts compete with the lot's code for room."""
+    return (json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def inherited_material(root: Path, task_spec: dict | None, slug: str, requirement_ids: list[str],
+                       area: str) -> dict | None:
+    """CHG-1238: the lot's inherited audit defects with the auditor's text, only
+    for a request whose T7 receipt records the policy (older registrations stay
+    byte-identical). A text the Worker's secret scanner would refuse is left
+    out and says so: it never stops the registration."""
+    if not isinstance(task_spec, dict):
+        return None
+    file = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if not file.exists():
+        return None
+    if file.is_symlink() or not file.is_file():
+        _fail("CONTEXTO_NEGOCIO_DEFECTOS_INVALIDO")
+    from pilot.orchestrator import inherited_defects
+    try:
+        rows = inherited_defects.lot_details(
+            root, json.loads(file.read_text("utf-8")), area=area, requirement_ids=requirement_ids,
+            write_paths=task_spec.get("write_path_patterns"))
+    except (OSError, ValueError) as exc:   # InheritedDefectsInvalid is a ValueError
+        _fail("CONTEXTO_NEGOCIO_DEFECTOS_INVALIDO:" + str(exc)[:120])
+    if not rows:
+        return None
+    from pilot.worker_v08.worker_context_safety import secret_text_reason
+    for row in rows:
+        if secret_text_reason(inherited_bytes(row).decode("utf-8")) is not None:
+            for key in _INHERITED_TEXTS:
+                row[key] = None
+            row["auditor_test"] = None
+            row["text_omitted"] = "El texto parece contener un secreto: léelo en `report`, por su id."
+    doc = {"schema_version": "LF_LOT_INHERITED_DEFECTS_V1", "note": INHERITED_NOTE,
+           "run": slug, "area": area, "defects": rows}
+    if len(inherited_bytes(doc)) > INHERITED_MAX_BYTES:
+        for row in rows:
+            row["root_cause"] = row["proposed_correction"] = None
+        doc["note"] += (" Por tamaño, `root_cause` y `proposed_correction` no van aquí: están en el informe "
+                        "`report`, buscando el id del defecto.")
+    return doc
 
 
 VISUAL_NOTE = ("Especificación visual de la pantalla (CHG-1009), derivada del prototipo privado: composición por "

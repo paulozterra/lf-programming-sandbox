@@ -1,0 +1,5 @@
+{
+  "schema_version": "SBX_INHERITED_DEFECTS_STAGE_V1",
+  "mode": "SHADOW",
+  "note": "CHG-1238: modo que un pedido nuevo con defectos heredados anota en su recibo de T7. SHADOW solo avisa. Pasarlo a \"ENFORCED\" lo decide el owner, en un PR propio; un pedido ya planificado conserva el modo de su recibo."
+}
