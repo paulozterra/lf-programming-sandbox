@@ -404,6 +404,10 @@ def test_programmer_env_check_and_clone_from_a_clean_copy(tmp_path):
     # as GitHub has it (origin/main), plus this PR's working tree.
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    # A push leaves git maintenance running in the background on the receiving
+    # side. Its short-lived files under objects/ (lock, temporary commit-graph)
+    # break a clone by local path that starts meanwhile, so it is off here.
+    subprocess.run(["git", "-C", str(origin), "config", "maintenance.auto", "false"], check=True, env=env)
     base = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
                           text=True, check=True).stdout.strip()
     subprocess.run(["git", "-C", str(ROOT), "push", "-q", str(origin), f"{base}:refs/heads/main"],
@@ -421,7 +425,8 @@ def test_programmer_env_check_and_clone_from_a_clean_copy(tmp_path):
                           text=True, timeout=300)
     # Ready, or provisional identity without a gh login: never a clone failure.
     assert "PROGRAMMER_ENV_NOT_READY" not in done.stderr, done.stderr
-    assert (dest / ".git").is_dir() and not (dest / "pilot/holdouts").exists()
+    assert (dest / ".git").is_dir(), f"rc={done.returncode}: {done.stderr}"
+    assert not (dest / "pilot/holdouts").exists()
     assert (dest / "pilot/config/route_identity.py").is_file()
     assert "PROGRAMMER_IDENTITY_PROVISIONAL:owner" in done.stdout, done.stdout
 
