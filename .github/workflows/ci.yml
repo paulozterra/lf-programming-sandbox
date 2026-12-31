@@ -651,6 +651,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1144_project_identity.py -p no:cacheprovider
       - name: CHG-1142 composed workspace of a remote lot
         run: python3 -m pytest -q pilot/orchestrator/test_chg1142_composite_lot.py
+      - name: CHG-1145 registration of a remote lot from its product (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1145_remote_registration.py -p no:cacheprovider
       - name: CHG-1143 branch of a verified lot in its product
         run: python3 -m pytest -q pilot/orchestrator/test_chg1143_remote_branch.py
       - name: T54 phase 2 storage equivalence and safety tests

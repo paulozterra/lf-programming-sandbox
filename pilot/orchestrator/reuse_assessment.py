@@ -42,7 +42,9 @@ class ReuseBlocked(ValueError):
 
 def _code_files(root: Path):
     from pilot.config import project_config as _project
+    # CHG-1145: a product may have no component of one of the areas yet.
     folders = tuple(root / source for kind, area in (("maven", "BACKEND"), ("npm", "FRONTEND"))
+                    if any(item["kind"] == kind for _, item in _project.area_components(area))
                     for source in _project.area_component(area, kind)["source_roots"])
     for folder in folders:
         if not folder.is_dir() or folder.is_symlink():

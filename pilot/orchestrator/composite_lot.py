@@ -27,7 +27,9 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import contextlib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -101,15 +103,78 @@ def resolve(control: Path, task: str) -> dict | None:
             "base": registration["task_spec"].get("base_head_sha")}
 
 
-def fetch_on_main(repo: str, sha: str, dest: Path) -> Path:
-    """The product's main with history (no token); `sha` must be on it."""
-    if cs.REPO.match(repo) is None or cs.SHA.match(sha) is None:
+def fetch_main(repo: str, dest: Path) -> Path:
+    """The product's main with history, in a bare repository (no token)."""
+    if cs.REPO.match(repo) is None:
         _deny("COMPOSITE_RECORD_INVALID")
     dest.mkdir(parents=True)
     cs._git(dest, "init", "-q", "--bare", "--object-format=sha1", "--template=")
     cs._git(dest, "fetch", "-q", "--no-tags", cs.product_url(repo), "+refs/heads/main:refs/heads/main")
+    return dest
+
+
+def fetch_on_main(repo: str, sha: str, dest: Path) -> Path:
+    """fetch_main, and `sha` must be on it."""
+    if cs.SHA.match(sha) is None:
+        _deny("COMPOSITE_RECORD_INVALID")
+    fetch_main(repo, dest)
     on_main(dest, sha, "refs/heads/main", "COMPOSITE_PRODUCT_NOT_ON_MAIN")
     return dest
+
+
+def remote_destination(control: Path, request: str) -> tuple[str, dict] | None:
+    """CHG-1145: (name, item) of a request whose product lives in another
+    repository, enabled; None for one of the sandbox (no network)."""
+    if not isinstance(request, str) or cs.REQUEST.match(request) is None:
+        return None
+    try:
+        name = destinations.request_destination(request, root=control)
+        if name == destinations.SANDBOX:
+            return None
+        item = destinations.load(root=control)[name]
+    except destinations.DestinationError as exc:
+        _deny(str(exc))
+    if item["mode"] != "remote" or not item["enabled"]:
+        _deny("COMPOSITE_DESTINATION_MISMATCH")
+    return name, item
+
+
+def begin(control: Path, request: str, task: str, workdir: Path, *, fetch=None) -> dict | None:
+    """CHG-1145: what CP3.4 reads to register a remote lot: the product's main
+    as it is now, composed with the route's HEAD (the lot has no context yet).
+    None for a lot of the sandbox."""
+    found = remote_destination(control, request)
+    if found is None:
+        return None
+    name, item = found
+    product = (fetch or fetch_main)(item["repo"], workdir / "begin.git")
+    product_sha = cs._git(product, "rev-parse", "--verify", "refs/heads/main^{commit}").decode("ascii").strip()
+    source = workdir / "begin"
+    receipt = cs.compose(product, product_sha, source, project=item["project"], request=request,
+                         task=task, route=control)
+    return {"project": item["project"], "product": product, "source": source,
+            "base": receipt["composite_sha"],
+            "record": check_record({"destination": name, "product_repo": item["repo"],
+                                    "product_sha": product_sha, "route_sha": receipt["route_sha"]})}
+
+
+@contextlib.contextmanager
+def active(project: str | None):
+    """The product's configuration while its lot is prepared; None: nothing
+    changes. project_config accepts it only for an enabled destination."""
+    if project is None:
+        yield
+        return
+    name = project_config.ACTIVE_PROJECT_ENV
+    before = os.environ.get(name)
+    os.environ[name] = project
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = before
 
 
 def on_main(repo: Path, sha: str, tip: str, code: str) -> None:
@@ -134,14 +199,14 @@ def seal(control: Path, task: str, *, destination: str, product: Path, product_s
                          "product_sha": product_sha, "route_sha": route_sha}), receipt["composite_sha"]
 
 
-def prepare(control: Path, task: str, output: Path, *, fetch=fetch_on_main) -> dict | None:
+def prepare(control: Path, task: str, output: Path, *, fetch=None) -> dict | None:
     """Compose the registered workspace of a remote lot in `output`."""
     lot = resolve(control, task)
     if lot is None:
         return None
     on_main(control, lot["route_sha"], "HEAD", "COMPOSITE_ROUTE_NOT_ON_MAIN")
     with tempfile.TemporaryDirectory(prefix="lf-composite-lot-") as tmp:
-        product = fetch(lot["product_repo"], lot["product_sha"], Path(tmp) / "product.git")
+        product = (fetch or fetch_on_main)(lot["product_repo"], lot["product_sha"], Path(tmp) / "product.git")
         receipt = cs.compose(product, lot["product_sha"], output, project=lot["project"],
                              request=lot["request"], task=task, route=control, route_sha=lot["route_sha"])
     if receipt["composite_sha"] != lot["base"]:
