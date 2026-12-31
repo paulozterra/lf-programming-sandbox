@@ -639,6 +639,8 @@ jobs:
             || echo "::warning title=CHG-1128 composite source::the real composition did not run"
       - name: CHG-1140 stack pins of a product (E3 B1)
         run: python3 -m pytest -q pilot/worker_v08/test_chg1140_stack_pins.py -p no:cacheprovider
+      - name: CHG-1141 write scope per project (E3 B2)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1141_project_scope.py -p no:cacheprovider
       - name: T54 phase 2 storage equivalence and safety tests
         run: python3 -m unittest discover -s pilot -p 'test_t54_storage_equivalence.py' -v
       - name: T54 phase 3a component map and area roots

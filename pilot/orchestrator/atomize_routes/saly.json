@@ -1,0 +1,17 @@
+{
+  "schema_version": "LF_PROJECT_ATOMIZE_ROUTES_V1",
+  "service": "core",
+  "routes": {
+    "DATA": "core/src/main/resources/db/migration/V{next}__{module}.sql",
+    "DATA_ROLLBACK": "core/src/main/resources/db/rollback/U{next}__{module}.sql",
+    "BACKEND": [
+      "core/src/main/java/pe/saly/core/{module_java}/domain/{class}.java",
+      "core/src/main/java/pe/saly/core/{module_java}/application/port/in/{class}UseCase.java",
+      "core/src/main/java/pe/saly/core/{module_java}/application/port/out/{class}Repository.java",
+      "core/src/main/java/pe/saly/core/{module_java}/application/{class}Service.java",
+      "core/src/main/java/pe/saly/core/{module_java}/infrastructure/{class}Resource.java",
+      "core/src/main/java/pe/saly/core/{module_java}/infrastructure/adapter/out/Jpa{class}Repository.java"
+    ]
+  },
+  "backend_classes": []
+}

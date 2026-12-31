@@ -1,0 +1,61 @@
+{
+  "schema_version": "T3_DEPENDENCY_ALLOWLIST_V1",
+  "targets": {
+    "maven": {
+      "manifest": "core/pom.xml",
+      "version_strategy": "BOM",
+      "bom": {
+        "group_id": "io.quarkus.platform",
+        "artifact_id": "quarkus-bom"
+      },
+      "dependencies": [
+        {
+          "id": "quarkus-jdbc-postgresql",
+          "group_id": "io.quarkus",
+          "artifact_id": "quarkus-jdbc-postgresql",
+          "version": "MANAGED"
+        },
+        {
+          "id": "quarkus-flyway",
+          "group_id": "io.quarkus",
+          "artifact_id": "quarkus-flyway",
+          "version": "MANAGED"
+        },
+        {
+          "id": "flyway-postgresql",
+          "group_id": "org.flywaydb",
+          "artifact_id": "flyway-database-postgresql",
+          "version": "MANAGED"
+        }
+      ]
+    }
+  },
+  "requirements_by_area": {
+    "DATA": [
+      "quarkus-jdbc-postgresql",
+      "quarkus-flyway",
+      "flyway-postgresql"
+    ]
+  },
+  "database": {
+    "requires_area": "DATA",
+    "migration_directory": "core/src/main/resources/db/migration/",
+    "config_files": [
+      "core/pom.xml",
+      "core/src/main/resources/application.properties"
+    ],
+    "properties": {
+      "quarkus.datasource.db-kind": "postgresql",
+      "quarkus.datasource.jdbc.url": "${DB_URL:}",
+      "quarkus.datasource.username": "${DB_USERNAME:}",
+      "quarkus.datasource.password": "${DB_PASSWORD:}",
+      "quarkus.flyway.locations": "db/migration",
+      "quarkus.flyway.migrate-at-start": "false"
+    }
+  },
+  "infra": {
+    "area": "INFRA",
+    "profile_area": "BACKEND",
+    "max_changed_files": 6
+  }
+}

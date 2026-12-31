@@ -178,12 +178,17 @@ def write_scope_fits(paths, provisional=None, *, template: str | None = None) ->
     paths = list(paths)
     if len(paths) <= MAX_LOT_FILES:
         return True
+    # CHG-1141: a project may allow more files per lot (absent: MAX_LOT_FILES).
+    from pilot.config import project_config
+    limit = project_config.lot_file_limit()
+    if len(paths) <= limit:
+        return True
     if provisional is not None:
         riders = set(paths) & set(provisional)
     else:
         riders = {p for p in paths if page_file(p, template)}
-    return (len(paths) - len(riders) <= MAX_LOT_FILES
-            and len(paths) <= MAX_LOT_FILES + MAX_PROVISIONAL_PAGES)
+    return (len(paths) - len(riders) <= limit
+            and len(paths) <= limit + MAX_PROVISIONAL_PAGES)
 
 
 def provisional_pages(package: dict, requirement_ids, *, root: Path | None = None,
