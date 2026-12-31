@@ -71,6 +71,8 @@ jobs:
           LF_DECISION_PACKET_DIR: ${{ runner.temp }}/decision-packets
           # CHG-1002: T7 leaves its UX-stage report here.
           LF_UX_REPORT_DIR: ${{ runner.temp }}/ux-stage
+          # CHG-1236: T7 leaves here the lots it could not register in a dry run.
+          LF_CONTEXT_FIT_REPORT_DIR: ${{ runner.temp }}/context-fit
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -141,6 +143,12 @@ jobs:
         if: always()
         continue-on-error: true
         run: python3 -m pilot.workflow_entrypoint pilot/ux/ux_notice.py --root . --reports "$RUNNER_TEMP/ux-stage"
+      - name: Publish the lots T7 could not register in its dry run
+        # CHG-1236: warning only, never changes the admission's outcome. No
+        # report (the normal case): no GitHub call.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/context_fit_notice.py --root . --reports "$RUNNER_TEMP/context-fit"
       - name: Never silent - publish FICHA_REVISION_NO_DISPONIBLE when the ficha notice failed
         if: always() && steps.ficha_notice.outcome == 'failure'
         continue-on-error: true
