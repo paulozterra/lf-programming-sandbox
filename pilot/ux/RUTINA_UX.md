@@ -104,9 +104,15 @@ El bloque `visual.prototype` de la ficha dice la fuente en `bundle`:
   estado (`frames/<PANTALLA>-<TEMA>-<ESTADO>[-<VARIANTE>].png`), cada uno del ancho de su pantalla. Se comprueba con
   `python3 -m pilot.ux.figma_snapshot check --folder /tmp/ux/<fixture>/clear` (`FIGMA_SNAPSHOT_OK`).
   - Son píxeles, no una página: `measure.py` y `mockups.py` no aplican, y no hay estilos calculados que medir.
-  - Mientras no exista la pieza que deriva la especificación desde la instantánea, la rutina comenta
-    `UX_FIGMA_SPEC_NOT_DERIVABLE` en la `ux-request`, pone `ux-blocked` y el owner decide (por ejemplo, criterios
-    escritos en la ficha). Hoy ninguna ficha declara esta fuente.
+  - **Especificación desde la ficha (decisión del owner del 31/12/2026):** en lugar de 2.2 a 2.5,
+    `python3 -m pilot.ux.ficha_spec --ficha analysis/fixtures/<fixture> --date <hoy> --out /tmp/ux/<fixture>/visual_spec.json`
+    (`VISUAL_SPEC_DRAFT_OK`). Cada elemento cuyo token resuelve la ficha (`component_token`: colores claro y oscuro,
+    tipografía, radios) recibe criterios `GATE` en los tres tamaños y los dos temas; la especificación lleva
+    `derived.source = "FICHA_TOKENS"`. Tamaños, posiciones, composición y sombras no están en la ficha: se revisan
+    contra la imagen de Figma en la `ux-review` (3), sin frenar el pedido. Sigue en 2.6 sin maquetas (los PNG de Figma
+    no entran sin cifrar).
+  - Si `ficha_spec` da `FICHA_SPEC_NO_TOKENED_ELEMENTS` o la especificación no está completa, la rutina comenta el
+    código en la `ux-request`, pone `ux-blocked` y el owner decide.
   - Nunca se pegan en issues, PR ni logs el enlace del archivo, la versión, los nombres de las capas ni las imágenes.
 
 ### 2.1 Descifrar (privado)

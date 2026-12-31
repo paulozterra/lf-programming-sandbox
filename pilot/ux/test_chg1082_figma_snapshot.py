@@ -224,3 +224,60 @@ def test_review_crop_compares_with_a_capture_of_the_screen():
     assert fs.png_size(fs.review_crop(_png(80, 40), viewport, scale=2)) == (40, 20)
     with pytest.raises(fs.FigmaBlocked, match="FIGMA_FRAME_SIZE_MISMATCH"):
         fs.review_crop(_png(39, 30), viewport)
+
+
+# --- the spec from the ficha's values (owner decision 31/12/2026) -------------------------------
+
+PIN = "e5bac29279c43371aedcedc4efcb2137b41c6b9a"   # main when this was written (CHG-0972: fichas are read pinned, never live)
+
+
+def _home_contract(bundle: str) -> dict:
+    from pilot import pinned_repo
+    contract = json.loads(pinned_repo.show("analysis/fixtures/sbx_saly_home/screen_contract.json", PIN))["contract"]
+    contract["visual"]["prototype"]["bundle"] = bundle
+    return contract
+
+
+def _home_spec(contract: dict) -> dict:
+    from pilot.ux import ficha_spec, ux_request
+    cfg = ux_request.config()
+    return ficha_spec.derive(contract, "sbx_saly_home", "2026-12-31", cfg["viewports"], cfg["themes"])
+
+
+def test_css_color_matches_the_browser_format():
+    from pilot.ux import ficha_spec
+    assert ficha_spec.css_color("#008200") == "rgb(0, 130, 0)"
+    assert ficha_spec.css_color("#081631FF") == "rgb(8, 22, 49)"
+    assert ficha_spec.css_color("#08163173") == "rgba(8, 22, 49, 0.451)"
+    assert ficha_spec.css_color("red") is None and ficha_spec.css_color(None) is None
+
+
+def test_a_real_ficha_gives_a_complete_spec_for_a_figma_snapshot():
+    from pilot.ux import visual_spec, visual_tests
+    contract = _home_contract(ps.FIGMA_BUNDLE)
+    spec = _home_spec(contract)
+    assert spec["derived"]["source"] == "FICHA_TOKENS"
+    assert visual_spec.validate(spec) == [] and visual_spec.completeness(spec, contract) == []
+    assert {c["kind"] for c in spec["criteria"]} == {"CSS", "FONT"}           # no boxes: the ficha has none
+    assert {c["check"] for c in spec["criteria"]} == {"GATE"}
+    assert {(c["viewport"], c["theme"]) for c in spec["criteria"]} == {
+        (v, t) for v in ("DESKTOP", "TABLET", "MOBILE") for t in ("LIGHT", "DARK")}
+    cta = [e["code"] for e in contract["context"]["elements"] if e.get("component_token") == "saly_cta_primary"]
+    bg = {c["theme"]: c["expected"] for c in spec["criteria"]
+          if c["element"] == cta[0] and c["property"] == "background-color" and c["viewport"] == "DESKTOP"}
+    assert bg["LIGHT"] == "rgb(0, 130, 0)"                                    # saly_cta #008200, from the ficha
+    assert len(visual_tests.generate(spec)["cases"]) > 0
+
+
+def test_the_ficha_route_is_only_for_figma_snapshots_and_checks_every_token():
+    from pilot.ux import ficha_spec, visual_spec
+    with pytest.raises(ficha_spec.FichaSpecBlocked, match="FICHA_SPEC_ONLY_FOR_FIGMA_SNAPSHOT"):
+        _home_spec(_home_contract(ps.BUNDLE))
+    contract = _home_contract(ps.FIGMA_BUNDLE)
+    spec = _home_spec(contract)
+    assert visual_spec.completeness(spec, _home_contract(ps.BUNDLE)) == ["VISUAL_SPEC_SOURCE_NOT_ALLOWED"]
+    first = spec["criteria"][0]["element"]
+    spec["criteria"] = [c for c in spec["criteria"] if c["element"] != first]
+    assert visual_spec.completeness(spec, contract) == ["VISUAL_SPEC_TOKEN_UNCHECKED:" + first]
+    spec["derived"]["source"] = "OTHER"
+    assert visual_spec.validate(spec)
