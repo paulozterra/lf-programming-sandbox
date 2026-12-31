@@ -150,7 +150,54 @@
       },
       "approved_by": "owner",
       "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1571:F-BE-NUL-QUERY-500",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "correction_ref": "PR #1696",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1673/audit/evidence/backend_repro.json invalid_nul_in_company e invalid_nul_in_corporation: 403"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-EXPIRED-NO-REFERENCE-CODE",
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-SESSION-401-TRACE-DROPPED",
+      "justification": "El aviso ya muestra el código del 401 de context y home; falta el de la comprobación inicial de la sesión.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-FOLLOWUP-TEXT-MISSING-MOBILE",
+      "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-ACTION-TEXT-MISSING-MOBILE",
+      "justification": "En móvil ya se ve el texto de solo seguimiento; falta la descripción para quien tiene permiso de revisión.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-GATEWAY-AS-UNEXPECTED",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-NETWORK-ERROR-SHOWS-CODE",
+      "justification": "Un 502 o 504 ya muestra el mensaje de error de red; falta quitar el código de referencia del cuerpo.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-HARDCODED-MEASURES",
+      "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-HARDCODED-MEASURES",
+      "justification": "Es el mismo defecto con el recuento actualizado: 182 medidas escritas a mano, antes 202.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
     }
   ],
-  "schema_version": "T7_FINDING_CLOSURES_V3"
+  "schema_version": "T7_FINDING_CLOSURES_V4"
 }

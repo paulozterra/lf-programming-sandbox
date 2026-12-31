@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1237",
+  "title": "La auditoría cierra cada defecto heredado por separado, con su propia prueba",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo de Paulo (30/12/2026): preparar en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir."
+  },
+  "reason": "Encargo de Paulo (30/12/2026, 17:00, hora de Lima; tarjeta «¿Preparo en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir?», respuesta «Sí, prepararlo»). Autoriza prepararlo en borrador. Decisión de Paulo (30/12/2026, 18:38, hora de Lima; respondió «1,2,3 si» a la lista de aprobaciones de su chat de resumen, cuyo punto 1 pedía aprobar el contenido de los PR #1715, #1717, #1718 y #1721): aprueba el contenido, que en este PR era `96105a77`. No incluye integrarlo: para eso hace falta otro sí con la versión final. Es el primero de los cambios de ese encargo.\n\nQUÉ PASABA: un CORREGIDO valía solo si toda la regla del defecto cumplía (CHG-1125). En req-1673 el error con un carácter nulo se midió corregido, pero otra parte de la misma regla falla, así que el defecto seguía abierto y volvería a cargarse en el siguiente pedido.\n\nQUÉ CAMBIA:\n- finding_verifications.py acepta LF_AUDIT_FINDING_VERIFICATIONS_V2. Una fila CORREGIDO cuya regla está en «CUMPLE parcial:» o «INCUMPLE:» puede llevar defect_check (el reproductor de ese defecto se repitió y no se reprodujo, con su control, en capturas citadas por la fila) y rest_in (los hallazgos donde queda lo que le falta a la regla).\n- Lo que falta no desaparece: rest_in no puede estar vacío; cada elemento es un hallazgo CONFIRMED de la misma regla en ese informe o un heredado que el mismo archivo responde SIGUE_ABIERTO; un INCUMPLE exige un DEFECT; todo hallazgo de la regla que el motivo cite debe estar en la lista. Esos hallazgos siguen abiertos en T7 por sí solos.\n- validate_report.py comprueba además que el resultado medido y su control existan en las capturas.\n- AUDITOR.md §3.5 y auditor_prompt.md explican cuándo usarlo.\n\nREGLA 8: (1) Antes: un CORREGIDO exigía CUMPLE en toda la regla. (2) Se conserva todo: un archivo V1 se lee igual, una fila V2 sin los campos nuevos sigue la regla de antes, la fila del owner sigue mandando, el veredicto más reciente gana y un archivo dudoso no cierra nada. (3) Ensayo local con el informe real de req-1673 (rama de su PR de auditoría, sin modificarla): tal cual da los mismos veredictos; con la fila del carácter nulo en V2 cierra solo ese defecto y los demás abiertos siguen abiertos.\n\nSIN PROBAR: que un auditor escriba el formato V2 en un pedido real. No cambia el informe de req-1673: decidir ese defecto sigue siendo de Paulo.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/audit/AUDITOR.md",
+      "pilot/audit/auditor_prompt.md",
+      "pilot/audit/validate_report.py",
+      "pilot/orchestrator/finding_verifications.py",
+      "pilot/orchestrator/test_chg1237_defect_own_proof.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1237.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1715"
+  }
+}

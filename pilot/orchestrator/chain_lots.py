@@ -2619,7 +2619,11 @@ def reconcile_complete_chain(request: str, state: dict, lots: dict,
     # which rules (the owner corrects, defers or the exam is completed).
     ledger = closure_rule_ledger(request, completed)
     if ledger is not None and ledger["closure_pending"]:
+        from pilot.orchestrator import inherited_closure   # CHG-1240: which defects keep it open
+        open_defects = ([d["finding"] for d in inherited_closure.unresolved(ledger[inherited_closure.KEY])]
+                        if ledger.get(inherited_closure.KEY, {}).get("mode") == "ENFORCED" else [])
         return {"status": "CHAIN_COMPLETE_LEDGER_PENDING", "pending_rules": ledger["closure_pending"],
+                **({"pending_inherited_defects": open_defects} if open_defects else {}),
                 "retired_blocked_prs": retired}
     visual = closure_visual_ledger(request, lots, completed)
     branch = prefix + head[:12]
@@ -2721,6 +2725,33 @@ def announce_native_infra_retries(outcomes: list[dict], owners: dict) -> list[di
             extra.append({"task": task, "status": "INFRA_RETRY_NOTICE_FAILED",
                           "reason_code": str(exc)[:200]})
     return outcomes + extra
+
+
+def announce_integration_relaunches(request: str, outcomes: list[dict]) -> list[dict]:
+    """CHG-1233: the same line (CHG-1041) for a CP3.5 relaunch. Isolated: a
+    failure to write it never undoes or blocks the relaunch."""
+    from pilot.orchestrator import infra_retry_notice as notice
+    from pilot.orchestrator.native_integration_replay import INTEGRATION, replay_title
+    extra = []
+    for row in outcomes:
+        if row.get("status") != "INTEGRATION_RELAUNCHED":
+            continue
+
+        def comment(number, text):
+            require_open(request, lifecycle_api, root=ROOT)
+            run("gh", "issue", "comment", str(int(number)), "--repo", REPO, "--body", text)
+        source, failed = row["source_run_id"], row["failed_integration_run_id"]
+        try:
+            extra.append(notice.announce(
+                repo=REPO, issue=int(request[4:]), key=f"cp35:{source}:{failed}",
+                step=row["failed_step"], original_run_id=failed, workflow=INTEGRATION,
+                title=replay_title(source), read=lambda path: json.loads(github_api_raw(path)),
+                comment=comment, sleep=time.sleep))
+        except (ChainBlocked, OSError, ValueError, KeyError, TypeError,
+                subprocess.SubprocessError) as exc:
+            extra.append({"task": row["task"], "status": "INFRA_RETRY_NOTICE_FAILED",
+                          "reason_code": str(exc)[:200]})
+    return extra
 
 
 def block_request(request: str, state: dict, result: dict, head: str) -> dict:
@@ -3294,9 +3325,13 @@ def process(event_run_id: int | None = None, integration_pr: int | None = None,
                          and isinstance(value.get("task_name"), str)} - ci_retired_tasks
                 tasks.update(row["successor_task"] for row in lot_recoveries(ROOT, request, bindings).values()
                              if row["successor_task"] not in ci_retired_tasks)
-                for outcome in replay_native_integration(
-                        head, run, api, REPO, ROOT, allowed_tasks=tasks, allowed_task=task_live):
+                replayed = replay_native_integration(
+                    head, run, api, REPO, ROOT, allowed_tasks=tasks, allowed_task=task_live)
+                for outcome in replayed + announce_integration_relaunches(request, replayed):
                     repair_outcomes.append({"request": request, **outcome})
+                # CHG-1233: just relaunched, so its earlier failure is not a block.
+                tasks = tasks - {row["task"] for row in replayed
+                                 if row.get("status") == "INTEGRATION_RELAUNCHED"}
                 for outcome in recover_unstarted_integration(
                         head, run, api, REPO, ROOT, allowed_tasks=tasks, allowed_task=task_live):
                     repair_outcomes.append({"request": request, **outcome})
