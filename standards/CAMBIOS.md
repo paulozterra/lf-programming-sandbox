@@ -654,6 +654,8 @@
 | CHG-1229 | ADDITIVE | Un lote de caracterización de pantalla que no cabe lee la compuerta del navegador por ruta y sha256, y T7 lo mide |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1671 |
 | CHG-1231 | ADDITIVE | El Train lee con el token de la App lectora y usa el token del owner solo para escribir |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1676 |
 | CHG-1232 | ADDITIVE | Los exámenes ocultos no se bloquean por el arranque ni por los controles previos: arranque común, causa visible y topes separados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1700 |
+| CHG-1236 | ADDITIVE | T7 avisa en el pedido, con la causa, qué lotes no pudo registrar en seco |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1714 |
+| CHG-1237 | ADDITIVE | La auditoría cierra cada defecto heredado por separado, con su propia prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1715 |
 | CHG-1238 | ADDITIVE | El lote recibe cada defecto heredado con lo esperado y la prueba del auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1717 |
 | CHG-1239 | ADDITIVE | El examen tiene un caso por cada defecto heredado, o el motivo de no poder probarlo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1718 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |

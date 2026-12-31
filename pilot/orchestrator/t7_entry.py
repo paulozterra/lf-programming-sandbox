@@ -291,7 +291,8 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     reads the screen-wide material by exact reference if that fits (CHG-1049);
     otherwise it stops the request with the PG-10 packet (REPARTO_INSUFICIENTE:
     the owner decides). Returns the plan and chain T7 goes on with."""
-    from pilot.orchestrator import context_fit
+    from pilot.orchestrator import context_fit, context_fit_notice
+    base = (halt or {}).get("base_sha")
     try:
         mode = context_fit.effective_mode(root, slug)
     except Exception:  # noqa: BLE001 - an unreadable policy only reports, as before
@@ -303,7 +304,9 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
         for line in lines:
             print(line, file=sys.stderr)
         _summary(lines[:1])
-        if halt is not None and mode == context_fit.ENFORCED:
+        stops = halt is not None and mode == context_fit.ENFORCED
+        context_fit_notice.write(slug, base, error=type(exc).__name__, stopped=stops)
+        if stops:
             # ENFORCED: a plan whose lots were not measured does not go on.
             raise EntryBlocked("CONTEXTO_LOTE_INDETERMINADO") from exc
         return lots, chain
@@ -312,8 +315,13 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     for line in lines:
         print(line, file=sys.stderr)
     _summary([line for line in lines if not line.startswith("API_CALLS:")])
-    if (halt is None or mode != context_fit.ENFORCED
-            or not any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values())):
+    # CHG-1236: a lot the dry run could not register is said on the request's
+    # issue now, not when its exam blocks. Only a report; nothing stops here.
+    # Only a split may stop the request: until it ends well, the report says so.
+    splits = (halt is not None and mode == context_fit.ENFORCED
+              and any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values()))
+    context_fit_notice.write(slug, base, rows.values(), stopped=splits)
+    if not splits:
         return lots, chain
     result = context_fit.split_request(root, slug, lots, rows)
     for line in result["lines"]:
@@ -325,6 +333,8 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
               write_scope.split_decisions(halt["screen"], result["insufficient"]),
               source=halt["source"], root=root, base_sha=halt["base_sha"],
               entries_before=halt["entries_before"])
+    # The split numbers the tasks again: the report names them as in the final plan.
+    context_fit_notice.write(slug, base, rows.values(), plan=result["plan"])
     return result["lots"], result["plan"]
 
 
