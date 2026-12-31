@@ -622,7 +622,7 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # segunda aprobación del owner del mismo día, el login que aprueba los CHG de
     # CP3.5 (approved_by) se leen de pilot/config/route_identity.py, con los mismos
     # valores; nada más cambia (test_chg1213_identity_zone6b).
-    # CHG-1233 (encargo del owner, 29 y 30/12/2026; contenido pendiente de su sí): CP3.5
+    # CHG-1233 (encargo del owner, 29 y 30/12/2026; contenido aprobado por el owner el 30/12/2026): CP3.5
     # avisa al workflow (main_moved) cuando main avanzó antes de publicar; el resto de la
     # integración no cambia (test_chg1233_main_moved_relaunch).
     "pilot/orchestrator/native_verified_integration.py":
