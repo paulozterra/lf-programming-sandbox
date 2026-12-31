@@ -167,7 +167,8 @@ def test_only_core_with_its_complete_commands_block():
 def test_differs_from_the_canary_fixture_only_where_the_repo_differs():
     data, fixture = profile(), json.loads(FIXTURE.read_text("utf-8"))
     changed = {key for key in set(data) | set(fixture) if data.get(key) != fixture.get(key)}
-    assert changed == {"project_id", "lot_policy", "protected_paths"}
+    # CHG-1140: the product also names the route skills its lots get.
+    assert changed == {"project_id", "lot_policy", "protected_paths", "stack_pins"}
     assert fixture["project_id"] == "quarkus-canary" and data["project_id"] == "saly"
     # The fixture's lot protections named the sandbox's paths; the profile's
     # name only saly-main's.

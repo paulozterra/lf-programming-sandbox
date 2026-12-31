@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1140",
+  "title": "E3 B1: los lotes de un producto se registran con la skill de la ruta que fija su perfil",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (30/12/2026): preparar en borrador el grupo B de E3 (soporte de Quarkus en la ruta). No incluye integrar ni encender saly."
+  },
+  "reason": "Primer cambio del grupo B de E3. Hoy el registro de un lote (`register_task_context`) toma la skill de una tabla que solo tiene la del sandbox: un lote de `saly` saldría con Spring Boot y Kafka, y `lf_rule_context` no pasaba el proyecto a `skills.py assemble`, así que `quarkus-hexagonal` se rechazaba (pendiente anotado en CHG-1121).\n\n**Qué cambia.**\n- Perfil: sección opcional `stack_pins` ({área: archivo de `pilot/config/stack_pins/`}). La lee `project_config.stack_pins`.\n- `pilot/worker_v08/stack_pin.py` (nuevo): comprueba el pin contra los dos archivos de la skill (sha256, versión, área, familia y proyecto).\n- `saly`: BACKEND (y CONTRATO e INFRA) usa `quarkus-hexagonal`; DATA usa `postgres-flyway`. Un área sin pin se detiene con STACK_PIN_AREA_MISSING: nunca toma la del sandbox.\n- El comando de formato del perfil también acredita la regla de formato del producto (STD-BEQ-05).\n- `derive_context`: los imports propios son los que comparten los dos primeros segmentos de paquete del archivo. En el sandbox es el mismo filtro `lf.sandbox` de antes.\n\n**Regla 8.** El sandbox no declara `stack_pins`: sigue con la tabla fijada y el pin de Next.js, sin leer nada nuevo. Una prueba compara los imports de todas las fuentes Java del sandbox con el filtro anterior. `project_ref` no cambia (el nombre propio de Saly va en un cambio aparte).\n\n**Sin probar.** Un registro real de `saly`: el destino sigue apagado y LF_ACTIVE_PROJECT=saly se rechaza (hay prueba). Si cambia la skill, el pin debe actualizarse en el mismo PR. El registro de lo implementado por destino (`pilot/registry/destinations/saly/`) no se crea aquí.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/project_config.py",
+      "pilot/config/projects/saly.json",
+      "pilot/config/stack_pins/saly_backend.json",
+      "pilot/config/stack_pins/saly_data.json",
+      "pilot/config/test_chg1222_saly_profile.py",
+      "pilot/worker_v08/derive_context.py",
+      "pilot/worker_v08/lf_rule_context.py",
+      "pilot/worker_v08/lf_rule_gate.py",
+      "pilot/worker_v08/register_task_context.py",
+      "pilot/worker_v08/stack_pin.py",
+      "pilot/worker_v08/test_chg1140_stack_pins.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1140.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1716"
+  }
+}
