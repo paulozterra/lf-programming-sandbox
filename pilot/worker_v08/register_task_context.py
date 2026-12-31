@@ -188,11 +188,9 @@ def select_area(paths: list[str], declared: str) -> str:
     if declared == "INFRA":
         # An INFRA task is explicitly a BACKEND-profile alias, restricted
         # to allowlisted configuration files, never an arbitrary multi-area task.
-        rule_path = Path(__file__).resolve().parents[1] / "orchestrator/dependency_allowlist_v1.json"
-        allowlist = json.loads(rule_path.read_text(encoding="utf-8"))
-        allowed = set(allowlist["database"]["config_files"]) | {
-            x["manifest"] for x in allowlist["targets"].values()} | {
-            allowlist["targets"]["npm"]["lockfile"]}
+        from pilot.orchestrator import infra_lot
+        allowlist = json.loads(infra_lot.policy_file().read_text(encoding="utf-8"))
+        allowed = infra_lot.allowed_paths(allowlist)
         if (allowlist.get("schema_version") != "T3_DEPENDENCY_ALLOWLIST_V1"
                 or not set(paths).issubset(allowed)
                 or len(set(paths)) != len(paths)):
@@ -279,10 +277,19 @@ def build_material(files: dict[str, bytes], project: str, area: str) -> tuple[by
     profile_bytes = clean_generated_markdown(("\n".join(profile_parts) + "\n").encode("utf-8"))
 
     stackroot = "stack_skills_exp/"
+    # CHG-1140: a product with stack_pins gets the route's pinned skill, never
+    # the sandbox's rows; None (the sandbox) leaves everything below as it was.
+    from pilot.worker_v08.stack_pin import load as load_stack_pin, StackPinInvalid
+    try:
+        pin = load_stack_pin(area)
+    except StackPinInvalid as exc:
+        block(str(exc))
     rows = json.loads(source_text(files, stackroot + "project_stack_binding_fixtures.json"))["rows"]
     catalog = json.loads(source_text(files, stackroot + "skill_catalog_exp.json"))["skills"]
     bindings = [r for r in rows if r.get("project_ref") == project and r.get("area") == area]
-    if not bindings and area != "FRONTEND":
+    if pin is not None:
+        bindings = []
+    elif not bindings and area != "FRONTEND":
         block("STACK_NOT_BOUND")
     priorities = [r.get("priority") for r in bindings]
     if any(type(p) is not int or p < 1 for p in priorities) or len(set(priorities)) != len(priorities):
@@ -299,7 +306,21 @@ def build_material(files: dict[str, bytes], project: str, area: str) -> tuple[by
                    "Standards source: " + source_manifest["source_ref"],
                    "Catalog SHA-256: " + source_manifest["source_sha256"]]
     selected = []
-    if area == "FRONTEND":
+    if pin is not None:
+        # The rules' text comes from the live catalog (the pinned snapshot has
+        # no product family); a pending rule keeps its status in the text.
+        live = json.loads((ROOT / "standards/catalog.json").read_text("utf-8"))["rules"]
+        official = [r for r in live if r.get("domain") == pin["standard_family"]]
+        if len(official) < 3:
+            block("STD_RULES_UNAVAILABLE")
+        selected.append({"code": pin["code"], "version": pin["skill_version"], "priority": 1,
+                         "sha256": pin["skill_sha256"], "rules_sha256": pin["manifest_sha256"],
+                         "standard_family": pin["standard_family"]})
+        skill_parts.extend(["\n## " + pin["code"] + "@" + pin["skill_version"] + " priority 1",
+                            pin["skill_text"], "\n### Literal catalog " + pin["standard_family"] + " rules"])
+        skill_parts.extend("- " + rule["id"] + " [" + rule["status"] + "]: " + rule["rule"]
+                           for rule in official)
+    elif area == "FRONTEND":
         # The LF fixture is immutable and historically bound to Angular.
         # Only this sandbox explicitly binds FRONTEND to pinned Next.js.
         nextpin_path = ROOT / "pilot/nextjs_source_pin.json"
@@ -699,7 +720,9 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     commands = list(dest.get("acceptance_commands", []))
     if not isinstance(commands, list):
         block("ACCEPTANCE_COMMANDS_INVALID")
-    if area != "CONTRATO" and selected == "BACKEND" and any("SPRINGBOOT_EXP" == r["code"] for r in identities):
+    from pilot.worker_v08.stack_pin import active as pinned_stack
+    if area != "CONTRATO" and selected == "BACKEND" and (
+            pinned_stack() is not None or any("SPRINGBOOT_EXP" == r["code"] for r in identities)):
         expected_format = format_command()
         if expected_format is None:
             block("FORMAT_COMMAND_NOT_CONFIGURED")

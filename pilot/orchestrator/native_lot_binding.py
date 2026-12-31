@@ -40,10 +40,7 @@ def _existing_affected_test(root: Path, area: str, path: str) -> bool:
 
 def _infra_allowed_paths():
     from pilot.orchestrator import infra_lot
-    p = infra_lot.policy()
-    return set(p["database"]["config_files"]) | {
-        item["manifest"] for item in p["targets"].values()
-    } | {p["targets"]["npm"]["lockfile"]}
+    return infra_lot.allowed_paths(infra_lot.policy())
 
 
 def _project_base(area: str, path: str) -> str:
@@ -64,6 +61,11 @@ def _project_base(area: str, path: str) -> str:
         return max(owners, key=len)
     for prefix in sorted(REAL_ROOTS[area], key=len, reverse=True):
         if path.startswith(prefix):
+            # CHG-1141: a product's first contract creates its declared
+            # contracts/ folder; there is no project to require there.
+            if area == "CONTRATO" and _project.active_project(
+                    root=_project.CONFIG_ROOT) != _project.LEGACY_COMMANDS_PROJECT:
+                return "."
             bare = prefix.rstrip("/")
             return bare.split("/src/main/java", 1)[0]
     raise NativeLotBlocked("CP34_PROJECT_ROOT_MISSING")

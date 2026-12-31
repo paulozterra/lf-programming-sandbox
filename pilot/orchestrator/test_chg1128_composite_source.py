@@ -29,6 +29,7 @@ from programming_agent_runner import worker_workspace as ww  # noqa: E402
 from programming_agent_runner.hashutil import source_snapshot_sha256  # noqa: E402
 
 PROFILE = "pilot/config/projects/saly.json"
+ALLOWLIST = "pilot/orchestrator/dependency_allowlists/saly.json"   # CHG-1141
 RUNS = pc.load("saly")["storage"]["requests_root"]
 LOT = {"project": "saly", "request": "req-990021", "task": "req990021backend1"}
 PRODUCT = {"README.md": "producto\n", ".gitignore": "target/\n__pycache__/\n",
@@ -74,7 +75,7 @@ def make(folder: Path, files: dict, *, links: dict | None = None, message: str =
 
 
 def route_files(*, foreign: bool = True) -> dict:
-    tools = {name: (ROOT / name).read_bytes() for name in (*cs.TOOLS, PROFILE)}
+    tools = {name: (ROOT / name).read_bytes() for name in (*cs.TOOLS, PROFILE, ALLOWLIST)}
     return {**tools, **MINE, **(FOREIGN if foreign else {})}
 
 
@@ -170,8 +171,8 @@ def test_the_reserved_list_is_the_one_the_layer_uses():
 def test_the_layer_is_exactly_the_closed_list(repos, tmp_path):
     receipt = compose(repos, tmp_path / "out")
     active = "pilot/config/active_project.json"
-    assert set(files(tmp_path / "out")) == {*PRODUCT, *cs.TOOLS, PROFILE, *MINE, active}
-    assert receipt["layer"] == sorted({*cs.TOOLS, PROFILE, *MINE})
+    assert set(files(tmp_path / "out")) == {*PRODUCT, *cs.TOOLS, PROFILE, ALLOWLIST, *MINE, active}
+    assert receipt["layer"] == sorted({*cs.TOOLS, PROFILE, ALLOWLIST, *MINE})
     assert receipt["layer_generated"] == [active]
     assert receipt["product_files"] == len(PRODUCT)
     got = files(tmp_path / "out")
@@ -189,11 +190,11 @@ def test_no_exam_and_no_other_request_or_lot(repos, tmp_path):
 def test_the_real_route_gives_only_the_closed_list_for_a_new_request():
     head = git(ROOT, "rev-parse", "HEAD")
     entries, generated = cs.layer_entries(ROOT, head, **LOT)
-    assert set(entries) == {*cs.TOOLS, PROFILE}
+    assert set(entries) == {*cs.TOOLS, PROFILE, ALLOWLIST}
     assert set(generated) == {"pilot/config/active_project.json"}
 
 
-@pytest.mark.parametrize("gone", [cs.TOOLS[1], PROFILE])
+@pytest.mark.parametrize("gone", [cs.TOOLS[1], PROFILE, ALLOWLIST])
 def test_a_missing_piece_of_the_list_stops(repos, tmp_path, gone):
     git(repos.route, "rm", "-q", gone)
     git(repos.route, "commit", "-q", "-m", "y")
@@ -330,4 +331,6 @@ def test_nothing_uses_it_yet():
                            cwd=ROOT, capture_output=True, text=True).stdout.split()
     assert set(found) <= {"pilot/orchestrator/composite_source.py",
                           "pilot/orchestrator/test_chg1128_composite_source.py",
-                          ".github/workflows/ci.yml"}      # its own test and its informative run
+                          ".github/workflows/ci.yml",      # its own test and its informative run
+                          "pilot/orchestrator/remote_branch.py",      # CHG-1143, without consumers
+                          "pilot/orchestrator/test_chg1143_remote_branch.py"}

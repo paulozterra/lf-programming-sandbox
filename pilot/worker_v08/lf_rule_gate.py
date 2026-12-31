@@ -159,6 +159,11 @@ def verified_visible_commands(rows: list[dict], visible: dict | None,
                     and argv == FORMAT_COMMAND["argv"]
                     and (name, tuple(argv)) in registered):
                 successful.add("STD-BE-05")
+                # CHG-1140: a product's own formatting rule (STD-BEQ-05).
+                from pilot.worker_v08.stack_pin import load as load_stack_pin
+                pin = load_stack_pin("BACKEND")
+                if pin is not None and pin["format_rule_id"]:
+                    successful.add(pin["format_rule_id"])
     for row in table:
         if row["coverage"]=="NO_VERIFICADO" and row["rule_id"] in successful:
             row["coverage"]="MACHINE"

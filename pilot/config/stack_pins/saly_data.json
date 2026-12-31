@@ -1,0 +1,12 @@
+{
+  "schema_version": "LF_ROUTE_STACK_PIN_V1",
+  "project": "saly",
+  "area": "DATA",
+  "skill_id": "postgres-flyway",
+  "skill_version": "0.4.0",
+  "skill_sha256": "a02c3dda7d0e596f01f01200772cb4f2b65fbc55669de7422306c4d5928a60af",
+  "manifest_sha256": "e9762551e52b3eeb48e50094e473c3c60faaa7b76b69d33cf58694b53a3e9da6",
+  "standard_family": "STD-DB",
+  "format_rule_id": null,
+  "production_authority": false
+}
