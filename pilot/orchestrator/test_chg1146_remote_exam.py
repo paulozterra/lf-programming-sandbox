@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 for extra in (ROOT / "vendor/programming-agent/src", ROOT / "pilot/worker_v08", ROOT / "pilot/orchestrator", ROOT):
@@ -118,6 +119,10 @@ def test_a_predecessor_counts_only_when_its_product_has_it(exam):
     assert rh.exam_branch_dependency_failure(exam.route, REQUEST, exam.task, remote) is None
 
 
+def never_with_the_exam(*_):
+    raise AssertionError("the product's build ran in the step that decrypts the exam")
+
+
 def rehearse(exam, monkeypatch):
     """T40 with a stand-in exam: what it would run the reference on."""
     import holdout_age
@@ -131,7 +136,7 @@ def rehearse(exam, monkeypatch):
     monkeypatch.setattr(rh, "reference_gate_failure", lambda *a: None)
     monkeypatch.setattr(rh, "derivation_failure", lambda *a, **k: (None, True))
     monkeypatch.setattr(rh, "legacy_rule_coverage_failure", lambda *a: None)
-    monkeypatch.setattr(cl, "fill_cache", lambda project, task, source: seen.update(cache=project))
+    monkeypatch.setattr(cl, "fill_cache", never_with_the_exam)
 
     def run(source, spec, *_):
         seen.update(head=git(source, "rev-parse", "HEAD"), spec=spec, snapshot=source_snapshot_sha256(source),
@@ -156,7 +161,7 @@ def test_t40_of_an_exam_branch_runs_on_the_commits_the_exam_names(exam, monkeypa
     later = integrate(exam.product, "req990021other1")               # the product moves on meanwhile
     verdict, seen = rehearse(exam, monkeypatch)
     assert verdict == "REHEARSAL_PASS derivation=LEGADO_SIN_DERIVACION registration=simulada"
-    assert seen["product"] and seen["project"] == seen["cache"] == "saly"
+    assert seen["product"] and seen["project"] == "saly"
     assert seen["spec"].base_head_sha == seen["head"] and seen["spec"].source_snapshot_sha256 == seen["snapshot"]
     assert not (exam.tmp / "private/source/predecessor.txt").exists() and later != exam.product_sha
     assert pc.ACTIVE_PROJECT_ENV not in os.environ
@@ -168,6 +173,43 @@ def test_t40_of_a_registered_lot_runs_on_what_the_worker_composes(exam, monkeypa
     assert verdict == "REHEARSAL_PASS derivation=LEGADO_SIN_DERIVACION"
     assert seen["head"] == result["base_head_sha"] == seen["spec"].base_head_sha
     assert seen["snapshot"] == seen["spec"].source_snapshot_sha256 and seen["product"]
+
+
+@pytest.mark.parametrize("registered", [False, True])
+def test_t40_prepares_the_cache_in_a_step_without_the_exam(exam, monkeypatch, capsys, registered):
+    import holdout_age
+    prepare(exam) if registered else published(exam)
+    seen, private = [], exam.tmp / "private"
+    for name in ("decrypt_private", "decrypt_reference"):
+        monkeypatch.setattr(holdout_age, name, never_with_the_exam)
+
+    def fill(project, task, source):
+        seen.append((project, task, source))
+        assert (source / "core").is_dir() and os.environ[pc.ACTIVE_PROJECT_ENV] == "saly" and not private.exists()
+    monkeypatch.setattr(cl, "fill_cache", fill)
+    for name in rh.CREDENTIALS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(sys, "argv", ["x", "--control", str(exam.route), "--data", str(exam.route), "--private",
+                                      str(private), "--cache-only", "--task", exam.task])
+    assert rh.main() == 0 and capsys.readouterr().out == f"{exam.task}: REHEARSAL_CACHE_READY\n"
+    (project, task, source), = seen
+    assert (project, task) == ("saly", exam.task) and not source.exists()      # thrown away
+    for name in rh.CREDENTIALS:                                                # a secret, or an exam already there
+        with monkeypatch.context() as one:
+            one.setenv(name, "x")
+            assert rh.main() == 1
+    (private / exam.task).mkdir(parents=True)
+    assert rh.main() == 1 and len(seen) == 1
+    assert capsys.readouterr().out.count("REHEARSAL_FAIL:CACHE_STEP_NOT_CLEAN") == len(rh.CREDENTIALS) + 1
+
+
+def test_the_workflow_prepares_the_cache_before_the_key_is_there():
+    steps = yaml.safe_load((ROOT / ".github/workflows/exam-rehearsal.yml").read_text("utf-8"))
+    steps = steps["jobs"]["rehearse_task"]["steps"]
+    cache, = [i for i, s in enumerate(steps) if "--cache-only" in s.get("run", "")]
+    keyed = [i for i, s in enumerate(steps) if "secrets." in json.dumps(s)]
+    assert keyed and cache < min(keyed) and set(steps[cache]["env"]) == {"TASK_INPUT"}
+    assert rh.prepare_cache(ROOT, ROOT, "req990022backend1") == "REHEARSAL_CACHE_NOT_NEEDED"
 
 
 @pytest.mark.parametrize("over", [{"composite": None}, {"project_ref": "lf_java"}])

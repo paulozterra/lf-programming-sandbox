@@ -64,6 +64,7 @@ PRE_REHEARSE_STEPS = (
     "Smoke-test isolated Node, npm, Java and disposable PostgreSQL",
     "Install fixed Playwright Chromium headless for FRONTEND acceptance",
     "Install age v1.3.2 from SHA-256 pinned GitHub Releases tarball",
+    "Prepare the product's Maven cache before the exam is decrypted (CHG-1146)",
     "Check live request lifecycle for this task",
 )
 REHEARSAL_PATH = ".github/workflows/exam-rehearsal.yml"
