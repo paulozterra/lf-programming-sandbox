@@ -682,6 +682,7 @@
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
 | CHG-1270 | ADDITIVE | P6 del Harness: una fila por intento con las columnas de la vara M1, solo lectura |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1648 |
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
+| CHG-1322 | ADDITIVE | E3: con el examen abierto, el código de un producto también corre con la cuenta aislada |  |  |  |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

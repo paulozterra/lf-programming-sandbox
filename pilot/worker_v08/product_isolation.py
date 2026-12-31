@@ -25,15 +25,27 @@ A lot of the sandbox never gets here. Without sudo or systemd this stops with
 a code; it never falls back to running the product as the runner.
 
     python3 product_isolation.py format -- <native_format_admission.py arguments>
+
+After the exam is open (CHG-1322) the product's code still has to run: the
+Worker runs the proposal and the T40 runs the reference. Both run here too,
+whole, in the same job. The key stays with the runner's agent, whose memory
+and environment this account cannot read. The exam of that one lot is in the
+copy, as it always was next to the code it examines.
+
+    python3 product_isolation.py worker -- <native_run.py execute arguments>
+    python3 product_isolation.py rehearse -- <exam_rehearsal.py arguments>
 """
 from __future__ import annotations
 
 import argparse
 import os
+import pwd
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path, PurePosixPath
 
 ACCOUNT = "lf-product"
@@ -50,7 +62,15 @@ PROPERTIES = (
     "ProtectProc=invisible", "ProtectKernelTunables=yes", "ProtectControlGroups=yes",
     "InaccessiblePaths=-/run/docker.sock -/run/containerd -/run/user",
     "KillMode=control-group", "TimeoutStopSec=10",
+    # The two runtimes the acceptance commands use by their fixed path.
+    "BindReadOnlyPaths=-/tmp/lf-python-runtime -/tmp/lf-playwright-browsers",
 )
+# Below the Worker step's 35 minutes: what it wrote still comes back.
+WORKER_SECONDS = 33 * 60
+REHEARSE_SECONDS = 40 * 60
+# What the steps after the Worker read; anything else it leaves stays there.
+PUBLIC = ("attempt-proof.json", "attempt-author.json", "no-attempt.json", "control-receipt.json", "cost.json",
+          "feedback.json", "status.json", "format-fix.json", "format-fix.diff", "lf-rule-report.json", "worker.patch")
 MAX_FILES, MAX_BYTES = 60_000, 3 * 1024 ** 3
 
 
@@ -65,6 +85,14 @@ def _root(*argv: str) -> None:
         raise IsolationBlocked("PRODUCT_ISOLATION_UNAVAILABLE") from None
     if done.returncode:
         raise IsolationBlocked("PRODUCT_ISOLATION_UNAVAILABLE:" + Path(argv[0]).name)
+
+
+def inside() -> bool:
+    """True when this process is already the account's."""
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name == ACCOUNT
+    except KeyError:
+        return False
 
 
 def begin() -> None:
@@ -156,10 +184,18 @@ def receive(stream, dest: Path, *, only: frozenset[str] | None = None, max_files
     return files
 
 
-def bring(folder: Path, dest: Path, **limits) -> int:
+def bring(folder: Path, dest: Path, names: tuple[str, ...] | None = None, **limits) -> int:
     """receive() of `folder`, read as the account itself (never as root: a
-    link it left there opens nothing it could not open)."""
-    argv = [*SUDO, "-u", ACCOUNT, "tar", "-C", str(folder), "-cf", "-", "."]
+    link it left there opens nothing it could not open). With `names`, only
+    those files, if they are there."""
+    what = ["."]
+    if names is not None:
+        what = [n for n in names if subprocess.run(
+            [*SUDO, "-u", ACCOUNT, "test", "-e", str(folder / n)], cwd="/", capture_output=True).returncode == 0]
+        limits["only"] = frozenset(names)
+        if not what:
+            return 0
+    argv = [*SUDO, "-u", ACCOUNT, "tar", "-C", str(folder), "-cf", "-", "--", *what]
     with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, cwd="/") as tar:
         try:
@@ -177,18 +213,14 @@ def bring(folder: Path, dest: Path, **limits) -> int:
 
 def format_admission(arguments: list[str], *, seconds: int = 340) -> int:
     """native_format_admission.py on copies; only its two public files return."""
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    for name in ("control", "source", "proposal"):
-        parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    trees, rest = parser.parse_known_args(arguments)
-    output = trees.__dict__.pop("output")
+    trees, rest = _split(arguments, "control", "source", "proposal", "output")
+    output = trees.pop("output")
     begin()
-    folder = stage("format", vars(trees))
+    folder = stage("format", trees)
     from pilot.config.project_config import ACTIVE_PROJECT_ENV
     env = {k: os.environ[k] for k in (ACTIVE_PROJECT_ENV,) if os.environ.get(k)}
     code = run("format", [sys.executable, str(folder / "control/pilot/worker_v08/native_format_admission.py"),
-                          *(x for name in vars(trees) for x in ("--" + name, str(folder / name))),
+                          *(x for name in trees for x in ("--" + name, str(folder / name))),
                           "--output", str(folder / "out/public"), *rest], env, seconds)
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     bring(folder / "out/public", output, only=frozenset({"format-result.json", "no-attempt.json"}),
@@ -196,13 +228,63 @@ def format_admission(arguments: list[str], *, seconds: int = 340) -> int:
     return code
 
 
+def _split(arguments: list[str], *names: str) -> tuple[dict[str, Path], list[str]]:
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    for name in names:
+        parser.add_argument("--" + name, type=Path, required=True)
+    trees, rest = parser.parse_known_args(arguments)
+    return {name.replace("_", "-"): path for name, path in vars(trees).items()}, rest
+
+
+def _program(label: str, script: str, trees: dict[str, Path], rest: list[str], seconds: int, *,
+             hidden: tuple[str, ...] = ()) -> tuple[Path, int]:
+    """`script` of the control copy, on the copies of `trees` (`hidden`: the
+    ones that are not an argument of their own)."""
+    from pilot.config.project_config import ACTIVE_PROJECT_ENV
+    folder = stage(label, trees)
+    env = {k: os.environ[k] for k in (ACTIVE_PROJECT_ENV, "DB_URL", "DB_USERNAME", "DB_PASSWORD") if os.environ.get(k)}
+    return folder, run(label, [sys.executable, str(folder / "control/pilot/worker_v08" / script), *rest,
+                               *(x for name in trees if name not in hidden
+                                 for x in ("--" + name, str(folder / name)))], env, seconds)
+
+
+def worker(arguments: list[str]) -> int:
+    """native_run.py execute of a product's lot. Its public files come back to
+    the same folder, and the private S2 decision next to them."""
+    trees, rest = _split(arguments, "control", "source", "proposal", "private")
+    begin()
+    private = trees["private"]
+    folder, code = _program("worker", "native_run.py", trees, ["execute", *rest], WORKER_SECONDS)
+    small = {"max_files": len(PUBLIC), "max_bytes": 64 << 20}
+    bring(folder / "private/public", private / "public", PUBLIC, **small)
+    bring(folder / "private", private, ("s2-hidden.json",), **small)
+    return code
+
+
+def rehearse(arguments: list[str]) -> int:
+    """exam_rehearsal.py of a product's lot whose exam is already open. The
+    authorization is used once: it moves to a folder of its own, because the
+    program removes it when it uses it."""
+    trees, rest = _split(arguments, "control", "data", "private", "gate-receipt")
+    begin()
+    receipt = trees.pop("gate-receipt")
+    if receipt.is_symlink() or not receipt.is_file():
+        raise IsolationBlocked("PRODUCT_ISOLATION_ARGUMENTS")
+    with tempfile.TemporaryDirectory(prefix="lf-gate-") as gate:
+        shutil.move(receipt, Path(gate) / "receipt")
+        folder = BASE / "rehearse"
+        return _program("rehearse", "exam_rehearsal.py", {**trees, "gate": Path(gate)},
+                        [*rest, "--gate-receipt", str(folder / "gate/receipt")], REHEARSE_SECONDS, hidden=("gate",))[1]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="product_isolation.py")
-    parser.add_argument("what", choices=("format",))
+    parser.add_argument("what", choices=("format", "worker", "rehearse"))
     parser.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     try:
-        return format_admission([a for i, a in enumerate(args.arguments) if i or a != "--"])
+        what = {"format": format_admission, "worker": worker, "rehearse": rehearse}[args.what]
+        return what([a for i, a in enumerate(args.arguments) if i or a != "--"])
     except IsolationBlocked as exc:
         print("BLOCKED:" + str(exc), file=sys.stderr)
         return 2

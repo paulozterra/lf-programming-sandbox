@@ -854,7 +854,11 @@ def main() -> int:
             print(f"{a.task}: {verdict}")
             return 1 if verdict.startswith("REHEARSAL_FAIL") else 0
         consume_authorization(a.control, a.data, a.task, a.gate_receipt)
-        verdict = rehearse_lot(a.control, a.data, a.task, a.private / a.task, a.age_bin, key)
+        from pilot.worker_v08 import product_isolation
+        if remote_lot(a.control, a.task) is not None and not product_isolation.inside():
+            verdict = "REHEARSAL_FAIL:PRODUCT_NOT_ISOLATED"      # CHG-1322: never next to the key
+        else:
+            verdict = rehearse_lot(a.control, a.data, a.task, a.private / a.task, a.age_bin, key)
     except Exception as exc:  # never print exam content
         verdict = "REHEARSAL_FAIL:ERROR_" + type(exc).__name__
     print(f"{a.task}: {verdict}")

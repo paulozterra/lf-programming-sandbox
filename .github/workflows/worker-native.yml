@@ -570,6 +570,7 @@ jobs:
           NATIVE_RUN_ID: ${{ github.run_id }}
           NATIVE_PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
           MANUAL_ROUTE_RETRY: ${{ inputs.route_retry }}
+          REMOTE: ${{ steps.workspace.outputs.remote }}
         shell: bash
         run: |
           set -euo pipefail
@@ -578,6 +579,11 @@ jobs:
                 --attempt "$NATIVE_ATTEMPT" --run-id "$NATIVE_RUN_ID")
           if [ "$MANUAL_ROUTE_RETRY" = "true" ]; then
             args+=(--route-retry --proposal-sha "$NATIVE_PROPOSAL_SHA")
+          fi
+          # CHG-1322: the code of a product of another repository runs apart.
+          if [ "$REMOTE" = "true" ]; then
+            python3 control/pilot/worker_v08/product_isolation.py worker -- "${args[@]}"
+            exit 0
           fi
           python3 control/pilot/worker_v08/native_run.py execute "${args[@]}"
       - name: Require durable attempt or trusted NO_ATTEMPT evidence after Worker execution
