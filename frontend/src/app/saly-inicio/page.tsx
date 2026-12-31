@@ -15,13 +15,13 @@ import {
   salyClearRejectedSession,
   salyStoredTheme,
   salyTokens,
-  salyValidateSession,
   salyVisualTokens,
   type SalyTheme,
 } from "@/lib/sbx-saly-login";
 import {
   SALY_ALL_COMPANIES,
   SALY_QUICK_MOBILE_VISIBLE,
+  salyCheckSession,
   salyCompaniesOf,
   salyFetchContext,
   salyFetchHome,
@@ -49,10 +49,10 @@ import {
   type SalyIconName,
 } from "@/lib/sbx-saly-home";
 
-const SESSION_NOTICE_MILLISECONDS = 3000;
 const t = salyTokens;
 const h = salyHomeTokens;
 const m = h.measures;
+const SESSION_NOTICE_MILLISECONDS = m.session_notice_milliseconds;
 const x = salyHomeTexts;
 
 function el(name: string) {
@@ -223,10 +223,15 @@ function Dialog({
     if (!focusable || focusable.length === 0) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const active = document.activeElement;
+    // The panel itself holds the focus on open: Shift+Tab from it must wrap, not leave the dialog.
+    if (event.shiftKey && (active === first || active === panel.current)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (
+      !event.shiftKey &&
+      (active === last || !panel.current?.contains(active))
+    ) {
       event.preventDefault();
       first.focus();
     }
@@ -341,8 +346,8 @@ const STYLES = `
     background: var(--sh-canvas);
   }
   .sh-root *, .sh-root *::before, .sh-root *::after { box-sizing: border-box; }
-  .sh-root[data-viewport="tablet"] { --sh-top: 114px; }
-  .sh-root[data-viewport="mobile"] { --sh-top: 120px; }
+  .sh-root[data-viewport="tablet"] { --sh-top: ${m.topbar_height_tablet}px; }
+  .sh-root[data-viewport="mobile"] { --sh-top: ${m.topbar_height_mobile}px; }
   .sh-root a:focus-visible, .sh-root button:focus-visible, .sh-root select:focus-visible {
     outline: 2px solid var(--sh-link); outline-offset: 2px;
   }
@@ -352,7 +357,7 @@ const STYLES = `
   .sh-boot-card { max-width: 460px; margin: 10vh auto 0; padding: ${t.spacing.space_24}; border: 1px solid var(--sh-border); border-radius: ${t.spacing.radius_12}; background: var(--sh-surface); }
   .sh-boot-card h1 { margin: 0 0 8px; font-size: 20px; line-height: 28px; }
   .sh-boot-card p { margin: 0 0 16px; color: var(--sh-muted); }
-  .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--sh-border); border-radius: 8px; background: var(--sh-surface); color: var(--sh-ink); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+  .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: ${m.touch_target_mobile}px; padding: 0 16px; border: 1px solid var(--sh-border); border-radius: 8px; background: var(--sh-surface); color: var(--sh-ink); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
   .sh-btn-primary { border-color: ${h.sidebar.activeBg}; background: ${h.sidebar.activeBg}; color: ${h.sidebar.activeText}; }
   .sh-btn:disabled { opacity: 0.6; cursor: default; }
   .sh-side { width: ${m.sidebar_width}px; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: ${m.topbar_height}px minmax(0, 1fr); background: ${h.sidebar.bg}; }
@@ -364,7 +369,7 @@ const STYLES = `
   .sh-nav { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 10px 8px; background: ${h.sidebar.bg}; color: ${h.sidebar.text}; font-size: 14px; line-height: 20px; font-weight: 400; overflow-y: auto; }
   .sh-nav-label { margin: 0; padding: 14px 12px 10px; font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: ${h.sidebar.text}; }
   .sh-nav-label-top { padding: 14px 12px 6px; text-transform: none; letter-spacing: 0; }
-  .sh-nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; margin: 0; border: 0; border-radius: 8px; background: transparent; color: ${h.sidebar.text}; font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+  .sh-nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: ${m.touch_target_mobile}px; padding: 0 12px; margin: 0; border: 0; border-radius: 8px; background: transparent; color: ${h.sidebar.text}; font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
   .sh-nav-item:hover { background: ${h.sidebar.hover}; }
   .sh-nav-item[aria-current="page"] { background: ${h.sidebar.activeBg}; color: ${h.sidebar.activeText}; }
   .sh-nav-item.sh-plain { font-weight: 400; }
@@ -388,17 +393,17 @@ const STYLES = `
   .sh-avatar { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--sh-avatar-bg); color: var(--sh-link); font-size: 12px; line-height: 16px; font-weight: 700; }
   .sh-profile-name { display: block; font-size: 14px; line-height: 20px; font-weight: 700; }
   .sh-profile-role { display: block; font-size: 12px; line-height: 16px; color: var(--sh-muted); }
-  .sh-icon-btn { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .sh-icon-btn { width: ${m.touch_target_mobile}px; height: ${m.touch_target_mobile}px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .sh-root:not([data-viewport="desktop"]) .sh-profile { height: 44px; padding: 0 6px; }
   .sh-top-second { flex: none; padding: 0 12px 7px; }
   .sh-ctx-button { display: flex; align-items: center; gap: 8px; width: 100%; height: ${m.context_button_height}px; padding: 0 12px; border: 1px solid var(--sh-border); border-radius: 8px; background: var(--sh-surface); color: var(--sh-ink); font: inherit; text-align: left; cursor: pointer; }
   .sh-ctx-button-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .sh-ctx-button-corp { font-size: 12px; line-height: 16px; color: var(--sh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sh-ctx-button-scope { font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sh-root[data-viewport="tablet"] .sh-topbar { height: 114px; }
+  .sh-root[data-viewport="tablet"] .sh-topbar { height: ${m.topbar_height_tablet}px; }
   .sh-root[data-viewport="tablet"] .sh-top-row { height: ${m.tablet_topbar_row}px; padding: 0 12px; }
   .sh-root[data-viewport="tablet"] .sh-theme-select { width: 99px; height: 44px; }
-  .sh-root[data-viewport="mobile"] .sh-topbar { height: 120px; border-bottom: 0; background: ${h.sidebar.bg}; color: #FFFFFF; }
+  .sh-root[data-viewport="mobile"] .sh-topbar { height: ${m.topbar_height_mobile}px; border-bottom: 0; background: ${h.sidebar.bg}; color: #FFFFFF; }
   .sh-root[data-viewport="mobile"] .sh-top-row { height: ${m.mobile_topbar_row}px; padding: 0 12px; gap: 8px; }
   .sh-root[data-viewport="mobile"] .sh-top-second { padding: 0 12px 10px; }
   .sh-root[data-viewport="mobile"] .sh-ctx-button { border-radius: 9px; }
@@ -418,7 +423,7 @@ const STYLES = `
   .sh-sec-hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--sh-muted); }
   .sh-hint-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
   .sh-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 3px; border: 0; background: transparent; color: var(--sh-link); font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
-  .sh-root[data-viewport="mobile"] .sh-link { gap: 4px; min-height: 44px; padding: 0; font-size: 14px; line-height: 20px; }
+  .sh-root[data-viewport="mobile"] .sh-link { gap: 4px; min-height: ${m.touch_target_mobile}px; padding: 0; font-size: 14px; line-height: 20px; }
   .sh-root[data-viewport="mobile"] .sh-link { justify-content: center; }
   .sh-root[data-viewport="mobile"] .sh-link-attention { min-width: ${m.link_width_attention_mobile}px; }
   .sh-root[data-viewport="mobile"] .sh-link-recent { min-width: ${m.link_width_recent_mobile}px; }
@@ -426,7 +431,7 @@ const STYLES = `
   .sh-attn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${m.card_gap}px; }
   .sh-root[data-viewport="tablet"] .sh-attn-grid { gap: 10px; }
   .sh-root[data-viewport="mobile"] .sh-attn-grid { display: block; }
-  .sh-attn-card { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 14px; }
+  .sh-attn-card { display: flex; align-items: center; gap: 12px; height: ${m.attention_card_height}px; padding: 0 14px; }
   .sh-attn-icon { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--sh-amber-bg); color: var(--sh-amber); }
   .sh-attn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .sh-attn-title { font-size: 14px; line-height: 20px; font-weight: 700; }
@@ -435,20 +440,20 @@ const STYLES = `
   .sh-chev { display: inline-flex; color: var(--sh-muted); flex: none; }
   .sh-toggle { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 0 12px; border: 1px solid var(--sh-border); border-radius: 10px; background: var(--sh-surface); color: var(--sh-ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
   .sh-toggle-label { flex: 1; min-width: 0; }
-  .sh-attn-toggle { height: 46px; }
-  .sh-recent-toggle { height: 44px; }
+  .sh-attn-toggle { height: ${m.attention_toggle_height}px; }
+  .sh-recent-toggle { height: ${m.touch_target_mobile}px; }
   .sh-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 20px; background: var(--sh-amber-bg); color: var(--sh-amber); font-size: 12px; line-height: 16px; font-weight: 600; }
   .sh-panel { border: 1px solid var(--sh-border); border-radius: 12px; background: var(--sh-surface); overflow: hidden; }
-  .sh-panel .sh-toggle { height: 54px; border: 0; border-radius: 0; }
-  .sh-panel .sh-attn-card { height: 52px; border: 0; border-top: 1px solid var(--sh-border); border-radius: 0; box-shadow: none; }
+  .sh-panel .sh-toggle { height: ${m.panel_toggle_height}px; border: 0; border-radius: 0; }
+  .sh-panel .sh-attn-card { height: ${m.attention_panel_card_height}px; border: 0; border-top: 1px solid var(--sh-border); border-radius: 0; box-shadow: none; }
   .sh-panel .sh-attn-icon { width: 30px; height: 30px; }
   .sh-panel-foot { display: flex; justify-content: center; border-top: 1px solid var(--sh-border); }
   .sh-quick-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: ${m.quick_gap}px; }
   .sh-root[data-viewport="tablet"] .sh-quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sh-root[data-viewport="mobile"] .sh-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: ${m.quick_gap_mobile}px; }
-  .sh-quick { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 12px; }
-  .sh-root[data-viewport="tablet"] .sh-quick { height: 58px; }
-  .sh-root[data-viewport="mobile"] .sh-quick { flex-direction: column; justify-content: center; gap: 4px; height: 70px; padding: 0 8px; text-align: center; }
+  .sh-quick { display: flex; align-items: center; gap: 12px; height: ${m.quick_height}px; padding: 0 12px; }
+  .sh-root[data-viewport="tablet"] .sh-quick { height: ${m.quick_height_tablet}px; }
+  .sh-root[data-viewport="mobile"] .sh-quick { flex-direction: column; justify-content: center; gap: 4px; height: ${m.quick_height_mobile}px; padding: 0 8px; text-align: center; }
   .sh-quick-icon { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--sh-tint); color: var(--sh-link); }
   .sh-root[data-viewport="mobile"] .sh-quick-icon { width: 28px; height: 28px; }
   .sh-quick-label { font-size: 14px; line-height: 20px; font-weight: 700; }
@@ -456,7 +461,7 @@ const STYLES = `
   .sh-table-wrap { overflow: hidden; }
   .sh-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; line-height: 20px; }
   .sh-table th { padding: 10px 12px; text-align: left; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--sh-muted); }
-  .sh-table td { height: 41px; padding: 0 12px; border-top: 1px solid var(--sh-border); }
+  .sh-table td { height: ${m.table_row_height}px; padding: 0 12px; border-top: 1px solid var(--sh-border); }
   .sh-table td:first-child { font-weight: 700; }
   .sh-status { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 20px; background: var(--sh-tint); color: var(--sh-link); font-size: 12px; line-height: 16px; font-weight: 600; }
   .sh-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -471,9 +476,9 @@ const STYLES = `
   .sh-error h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
   .sh-error p { margin: 0; color: var(--sh-muted); }
   .sh-error small { color: var(--sh-muted); font-size: 12px; line-height: 16px; }
-  .sh-error-retry { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--sh-border); border-radius: 8px; background: var(--sh-surface); color: var(--sh-ink); font: inherit; font-weight: 600; cursor: pointer; }
-  .sh-support-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: 50px; display: flex; align-items: center; justify-content: center; background: var(--sh-surface); border-top: 1px solid var(--sh-border); }
-  .sh-support-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 209px; height: 44px; padding: 0; border: 1px solid var(--sh-border); border-radius: 12px; background: var(--sh-surface); color: var(--sh-link); font: inherit; font-weight: 600; cursor: pointer; }
+  .sh-error-retry { display: inline-flex; align-items: center; min-height: ${m.touch_target_mobile}px; margin-top: 8px; padding: 0 16px; border: 1px solid var(--sh-border); border-radius: 8px; background: var(--sh-surface); color: var(--sh-ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .sh-support-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: ${m.support_bar_height}px; display: flex; align-items: center; justify-content: center; background: var(--sh-surface); border-top: 1px solid var(--sh-border); }
+  .sh-support-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: ${m.support_button_width}px; height: ${m.touch_target_mobile}px; padding: 0; border: 1px solid var(--sh-border); border-radius: 12px; background: var(--sh-surface); color: var(--sh-link); font: inherit; font-weight: 600; cursor: pointer; }
   .sh-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 17px; background: ${h.scrim}; }
   .sh-dialog { width: ${m.dialog_width}px; max-width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: ${m.dialog_padding}px; border: 1px solid var(--sh-border); border-radius: ${m.dialog_radius}px; background: var(--sh-surface); color: var(--sh-ink); box-shadow: ${h.dialogShadow}; font-size: 14px; line-height: 20px; font-weight: 400; }
   .sh-dialog:focus { outline: none; }
@@ -574,7 +579,7 @@ export default function SalyStartPage() {
       return;
     }
     void (async () => {
-      const session = await salyValidateSession(token);
+      const session = await salyCheckSession(token);
       if (!mounted) return;
       if (session === "rejected") {
         salyClearRejectedSession();
@@ -591,6 +596,7 @@ export default function SalyStartPage() {
       if (!result.ok) {
         if (result.code === "SBX-SALY-HOME-E-SESSION-EXPIRED") {
           salyClearRejectedSession();
+          setBootError({ code: result.code, traceCode: result.traceCode });
           setPhase("expired");
           return;
         }
@@ -637,6 +643,7 @@ export default function SalyStartPage() {
         }
         if (result.code === "SBX-SALY-HOME-E-SESSION-EXPIRED") {
           salyClearRejectedSession();
+          setBootError({ code: result.code, traceCode: result.traceCode });
           setPhase("expired");
           return;
         }
@@ -757,9 +764,7 @@ export default function SalyStartPage() {
         >
           <h1 id="sh-boot-title">{info.title}</h1>
           <p id="sh-boot-message">{info.message}</p>
-          {bootError?.traceCode && phase === "error" ? (
-            <p>Código de referencia: {bootError.traceCode}</p>
-          ) : null}
+          <p>Código de referencia: {bootError?.traceCode ?? code}</p>
           {phase === "expired" ? (
             <a className="sh-btn sh-btn-primary" href={SALY_LOGIN_ROUTE}>
               {info.actionLabel}
@@ -820,8 +825,8 @@ export default function SalyStartPage() {
           className="sh-logo"
           src="/brand/saly/sbx-saly-logo-navy-square.png"
           alt="Saly"
-          width={44}
-          height={44}
+          width={m.logo_square_width}
+          height={m.logo_square_height}
           {...el("LOGO")}
         />
       ) : (
@@ -829,8 +834,8 @@ export default function SalyStartPage() {
           className="sh-logo"
           src="/brand/saly/sbx-saly-logo-navy-wide.png"
           alt="Saly"
-          width={120}
-          height={45}
+          width={m.logo_wide_width}
+          height={m.logo_wide_height}
           {...el("LOGO")}
         />
       );
@@ -840,8 +845,8 @@ export default function SalyStartPage() {
         className="sh-logo"
         src="/brand/saly/sbx-saly-logo-navy-wide.png"
         alt="Saly"
-        width={100}
-        height={42}
+        width={m.logo_mobile_width}
+        height={m.logo_mobile_height}
         {...el("LOGO")}
       />
     ) : (
@@ -849,8 +854,8 @@ export default function SalyStartPage() {
         className="sh-logo"
         src="/brand/saly/sbx-saly-logo-navy-square.png"
         alt="Saly"
-        width={36}
-        height={36}
+        width={m.logo_tablet_size}
+        height={m.logo_tablet_size}
         style={{ borderRadius: t.spacing.radius_8 }}
         {...el("LOGO")}
       />
@@ -1057,7 +1062,7 @@ export default function SalyStartPage() {
       </span>
       <span className="sh-attn-text">
         <span className="sh-attn-title">{task.label}</span>
-        {viewport !== "mobile" ? (
+        {viewport !== "mobile" || !canReview ? (
           <span className="sh-attn-desc">
             {canReview
               ? (salyTaskDescriptions[task.task_type] ?? "")

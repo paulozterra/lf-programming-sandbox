@@ -1,6 +1,6 @@
 {
   "schema_version": "LF_STANDARDS_CATALOG_V1",
-  "catalog_version": "0.7.0",
+  "catalog_version": "0.8.0",
   "status": "BORRADOR_EN_REPO_DE_CALIFICACION",
   "source": "Plan Fase 2 (proyecto LF): claude/programacion-fase2-desglose-checkpoints-estandares-2026-10-21.md",
   "canonical_store_target": "transversal (vía Router -> Train, pendiente)",
@@ -940,6 +940,61 @@
       "enforcement": {
         "state": "review",
         "planned_control": "Revisor (el repo de producto ya apaga DevServices en su configuración; no hay un control automático)"
+      }
+    },
+    {
+      "id": "STD-BEQ-09",
+      "domain": "STD-BEQ",
+      "rule": "Tamaño y complejidad en `src/main`: métodos de hasta 30 líneas, complejidad ciclomática de hasta 10 por método, clases de hasta 300 líneas y no más de 4 parámetros por método.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "PMD (CyclomaticComplexity, NcssCount, ExcessiveParameterList) dentro de mvn verify del repo de producto; planeado, saly-main aún no incluye PMD"
+      }
+    },
+    {
+      "id": "STD-BEQ-10",
+      "domain": "STD-BEQ",
+      "rule": "Sin código duplicado en `src/main`: ningún bloque repetido de 100 tokens o más.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "PMD CPD (cpd-check, minimumTokens 100) dentro de mvn verify del repo de producto; planeado, saly-main aún no incluye PMD"
+      }
+    },
+    {
+      "id": "STD-BEQ-11",
+      "domain": "STD-BEQ",
+      "rule": "Manejo de errores: ningún `catch` vacío; no se captura `Exception` ni `Throwable` fuera del mapeador de errores de `infrastructure`; ni `printStackTrace` ni `System.out`/`System.err`, los errores van al log.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "PMD (EmptyCatchBlock, AvoidCatchingGenericException, AvoidPrintStackTrace, SystemPrintln) y ArchUnit; planeado, saly-main aún no los incluye"
+      }
+    },
+    {
+      "id": "STD-BEQ-12",
+      "domain": "STD-BEQ",
+      "rule": "Inyección de dependencias por constructor: ninguna clase usa `@Inject` sobre un campo.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "ArchUnit (GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION) en ArchitectureTest del repo de producto; planeado"
+      }
+    },
+    {
+      "id": "STD-BEQ-13",
+      "domain": "STD-BEQ",
+      "rule": "Sin ciclos de dependencias entre capacidades, y solo `infrastructure` implementa los puertos de salida que declara `application`.",
+      "severity": "BLOCK",
+      "status": "PENDIENTE_REVISION",
+      "enforcement": {
+        "state": "planned",
+        "planned_control": "ArchUnit (slices().matching(\"<raíz>.(*)..\").should().beFreeOfCycles() y la regla de implementadores de puertos) en CoreArchitecture del repo de producto; planeado (CHG-1116 lo dejó fuera de BEQ-03)"
       }
     },
     {

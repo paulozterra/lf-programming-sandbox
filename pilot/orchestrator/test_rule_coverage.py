@@ -77,11 +77,12 @@ def test_closures_registry_holds_only_owner_approved_closures():
     # with the exact keys T7 accepts (reuse_assessment._closures_at).
     # CHG-0888: V2 adds owner-accepted risks (ACCEPTED_RISK, no correction).
     # CHG-0918: V3 adds the owner's FICHA_BRECHA closures (CHG-0917).
+    # CHG-1243: V4 adds the owner's RECORDED_IN closures.
     from pilot.orchestrator.reuse_assessment import (
-        ACCEPTED_RISK_KEYS, CLOSURE_KEYS, FICHA_BRECHA_KEYS, FINDING_ID, _closures_at)
+        ACCEPTED_RISK_KEYS, CLOSURE_KEYS, FICHA_BRECHA_KEYS, FINDING_ID, RECORDED_IN_KEYS, _closures_at)
     data = json.loads((ROOT / "pilot/registry/finding_closures.json").read_text("utf-8"))
     assert set(data) == {"schema_version", "closures"}
-    assert data["schema_version"] == "T7_FINDING_CLOSURES_V3"
+    assert data["schema_version"] == "T7_FINDING_CLOSURES_V4"
     findings = [row["finding"] for row in data["closures"]]
     assert len(findings) == len(set(findings))
     for row in data["closures"]:
@@ -92,13 +93,33 @@ def test_closures_registry_holds_only_owner_approved_closures():
         if row.get("resolution") == "FICHA_BRECHA":
             assert set(row) == FICHA_BRECHA_KEYS
             continue
+        if row.get("resolution") == "RECORDED_IN":
+            assert set(row) == RECORDED_IN_KEYS
+            continue
         assert set(row) == CLOSURE_KEYS
         assert set(row["verification"]) == {"kind", "ref"}
         assert row["verification"]["kind"] in ("AUDIT", "EXAM")
     assert findings == ["req-1095:F-DATA-ROLLBACK-FLYWAY-HISTORY",
                         "req-1201:F-DATA-REAPPLY-ORPHAN-ACCOUNT",
                         "req-1005:F-ERROR-CTA-NOT-ACTIONABLE",
-                        "req-286:F-ERROR-CTA-NOT-ACTIONABLE"]
+                        "req-286:F-ERROR-CTA-NOT-ACTIONABLE",
+                        # CHG-1132: corrections verified by the audits of req-1426 and req-1226.
+                        "req-1364:F-BE-DB-DOWN-500",
+                        "req-1364:F-FE-NO-BLUR-VALIDATION",
+                        "req-1364:F-FE-NO-CLIENT-TIMEOUT",
+                        "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY",
+                        "req-1364:F-SEC-USER-ENUM-TIMING-COST",
+                        "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+                        "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+                        "req-286:F-AUTH-TIMING-LOCKED",
+                        "req-286:F-RATE-LIMITED-UNREACHABLE",
+                        "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+                        # CHG-1243: one corrected, four recorded in the findings of req-1673.
+                        "req-1571:F-BE-NUL-QUERY-500",
+                        "req-1571:F-FE-EXPIRED-NO-REFERENCE-CODE",
+                        "req-1571:F-FE-FOLLOWUP-TEXT-MISSING-MOBILE",
+                        "req-1571:F-FE-GATEWAY-AS-UNEXPECTED",
+                        "req-1571:F-FE-HARDCODED-MEASURES"]
     assert sorted(_closures_at(ROOT, "HEAD")) == sorted(findings)  # T7 accepts it as is
 
 

@@ -24,13 +24,13 @@ como siempre. Serie CHG-1038 a CHG-1041.
 | `ci.yml` en main | Frena CP3.6 | **T27.1** `train_handoff` (`rerun-failed-jobs` una vez con `run_attempt==1`) | `PEDIDO_RELEVO_FALLIDO` (`BASE_NO_VERDE`) | Cubierto para el main del Train |
 | `exam-rehearsal.yml` (T40) en el registro | El examen se retira | E2 `exam-rehearsal-retire`; `exam_t40_failure` solo con línea de veredicto | — | **P1: decidido por el owner (18/12), CHG-1042 (#1504)** |
 | `exam-rehearsal.yml` (T40) en `exam/*` | Check rojo; el Train se frena | `exam_t40_failure` solo con veredicto | — | **P2: decidido por el owner (18/12), CHG-1042 (#1504)** |
-| `sandbox-train.yml` (Train) | El PR queda etiquetado; Política C pide revisión | GET 5xx en `sandbox_train`; `retry_transient_trains` para `TRAIN_BLOCKED` transitorios (hasta 3, `LF_TRAIN_RETRY`) | — | Cubierto para el paso del merge. Pendiente P3 |
+| `sandbox-train.yml` (Train) | El PR queda etiquetado; Política C pide revisión | GET 5xx en `sandbox_train`; `retry_transient_trains` para `TRAIN_BLOCKED` transitorios (hasta 3, `LF_TRAIN_RETRY`). CHG-1235: también si el control que falló pasó después en el mismo HEAD, o si se renovó el límite de GitHub (`API_RATE_LIMIT`, CHG-1234) | — | Cubierto para el paso del merge. Pendiente P3 |
 | `train-handoff.yml` | Despacho de T7 y puerta de main | T7 por cron y CP3.6 por `workflow_run` | `PEDIDO_RELEVO_FALLIDO` | Cubierto en parte |
 | `t7-request.yml` (T7) | El pedido no se admite | Se reintenta si cambió el código de la ruta (hasta 3) | `PEDIDO_T7_FALLIDO` | **Pendiente P4** |
 | `request-intake.yml` (T9) | Sin PR de bot | Barrido cada 10 min, idempotente | `PEDIDO_INTAKE_FALLIDO` | Cubierto. Pendiente P5 |
 | `worker-native-trigger.yml` | El Worker queda `skipped` | R1 no relanza `skipped` | — | **Pendiente P6** |
 | `worker-native-precheck(-trigger).yml` | Sin comentario de prueba previa (sin cobro) | — | — | **Pendiente P7** |
-| `native-verified-integration.yml` (CP3.5) | El parche PASS no llega al borrador | R1 relanza lo cancelado o no iniciado; no un `failure` | `PEDIDO_INTEGRACION_FALLIDA` | **Pendiente P9** |
+| `native-verified-integration.yml` (CP3.5) | El parche PASS no llega al borrador | R1 relanza lo cancelado o no iniciado. **T24** (`native_integration_replay`), en el barrido CP3.6: relanza hasta 2 veces por corrida PASS si main avanzó antes de publicar o si falló un paso anterior a la integración; libro `CP3.5 recovery native-run-<id>` (CHG-1233) | `PEDIDO_INTEGRACION_FALLIDA`: espera el relanzamiento y avisa si se agota o si el fallo es real | **Hecho**: CHG-1233 |
 | Rutina UX (tarea programada de Claude «Revisor UX LF») | Un issue con `ux-working` se salta | Su corrida horaria | `UX_RUTINA_SIN_RESPUESTA` | **Pendiente P10** |
 | `auto-integrate.yml`, `request-finalize.yml`, `pg37-evidence.yml`, `request-failure-watchdog.yml` | — | Su propio cron (idempotente) | Los de siempre | Cubierto por el cron |
 
@@ -81,8 +81,10 @@ agrega un mecanismo nuevo sin un caso real con que ensayarlo: esos huecos quedan
   paso 2. La prueba previa no cobra, y el programador la repite al empujar. Sin caso real.
 - **P8, aviso de un barrido CP3.6 fallido.** `notify_global_cp36_sweep` no reconoce `CP3.6 sweep N`. R1 ya lo relanza;
   avisar en cada pedido abierto sería ruido. Queda para el owner.
-- **P9, CP3.5 con `failure`.** Propuesta: un relanzamiento con el título `CP3.5 recovery native-run-<id>` si el primer
-  paso fallido es anterior a «Integrate PASS artifact…». Sin caso real.
+- **P9, CP3.5 con `failure`. Hecho en CHG-1233 (encargo de Paulo, 30/12/2026).** Caso real: 52630704272 (29/12/2026),
+  main avanzó entre el inicio y la publicación y hubo que relanzarla a mano. Se relanza hasta 2 veces por corrida PASS si
+  el primer paso fallido es anterior a «Integrate PASS artifact…», o si corrió el paso «main avanzó antes de publicar».
+  Cualquier otro fallo de la integración es real y no se relanza.
 - **P10, rutina UX.** Un tope de edad para `ux-working` en `ux_watchdog`. No es un workflow; va con la rutina UX.
 - **P11, relanzamientos R1 y T23 del Worker.** Si el propio `pending-retry` o `route-retry` falla antes de la admisión,
   T21 no lo toma; el vigilante tampoco nombra esos títulos. Propuesta: el mismo libro por SHA. Sin caso real.

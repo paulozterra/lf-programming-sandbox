@@ -88,7 +88,8 @@ def test_a_verdict_or_an_unreadable_log_keeps_policy_c_human_review(log):
 ])
 def test_no_train_retry_outside_the_trust_rules(world):
     w = Labeled(**world)
-    assert w.sweep() == [] and w.writes() == []
+    # CHG-1235: another PR's Train log may be read; nothing is written.
+    assert w.sweep() == [] and set(w.writes()) <= {("gh", "run", "view")}
 
 
 def test_train_retries_are_bounded_per_pr():

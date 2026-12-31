@@ -4,6 +4,8 @@
 Procedimiento genérico para un servicio Java 21 con Quarkus y Maven organizado por capas hexagonales. El catálogo se
 resuelve por el pin del pedido; las reglas STD-BEQ están pendientes de revisión del owner y no son obligatorias.
 Referencia viva: el componente `core` de `paulozterra/saly-main`.
+Alcance (CHG-1121): solo el proyecto `saly`. Fuera de ese perfil el ensamblado se detiene con
+`SKILL_FUERA_DE_PROYECTO`; los lotes del sandbox siguen con sus skills de siempre.
 
 ## Entradas
 Stack verificado, dominios PG-02, pin PG-01, contrato de la pantalla y la estructura de paquetes del componente.
@@ -31,7 +33,14 @@ Stack verificado, dominios PG-02, pin PG-01, contrato de la pantalla y la estruc
 - La app publica su OpenAPI en `/api/q/openapi` y solo con las operaciones que existen.
 - La salud del servicio es `/api/q/health`, responde 200 sin base de datos y no incluye la fuente de datos. El estado de
   la base se consulta aparte en `/api/q/health/group/database`.
-- Formato de errores: **pendiente de decisión del owner** (`ProblemDetail` o `RestResponse`). No elegir uno.
+- Formato de errores (decisión del owner del 28/12/2026, CHG-1131): `ProblemDetail` de RFC 9457, con el tipo de
+  contenido `application/problem+json` y los miembros `type`, `title`, `status`, `detail` e `instance`, más las
+  extensiones `code` (el código de texto del catálogo del proyecto) y `trace_code` que exige D2 (STD-API-04); nunca el
+  id interno del error. Los errores de varios campos viajan como otro miembro de extensión del mismo objeto. El formato
+  no es un sobre propio (`{success,data,error,meta}`) ni el cuerpo de `RestResponse`; la clase `RestResponse<T>` de
+  Quarkus solo puede usarse para devolver un `ProblemDetail` con su estado. La traducción de excepciones vive en el
+  mapeador de errores de `infrastructure` (`ExceptionMapper` o `@ServerExceptionMapper`, el mismo que admite
+  STD-BEQ-11). La salud y el OpenAPI no cambian de formato.
 
 ## Pruebas
 - Pruebas de la app arrancada y su contrato contra un PostgreSQL desechable explícito; DevServices apagado.

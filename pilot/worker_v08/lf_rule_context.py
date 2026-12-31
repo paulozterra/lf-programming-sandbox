@@ -38,9 +38,24 @@ def _resolver():
     return module
 
 
+def _pin(area: str, root: Path) -> dict | None:
+    """CHG-1140: the active project's stack pin; None for the sandbox."""
+    import sys
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pilot.worker_v08.stack_pin import load, StackPinInvalid
+    try:
+        return load(area, root=root)
+    except StackPinInvalid as exc:
+        raise RuleContextBlocked("DOMINIOS_NO_RESUELTOS") from exc
+
+
 def assigned_codes(area: str, *, root: Path = ROOT) -> list[str]:
     """Obtain the lot's stack identity from pinned profile/skill assignments."""
     role = "BACKEND" if area in ("INFRA", "CONTRATO") else area
+    pin = _pin(area, root)
+    if pin is not None:
+        return [pin["code"]]
     if role == "FRONTEND":
         pin = json.loads((root / "pilot/nextjs_source_pin.json").read_text("utf-8"))
         manifest = pin.get("manifest_path")
@@ -86,6 +101,7 @@ def select_stack(codes: list[str], *, standards_root: Path = STD) -> str:
 def material(area: str, *, skill_codes: list[str] | None = None,
              root: Path = ROOT, standards_root: Path | None = None) -> tuple[bytes, dict]:
     standards = standards_root or STD
+    pin = _pin(area, root)
     codes = skill_codes if skill_codes is not None else assigned_codes(area, root=root)
     slug = select_stack(codes, standards_root=standards)
     manifest_path = standards / "skills" / slug / "skill.json"
@@ -97,13 +113,15 @@ def material(area: str, *, skill_codes: list[str] | None = None,
         raise RuleContextBlocked("DOMINIOS_NO_RESUELTOS")
     catalog_bytes = (standards / "catalog.json").read_bytes()
     catalog = json.loads(catalog_bytes)
-    pin = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
-           "catalog_version": catalog["catalog_version"]}
+    catalog_pin = {"catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
+                   "catalog_version": catalog["catalog_version"]}
     module = _resolver()
     module.STD = standards
     module.DIR = standards / "skills"
+    # CHG-1121: a skill scoped to a product is assembled only for that product.
+    scoped = {} if pin is None else {"project": pin["project"]}
     try:
-        body, receipt = module.assemble(pin, [slug], domains)
+        body, receipt = module.assemble(catalog_pin, [slug], domains, **scoped)
     except (ValueError, KeyError, TypeError) as exc:
         raise RuleContextBlocked("DOMINIOS_NO_RESUELTOS") from exc
     if not receipt["rule_ids"]:

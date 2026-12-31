@@ -37,9 +37,14 @@ class PolicyTests(unittest.TestCase):
         data = WORKFLOW.read_text()
         self.assertNotIn("pull_request_target", data)
         # T47: exactly one owner secret, only in the merge step (workflow-file pushes).
-        self.assertEqual(re.findall(r"secrets\.[A-Z_]+", data), ["secrets.TRAIN_PUSH_TOKEN"])
+        # CHG-1231: plus the read-only App's pair, only in its own token step.
+        self.assertEqual(re.findall(r"secrets\.[A-Z_]+", data),
+                         ["secrets.LF_READER_APP_ID", "secrets.LF_READER_APP_PRIVATE_KEY",
+                          "secrets.TRAIN_PUSH_TOKEN"])
         merge = data.split("- name: Merge checked HEAD; fail closed", 1)[1].split("- name:", 1)[0]
         self.assertIn("GH_TOKEN: ${{ secrets.TRAIN_PUSH_TOKEN || github.token }}", merge)
+        self.assertIn("LF_GH_READ_TOKEN: ${{ steps.read_token.outputs.token }}", merge)
+        self.assertEqual(data.count("LF_GH_READ_TOKEN:"), 1)
         self.assertIn("actions: write", data)
         self.assertIn("contents: write", data)
         self.assertIn("pull-requests: write", data)
@@ -308,7 +313,8 @@ class CheckRecoveryTests(unittest.TestCase):
         repo = "paulozterra/lf-programming-sandbox"
         name = train.REQUIRED[-1]
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         job = {"id": 22, "run_id": 11, "head_sha": sha, "name": name,
                "status": "in_progress", "conclusion": "success",
                "check_run_url": "https://api.github.com/repos/example/check-runs/22"}
@@ -327,7 +333,8 @@ class CheckRecoveryTests(unittest.TestCase):
         repo = "paulozterra/lf-programming-sandbox"
         name = train.REQUIRED[-1]
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         job = {"id": 22, "run_id": 11, "head_sha": sha, "name": name,
                "status": "completed", "conclusion": "success",
                "check_run_url": "https://api.github.com/repos/example/check-runs/22"}
@@ -380,7 +387,8 @@ class CheckRecoveryTests(unittest.TestCase):
         repo = "paulozterra/lf-programming-sandbox"
         name = train.REQUIRED[-1]
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         job = {"id": 22, "run_id": 11, "head_sha": sha, "name": name,
                "status": "in_progress", "conclusion": "success",
                "check_run_url": "https://api.github.com/repos/example/check-runs/22"}
@@ -425,7 +433,8 @@ class CheckRecoveryTests(unittest.TestCase):
         two = dict(stuck, **{other: dict(green[other], status="in_progress")})
         slow = dict(stuck, **{name: dict(stuck[name], conclusion=None)})
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         cases = [
             ("grace", stuck, 180, "CHECK_INCONSISTENT_UNRECOVERED", "GRACE_NOT_MET", 0),
             ("multiple", two, 240, "CHECK_INCONSISTENT_UNRECOVERED", "MULTIPLE_CHECKS", 0),

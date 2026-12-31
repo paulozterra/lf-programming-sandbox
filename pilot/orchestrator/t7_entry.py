@@ -29,7 +29,7 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
     stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
     stored_foreign_service, FOREIGN_SERVICE_POLICY,
-    stored_reexamine, REEXAMINE_POLICY,
+    stored_reexamine, REEXAMINE_POLICY, stored_inherited,
     stored_rule_equivalence)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
@@ -175,13 +175,26 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     reexamine_present, reexamine = stored_reexamine(root, slug)
     if not reexamine_present and decision_gate:
         reexamine = dict(REEXAMINE_POLICY)
+    # CHG-1238 (owner decision 30/12/2026): a new request with inherited audit
+    # defects records how they are treated (SHADOW: only reported). A stored
+    # receipt keeps what it recorded; one without the policy is as before.
+    inherited_present, inherited = stored_inherited(root, slug)
+    if not inherited_present and decision_gate:
+        from pilot.orchestrator import inherited_defects
+        inherited = inherited_defects.new_policy(policy)
+        problem = inherited_defects.mode()[1]
+        if problem:
+            print(f"T7_INHERITED_DEFECTS:{problem}:SHADOW", file=sys.stderr)
+        if inherited is not None:
+            print(f"T7_INHERITED_DEFECTS:{inherited['mode']}:"
+                  + ",".join(d["finding"] for d in inherited_defects.audit_defects(policy)), file=sys.stderr)
     proofs = []
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
                              finding_policy=policy, schema_index=schema,
                              technical_profile=profile, rule_content=content,
                              rule_equivalence=equivalence, equivalence_sink=proofs,
-                             reexamine=reexamine,
+                             reexamine=reexamine, inherited=inherited,
                              foreign_service=foreign)
     if decision_gate and equivalence is not None and proofs:
         for line in content_equivalence.enforced_lines(proofs[0]):
@@ -260,10 +273,27 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         lots, chain = _context_fit(root, slug, lots, chain, halt=dict(
             folder=folder, screen=code, package=package, source=source, base_sha=base_sha,
             entries_before=entries_before))
+        _inherited_scope(root, slug, reuse, lots, chain, base_sha)
     write_analysis_report(root, slug, source)
     _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def _inherited_scope(root: Path, slug: str, reuse: dict, lots: dict, chain: dict, base_sha: str) -> None:
+    """CHG-1241: with the plan final (after any split), the inherited defects
+    whose proposed correction needs a file their lot may not write. Only
+    reported, in both modes: nothing stops and no write scope changes."""
+    from pilot.orchestrator import inherited_defects, inherited_scope_notice
+    try:
+        rows = inherited_defects.outside_scope(root, reuse, lots.get("lots"))
+        lines = inherited_scope_notice.log_lines(rows)
+    except Exception as exc:  # noqa: BLE001 - reported, the admission goes on
+        rows, lines = [], ["T7_INHERITED_SCOPE:UNAVAILABLE:" + type(exc).__name__]
+    for line in lines:
+        print(line, file=sys.stderr)
+    _summary(lines)
+    inherited_scope_notice.write(slug, base_sha, rows, chain)
 
 
 def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict | None = None):
@@ -278,7 +308,8 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     reads the screen-wide material by exact reference if that fits (CHG-1049);
     otherwise it stops the request with the PG-10 packet (REPARTO_INSUFICIENTE:
     the owner decides). Returns the plan and chain T7 goes on with."""
-    from pilot.orchestrator import context_fit
+    from pilot.orchestrator import context_fit, context_fit_notice
+    base = (halt or {}).get("base_sha")
     try:
         mode = context_fit.effective_mode(root, slug)
     except Exception:  # noqa: BLE001 - an unreadable policy only reports, as before
@@ -290,7 +321,9 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
         for line in lines:
             print(line, file=sys.stderr)
         _summary(lines[:1])
-        if halt is not None and mode == context_fit.ENFORCED:
+        stops = halt is not None and mode == context_fit.ENFORCED
+        context_fit_notice.write(slug, base, error=type(exc).__name__, stopped=stops)
+        if stops:
             # ENFORCED: a plan whose lots were not measured does not go on.
             raise EntryBlocked("CONTEXTO_LOTE_INDETERMINADO") from exc
         return lots, chain
@@ -299,8 +332,13 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     for line in lines:
         print(line, file=sys.stderr)
     _summary([line for line in lines if not line.startswith("API_CALLS:")])
-    if (halt is None or mode != context_fit.ENFORCED
-            or not any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values())):
+    # CHG-1236: a lot the dry run could not register is said on the request's
+    # issue now, not when its exam blocks. Only a report; nothing stops here.
+    # Only a split may stop the request: until it ends well, the report says so.
+    splits = (halt is not None and mode == context_fit.ENFORCED
+              and any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values()))
+    context_fit_notice.write(slug, base, rows.values(), stopped=splits)
+    if not splits:
         return lots, chain
     result = context_fit.split_request(root, slug, lots, rows)
     for line in result["lines"]:
@@ -312,6 +350,8 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
               write_scope.split_decisions(halt["screen"], result["insufficient"]),
               source=halt["source"], root=root, base_sha=halt["base_sha"],
               entries_before=halt["entries_before"])
+    # The split numbers the tasks again: the report names them as in the final plan.
+    context_fit_notice.write(slug, base, rows.values(), plan=result["plan"])
     return result["lots"], result["plan"]
 
 

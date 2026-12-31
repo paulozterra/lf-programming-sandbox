@@ -188,11 +188,9 @@ def select_area(paths: list[str], declared: str) -> str:
     if declared == "INFRA":
         # An INFRA task is explicitly a BACKEND-profile alias, restricted
         # to allowlisted configuration files, never an arbitrary multi-area task.
-        rule_path = Path(__file__).resolve().parents[1] / "orchestrator/dependency_allowlist_v1.json"
-        allowlist = json.loads(rule_path.read_text(encoding="utf-8"))
-        allowed = set(allowlist["database"]["config_files"]) | {
-            x["manifest"] for x in allowlist["targets"].values()} | {
-            allowlist["targets"]["npm"]["lockfile"]}
+        from pilot.orchestrator import infra_lot
+        allowlist = json.loads(infra_lot.policy_file().read_text(encoding="utf-8"))
+        allowed = infra_lot.allowed_paths(allowlist)
         if (allowlist.get("schema_version") != "T3_DEPENDENCY_ALLOWLIST_V1"
                 or not set(paths).issubset(allowed)
                 or len(set(paths)) != len(paths)):
@@ -279,10 +277,19 @@ def build_material(files: dict[str, bytes], project: str, area: str) -> tuple[by
     profile_bytes = clean_generated_markdown(("\n".join(profile_parts) + "\n").encode("utf-8"))
 
     stackroot = "stack_skills_exp/"
+    # CHG-1140: a product with stack_pins gets the route's pinned skill, never
+    # the sandbox's rows; None (the sandbox) leaves everything below as it was.
+    from pilot.worker_v08.stack_pin import load as load_stack_pin, StackPinInvalid
+    try:
+        pin = load_stack_pin(area)
+    except StackPinInvalid as exc:
+        block(str(exc))
     rows = json.loads(source_text(files, stackroot + "project_stack_binding_fixtures.json"))["rows"]
     catalog = json.loads(source_text(files, stackroot + "skill_catalog_exp.json"))["skills"]
     bindings = [r for r in rows if r.get("project_ref") == project and r.get("area") == area]
-    if not bindings and area != "FRONTEND":
+    if pin is not None:
+        bindings = []
+    elif not bindings and area != "FRONTEND":
         block("STACK_NOT_BOUND")
     priorities = [r.get("priority") for r in bindings]
     if any(type(p) is not int or p < 1 for p in priorities) or len(set(priorities)) != len(priorities):
@@ -299,7 +306,21 @@ def build_material(files: dict[str, bytes], project: str, area: str) -> tuple[by
                    "Standards source: " + source_manifest["source_ref"],
                    "Catalog SHA-256: " + source_manifest["source_sha256"]]
     selected = []
-    if area == "FRONTEND":
+    if pin is not None:
+        # The rules' text comes from the live catalog (the pinned snapshot has
+        # no product family); a pending rule keeps its status in the text.
+        live = json.loads((ROOT / "standards/catalog.json").read_text("utf-8"))["rules"]
+        official = [r for r in live if r.get("domain") == pin["standard_family"]]
+        if len(official) < 3:
+            block("STD_RULES_UNAVAILABLE")
+        selected.append({"code": pin["code"], "version": pin["skill_version"], "priority": 1,
+                         "sha256": pin["skill_sha256"], "rules_sha256": pin["manifest_sha256"],
+                         "standard_family": pin["standard_family"]})
+        skill_parts.extend(["\n## " + pin["code"] + "@" + pin["skill_version"] + " priority 1",
+                            pin["skill_text"], "\n### Literal catalog " + pin["standard_family"] + " rules"])
+        skill_parts.extend("- " + rule["id"] + " [" + rule["status"] + "]: " + rule["rule"]
+                           for rule in official)
+    elif area == "FRONTEND":
         # The LF fixture is immutable and historically bound to Angular.
         # Only this sandbox explicitly binds FRONTEND to pinned Next.js.
         nextpin_path = ROOT / "pilot/nextjs_source_pin.json"
@@ -398,6 +419,7 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              reexamined_requirement_ids: list[str] | None = None,
              yield_foreign_sources: bool = False,
              reference_material: list[str] | None = None,
+             reference_repository_files: bool = False,
              visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
     # CHG-1027: visible_output_limits=False only to replay a registration
     # written before CHG-1027 (t4_admission, visible_output_limit.limits_applied).
@@ -552,6 +574,24 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         yielded = foreign_sources(spec.get("context_path_patterns", []) + derived["context_paths"], area)
         if not yielded:
             block("FUENTES_AJENAS_SIN_FUENTES")
+    # CHG-1229: only when the registration asks for it, as the step after that
+    # one: the browser gate's source of a FRONTEND characterization lot is read
+    # in the repository by path and sha256 (context_references), not here.
+    # Absent -> identical to registrations before it.
+    in_place: dict[str, bytes] = {}
+    if reference_repository_files:
+        from fnmatch import fnmatch
+        from context_references import repository_files
+        for name in repository_files(spec.get("context_path_patterns", []), lot_paths):
+            path = root / name
+            if path.is_symlink() or not path.is_file():
+                block("REFERENCIA_REPOSITORIO_AUSENTE")
+            if not any(isinstance(p, str) and fnmatch(name, p)
+                       for p in spec.get("protected_path_patterns", [])):
+                block("REFERENCIA_REPOSITORIO_NO_PROTEGIDA")
+            in_place[name] = path.read_bytes()
+        if not in_place:
+            block("REFERENCIA_REPOSITORIO_SIN_ARCHIVOS")
     reuse_view = None
     if reuse_view_requirements is not None:
         from reuse_view import build as build_reuse_view, ReuseViewInvalid
@@ -618,6 +658,11 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         from context_references import INDEX, index_bytes, reference_path
         references_raw = index_bytes(task_name, referenced)
         names.append(INDEX)
+    repository_raw = None
+    if in_place:
+        from context_references import REPOSITORY_INDEX, repository_index_bytes, repository_rows
+        repository_raw = repository_index_bytes(task_name, in_place)
+        names.append(REPOSITORY_INDEX)
     # T56: known errors from the EKB, looked up by a trusted step (already
     # sanitised). Absent → byte-identical to registrations before T56.
     if ekb_markdown is not None:
@@ -659,6 +704,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
             context.append(selected_path)
     if yielded:
         context = [p for p in context if p not in yielded]
+    if in_place:
+        context = [p for p in context if p not in in_place]
     protected = list(dest.get("protected_path_patterns", []))
     writes = list(dest.get("write_path_patterns", []))
     if any(any(p == w or w.startswith(".lf/worker-context/") for w in writes) for p in paths):
@@ -673,7 +720,9 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     commands = list(dest.get("acceptance_commands", []))
     if not isinstance(commands, list):
         block("ACCEPTANCE_COMMANDS_INVALID")
-    if area != "CONTRATO" and selected == "BACKEND" and any("SPRINGBOOT_EXP" == r["code"] for r in identities):
+    from pilot.worker_v08.stack_pin import active as pinned_stack
+    if area != "CONTRATO" and selected == "BACKEND" and (
+            pinned_stack() is not None or any("SPRINGBOOT_EXP" == r["code"] for r in identities)):
         expected_format = format_command()
         if expected_format is None:
             block("FORMAT_COMMAND_NOT_CONFIGURED")
@@ -687,7 +736,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         commands = with_visible_limits(commands)
     existing = expanded_context_size(
         root, [p for p in dest.get("context_path_patterns", [])
-               if (reuse_view is None or p != report_refs[0]) and p not in yielded], set(paths))
+               if (reuse_view is None or p != report_refs[0]) and p not in yielded
+               and p not in in_place], set(paths))
     receipt = {
         "schema_version": "LF_WORKER_PINNED_CONTEXT_RECEIPT_V1",
         "status": "CANDIDATE_SANDBOX_ONLY",
@@ -716,6 +766,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                            **{k: digest(v) for k, v in sorted(business.items())},
                            **({INDEX: digest(references_raw)}
                               if references_raw is not None else {}),
+                           **({REPOSITORY_INDEX: digest(repository_raw)}
+                              if repository_raw is not None else {}),
                            **({"ekb.md": digest(ekb_markdown)} if ekb_markdown is not None else {}),
                            **({"ekb_manifest.json": digest(ekb_manifest)}
                               if ekb_manifest is not None else {}),
@@ -739,6 +791,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
                                     "sha256": digest(referenced[k]), "bytes": len(referenced[k])}
                                    for k in reference_material if k in referenced]}
            if referenced else {}),
+        # CHG-1229: the repository files the model reads in place.
+        **({"context_repository_references": repository_rows(in_place)} if in_place else {}),
         "builder_protocol": {"source": "pilot/orchestrator/MODO_CONTINUO.md",
                              "sha256": digest(protocol_src.read_bytes()), "mode": "CONTINUOUS_DEFAULT"},
         "production_authority": False,
@@ -752,6 +806,8 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
     values.extend(business[k] for k in sorted(business))
     if references_raw is not None:
         values.append(references_raw)
+    if repository_raw is not None:
+        values.append(repository_raw)
     if ekb_markdown is not None:
         values.append(ekb_markdown)
     if ekb_manifest is not None:
@@ -792,7 +848,8 @@ def native_registration_bytes(task_spec: dict, holdout_sha256: str,
                               holdout_reference: str | None = None,
                               task_name: str | None = None,
                               template_path: str | None = None,
-                              template_sha256: str | None = None) -> bytes:
+                              template_sha256: str | None = None,
+                              composite: dict | None = None) -> bytes:
     """Same two-key schema consumed by native_run.load_registration."""
     if not isinstance(holdout_sha256, str) or not SHA64.fullmatch(holdout_sha256):
         block("NATIVE_HOLDOUT_SHA_INVALID")
@@ -811,6 +868,12 @@ def native_registration_bytes(task_spec: dict, holdout_sha256: str,
             block("NATIVE_TEMPLATE_SHA_INVALID")
         result["template_path"] = template_path
         result["template_sha256"] = template_sha256
+    if composite is not None:
+        from pilot.orchestrator.composite_lot import check_record, CompositeLotBlocked
+        try:
+            result["composite"] = check_record(composite)
+        except CompositeLotBlocked as exc:
+            block(str(exc))
     if holdout_reference is not None:
         try:
             result["holdout_ref"] = holdout_ref(task_name, holdout_reference)

@@ -71,6 +71,10 @@ jobs:
           LF_DECISION_PACKET_DIR: ${{ runner.temp }}/decision-packets
           # CHG-1002: T7 leaves its UX-stage report here.
           LF_UX_REPORT_DIR: ${{ runner.temp }}/ux-stage
+          # CHG-1236: T7 leaves here the lots it could not register in a dry run.
+          LF_CONTEXT_FIT_REPORT_DIR: ${{ runner.temp }}/context-fit
+          # CHG-1241: T7 leaves here the corrections that need a file outside their lot.
+          LF_INHERITED_SCOPE_REPORT_DIR: ${{ runner.temp }}/inherited-scope
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -97,7 +101,8 @@ jobs:
           if [ -s "$RUNNER_TEMP/t7-requests.txt" ]; then
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/request_destination.py \
               --t7-filter "$RUNNER_TEMP/t7-requests.txt" \
-              --blocked "$RUNNER_TEMP/t7-destination-blocked.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+              --blocked "$RUNNER_TEMP/t7-destination-blocked.txt" \
+              --pending "$RUNNER_TEMP/t7-destination-pending.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           if [ ! -s "$RUNNER_TEMP/t7-requests.txt" ]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
@@ -113,6 +118,15 @@ jobs:
             python3 -m pilot.workflow_entrypoint pilot/orchestrator/t7_entry.py --root . \
               --request-id "$slug" --base-head-sha "$base"
           done < "$RUNNER_TEMP/t7-requests.txt"
+      - name: Write the destination draft of a request that has none yet
+        # CHG-1225 (E2-e): lf/chain-destination/<request>-<sha12>, owner-merged.
+        # No file (every request of the sandbox): nothing is read or written.
+        if: always()
+        shell: bash
+        run: |
+          [ -s "$RUNNER_TEMP/t7-destination-pending.txt" ] || exit 0
+          python3 -m pilot.workflow_entrypoint pilot/orchestrator/destination_draft.py \
+            --pending "$RUNNER_TEMP/t7-destination-pending.txt" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish visible-test/contract report on the request issue
         # CHG-0889: blocked or not (unbound cases are a published warning).
         # Never changes the admission's outcome.
@@ -131,6 +145,18 @@ jobs:
         if: always()
         continue-on-error: true
         run: python3 -m pilot.workflow_entrypoint pilot/ux/ux_notice.py --root . --reports "$RUNNER_TEMP/ux-stage"
+      - name: Publish the lots T7 could not register in its dry run
+        # CHG-1236: warning only, never changes the admission's outcome. No
+        # report (the normal case): no GitHub call.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/context_fit_notice.py --root . --reports "$RUNNER_TEMP/context-fit"
+      - name: Publish the inherited defects whose correction exceeds their lot
+        # CHG-1241: warning only, never changes the admission's outcome. No
+        # report (the normal case): no GitHub call.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/inherited_scope_notice.py --root . --reports "$RUNNER_TEMP/inherited-scope"
       - name: Never silent - publish FICHA_REVISION_NO_DISPONIBLE when the ficha notice failed
         if: always() && steps.ficha_notice.outcome == 'failure'
         continue-on-error: true

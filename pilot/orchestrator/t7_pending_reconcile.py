@@ -7,9 +7,11 @@ request/Train provenance; never inspect proposal code as instructions.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 from pilot.config.project_config import storage_path
@@ -258,6 +260,21 @@ def released_matches(request: str, issue, matches: list[dict]) -> list[dict]:
     return [row for row in matches if str(row.get("created_at") or "") > released]
 
 
+def recorded_matches(request: str, folder: Path, root: Path, matches: list[dict]) -> list[dict]:
+    """CHG-1225 (E2-e): the T7 run that only wrote the destination draft does not
+    count once destination.json is on main. No file (every request of the
+    sandbox): unchanged, and nothing is read."""
+    record = folder / request_destination.destinations.REQUEST_FILE
+    if not matches or not record.is_file():
+        return matches
+    done = subprocess.run(["git", "-C", str(root), "log", "-1", "--first-parent", "--format=%ct", "--",
+                           record.relative_to(root).as_posix()], capture_output=True, text=True, timeout=60)
+    if done.returncode or not done.stdout.strip().isdigit():
+        raise ValueError("R1_T7_DESTINATION_COMMIT_UNKNOWN")
+    since = datetime.fromtimestamp(int(done.stdout), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return [row for row in matches if str(row.get("created_at") or "") > since]
+
+
 def select(*, root: Path = ROOT) -> str | None:
     request_root = storage_path("requests_root", root=root)
     if not request_root.is_dir():
@@ -266,6 +283,7 @@ def select(*, root: Path = ROOT) -> str | None:
     prs = chain_lots.api_list("pulls?state=open")
     if not isinstance(prs, list):
         raise ValueError("R1_T7_PRS_INCOMPLETE")
+    unrecorded = None
     for request_file in sorted(request_root.glob("req-*/request.md")):
         folder = request_file.parent
         request = folder.name
@@ -284,7 +302,19 @@ def select(*, root: Path = ROOT) -> str | None:
             return value
         if request_state(request, recording, root=root) != OPEN:
             continue
-        hold = request_destination.admission_code(request, seen.get("issue"), root=root)
+        # CHG-1224: the label's author is read only for a destination that is on.
+        hold = request_destination.admission_code(
+            request, seen.get("issue"), root=root,
+            events=lambda number: chain_lots.api_list(f"issues/{number}/events"),
+            permission=lambda login: chain_lots.api(f"collaborators/{login}/permission"))
+        if hold == request_destination.PENDING:
+            # CHG-1225: T7 writes its destination draft, once and only when no
+            # other request waits for admission (it never delays one).
+            prefix = f"{request_destination.DRAFT_PREFIX}{request}-"
+            if not any(str((pr.get("head") or {}).get("ref") or "").startswith(prefix)
+                       for pr in prs if isinstance(pr, dict)):
+                unrecorded = unrecorded or request_file.relative_to(root).as_posix()
+            continue
         if hold is not None:
             # A blocked destination is never dispatched; the owner removes the label.
             print(f"T7_DESTINATION_HOLD:{request}:{hold}", file=sys.stderr)
@@ -313,6 +343,7 @@ def select(*, root: Path = ROOT) -> str | None:
                     or (row.get("head_sha") == source and
                         row.get("event") == "push"))]
         matches = released_matches(request, seen.get("issue"), matches)
+        matches = recorded_matches(request, folder, root, matches)
         failures = [row for row in matches if row.get("status") == "completed"
                     and row.get("conclusion") == "failure"]
         # A failed T7 is retried only when trusted main changed the route's own
@@ -339,7 +370,7 @@ def select(*, root: Path = ROOT) -> str | None:
                 raise ValueError("R1_T7_HISTORY_STATUS_UNKNOWN")
         if not pending:
             return request_file.relative_to(root).as_posix()
-    return None
+    return unrecorded
 
 
 def main():

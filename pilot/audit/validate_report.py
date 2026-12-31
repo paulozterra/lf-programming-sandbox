@@ -12,6 +12,8 @@ Two layers, both deterministic:
    * every EKB code cited in the checklist exists in the live EKB (codes only);
    * CHG-0917: FICHA_BRECHA findings are well formed, and no DEFECT rests on
      a part of the ficha annotated as a gap.
+   * CHG-1125: finding_verifications.json, when present, answers only findings
+     the request inherited, each backed by its own RULE task and evidence.
 """
 from __future__ import annotations
 
@@ -97,6 +99,51 @@ def request_gap_paths(report_file: Path, root: Path) -> list[str]:
     return [] if doc is None else [g["path"] for g in doc.get("gaps") or [] if isinstance(g.get("path"), str)]
 
 
+def verification_checks(report: dict, report_file: Path) -> list[str]:
+    """CHG-1125: the optional verifications file next to the report."""
+    from pilot.orchestrator import finding_verifications as fv
+    file = report_file.parent / fv.FILE
+    if not file.exists():
+        return []
+    try:
+        data = json.loads(file.read_text("utf-8"))
+    except (OSError, ValueError):
+        return ["AUDIT_FINDING_VERIFICATION_INVALID:UNREADABLE"]
+    reuse_file = report_file.parent.parent / "reuse_assessment.json"
+    try:
+        reuse = json.loads(reuse_file.read_text("utf-8")) if reuse_file.exists() else None
+    except (OSError, ValueError):
+        return ["AUDIT_FINDING_VERIFICATION_INVALID:REUSE_UNREADABLE"]
+    errors = fv.check(data, report_file.parent.parent.name, report, reuse)[1]
+    return errors or _own_proof_pointers(data, report_file.parent)
+
+
+def _own_proof_pointers(data: dict, audit_dir: Path) -> list[str]:
+    """CHG-1237: in a finding closed on its own, the measured result and its
+    control exist in the captured files (check already bound those files to the
+    evidence of the row)."""
+    errors = []
+    for row in data["verifications"]:
+        for key in ("evidence_ref", "control_ref"):
+            ref = (row.get("defect_check") or {}).get(key)
+            if ref is None:
+                continue
+            file, _, pointer = ref.partition("#")
+            try:
+                node = json.loads((audit_dir / "evidence" / file.split("/audit/evidence/", 1)[1])
+                                  .read_text("utf-8"))
+                for part in pointer[1:].split("/"):
+                    part = part.replace("~1", "/").replace("~0", "~")
+                    if isinstance(node, list) and not part.isdigit():
+                        raise ValueError(part)
+                    node = node[int(part)] if isinstance(node, list) else node[part]
+            except (OSError, ValueError, KeyError, IndexError, TypeError):
+                errors.append("AUDIT_FINDING_VERIFICATION_INVALID:DEFECT_CHECK_EVIDENCE:"
+                              + row["finding"])
+                break
+    return errors
+
+
 def skill_checks(report: dict, skill_dir: Path, root: Path) -> list[str]:
     sys.path.insert(0, str(skill_dir / "scripts"))
     sys.path.insert(0, str(skill_dir / "validators"))
@@ -121,6 +168,7 @@ def validate(report_file: Path, skill_dir: Path, root: Path = ROOT,
         errors += ficha_checks(report, request_gap_paths(report_file, root))
     except Exception:
         errors.append("AUDIT_FICHA_GAPS_UNRESOLVED")
+    errors += verification_checks(report, report_file)
     try:
         with evidence_view(root, report_file, report, audit_input) as view:
             return errors + skill_checks(report, skill_dir, view)
@@ -130,6 +178,16 @@ def validate(report_file: Path, skill_dir: Path, root: Path = ROOT,
         return errors + ["AUDIT_PROVENANCE:UNRESOLVED"]
 
 
+def rule_verdict_warnings(report_file: Path) -> list[str]:
+    """CHG-1127: verdict per rule (rule_verdicts.py). Warnings only, unless
+    --strict-rule-verdicts; never part of validate() (regla 8)."""
+    import rule_verdicts
+    try:
+        return rule_verdicts.load(report_file.resolve().parent.parent)["warnings"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ["RULE_VERDICT_UNREADABLE"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", required=True)
@@ -137,6 +195,8 @@ def main() -> int:
     ap.add_argument("--report", type=Path, action="append", default=[])
     ap.add_argument("--all", action="store_true", help="every pilot/runs/*/audit/report.json")
     ap.add_argument("--ekb", action="store_true", help="check EKB codes live (needs the secret)")
+    ap.add_argument("--strict-rule-verdicts", action="store_true",
+                    help="CHG-1127: the rule verdict warnings fail the report (off until rehearsed)")
     a = ap.parse_args()
     try:
         config = load(a.project)
@@ -155,9 +215,13 @@ def main() -> int:
     failed = False
     for file in reports:
         errors = validate(file, a.skill_dir, ROOT, codes)
+        warnings = rule_verdict_warnings(file)
+        if a.strict_rule_verdicts:
+            errors, warnings = errors + warnings, []
         print(json.dumps({"report": str(file.relative_to(ROOT)) if file.is_absolute() else str(file),
                           "status": "AUDIT_REPORT_VALID" if not errors else "AUDIT_REPORT_INVALID",
-                          "errors": errors[:50], "error_count": len(errors)}))
+                          "errors": errors[:50], "error_count": len(errors),
+                          "rule_verdict_warnings": warnings[:50]}))
         failed |= bool(errors)
     if not reports:
         print(json.dumps({"status": "NO_AUDIT_REPORTS"}))

@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 import importlib.util
+from datetime import datetime, timezone
 from pathlib import Path
 from sandbox_train_merge import update_branch_locally, BranchConflict
 from native_registration_family import PREFIX, registration_family
@@ -44,12 +45,64 @@ class TrainError(Exception):
     pass
 
 
+# CHG-1234: a request rejected by GitHub's request limit is not a verdict on
+# the PR. The Train still stops, with this code, when the limit is renewed and
+# the HEAD it was reading, so the CP3.6 sweep can start it again afterwards.
+RATE_LIMIT_CODE = "API_RATE_LIMIT"
+RATE_LIMIT_DEFAULT_SECONDS = 3600
+LAST_HEAD = {"sha": None}
+
+
+def rate_limit_reset(error, now=None):
+    """Epoch second at which the limit behind this failure is renewed, or None
+    when no request in its chain of causes was rejected by the limit."""
+    now = time.time() if now is None else now
+    seen, pending, said = set(), [error], False
+    while pending:
+        exc = pending.pop()
+        if exc is None or id(exc) in seen:
+            continue
+        seen.add(id(exc))
+        pending += [exc.__cause__, exc.__context__]
+        if isinstance(exc, urllib.error.HTTPError) and exc.code in (403, 429):
+            headers = exc.headers or {}
+            after, left = headers.get("retry-after"), headers.get("x-ratelimit-remaining")
+            reset = headers.get("x-ratelimit-reset")
+            if str(after or "").isdigit():
+                return int(now) + int(after)
+            if str(left) == "0":
+                return int(reset) if str(reset or "").isdigit() else int(now) + RATE_LIMIT_DEFAULT_SECONDS
+        # GitHub's own message counts only when no header says it.
+        said = said or (isinstance(exc, TrainError) and re.match(r"HTTP (?:403|429) ", str(exc))
+                and re.search(r"API rate limit exceeded|secondary rate limit", str(exc)) is not None)
+    return int(now) + RATE_LIMIT_DEFAULT_SECONDS if said else None
+
+
+def blocked_line(error, now=None):
+    """The Train's single TRAIN_BLOCKED line."""
+    reset = rate_limit_reset(error, now)
+    if reset is None:
+        return "TRAIN_BLOCKED " + str(error)
+    return "TRAIN_BLOCKED " + RATE_LIMIT_CODE + " " + json.dumps(
+        {"head": LAST_HEAD["sha"], "reset": reset}, sort_keys=True)
+
+
 TRANSIENT_HTTP = (500, 502, 503, 504)
 NETWORK_RETRIES = 4
 
 
+def read_token():
+    """CHG-1231: reads use the route's read-only App token, never the owner's.
+
+    GH_TOKEN is the owner's TRAIN_PUSH_TOKEN, whose hourly budget is shared
+    with everything else that uses the owner's account. It stays for writes
+    only (merge, approve, dispatch, rerun, GraphQL, git push). Without the App
+    token (missing secret or failed step) reads use GH_TOKEN, as before."""
+    return os.environ.get("LF_GH_READ_TOKEN") or os.environ["GH_TOKEN"]
+
+
 def _api_once(method, path, payload, expected):
-    token = os.environ["GH_TOKEN"]
+    token = read_token() if method == "GET" else os.environ["GH_TOKEN"]
     base = "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"]
     data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(base + path, data=data, method=method, headers={
@@ -149,6 +202,7 @@ def merge_with_retry(number, head, payload, *, branch, clock=None, sleep=None, l
     sleep = sleep or time.sleep
     lag_attempts = 0
     in_progress_deadline = None
+    approved = False
     while True:
         guard_pending_retirement(branch)
         if lifecycle_guard is not None:
@@ -173,6 +227,12 @@ def merge_with_retry(number, head, payload, *, branch, clock=None, sleep=None, l
                 if lag_attempts >= CHECKS_LAG_RETRIES:
                     raise
                 delay = CHECKS_LAG_SECONDS
+                if required and not approved:
+                    # CHG-1234: await_checks no longer approves waiting runs
+                    # once the checks are green. If GitHub still expects one
+                    # of them, approve now, once, and wait for it as before.
+                    approved = True
+                    approve_pending_runs(head)
             else:
                 raise
         except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError, OSError):
@@ -191,7 +251,7 @@ def merge_with_retry(number, head, payload, *, branch, clock=None, sleep=None, l
 
 
 def graphql(query: str, variables: dict) -> dict:
-    """GitHub GraphQL with the same workflow token as REST."""
+    """GitHub GraphQL (one mutation, a write) with the write token, as REST writes."""
     token = os.environ["GH_TOKEN"]
     body = json.dumps({"query": query, "variables": variables}).encode("utf-8")
     request = urllib.request.Request("https://api.github.com/graphql", data=body, method="POST", headers={
@@ -399,6 +459,22 @@ def wait_for_pushed_head(number, merged_head):
 CHECK_RECOVERY_GRACE_SECONDS = 180
 
 
+def seconds_since_ci_ended(run, first_seen, now=None):
+    """CHG-1234: how long ago this completed CI run ended. GitHub says when;
+    without a readable time, count from when the Train first saw it completed
+    (never longer than real, so never an early recovery)."""
+    try:
+        ended = datetime.strptime(str(run.get("updated_at")), "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        key = (run["id"], run.get("run_attempt", 1))
+        return time.monotonic() - first_seen.setdefault(key, time.monotonic())
+    now = now or datetime.now(timezone.utc)
+    return (now - ended.replace(tzinfo=timezone.utc)).total_seconds()
+
+
+CI_FIRST_SEEN_COMPLETED = {}
+
+
 def recover_inconsistent_ci_job(sha, missing, found, recovery_attempts):
     """Return an explicit outcome; only REQUESTED consumes the recovery budget."""
     key = ("check_recovery", sha)
@@ -423,6 +499,10 @@ def recover_inconsistent_ci_job(sha, missing, found, recovery_attempts):
         return "RECOVERY_SKIPPED:CI_FOREIGN_REPO"
     if latest.get("conclusion") != "success":
         return "RECOVERY_SKIPPED:CI_NOT_SUCCESS"
+    # CHG-1234: a check can close a little after its run. The grace counts from
+    # the end of the CI, not from when the check became the last one missing.
+    if seconds_since_ci_ended(latest, CI_FIRST_SEEN_COMPLETED) < CHECK_RECOVERY_GRACE_SECONDS:
+        return "RECOVERY_SKIPPED:CI_JUST_ENDED"
     jobs = api("GET", f"/actions/runs/{latest['id']}/jobs?filter=latest&per_page=100")
     rows = jobs.get("jobs", [])
     if jobs.get("total_count") != len(rows) or len(rows) >= 100:
@@ -457,6 +537,11 @@ def recover_inconsistent_ci_job(sha, missing, found, recovery_attempts):
     return "RECOVERY_REQUESTED"
 
 
+def required_green(found, required):
+    return all((found.get(name) or {}).get("status") == "completed"
+               and found[name].get("conclusion") == "success" for name in required)
+
+
 def await_checks(number, sha, dispatched_heads=None, *, lifecycle_guard=None):
     dispatched_heads = dispatched_heads if dispatched_heads is not None else set()
     required = REQUIRED + ((REHEARSAL_CHECK,) if needs_rehearsal(number) else ())
@@ -475,9 +560,15 @@ def await_checks(number, sha, dispatched_heads=None, *, lifecycle_guard=None):
             return None  # changed: restart against new SHA
         # T52: approve first. A bot push may create an action_required run; once
         # approved it supplies the checks, so it must not trigger a second CI.
+        # CHG-1234: with every required check already green there is nothing to
+        # approve. Approving then starts a CI nobody waits for, which fails
+        # after the merge and raises a false notice.
         if lifecycle_guard is not None:
             lifecycle_guard(number, pr)
-        approve_pending_runs(sha)
+        found = {name: value for name, value in checks_for_head(sha).items()
+                 if name not in TRAIN_OWN_CHECKS}
+        if not required_green(found, required):
+            approve_pending_runs(sha)
         elapsed = time.monotonic() - start
         if (sha not in dispatched_heads and elapsed >= CI_MISSING_GRACE_SECONDS
                 and not ci_workflow_runs_for_head(sha)):
@@ -529,8 +620,6 @@ def await_checks(number, sha, dispatched_heads=None, *, lifecycle_guard=None):
                 api("POST", "/actions/workflows/audit-stage.yml/dispatches",
                     {"ref": pr["head"]["ref"], "inputs": {"project": title.group(1)}}, expected=(204,))
                 dispatched_heads.add(("audit-stage", sha))
-        found = {name: value for name, value in checks_for_head(sha).items()
-                 if name not in TRAIN_OWN_CHECKS}
         failed = [name for name in required if name in found and found[name]["conclusion"] not in (None, "success")]
         if failed:
             raise TrainError("CHECK_FAILED " + json.dumps({name: found[name] for name in failed}))
@@ -655,7 +744,7 @@ def guard_registry_merge(pr):
     local = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     if local != main_sha():
         raise TrainError("REGISTRY_MAIN_DRIFT")
-    reader = GitHub(os.environ["GH_TOKEN"], REPOSITORY)
+    reader = GitHub(read_token(), REPOSITORY)  # GET only
     try:
         paths = pr_files(reader, pr["number"])
         kind = eligible_pr(pr, paths, api=reader)
@@ -671,6 +760,7 @@ def run(number):
     prepared_heads = set()
     for attempt in range(MAX_RESTARTS + 1):
         candidate = pr_data(number)
+        LAST_HEAD["sha"] = candidate["head"]["sha"]
         guard_request_lifecycle(number, candidate)
         pr = ready_if_labeled_draft(number, candidate)
         check_pr(pr)
@@ -690,6 +780,7 @@ def run(number):
                     continue
                 raise TrainError(str(exc)) from exc
             prepared_heads.add(merged_head)
+            LAST_HEAD["sha"] = merged_head
             if merged_head != initial_head:
                 # A GitHub-token push does not schedule pull_request/push workflows.
                 # Verify propagated SHA, then dispatch checks for the new HEAD.
@@ -771,6 +862,10 @@ def main():
     raw = os.environ.get("TRAIN_PR", "")
     if not re.fullmatch(r"[1-9][0-9]{0,7}", raw):
         raise TrainError("INVALID_PR_NUMBER")
+    # Which budget the reads spend; never the token itself.
+    print(json.dumps({"event": "train_read_token", "source":
+                      "reader_app" if os.environ.get("LF_GH_READ_TOKEN") else "gh_token_fallback"}),
+          flush=True)
     run(int(raw))
 
 
@@ -778,5 +873,5 @@ if __name__ == "__main__":
     try:
         main()
     except (TrainError, KeyError, urllib.error.URLError) as exc:
-        print("TRAIN_BLOCKED " + str(exc), file=sys.stderr, flush=True)
+        print(blocked_line(exc), file=sys.stderr, flush=True)
         sys.exit(1)

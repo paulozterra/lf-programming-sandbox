@@ -77,7 +77,8 @@ python3 pilot/orchestrator/programmer_claim.py --issue <n> --comment-id "$cid" -
 ## 3. Programar (el bucle de `MODO_CONTINUO.md`)
 
 1. **Leer solo lo del lote:** el paquete `pilot/runs/<req>/proposal_requests/<tarea>.task-pack.json`, su
-   `proposal-request.json` y, si el intento es 2 o 3, el feedback visible del intento anterior en el issue del pedido
+   `proposal-request.json`, los archivos que el paquete manda leer del repositorio con su sha256 (`referencias_indice.json`,
+   `referencias_repositorio.json`: son parte del paquete) y, si el intento es 2 o 3, el feedback visible del intento anterior en el issue del pedido
    (`LF_NATIVE_VISIBLE_FEEDBACK`, `LF_S2_VERDICT`, `LF_NATIVE_FORMAT_FIX`). Si el último comentario de la ruta para
    la tarea acredita `ROUTE_DEFECT` o pide `REENVÍO REQUERIDO`, seguir esa instrucción (MODO_CONTINUO, paso 4) y no
    reprogramar.
@@ -106,7 +107,8 @@ owner con el texto `SOMBRA <tarea>`; nunca por `lf-lot-ready` ni en la corrida h
    - el lote está registrado (`pilot/worker_v08/native_tasks/<tarea>.json` en `main`);
    - GPT ya hizo su primer push: `git ls-remote origin refs/heads/lf/native-proposal/<tarea>` no está vacío. Así la
      sombra nunca influye en el primer intento de GPT.
-3. **Leer solo el paquete** (`<tarea>.task-pack.json` y `proposal-request.json`) y trabajar sobre
+3. **Leer solo el paquete** (`<tarea>.task-pack.json`, `proposal-request.json` y los archivos que sus índices de referencias
+   mandan leer del repositorio) y trabajar sobre
    `task_spec.base_head_sha` del registro. **Nunca** leer `lf/native-proposal/<tarea>`, `lf/native-precheck/<tarea>`,
    los comentarios del lote en el issue (feedback, veredictos, avisos) ni los commits de `main` posteriores a esa base
    que toquen las rutas del lote: es el trabajo de GPT.

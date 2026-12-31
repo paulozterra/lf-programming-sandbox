@@ -791,6 +791,73 @@ CONTRACT_UNREADABLE = {"CONTRACT_FILE_INVALID", "CONTRACT_YAML_INVALID",
                        "CONTRACT_SECRET_EXAMPLE"}
 
 
+# CHG-1228: only a request created after this moment (its request_meta.json
+# date); every earlier plan is computed as it was.
+CONTRACT_AREA_SPLIT_AFTER = "2026-12-29T00:00:00Z"
+
+
+def _attested_contract_requirements(root, path):
+    """CHG-1228: the requirements the registry of implemented lots attests for
+    these exact contract bytes: an ATTESTED entry of a CONTRATO lot (CP3.5: its
+    hidden exam passed and the Train integrated it) whose file is this one with
+    this sha256. A contract changed since, or never examined, gives nothing."""
+    registry=Path(root)/"pilot/registry/implemented.json"
+    if registry.is_symlink() or not registry.is_file():
+        return set()
+    sha=hashlib.sha256((Path(root)/path).read_bytes()).hexdigest()
+    out=set()
+    try:
+        for row in json.loads(registry.read_text("utf-8"))["entries"]:
+            if (row.get("area")=="CONTRATO" and row.get("status")=="ATTESTED"
+                    and [(f["path"],f["sha256"]) for f in row["files"]]==[(path,sha)]):
+                out.update(row["requirement_ids"])
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return set()
+    return out
+
+
+def _declared_by_its_rule(root, run, path, spec, skeleton):
+    """CHG-1228: (skeleton, {split id: origin id}) with each area split the contract does not name
+    (REQ-<rule>-FRONTEND) replaced by the requirement A9 derived it from
+    (derived_from_requirement_id, same text) when the contract names that one;
+    None when there is nothing to replace.
+
+    A9 splits a rule by area according to where its open finding or its reuse
+    lies, so the split can be new although the rule, its operations, fields
+    and errors are already in the integrated contract. Only the id is
+    replaced: the caller validates everything else again. A requirement that
+    is not such a split, whose origin the contract does not name or no passed
+    exam of these same contract bytes attests, or whose rule declares its own
+    operations stays as it is (an extension lot)."""
+    from pilot.ux.visual_lot import request_date
+    created=request_date(root,run)
+    if not created or created<=CONTRACT_AREA_SPLIT_AFTER:
+        return None
+    import contract_validate
+    package=json.loads((storage_path("requests_root",root=Path(root))/run/"analysis.json").read_text("utf-8"))
+    by_id={r["requirement_id"]:r for r in package.get("requirements",[])}
+    declaring={r.get("requirement_id") for r in package.get("applicable_rules",[])
+               if isinstance(r.get("valor_config"),dict)
+               and "required_contract_operations" in r["valor_config"]}
+    named={rid for _,_,op in contract_validate.operations(spec) for rid in op["x-requirement-ids"]}
+    attested=_attested_contract_requirements(root,path)
+    known={}
+    for rid in skeleton["requirement_ids"]:
+        row=by_id.get(rid,{})
+        origin=row.get("derived_from_requirement_id")
+        if (rid not in named and origin in named and origin in attested and origin in by_id
+                and row.get("execution_area") in ("BACKEND","FRONTEND")
+                and rid==origin+"-"+row["execution_area"]
+                and row.get("outcome")==by_id[origin].get("outcome")
+                and not {rid,origin}&declaring):
+            known[rid]=origin
+    if not known:
+        return None
+    out=copy.deepcopy(skeleton)
+    out["requirement_ids"]=sorted({known.get(rid,rid) for rid in skeleton["requirement_ids"]})
+    return out,known
+
+
 def _existing_contract_reuse(root, run, path, module, requirement_ids):
     """CHG-0709 (M2): None = plan the CONTRATO lot as today (absent contract,
     or present but not satisfying the skeleton); a contract_reuse record when
@@ -843,7 +910,18 @@ def _existing_contract_reuse(root, run, path, module, requirement_ids):
         code=str(exc).split(":",1)[0]
         if code in CONTRACT_UNREADABLE:
             blocked("T2_CONTRACT_EXISTENTE_INVALIDO:"+code)
-        return None
+        # CHG-1228: a missing id may be only the area split of a rule the
+        # contract already names; everything else is validated again.
+        same=(_declared_by_its_rule(root,run,path,spec,skeleton)
+              if code=="CONTRACT_REQ_COVERAGE_MISSING" else None)
+        if same is None:
+            return None
+        try:
+            contract_validate.validate(Path(root)/path,same[0],module)
+        except contract_validate.ContractBlocked:
+            return None
+        for rid,origin in sorted(same[1].items()):
+            print("T7_CONTRACT_REUSE:REGLA_YA_DECLARADA:"+rid+":"+origin,file=sys.stderr)
     return {"path":path,"sha256":baseline_artifact.sha256(data),
             "validated_with":"contract_validate"}
 
@@ -943,10 +1021,7 @@ def _t3_infra_lots(package, fixture, lots):
     if missing != atom["missing_dependencies"]:
         blocked("T3_DEPENDENCY_DRIFT")
     paths = atom.get("paths", [])
-    configured = allowlist["database"]["config_files"]
-    allowed = set(configured) | {
-        x["manifest"] for x in allowlist["targets"].values()} | {
-        allowlist["targets"]["npm"]["lockfile"]}
+    allowed = infra_lot.allowed_paths(allowlist)
     if (not paths or len(paths) > allowlist["infra"]["max_changed_files"]
             or len(paths) != len(set(paths)) or set(paths) - allowed):
         blocked("T3_INFRA_SCOPE_INVALID")

@@ -40,7 +40,164 @@
       "justification": "La ficha define la etiqueta de la acción sugerida de cada error (action_label), pero no si es botón o enlace ni qué hace (enfocar un campo, reenviar, volver al formulario, sin destino funcional). La corrección del hallazgo propone ese comportamiento sin respaldo en la ficha. Brecha de la ficha (CHG-0917), no defecto del código; vuelve a contar cuando la ficha defina la acción.",
       "resolution": "FICHA_BRECHA",
       "rule_code": "SBX-B2B-R-ERROR-SAFE-MESSAGE"
+    },
+    {
+      "finding": "req-1364:F-BE-DB-DOWN-500",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY",
+      "correction_ref": "PR #1489",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-SERVER-BOUNDARY CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-FE-NO-BLUR-VALIDATION",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION",
+      "correction_ref": "PR #1505",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-FIELD-VALIDATION CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-FE-NO-CLIENT-TIMEOUT",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-TIMEOUT",
+      "correction_ref": "PR #1505",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-TIMEOUT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-SEC-LOCKOUT-RELEASED-EARLY",
+      "rule_code": "SBX-SALY-LOGIN-R-SECURITY-LOCKOUT",
+      "correction_ref": "PR #1489",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-SECURITY-LOCKOUT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1364:F-SEC-USER-ENUM-TIMING-COST",
+      "rule_code": "SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE",
+      "correction_ref": "PR #1489",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1426/audit/report.json RULE:SBX-SALY-LOGIN-R-AUTH-GENERIC-FAILURE CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1005:F-LOCK-WINDOW-SHORTER-THAN-POLICY",
+      "rule_code": "SBX-B2B-R-DATA-ATTEMPTS",
+      "correction_ref": "PR #1260",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-DATA-ATTEMPTS CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1005:F-PENDING-NO-PROCESSING-LABEL",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "correction_ref": "PR #1296",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-UX-SINGLE-FLIGHT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-286:F-AUTH-TIMING-LOCKED",
+      "rule_code": "SBX-B2B-R-AUTH-GENERIC",
+      "correction_ref": "PR #1260",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-AUTH-GENERIC CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-286:F-RATE-LIMITED-UNREACHABLE",
+      "rule_code": "SBX-B2B-R-AUTH-OUTCOMES",
+      "correction_ref": "PR #1260",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-AUTH-OUTCOMES CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-286:F-SINGLE-FLIGHT-NO-PROCESSING-LABEL",
+      "rule_code": "SBX-B2B-R-UX-SINGLE-FLIGHT",
+      "correction_ref": "PR #1296",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1226/audit/report.json RULE:SBX-B2B-R-UX-SINGLE-FLIGHT CUMPLE"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-28"
+    },
+    {
+      "finding": "req-1571:F-BE-NUL-QUERY-500",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "correction_ref": "PR #1696",
+      "verification": {
+        "kind": "AUDIT",
+        "ref": "pilot/runs/req-1673/audit/evidence/backend_repro.json invalid_nul_in_company e invalid_nul_in_corporation: 403"
+      },
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-EXPIRED-NO-REFERENCE-CODE",
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-SESSION-401-TRACE-DROPPED",
+      "justification": "El aviso ya muestra el código del 401 de context y home; falta el de la comprobación inicial de la sesión.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-FOLLOWUP-TEXT-MISSING-MOBILE",
+      "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-ACTION-TEXT-MISSING-MOBILE",
+      "justification": "En móvil ya se ve el texto de solo seguimiento; falta la descripción para quien tiene permiso de revisión.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-GATEWAY-AS-UNEXPECTED",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-NETWORK-ERROR-SHOWS-CODE",
+      "justification": "Un 502 o 504 ya muestra el mensaje de error de red; falta quitar el código de referencia del cuerpo.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
+    },
+    {
+      "finding": "req-1571:F-FE-HARDCODED-MEASURES",
+      "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "resolution": "RECORDED_IN",
+      "recorded_in": "req-1673:F-FE-HARDCODED-MEASURES",
+      "justification": "Es el mismo defecto con el recuento actualizado: 182 medidas escritas a mano, antes 202.",
+      "approved_by": "owner",
+      "approved_on": "2026-12-30"
     }
   ],
-  "schema_version": "T7_FINDING_CLOSURES_V3"
+  "schema_version": "T7_FINDING_CLOSURES_V4"
 }

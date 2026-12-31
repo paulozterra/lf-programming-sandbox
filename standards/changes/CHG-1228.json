@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1228",
+  "title": "Un contrato ya examinado se reutiliza si solo le falta la separación por área de una regla que ya nombra",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Ensayo local de T7 del pedido «modifica SBX-SALY-HOME» (29/12/2026): REPARTO_INSUFICIENTE en el lote de contrato."
+  },
+  "reason": "Encargo del coordinador del proyecto (29/12/2026). **Decisión del owner (29/12/2026, 11:07, hora local; tarjeta «Sí a las tres», punto 2): el pedido del Home reutiliza el contrato actual, sin repetir su examen (CHG-1228).** Esa respuesta no incluye integrar este PR: para eso hace falta otro sí con su SHA. Causa: el ensayo local del pedido `modifica SBX-SALY-HOME` se detiene en T7 con `REPARTO_INSUFICIENTE` en un lote de contrato que no tiene nada que cambiar.\n\n**Qué pasaba.** A9 separa una regla por área cuando su hallazgo abierto es de una sola (`REQ-<regla>-FRONTEND`). Ese id nuevo no está en el contrato ya integrado, que sí nombra la regla de origen, sus operaciones, campos y errores. T7 lo leía como contrato incompleto y planificaba un lote de CONTRATO de extensión, cuyo contexto no cabe en el Worker y no se puede dividir.\n\n**Qué cambia.** Si al contrato solo le falta ese id, T7 lo reutiliza (la reutilización de CHG-0709) cuando se cumple todo esto: el id es la separación por área que A9 hizo de una regla que el contrato nombra, con el mismo texto; ninguna de las dos declara operaciones propias; y el registro de lotes implementados acredita (`ATTESTED`) un lote de CONTRATO de esa regla con el mismo sha256 que el contrato tiene hoy. Después se valida otra vez el contrato completo contra el esqueleto. T7 lo anota en su registro con `T7_CONTRACT_REUSE:REGLA_YA_DECLARADA`.\n\n**Consecuencia que el owner aceptó.** Ese pedido **no lleva lote de CONTRATO ni examen oculto de CONTRATO**. El motivo: el contrato no cambia ni un byte y ese mismo archivo ya aprobó su examen en el pedido que lo integró. Los lotes de BACKEND y FRONTEND conservan sus exámenes.\n\n**Qué se conserva (regla 8).** El lote de CONTRATO se planifica como antes si el contrato cambió desde su examen, si no nombra la regla de origen, si falta el examen aprobado, si falta otro requisito o si cambia un campo, un error o una operación. El control del contrato contra la ficha (CHG-0975) sigue corriendo. No se sube ningún límite. Solo vale para pedidos creados después del 29/12/2026 00:00 UTC; los anteriores se calculan igual.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Ensayo local, con el código real y sin red.** `modifica SBX-SALY-HOME`: T7 pasa de `REPARTO_INSUFICIENTE` a 4 lotes, reabre los 8 defectos pendientes y reutiliza el contrato. El pedido #1571 repetido da el mismo `lots.json`, byte por byte.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1228_contract_area_split.py`.\n\n**Lo que no se probó.** Exámenes, el Worker real y una corrida real de CP3.6. Uno de los 4 lotes (la caracterización de FRONTEND) todavía no cabe en el contexto del Worker: lo corrige CHG-1229, en otro PR. Sin ese cambio, el pedido se detendría más adelante.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/test_chg1228_contract_area_split.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1228.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1670"
+  }
+}

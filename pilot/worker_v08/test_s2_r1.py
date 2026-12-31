@@ -598,8 +598,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1207 (E0, PR 4, aprobado por el owner el 23/12/2026): el correo y los nombres
     # del bot y el asunto del merge del Train se leen de pilot/config/route_identity.py,
     # con los mismos valores; nada más cambia (test_chg1207_identity_zone3).
+    # CHG-1225 (E2-e): el borrador lf/chain-destination/<req>-<sha12> pertenece a su
+    # pedido, como chain-programmer; nada más cambia (test_chg1225_destination_draft).
     "pilot/orchestrator/intervention_report.py":
-        "7d6559d119f4f86f340a9383677946c5573519c196ca725f77b911608e830336",
+        "6c3506dcc531aa085d0e02fc4e331066b5387186163e038ea2af17a44ca41640",
     # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
     # Worker admits a successor attempt while its effective attempts stay
     # under its row's budget (lot_recovery.require_available; with budget 1,
@@ -620,8 +622,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # segunda aprobación del owner del mismo día, el login que aprueba los CHG de
     # CP3.5 (approved_by) se leen de pilot/config/route_identity.py, con los mismos
     # valores; nada más cambia (test_chg1213_identity_zone6b).
+    # CHG-1233 (encargo del owner, 29 y 30/12/2026; contenido aprobado por el owner el 30/12/2026): CP3.5
+    # avisa al workflow (main_moved) cuando main avanzó antes de publicar; el resto de la
+    # integración no cambia (test_chg1233_main_moved_relaunch).
     "pilot/orchestrator/native_verified_integration.py":
-        "184074bc761ac1a5d5b6161c9c941923ace5f508f1f385df478c0183ec1f2313",
+        "15c552714194d211cb649b27d440cce1d5d9b3160c7d31370c80b70ab05536bf",
 }
 
 

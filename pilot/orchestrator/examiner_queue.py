@@ -197,7 +197,9 @@ def build_queue(issues: list, open_prs: list, root: Path = ROOT,
                 # CHG-1045: the route announced the expiry; the next run takes
                 # it again, going on from the vueltas already spent.
                 extra = {"claim_expired": True, "expired_claim": claim.get("expired_claim"),
-                         "rounds_spent": claim["rounds_spent"]}
+                         "rounds_spent": claim["rounds_spent"],
+                         # CHG-1232: only when something of the kind was spent
+                         **{k: claim[k] for k in ("preflight_spent", "environment_spent") if k in claim}}
                 if pr_in_flight(open_prs, row["task"]):
                     extra["exam_pr_open"] = True
                 pending.append(dict(row, **extra))

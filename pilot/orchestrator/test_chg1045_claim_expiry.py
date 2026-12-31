@@ -111,7 +111,10 @@ def test_a_terminal_comment_starts_a_new_round():
             _c(4, 100, "Examinador automático: examen publicado en el PR #9."),
             _c(5, 300, CLAIM)]
     status = ec.claim_status(rows, TASK, _now(310))
-    assert status["status"] == "LIVE" and status["retakes"] == 0 and status["rounds_spent"] == 0
+    assert status["status"] == "LIVE" and status["retakes"] == 0
+    # CHG-1232: publishing ends the claim round, not the count of the task: the
+    # examiner is back because the T40 of that exam failed (vuelta 1 is spent).
+    assert status["rounds_spent"] == 1
 
 
 def test_third_expiry_in_a_round_goes_to_the_owner_and_his_decision_resets_it():

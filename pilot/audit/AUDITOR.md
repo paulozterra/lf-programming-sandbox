@@ -41,6 +41,16 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
   y seguir a sus dependencias (servicios reutilizados, contratos, consumidores).
 - **Una tarea por regla** (`RULE:<código>`): `VERIFIED` con evidencia y motivo
   `CUMPLE` / `CUMPLE parcial` / `INCUMPLE: ver <hallazgo>`; otro estado exige motivo.
+  **Veredicto por regla (CHG-1127):** el motivo empieza exactamente con `CUMPLE:`, `CUMPLE parcial:`,
+  `INCUMPLE:`, `DIFERIDA:` o `NO_EVALUADA:` (nada de "CUMPLE en…" ni "CUMPLE por…"). Un `INCUMPLE` o un
+  `CUMPLE parcial` tiene al menos un hallazgo con `code` `RULE:<esa regla>` o lo cita en el motivo
+  (`ver F-…`), o un riesgo aceptado del owner: lo que se cumple a medias sin hallazgo no vuelve a corrección.
+  Un `CUMPLE` no tiene un `DEFECT` de su misma regla. `pilot/audit/rule_verdicts.py --request <pedido>`
+  arma la tabla "Reglas cumplidas" (todas las reglas del libro, también las diferidas: veredicto, regla
+  oficial y versión si la ficha la declara en `analysis/official_rule_refs/`, código leído, pruebas medidas,
+  examen del lote, hallazgos y a quién vuelve: un `DEFECT` a Programación, un `GOVERNANCE_GAP` a Análisis y al
+  equipo funcional). `validate_report.py` muestra los avisos en `rule_verdict_warnings`; con
+  `--strict-rule-verdicts` son errores (apagado hasta ensayarlo con un pedido real, regla 8).
 - Revisar también cómo Análisis asignó cada regla a los lotes (`lots.json`).
 - **Foco: reglas no examinables (CHG-0911).** Si el resultado de un criterio lleva
   `FOCO_AUDITORIA:NO_EXAMINABLE:<motivo>`, el examen oculto del lote no la probó
@@ -49,6 +59,13 @@ Leer `SKILL.md` de la skill y seguir sus **seis fases**.
   se audita leyendo el código y, si se puede, con un reproductor que fuerce esa condición;
   ninguna prueba la cubrió antes. La lista sale del libro de reglas que CHAIN_COMPLETE guardó
   en `state.json` (`rule_ledger.audit_focus`) y aparece en el H_REPORT.
+- **Foco: defectos heredados sin probar (CHG-1240).** Con el motivo
+  `DEFECTO_HEREDADO_SIN_PROBAR:<pedido>:F-…`, el pedido cerró sin que un caso de su examen probara
+  la corrección de ese defecto. Se repite el reproductor de su informe y se anota el resultado en
+  `finding_verifications.json` (§3.5). La lista completa, con el estado de cada uno, está en
+  `state.json` (`rule_ledger.inherited_defects`) y en el H_REPORT. En modo `ENFORCED` (el del recibo
+  de T7) el pedido no cierra mientras quede alguno sin probar ni aceptar por el owner en
+  `finding_closures.json`; en `SHADOW` solo se muestra. Un defecto nuevo o leve nunca impide cerrar.
 - **Un hallazgo es `CONFIRMED` solo con un reproductor ejecutado** (prueba positiva
   que muestra el defecto y negativa de control). Sin ejecución: `HYPOTHESIS`.
   Medir lo que se pueda medir (tiempos, estados, textos), no suponerlo.
@@ -134,6 +151,19 @@ brief y `pilot/runs/<pedido>/ficha_gaps.json` listan lo que la ficha no define.
   de corte del pedido; cuando la ficha la define, el hallazgo vuelve a contar (`HALLAZGO_FICHA_DEFINIDA_REABRE`).
   El auditor no edita ese registro.
 
+## 3.3.1 Lo que falta quedó en un hallazgo posterior (CHG-1243)
+Cuando una auditoría posterior confirma con otro hallazgo lo que le falta a uno anterior, **el owner** puede cerrar el
+anterior con una fila `"resolution": "RECORDED_IN"` en `pilot/registry/finding_closures.json` (esquema
+`T7_FINDING_CLOSURES_V4`: `recorded_in`, `justification`). No significa «corregido»: evita que el siguiente pedido
+reciba el mismo defecto dos veces.
+- Vale solo si `recorded_in` es un `DEFECT` `CONFIRMED` de un pedido **posterior**, de la **misma regla** y la misma
+  área, en el commit de corte (`HALLAZGO_RECOGIDO_EN`). Si no, el anterior sigue abierto
+  (`HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE`).
+- Si una auditoría de un pedido posterior al de `recorded_in` responde `SIGUE_ABIERTO` por el anterior, la fila deja de
+  valer y el anterior vuelve a contar (`HALLAZGO_RECOGIDO_SIGUE_ABIERTO_REABRE`), aunque el otro se haya corregido.
+- El hallazgo posterior sigue su propio camino: queda abierto hasta que se corrija o el owner lo cierre.
+- El auditor no edita ese registro: si dos hallazgos se repiten, lo dice en su resumen.
+
 ## 3.4 Reparto con la revisión UX (CHG-1007)
 Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revisión después de integrar el FRONTEND
 (issue `UX_REVIEW: <ficha> (<pedido>)`, sección "Revisión UX" del H_REPORT). El reparto es este:
@@ -142,6 +172,44 @@ Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revi
 - El auditor no informa diferencias visuales contra el prototipo (no lo tiene ni lo ve), y la revisión UX no repite
   hallazgos de reglas. Si el auditor ve un problema visual que rompe una regla (por ejemplo, un botón que no se ve
   y por eso no se puede usar), lo informa como hallazgo de la regla.
+
+## 3.5 Hallazgos heredados: corregidos o abiertos (CHG-1125)
+Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.json` →
+`finding_policy.open_defects`), el auditor dice de cada uno si quedó corregido. Escribe
+`pilot/runs/<pedido>/audit/finding_verifications.json`:
+```
+{"schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1", "request": "<pedido>",
+ "verifications": [{"finding": "<pedido anterior>:F-…", "rule_code": "<regla>",
+                    "verdict": "CORREGIDO" | "SIGUE_ABIERTO",
+                    "task": "RULE:<regla>", "evidence_refs": ["EV-…"]}]}
+```
+- `CORREGIDO` solo si la tarea `RULE:<regla>` de este informe es `VERIFIED` con motivo `CUMPLE` (no
+  `CUMPLE parcial`) y las evidencias citadas son de esa tarea; lo mismo que pide un `CONFIRMED`: medido,
+  no supuesto. Si falta algo del defecto, `SIGUE_ABIERTO`; si lo que falta es otra parte de la regla, el punto
+  siguiente.
+- **Un defecto se cierra por separado (CHG-1237).** Si el defecto ya no se reproduce pero su regla sigue en
+  `CUMPLE parcial:` o `INCUMPLE:` por otra causa, no se deja abierto: el archivo usa
+  `"schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V2"` y esa fila `CORREGIDO` agrega dos campos:
+  ```
+  "defect_check": {"executed": true, "reproduced": false,
+                   "evidence_ref": "pilot/runs/<pedido>/audit/evidence/<archivo>.json#/results/<n>",
+                   "control_ref": "pilot/runs/<pedido>/audit/evidence/<archivo>.json#/results/<n>"},
+  "rest_in": ["F-<hallazgo de este informe>", "<pedido anterior>:F-<heredado que sigue abierto>"]
+  ```
+  - `defect_check`: se repitió el reproductor de **ese** defecto sobre el código nuevo y no se reprodujo, con su
+    control. Los archivos son capturas de las evidencias citadas en la fila.
+  - `rest_in`: dónde queda anotado lo que le falta a la regla. Cada uno es un hallazgo `CONFIRMED` de la misma regla
+    en este informe (`DEFECT` o `GOVERNANCE_GAP`), o un heredado de la misma regla que este archivo responde
+    `SIGUE_ABIERTO`. Un `INCUMPLE` exige al menos un `DEFECT`. Todo hallazgo de la regla que el motivo cite va en la
+    lista. Si lo que falta no tiene hallazgo, primero se escribe el hallazgo.
+  - No sirve si queda parte del mismo defecto: entonces es `SIGUE_ABIERTO`.
+- Solo hallazgos heredados por este pedido y de pedidos anteriores. `validate_report.py` rechaza lo demás
+  (`AUDIT_FINDING_VERIFICATION_INVALID:<motivo>`).
+- En T7, un `CORREGIDO` válido cierra el hallazgo sin fila del owner (`HALLAZGO_CERRADO_POR_AUDITORIA`);
+  gana el veredicto del pedido más reciente. Una fila del owner en `finding_closures.json` sigue mandando.
+- Al publicarse el informe, `audit-request.yml` prepara un issue `correccion-auditoria` por cada auditoría con
+  defectos abiertos, con el enlace para abrir `modifica <ficha>`, y lo cierra cuando todos constan cerrados.
+  El issue no arranca el pedido: lo abre el owner.
 
 ## 4. Armar y validar el informe
 Escribir solo el juicio en `pilot/runs/<pedido>/audit/draft.json`
@@ -160,6 +228,7 @@ Las dos validaciones deben dar `PASS` / `AUDIT_REPORT_VALID`.
   `audit-report`, que valida el EKB en vivo). Si pasa: etiqueta `ready-to-merge`.
 - Comentar en el issue: enlace al PR y resumen en español
   `Alcance | Hallazgos (n, severidad) | Reglas cumplidas/parciales/incumplidas | Límites`.
+  El bot agrega al PR la tabla "Reglas cumplidas" y al issue su resumen (CHG-1127).
 - Al fusionarse el informe, `audit-request.yml` cierra el issue solo.
 
 ## 5.1 Publicar por el bot (`audit-publish.yml`) — en ensayo
@@ -178,4 +247,4 @@ indique; hasta entonces rige §5. El Train solo integra un PR de auditoría abie
 ## Límites
 Modo `SHADOW`: el informe no bloquea el pedido ni autoriza efectos
 (`promotion_authorized=false`). Las correcciones se proponen; se implementan en un
-pedido nuevo.
+pedido nuevo (CHG-1125: el issue `correccion-auditoria` lo deja preparado, §3.5).
