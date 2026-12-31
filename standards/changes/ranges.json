@@ -30,7 +30,8 @@
     {"id": "harness", "from": 1250, "to": 1299,
      "holder": "sesiones del plan para adecuar el Harness LF a la ruta (owner 28/12/2026): P2 validación 1250-1259, P4 EKB 1260-1269, P6 métricas 1270-1279"},
     {"id": "analista-alcance", "from": 1300, "to": 1319,
-     "holder": "sesión del alcance del analista de fichas (alcance.json en A1-A9; encargo de Paulo del 28/12/2026)"}
+     "holder": "sesión del alcance del analista de fichas (alcance.json en A1-A9; encargo de Paulo del 28/12/2026)"},
+    {"id": "examen-api", "from": 1320, "to": 1349, "holder": "sesión del examen y la API (serie nueva: la 1200-1249 está agotada)"}
   ],
   "grandfathered": {
     "note": "CHG ya anunciados en el título de un PR abierto al entrar este archivo (19/12/2026) que quedan fuera de toda serie: CHG-0921 (#1274, ficha del login) y CHG-0947 (#1322, H_REPORT de req-1306, de la ruta). Pueden integrarse con su número. Los CHG ya integrados nunca se revisan contra los rangos (regla 8).",
