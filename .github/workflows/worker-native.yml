@@ -289,14 +289,27 @@ jobs:
             /tmp/lf-python-runtime/bin/python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(headless=True); b.close(); p.stop()'
       - name: Check vendored source integrity before execution
         run: python3 control/pilot/worker_v08/verify_vendor.py
+      # CHG-1142: only for a lot of an enabled remote destination; any other lot
+      # answers remote=false and the steps below run as before.
+      - name: Compose the workspace of a product in another repository
+        id: workspace
+        env:
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+        run: >-
+          python3 control/pilot/orchestrator/composite_lot.py prepare --control control
+          --task "$NATIVE_TASK" --output source --github-output "$GITHUB_OUTPUT" --github-env "$GITHUB_ENV"
       - name: Admit task and registered base (fail closed until Claude registers ex6)
         id: task
         env:
           GH_TOKEN: ${{ github.token }}
+          REMOTE: ${{ steps.workspace.outputs.remote }}
         run: |
-          python3 control/pilot/worker_v08/native_run.py preflight \
+          args=()
+          if [ "$REMOTE" = "true" ]; then args=(--source source); fi
+          python3 control/pilot/worker_v08/native_run.py preflight "${args[@]}" \
             --control control --task "${{ steps.source.outputs.task }}" --github-output "$GITHUB_OUTPUT"
       - name: Ensure task base is an ancestor of trusted main
+        if: ${{ steps.workspace.outputs.remote != 'true' }}
         env:
           TASK_BASE_SHA: ${{ steps.task.outputs.base_sha }}
         run: git -C control merge-base --is-ancestor "$TASK_BASE_SHA" HEAD
@@ -314,6 +327,14 @@ jobs:
         run: >-
           python3 control/pilot/orchestrator/blocked_lot.py --control control
           --task "$NATIVE_TASK" --sha "$PROPOSAL_SHA" --notify worker
+      - name: Prepare the product's Maven cache before the attempt (CHG-1142)
+        if: ${{ steps.workspace.outputs.remote == 'true' }}
+        timeout-minutes: 12
+        env:
+          NATIVE_TASK: ${{ steps.source.outputs.task }}
+        run: >-
+          python3 control/pilot/orchestrator/composite_lot.py cache --control control
+          --task "$NATIVE_TASK" --source source
       - name: Determine and gate attempt from trusted GitHub history
         id: history
         env:
@@ -338,6 +359,7 @@ jobs:
           fi
           python3 control/pilot/worker_v08/native_run_history.py "${args[@]}"
       - name: Checkout task baseline commit from main
+        if: ${{ steps.workspace.outputs.remote != 'true' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ steps.task.outputs.base_sha }}
@@ -408,6 +430,7 @@ jobs:
           env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" \
             XDG_CONFIG_HOME="$scratch" LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 \
             GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+            ${LF_ACTIVE_PROJECT:+"LF_ACTIVE_PROJECT=$LF_ACTIVE_PROJECT"} \
             "$python" control/pilot/worker_v08/native_format_admission.py "${args[@]}"
       - name: Upload public native format preflight evidence
         timeout-minutes: 1

@@ -63,7 +63,7 @@ def load_registration(control: Path, task: str) -> tuple[dict, str]:
         raise ValueError("NATIVE_TASK_UNREGISTERED")
     obj = strict_json_loads(path.read_text(encoding="utf-8"))
     basic = {"task_spec", "holdout_sha256"}
-    optional = {"holdout_ref"}
+    optional = {"holdout_ref", "composite"}
     metadata = {"template_path", "template_sha256"}
     keys = set(obj) if isinstance(obj, dict) else set()
     if (not isinstance(obj, dict)
@@ -83,6 +83,9 @@ def load_registration(control: Path, task: str) -> tuple[dict, str]:
                 or not isinstance(template_sha, str)
                 or _SHA.fullmatch(template_sha) is None):
             raise ValueError("NATIVE_TASK_TEMPLATE_ATTESTATION_INVALID")
+    if "composite" in obj:
+        from pilot.orchestrator.composite_lot import check_record
+        check_record(obj["composite"])      # CHG-1142
     if "holdout_ref" in obj:
         holdout_ref(task, obj["holdout_ref"])
     sha = obj["holdout_sha256"]
@@ -101,7 +104,7 @@ def registration_holdout_ref(control: Path, task: str) -> str | None:
     return strict_json_loads(file.read_text("utf-8")).get("holdout_ref")
 
 
-def preflight(control: Path, task: str, output: Path) -> None:
+def preflight(control: Path, task: str, output: Path, source: Path | None = None) -> None:
     require_task_open(task, root=control)
     obj, expected = load_registration(control, task)
     spec = parse_worker_task(obj)
@@ -110,7 +113,8 @@ def preflight(control: Path, task: str, output: Path) -> None:
     # can reach the Worker executor.
     if task not in {"ex6", "ex7", "ex8"}:
         try:
-            check_task(control, {"task_spec": obj})
+            # CHG-1142: a remote lot's base is in its composed workspace.
+            check_task(control if source is None else source, {"task_spec": obj})
         except LotBlocked as exc:
             raise ValueError("NATIVE_LOT_PREFLIGHT_BLOCKED:" + str(exc)) from exc
     # Do not publish the hidden oracle hash in a model-visible task pack.
@@ -791,7 +795,7 @@ def main() -> None:
         return
     try:
         if a.phase == "preflight":
-            preflight(a.control, a.task, a.github_output)
+            preflight(a.control, a.task, a.github_output, a.source)
         else:
             if not execute_recorded(a.control, a.source, a.proposal, a.private,
                            a.task, a.attempt, a.run_id,

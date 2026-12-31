@@ -619,6 +619,8 @@
 | CHG-1132 | EDITORIAL | Cierres del owner de 10 hallazgos ya corregidos y verificados por auditorías posteriores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1661 |
 | CHG-1140 | ADDITIVE | E3 B1: los lotes de un producto se registran con la skill de la ruta que fija su perfil |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1716 |
 | CHG-1141 | ADDITIVE | E3 B2: cada proyecto declara qué rutas y cuántas puede escribir un lote; saly deja de chocar con las listas del sandbox |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1722 |
+| CHG-1142 | ADDITIVE | E3 B3: el Worker arma el espacio de trabajo de un lote cuyo producto vive en otro repositorio |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1723 |
+| CHG-1143 | ADDITIVE | E3 B4: rama de un lote verificado en el repositorio de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1725 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
@@ -666,6 +668,7 @@
 | CHG-1240 | ADDITIVE | El cierre del pedido revisa cada defecto heredado, en modo aviso |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1721 |
 | CHG-1241 | ADDITIVE | Al planificar, avisa si corregir un defecto heredado necesita un archivo fuera de su lote |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1728 |
 | CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
+| CHG-1244 | EDITORIAL | La prueba del clon del programador no compite con el mantenimiento de git |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1727 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |

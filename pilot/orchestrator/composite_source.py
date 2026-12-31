@@ -79,6 +79,8 @@ REQUEST = re.compile(r"req-([1-9][0-9]{0,8})\Z")
 TASK = re.compile(r"req([1-9][0-9]{0,8})[a-z]+[0-9]+\Z")
 FILE_MODES = ("100644", "100755")
 
+# CHG-1142: marks a repository made here; never fetched nor pushed by the route.
+COMPOSITE_REF = "refs/lf/composite"
 COMMIT_MESSAGE = "LF composite workspace v1\n"
 COMMIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "LF Composite Workspace", "GIT_AUTHOR_EMAIL": "composite@invalid.local",
@@ -290,6 +292,7 @@ def _write(output: Path, content: dict[str, bytes], modes: dict[str, str],
     commit = _git(output, "commit-tree", tree, data=COMMIT_MESSAGE.encode("utf-8"),
                   extra=COMMIT_IDENTITY).decode("ascii").strip()
     _git(output, "update-ref", "HEAD", commit)
+    _git(output, "update-ref", COMPOSITE_REF, commit)      # read by lot_preflight.base_tree
     if _git(output, "status", "--porcelain=v1", "-z", "--untracked-files=all"):
         _deny("COMPOSITE_NOT_CLEAN")
     return commit, tree
