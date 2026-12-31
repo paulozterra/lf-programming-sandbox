@@ -863,10 +863,8 @@ VISIBLE_START = {"cause": None}
 
 
 def _start_cause(output) -> str | None:
-    from pilot.orchestrator.exam_rounds import APP_START, SUITE_FULL
+    from pilot.orchestrator.exam_rounds import APP_START
     lines = _tail(output).split()
-    if lines and SUITE_FULL.fullmatch(lines[-1]):
-        return lines[-1]   # CHG-1245: the route's own cap, said as it is
     return lines[-1] if lines and lines[-1] in APP_START else None
 
 

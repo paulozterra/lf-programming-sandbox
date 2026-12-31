@@ -621,9 +621,9 @@ jobs:
       # CHG-1241: at planning, T7 says which inherited defect needs a file outside its lot (warning).
       - name: CHG-1241 a correction that exceeds its lot is said at planning
         run: python3 -m pytest -q pilot/orchestrator/test_chg1241_inherited_scope.py -p no:cacheprovider
-      # CHG-1245: room in the visible suite: cap per folder, its cause and the notice at planning.
-      - name: CHG-1245 room for the visible cases
-        run: python3 -m pytest -q pilot/orchestrator/test_chg1245_visible_suite_room.py -p no:cacheprovider
+      # CHG-1245: the visible suite folder has its own cap of cases.
+      - name: CHG-1245 cap of the visible suite
+        run: python3 -m pytest -q pilot/worker_v08/test_chg1245_suite_cap.py -p no:cacheprovider
       # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
       - name: CHG-1223 saly destination (off) and its fichas
         run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider

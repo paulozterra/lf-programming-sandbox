@@ -1,27 +1,21 @@
 {
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1245",
-  "title": "La suite de pantalla tiene tope propio (450), dice cuándo está llena, T7 lo avisa al planificar y un texto que llega tarde se espera",
+  "title": "La suite de pantalla tiene su propio tope de 450 casos; cada archivo sigue con 300",
   "change_class": "ADDITIVE",
   "trigger": {
     "kind": "FINDING",
     "reference": "Examen #1732 (req1729frontend1) bloqueado con EXAM_REFERENCE_FAILS_VISIBLE:frontend-visible-suite, 3 de 3 ejecuciones."
   },
-  "reason": "**Decisión del owner (31/12/2026, 11:42, hora de Lima; respuesta «ok procede con esos dos» a la pregunta «¿Subir el tope a 450 y reintentar el examen una vez?»):** aprueba subir el tope a 450, integrarlo con el pedido #1729 abierto si la revisión independiente da conforme y el CI queda en verde, y un solo reintento de #1732 después. La pregunta nombraba el tope; los puntos 2 a 4 son parte del mismo arreglo y se describen aquí para la revisión.\n\n**Qué pasaba.** `playwright_gate.py` usaba el mismo tope de 300 casos para un archivo y para la suma de `frontend/visible-tests`. Esa carpeta acumula los casos de todos los pedidos integrados: tiene 291. Un lote de caracterización necesita al menos un caso por regla (`characterization_covers.py`); el de este pedido tiene 13, y 291 + 13 = 304. Ninguna solución podía cumplir los dos controles. El rechazo decía `BROWSER_SUITE_INVALID`, sin la causa, y el examen gastó sus 3 ejecuciones.\n\n**Qué cambia.**\n1. Cada archivo sigue con tope de 300 (`MAX_CASES`). La suma de la carpeta tiene el suyo: 450 (`MAX_SUITE_CASES`). El límite de tiempo no cambia (300 s). En la corrida de CI más lenta que se vio, 291 casos tardaron unos 141 s: 450 serían unos 218 s y 600 unos 291 s, por eso no se propone 600.\n2. Pasarse de cualquiera de los dos topes da `BROWSER_SUITE_TOO_MANY_CASES:<casos>:<tope>`, y el aviso del examen lo dice. Sigue contando como ejecución, no como fallo del entorno.\n3. T7 avisa al planificar si los casos mínimos de un lote de caracterización de pantalla no caben (`visible_suite_room.py`), en su registro y en el comentario que ya existe para los lotes que no pasarían (CHG-1236). Solo avisa.\n4. Si el texto de un caso todavía no está, la primera medición lo vuelve a leer hasta 3 s, con un máximo de 30 s para toda la suite. Corrige una prueba intermitente: `placeholder-message` leía «Validando sesión…» antes del mensaje final. Un texto que nunca llega falla igual que hoy. Las mutaciones no esperan.\n\n**Es general.** Vale para cualquier pedido y pantalla; no nombra al Home.\n\n**Qué se conserva (regla 8).** Los mismos casos, comprobaciones y mutaciones; el tope por archivo; el límite de tiempo; los demás códigos. Solo cambia el código de una suite con demasiados casos.\n\n**Límite conocido.** Un texto pasajero que coincida con el esperado sigue pasando, como hoy. 450 deja lugar para 159 casos más; después hará falta otra decisión.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1245_visible_suite_room.py`. Una prueba de CHG-1079 se actualiza porque fijaba el código anterior del tope.\n\n**Lo que no se probó.** Una suite real con 450 casos, cuánto alarga un examen una suite más grande, y el examen real de #1732.",
+  "reason": "**Decisión del owner (31/12/2026, 11:42, hora de Lima; respuesta «ok procede con esos dos» a la pregunta «¿Subir el tope a 450 y reintentar el examen una vez?»):** aprueba subir el tope a 450, integrarlo con el pedido #1729 abierto si la revisión independiente da conforme y el CI queda en verde, y un solo reintento de #1732 después.\n\n**Qué pasaba.** `playwright_gate.py` usaba el mismo tope de 300 casos para un archivo y para la suma de `frontend/visible-tests`. Esa carpeta acumula los casos de todos los pedidos integrados: tiene 291. Un lote de caracterización necesita al menos un caso por regla (`characterization_covers.py`); el de #1732 tiene 13, y 291 + 13 = 304. Ninguna solución podía cumplir los dos controles.\n\n**Qué cambia.** La suma de la carpeta tiene su propio tope, 450 (`MAX_SUITE_CASES`). Cada archivo sigue con 300 (`MAX_CASES`) y el límite de tiempo no cambia (300 s). En la corrida de CI más lenta que se vio, 291 casos tardaron unos 141 s: a ese ritmo, 450 serían unos 218 s y 600 unos 291 s, por eso no se propone 600.\n\n**Es general.** Vale para cualquier pedido y pantalla.\n\n**Qué se conserva (regla 8).** Los mismos casos, comprobaciones, mutaciones y códigos de rechazo.\n\n**Límite conocido.** Quedan 159 lugares; después hará falta otra decisión.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/worker_v08/test_chg1245_suite_cap.py`.\n\n**Lo que no se probó.** Una suite real con 450 casos, cuánto alarga un examen una suite más grande, y el examen real de #1732.",
   "artifacts": [],
   "affected": {
     "rule_ids": [],
     "term_ids": [],
     "paths": [
       ".github/workflows/ci.yml",
-      "pilot/orchestrator/context_fit_notice.py",
-      "pilot/orchestrator/exam_rounds.py",
-      "pilot/orchestrator/publish_exam.py",
-      "pilot/orchestrator/t7_entry.py",
-      "pilot/orchestrator/test_chg1245_visible_suite_room.py",
-      "pilot/orchestrator/visible_suite_room.py",
-      "pilot/ux/test_chg1079_session_gate.py",
       "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_chg1245_suite_cap.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1245.json"
     ]
