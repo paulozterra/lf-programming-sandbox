@@ -713,3 +713,4 @@
 | CHG-2048 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1706 |
 | CHG-2049 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1708 |
 | CHG-2050 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1733 |
+| CHG-2051 | ADDITIVE | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra |  |
