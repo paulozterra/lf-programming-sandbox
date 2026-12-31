@@ -1188,6 +1188,8 @@ def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
     CHG-1081: or, for an operation the lot's contract does not serve and a
     rule of the request's ficha names, the one versioned contract that
     serves it (none or several: the operation stays blocked).
+    CHG-1249: a lot the plan links to no contract follows that rule for all
+    its operations.
     The examiner sees the detail: EXAM_CASE_CONTRADICTS_CONTRACT:<METHOD>:
     <path>:<status>:<motive>. The T40 repeats the check and prints only the
     motive. Runs with the pinned interpreter (a.python), as the T40 does."""
@@ -1202,8 +1204,6 @@ def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
         return
     lot = lot_row(root, a.request, a.task)
     contract = module.lot_contract(lot, [a.worktree])
-    if contract is None:
-        raise ExamBlocked(module.UNRESOLVED)
     with tempfile.TemporaryDirectory(prefix="lf-exam-api-") as tmp:
         body = Path(tmp) / "exam.py"
         body.write_text(script, "utf-8")
@@ -1211,8 +1211,8 @@ def check_api_contract(root: Path, a, script: str, v2: bool) -> None:
         foreign = module.foreign_args(storage_path("requests_root", root=root) / a.request,
                                       [a.worktree], Path(tmp))
         result = module.run_tool(getattr(a, "python", sys.executable),
-                                 ["responses", "--script", str(body), "--contract", str(contract),
-                                  "--mode", "new", *foreign])
+                                 ["responses", "--script", str(body), "--mode", "new",
+                                  *module.lot_args(lot, contract, foreign)])
     if result is None:
         raise ExamBlocked(module.UNAVAILABLE)
     findings = result.get("findings") or []
