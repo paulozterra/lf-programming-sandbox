@@ -621,9 +621,12 @@ jobs:
       # CHG-1241: at planning, T7 says which inherited defect needs a file outside its lot (warning).
       - name: CHG-1241 a correction that exceeds its lot is said at planning
         run: python3 -m pytest -q pilot/orchestrator/test_chg1241_inherited_scope.py -p no:cacheprovider
-      # CHG-1245: the visible suite folder has its own cap of cases.
+      # CHG-1245: one run of the visible suite has its own cap of cases.
       - name: CHG-1245 cap of the visible suite
         run: python3 -m pytest -q pilot/worker_v08/test_chg1245_suite_cap.py -p no:cacheprovider
+      # CHG-1246: the visible suite runs in groups; its full cause, the notice at planning and late texts.
+      - name: CHG-1246 groups of the visible suite
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1246_suite_groups.py -p no:cacheprovider
       # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
       - name: CHG-1223 saly destination (off) and its fichas
         run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider
@@ -901,7 +904,7 @@ jobs:
         env:
           LF_MAVEN_WATCH_DIR: ${{ runner.temp }}/maven-watch
         run: |
-          python3 -m pilot.workflow_entrypoint pilot/worker_v08/playwright_gate.py --suite frontend/visible-tests --mutation-check
+          python3 -m pilot.workflow_entrypoint pilot/worker_v08/playwright_gate.py --suite frontend/visible-tests --mutation-check --group all
       - name: "CHG-0787: no Maven prefixes files in ~/.m2 (local scan, diagnostic)"
         if: always()
         continue-on-error: true

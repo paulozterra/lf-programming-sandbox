@@ -29,9 +29,10 @@ def test_the_folder_admits_450_and_the_time_limit_did_not_move(tmp_path):
     assert len(gate.load_suite(_suite(tmp_path, a=300, b=150), SUITE)) == 450
 
 
-@pytest.mark.parametrize("files", [{"a": 300, "b": 151}, {"a": 301}, {"a": 10, "b": 301}])
-def test_over_either_cap_is_refused_with_the_same_code(tmp_path, files):
-    with pytest.raises(gate.BrowserBlocked, match="^BROWSER_SUITE_INVALID$"):
+@pytest.mark.parametrize("files, why", [({"a": 300, "b": 151}, "451:450"), ({"a": 301}, "301:300"),
+                                        ({"a": 10, "b": 301}, "301:300")])
+def test_over_either_cap_is_refused_and_says_which(tmp_path, files, why):   # CHG-1246
+    with pytest.raises(gate.BrowserBlocked, match=f"^BROWSER_SUITE_TOO_MANY_CASES:{why}$"):
         gate.load_suite(_suite(tmp_path, **files), SUITE)
 
 
@@ -43,9 +44,9 @@ def test_the_visual_suite_of_a_ficha_keeps_300(tmp_path):
     target.write_bytes((source / "a.json").read_bytes())
     assert len(gate.load_suite_file(tmp_path, "analysis/fixtures/sbx_x/visual_tests.json")) == 300
     target.write_bytes((source / "b.json").read_bytes())
-    with pytest.raises(gate.BrowserBlocked, match="^BROWSER_SUITE_INVALID$"):
+    with pytest.raises(gate.BrowserBlocked, match="^BROWSER_SUITE_TOO_MANY_CASES:301:300$"):
         gate.load_suite_file(tmp_path, "analysis/fixtures/sbx_x/visual_tests.json")
 
 
 def test_todays_suite_fits():
-    assert 0 < len(gate.load_suite(ROOT, SUITE)) <= gate.MAX_SUITE_CASES
+    assert 0 < len(gate.load_suite(ROOT, SUITE, gate.GROUP_CASES * gate.MAX_SUITE_GROUPS))
