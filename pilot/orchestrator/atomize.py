@@ -79,7 +79,7 @@ def _java_module(module):
     return token
 
 
-def _rules():
+def _shared_rules():
     data = json.loads(RULES.read_text(encoding="utf-8"))
     if (data.get("schema_version") != "T1_ATOMIZE_RULES_V1"
             or not isinstance(data.get("scope_module_prefixes"), list)
@@ -89,6 +89,32 @@ def _rules():
             or len(set(data["scope_module_prefixes"])) != len(data["scope_module_prefixes"])):
         raise AtomBlocked("ATOM_RULES_INVALID")
     return data
+
+
+def _rules():
+    """The rules of T1. CHG-1141: a project other than the sandbox names its
+    own file routes (atomize_routes/<project>.json) and never plans on the
+    sandbox's folders; an area it does not name stops in _route."""
+    from pilot.config import project_config
+    rules = _shared_rules()
+    name = project_config.active_project(root=project_config.CONFIG_ROOT)
+    if name == project_config.LEGACY_COMMANDS_PROJECT:
+        return rules
+    path = HERE / "atomize_routes" / (name + ".json")
+    if path.is_symlink() or not path.is_file():
+        raise AtomBlocked("ATOM_ROUTES_PROJECT_MISSING:" + name)
+    own = json.loads(path.read_text("utf-8"))
+    if (set(own) != {"schema_version", "service", "routes", "backend_classes"}
+            or own["schema_version"] != "LF_PROJECT_ATOMIZE_ROUTES_V1"
+            or not isinstance(own["routes"], dict) or not isinstance(own["backend_classes"], list)):
+        raise AtomBlocked("ATOM_ROUTES_PROJECT_INVALID:" + name)
+    return {**rules, "service": own["service"], "routes": own["routes"],
+            "backend_classes": own["backend_classes"]}
+
+
+def _project_file_limit() -> int:
+    from pilot.config import project_config
+    return project_config.lot_file_limit()
 
 
 def _migrations_root():
@@ -135,12 +161,18 @@ def _class(module, suffix):
 
 def _route(area, module, rules, root, *, data_ordinal=0):
     service = rules["service"]
+    if area in ("DATA", "BACKEND", "FRONTEND") and area not in rules["routes"]:
+        raise AtomBlocked("ATOM_ROUTES_AREA_NOT_DECLARED:" + area)
     if area == "DATA":
         # CHG-0261: STD-DB-08 needs a rollback beside each new migration
         # (outside the Flyway location, so it is never auto-applied).
         version = _next_version(root) + data_ordinal
         return [rules["routes"][key].format(service=service, next=version, module=module.replace("-", "_"))
                 for key in ("DATA", "DATA_ROLLBACK") if key in rules["routes"]]
+    if area == "BACKEND" and isinstance(rules["routes"]["BACKEND"], list):
+        # CHG-1141: a project that names each file of a capability, by layer.
+        return [route.format(module_java=_java_module(module), **{"class": _class(module, "")})
+                for route in rules["routes"]["BACKEND"]]
     if area == "BACKEND":
         return [rules["routes"]["BACKEND"].format(
             service=service, service_java=service.split("-")[0],
@@ -334,8 +366,9 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
             if area == "DATA":
                 data_ordinal += 1
             counted = [p for p in paths if p not in riders]
-            groups = [counted[i:i + rules["max_paths"]]
-                      for i in range(0, len(counted), rules["max_paths"])]
+            # CHG-1141: a project's larger limit, if it declares one.
+            size = max(rules["max_paths"], _project_file_limit())
+            groups = [counted[i:i + size] for i in range(0, len(counted), size)]
             if riders:
                 groups = [sorted((groups[0] if groups else []) + riders)] + groups[1:]
             for i, group in enumerate(groups):

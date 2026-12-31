@@ -65,6 +65,9 @@ AREAS = frozenset(AREA_ORDER)
 CONTROL_PLANE_PROTECTED = (".github/**", ".lf/**", "pilot/**", "vendor/**")
 AREA_KEYS = frozenset({"write_prefixes", "project_roots"})
 LOT_POLICY_AREA_KEYS = frozenset({"unprotect", "unprotect_if_written", "protect", "context_files"})
+# CHG-1141: how many files one lot may write. Absent: 6, as before.
+DEFAULT_LOT_FILES = 6
+MAX_LOT_FILES = 12
 REQUIRED_TOP = frozenset({
     "schema_version", "project_id", "storage", "components", "areas",
     "lot_policy", "protected_paths", "write_roots",
@@ -72,7 +75,12 @@ REQUIRED_TOP = frozenset({
 SCHEMA_VERSION = "LF_PROJECT_CONFIG_V2"
 # Optional top-level sections. CHG-1101: "deploy" is how a project is deployed;
 # a project without it produces no deployment package (no error).
-OPTIONAL_TOP = frozenset({"backlog_transfer_delegations", "deploy"})
+# CHG-1140: "stack_pins" names, per area, the route skill a product's lots get
+# (a file of STACK_PINS_DIR). A project without it (the sandbox) keeps today's
+# pinned LF stack and the Next.js pin.
+OPTIONAL_TOP = frozenset({"backlog_transfer_delegations", "deploy", "stack_pins"})
+STACK_PINS_DIR = "pilot/config/stack_pins"
+STACK_PIN_AREAS = frozenset({"BACKEND", "DATA", "FRONTEND"})
 DEPLOY_VERSION = "LF_PROJECT_DEPLOY_V1"
 DEPLOY_KEYS = frozenset({"schema_version", "project_name", "units", "migrations",
                          "environments", "trigger"})
@@ -318,7 +326,13 @@ def _lot_policy(value: object, root: Path) -> None:
     protected_base applies to every lot; an area may only unprotect entries of
     the base (never invent a hole), and add globs or exact context files.
     """
-    value = _object(value, frozenset({"protected_base", "areas"}))
+    keys = frozenset({"protected_base", "areas"})
+    if type(value) is dict and "max_lot_files" in value:
+        keys |= {"max_lot_files"}
+        if (type(value["max_lot_files"]) is not int
+                or not DEFAULT_LOT_FILES <= value["max_lot_files"] <= MAX_LOT_FILES):
+            _deny()
+    value = _object(value, keys)
     base = _paths(value["protected_base"], root, glob=True)
     if not set(CONTROL_PLANE_PROTECTED) <= set(base):
         _deny()
@@ -451,6 +465,8 @@ def validate(data: object, *, root: Path = ROOT, project: str | None = None) -> 
             if not any(_within(bare, allowed) or _within(allowed, bare)
                        for allowed in write_roots):
                 _deny()
+    if "stack_pins" in obj:
+        _stack_pins(obj["stack_pins"], root)
     if "deploy" in obj:
         validate_deploy(obj["deploy"], root=root, write_roots=write_roots)
     return obj
@@ -670,6 +686,22 @@ def validate_deploy(value: object, *, root: Path = ROOT,
     return obj
 
 
+def _stack_pins(value: object, root: Path) -> None:
+    """CHG-1140: {area: pin file}; the pin itself is checked by stack_pin.load."""
+    if type(value) is not dict or not value or not set(value) <= STACK_PIN_AREAS:
+        _deny()
+    for item in value.values():
+        path = _path(item, root)
+        if str(PurePosixPath(path).parent) != STACK_PINS_DIR or not path.endswith(".json"):
+            _deny()
+
+
+def stack_pins(project: str | None = None) -> dict[str, str] | None:
+    """CHG-1140: the profile's stack_pins, or None (today's pinned LF stack)."""
+    found = _repo_config(project).get("stack_pins")
+    return None if found is None else dict(found)
+
+
 # T54 phase 3a accessors: configuration always from the code repository.
 def _repo_config(project: str | None = None) -> dict:
     name = active_project(root=CONFIG_ROOT) if project is None else project
@@ -778,6 +810,11 @@ def all_test_roots(project: str | None = None) -> tuple[str, ...]:
 
 def lot_policy(project: str | None = None) -> dict:
     return _repo_config(project)["lot_policy"]
+
+
+def lot_file_limit(project: str | None = None) -> int:
+    """CHG-1141: the files one lot of the project may write."""
+    return lot_policy(project).get("max_lot_files", DEFAULT_LOT_FILES)
 
 
 def area_components(area: str, project: str | None = None) -> list[tuple[str, dict]]:

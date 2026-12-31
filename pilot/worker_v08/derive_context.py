@@ -122,8 +122,15 @@ def _package(source: str) -> str:
     return m.group(1) if m else ""
 
 
-def _imports(source: str) -> list[str]:
-    return sorted(set(re.findall(r"(?m)^\s*import\s+(?:static\s+)?(lf\.sandbox\.[\w.]+)\s*;", source)))
+def _imports(source: str, name: str) -> list[str]:
+    """The file's imports of its own product: those that share the first two
+    package segments of the file's folder (CHG-1140; in the sandbox every
+    source is under lf/sandbox, so this is the former lf.sandbox filter)."""
+    parts = name.partition("/src/main/java/")[2].split("/")[:-1]
+    if len(parts) < 2:
+        return []
+    own = re.escape(".".join(parts[:2]) + ".")
+    return sorted(set(re.findall(r"(?m)^\s*import\s+(?:static\s+)?(" + own + r"[\w.]+)\s*;", source)))
 
 
 def _write_fits(write_scope: list) -> bool:
@@ -182,7 +189,7 @@ def derive(root: Path, write_scope: list[str], spec_paths: list[str]) -> dict:
         pkg = _package(source)
         package_dir = (root / name).parent
         sibling_names = _files(root, package_dir)
-        for imported in _imports(source):
+        for imported in _imports(source, name):
             imported_path = src_root + "/" + imported.replace(".", "/") + ".java"
             if _file(root, imported_path):
                 add(imported_path, "IMPORT")

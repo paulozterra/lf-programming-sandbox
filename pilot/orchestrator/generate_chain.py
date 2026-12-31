@@ -753,7 +753,8 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
         elif lot["area"]=="CONTRATO":
             protected.append("contracts/*.skeleton.json")
         if lot["area"]=="INFRA":
-            context_paths=(["pilot/orchestrator/dependency_allowlist_v1.json"]
+            from pilot.orchestrator.infra_lot import policy_ref
+            context_paths=([policy_ref()]
                            + list(_project.lot_policy()["areas"]["INFRA"]["context_files"]))
         else:
             context_paths=(
