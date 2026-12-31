@@ -11,7 +11,7 @@ import pytest
 
 from pilot import pinned_repo
 from pilot.audit import correction_request
-from pilot.orchestrator import finding_verifications, inherited_closure, visual_defects
+from pilot.orchestrator import examiner_brief, finding_verifications, inherited_closure, visual_defects
 from pilot.orchestrator import inherited_defects as ind
 from pilot.orchestrator.reuse_assessment import collect_findings, finding_policy
 from pilot.ux import ux_review, ux_review_record as rec, visual_spec
@@ -119,6 +119,56 @@ def test_exam_auditor_and_closure_do_not_wait_for_a_visual_defect(repo):
     assert list(finding_verifications.inherited(mixed)) == ["req-1673:F-FE-X"]
     rows = inherited_closure.rows(repo, repo, mixed, {"lots": [{"id": "SOL-1", **LOT}]}, {})["defects"]
     assert [r["finding"] for r in rows] == ["req-1673:F-FE-X"]
+
+
+def _with_audit(root: Path, size: int) -> dict:
+    """The receipt of req-9999 with an audit defect of ``size`` letters beside the review's."""
+    _record(root, "req-1673")
+    _put(root, "pilot/runs/req-1673/audit/report.json", {"findings": [{
+        "id": "F-FE-X", "kind": "DEFECT", "defect": "d" * size, "root_cause": "causa",
+        "expected": {"behavior": "lo esperado"}, "correction": {"code": "propuesta", "targets": [PAGE]}}]})
+    reuse = _receipt(root)
+    policy = reuse["finding_policy"]
+    policy["open_defects"].append({"finding": "req-1673:F-FE-X", "rule_code": RULE, "file": PAGE, "area": "FRONTEND"})
+    policy["reports"]["pilot/runs/req-1673/audit/report.json"] = subprocess.check_output(
+        ["git", "hash-object", "pilot/runs/req-1673/audit/report.json"], cwd=root, text=True).strip()
+    _put(root, "pilot/runs/req-9999/reuse_assessment.json", reuse)
+    return reuse
+
+
+def _lot_context(root: Path) -> tuple[dict, dict, dict]:
+    doc = business_context.inherited_material(
+        root, {"write_path_patterns": [PAGE]}, "req-9999", LOT["requirement_ids"], "FRONTEND")
+    rows = {r["finding"]: r for r in doc["defects"]}
+    return doc, rows[FINDING], rows["req-1673:F-FE-X"]
+
+
+def test_without_room_the_visual_text_gives_way_before_the_audit_correction(repo):
+    _with_audit(repo, 10)
+    doc, visual, audit = _lot_context(repo)
+    assert "medido" in visual["defect"] and audit["proposed_correction"] == "propuesta"
+    assert "Por tamaño" not in doc["note"]
+    spare = business_context.INHERITED_MAX_BYTES - len(business_context.inherited_bytes(doc))
+    _with_audit(repo, 10 + spare + 1)
+    doc, visual, audit = _lot_context(repo)
+    assert len(business_context.inherited_bytes(doc)) <= business_context.INHERITED_MAX_BYTES
+    assert "medido" not in visual["defect"] and "SECTIONS, estado GENERAL_ERROR." in visual["defect"]
+    assert visual["expected"] and visual["report"] == "pilot/ux/reviews/req-1673.json"
+    assert (audit["root_cause"], audit["proposed_correction"]) == ("causa", "propuesta")
+    assert "sin sus valores" in doc["note"]
+    # Still no room: then the audit's two advisory texts, as before.
+    _with_audit(repo, 12_000)
+    assert _lot_context(repo)[2]["proposed_correction"] is None
+
+
+def test_the_examiner_is_not_asked_for_a_visual_defect(repo):
+    folder = repo / "pilot/runs/req-9999"
+    _with_audit(repo, 10)
+    brief = examiner_brief.inherited_for(repo, folder, LOT)
+    assert [d["finding"] for d in brief["defects"]] == ["req-1673:F-FE-X"]
+    (repo / "pilot/runs/req-1673/audit/report.json").unlink()
+    _put(repo, "pilot/runs/req-9999/reuse_assessment.json", _receipt(repo))
+    assert examiner_brief.inherited_for(repo, folder, LOT) is None
 
 
 def test_captures_without_a_wrong_criterion_are_said_and_reopen_nothing(repo):

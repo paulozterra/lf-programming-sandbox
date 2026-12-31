@@ -33,6 +33,14 @@ def record_path(request: str) -> str:
     return f"{FOLDER}{request}.json"
 
 
+def shorten(row: dict) -> None:
+    """The lot's row of a visual defect when its context has no room: how many
+    criteria, requirement, state and what is expected; each value stays in ``report``."""
+    if isinstance(row.get("defect"), str):
+        row["defect"] = row["defect"].partition(". ")[0].rstrip(".") + "."
+    row.update(root_cause=None, proposed_correction=None, auditor_test=None)
+
+
 def current(paths, load) -> tuple[list[str], list[str]]:
     """(newest record of each screen, earlier ones) among the tracked ``paths``.
 
