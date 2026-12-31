@@ -326,11 +326,14 @@ def test_the_command_reads_the_product_without_a_token(repos, tmp_path, monkeypa
     assert not (tmp_path / "out").exists()
 
 
-def test_nothing_uses_it_yet():
+def test_only_the_worker_s_remote_lots_use_it():
     found = subprocess.run(["git", "grep", "-l", "composite_source", "--", "*.py", "*.sh", "*.yml", "*.yaml"],
                            cwd=ROOT, capture_output=True, text=True).stdout.split()
     assert set(found) <= {"pilot/orchestrator/composite_source.py",
                           "pilot/orchestrator/test_chg1128_composite_source.py",
                           ".github/workflows/ci.yml",      # its own test and its informative run
+                          "pilot/orchestrator/composite_lot.py",      # CHG-1142
+                          "pilot/orchestrator/test_chg1142_composite_lot.py",
+                          "pilot/worker_v08/lot_preflight.py",
                           "pilot/orchestrator/remote_branch.py",      # CHG-1143, without consumers
                           "pilot/orchestrator/test_chg1143_remote_branch.py"}
