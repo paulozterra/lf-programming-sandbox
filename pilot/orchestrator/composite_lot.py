@@ -304,7 +304,7 @@ def fill_cache(project: str, task: str, source: Path) -> list[dict]:
         try:
             return mc.prepare(source, goals, env)
         except mc.CachePrepareError as exc:
-            for row in exc.args[1]:         # why a goal failed; the lot has no secret here
+            for row in exc.args[1]:         # why a goal failed; every caller runs before any exam is decrypted
                 print(json.dumps(row, sort_keys=True), file=sys.stderr)
             _deny(str(exc.args[0]))
 

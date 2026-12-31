@@ -276,6 +276,19 @@ jobs:
           install -m 0755 "$RUNNER_TEMP/age-extract/age/age" "$RUNNER_TEMP/age-bin/age"
           "$RUNNER_TEMP/age-bin/age" --version | grep -Fq 'v1.3.2'
 # <<< ENVIRONMENT
+      - name: Prepare the product's Maven cache before the exam is decrypted (CHG-1146)
+        # Runs the product's build with the network open: no secret in this step
+        # and nothing decrypted yet. A lot of the sandbox prepares nothing.
+        if: steps.boot.outputs.ready == 'true'
+        env:
+          TASK_INPUT: ${{ matrix.task }}
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ACTIONS_RUNTIME_TOKEN
+          python3 control/pilot/worker_v08/exam_rehearsal.py \
+            --control control --data data --private "$RUNNER_TEMP/rehearsal-private" \
+            --cache-only --task "$TASK_INPUT"
+
       - name: Check live request lifecycle for this task
         if: steps.boot.outputs.ready == 'true'
         env:

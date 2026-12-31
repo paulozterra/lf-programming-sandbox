@@ -25,6 +25,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 # CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
@@ -402,6 +403,8 @@ def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_t
     return note
 
 
+# CHG-1146: nothing of this may be in the step that runs the product's build.
+CREDENTIALS = ("PILOT_HOLDOUT_AGE_KEY", "GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN")
 REANCHOR_NOTE = " reanchor=simulado"
 # CHG-0961: rehearsed with the registration its template will produce.
 TEMPLATE_NOTE = " registration=simulada"
@@ -496,6 +499,30 @@ def remote_source(control: Path, data: Path, task: str, lot: dict, pending: dict
     if found is None or found["destination"] != lot["name"] or found["product_repo"] != lot["item"]["repo"]:
         raise composite_lot.CompositeLotBlocked("COMPOSITE_DESTINATION_MISMATCH")
     return {"project": found["project"], "source": source}
+
+
+def prepare_cache(control: Path, data: Path, task: str, *, fetch=None) -> str:
+    """CHG-1146: the Maven cache of a remote lot, as the Worker prepares it: in
+    a step of its own that has neither the exam's key nor a decrypted exam.
+    Filling it runs the product's build with the network open, so it works on
+    a workspace that is thrown away; rehearse() composes its own again and
+    only finds the cache. A lot of the sandbox prepares nothing."""
+    from pilot.orchestrator import composite_lot, composite_source
+    try:
+        lot = remote_lot(control, task)
+        if lot is None:
+            return "REHEARSAL_CACHE_NOT_NEEDED"
+        pending = None
+        if not storage_path("registrations_root", task + ".json", root=data).is_file():
+            pending = pending_exam(data, task)
+            if pending is None:
+                return "REHEARSAL_FAIL:EXAM_TASK_NOT_REGISTERED_OR_PUBLISHED"
+        with composite_lot.active(lot["item"]["project"]), tempfile.TemporaryDirectory(prefix="lf-t40-cache-") as tmp:
+            found = remote_source(control, data, task, lot, pending, Path(tmp), fetch=fetch)
+            composite_lot.fill_cache(found["project"], task, found["source"])
+    except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+        return "REHEARSAL_FAIL:" + str(exc)
+    return "REHEARSAL_CACHE_READY"
 
 
 def rehearse_lot(control: Path, data: Path, task: str, private: Path, age_bin: str,
@@ -623,10 +650,6 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         notes = (TEMPLATE_NOTE if pending is not None else "") + notes
         oracle = load_hidden_oracle(private / "holdout.oracle.json", holdout_sha)
         convention_v2 = load_reference_signal(private, task, holdout_sha) is not None
-        if lot is not None:
-            # As the Worker does before a charged attempt (composite_lot cache).
-            from pilot.orchestrator import composite_lot
-            composite_lot.fill_cache(remote["project"], task, source)
         started = time.monotonic()
         result = run_reference(source, spec, oracle, patch, private / "work")
         elapsed = time.monotonic() - started
@@ -710,6 +733,7 @@ def main() -> int:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--lifecycle-only", action="store_true")
     mode.add_argument("--select-only", action="store_true")
+    mode.add_argument("--cache-only", action="store_true")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--task")
     g.add_argument("--changed-since")
@@ -723,6 +747,21 @@ def main() -> int:
         tasks = [a.task] if a.task else changed_tasks(a.data, a.changed_since)
         print(json.dumps(tasks, separators=(",", ":")))
         return 0
+    if a.cache_only:
+        # CHG-1146: this step runs the product's code before any decryption. A
+        # child can read its parent's environment, so a secret here is refused.
+        if not a.task:
+            print("REHEARSAL_FAIL:INDIVIDUAL_AUTHORIZATION_REQUIRED")
+            return 1
+        if any(os.environ.get(k) for k in CREDENTIALS) or (a.private / a.task).exists():
+            print(f"{a.task}: REHEARSAL_FAIL:CACHE_STEP_NOT_CLEAN")
+            return 1
+        try:
+            verdict = prepare_cache(a.control, a.data, a.task)
+        except Exception as exc:
+            verdict = "REHEARSAL_FAIL:ERROR_" + type(exc).__name__
+        print(f"{a.task}: {verdict}")
+        return 1 if verdict.startswith("REHEARSAL_FAIL") else 0
     # The workflow selects first, then each task has its own adjacent gate
     # and rehearsal. No grouped execution or transferable authorization.
     if not a.task or a.gate_receipt is None:
