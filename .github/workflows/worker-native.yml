@@ -415,6 +415,7 @@ jobs:
           NATIVE_SHA: ${{ steps.source.outputs.proposal_sha }}
           NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}
           MANUAL_ROUTE_RETRY: ${{ inputs.route_retry }}
+          REMOTE: ${{ steps.workspace.outputs.remote }}
         shell: bash
         run: |
           set -euo pipefail
@@ -426,6 +427,12 @@ jobs:
                 --run-id "$GITHUB_RUN_ID" --output "$RUNNER_TEMP/native-format-public")
           if [ "$MANUAL_ROUTE_RETRY" = "true" ]; then
             args+=(--route-retry)
+          fi
+          # CHG-1248: this runs the product's build before the exam's key is
+          # used; a product of another repository runs apart, on copies.
+          if [ "$REMOTE" = "true" ]; then
+            python3 control/pilot/worker_v08/product_isolation.py format -- "${args[@]}"
+            exit 0
           fi
           env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" \
             XDG_CONFIG_HOME="$scratch" LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 \

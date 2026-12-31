@@ -279,6 +279,8 @@ jobs:
       - name: Prepare the product's Maven cache before the exam is decrypted (CHG-1146)
         # Runs the product's build with the network open: no secret in this step
         # and nothing decrypted yet. A lot of the sandbox prepares nothing.
+        # CHG-1248: as another account, apart (product_isolation.py).
+        id: product
         if: steps.boot.outputs.ready == 'true'
         env:
           TASK_INPUT: ${{ matrix.task }}
@@ -301,10 +303,24 @@ jobs:
             --gate-receipt "$RUNNER_TEMP/rehearsal-authorization.json" \
             --lifecycle-only --task "$TASK_INPUT"
 
+      - name: Open the exam of a product's lot in a step that runs no product code (CHG-1248)
+        if: steps.boot.outputs.ready == 'true' && steps.product.outputs.remote == 'true'
+        env:
+          PILOT_HOLDOUT_AGE_KEY: ${{ secrets.PILOT_HOLDOUT_AGE_KEY }}
+          TASK_INPUT: ${{ matrix.task }}
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN ACTIONS_RUNTIME_TOKEN
+          python3 control/pilot/worker_v08/exam_rehearsal.py \
+            --control control --data data --private "$RUNNER_TEMP/rehearsal-private" \
+            --gate-receipt "$RUNNER_TEMP/rehearsal-authorization.json" \
+            --age-bin "$RUNNER_TEMP/age-bin/age" --open-only --task "$TASK_INPUT"
+
       - name: Rehearse this authorized task with the original Worker
         if: steps.boot.outputs.ready == 'true'
         env:
-          PILOT_HOLDOUT_AGE_KEY: ${{ secrets.PILOT_HOLDOUT_AGE_KEY }}
+          # CHG-1248: a product's lot was opened above; its code runs here.
+          PILOT_HOLDOUT_AGE_KEY: ${{ steps.product.outputs.remote != 'true' && secrets.PILOT_HOLDOUT_AGE_KEY || '' }}
           TASK_INPUT: ${{ matrix.task }}
         run: |
           set -euo pipefail

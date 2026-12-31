@@ -66,6 +66,7 @@ PRE_REHEARSE_STEPS = (
     "Install age v1.3.2 from SHA-256 pinned GitHub Releases tarball",
     "Prepare the product's Maven cache before the exam is decrypted (CHG-1146)",
     "Check live request lifecycle for this task",
+    "Open the exam of a product's lot in a step that runs no product code (CHG-1248)",
 )
 REHEARSAL_PATH = ".github/workflows/exam-rehearsal.yml"
 REPO = route_identity.ROUTE_REPO

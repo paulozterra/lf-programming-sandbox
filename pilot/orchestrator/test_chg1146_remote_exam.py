@@ -122,20 +122,24 @@ def never_with_the_exam(*_):
     raise AssertionError("the product's build ran in the step that decrypts the exam")
 
 
-def rehearse(exam, monkeypatch):
+def rehearse(exam, monkeypatch, *, key="", opened=True):
     """T40 with a stand-in exam: what it would run the reference on."""
     import holdout_age
     import native_exam_control as control
     seen = {}
-    monkeypatch.setattr(holdout_age, "decrypt_private", lambda *a: None)
-    monkeypatch.setattr(holdout_age, "decrypt_reference", lambda *a: Path("x"))
+    private = exam.tmp / "private"
+
+    def leave(name):
+        return lambda *a: (private / name).write_text("{}") and private / name
+    monkeypatch.setattr(holdout_age, "decrypt_private", leave("holdout.oracle.json"))
+    monkeypatch.setattr(holdout_age, "decrypt_reference", leave("reference.json"))
     monkeypatch.setattr(control, "load_reference", lambda *a: "patch")
     monkeypatch.setattr(control, "load_reference_signal", lambda *a: None)
     monkeypatch.setattr("programming_agent_runner.worker_oracle.load_hidden_oracle", lambda *a: "oracle")
     monkeypatch.setattr(rh, "reference_gate_failure", lambda *a: None)
     monkeypatch.setattr(rh, "derivation_failure", lambda *a, **k: (None, True))
     monkeypatch.setattr(rh, "legacy_rule_coverage_failure", lambda *a: None)
-    monkeypatch.setattr(cl, "fill_cache", never_with_the_exam)
+    monkeypatch.setattr(cl, "isolated_cache", never_with_the_exam)
 
     def run(source, spec, *_):
         seen.update(head=git(source, "rev-parse", "HEAD"), spec=spec, snapshot=source_snapshot_sha256(source),
@@ -143,7 +147,11 @@ def rehearse(exam, monkeypatch):
                     project=os.environ.get(pc.ACTIVE_PROJECT_ENV))
         return {"status": "PASS", "reason": "x"}
     monkeypatch.setattr(control, "run_reference", run)
-    return rh.rehearse_lot(exam.route, exam.route, exam.task, exam.tmp / "private", "age", "k"), seen
+    # CHG-1248: opened in a step of its own, with the key; the reference runs without it.
+    if opened:
+        rh.open_exam(exam.route, exam.route, exam.task, private, "age", "k")
+        assert not seen
+    return rh.rehearse_lot(exam.route, exam.route, exam.task, private, "age", key), seen
 
 
 def published(exam, **over) -> None:
@@ -184,15 +192,17 @@ def test_t40_prepares_the_cache_in_a_step_without_the_exam(exam, monkeypatch, ca
     for name in ("decrypt_private", "decrypt_reference"):
         monkeypatch.setattr(holdout_age, name, never_with_the_exam)
 
-    def fill(project, task, source):
+    def fill(control, project, task, source):
         seen.append((project, task, source))
         assert (source / "core").is_dir() and os.environ[pc.ACTIVE_PROJECT_ENV] == "saly" and not private.exists()
-    monkeypatch.setattr(cl, "fill_cache", fill)
+    monkeypatch.setattr(cl, "isolated_cache", fill)
     for name in rh.CREDENTIALS:
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(exam.tmp / "output"))
     monkeypatch.setattr(sys, "argv", ["x", "--control", str(exam.route), "--data", str(exam.route), "--private",
                                       str(private), "--cache-only", "--task", exam.task])
     assert rh.main() == 0 and capsys.readouterr().out == f"{exam.task}: REHEARSAL_CACHE_READY\n"
+    assert (exam.tmp / "output").read_text() == "remote=true\n"
     (project, task, source), = seen
     assert (project, task) == ("saly", exam.task) and not source.exists()      # thrown away
     for name in rh.CREDENTIALS:                                                # a secret, or an exam already there
@@ -211,6 +221,14 @@ def test_the_workflow_prepares_the_cache_before_the_key_is_there():
     keyed = [i for i, s in enumerate(steps) if "secrets." in json.dumps(s)]
     assert keyed and cache < min(keyed) and set(steps[cache]["env"]) == {"TASK_INPUT"}
     assert rh.prepare_cache(ROOT, ROOT, "req990022backend1") == "REHEARSAL_CACHE_NOT_NEEDED"
+
+
+@pytest.mark.parametrize("registered", [False, True])
+@pytest.mark.parametrize("how,code", [({"opened": False}, "EXAM_NOT_OPENED"),
+                                      ({"key": "k"}, "EXAM_KEY_NEXT_TO_PRODUCT_CODE")])
+def test_t40_never_runs_the_reference_next_to_the_key(exam, monkeypatch, registered, how, code):
+    prepare(exam) if registered else published(exam)
+    assert rehearse(exam, monkeypatch, **how) == ("REHEARSAL_FAIL:" + code, {})
 
 
 @pytest.mark.parametrize("over", [{"composite": None}, {"project_ref": "lf_java"}])

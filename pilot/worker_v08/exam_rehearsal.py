@@ -519,10 +519,53 @@ def prepare_cache(control: Path, data: Path, task: str, *, fetch=None) -> str:
                 return "REHEARSAL_FAIL:EXAM_TASK_NOT_REGISTERED_OR_PUBLISHED"
         with composite_lot.active(lot["item"]["project"]), tempfile.TemporaryDirectory(prefix="lf-t40-cache-") as tmp:
             found = remote_source(control, data, task, lot, pending, Path(tmp), fetch=fetch)
-            composite_lot.fill_cache(found["project"], task, found["source"])
+            composite_lot.isolated_cache(control, found["project"], task, found["source"])
     except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
         return "REHEARSAL_FAIL:" + str(exc)
     return "REHEARSAL_CACHE_READY"
+
+
+def open_exam(control: Path, data: Path, task: str, private: Path, age_bin: str, key: str) -> str:
+    """CHG-1248: decrypt the exam of a remote lot in a step of its own. The
+    step that runs the reference (the product's code) then has no key: a
+    program can read the environment its parent started with, even after the
+    parent removed a variable. A lot of the sandbox is not opened here."""
+    from pilot.orchestrator import composite_lot
+    try:
+        if remote_lot(control, task) is None:
+            return "REHEARSAL_OPEN_NOT_NEEDED"
+    except composite_lot.CompositeLotBlocked as exc:
+        return "REHEARSAL_FAIL:" + str(exc)
+    sys.path.insert(0, str(control / "pilot/worker_v08"))
+    from native_run import load_registration
+    if storage_path("registrations_root", task + ".json", root=data).is_file():
+        _, sha = load_registration(data, task)
+        reg = json.loads((storage_path("registrations_root", root=data) / (task + ".json")).read_text("utf-8"))
+        simulated = replacement_registration(control, data, task)
+        if simulated is not None:
+            reg = json.loads(simulated)
+            sha = reg["holdout_sha256"]
+    else:
+        reg = pending_exam(data, task)
+        if reg is None:
+            return "REHEARSAL_FAIL:EXAM_TASK_NOT_REGISTERED_OR_PUBLISHED"
+        sha = reg["holdout_sha256"]
+    if "holdout_ref" not in reg:
+        return "REHEARSAL_OPEN_NOT_NEEDED"
+    return decrypt_exam(data, task, reg["holdout_ref"], sha, key, private, age_bin) or "REHEARSAL_EXAM_OPEN"
+
+
+def decrypt_exam(data: Path, task: str, ref: str, sha: str, key: str, private: Path, age_bin: str) -> str | None:
+    """The oracle and its reference, in `private`; None or the failure."""
+    from holdout_age import decrypt_private, decrypt_reference, AgeBlocked
+    private.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        decrypt_private(data, task, ref, sha, key, private, age_bin)
+        if decrypt_reference(data, task, key, private, age_bin) is None:
+            return "REHEARSAL_FAIL:EXAM_REFERENCE_MISSING"
+    except AgeBlocked as exc:
+        return "REHEARSAL_FAIL:" + str(exc)
+    return None
 
 
 def rehearse_lot(control: Path, data: Path, task: str, private: Path, age_bin: str,
@@ -545,7 +588,6 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     sys.path.insert(0, str(control / "vendor/programming-agent/src"))
     from dataclasses import replace
     from native_run import load_registration
-    from holdout_age import decrypt_private, decrypt_reference, AgeBlocked
     from native_exam_control import load_reference, run_reference, load_reference_signal
     from programming_agent_runner.worker_spec import parse_worker_task
     from programming_agent_runner.worker_oracle import load_hidden_oracle
@@ -593,13 +635,15 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         if "holdout_ref" not in reg:
             return "REHEARSAL_SKIPPED_LEGACY"
         spec = replace(parse_worker_task(raw_task), max_attempts=1)
-    private.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        decrypt_private(data, task, reg["holdout_ref"], holdout_sha, key, private, age_bin)
-        if decrypt_reference(data, task, key, private, age_bin) is None:
-            return "REHEARSAL_FAIL:EXAM_REFERENCE_MISSING"
-    except AgeBlocked as exc:
-        return "REHEARSAL_FAIL:" + str(exc)
+    if lot is None:
+        failure = decrypt_exam(data, task, reg["holdout_ref"], holdout_sha, key, private, age_bin)
+    elif key:                       # CHG-1248: this step runs the product's code
+        failure = "REHEARSAL_FAIL:EXAM_KEY_NEXT_TO_PRODUCT_CODE"
+    else:                           # open_exam left them here, or it did not run
+        opened = all((private / name).is_file() for name in ("holdout.oracle.json", "reference.json"))
+        failure = None if opened else "REHEARSAL_FAIL:EXAM_NOT_OPENED"
+    if failure is not None:
+        return failure
     try:
         patch = load_reference(private, task, holdout_sha)
     except (ValueError, UnicodeError) as exc:
@@ -706,6 +750,16 @@ def authorize_task(control: Path, data: Path, task: str, receipt: Path, *, api=N
         json.dump(binding, handle)
 
 
+def hand_over(control: Path, data: Path, task: str, receipt: Path) -> None:
+    """CHG-1248: consume the authorization and leave it for the next step of
+    the same task, with the time it had: opening an exam extends nothing but
+    the wait for age, which is seconds."""
+    value = receipt.read_bytes() if receipt.is_file() and not receipt.is_symlink() else b""
+    consume_authorization(control, data, task, receipt)
+    with receipt.open("xb") as handle:
+        handle.write(value)
+
+
 def consume_authorization(control: Path, data: Path, task: str, receipt: Path):
     """Adjacent secret-free handoff, bound to this task and both checkouts."""
     if receipt.is_symlink() or not receipt.is_file():
@@ -734,6 +788,7 @@ def main() -> int:
     mode.add_argument("--lifecycle-only", action="store_true")
     mode.add_argument("--select-only", action="store_true")
     mode.add_argument("--cache-only", action="store_true")
+    mode.add_argument("--open-only", action="store_true")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--task")
     g.add_argument("--changed-since")
@@ -758,6 +813,9 @@ def main() -> int:
             return 1
         try:
             verdict = prepare_cache(a.control, a.data, a.task)
+            if os.environ.get("GITHUB_OUTPUT"):      # CHG-1248: which step gets the key
+                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                    out.write("remote=%s\n" % ("false" if verdict == "REHEARSAL_CACHE_NOT_NEEDED" else "true"))
         except Exception as exc:
             verdict = "REHEARSAL_FAIL:ERROR_" + type(exc).__name__
         print(f"{a.task}: {verdict}")
@@ -790,6 +848,11 @@ def main() -> int:
         return 1
     key = os.environ.pop("PILOT_HOLDOUT_AGE_KEY", "")
     try:
+        if a.open_only:
+            hand_over(a.control, a.data, a.task, a.gate_receipt)
+            verdict = open_exam(a.control, a.data, a.task, a.private / a.task, a.age_bin, key)
+            print(f"{a.task}: {verdict}")
+            return 1 if verdict.startswith("REHEARSAL_FAIL") else 0
         consume_authorization(a.control, a.data, a.task, a.gate_receipt)
         verdict = rehearse_lot(a.control, a.data, a.task, a.private / a.task, a.age_bin, key)
     except Exception as exc:  # never print exam content
