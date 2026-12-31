@@ -118,7 +118,13 @@ def plan(root: Path = ROOT, commit: str = "HEAD") -> dict:
                 "defect": _cell(detail(d).get("defect"))})
     for request, row in out.items():
         row["ficha"] = _ficha(root, request)
-    return {"commit": sha, "requests": dict(sorted(out.items()))}
+    moved = {}   # CHG-1243: closed because another finding records what is left
+    for d in collected.get("recorded_in", []):
+        match = ORIGIN.fullmatch(d["finding"])
+        if match and d["status"] == "VIGENTE":
+            moved.setdefault(match.group(1), []).append((d["finding"], d["recorded_in"]))
+    return {"commit": sha, "requests": dict(sorted(out.items())),
+            "recorded_in": {k: sorted(v) for k, v in sorted(moved.items())}}
 
 
 def issue_body(request: str, row: dict, repo: str) -> str:
@@ -179,7 +185,9 @@ def run(repo: str, dry_run: bool, root: Path = ROOT) -> dict:
             continue
         gh(f"repos/{repo}/issues/{issue['number']}/comments", data={"body": (
             f"Todos los defectos de la auditoría de `{request}` constan cerrados en main "
-            f"(commit `{current['commit']}`). Se cierra.")})
+            f"(commit `{current['commit']}`). Se cierra."
+            + "".join(f"\n- `{old}`: lo que falta queda en `{new}`, no está corregido."
+                      for old, new in current["recorded_in"].get(request, [])))})
         gh(f"repos/{repo}/issues/{issue['number']}", "-X", "PATCH", data={"state": "closed"})
         closed.append({"request": request, "issue": issue["number"]})
     return {"status": "AUDIT_CORRECTION_DONE", "dry_run": dry_run, "commit": current["commit"],

@@ -406,7 +406,18 @@ FINDING_CLOSURES = "pilot/registry/finding_closures.json"
 CLOSURES_VERSION = "T7_FINDING_CLOSURES_V1"
 # CHG-0888: V2 adds the owner's ACCEPTED_RISK rows. Every V1 row (closure by
 # correction) stays valid as is, in a V1 or a V2 registry.
-CLOSURES_VERSIONS = (CLOSURES_VERSION, "T7_FINDING_CLOSURES_V2", "T7_FINDING_CLOSURES_V3")
+CLOSURES_VERSIONS = (CLOSURES_VERSION, "T7_FINDING_CLOSURES_V2", "T7_FINDING_CLOSURES_V3",
+                     "T7_FINDING_CLOSURES_V4")
+# CHG-1243: V4 adds the owner's RECORDED_IN rows: what a finding still lacks is
+# recorded in a finding of a later audit, so it is not handed to a lot twice. It
+# never says "corrected". It closes the old finding only while `recorded_in` is a
+# CONFIRMED DEFECT of a later request, of the same rule and area, at the cutoff,
+# and no audit after that request still measures the old one as open; otherwise
+# the old finding stays open. The later finding follows its own life.
+RECORDED_IN = "RECORDED_IN"
+RECORDED_IN_KEYS = {"finding", "rule_code", "resolution", "recorded_in", "justification",
+                    "approved_by", "approved_on"}
+AUDITED_REQUEST = re.compile(r"req-([1-9][0-9]*):")
 # CHG-0917: V3 adds the owner's FICHA_BRECHA rows: a finding whose correction
 # needs a behavior the ficha does not define is closed while that part of the
 # ficha (fixture + ficha path) is still a gap at the request's cutoff; once the
@@ -483,6 +494,17 @@ def _ficha_brecha_row(row: dict) -> bool:
             and _closure_text(row["justification"]))
 
 
+def _recorded_in_row(row: dict) -> bool:
+    """CHG-1243: only towards a later request, so rows can never form a cycle."""
+    if (set(row) != RECORDED_IN_KEYS or row["resolution"] != RECORDED_IN
+            or not isinstance(row["recorded_in"], str)
+            or not FINDING_ID.fullmatch(row["recorded_in"])
+            or not _closure_text(row["justification"])):
+        return False
+    old, new = AUDITED_REQUEST.match(row["finding"]), AUDITED_REQUEST.match(row["recorded_in"])
+    return bool(old and new and int(old.group(1)) < int(new.group(1)))
+
+
 def _ficha_gap_open(root: Path, sha: str, fixture: str, path: str) -> bool:
     """CHG-0917: True while ``path`` (or a part above it) is a gap of the
     fixture's ficha at ``sha``. An unreadable fixture invalidates the registry."""
@@ -517,7 +539,8 @@ def _closures_at(root: Path, commit: str) -> dict:
             or data["schema_version"] not in CLOSURES_VERSIONS or not isinstance(rows, list)):
         raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
     accepts_risk = data["schema_version"] != CLOSURES_VERSION
-    accepts_ficha = data["schema_version"] == "T7_FINDING_CLOSURES_V3"
+    accepts_ficha = data["schema_version"] in ("T7_FINDING_CLOSURES_V3", "T7_FINDING_CLOSURES_V4")
+    accepts_recorded = data["schema_version"] == "T7_FINDING_CLOSURES_V4"
     closed = {}
     for row in rows:
         if (not isinstance(row, dict) or not isinstance(row.get("finding"), str)
@@ -525,7 +548,8 @@ def _closures_at(root: Path, commit: str) -> dict:
                 or not isinstance(row.get("rule_code"), str) or not row["rule_code"]
                 or row.get("approved_by") != "owner" or not _iso_date(row.get("approved_on"))
                 or not (_corrected_row(row) or (accepts_risk and _accepted_risk_row(row))
-                        or (accepts_ficha and _ficha_brecha_row(row)))
+                        or (accepts_ficha and _ficha_brecha_row(row))
+                        or (accepts_recorded and _recorded_in_row(row)))
                 or row["finding"] in closed):
             raise ReuseBlocked("CIERRES_HALLAZGOS_INVALIDO")
         closed[row["finding"]] = row
@@ -683,6 +707,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     defects, informed, invalid, closures_applied, accepted = [], [], [], [], []
     verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
+    confirmed, moved = {}, []   # CHG-1243: every CONFIRMED DEFECT; RECORDED_IN candidates
     for path in sorted(tree):
         match = report_path.fullmatch(path)
         if not match or match.group(1) == slug:
@@ -714,6 +739,15 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
                 continue
             row = {"finding": finding, "rule_code": rule.group(1), "report": path, "blob": blob}
             closure = closed.get(finding)
+            if f["kind"] == "DEFECT":
+                area, _ = _finding_area(f.get("location", {}).get("file"), patterns, tree)
+                confirmed.setdefault(finding, []).append((rule.group(1), area))
+            if closure is not None and closure.get("resolution") == RECORDED_IN:
+                if closure["rule_code"] == rule.group(1) and f["kind"] == "DEFECT":
+                    moved.append({**row, "recorded_in": closure["recorded_in"],
+                                  "file": f.get("location", {}).get("file")})
+                    continue   # resolved below, once every report is read
+                closure = None
             if (closure is not None and closure["rule_code"] == rule.group(1)
                     and closure.get("resolution") == FICHA_BRECHA):
                 still = _ficha_gap_open(root, sha, closure["fixture"], closure["ficha_path"])
@@ -749,6 +783,25 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             area, problem = _finding_area(f.get("location", {}).get("file"), patterns, tree)
             defects.append({**row, "file": f.get("location", {}).get("file"),
                             "area": area, "problem": problem})
+    recorded = []   # CHG-1243
+    for m in moved:
+        area, problem = _finding_area(m["file"], patterns, tree)
+        row = {k: m[k] for k in ("finding", "rule_code", "report", "blob")}
+        status = ("VIGENTE" if area is not None and (m["rule_code"], area)
+                  in confirmed.get(m["recorded_in"], []) else "SIN_DESTINO")
+        # An audit after the later finding that still measures the old one as open wins
+        # over the row: otherwise correcting only the later one would hide what is left.
+        verdict = verified.get(m["finding"])
+        if (verdict is not None and verdict["rule_code"] == m["rule_code"]
+                and verdict["verdict"] == fv.STILL_OPEN
+                and fv.request_number(verdict["verified_by"])
+                > fv.request_number(m["recorded_in"].split(":", 1)[0])):
+            status = "SIGUE_ABIERTO"
+        recorded.append({**row, "recorded_in": m["recorded_in"], "status": status})
+        if status == "VIGENTE":
+            closures_applied.append(row)
+        else:
+            defects.append({**row, "file": m["file"], "area": area, "problem": problem})
     debts = _rollback_debts_at(root, sha)
     for debt in debts:
         area, problem = _finding_area(debt["path"], patterns, tree)
@@ -759,7 +812,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     return {"cutoff_commit": sha, "defects": defects, "informed": informed,
             "invalid_reports": invalid, "closed": closures_applied,
             "accepted_risks": accepted, "rollback_debts": debts, "ficha_gaps": ficha_gaps,
-            "verified_closures": verified_applied}
+            "verified_closures": verified_applied, "recorded_in": recorded}
 
 
 def _verified_closures_at(root: Path, sha: str, tree: set, slug: str) -> dict:
@@ -843,6 +896,12 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
         if d["rule_code"] in rules:   # notes only: the policy itself is the one of before
             notes.append(("HALLAZGO_FICHA_BRECHA_NO_REABRE:" if d["status"] == "BRECHA_VIGENTE"
                           else "HALLAZGO_FICHA_DEFINIDA_REABRE:") + d["finding"] + ":" + d["ficha_path"])
+    for d in sorted(collected.get("recorded_in", []), key=lambda x: x["finding"]):
+        if d["rule_code"] in rules:   # CHG-1243: notes only
+            notes.append({"VIGENTE": "HALLAZGO_RECOGIDO_EN:",
+                          "SIN_DESTINO": "HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE:",
+                          "SIGUE_ABIERTO": "HALLAZGO_RECOGIDO_SIGUE_ABIERTO_REABRE:"}[d["status"]]
+                         + d["finding"] + ":" + d["recorded_in"])
     key = lambda x: (x["finding"], x["rule_code"], x.get("file", ""))
     policy = {"version": FINDING_POLICY_VERSION, "cutoff_commit": collected["cutoff_commit"],
               "reports": dict(sorted(reports.items())), "closed": closed,
