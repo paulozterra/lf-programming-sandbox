@@ -173,10 +173,56 @@ def test_real_home_only_the_session_defect_exceeds_its_lot(tmp_path):
          [{"path": "frontend/src/lib/sbx-saly-login.ts", "other_lots": []}])]
 
 
+@pytest.mark.parametrize("planned_before", [False, True])
+def test_t7_checks_the_final_plan_after_the_split_and_only_when_it_plans(tmp_path, monkeypatch, planned_before):
+    """process() itself, with its stages replaced: the split moves the defect
+    from SOL-1 (which writes the file) to SOL-1P1 (which does not), so only the
+    call made with the lots and the chain after _context_fit gives this report."""
+    import t7_entry
+    folder = tmp_path / "pilot/runs/req-77"
+    folder.mkdir(parents=True)
+    (folder / "request.md").write_text("modifica SBX-COLAB-LIST\n", "utf-8")
+    if planned_before:
+        (folder / "lots.json").write_text("{}", "utf-8")
+    out = tmp_path / "out"
+    monkeypatch.setenv(notice.REPORT_DIR_ENV, str(out))
+    for name in ("GITHUB_STEP_SUMMARY", "GITHUB_REPOSITORY"):
+        monkeypatch.delenv(name, raising=False)
+    reuse = _reuse(tmp_path, [FILE, OTHER])
+
+    def assessment(root, slug, package, **kwargs):
+        return {**reuse, "obligations": [{"decision": "MODIFY"} for _ in package["requirements"]]}
+    before = {"lots": [_lot("SOL-1", [FILE, OTHER])]}
+    after = {"lots": [_lot("SOL-1P1", [FILE])]}
+    final = {"bindings": [{"lot_id": "SOL-1P1", "task_name": "req77frontend1"}]}
+    stages = {"resolve": lambda root, raw: ("SBX-COLAB-LIST", ROOT / "analysis/fixtures/sbx_colab_list"),
+              "storage_path": lambda name, root=None: folder.parent,
+              "stored_finding_policy": lambda root, slug: (True, None), "write_assessment": assessment,
+              "_DECISION_GATED": set(), "_context_fit": lambda *a, **k: (after, final)}
+    for name in ("_registry_notice", "_write_scope", "_visual_stage", "_visible_contract",
+                 "write_analysis_report", "_shadow_rule_coverage"):
+        stages[name] = lambda *a, **k: None
+    for name, stage in stages.items():
+        monkeypatch.setattr(t7_entry, name, stage)
+    monkeypatch.setattr(t7_entry.atomize, "atomize", lambda *a, **k: {})
+    monkeypatch.setattr(t7_entry.plan_lots, "plan", lambda *a, **k: before)
+    monkeypatch.setattr(t7_entry.generate_chain, "generate", lambda *a: {"bindings": []})
+    assert t7_entry.process(tmp_path, "req-77", SHA)["status"] == "LOTS_PLANNED"
+    if planned_before:   # a stored plan is replayed without the notice
+        assert not out.exists()
+        return
+    defect, = json.loads((out / "req-77.json").read_text("utf-8"))["defects"]
+    assert defect["tasks"] == ["req77frontend1"]
+    assert defect["files"] == [{"path": OTHER, "other_tasks": []}]
+
+
 def test_the_workflow_publishes_it_without_changing_the_outcome():
     yaml = pytest.importorskip("yaml")
     job = yaml.safe_load((ROOT / ".github/workflows/t7-request.yml").read_text("utf-8"))["jobs"]["admit"]
     [step] = [s for s in job["steps"] if "inherited_scope_notice.py" in s.get("run", "")]
     assert step["if"] == "always()" and step["continue-on-error"] is True
     resolve = next(s for s in job["steps"] if s.get("id") == "resolve")
-    assert resolve["env"][notice.REPORT_DIR_ENV] == "${{ runner.temp }}/inherited-scope"
+    # T7 writes the report in the very folder the step reads, before the step.
+    written = resolve["env"][notice.REPORT_DIR_ENV].replace("${{ runner.temp }}", "$RUNNER_TEMP")
+    assert written == "$RUNNER_TEMP/inherited-scope" and f'--reports "{written}"' in step["run"]
+    assert "t7_entry.py" in resolve["run"] and job["steps"].index(resolve) < job["steps"].index(step)
