@@ -18,11 +18,13 @@
       ".github/workflows/worker-native.yml",
       "pilot/orchestrator/composite_lot.py",
       "pilot/orchestrator/t40_infra_rerun.py",
+      "pilot/orchestrator/test_chg0928_exam_replacement.py",
       "pilot/orchestrator/test_chg1142_composite_lot.py",
       "pilot/orchestrator/test_chg1146_remote_exam.py",
       "pilot/worker_v08/exam_rehearsal.py",
       "pilot/worker_v08/product_isolation.py",
       "pilot/worker_v08/test_chg1248_product_isolation.py",
+      "pilot/worker_v08/test_t40_exam_controls.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1248.json"
     ]
