@@ -1264,8 +1264,8 @@ def _own_contract_links(fixture, lots, root, run, stored=None):
             for row in stored):
         return lots
     import baseline_artifact
-    policy=json.loads((ROOT/"pilot/orchestrator/atomize_rules_v1.json").read_text("utf-8"))
-    template=policy["contract_lot"]["write_path"]
+    from pilot.orchestrator import atomize
+    template=atomize._rules()["contract_lot"]["write_path"]   # of the active project
     out=copy.deepcopy(lots)
     for row in out:
         if row["area"] not in ("BACKEND","FRONTEND") or row.get("contract_context_ref"):
@@ -1287,6 +1287,29 @@ def _own_contract_links(fixture, lots, root, run, stored=None):
         row["contract_reuse"]={"path":path,"sha256":baseline_artifact.sha256(data),
                                "validated_with":generate_chain.OWN_CONTRACT}
     return out
+
+
+def _contract_notices(root, run, package, lots, stored):
+    """CHG-1321: the BACKEND lots whose operations have no single contract, for
+    the plan and its report; a notice, never a stop. ``stored``: the plan
+    already written, which keeps what it said (the contracts may have changed)."""
+    from pilot.orchestrator import contract_ficha
+    if stored is not None:
+        rows=stored.get("contract_notices",[])
+        ids={x["id"] for x in lots if x["area"]=="BACKEND"}
+        if (not isinstance(rows,list) or any(
+                not isinstance(r,dict) or set(r)!={"lot","operation","motive"} or r["lot"] not in ids
+                or r["motive"] not in (contract_ficha.SIN_CONTRATO,contract_ficha.EN_VARIOS_CONTRATOS)
+                or not isinstance(r["operation"],str) for r in rows)):
+            blocked("LOTES_OUTPUT_DRIFT")
+        return rows
+    from pilot.ux.visual_lot import request_date
+    created=request_date(root,run)
+    if not created or created<=OWN_CONTRACT_AFTER:
+        return []
+    backend=[x for x in lots if x["area"] in ("BACKEND","CONTRATO")]
+    return contract_ficha.plan_notices(
+        contract_ficha.lots_without_contract(root,package,{"lots":backend},[]))
 
 
 def _stored_lots(folder):
@@ -1405,6 +1428,14 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
     # carries it). Absent without a mark: historical plans replay unchanged.
     if package_original.get("deferred_items"):
         document["deferred"]=lots_deferred(package_original["deferred_items"])
+    if generated:
+        written=folder/"lots.json"
+        if written.is_symlink():
+            blocked("LOTES_OUTPUT_DRIFT")
+        notices=_contract_notices(root,run,package_original,lots,
+            json.loads(written.read_text("utf-8")) if written.exists() else None)
+        if notices:
+            document["contract_notices"]=notices
     # Preserve the exact already-produced PG05 exit, rather than only its
     # digest, in the existing plan. This does not rebind its target to the
     # historical intake predecessor or create a second planning registry.

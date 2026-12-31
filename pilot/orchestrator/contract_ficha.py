@@ -382,7 +382,10 @@ def lots_without_contract(root: Path, package: dict, lots: dict | None, named: l
     A lot the plan links to no contract is examined operation by operation
     (CHG-1249): each one needs exactly one versioned contract and, when the
     exam simulates it (FRONTEND), a rule that names it as ``METHOD /route``.
-    What the exam would refuse is refused here, before any exam or attempt.
+    What the exam would refuse is refused here, before any exam or attempt
+    (``FALTA``). A BACKEND lot is only noticed (``AVISO``, the plan says it):
+    it builds the API and its exam does not simulate it, so a product whose
+    first lots come before its contracts is not stopped.
     Only the operations the ficha declares as services count (``declared``): a
     list of protected or excluded operations is not a need. A FRONTEND lot
     needs those of the whole screen, a BACKEND lot those of its own rules.
@@ -421,7 +424,8 @@ def lots_without_contract(root: Path, package: dict, lots: dict | None, named: l
             elif lot["area"] == "FRONTEND" and op not in named:
                 missing.append({"operation": op, "motive": NO_NOMBRADA})
         out.append({"lot": lot["id"], "contract": None, "missing": missing,
-                    "state": "FALTA" if missing else "POR_OPERACION" if needed else "SIN_OPERACIONES"})
+                    "state": ("FALTA" if lot["area"] == "FRONTEND" else "AVISO") if missing
+                             else "POR_OPERACION" if needed else "SIN_OPERACIONES"})
     return sorted(out, key=lambda r: r["lot"])
 
 
@@ -430,8 +434,14 @@ def lot_lines(rows: list[dict]) -> list[str]:
             ([m["motive"] + ":" + m["operation"] for m in row["missing"]] or [row["contract"] or "-"])]
 
 
+def plan_notices(rows: list[dict]) -> list[dict]:
+    """The ``AVISO`` rows as the plan (lots.json) and its report list them."""
+    return [{"lot": row["lot"], "operation": m["operation"], "motive": m["motive"]}
+            for row in rows if row["state"] == "AVISO" for m in row["missing"] if m["operation"].isascii()]
+
+
 def lot_decisions(screen: str, rows: list[dict]) -> list[dict]:
-    """One BLOQUEA decision per lot that needs a contract nobody can name."""
+    """One BLOQUEA decision per FRONTEND lot that needs a contract nobody can name."""
     return [{
         "code": f"REQUIRES_DECISION:{screen}:{row['lot']}#LOTE_SIN_CONTRATO",
         "classification": LOT_CLASSIFICATION,
@@ -441,7 +451,7 @@ def lot_decisions(screen: str, rows: list[dict]) -> list[dict]:
         "options": ["CORREGIR_EL_CONTRATO", "CORREGIR_LA_FICHA"],
         "origin": {"ficha_path": "contracts/", "source_refs": []},
         "file": "",
-    } for row in rows if row["missing"]]
+    } for row in rows if row["state"] == "FALTA"]
 
 
 def contracts_sha256(root: Path) -> str:

@@ -138,11 +138,45 @@ def test_what_is_not_a_need_does_not_stop(tmp_path):
     # A BACKEND lot answers only for its own rules; it simulates nothing.
     backend = link(root, "BACKEND")
     assert check(root, backend)[0]["state"] == "SIN_OPERACIONES"
-    assert check(root, backend, package(requirement="REQ-DEMO-B"))[0]["state"] == "FALTA"
     # A characterization lot builds nothing; a contract of this plan may still come.
     assert check(root, [{**lots[0], "lot_kind": "CHARACTERIZATION"}]) == []
     assert check(root, [*lots, {"id": "SOL-C1", "area": "CONTRATO"}])[0]["missing"] == []
     assert contract_ficha.lots_without_contract(root, package(), None, []) == []
+
+
+def test_a_backend_lot_without_a_contract_is_noticed_in_the_plan_and_goes_on(tmp_path):
+    root = base(tmp_path, {})
+    (lot,) = lots = link(root, "BACKEND")
+    pkg = package(requirement="REQ-DEMO-B")
+    rows = check(root, lots, pkg)
+    assert rows[0]["state"] == "AVISO" and contract_ficha.lot_decisions("DEMO", rows) == []
+    notice = {"lot": lot["id"], "operation": OP, "motive": contract_ficha.SIN_CONTRATO}
+    assert plan_lots._contract_notices(root, RUN, pkg, lots, None) == [notice]
+    # A stored plan keeps what it said, also when the contract exists by now.
+    (root / "contracts").mkdir(exist_ok=True)
+    (root / CONTRACT).write_text(TEXT)
+    assert plan_lots._contract_notices(root, RUN, pkg, lots, {"contract_notices": [notice]}) == [notice]
+    assert plan_lots._contract_notices(root, RUN, pkg, lots, {}) == []
+    assert plan_lots._contract_notices(root, RUN, pkg, lots, None) == []
+    with pytest.raises(plan_lots.PlanningBlocked, match="LOTES_OUTPUT_DRIFT"):
+        plan_lots._contract_notices(root, RUN, pkg, lots, {"contract_notices": [{**notice, "lot": "SOL-X"}]})
+    old = base(tmp_path / "old", {}, OLD)
+    assert plan_lots._contract_notices(old, RUN, pkg, lots, None) == []
+
+
+def test_the_report_shows_the_notice_only_when_there_is_one():
+    from pilot.orchestrator import analysis_report
+    folder = HERE.parents[1] / "pilot/runs/req-1729"
+    read = lambda name: json.loads((folder / name).read_text("utf-8"))
+    lots = read("lots.json")
+    render = lambda doc: analysis_report.render(
+        read("analysis.json"), read("reuse_assessment.json"), doc, read("request_meta.json"),
+        (folder / "request.md").read_bytes(), {"linked_rules": []}).decode("utf-8")
+    plain = render(lots)
+    noticed = render({**lots, "contract_notices": [
+        {"lot": "SOL-002", "operation": OP, "motive": "SIN_CONTRATO"}]})
+    row = f"| SOL-002 | {OP} | ningún contrato versionado la sirve |"
+    assert "sin contrato de API" not in plain and row not in plain and row in noticed
 
 
 def test_the_stop_is_a_decision_that_resumes_with_the_contract(tmp_path, monkeypatch):
