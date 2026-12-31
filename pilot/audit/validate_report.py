@@ -114,7 +114,34 @@ def verification_checks(report: dict, report_file: Path) -> list[str]:
         reuse = json.loads(reuse_file.read_text("utf-8")) if reuse_file.exists() else None
     except (OSError, ValueError):
         return ["AUDIT_FINDING_VERIFICATION_INVALID:REUSE_UNREADABLE"]
-    return fv.check(data, report_file.parent.parent.name, report, reuse)[1]
+    errors = fv.check(data, report_file.parent.parent.name, report, reuse)[1]
+    return errors or _own_proof_pointers(data, report_file.parent)
+
+
+def _own_proof_pointers(data: dict, audit_dir: Path) -> list[str]:
+    """CHG-1237: in a finding closed on its own, the measured result and its
+    control exist in the captured files (check already bound those files to the
+    evidence of the row)."""
+    errors = []
+    for row in data["verifications"]:
+        for key in ("evidence_ref", "control_ref"):
+            ref = (row.get("defect_check") or {}).get(key)
+            if ref is None:
+                continue
+            file, _, pointer = ref.partition("#")
+            try:
+                node = json.loads((audit_dir / "evidence" / file.split("/audit/evidence/", 1)[1])
+                                  .read_text("utf-8"))
+                for part in pointer[1:].split("/"):
+                    part = part.replace("~1", "/").replace("~0", "~")
+                    if isinstance(node, list) and not part.isdigit():
+                        raise ValueError(part)
+                    node = node[int(part)] if isinstance(node, list) else node[part]
+            except (OSError, ValueError, KeyError, IndexError, TypeError):
+                errors.append("AUDIT_FINDING_VERIFICATION_INVALID:DEFECT_CHECK_EVIDENCE:"
+                              + row["finding"])
+                break
+    return errors
 
 
 def skill_checks(report: dict, skill_dir: Path, root: Path) -> list[str]:
