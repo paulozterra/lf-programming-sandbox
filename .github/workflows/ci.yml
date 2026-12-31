@@ -519,7 +519,7 @@ jobs:
       - name: T24.1 full CP3.6 replay, SHA-pinned route defect history and recovery wiring (offline)
         run: python3 -m pytest -q pilot/orchestrator/test_t24_1_sweep_and_attempts.py -p no:cacheprovider
       - name: T24 area write scope contract vs CP3.5 and immutable PASS replay (offline)
-        run: python3 -m pytest -q pilot/orchestrator/test_t24_scope_contract.py pilot/orchestrator/test_t24_integration_replay.py -p no:cacheprovider
+        run: python3 -m pytest -q pilot/orchestrator/test_t24_scope_contract.py pilot/orchestrator/test_t24_integration_replay.py pilot/orchestrator/test_chg1233_main_moved_relaunch.py -p no:cacheprovider
       - name: T23.1 native registration subfamilies and nonblocking Train sweep (offline)
         run: python3 -m pytest -q pilot/test_t23_1_registration_handoff.py -p no:cacheprovider
       - name: T23 all-area Python pins, route defect accounting and verified automatic replay (offline + isolated runtime)

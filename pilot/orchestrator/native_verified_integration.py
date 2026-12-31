@@ -54,6 +54,21 @@ def block(reason: str):
     raise IntegrationBlocked("CP35_" + reason)
 
 
+# CHG-1233: main advanced under this run. Both are raised before the branch,
+# the commit and the PR exist: nothing was published and nothing was judged,
+# so a new run on the current main starts from zero.
+MAIN_MOVED_CODES = frozenset({"CP35_MAIN_NOT_CURRENT",
+                              "CP35_MAIN_MOVED_BEFORE_PUBLICATION"})
+
+
+def report_main_moved(code: str) -> None:
+    """Tell the workflow (step output) that this stop allows a relaunch."""
+    target = os.environ.get("GITHUB_OUTPUT")
+    if code in MAIN_MOVED_CODES and target:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write("main_moved=true\n")
+
+
 def _safe_command_stderr(raw: bytes) -> str:
     """Bound diagnostics before logging; never expose GitHub credentials."""
     message = raw.decode("utf-8", errors="replace")
@@ -550,6 +565,8 @@ def main() -> int:
         print(json.dumps(publish(args.root, args.run_id, patch, status, proof),
                          sort_keys=True))
     except (IntegrationBlocked, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        if isinstance(exc, IntegrationBlocked):
+            report_main_moved(str(exc))
         print(str(exc) if isinstance(exc, IntegrationBlocked) else "CP35_INTEGRATION_BLOCKED",
               file=sys.stderr)
         return 1

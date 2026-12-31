@@ -235,6 +235,92 @@ def infra_retry_deferral(api, run: dict, jobs: list[dict], now: datetime | None 
     return None
 
 
+CP35_PATH = ".github/workflows/native-verified-integration.yml"
+
+
+def _cp35_rows(api, event: str) -> list[dict]:
+    listing = api.api("GET", "/actions/workflows/native-verified-integration.yml/runs"
+                             f"?event={event}&per_page=100")
+    rows = listing.get("workflow_runs") if isinstance(listing, dict) else None
+    return [row for row in rows or [] if isinstance(row, dict) and type(row.get("id")) is int]
+
+
+def _cp35_source(api, run: dict) -> int | None:
+    """The Worker PASS run a CP3.5 run integrates (its title names it)."""
+    from pilot.orchestrator.native_integration_replay import REPLAY_TITLE
+    title = str(run.get("display_title") or "")
+    match = REPLAY_TITLE.fullmatch(title)
+    if match:
+        return int(match.group(1))
+    listing = api.api("GET", "/actions/workflows/worker-native.yml/runs?status=success&per_page=100")
+    rows = listing.get("workflow_runs") if isinstance(listing, dict) else None
+    found = [row["id"] for row in rows or [] if isinstance(row, dict)
+             and type(row.get("id")) is int and "CP3.5 " + str(row.get("display_title")) == title]
+    return found[0] if len(found) == 1 else None
+
+
+def integration_retry_deferral(api, run: dict, jobs: list[dict],
+                               now: datetime | None = None) -> str | None:
+    """CHG-1233: hold the notice of a CP3.5 run that stopped before judging or
+    publishing anything while CP3.6 relaunches it (or still can). Same answers
+    and same one hour as infra_retry_deferral. The last allowed relaunch, or
+    one that never came, is notified as always. Two reads, only for such a run."""
+    if (str(run.get("path") or "").split("@")[0] != CP35_PATH
+            or run.get("conclusion") != "failure" or type(run.get("id")) is not int
+            or not isinstance(jobs, list) or len(jobs) != 1):
+        return None
+    try:
+        from pilot.orchestrator.native_infra_retry import RETRY_GRACE_SECONDS
+        from pilot.orchestrator.native_integration_replay import (
+            MAX_RELAUNCHES, replay_title, unjudged_failure)
+    except Exception:  # never block a notice on the classifier
+        return None
+    if unjudged_failure(jobs[0]) is None:
+        return None
+    source = _cp35_source(api, run)
+    if source is None:
+        return None
+    relaunches = [row for row in _cp35_rows(api, "workflow_dispatch")
+                  if row.get("display_title") == replay_title(source)]
+    # A cancelled relaunch delivered nothing and has no notice of its own: it
+    # spends the limit but never replaces this notice.
+    later = [row for row in relaunches if row["id"] > run["id"]]
+    if any(row.get("conclusion") not in ("cancelled", "skipped") for row in later):
+        return INFRA_RELAUNCHED
+    if len(relaunches) >= MAX_RELAUNCHES:
+        return None
+    try:
+        # After a cancelled relaunch, the hour for the next one starts again.
+        ended = max(datetime.fromisoformat(str(row.get("updated_at")).replace("Z", "+00:00"))
+                    for row in [run, *later])
+    except (ValueError, TypeError):
+        return None
+    now = now or datetime.now(timezone.utc)
+    if timedelta(0) <= now - ended < timedelta(seconds=RETRY_GRACE_SECONDS):
+        return INFRA_PENDING
+    return None
+
+
+def bound_integration_relaunch(api, run: dict) -> dict:
+    """CHG-1233: a failed relaunch "CP3.5 recovery native-run-N" names no task,
+    so its notice was lost. Give it the title of the automatic integration it
+    relaunches, only when that one failed too. A conflict replay (T46) comes
+    from an integration that succeeded and keeps its own notice."""
+    from pilot.orchestrator.native_integration_replay import REPLAY_TITLE, WORKER_PATH
+    match = REPLAY_TITLE.fullmatch(str(run.get("display_title") or ""))
+    if str(run.get("path") or "").split("@")[0] != CP35_PATH or match is None:
+        return run
+    source = api.api("GET", f"/actions/runs/{match.group(1)}")
+    if (not isinstance(source, dict) or source.get("conclusion") != "success"
+            or str(source.get("path") or "").split("@")[0] != WORKER_PATH):
+        return run
+    title = "CP3.5 " + str(source.get("display_title") or "")
+    if any(row.get("display_title") == title and row.get("conclusion") == "failure"
+           for row in _cp35_rows(api, "workflow_run")):
+        return dict(run, display_title=title)
+    return run
+
+
 def task_stage_issue(run: dict) -> int | None:
     """Bind worker and integration run titles to committed chain-plan tasks.
 
@@ -1179,9 +1265,11 @@ def check_run(api: Github, run: dict) -> str:
             run = dict(run, failure_code="BASE_NO_VERDE",
                        main_ci_url=(latest or {}).get("html_url"))
     deferred = infra_retry_deferral(api, run, jobs_obj.get("jobs", []))
+    if deferred is None:
+        deferred = integration_retry_deferral(api, run, jobs_obj.get("jobs", []))
     if deferred is not None:
         return deferred
-    outcome = emit(api, run, jobs_obj.get("jobs", []))
+    outcome = emit(api, bound_integration_relaunch(api, run), jobs_obj.get("jobs", []))
     if outcome == "RUTA_NO_ISSUE_ASSOCIATION":
         fallback = notify_global_cp36_sweep(api, run)
         if fallback != "RUTA_NOT_GLOBAL_CP36_SWEEP":
