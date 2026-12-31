@@ -13,27 +13,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          run-id: "52910865879"
+          run-id: "52910864236"
           github-token: ${{ github.token }}
           path: a
       - run: |
           python3 -I - <<'PY'
-          import json, os
-          def norm(p):
-              r = json.load(open(p))
-              return {"status": r["status"], "error": r["error"], "envelope": r["envelope"], "reuse": r["reuse_gate"],
-                      "rule": r["rule_gate"], "visible": r["worker_visible"], "format_fix": r["format_fix"].get("status"),
-                      "commands": [[c["name"], c["status"], c["reason"], c["returncode"]] for c in r["commands"]]}
-          bad = 0
-          for t in ("req1673backend1", "req1673frontend4"):
-              a, b = (norm(f"a/ensayo-{s}-{t}/precheck-report.json") for s in ("main", "rama"))
-              same = a == b; bad += not same
-              print("RESULTADO", t, "IGUAL" if same else "DISTINTO", b["status"], "reuse", b["reuse"]["status"], "rule", b["rule"]["status"], "comandos", len(b["commands"]))
-              for c in b["commands"]: print("  CMD", *c)
-              if not same: print(json.dumps([a, b])[:6000])
-          p = "a/ensayo-alterado-req1673backend1/precheck-report.json"
-          if os.path.exists(p):
-              r = norm(p); print("RESULTADO alterado", r["status"], r["error"], "comandos", len(r["commands"]))
-          else: print("RESULTADO alterado sin informe")
-          raise SystemExit(bad)
+          import json, glob
+          s = {k: json.load(open(glob.glob(f"a/side-dispatch-{k}/**/*.json", recursive=True)[0])) for k in ("base", "ref")}
+          n = [0, 0]
+          def walk(x, y, q=""):
+              if isinstance(x, dict) and isinstance(y, dict):
+                  for z in sorted(set(x) | set(y)): walk(x.get(z), y.get(z), q + "/" + z)
+              else:
+                  n[0] += 1
+                  if x != y: n[1] += 1; print("DIF", q, str(x)[:300], "|", str(y)[:300])
+          walk(s["base"], s["ref"]); print("RESULTADO campos", n[0], "distintos", n[1])
+          print("REF", json.dumps(s["ref"])[:3500])
           PY
