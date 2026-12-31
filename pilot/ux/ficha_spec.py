@@ -23,14 +23,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 from pilot.ux import derive_spec, visual_spec
 
 SOURCE = "FICHA_TOKENS"
-HEX = re.compile(r"#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?\Z")
 NO_BOX = {"element": [], "region": []}
 
 
@@ -38,67 +36,10 @@ class FichaSpecBlocked(ValueError):
     pass
 
 
-def css_color(value) -> str | None:
-    """#RRGGBB[AA] as the browser computes it: rgb(r, g, b) or rgba(r, g, b, a)."""
-    m = HEX.fullmatch(str(value or ""))
-    if not m:
-        return None
-    r, g, b = (int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
-    if m.group(2) is None or m.group(2).lower() == "ff":
-        return f"rgb({r}, {g}, {b})"
-    alpha = round(int(m.group(2), 16) / 255, 3)
-    return f"rgba({r}, {g}, {b}, {alpha:g})"
-
-
-def _px(value) -> str | None:
-    return f"{value:g}px" if isinstance(value, (int, float)) and not isinstance(value, bool) else None
-
-
-def _tables(visual: dict) -> dict:
-    light = {c["token"]: c.get("hex") for c in visual.get("colors") or [] if isinstance(c, dict)}
-    dark = {**light, **{c["token"]: c.get("hex") for c in visual.get("colors_dark") or [] if isinstance(c, dict)}}
-    return {"colors": {"LIGHT": light, "DARK": dark},
-            "type": {t["token"]: t for t in visual.get("typography") or [] if isinstance(t, dict)},
-            "size": {s["token"]: s.get("px") for s in visual.get("spacing_and_radius") or [] if isinstance(s, dict)},
-            "components": {c["token"]: c.get("bindings") or {} for c in visual.get("components") or []
-                           if isinstance(c, dict)}}
-
-
-def _type_styles(entry: dict) -> dict:
-    styles = {"font-size": _px(entry.get("size_px")), "line-height": _px(entry.get("line_height_px")),
-              "font-weight": str(entry["weight"]) if isinstance(entry.get("weight"), int) else None,
-              "font-family": entry.get("family") if isinstance(entry.get("family"), str) else None}
-    return {k: v for k, v in styles.items() if v}
-
-
-def _component_styles(bindings: dict, tables: dict, theme: str) -> dict:
-    colors = tables["colors"][theme]
-    radius = _px(tables["size"].get(bindings.get("radius")))
-    styles = {"color": css_color(colors.get(bindings.get("text"))),
-              "background-color": css_color(colors.get(bindings.get("background"))),
-              "border-radius": radius, "border-top-left-radius": radius}
-    styles.update(_type_styles(tables["type"].get(bindings.get("typography")) or {}))
-    return {k: v for k, v in styles.items() if v}
-
-
-def element_styles(token, tables: dict, theme: str) -> dict:
-    """Computed-style values the ficha fixes for an element token ({} if none)."""
-    if token in tables["components"]:
-        return _component_styles(tables["components"][token], tables, theme)
-    if token in tables["type"]:
-        return _type_styles(tables["type"][token])
-    return {}
-
-
-def tokened_elements(contract: dict) -> dict:
-    """{element code: token} of the VIGENTE elements whose token gives values."""
-    tables = _tables(contract.get("visual") or {})
-    out = {}
-    for element in (contract.get("context") or {}).get("elements") or []:
-        if isinstance(element, dict) and element.get("status", "VIGENTE") == "VIGENTE" \
-                and element_styles(element.get("component_token"), tables, "LIGHT"):
-            out[element["code"]] = element["component_token"]
-    return out
+css_color = visual_spec.css_color
+element_styles = visual_spec.element_styles
+tokened_elements = visual_spec.tokened_elements
+_tables = visual_spec.ficha_token_tables
 
 
 def measurements(contract: dict, viewports: list[dict], themes: list[str]) -> dict:
