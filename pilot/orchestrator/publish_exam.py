@@ -863,8 +863,10 @@ VISIBLE_START = {"cause": None}
 
 
 def _start_cause(output) -> str | None:
-    from pilot.orchestrator.exam_rounds import APP_START
+    from pilot.orchestrator.exam_rounds import APP_START, SUITE_FULL
     lines = _tail(output).split()
+    if lines and SUITE_FULL.fullmatch(lines[-1]):
+        return lines[-1]   # CHG-1246: the route's own cap, said as it is
     return lines[-1] if lines and lines[-1] in APP_START else None
 
 
@@ -1012,6 +1014,8 @@ VISUAL_HINT = ("EXAM_HINT_LOTE_VISUAL: este lote corre frontend-visual-suite. La
 def visual_hint(root: Path, request: str, task: str, code: str) -> bool:
     """Print VISUAL_HINT (stderr) for a visual lot's empty or visibly failing
     reference. Anything unreadable prints nothing: the verdict never changes."""
+    # CHG-1246: every group of the visible suite (frontend-visible-suite-2...) is that suite.
+    code = re.sub(r"(:frontend-visible-suite)-[2-9](?=:|\Z)", r"\1", code)
     if not any(code == c or code.startswith(c + ":") for c in VISUAL_HINT_CODES):
         return False
     from pilot.orchestrator.exam_rounds import APP_START

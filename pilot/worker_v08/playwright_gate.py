@@ -119,11 +119,18 @@ BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 MAX_CASES = 300          # CHG-1079 (owner 22/12/2026): 200 -> 300, the Home v3 with its variants
-# CHG-1245 (owner 31/12/2026): MAX_CASES is the cap of one file; the suite folder
-# adds up every characterization ever integrated and has its own. 291 cases took
-# about 141 s of SUITE_BUDGET_SECONDS in the slowest CI run seen: 450 would be
-# about 218 s of those 300 (600 would not fit safely).
+# CHG-1245: MAX_CASES is the cap of one file; one run over a suite folder has its
+# own. 291 cases took up to 143 s of SUITE_BUDGET_SECONDS in CI: 450 is about
+# 220 s of those 300 (600 does not fit).
 MAX_SUITE_CASES = 450
+# CHG-1246: the folder adds up every characterization ever integrated, so it is
+# run in groups of MAX_SUITE_CASES, in suite order: "--group 2/3" is the second
+# of three commands, each with its own app and time limit; "--group all" runs
+# every group in turn (CI). The groups are cut over the whole folder, so no case
+# is left out: a folder that needs more groups than declared is refused.
+MAX_SUITE_GROUPS = 4
+GROUP = re.compile(r"([1-9])/([1-9])\Z")
+TOO_MANY_CASES = "BROWSER_SUITE_TOO_MANY_CASES"   # followed by :<cases>:<cap>
 # CHG-1077 (owner 21/12/2026: what the visual spec defines must be enforceable).
 # All optional; a case without them is checked exactly as before.
 # - "setup": declarative steps, data only, that bring the page to a state
@@ -369,8 +376,9 @@ def _read_case_file(file: Path, cases: list, seen: set) -> None:
         cases.append(case)
 
 
-def load_suite(root: Path, suite: str) -> list[dict]:
-    """All *.json case files of a repository-relative suite directory."""
+def load_suite(root: Path, suite: str, groups: int = 1) -> list[dict]:
+    """All *.json case files of a repository-relative suite directory, up to
+    what ``groups`` runs hold (CHG-1246)."""
     rel = Path(suite)
     if rel.is_absolute() or ".." in rel.parts:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
@@ -381,11 +389,32 @@ def load_suite(root: Path, suite: str) -> list[dict]:
     for file in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         before = len(cases)
         _read_case_file(file, cases, seen)
-        if len(cases) - before > MAX_CASES:
-            raise BrowserBlocked("BROWSER_SUITE_INVALID")
-    if len(cases) > MAX_SUITE_CASES:
-        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+        _check_cap(len(cases) - before, MAX_CASES)
+    _check_cap(len(cases), groups * MAX_SUITE_CASES)
     return cases
+
+
+def groups_for(cases: int) -> int:
+    return -(-cases // MAX_SUITE_CASES)
+
+
+def suite_groups(root: Path, suite: str, group: str) -> list[list[dict]]:
+    """CHG-1246: the cases of ``--group``: one list per run ("all": every one)."""
+    match = GROUP.fullmatch(group)
+    if group != "all" and (match is None or int(match[1]) > int(match[2])
+                           or int(match[2]) > MAX_SUITE_GROUPS):
+        raise BrowserBlocked("BROWSER_SUITE_GROUP_INVALID")
+    cases = load_suite(root, suite, int(match[2]) if match else MAX_SUITE_GROUPS)
+    cut = [cases[i:i + MAX_SUITE_CASES] for i in range(0, len(cases), MAX_SUITE_CASES)]
+    if match is None:
+        return cut or [[]]
+    index = int(match[1]) - 1
+    return [cut[index] if index < len(cut) else []]
+
+
+def _check_cap(cases: int, cap: int) -> None:
+    if cases > cap:
+        raise BrowserBlocked(f"{TOO_MANY_CASES}:{cases}:{cap}")
 
 
 # CHG-1006: the visual suite of a screen lives in its ficha, beside the visual
@@ -402,8 +431,7 @@ def load_suite_file(root: Path, suite_file: str) -> list[dict]:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     cases, seen = [], set()
     _read_case_file(file, cases, seen)
-    if len(cases) > MAX_CASES:
-        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    _check_cap(len(cases), MAX_CASES)
     return cases
 
 
@@ -597,7 +625,42 @@ def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> l
         return _gone(page, case) or [_miss("visible", "visible", f"no visible en {timeout_ms} ms{http}")]
     if any(k in case for k in ("text", "title", "css", "box", *NEW_ASSERTIONS)) and passes_in_page(case, item):
         return []   # CHG-1080: every assertion proven in one call
+    if "text" in case and _wait_text(page, case, item):
+        # The text came later: the rest is measured on the page that has it.
+        if "count" in case and found.count() != case["count"]:
+            return [_miss("count", case["count"], found.count())]
     return _loaded_mismatches(page, case, item, timeout_ms)
+
+
+# CHG-1246: a page may show another text first in the same place (a session
+# check, a loading notice). A text that does not match yet is read again for a
+# short time; the value that counts is still the case's own, and a text that
+# never comes fails with the usual words. The waits that end without the text are
+# capped per suite, so many failing cases cannot use up its time. A mutated page
+# is never waited for (_assert_loaded); one loaded again to be mutated is, and
+# must pass first (_load_item).
+TEXT_WAIT_SECONDS = 3
+SUITE_TEXT_WAIT_SECONDS = 30
+_TEXT_WAIT = {"left": float(SUITE_TEXT_WAIT_SECONDS)}
+
+
+def _wait_text(page, case: dict, item) -> bool:
+    """True if the case's text was missing at first and then appeared."""
+    started, waited = time.monotonic(), False
+    deadline = started + min(TEXT_WAIT_SECONDS, _TEXT_WAIT["left"])
+    while True:
+        left = deadline - time.monotonic()
+        try:
+            if case["text"] in item.inner_text(timeout=max(1, int(left * 1000))):
+                return waited
+        except Exception:
+            pass   # replaced while it was read: read again, or measured below
+        if left <= 0:
+            if waited:
+                _TEXT_WAIT["left"] = max(0.0, _TEXT_WAIT["left"] - (time.monotonic() - started))
+            return False
+        waited = True
+        page.wait_for_timeout(min(50, left * 1000))   # the gate's own answers keep going out
 
 
 REDIRECT = "redirect"
@@ -1071,6 +1134,11 @@ def _load_item(page, case: dict, timeout_ms: int):
         raise BrowserBlocked("BROWSER_CASE_SETUP_FAILED:" + case["id"])
     item = page.locator(case["selector"]).first
     item.wait_for(state="visible", timeout=timeout_ms)
+    if "text" in case:
+        # CHG-1246: the case must pass here before it is mutated; without its
+        # text it would fail under any mutation and count as discriminating.
+        _wait_text(page, case, item)
+        _assert_loaded(page, case, item, timeout_ms)
     return item
 
 
@@ -1382,6 +1450,7 @@ def watch_stall(running: list, budget: float | None = None, exit_fn=None) -> thr
 def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[list[dict], int]:
     """Failures of every case, in suite order, and how many were not run."""
     failures, deadline = [], time.monotonic() + SUITE_BUDGET_SECONDS
+    _TEXT_WAIT["left"] = float(SUITE_TEXT_WAIT_SECONDS)   # CHG-1246
     PROGRESS.update(case=None, failures=failures, total=len(cases), done=0)
     ready = None   # CHG-1077: (page key) of a setup state the page is still in
     # CHG-1079: a page that sent the gate elsewhere despite its precondition
@@ -1706,12 +1775,38 @@ def _verify_once(root: Path, *, path: str, selector: str, text: str | None,
             _stop(proc)
 
 
+def run_cases(args, cases: list[dict]) -> None:
+    """One run of the suite: its own app and its own time limit."""
+    if not cases:
+        print("BROWSER_SUITE_NO_CASES")
+        return
+    # CHG-0761: a postponed case is reported, never run, never mutated
+    # (so it never counts as discriminating) and never silent.
+    context = suite_context()
+    postponed = [(case, pending_reason(case, context, args.root)) for case in cases]
+    postponed = [(case, why) for case, why in postponed if why is not None]
+    skipped = {case["id"] for case, _ in postponed}
+    for case, why in postponed:
+        print("BROWSER_CASE_PENDING " + json.dumps(
+            {"id": case["id"], "pending_lot": case["pending_lot"], "motivo": why},
+            ensure_ascii=False, separators=(",", ":")))
+    required = [case for case in cases if case["id"] not in skipped]
+    if required:
+        _EMULATED.clear()   # CHG-1246: a new run's page may get a closed page's id
+        verify(args.root, path="/", selector="body", text=None, title=None,
+               timeout_ms=args.timeout_ms, cases=required, mutate=args.mutation_check,
+               pending_lot=len(postponed))
+    print(f"BROWSER_SUITE: {len(required)} PASS, {len(postponed)} PENDING_LOT")
+    print("BROWSER_SUITE_PASS:" + str(len(required)))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--path", default="/")
     parser.add_argument("--selector")
     parser.add_argument("--suite", help="repository-relative folder of *.json cases")
+    parser.add_argument("--group", help="CHG-1246: <n>/<total> or all: the group of --suite to run")
     parser.add_argument("--suite-file", help="CHG-1006: a ficha's visual_tests.json")
     parser.add_argument("--mutation-check", action="store_true",
                         help="each css/box case must fail under in-page mutations")
@@ -1725,33 +1820,28 @@ def main() -> int:
         if args.suite is not None and args.suite_file is not None:
             raise BrowserBlocked("BROWSER_SUITE_INVALID")
         if args.suite is not None or args.suite_file is not None:
-            cases = (load_suite(args.root, args.suite) if args.suite is not None
-                     else load_suite_file(args.root, args.suite_file))
+            if args.group is not None and args.suite is None:
+                raise BrowserBlocked("BROWSER_SUITE_GROUP_INVALID")
+            runs = (suite_groups(args.root, args.suite, args.group) if args.group is not None
+                    else [load_suite(args.root, args.suite)] if args.suite is not None
+                    else [load_suite_file(args.root, args.suite_file)])
             if args.elements is not None or args.part_elements is not None:
                 if args.suite_file is None:
                     raise BrowserBlocked("BROWSER_SUITE_ELEMENTS_INVALID")
-                cases = filter_elements(cases, element_list(args.elements),
-                                        element_list(args.part_elements))
-            if not cases:
-                print("BROWSER_SUITE_NO_CASES")
-                return 0
-            # CHG-0761: a postponed case is reported, never run, never mutated
-            # (so it never counts as discriminating) and never silent.
-            context = suite_context()
-            postponed = [(case, pending_reason(case, context, args.root)) for case in cases]
-            postponed = [(case, why) for case, why in postponed if why is not None]
-            skipped = {case["id"] for case, _ in postponed}
-            for case, why in postponed:
-                print("BROWSER_CASE_PENDING " + json.dumps(
-                    {"id": case["id"], "pending_lot": case["pending_lot"], "motivo": why},
-                    ensure_ascii=False, separators=(",", ":")))
-            required = [case for case in cases if case["id"] not in skipped]
-            if required:
-                verify(args.root, path="/", selector="body", text=None, title=None,
-                       timeout_ms=args.timeout_ms, cases=required, mutate=args.mutation_check,
-                       pending_lot=len(postponed))
-            print(f"BROWSER_SUITE: {len(required)} PASS, {len(postponed)} PENDING_LOT")
-            print("BROWSER_SUITE_PASS:" + str(len(required)))
+                runs = [filter_elements(runs[0], element_list(args.elements),
+                                        element_list(args.part_elements))]
+            blocked = None
+            for number, cases in enumerate(runs, 1):
+                if args.group is not None:
+                    print(f"BROWSER_SUITE_GROUP:{args.group}:{number}:{len(cases)}", flush=True)
+                try:
+                    run_cases(args, cases)
+                except BrowserBlocked as exc:
+                    if len(runs) > 1:
+                        print(str(exc), file=sys.stderr)
+                    blocked = blocked or exc   # the other groups are still reported
+            if blocked is not None:
+                raise blocked
             return 0
         if not args.selector:
             raise BrowserBlocked("BROWSER_CASE_INVALID")

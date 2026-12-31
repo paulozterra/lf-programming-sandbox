@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1246",
+  "title": "La suite de pantalla se corre en grupos de 450 casos; dice cuándo no caben, T7 avisa y se espera el texto tardío",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "CHG-1245 dejó 159 lugares libres en la suite de pantalla (291 de 450); el examen #1732 se había bloqueado por ese tope y la prueba placeholder-message falla a ratos."
+  },
+  "reason": "**Decisión del owner (31/12/2026, 12:27, hora de Lima; respuesta «si a las 3» a la propuesta «Repartir las pruebas de pantalla en grupos, para no volver a llenar el tope, y corregir las tres mejoras guardadas»):** aprueba prepararlo en borrador. No incluye integrarlo.\n\n**Qué pasaba.** `frontend/visible-tests` acumula los casos de todos los pedidos y se corría de una vez, con un tope de 450. Un solo archivo puede traer 300, así que el siguiente pedido grande podía volver a llenarlo.\n\n**Qué cambia.**\n1. **Grupos.** La carpeta se corta en grupos de hasta 450 casos, en el orden de siempre. Cada grupo es un comando del lote (`--group <n>/<total>`) con su propio arranque y su límite de 300 s. El generador pone los grupos que hacen falta para los casos de hoy más un archivo de 300, así que lo que agregue un lote siempre cabe. Hasta 150 casos queda el comando de antes. Hoy, con 291, son dos comandos y el segundo termina enseguida porque no tiene casos. El CI corre todos (`--group all`). Tope: 4 grupos, 1800 casos.\n2. **Causa.** El rechazo por cantidad dice `BROWSER_SUITE_TOO_MANY_CASES:<casos>:<tope>`, también en el aviso público del examen.\n3. **Aviso de T7** si los casos mínimos de un lote de caracterización no caben (archivo de más de 300 o carpeta de más de 1800). Solo avisa.\n4. **Texto tardío.** La compuerta espera hasta 3 s a que aparezca el texto del caso. Las esperas que terminan sin él suman como mucho 30 s por grupo. Al recargar para mutar también espera y exige que el caso pase antes de mutarlo: sin eso, un caso débil contaba como bueno.\n\n**Es general.** Vale para cualquier pedido y pantalla.\n\n**Qué se conserva (regla 8).** Los mismos casos, comprobaciones, mutaciones y límites de tiempo. Se corta sobre la carpeta entera: ningún caso queda fuera, los identificadores repetidos se rechazan aunque caigan en grupos distintos, y si faltan grupos se rechaza. Sin `--group`, el comando sigue con su tope de 450. La suite visual de una ficha no se suma a esta carpeta y no cambia.\n\n**Qué se comporta distinto.** Un texto correcto que aparece tarde y luego desaparece ahora puede pasar; antes fallaba. Con más de 450 casos, si falla el primer grupo el Worker no corre el segundo, así que el programador ve primero los fallos del primero. Cada grupo con casos suma un arranque y hasta 300 s al lote. Los lotes FRONTEND pendientes al integrar esto reciben los comandos nuevos por la renovación de plan de siempre (T26).\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1246_suite_groups.py`.\n\n**Lo que no se probó.** Una suite real de más de 450 casos, un examen y un Worker reales con dos comandos de la suite.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/context_fit_notice.py",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/exam_rounds.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1119_generator_profile.py",
+      "pilot/orchestrator/test_chg1246_suite_groups.py",
+      "pilot/orchestrator/visible_suite_room.py",
+      "pilot/ux/test_chg1079_session_gate.py",
+      "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_chg1245_suite_cap.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1246.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}
