@@ -11,6 +11,8 @@ that answers, for a NEW request:
   has inherited audit defects; a receipt without it is replayed as it was.
 * for_lot: which inherited defects belong to a lot (its area, its rule and
   the defect's file among the files the lot writes).
+* outside_scope (CHG-1241): the files a proposed correction needs and its lot
+  may not write, once the plan is final. Only reported, in both modes.
 * detail: the auditor's own text of a defect. The report is identified by the
   git blob the policy recorded, so the same receipt always gives the same text.
 
@@ -160,6 +162,11 @@ def detail(root: Path, reuse, defect: dict) -> dict:
                 "control": _text(_dict(row.get("negative_test")).get("description"))}}
 
 
+def _writable(path: str, writes) -> bool:
+    """A proposed file the lot writes, or a folder where it writes one."""
+    return path in writes or any(w.startswith(path.rstrip("/") + "/") for w in writes)
+
+
 def lot_details(root: Path, reuse, *, area: str, requirement_ids, write_paths) -> list[dict]:
     """The defects of a lot with their text, and the files the auditor proposed
     to change that this lot may not write."""
@@ -167,6 +174,41 @@ def lot_details(root: Path, reuse, *, area: str, requirement_ids, write_paths) -
     out = []
     for defect in for_lot(reuse, area=area, requirement_ids=requirement_ids, write_paths=write_paths):
         row = detail(root, reuse, defect)
-        row["proposed_files_outside_the_lot"] = [p for p in row["proposed_files"] if p not in writes]
+        row["proposed_files_outside_the_lot"] = [p for p in row["proposed_files"] if not _writable(p, writes)]
         out.append(row)
+    return out
+
+
+def outside_scope(root: Path, reuse, lots) -> list[dict]:
+    """CHG-1241: the inherited defects whose proposed correction needs a file
+    that no lot correcting them may write. Each file names the other lots of
+    the plan that write it ([] = none does). The write scope is never widened
+    here. A report that cannot be read gives ``problem`` and no files."""
+    lots = [lot for lot in lots or [] if isinstance(lot, dict)]
+    found: dict[tuple[str, str], dict] = {}
+    for lot in lots:
+        if lot.get("lot_kind"):   # a characterization lot corrects nothing
+            continue
+        for defect in for_lot(reuse, area=lot.get("area"), requirement_ids=lot.get("requirement_ids"),
+                              write_paths=lot.get("write_paths")):
+            found.setdefault((defect["finding"], defect["rule_code"]),
+                             {"defect": defect, "lots": []})["lots"].append(lot)
+    out = []
+    for (finding, rule), entry in sorted(found.items()):
+        own = [lot["id"] for lot in entry["lots"]]
+        row = {"finding": finding, "rule_code": rule, "area": entry["defect"]["area"], "lots": own, "files": []}
+        try:
+            proposed = detail(root, reuse, entry["defect"])["proposed_files"]
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            out.append({**row, "problem": str(exc) if isinstance(exc, InheritedDefectsInvalid)
+                        else type(exc).__name__})
+            continue
+        writes = {p for lot in entry["lots"] for p in lot.get("write_paths") or []}
+        for path in dict.fromkeys(proposed):
+            if not _writable(path, writes):
+                row["files"].append({"path": path, "other_lots": [
+                    lot["id"] for lot in lots
+                    if lot["id"] not in own and _writable(path, lot.get("write_paths") or [])]})
+        if row["files"]:
+            out.append(row)
     return out

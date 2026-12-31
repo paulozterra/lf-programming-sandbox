@@ -109,50 +109,62 @@ def body(report: dict) -> str:
     return "\n".join(lines)
 
 
-def notify(root: Path, report_file: Path, repo: str, gh=notices._gh) -> str:
+def post_once(root: Path, report_file: Path, repo: str, gh, *, prefix: str, valid, sign, text) -> str:
+    """Comment a T7 report once on its open request issue; ``prefix`` names the
+    outcome (shared with inherited_scope_notice, CHG-1241)."""
     report = json.loads(report_file.read_text("utf-8"))
     slug = report.get("request")
     match = notices.SLUG.fullmatch(slug) if isinstance(slug, str) else None
     if (match is None or not notices.SHA.fullmatch(str(report.get("base_sha")))
-            or report_file.name != slug + ".json" or not (report.get("lots") or report.get("error"))):
-        return "CONTEXT_FIT_NOTICE_REPORT_INVALID"
+            or report_file.name != slug + ".json" or not valid(report)):
+        return prefix + "_REPORT_INVALID"
     number = int(match.group(1))
     from pilot.config.project_config import storage_path
     meta = json.loads((storage_path("requests_root", root=root) / slug
                        / "request_meta.json").read_text("utf-8"))
     if meta.get("issue") != number:
-        return "CONTEXT_FIT_NOTICE_ISSUE_INVALID"
+        return prefix + "_ISSUE_INVALID"
     issue = gh([f"repos/{repo}/issues/{number}"])
     if (not isinstance(issue, dict) or issue.get("pull_request") or issue.get("state") != "open"
             or route_identity.LABEL_REQUEST not in {x.get("name") for x in issue.get("labels", [])}):
-        return "CONTEXT_FIT_NOTICE_ISSUE_NOT_OPEN"
+        return prefix + "_ISSUE_NOT_OPEN"
     comments = gh(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"])
     flat = [c for page in comments or [] for c in (page if isinstance(page, list) else [page])]
-    if any(marker(report) in str(c.get("body", "")) and (c.get("user") or {}).get("login")
+    if any(sign(report) in str(c.get("body", "")) and (c.get("user") or {}).get("login")
            == route_identity.ACTIONS_BOT for c in flat if isinstance(c, dict)):
-        return "CONTEXT_FIT_NOTICE_ALREADY_POSTED"
-    gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": body(report)})
-    return "CONTEXT_FIT_NOTICE_POSTED"
+        return prefix + "_ALREADY_POSTED"
+    gh(["-X", "POST", f"repos/{repo}/issues/{number}/comments"], {"body": text(report)})
+    return prefix + "_POSTED"
 
 
-def main(argv=None) -> int:
+def notify(root: Path, report_file: Path, repo: str, gh=notices._gh) -> str:
+    return post_once(root, report_file, repo, gh, prefix="CONTEXT_FIT_NOTICE", sign=marker, text=body,
+                     valid=lambda report: report.get("lots") or report.get("error"))
+
+
+def run(argv, prefix: str, post) -> int:
+    """The step: ``post`` for each report T7 left; none, no GitHub call."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--reports", type=Path, required=True)
     args = parser.parse_args(argv)
     files = sorted(args.reports.glob("req-*.json")) if args.reports.is_dir() else []
     if not files:
-        print("CONTEXT_FIT_NOTICE_NONE")
+        print(prefix + "_NONE")
         return 0
     failed = False
     for report_file in files:
         try:
-            outcome = notify(args.root.resolve(), report_file, route_identity.ROUTE_REPO)
+            outcome = post(args.root.resolve(), report_file, route_identity.ROUTE_REPO)
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError,
                 subprocess.SubprocessError) as exc:
-            outcome, failed = "CONTEXT_FIT_NOTICE_FAILED:" + type(exc).__name__, True
+            outcome, failed = prefix + "_FAILED:" + type(exc).__name__, True
         print(report_file.stem + ":" + outcome)
     return 1 if failed else 0
+
+
+def main(argv=None) -> int:
+    return run(argv, "CONTEXT_FIT_NOTICE", notify)
 
 
 if __name__ == "__main__":

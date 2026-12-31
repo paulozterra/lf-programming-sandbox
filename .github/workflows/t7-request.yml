@@ -73,6 +73,8 @@ jobs:
           LF_UX_REPORT_DIR: ${{ runner.temp }}/ux-stage
           # CHG-1236: T7 leaves here the lots it could not register in a dry run.
           LF_CONTEXT_FIT_REPORT_DIR: ${{ runner.temp }}/context-fit
+          # CHG-1241: T7 leaves here the corrections that need a file outside their lot.
+          LF_INHERITED_SCOPE_REPORT_DIR: ${{ runner.temp }}/inherited-scope
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -149,6 +151,12 @@ jobs:
         if: always()
         continue-on-error: true
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/context_fit_notice.py --root . --reports "$RUNNER_TEMP/context-fit"
+      - name: Publish the inherited defects whose correction exceeds their lot
+        # CHG-1241: warning only, never changes the admission's outcome. No
+        # report (the normal case): no GitHub call.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/inherited_scope_notice.py --root . --reports "$RUNNER_TEMP/inherited-scope"
       - name: Never silent - publish FICHA_REVISION_NO_DISPONIBLE when the ficha notice failed
         if: always() && steps.ficha_notice.outcome == 'failure'
         continue-on-error: true

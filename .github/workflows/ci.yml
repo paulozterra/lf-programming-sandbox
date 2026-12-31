@@ -618,6 +618,9 @@ jobs:
       # CHG-1240: the closure lists each inherited audit defect (SHADOW shows it, ENFORCED blocks).
       - name: CHG-1240 inherited defects at the closure
         run: python3 -m pytest -q pilot/orchestrator/test_chg1240_inherited_closure.py -p no:cacheprovider
+      # CHG-1241: at planning, T7 says which inherited defect needs a file outside its lot (warning).
+      - name: CHG-1241 a correction that exceeds its lot is said at planning
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1241_inherited_scope.py -p no:cacheprovider
       # CHG-1223 (E2-c): the saly destination, off, accepting only SALY-LOGIN-B2B.
       - name: CHG-1223 saly destination (off) and its fichas
         run: python3 -m pytest -q pilot/config/test_chg1223_destino_saly.py -p no:cacheprovider

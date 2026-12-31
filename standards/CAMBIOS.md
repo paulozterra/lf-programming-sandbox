@@ -666,6 +666,7 @@
 | CHG-1238 | ADDITIVE | El lote recibe cada defecto heredado con lo esperado y la prueba del auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1717 |
 | CHG-1239 | ADDITIVE | El examen tiene un caso por cada defecto heredado, o el motivo de no poder probarlo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1718 |
 | CHG-1240 | ADDITIVE | El cierre del pedido revisa cada defecto heredado, en modo aviso |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1721 |
+| CHG-1241 | ADDITIVE | Al planificar, avisa si corregir un defecto heredado necesita un archivo fuera de su lote |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1728 |
 | CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
 | CHG-1244 | EDITORIAL | La prueba del clon del programador no compite con el mantenimiento de git |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1727 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
