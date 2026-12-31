@@ -1063,6 +1063,15 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                 if not reexamine_valid(reexamine):
                     fail("REUSE_SOURCE_REPLAY_DRIFT")
                 replay={**replay,"reexamine_rewritten":dict(reexamine)}
+            # CHG-1238: a new request with inherited audit defects records how
+            # they are treated; older receipts have none and replay as before.
+            inherited=ledger.get("inherited_defects") if isinstance(ledger,dict) else None
+            if inherited is not None:
+                from pilot.orchestrator import inherited_defects
+                if (not inherited_defects.policy_valid(inherited)
+                        or not inherited_defects.audit_defects(policy)):
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
+                replay={**replay,"inherited_defects":dict(inherited)}
             # CHG-1020: a receipt written in the ENFORCED mode replays its own
             # equivalence verdict (git only: delta, fingerprints and the
             # migrations' sha256 at its base commit); a drift stops here.

@@ -65,7 +65,14 @@ jobs:
         run: npm ci --ignore-scripts
         working-directory: frontend
       - name: Integrate PASS artifact into a draft PR with C9 and head-specific CI
+        id: integrate
         run: python3 -m pilot.workflow_entrypoint pilot/orchestrator/native_verified_integration.py --run-id "$NATIVE_RUN_ID"
+      - name: main avanzó antes de publicar (nada publicado, se relanza con tope)
+        # CHG-1233: this step only runs when main advanced before anything was
+        # published. CP3.6 and the watchdog read that it ran (never the log)
+        # to relaunch this integration on the new main, at most twice.
+        if: failure() && steps.integrate.outputs.main_moved == 'true'
+        run: echo "CP35_MAIN_MOVED_NOTHING_PUBLISHED"
       - name: Never approve or label ready-to-merge automatically
         if: always()
         run: |
