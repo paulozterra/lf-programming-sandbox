@@ -22,6 +22,8 @@ class MergeRetry(unittest.TestCase):
                 if isinstance(item, Exception):
                     raise item
                 return item
+            if path.startswith("/actions/runs?head_sha="):
+                return {"workflow_runs": []}  # CHG-1234: nothing waits for approval
             return pr_reads.pop(0)
 
         with mock.patch.object(train, "api", side_effect=api), \

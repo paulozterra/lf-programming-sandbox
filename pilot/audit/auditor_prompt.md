@@ -11,6 +11,8 @@ La entrada está en `pilot/runs/{request}/audit/audit_input_v2.json`.
    No modifiques ningún otro archivo del repositorio: un paso posterior lo rechaza.
    Si `pilot/runs/{request}/reuse_assessment.json` trae `finding_policy.open_defects`, escribe también
    `finding_verifications.json` (AUDITOR.md §3.5): CORREGIDO o SIGUE_ABIERTO para cada uno.
+   Un defecto que ya no se reproduce se cierra aunque otra parte de su regla falle, con `defect_check` y
+   `rest_in` (formato V2, CHG-1237).
 3. Un hallazgo es CONFIRMED solo si ejecutaste su reproductor (positivo y negativo).
    Mide lo que se pueda medir. Sin ejecución: HYPOTHESIS.
 4. Antes de terminar, ejecuta y deja en PASS:

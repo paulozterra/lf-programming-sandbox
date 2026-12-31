@@ -313,7 +313,8 @@ class CheckRecoveryTests(unittest.TestCase):
         repo = "paulozterra/lf-programming-sandbox"
         name = train.REQUIRED[-1]
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         job = {"id": 22, "run_id": 11, "head_sha": sha, "name": name,
                "status": "in_progress", "conclusion": "success",
                "check_run_url": "https://api.github.com/repos/example/check-runs/22"}
@@ -332,7 +333,8 @@ class CheckRecoveryTests(unittest.TestCase):
         repo = "paulozterra/lf-programming-sandbox"
         name = train.REQUIRED[-1]
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         job = {"id": 22, "run_id": 11, "head_sha": sha, "name": name,
                "status": "completed", "conclusion": "success",
                "check_run_url": "https://api.github.com/repos/example/check-runs/22"}
@@ -385,7 +387,8 @@ class CheckRecoveryTests(unittest.TestCase):
         repo = "paulozterra/lf-programming-sandbox"
         name = train.REQUIRED[-1]
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         job = {"id": 22, "run_id": 11, "head_sha": sha, "name": name,
                "status": "in_progress", "conclusion": "success",
                "check_run_url": "https://api.github.com/repos/example/check-runs/22"}
@@ -430,7 +433,8 @@ class CheckRecoveryTests(unittest.TestCase):
         two = dict(stuck, **{other: dict(green[other], status="in_progress")})
         slow = dict(stuck, **{name: dict(stuck[name], conclusion=None)})
         run = {"id": 11, "head_sha": sha, "status": "completed",
-               "conclusion": "success", "head_repository": {"full_name": repo}}
+               "conclusion": "success", "head_repository": {"full_name": repo},
+               "updated_at": "2020-01-01T00:00:00Z"}  # CHG-1234: ended long ago
         cases = [
             ("grace", stuck, 180, "CHECK_INCONSISTENT_UNRECOVERED", "GRACE_NOT_MET", 0),
             ("multiple", two, 240, "CHECK_INCONSISTENT_UNRECOVERED", "MULTIPLE_CHECKS", 0),
