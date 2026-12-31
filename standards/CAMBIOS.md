@@ -617,7 +617,7 @@
 | CHG-1128 | ADDITIVE | E3 A4: composite_source.py arma el espacio de trabajo de un producto de otro repositorio (nadie lo usa todavía) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1656 |
 | CHG-1131 | ADDITIVE | Skill quarkus-hexagonal 0.3.1: Saly devuelve sus errores como ProblemDetail (RFC 9457) | skill 0.3.0 → 0.3.1 | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1658 |
 | CHG-1132 | EDITORIAL | Cierres del owner de 10 hallazgos ya corregidos y verificados por auditorías posteriores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1661 |
-| CHG-1143 | ADDITIVE | E3 B4: rama de un lote verificado en el repositorio de su producto |  |  |  |
+| CHG-1143 | ADDITIVE | E3 B4: rama de un lote verificado en el repositorio de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1725 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
