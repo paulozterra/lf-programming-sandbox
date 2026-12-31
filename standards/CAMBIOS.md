@@ -670,7 +670,7 @@
 | CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
 | CHG-1244 | EDITORIAL | La prueba del clon del programador no compite con el mantenimiento de git |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1727 |
 | CHG-1245 | ADDITIVE | La suite de pantalla tiene su propio tope de 450 casos; cada archivo sigue con 300 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1734 |
-| CHG-1246 | ADDITIVE | La suite de pantalla se corre en grupos de 300 casos; dice cuándo no caben, T7 avisa y se espera el texto tardío |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1736 |
+| CHG-1246 | ADDITIVE | La suite de pantalla se corre en grupos de 300 casos; dice cuándo no caben, T7 avisa y se espera el texto tardío |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1736 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
