@@ -1,0 +1,47 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1144",
+  "title": "E3 D6: el nombre, las carpetas y el perfil del programador salen del proyecto activo",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (31/12/2026): preparar en borrador la conexión de la ruta con el repositorio de Saly. No incluye integrar, encender saly ni escribir en saly-main."
+  },
+  "reason": "Primero de cinco cambios para conectar la ruta con el producto `saly` (decisión D6 del owner: cada producto usa su propio nombre de proyecto). Hasta ahora un lote de `saly` se habría planificado con el nombre, las carpetas y el perfil Spring del sandbox.\n\n**Qué cambia.**\n- **Nombre:** `project_config.project_ref()`. El sandbox conserva el histórico; un producto usa su propio identificador. Lo toman `atomize`, `context_fit`, `publish_exam` y el selector.\n- **Carpetas por área:** las de un producto salen de su configuración (`areas.project_roots`), una por área; si hay dos o ninguna se detiene (ATOM_PROJECT_PATTERN_AMBIGUOUS). El selector siembra las del proyecto activo.\n- **Perfil del programador:** `atomize_routes/<proyecto>.json` (V2) declara `area_to_profile`. `saly` usa para BACKEND, CONTRATO e INFRA el rol Java sin framework que el selector ya trae fijado; Quarkus entra por la skill fijada en CHG-1140. No se modifica ningún archivo fijado de LF.\n- **Registro:** un examen o una llamada que nombra otro proyecto de la ruta se detiene (CP34_PROJECT_REF_MISMATCH).\n- **Huella de las reglas:** la de un producto cubre las reglas en efecto, incluidas sus propias carpetas.\n\n**Regla 8.** Para el sandbox: mismo nombre, mismas reglas, misma huella, mismos INSERT del selector y mismos perfiles aceptados; el perfil Java sin framework sigue rechazado. Dos pruebas de CHG-1208 que fijaban el texto del código ahora comprueban el valor.\n\n**Sin probar.** Un pedido real de `saly`: el destino sigue apagado. El selector real se probó con un pedido ficticio de DATA y BACKEND. Los ensayos de `pilot/rehearsal` siguen usando el nombre del sandbox. FRONTEND de `saly` sigue sin rutas y se detiene con ATOM_ROUTES_AREA_NOT_DECLARED.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/project_config.py",
+      "pilot/orchestrator/atomize.py",
+      "pilot/orchestrator/atomize_routes/saly.json",
+      "pilot/orchestrator/context_fit.py",
+      "pilot/orchestrator/native_lot_binding.py",
+      "pilot/orchestrator/native_lot_registration.py",
+      "pilot/orchestrator/plan_lots.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/selector_db.py",
+      "pilot/orchestrator/test_chg1144_project_identity.py",
+      "pilot/test_chg1208_identity_zone4a.py",
+      "pilot/test_chg1209_identity_zone4b.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1144.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

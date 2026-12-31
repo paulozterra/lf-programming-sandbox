@@ -104,12 +104,38 @@ def _rules():
     if path.is_symlink() or not path.is_file():
         raise AtomBlocked("ATOM_ROUTES_PROJECT_MISSING:" + name)
     own = json.loads(path.read_text("utf-8"))
-    if (set(own) != {"schema_version", "service", "routes", "backend_classes"}
-            or own["schema_version"] != "LF_PROJECT_ATOMIZE_ROUTES_V1"
-            or not isinstance(own["routes"], dict) or not isinstance(own["backend_classes"], list)):
+    if (set(own) != {"schema_version", "service", "routes", "backend_classes",
+                    "area_to_profile"}
+            or own["schema_version"] != "LF_PROJECT_ATOMIZE_ROUTES_V2"
+            or not isinstance(own["routes"], dict) or not isinstance(own["backend_classes"], list)
+            or not isinstance(own["area_to_profile"], dict)):
         raise AtomBlocked("ATOM_ROUTES_PROJECT_INVALID:" + name)
     return {**rules, "service": own["service"], "routes": own["routes"],
-            "backend_classes": own["backend_classes"]}
+            "backend_classes": own["backend_classes"],
+            "project_patterns": _own_patterns(rules, name),
+            "profile_resolution": {**rules["profile_resolution"],
+                                   "project_ref": project_config.project_ref(name),
+                                   "area_to_profile": own["area_to_profile"]}}
+
+
+def _own_patterns(rules, name):
+    """CHG-1144 (D6): a product's path prefix per area is the one its project
+    configuration declares; two or none cannot name the area of a file."""
+    from pilot.config import project_config
+    patterns = {}
+    for area in rules["order"]:
+        found = project_config.area_project_roots(area, name)
+        if len(found) != 1:
+            raise AtomBlocked("ATOM_PROJECT_PATTERN_AMBIGUOUS:" + area)
+        patterns[area] = found[0]
+    return patterns
+
+
+def _rules_sha256(rules):
+    """The sandbox keeps the digest of the shared file; a product's rules also
+    come from its own files, so its digest covers the rules in effect."""
+    raw = RULES.read_bytes() if rules == _shared_rules() else canonical(rules)
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _project_file_limit() -> int:
@@ -532,7 +558,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
            if reuse_assessment is not None else {}),
         "schema_version": "T1_ATOMIZED_INPUTS_V1",
         "simulation_only": True,
-        "project_ref": route_identity.PROJECT_REF,
+        "project_ref": rules["profile_resolution"]["project_ref"],
         "target_binding": {
             "repo_full_name": REPO,
             "base_head_sha": base_head_sha,
@@ -540,5 +566,5 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
         },
         "atoms": rows,
         "provenance": provenance,
-        "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(),
+        "rules_sha256": _rules_sha256(rules),
     }
