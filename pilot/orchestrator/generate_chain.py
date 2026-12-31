@@ -551,6 +551,9 @@ def contract_skeleton(root, run, module, requirement_ids):
 
 
 CONTRACT_REUSE_KEYS={"path","sha256","validated_with"}
+# CHG-1321: the lot names its module's contract in a request that builds only
+# one area (no skeleton to validate it against: plan_lots._own_contract_links).
+OWN_CONTRACT="own_module_contract"
 CHARACTERIZATION_REF_KEYS={"suite_path","suite_sha256","characterized_files",
                            "characterized_requirement_ids","coverage"}
 _HEX64=re.compile(r"[0-9a-f]{64}")
@@ -588,7 +591,7 @@ def _reused_contracts(root, lots, contract_by_path):
                 or not _repo_path(ref) or not ref.endswith(".openapi.yaml")
                 or not isinstance(reuse["path"],str) or reuse["path"]!=ref
                 or not isinstance(reuse["sha256"],str) or not _HEX64.fullmatch(reuse["sha256"])
-                or reuse["validated_with"]!="contract_validate"
+                or reuse["validated_with"] not in ("contract_validate",OWN_CONTRACT)
                 or lot.get("area") not in ("BACKEND","FRONTEND")
                 or not isinstance(module,str) or not module
                 or ref in contract_by_path or reused.get(ref,module)!=module):
