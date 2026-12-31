@@ -624,6 +624,7 @@
 | CHG-1144 | ADDITIVE | E3 D6: el nombre, las carpetas y el perfil del programador salen del proyecto activo |  |  |  |
 | CHG-1145 | ADDITIVE | E3: el registro, el sello y el paquete de un lote de otro repositorio salen del código de su producto |  |  |  |
 | CHG-1146 | ADDITIVE | E3: el examen de un lote de otro repositorio se escribe, se comprueba y se ensaya con el código de su producto |  |  |  |
+| CHG-1147 | ADDITIVE | E3: integración de un lote en el repositorio de su producto y paso al lote siguiente, sin escribir todavía |  |  |  |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
