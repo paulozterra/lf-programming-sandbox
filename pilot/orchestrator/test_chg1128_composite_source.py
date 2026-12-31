@@ -334,4 +334,6 @@ def test_only_the_worker_s_remote_lots_use_it():
                           ".github/workflows/ci.yml",      # its own test and its informative run
                           "pilot/orchestrator/composite_lot.py",      # CHG-1142
                           "pilot/orchestrator/test_chg1142_composite_lot.py",
-                          "pilot/worker_v08/lot_preflight.py"}
+                          "pilot/worker_v08/lot_preflight.py",
+                          "pilot/orchestrator/remote_branch.py",      # CHG-1143, without consumers
+                          "pilot/orchestrator/test_chg1143_remote_branch.py"}
