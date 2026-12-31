@@ -1398,7 +1398,7 @@ def gate_source(root: Path, a):
         spec, artifacts = gate.simulated_registration(
             ROOT, root, a.request, a.task, a.worktree, base,
             **({} if remote is None else {"request_root": root}),
-            project=getattr(a, "project_ref", None) or route_identity.PROJECT_REF)
+            project=getattr(a, "project_ref", None) or project_ref())
     except gate.GateSpecUnresolved as exc:
         raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
     if plan_unverified:

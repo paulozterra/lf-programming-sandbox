@@ -12,7 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from pilot.orchestrator.reuse_assessment import index, JAVA_TYPE, JAVA_MAPPING, METHODS
+from pilot.orchestrator.reuse_assessment import (index, JAVA_TYPE, JAVA_MAPPING, METHODS,
+                                                   http_prefix, jax_endpoints)
 
 
 class DuplicateComponent(ValueError):
@@ -358,6 +359,13 @@ def check(root: Path, patch: str, reuse_context: list[dict],
             continue
         if any(line.startswith("@@ ") for line in diff):
             before, after = _postimage(root, path, diff)
+            # CHG-1148: a Jakarta REST route is read from the whole class.
+            prefix = http_prefix(root)
+            for verb, route in sorted(set(jax_endpoints(after, prefix)) - set(jax_endpoints(before, prefix))):
+                key = verb + " " + route
+                if existing_endpoints.get(key, path) != path:
+                    raise DuplicateComponent("DUPLICA_COMPONENTE_EXISTENTE:endpoint:" + key +
+                                             ":" + existing_endpoints[key])
             previous = Counter((method, body) for method, body in _methods_with_body(before))
             for method, body in _methods_with_body(after):
                 if previous[(method, body)]:

@@ -118,6 +118,14 @@ def _rules():
                                    "area_to_profile": own["area_to_profile"]}}
 
 
+def _routes_ref():
+    """CHG-1148: the file that declares where the active project's code goes."""
+    from pilot.config import project_config
+    name = project_config.active_project(root=project_config.CONFIG_ROOT)
+    return ("pilot/orchestrator/" + RULES.name if name == project_config.LEGACY_COMMANDS_PROJECT
+            else f"pilot/orchestrator/atomize_routes/{name}.json")
+
+
 def _own_patterns(rules, name):
     """CHG-1144 (D6): a product's path prefix per area is the one its project
     configuration declares; two or none cannot name the area of a file."""
@@ -413,7 +421,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
                     "scope_id": {"source": "A9.scope_proposals", "value": scope_id},
                     "front_id": {"source": "A9.material_fronts", "value": front["front_id"]},
                     "area": area_source,
-                    "paths": {"source": "pilot/orchestrator/atomize_rules_v1.json",
+                    "paths": {"source": _routes_ref(),
                               "route": area, "functional_module": module,
                               "java_package_token": _java_module(module) if area == "BACKEND" else None},
                     "business_outcome": {"source": "A9.requirements",
@@ -509,7 +517,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
     # only if checked-out manifests/configuration lack a required dependency.
     from pilot.orchestrator import infra_lot
     try:
-        infra = infra_lot.infra_atom(package, rows)
+        infra = infra_lot.infra_atom(package, rows, infra_lot.base_root(root))
     except infra_lot.DependencyBlocked as exc:
         raise AtomBlocked(str(exc)) from exc
     if infra is not None:

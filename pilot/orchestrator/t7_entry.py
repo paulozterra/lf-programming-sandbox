@@ -9,9 +9,10 @@ from __future__ import annotations
 import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
-from pilot.config.project_config import storage_path, storage
+from pilot.config.project_config import LEGACY_COMMANDS_PROJECT, active_project, storage_path, storage
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import os
@@ -232,6 +233,8 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     baseline_context = None
     if (not (folder/"lots.json").exists() and re.fullmatch(r"req-[1-9][0-9]*",slug)
             and os.environ.get("GITHUB_REPOSITORY")==route_identity.ROUTE_REPO
+            # CHG-1148: that evidence is of this repository's code, not of a product's.
+            and active_project()==LEGACY_COMMANDS_PROJECT
             and (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))):
         from pilot.orchestrator.pg06_baseline import plan_capture,actions_archive
         from pilot.orchestrator.request_lifecycle import github_issue_api,RequestStateError
@@ -278,6 +281,21 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def admit(root: Path, slug: str, base_sha: str, *, fetch=None) -> dict:
+    """CHG-1148: ``process`` on the code the request is about. The sandbox's is
+    ``root``, as always (no network). A request whose product lives in another
+    repository is analysed and planned on a disposable tree with that product's
+    main (remote_chain.plan_tree), under its configuration and with its name in
+    the local selector; only what T7 writes for the request comes back."""
+    from pilot.orchestrator.remote_chain import open_chain, plan_tree
+    with open_chain(root, slug, fetch=fetch) as chain, plan_tree(root, chain) as tree:
+        if chain is not None:
+            from pilot.orchestrator import selector_db
+            with contextlib.redirect_stdout(sys.stderr):
+                selector_db.seed_t1_patterns()
+        return process(tree, slug, base_sha)
 
 
 def _inherited_scope(root: Path, slug: str, reuse: dict, lots: dict, chain: dict, base_sha: str) -> None:
@@ -719,7 +737,7 @@ def main() -> int:
     parser.add_argument("--base-head-sha", required=True)
     args = parser.parse_args()
     try:
-        value = process(args.root.resolve(), args.request_id, args.base_head_sha)
+        value = admit(args.root.resolve(), args.request_id, args.base_head_sha)
     except EntryBlocked as exc:
         if str(exc) != DECISION_BLOCKED:
             print("T7_BLOCKED:" + str(exc).split(":", 1)[0], file=sys.stderr)

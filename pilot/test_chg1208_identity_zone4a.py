@@ -179,8 +179,8 @@ def test_context_fit_default_project_is_the_same():
 
 def test_native_lot_registration_default_project_is_the_same():
     source = (ROOT / "pilot/orchestrator/native_lot_registration.py").read_text("utf-8")
-    assert source.count('holdout.get("project_ref", route_identity.PROJECT_REF)') == 1
-    assert load("pilot/orchestrator/native_lot_registration.py").route_identity.PROJECT_REF == OLD_PROJECT
+    assert source.count('holdout.get("project_ref", project_ref())') == 1   # CHG-1148
+    assert load("pilot/orchestrator/native_lot_registration.py").project_ref() == OLD_PROJECT
 
 
 def test_selector_db_writes_the_same_sql_bytes(monkeypatch):

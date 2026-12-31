@@ -1004,7 +1004,7 @@ def _t2_contract_lots(fixture, lots, root=ROOT, run=None):
     return topo(out)
 
 
-def _t3_infra_lots(package, fixture, lots):
+def _t3_infra_lots(package, fixture, lots, root=ROOT):
     """Project the allowlist-vetted INFRA atom around untouched PG02–PG05."""
     atoms = [a for a in fixture.get("atoms", []) if a.get("area") == "INFRA"]
     if not atoms:
@@ -1022,7 +1022,8 @@ def _t3_infra_lots(package, fixture, lots):
         blocked("T3_INFRA_POLICY_INVALID")
     missing, _ = infra_lot.unresolved(
         package,
-        [a for a in fixture["atoms"] if a.get("area") in ("DATA","BACKEND","FRONTEND")])
+        [a for a in fixture["atoms"] if a.get("area") in ("DATA","BACKEND","FRONTEND")],
+        infra_lot.base_root(root))
     if missing != atom["missing_dependencies"]:
         blocked("T3_DEPENDENCY_DRIFT")
     paths = atom.get("paths", [])
@@ -1311,7 +1312,7 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         lots,producer_hashes,assignments,currentness=_produce_lots(
             package,source_fixture,rows,outputs,dsn)
         lots=_t2_contract_lots(fixture,lots,root,run if generated else None)
-        lots=_t3_infra_lots(package,fixture,lots)
+        lots=_t3_infra_lots(package,fixture,lots,root)
         from affected_tests import with_affected_tests
         lots=with_affected_tests(root,run,lots)
         lots=_characterization_lots(package,folder,lots,root)
