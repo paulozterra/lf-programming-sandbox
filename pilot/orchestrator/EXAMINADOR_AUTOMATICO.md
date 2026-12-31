@@ -196,6 +196,12 @@ python3 pilot/orchestrator/examiner_brief.py --request <req> --task <task> \
     - `publish_exam.py` bloquea antes de construir la referencia con `EXAM_RULE_WITHOUT_CASE:<REQ,...>` (una regla sin caso ni declaración: escribir el caso o declararla), `EXAM_RULE_COVERAGE_REASON_INVALID:<REQ>` (motivo fuera del catálogo), `EXAM_RULE_COVERAGE_NOT_IN_LOT:<REQ>`, `EXAM_RULE_COVERAGE_CONTRADICTION:<REQ>` (declarada y a la vez con un caso) o `EXAM_RULE_COVERAGE_INVALID` (forma del archivo). Cuentan como vuelta.
     - La declaración viaja **sellada** dentro de la referencia `LF_EXAM_REFERENCE_V4` (V3 más `rule_coverage`: qué códigos de salida cubren cada regla y las declaradas con su motivo y nota). `claude_meta` publica solo su huella (`rule_coverage_sha256`) y la lista `not_examinable` (`requirement_id` y `reason`), sin casos ni notas. El ensayo T40 la recalcula con el código de main desde la señal y la derivación selladas y la compara con la huella y la lista públicas (`EXAM_RULE_COVERAGE_*`).
     - Las reglas no examinables no desaparecen: el libro de reglas las marca con su motivo, el H_REPORT las muestra y la auditoría las recibe como foco.
+    - **Cada defecto heredado de una auditoría tiene su propio caso, o el motivo de no poder probarlo (CHG-1239).** El brief los lista con lo que pasa, lo esperado y la prueba del auditor. Una regla cubierta por otro caso no cubre su defecto.
+      - El caso agrega `defect:<pedido>:F-…` a su `derived_from`, además de su cita normal de la ficha o del contrato. Con solo esa cita da `EXAM_CASE_UNDERIVABLE:<CODIGO>:SIN_DERIVACION`; un defecto que no es del lote, `RUTA_INEXISTENTE`.
+      - El caso debe fallar con el defecto presente: incluir como mutante el archivo del lote tal como está hoy en main. `publish_exam.py` no lo comprueba por defecto.
+      - Lo que no se puede probar va en `defects_not_examinable.json`, con `--defects-not-examinable <ruta>`: `{"schema_version": "LF_EXAM_DEFECTS_NOT_EXAMINABLE_V1", "defects": {"<pedido>:F-…": {"reason": "…", "note": "…"}}}`. Motivos: los de las reglas y `SOLO_LECTURA_DE_CODIGO`.
+      - Sin caso ni motivo: en modo `SHADOW` (el del recibo de T7) se publica con la nota `EXAM_NOTE:DEFECTO_SIN_CASO:<ids>`; en `ENFORCED` se bloquea con `EXAM_DEFECT_WITHOUT_CASE:<ids>`.
+      - `claude_meta` publica por defecto `CASO`, `NO_EXAMINABLE` con su motivo o `SIN_CASO`, nunca qué caso. El T40 lo recalcula desde la derivación sellada: nota ` defectos=<con caso o motivo>/<total>`; en `ENFORCED`, falla.
     - Un examen ya publicado sin declaración (referencia V1, V2 o V3) sigue valiendo como hasta ahora; `--add-reference` no la pide ni la acepta (`EXAM_RULE_COVERAGE_ONLY_FOR_NEW_EXAM`).
   - Divulgación autorizada (owner, 01/12; ampliada por el owner el 18/12, CHG-1034): **todas** las obligaciones que el examen encontró incumplidas en la misma evaluación acreditada (oculto FAIL con la referencia PASS en el mismo job), cada una con las mismas condiciones que la primera (mapa ligado, obligación pública entregada al constructor, censo limpio, revalidación en la proyección); ante cualquier duda sobre cualquiera de ellas, NO_DETERMINADA para todas. Un examen sin `lf_case` sigue dando como mucho una. Nunca casos, datos, códigos internos, códigos de salida, el mapa ni salidas. Riesgo aceptado por el owner: la divulgación por intento es mayor, aunque igual al total que antes se acumulaba en varios intentos.
   - **Riesgo residual aceptado (B1)** (decisión del owner, 01/12/2026 09:18 Lima, opción a; `FUNCTIONAL_OBLIGATION_POLICY = "ENABLED"`). Es una **excepción de gobernanza del owner, no una corrección técnica**: B1 queda como **riesgo aceptado y no cerrado**, una deuda de seguridad expresa. La excepción vale **para V2**; hay que volver a evaluarla antes de usar la señal funcional más allá de V2.
@@ -283,7 +289,8 @@ python3 pilot/orchestrator/publish_exam.py --task <task> --request <req> \
   --family <area en minúsculas> --version v1 --worktree /tmp/examiner/<task>/main \
   --reference /tmp/examiner/<task>/ref --mutants /tmp/examiner/<task>/mut \
   --python /usr/local/bin/lf-python --derived-from "ficha <fixture> (<códigos>)" \
-  [--not-examinable /tmp/examiner/<task>/not_examinable.json]   # solo si se declara alguna regla (§3)
+  [--defects-not-examinable /tmp/examiner/<task>/defects_not_examinable.json] \
+  [--not-examinable /tmp/examiner/<task>/not_examinable.json]   # cada uno, solo si se declara algo (§3)
 ```
 
 Antes de ejecutar cualquier caso, un "doctor" comprueba con el PATH fijo del vendor:
