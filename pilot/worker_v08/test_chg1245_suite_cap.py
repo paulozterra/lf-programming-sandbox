@@ -49,4 +49,4 @@ def test_the_visual_suite_of_a_ficha_keeps_300(tmp_path):
 
 
 def test_todays_suite_fits():
-    assert 0 < len(gate.load_suite(ROOT, SUITE, gate.MAX_SUITE_GROUPS))
+    assert 0 < len(gate.load_suite(ROOT, SUITE, gate.GROUP_CASES * gate.MAX_SUITE_GROUPS))

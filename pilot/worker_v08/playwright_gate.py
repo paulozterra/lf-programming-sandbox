@@ -119,15 +119,16 @@ BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 MAX_CASES = 300          # CHG-1079 (owner 22/12/2026): 200 -> 300, the Home v3 with its variants
-# CHG-1245: MAX_CASES is the cap of one file; one run over a suite folder has its
-# own. 291 cases took up to 143 s of SUITE_BUDGET_SECONDS in CI: 450 is about
-# 220 s of those 300 (600 does not fit).
+# CHG-1245: MAX_CASES is the cap of one file; a suite folder run without --group
+# has its own.
 MAX_SUITE_CASES = 450
 # CHG-1246: the folder adds up every characterization ever integrated, so it is
-# run in groups of MAX_SUITE_CASES, in suite order: "--group 2/3" is the second
-# of three commands, each with its own app and time limit; "--group all" runs
-# every group in turn (CI). The groups are cut over the whole folder, so no case
-# is left out: a folder that needs more groups than declared is refused.
+# run in groups of GROUP_CASES, in suite order: "--group 2/3" is the second of
+# three commands, each with its own app and time limit; "--group all" runs every
+# group in turn (CI). The groups are cut over the whole folder, so no case is
+# left out: a folder that needs more groups than declared is refused. In CI a
+# case of the Home took up to 0.8 s: 300 are about 240 s of SUITE_BUDGET_SECONDS.
+GROUP_CASES = 300
 MAX_SUITE_GROUPS = 4
 GROUP = re.compile(r"([1-9])/([1-9])\Z")
 TOO_MANY_CASES = "BROWSER_SUITE_TOO_MANY_CASES"   # followed by :<cases>:<cap>
@@ -376,9 +377,8 @@ def _read_case_file(file: Path, cases: list, seen: set) -> None:
         cases.append(case)
 
 
-def load_suite(root: Path, suite: str, groups: int = 1) -> list[dict]:
-    """All *.json case files of a repository-relative suite directory, up to
-    what ``groups`` runs hold (CHG-1246)."""
+def load_suite(root: Path, suite: str, cap: int = MAX_SUITE_CASES) -> list[dict]:
+    """All *.json case files of a repository-relative suite directory."""
     rel = Path(suite)
     if rel.is_absolute() or ".." in rel.parts:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
@@ -390,12 +390,8 @@ def load_suite(root: Path, suite: str, groups: int = 1) -> list[dict]:
         before = len(cases)
         _read_case_file(file, cases, seen)
         _check_cap(len(cases) - before, MAX_CASES)
-    _check_cap(len(cases), groups * MAX_SUITE_CASES)
+    _check_cap(len(cases), cap)
     return cases
-
-
-def groups_for(cases: int) -> int:
-    return -(-cases // MAX_SUITE_CASES)
 
 
 def suite_groups(root: Path, suite: str, group: str) -> list[list[dict]]:
@@ -404,8 +400,8 @@ def suite_groups(root: Path, suite: str, group: str) -> list[list[dict]]:
     if group != "all" and (match is None or int(match[1]) > int(match[2])
                            or int(match[2]) > MAX_SUITE_GROUPS):
         raise BrowserBlocked("BROWSER_SUITE_GROUP_INVALID")
-    cases = load_suite(root, suite, int(match[2]) if match else MAX_SUITE_GROUPS)
-    cut = [cases[i:i + MAX_SUITE_CASES] for i in range(0, len(cases), MAX_SUITE_CASES)]
+    cases = load_suite(root, suite, GROUP_CASES * (int(match[2]) if match else MAX_SUITE_GROUPS))
+    cut = [cases[i:i + GROUP_CASES] for i in range(0, len(cases), GROUP_CASES)]
     if match is None:
         return cut or [[]]
     index = int(match[1]) - 1

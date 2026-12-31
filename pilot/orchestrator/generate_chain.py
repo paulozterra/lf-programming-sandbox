@@ -391,21 +391,21 @@ def _visible_suite_root():
 
 
 def suite_group_count(root):
-    """CHG-1246: the groups a FRONTEND lot runs the visible suite in: those
-    today's cases need with one more file of the largest size (MAX_CASES), so
-    what a lot adds always fits. A group without cases ends at once. Read from the tree: a pending lot
-    gets the count of its own base when its template is refreshed (T26). Up
-    to 150 cases it is the single command of before; a suite the gate refuses
-    gets every group, and the first one says why."""
+    """CHG-1246: the groups a FRONTEND lot runs the visible suite in: the single
+    command of before while one more file of the largest size (MAX_CASES) fits
+    in it, and every group from then on. A group without cases ends at once, and
+    a fixed count keeps the templates (and the exam requests that carry their
+    fingerprint) as they are while the suite grows. A suite the gate refuses
+    gets every group too, and the first one says why."""
     from pilot.worker_v08 import playwright_gate as gate
     suite=_visible_suite_root()
     if suite is None:
         return 1
     try:
-        cases=len(gate.load_suite(Path(root),suite,gate.MAX_SUITE_GROUPS))
+        cases=len(gate.load_suite(Path(root),suite))
     except gate.BrowserBlocked:
         return gate.MAX_SUITE_GROUPS
-    return min(gate.groups_for(cases+gate.MAX_CASES),gate.MAX_SUITE_GROUPS)
+    return 1 if cases+gate.MAX_CASES<=gate.MAX_SUITE_CASES else gate.MAX_SUITE_GROUPS
 
 
 def _item(name, argv, timeout=600):

@@ -22,6 +22,7 @@ from pilot.orchestrator import visible_suite_room as room  # noqa: E402
 from pilot.worker_v08 import playwright_gate as gate  # noqa: E402
 
 SUITE = "frontend/visible-tests"
+ALL = gate.GROUP_CASES * gate.MAX_SUITE_GROUPS
 
 
 def _suite(root: Path, **files: int) -> Path:
@@ -39,23 +40,22 @@ def _ids(root, group):
     return [[c["id"] for c in cases] for cases in gate.suite_groups(root, SUITE, group)]
 
 
-@pytest.mark.parametrize("files", [{"a": 291}, {"a": 300, "b": 150}, {"a": 300, "b": 151},
-                                   {"a": 300, "b": 299, "c": 300},
-                                   {"a": 300, "b": 300, "c": 300, "d": 300, "e": 300, "f": 300}])
+@pytest.mark.parametrize("files", [{"a": 291}, {"a": 200, "b": 100}, {"a": 200, "b": 101},
+                                   {"a": 300, "b": 299, "c": 300}, {"a": 300, "b": 300, "c": 300, "d": 300}])
 def test_the_groups_together_are_the_whole_suite_once_and_in_order(tmp_path, files):
     root, total = _suite(tmp_path, **files), sum(files.values())
-    whole = [c["id"] for c in gate.load_suite(root, SUITE, gate.MAX_SUITE_GROUPS)]
-    n = gate.groups_for(total)
+    whole = [c["id"] for c in gate.load_suite(root, SUITE, ALL)]
+    n = -(-total // gate.GROUP_CASES)
     parts = [_ids(root, f"{k}/{n}")[0] for k in range(1, n + 1)]
     assert len(whole) == total and [i for part in parts for i in part] == whole
-    assert all(0 < len(part) <= gate.MAX_SUITE_CASES for part in parts)
+    assert all(0 < len(part) <= gate.GROUP_CASES for part in parts)
     assert _ids(root, "all") == parts
 
 
 def test_a_spare_group_is_empty_and_a_missing_one_is_refused(tmp_path):
-    root = _suite(tmp_path, a=300, b=151)
+    root = _suite(tmp_path, a=300, b=1)
     assert _ids(root, "3/3") == [[]]
-    with pytest.raises(gate.BrowserBlocked, match="^BROWSER_SUITE_TOO_MANY_CASES:451:450$"):
+    with pytest.raises(gate.BrowserBlocked, match="^BROWSER_SUITE_TOO_MANY_CASES:301:300$"):
         gate.suite_groups(root, SUITE, "1/1")
     assert _ids(tmp_path / "absent", "all") == [[]]
 
@@ -87,8 +87,8 @@ def _main(monkeypatch, root, *argv, fails=()):
 
 def test_the_command_of_a_group_runs_only_its_cases(tmp_path, monkeypatch, capsys):
     root = _suite(tmp_path, a=300, b=151)
-    assert _main(monkeypatch, root, "--suite", SUITE, "--group", "2/3") == (0, [1])
-    assert "BROWSER_SUITE_GROUP:2/3:1:1\n" in capsys.readouterr().out
+    assert _main(monkeypatch, root, "--suite", SUITE, "--group", "2/3") == (0, [151])
+    assert "BROWSER_SUITE_GROUP:2/3:1:151\n" in capsys.readouterr().out
     assert _main(monkeypatch, root, "--suite", SUITE, "--group", "3/3") == (0, [])   # no app is started
     assert "BROWSER_SUITE_NO_CASES" in capsys.readouterr().out
     assert _main(monkeypatch, root, "--suite", SUITE) == (1, [])                     # without groups: 450
@@ -98,9 +98,9 @@ def test_the_command_of_a_group_runs_only_its_cases(tmp_path, monkeypatch, capsy
 
 def test_all_runs_every_group_and_one_failure_fails_it(tmp_path, monkeypatch, capsys):
     root = _suite(tmp_path, a=300, b=300, c=300)
-    assert _main(monkeypatch, root, "--suite", SUITE, "--group", "all") == (0, [450, 450])
+    assert _main(monkeypatch, root, "--suite", SUITE, "--group", "all") == (0, [300, 300, 300])
     capsys.readouterr()
-    assert _main(monkeypatch, root, "--suite", SUITE, "--group", "all", fails=(1,)) == (1, [450, 450])
+    assert _main(monkeypatch, root, "--suite", SUITE, "--group", "all", fails=(1,)) == (1, [300, 300, 300])
     assert capsys.readouterr().err.splitlines()[-1] == "BROWSER_ASSERTION_FAILED:run-1"
 
 
@@ -119,26 +119,29 @@ def test_one_group_is_the_command_of_before():
 
 def test_each_group_is_one_command_the_worker_accepts(tmp_path):
     from programming_agent_runner.worker_spec import _acceptance_commands
-    root = _suite(tmp_path, a=300, b=300, c=300)
+    root = _suite(tmp_path, a=300, b=300)
     n = generate_chain.suite_group_count(root)
     commands = _commands(n)
-    assert n == 3 and [c["name"] for c in commands] == [
-        "frontend-visible-suite", "frontend-visible-suite-2", "frontend-visible-suite-3"]
+    assert n == 4 and [c["name"] for c in commands] == [
+        "frontend-visible-suite", "frontend-visible-suite-2", "frontend-visible-suite-3",
+        "frontend-visible-suite-4"]
     assert [i for c in commands for i in _ids(root, c["argv"][-1])[0]] == [
-        c["id"] for c in gate.load_suite(root, SUITE, n)]
+        c["id"] for c in gate.load_suite(root, SUITE, ALL)]
     full = generate_chain.acceptance("FRONTEND", ["a.tsx"], visible_groups=gate.MAX_SUITE_GROUPS, has_contract=True)
     assert len(_acceptance_commands(full)) == len(full)
 
 
-@pytest.mark.parametrize("files, groups", [({}, 1), ({"a": 150}, 1), ({"a": 151}, 2),
-                                           ({"a": 291}, 2), ({"a": 300, "b": 300}, 2), ({"a": 300, "b": 300, "c": 1}, 3),
-                                           ({c: 300 for c in "abcdef"}, 4)])
-def test_the_largest_file_a_lot_may_add_always_fits(tmp_path, files, groups):
+@pytest.mark.parametrize("files, groups", [({}, 1), ({"a": 150}, 1), ({"a": 151}, 4), ({"a": 291}, 4),
+                                           ({"a": 300, "b": 300, "c": 300}, 4), ({c: 300 for c in "abcdef"}, 4)])
+def test_the_largest_file_a_lot_may_add_fits_and_the_count_does_not_follow_the_suite(tmp_path, files, groups):
     root = _suite(tmp_path, **files)
     assert generate_chain.suite_group_count(root) == groups
-    if groups < gate.MAX_SUITE_GROUPS:
+    total = sum(files.values()) + 300
+    if total <= ALL:
         root = _suite(tmp_path, zz=300)
-        assert sum(len(_ids(root, f"{k}/{groups}")[0]) for k in range(1, groups + 1)) == sum(files.values()) + 300
+        run = [gate.load_suite(root, SUITE)] if groups == 1 else [
+            _ids(root, f"{k}/{groups}")[0] for k in range(1, groups + 1)]
+        assert sum(map(len, run)) == total
 
 
 # --- the cause ----------------------------------------------------------------
@@ -172,17 +175,23 @@ def _lots(*sizes, area="FRONTEND"):
 
 
 def test_rows_add_up_the_lots_of_the_plan(tmp_path):
-    root = _suite(tmp_path, a=300, b=300, c=300, d=300, e=300, f=280)
+    root = _suite(tmp_path, a=300, b=300, c=300, d=280)
     rows = room.rows(root, _lots(12, 8, 1))
-    assert [(r["cases"], r["fits"]) for r in rows] == [(1792, True), (1800, True), (1801, False)]   # the exact cap fits
-    assert room.line(rows[1]) == "T7_VISIBLE_SUITE:SOL-K1:1800/1800:CABE"
-    assert room.line(rows[2]) == "T7_VISIBLE_SUITE:SOL-K2:1801/1800:SUITE_VISIBLE_SIN_LUGAR"
-    assert [r["lot_id"] for r in room.notice_rows(rows)] == ["SOL-K2"]
+    assert [(r["cases"], r["fits"]) for r in rows] == [(1192, False), (1200, False), (1201, False)]   # the exact cap fits
+    assert room.line(rows[1]) == "T7_VISIBLE_SUITE:SOL-K1:1200/800:SUITE_VISIBLE_SIN_TIEMPO"
+    assert room.line(rows[2]) == "T7_VISIBLE_SUITE:SOL-K2:1201/1200:SUITE_VISIBLE_SIN_LUGAR"
+    assert [r["lot_id"] for r in room.notice_rows(rows)] == ["SOL-K0", "SOL-K1", "SOL-K2"]
+
+
+def test_the_notice_comes_before_the_time_runs_out(tmp_path):
+    rows = room.rows(_suite(tmp_path, a=300, b=300, c=192), _lots(8, 1))
+    assert [room.line(r).split(":", 2)[2] for r in rows] == ["800/800:CABE", "801/800:SUITE_VISIBLE_SIN_TIEMPO"]
+    assert [r["reason"] for r in room.notice_rows(rows)] == ["SUITE_VISIBLE_SIN_TIEMPO:801_de_800"]
 
 
 def test_a_lot_whose_own_file_does_not_fit_is_said(tmp_path):
     rows = room.rows(_suite(tmp_path, a=1), _lots(300, 301))
-    assert [(r["cases"], r["cap"], r["fits"]) for r in rows] == [(301, 1800, True), (301, 300, False)]
+    assert [(r["cases"], r["cap"], r["fits"]) for r in rows] == [(301, 800, True), (301, 300, False)]
 
 
 def test_a_plan_without_a_frontend_characterization_reads_nothing(tmp_path):
@@ -201,16 +210,16 @@ def _t7(tmp_path, monkeypatch, root, lots):
 
 
 def test_t7_reports_the_lot_by_its_task_and_goes_on(tmp_path, monkeypatch, capsys):
-    report = _t7(tmp_path, monkeypatch, _suite(tmp_path / "r", **{c: 300 for c in "abcdef"}), _lots(13))
+    report = _t7(tmp_path, monkeypatch, _suite(tmp_path / "r", **{c: 300 for c in "abcd"}), _lots(13))
     text = notice.body(json.loads(report.read_text("utf-8")))
-    assert "- `req77frontend1` (FRONTEND): `SUITE_VISIBLE_SIN_LUGAR:1813_de_1800`" in text
+    assert "- `req77frontend1` (FRONTEND): `SUITE_VISIBLE_SIN_LUGAR:1213_de_1200`" in text
     assert "No detiene el pedido" in text
-    assert "T7_VISIBLE_SUITE:SOL-K0:1813/1800:SUITE_VISIBLE_SIN_LUGAR" in capsys.readouterr().err
+    assert "T7_VISIBLE_SUITE:SOL-K0:1213/1200:SUITE_VISIBLE_SIN_LUGAR" in capsys.readouterr().err
 
 
 def test_t7_writes_no_notice_when_it_fits(tmp_path, monkeypatch, capsys):
     assert not _t7(tmp_path, monkeypatch, _suite(tmp_path / "r", a=291), _lots(13)).exists()
-    assert "T7_VISIBLE_SUITE:SOL-K0:304/1800:CABE" in capsys.readouterr().err
+    assert "T7_VISIBLE_SUITE:SOL-K0:304/800:CABE" in capsys.readouterr().err
 
 
 def test_an_unreadable_suite_is_one_line_and_t7_goes_on(tmp_path, monkeypatch, capsys):
