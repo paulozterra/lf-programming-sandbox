@@ -656,6 +656,7 @@
 | CHG-1232 | ADDITIVE | Los exámenes ocultos no se bloquean por el arranque ni por los controles previos: arranque común, causa visible y topes separados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1700 |
 | CHG-1236 | ADDITIVE | T7 avisa en el pedido, con la causa, qué lotes no pudo registrar en seco |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1714 |
 | CHG-1237 | ADDITIVE | La auditoría cierra cada defecto heredado por separado, con su propia prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1715 |
+| CHG-1238 | ADDITIVE | El lote recibe cada defecto heredado con lo esperado y la prueba del auditor |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1717 |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
