@@ -655,6 +655,7 @@
 | CHG-1231 | ADDITIVE | El Train lee con el token de la App lectora y usa el token del owner solo para escribir |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1676 |
 | CHG-1232 | ADDITIVE | Los exámenes ocultos no se bloquean por el arranque ni por los controles previos: arranque común, causa visible y topes separados |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1700 |
 | CHG-1233 | ADDITIVE | La integración de un lote se relanza sola si main avanzó antes de publicar, con tope y sin repetir fallos reales |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1713 |
+| CHG-1234 | ADDITIVE | El Train no aprueba corridas que ya no hacen falta, cuenta la espera desde el fin del CI y dice cuándo se agotó el límite de GitHub |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1720 |
 | CHG-1235 | ADDITIVE | El Train se vuelve a lanzar solo cuando una prueba inestable ya pasó en el mismo código o cuando se renueva el límite de GitHub |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1719 |
 | CHG-1236 | ADDITIVE | T7 avisa en el pedido, con la causa, qué lotes no pudo registrar en seco |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1714 |
 | CHG-1237 | ADDITIVE | La auditoría cierra cada defecto heredado por separado, con su propia prueba |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1715 |
