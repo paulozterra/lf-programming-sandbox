@@ -659,6 +659,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1147_remote_chain.py -p no:cacheprovider
       - name: CHG-1148 T7 of a request on its product's code (E3)
         run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -p no:cacheprovider
+      - name: CHG-1149 migration cycle of a product's DATA lot (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1149_flyway_goal.py -p no:cacheprovider
       - name: CHG-1143 branch of a verified lot in its product
         run: python3 -m pytest -q pilot/orchestrator/test_chg1143_remote_branch.py
       - name: T54 phase 2 storage equivalence and safety tests
