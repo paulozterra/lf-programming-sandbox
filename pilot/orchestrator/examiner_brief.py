@@ -350,6 +350,30 @@ def visual_for(root: Path, spec: dict, request: str, area: str | None, *,
         raise BriefBlocked("EXAMINER_BRIEF_VISUAL_SPEC:" + str(exc)) from None
 
 
+def inherited_for(root: Path, folder: Path, lot: dict) -> dict | None:
+    """CHG-1239: the audit defects the lot inherited, with the auditor's text
+    (the same the builder gets, CHG-1238). None without them: same brief."""
+    from pilot.orchestrator import inherited_defects as ind
+    file = folder / "reuse_assessment.json"
+    if not file.is_file() or file.is_symlink():
+        return None
+    try:
+        reuse = json.loads(file.read_text("utf-8"))
+        policy = ind.of_receipt(reuse)
+        rows = ind.lot_details(Path(root), reuse, area=lot.get("area"),
+                               requirement_ids=lot.get("requirement_ids"),
+                               write_paths=lot.get("write_paths")) if policy else []
+    except (OSError, ValueError) as exc:
+        raise BriefBlocked("EXAMINER_BRIEF_INHERITED_DEFECTS:" + str(exc)[:120]) from None
+    if not rows:
+        return None
+    _lot_rules(lot)   # pilot/worker_v08 on sys.path
+    import exam_defect_coverage as edc
+    return {"mode": policy["mode"], "defects": rows, "reasons": dict(edc.REASONS),
+            "declaration": {"argument": "--defects-not-examinable <scratch>/defects_not_examinable.json",
+                            "schema_version": edc.DECLARATION_VERSION}}
+
+
 def build_brief(root: Path, request: str, task: str, write_paths: list[str],
                 requirement_ids: list[str], issue: int | None = None) -> dict:
     if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
@@ -383,6 +407,7 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
     existing = {rel: _read_small(root, rel) for rel in write_paths
                 if _read_small(root, rel) is not None}
     deferred = deferred_for(folder)
+    inherited = inherited_for(root, folder, lot)
     # CHG-1049: a lot that reads its visual spec by exact reference: the same
     # spec, without the context's cap (the examiner reads it as GPT does).
     by_reference = "especificacion_visual.json" in (lot.get("context_references") or [])
@@ -420,6 +445,8 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         # case of the exam or a not-examinable declaration with a reason.
         "rule_coverage": rule_coverage_brief(requirement_ids),
         "rule_resolution": rule_resolution,
+        # CHG-1239: each inherited audit defect needs its own case or a reason.
+        **({"inherited_defects": inherited} if inherited else {}),
         "context_files": context,
         **({"visual_spec": {"file": VISUAL_FILE, "spec_path": visual["spec_path"],
                             "spec_sha256": visual["spec_sha256"], "suite_path": visual["suite_path"],
@@ -483,6 +510,27 @@ def render_md(brief: dict) -> str:
                   + coverage["declaration"]["argument"] + "` al comando. Ver EXAMINADOR_AUTOMATICO.md §3.", ""]
         lines += [f"- `{code}`: {text}" for code, text in sorted(coverage["reasons"].items())]
         lines += ["", "Reglas del lote: " + (", ".join(f"`{r}`" for r in coverage["requirement_ids"]) or "—")]
+    inherited = brief.get("inherited_defects")
+    if inherited:
+        lines += ["", "## Defectos heredados de una auditoría: un caso por defecto", "",
+                  "Una auditoría anterior midió estos defectos en los archivos de este lote y siguen abiertos. Cada "
+                  "uno necesita un caso propio que falle si el defecto sigue: repite lo que muestra el defecto "
+                  "(`shows_the_defect`) y exige lo esperado. Ese caso agrega `defect:<id>` a su `derived_from`, "
+                  "además de su cita normal de la ficha o del contrato: el defecto no crea requisitos nuevos. "
+                  "Comprueba que el caso falle con el código de hoy: usa como mutante el archivo tal como está en "
+                  "main. Si de verdad no se puede probar, decláralo en `"
+                  + inherited["declaration"]["argument"].split()[1] + "` con uno de los motivos. "
+                  + ("Sin caso ni motivo, `publish_exam.py` no publica (`EXAM_DEFECT_WITHOUT_CASE`)."
+                     if inherited["mode"] == "ENFORCED" else
+                     "Sin caso ni motivo, el examen se publica con la nota `EXAM_NOTE:DEFECTO_SIN_CASO`.")
+                  + " Ver EXAMINADOR_AUTOMATICO.md §3.", ""]
+        for row in inherited["defects"]:
+            test = row.get("auditor_test") or {}
+            lines += [f"### `defect:{row['finding']}` ({row['rule_code']})", "",
+                      f"- Qué pasa: {row.get('defect') or '—'}", f"- Se espera: {row.get('expected') or '—'}",
+                      f"- Lo muestra: {test.get('shows_the_defect') or '—'}",
+                      f"- Control: {test.get('control') or '—'}", ""]
+        lines += [f"- `{code}`: {text}" for code, text in sorted(inherited["reasons"].items())]
     lines += ["", "## No definido en la ficha: no lo examines", ""]
     if undefined.get("status") != "OK":
         lines.append("`FICHA_REVISION_NO_DISPONIBLE`: no se pudo calcular qué no define la ficha. "

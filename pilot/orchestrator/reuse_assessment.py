@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 import re
 from pilot.orchestrator import finding_verifications as fv
+from pilot.orchestrator import inherited_defects
 
 # CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
 # loaded by its path (this file also runs as a script, outside the package),
@@ -1253,6 +1254,21 @@ def stored_reexamine(root: Path, slug: str):
     return True, dict(stored)
 
 
+def stored_inherited(root: Path, slug: str):
+    """CHG-1238: (present, policy) of an existing receipt: older ones have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        return True, inherited_defects.of_receipt(json.loads(output.read_text("utf-8")))
+    except inherited_defects.InheritedDefectsInvalid as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:DEFECTOS_HEREDADOS_POLITICA") from exc
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+
+
 def rewritten_reuse(reuse: dict | None, lots: list, package: dict) -> dict[str, list[dict]]:
     """CHG-1112: {lot_id: [{"requirement_id", "paths"}]} of the rules reused as
     is whose files that lot rewrites. Empty when the receipt has no policy.
@@ -1652,7 +1668,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      rule_equivalence: dict | None = None,
                      equivalence_sink: list | None = None,
                      foreign_service: dict | None = None,
-                     reexamine: dict | None = None) -> dict:
+                     reexamine: dict | None = None,
+                     inherited: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1706,6 +1723,11 @@ def write_assessment(root: Path, slug: str, package: dict, *,
         if not reexamine_valid(reexamine):
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA:REEXAMEN_POLITICA")
         report = {**report, REEXAMINE_KEY: dict(reexamine)}
+    if inherited is not None:
+        # CHG-1238: only a new request that inherited audit defects.
+        if not inherited_defects.policy_valid(inherited):
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:DEFECTOS_HEREDADOS_POLITICA")
+        report = {**report, inherited_defects.KEY: dict(inherited)}
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):

@@ -440,7 +440,11 @@ def closing(root: Path, request: str, integrated: dict[str, str]) -> dict:
     ledger["cut"] = "CIERRE"
     ledger["closure_pending"] = sorted(r["rule_code"] for r in ledger["rules"] if r["closure_pending"])
     ledger["audit_focus"] = sorted(focus, key=lambda f: (f["rule_code"], f["requirement_id"], f["lot"]))
-    return ledger
+    # CHG-1240: the audit defects the request inherited, one by one (only a
+    # receipt with the policy; SHADOW shows them, ENFORCED leaves them pending).
+    from pilot.orchestrator import inherited_closure
+    return inherited_closure.apply(ledger, inherited_closure.rows(
+        root, folder, _json(folder / "reuse_assessment.json"), _json(folder / "lots.json"), integrated))
 
 
 def snapshot(ledger: dict) -> dict:
@@ -452,13 +456,16 @@ def snapshot(ledger: dict) -> dict:
                                                         if p.get(k)) for p in r["closure_pending"]]}
                       for r in ledger["rules"]],
             "closure_pending": ledger["closure_pending"],
-            "audit_focus": ledger["audit_focus"]}
+            "audit_focus": ledger["audit_focus"],
+            **({"inherited_defects": ledger["inherited_defects"]} if "inherited_defects" in ledger else {})}
 
 
 def valid_snapshot(value) -> bool:
+    from pilot.orchestrator import inherited_closure
     return (isinstance(value, dict) and value.get("schema_version") == CLOSURE_VERSION
             and isinstance(value.get("rules"), list) and isinstance(value.get("closure_pending"), list)
-            and isinstance(value.get("audit_focus"), list))
+            and isinstance(value.get("audit_focus"), list)
+            and ("inherited_defects" not in value or inherited_closure.valid(value["inherited_defects"])))
 
 
 def render(ledger: dict) -> str:
