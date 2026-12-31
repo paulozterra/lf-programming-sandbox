@@ -293,6 +293,17 @@ python3 pilot/orchestrator/publish_exam.py --task <task> --request <req> \
   [--not-examinable /tmp/examiner/<task>/not_examinable.json]   # cada uno, solo si se declara algo (§3)
 ```
 
+**Lote cuyo producto vive en otro repositorio (CHG-1146).** No se clona `main`: el espacio de trabajo es el código del producto más los archivos de la ruta que recibe el Worker. Se arma antes que el brief, con el mismo comando para cualquier pedido:
+
+```bash
+python3 pilot/orchestrator/composite_lot.py exam --request <req> --task <task> --output /tmp/examiner/<task>/main
+```
+
+- Si responde `{"remote": false}`, el lote es de este repositorio y no se creó nada: se sigue con el `git clone` de arriba.
+- Si responde con `composite`, esa carpeta es el `--worktree` de `publish_exam.py` y el `--workspace` de `examiner_brief.py`. No se edita: la referencia y los mutantes van aparte, como siempre.
+- `publish_exam.py` no confía en la carpeta: la compone otra vez y se detiene con `EXAM_COMPOSITE_BASE_DRIFT` si no coincide. Los códigos `EXAM_COMPOSITE_*` son del entorno (§4.1): se borra la carpeta y se arma de nuevo.
+- El examen publica en su metadata los commits con los que se escribió (`composite`). El T40 compone lo mismo a partir de ellos, y comprueba las dependencias en la historia del producto.
+
 Antes de ejecutar cualquier caso, un "doctor" comprueba con el PATH fijo del vendor:
 - el `argv[0]` de cada comando visible;
 - `lf-python`;
