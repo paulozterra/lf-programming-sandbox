@@ -572,7 +572,7 @@ def test_the_case_cap_is_300_in_the_generator_and_the_gate(tmp_path):
     _, cases = _many(49)
     assert len(cases) == 300 and len(load(tmp_path, {"covers": [], "cases": cases}, "ok")) == 300
     extra = {**cases[0], "id": "one-more"}
-    with pytest.raises(gate.BrowserBlocked, match="BROWSER_SUITE_INVALID"):
+    with pytest.raises(gate.BrowserBlocked, match="^BROWSER_SUITE_TOO_MANY_CASES:301:300$"):   # CHG-1245: says why
         load(tmp_path, {"covers": [], "cases": cases + [extra]}, "over")
 
 

@@ -119,6 +119,11 @@ BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 MAX_CASES = 300          # CHG-1079 (owner 22/12/2026): 200 -> 300, the Home v3 with its variants
+# CHG-1245: MAX_CASES is the cap of one file; a suite folder adds up every
+# characterization ever integrated and has its own. 291 cases took up to 143 s
+# of SUITE_BUDGET_SECONDS in CI: 450 is about 220 s of those 300 (600 does not fit).
+MAX_SUITE_CASES = 450
+TOO_MANY_CASES = "BROWSER_SUITE_TOO_MANY_CASES"   # followed by :<cases>:<cap>
 # CHG-1077 (owner 21/12/2026: what the visual spec defines must be enforceable).
 # All optional; a case without them is checked exactly as before.
 # - "setup": declarative steps, data only, that bring the page to a state
@@ -374,10 +379,16 @@ def load_suite(root: Path, suite: str) -> list[dict]:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     cases, seen = [], set()
     for file in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        before = len(cases)
         _read_case_file(file, cases, seen)
-    if len(cases) > MAX_CASES:
-        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+        _check_cap(len(cases) - before, MAX_CASES)
+    _check_cap(len(cases), MAX_SUITE_CASES)
     return cases
+
+
+def _check_cap(cases: int, cap: int) -> None:
+    if cases > cap:
+        raise BrowserBlocked(f"{TOO_MANY_CASES}:{cases}:{cap}")
 
 
 # CHG-1006: the visual suite of a screen lives in its ficha, beside the visual
@@ -394,8 +405,7 @@ def load_suite_file(root: Path, suite_file: str) -> list[dict]:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     cases, seen = [], set()
     _read_case_file(file, cases, seen)
-    if len(cases) > MAX_CASES:
-        raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    _check_cap(len(cases), MAX_CASES)
     return cases
 
 
@@ -589,7 +599,42 @@ def case_mismatches(page, case: dict, timeout_ms: int, reuse: bool = False) -> l
         return _gone(page, case) or [_miss("visible", "visible", f"no visible en {timeout_ms} ms{http}")]
     if any(k in case for k in ("text", "title", "css", "box", *NEW_ASSERTIONS)) and passes_in_page(case, item):
         return []   # CHG-1080: every assertion proven in one call
+    if "text" in case and _wait_text(case, item):
+        # The text came later: the rest is measured on the page that has it.
+        if "count" in case and found.count() != case["count"]:
+            return [_miss("count", case["count"], found.count())]
     return _loaded_mismatches(page, case, item, timeout_ms)
+
+
+# CHG-1245: a page may show another text first in the same place (a session
+# check, a loading notice). A text that does not match yet is read again for a
+# short time; the value that counts is still the case's own, and a text that
+# never comes fails with the usual words. Waits are capped per suite, so many
+# failing cases cannot use up its time. Mutations never wait (_assert_loaded).
+TEXT_WAIT_SECONDS = 3
+SUITE_TEXT_WAIT_SECONDS = 30
+_TEXT_WAIT = {"left": float(SUITE_TEXT_WAIT_SECONDS)}
+
+
+def _wait_text(case: dict, item) -> bool:
+    """True if the case's text was missing at first and then appeared."""
+    started, waited = time.monotonic(), False
+    deadline = started + min(TEXT_WAIT_SECONDS, _TEXT_WAIT["left"])
+    try:
+        while True:
+            left = deadline - time.monotonic()
+            try:
+                if case["text"] in item.inner_text(timeout=max(1, int(left * 1000))):
+                    return waited
+            except Exception:
+                pass   # replaced while it was read: read again, or measured below
+            if left <= 0:
+                return False
+            waited = True
+            time.sleep(min(0.05, left))
+    finally:
+        if waited:
+            _TEXT_WAIT["left"] = max(0.0, _TEXT_WAIT["left"] - (time.monotonic() - started))
 
 
 REDIRECT = "redirect"
@@ -1374,6 +1419,7 @@ def watch_stall(running: list, budget: float | None = None, exit_fn=None) -> thr
 def run_suite(page, cases: list[dict], timeout_ms: int, mutate: bool) -> tuple[list[dict], int]:
     """Failures of every case, in suite order, and how many were not run."""
     failures, deadline = [], time.monotonic() + SUITE_BUDGET_SECONDS
+    _TEXT_WAIT["left"] = float(SUITE_TEXT_WAIT_SECONDS)   # CHG-1245
     PROGRESS.update(case=None, failures=failures, total=len(cases), done=0)
     ready = None   # CHG-1077: (page key) of a setup state the page is still in
     # CHG-1079: a page that sent the gate elsewhere despite its precondition

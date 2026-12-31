@@ -90,6 +90,8 @@ LATER = "LATER"
 LATER_TEXT = (f"El entorno falló dos veces: esta sesión termina y deja la tarea. A los "
               f"{ec.EXPIRY_MINUTES} minutos sin señal, la ruta la ofrece otra vez, con lo gastado.")
 APP_START = ("APP_NO_ARRANCA", "NAVEGADOR_NO_DISPONIBLE")   # playwright_gate's fixed words
+# CHG-1245: playwright_gate's cap of visible cases (<cases>:<cap>); no exam content.
+SUITE_FULL = re.compile(r"BROWSER_SUITE_TOO_MANY_CASES:[0-9]{1,6}:[0-9]{1,6}")
 
 
 def _is(code: str, prefix: str) -> bool:
@@ -133,6 +135,11 @@ def explain(code: str) -> str | None:
             return ENV_CAUSES[word]
     if words[-1] == "APP_NO_ARRANCA":
         return "la aplicación no arrancó en un comando visible"
+    full = SUITE_FULL.search(code)
+    if full:
+        cases, cap = full.group().split(":")[1:]
+        return (f"la suite visible tendría {cases} casos y el tope de la ruta es {cap}: no depende de la "
+                "solución, reintentar no lo resuelve")
     if words[0] == T40_CODE:
         return "el ensayo T40 del último examen publicado falló y no quedan ejecuciones"
     if words[0] == "EXAM_ENV_NOT_READY":

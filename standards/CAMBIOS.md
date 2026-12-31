@@ -669,6 +669,7 @@
 | CHG-1241 | ADDITIVE | Al planificar, avisa si corregir un defecto heredado necesita un archivo fuera de su lote |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1728 |
 | CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
 | CHG-1244 | EDITORIAL | La prueba del clon del programador no compite con el mantenimiento de git |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1727 |
+| CHG-1245 | ADDITIVE | La suite de pantalla tiene tope propio (450), dice cuándo está llena, T7 lo avisa al planificar y un texto que llega tarde se espera |  | paulozterra |  |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
