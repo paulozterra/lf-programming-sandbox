@@ -273,10 +273,27 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         lots, chain = _context_fit(root, slug, lots, chain, halt=dict(
             folder=folder, screen=code, package=package, source=source, base_sha=base_sha,
             entries_before=entries_before))
+        _inherited_scope(root, slug, reuse, lots, chain, base_sha)
     write_analysis_report(root, slug, source)
     _shadow_rule_coverage(root, slug)
     return {"request": slug, "screen": code, "status": "LOTS_PLANNED",
             "lots": len(lots["lots"]), "tasks": len(chain["bindings"])}
+
+
+def _inherited_scope(root: Path, slug: str, reuse: dict, lots: dict, chain: dict, base_sha: str) -> None:
+    """CHG-1241: with the plan final (after any split), the inherited defects
+    whose proposed correction needs a file their lot may not write. Only
+    reported, in both modes: nothing stops and no write scope changes."""
+    from pilot.orchestrator import inherited_defects, inherited_scope_notice
+    try:
+        rows = inherited_defects.outside_scope(root, reuse, lots.get("lots"))
+        lines = inherited_scope_notice.log_lines(rows)
+    except Exception as exc:  # noqa: BLE001 - reported, the admission goes on
+        rows, lines = [], ["T7_INHERITED_SCOPE:UNAVAILABLE:" + type(exc).__name__]
+    for line in lines:
+        print(line, file=sys.stderr)
+    _summary(lines)
+    inherited_scope_notice.write(slug, base_sha, rows, chain)
 
 
 def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict | None = None):

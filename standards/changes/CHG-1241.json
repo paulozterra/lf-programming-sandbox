@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1241",
+  "title": "Al planificar, avisa si corregir un defecto heredado necesita un archivo fuera de su lote",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Encargo de Paulo (30/12/2026): preparar en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir."
+  },
+  "reason": "Encargo de Paulo (30/12/2026, 17:00, hora de Lima; tarjeta «¿Preparo en borrador que un pedido no pueda cerrarse con defectos heredados de una auditoría sin corregir?», respuesta «Sí, prepararlo»). Autoriza prepararlo en borrador. Falta que apruebe el contenido y, aparte, su integración.\n\nQUÉ PASABA: en req-1673, la corrección que propuso el auditor para dos defectos cambiaba un archivo que su lote no podía escribir. Nadie lo supo al planificar y uno quedó corregido solo en parte.\n\nQUÉ CAMBIA, solo para pedidos nuevos que heredan defectos de una auditoría (recibo con inherited_defects):\n- inherited_defects.outside_scope: con el plan ya final (después de cualquier reparto por contexto), compara los archivos de la corrección propuesta (correction.targets) con lo que escribe el lote del defecto. Dice por cada archivo si lo escribe otro lote del pedido o ninguno. Una carpeta propuesta cuenta como escribible si el lote escribe algo dentro.\n- T7 lo deja en su registro y en el resumen de la corrida (T7_INHERITED_SCOPE), y un paso nuevo de t7-request.yml lo comenta una vez en el pedido (inherited_scope_notice.py). Solo identificadores y rutas de forma cerrada; nunca el texto del auditor ni rutas de holdouts.\n- Es un aviso en los dos modos. No detiene nada, no cambia el plan y no amplía lo que un lote puede escribir. Si en ENFORCED debe pedir una decisión del owner, queda por decidir.\n- Se calcula en T7 y no en plan_lots.py, porque el reparto por contexto puede cambiar los lotes después de plan_lots.\n\nREGLA 8: context_fit_notice.py (CHG-1236) conserva sus textos, códigos y condiciones; su publicación pasa a una función que usan los dos avisos. lots.json, el recibo, las plantillas y la cadena no cambian. En el contexto del lote (CHG-1238), una carpeta propuesta donde el lote escribe deja de contarse como fuera del lote.\n\nPRESUPUESTO DE API: pedido sin aviso, 0 llamadas. Con aviso: 1 lectura del pedido, la lectura de sus comentarios y 1 comentario.\n\nENSAYO LOCAL: T7 completo sobre main (43f41513), con un pedido ficticio «modifica SBX-SALY-HOME» en un clon desechable y el selector en PostgreSQL 16. Hereda los 5 defectos abiertos de req-1673, planifica 2 lotes y da un solo aviso: req-1673:F-FE-SESSION-401-TRACE-DROPPED necesita frontend/src/lib/sbx-saly-login.ts, que ningún lote escribe.\n\nSIN PROBAR: el comentario en un pedido real de GitHub. LÍMITE: solo ve los archivos que el auditor propuso; si la corrección necesita otro que el informe no nombra, no avisa.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/t7-request.yml",
+      "pilot/orchestrator/context_fit_notice.py",
+      "pilot/orchestrator/inherited_defects.py",
+      "pilot/orchestrator/inherited_scope_notice.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1241_inherited_scope.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1241.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": null,
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1"
+  }
+}
