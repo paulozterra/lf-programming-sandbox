@@ -30,12 +30,22 @@ Train run is pending (a new dispatch would replace a pending one). The Train
 re-checks everything and, when main moved, merges it with its own updater
 (CAMBIOS render included), so a PR kept by CP3.6 with
 CONFLICT_ONLY_GENERATED_CHANGES_INDEX is integrated by the Train itself.
+
+CHG-1235: two more stops that were not a verdict on the PR, for any labeled
+same-repository PR and with the same ledger and limit:
+- a failed check (CHECK_FAILED) that ran again and passed on the same HEAD:
+  the proof is a newer execution of that same check, never the log text, and
+  no other check of that HEAD may be failing or missing;
+- GitHub's request limit (API_RATE_LIMIT), once it is renewed and only while
+  the PR keeps the HEAD the Train was reading.
 """
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
+import time
 
 from pilot.auto_integrate import C9_BASELINE_STEP, STANDARDS_CHECK, accepted_branch_kind
 from pilot.generated_ci_selection import last_executed_ci_run
@@ -67,6 +77,12 @@ RETRYABLE_TRAIN_BLOCKS = frozenset({"REQUEST_STATE_UNRESOLVED",
                                     "POST_PUSH_HEAD_VISIBILITY_TIMEOUT",
                                     "CHECK_WAIT_TIMEOUT"})
 TRAIN_BLOCKED = re.compile(r"\bTRAIN_BLOCKED ([A-Z][A-Z0-9_]*)")
+FAILED_CHECK_BLOCKS = frozenset({"CHECK_FAILED", "EXTRA_CHECK_FAILED"})
+RATE_LIMIT_BLOCK = "API_RATE_LIMIT"
+RATE_LIMIT_MARGIN_SECONDS = 60
+TRAIN_DETAIL = re.compile(r"\bTRAIN_BLOCKED [A-Z][A-Z0-9_]* (\{[^\r\n]*\})")
+TRAIN_OWN_CHECK = "merge"         # the Train's own job (sandbox_train.TRAIN_OWN_CHECKS)
+CHECK_PAGES = 10
 TRAIN_PENDING = ("queued", "in_progress", "waiting", "requested", "pending")
 REHEARSAL_PATHS = re.compile(
     r"pilot/(?:worker_v08/native_tasks/[a-z][a-z0-9_-]{0,31}\.json"
@@ -109,6 +125,81 @@ def train_block(log) -> str | None:
     return codes.pop() if len(codes) == 1 else None
 
 
+def train_detail(log) -> dict | None:
+    """The JSON object that follows the Train's TRAIN_BLOCKED code."""
+    found = set(TRAIN_DETAIL.findall(log)) if isinstance(log, str) else set()
+    if len(found) != 1:
+        return None
+    try:
+        value = json.loads(found.pop())
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _checks(api, sha: str) -> list[dict] | None:
+    """Every execution of every GitHub Actions check of this HEAD, or None."""
+    rows = []
+    for page in range(1, CHECK_PAGES + 1):
+        answer = api(f"commits/{sha}/check-runs?filter=all&per_page=100&page={page}")
+        batch = answer.get("check_runs") if isinstance(answer, dict) else None
+        if not isinstance(batch, list) or type(answer.get("total_count")) is not int:
+            return None
+        rows += batch
+        if len(batch) < 100:
+            break
+    if len(rows) != answer["total_count"]:
+        return None
+    rows = [r for r in rows if isinstance(r, dict) and r.get("head_sha") == sha
+            and str((r.get("app") or {}).get("slug")) + "[bot]" == route_identity.ACTIONS_BOT
+            and r.get("name") != TRAIN_OWN_CHECK]
+    return rows if all(type(r.get("id")) is int for r in rows) else None
+
+
+def failed_checks_passed_later(api, detail, sha: str) -> bool:
+    """CHG-1235: True only when every check the Train saw failing on this
+    exact HEAD ran again afterwards and passed, and nothing else is failing or
+    missing. A check that never passed again is a real failure: False."""
+    if not isinstance(detail, dict) or not detail:
+        return False
+    rows = _checks(api, sha)
+    if rows is None:
+        return False
+    latest = {}
+    for row in rows:
+        if row["id"] > latest.get(row["name"], {"id": 0})["id"]:
+            latest[row["name"]] = row
+    for name, seen in detail.items():
+        old = seen.get("id") if isinstance(seen, dict) else None
+        if (not any(r["id"] == old and r["name"] == name for r in rows)
+                or latest[name]["id"] <= old or latest[name].get("conclusion") != "success"):
+            return False
+    if any(r.get("status") != "completed" or r.get("conclusion") not in ("success", "skipped", "neutral")
+           for r in latest.values()):
+        return False
+    return all(latest.get(name, {}).get("conclusion") == "success"
+               for name in route_identity.REQUIRED_PR_CHECKS)
+
+
+def recovered(api, code, detail, sha: str, now: float) -> str | None:
+    """CHG-1235: "RETRY", "WAIT" or None (a verdict, or no proof)."""
+    if code in FAILED_CHECK_BLOCKS:
+        return "RETRY" if failed_checks_passed_later(api, detail, sha) else None
+    if code == RATE_LIMIT_BLOCK and isinstance(detail, dict):
+        reset = detail.get("reset")
+        if detail.get("head") != sha or type(reset) is not int:
+            return None
+        return "RETRY" if now >= reset + RATE_LIMIT_MARGIN_SECONDS else "WAIT"
+    return None
+
+
+WHY = {
+    "CHECK_FAILED": "un control falló y después pasó en el mismo HEAD: era inestable",
+    "EXTRA_CHECK_FAILED": "un control falló y después pasó en el mismo HEAD: era inestable",
+    RATE_LIMIT_BLOCK: "se agotó el límite de llamadas a GitHub, que ya se renovó",
+}
+
+
 def _train_runs(api):
     response = api("actions/workflows/sandbox-train.yml/runs?per_page=100")
     runs = response.get("workflow_runs") if isinstance(response, dict) else None
@@ -118,9 +209,22 @@ def _train_runs(api):
             and (r.get("path") or "").split("@")[0] == ".github/workflows/sandbox-train.yml"]
 
 
-def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None):
-    """Re-dispatch the Train for labeled bot PRs whose latest Train failed only
-    on a RETRYABLE_TRAIN_BLOCKS code. See the module docstring."""
+def _latest_train(runs, number, branch, repo):
+    """The PR's latest Train: dispatched (named by number) or started by its
+    label (GitHub names only the branch). Skipped runs are other labels."""
+    mine = [r for r in runs if (
+        r.get("event") == "workflow_dispatch" and r.get("head_branch") == "main"
+        and r.get("display_title") == f"sandbox-train PR #{number}") or (
+        r.get("event") == "pull_request" and r.get("head_branch") == branch
+        and (r.get("head_repository") or {}).get("full_name") == repo
+        and r.get("conclusion") != "skipped")]
+    return max(mine, key=lambda r: r["id"], default=None)
+
+
+def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None, now=None):
+    """Re-dispatch the Train for labeled PRs whose latest Train failed only on
+    a RETRYABLE_TRAIN_BLOCKS code (bot PRs) or on a stop recovered() proves
+    over (any PR, CHG-1235). See the module docstring."""
     outcomes = []
     candidates = []
     for row in listed:
@@ -128,25 +232,22 @@ def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None):
             continue
         number, branch, sha = row.get("number"), row.get("headRefName"), row.get("headRefOid")
         kind = accepted_branch_kind(branch) if isinstance(branch, str) else None
-        if (type(number) is int and number >= 1 and updatable(kind)
-                and SHA.fullmatch(str(sha))
-                and is_bot((row.get("author") or {}).get("login"))):
-            candidates.append((number, branch, sha))
+        if (type(number) is int and number >= 1 and isinstance(branch, str) and branch
+                and SHA.fullmatch(str(sha))):
+            candidates.append((number, branch, sha, kind, updatable(kind)
+                               and is_bot((row.get("author") or {}).get("login"))))
     if not candidates:
         return outcomes
     runs = _train_runs(api)
     if any(r.get("status") in TRAIN_PENDING for r in runs):
         return outcomes           # a dispatch now would replace the pending run
-    for number, branch, sha in candidates:
+    for number, branch, sha, kind, bot in candidates:
         try:
-            if allow_pr is not None and not allow_pr(number, branch):
+            latest = _latest_train(runs, number, branch, repo)
+            if latest is None:
                 continue
-            mine = [r for r in runs if r.get("event") == "workflow_dispatch"
-                    and r.get("head_branch") == "main"
-                    and r.get("display_title") == f"sandbox-train PR #{number}"]
-            if not mine:
-                continue
-            latest = max(mine, key=lambda r: r["id"])
+            if kind == "integration" and latest["event"] == "pull_request":
+                continue          # T42 (auto_integrate) starts this Train again
             if latest.get("status") != "completed" or latest.get("conclusion") != "failure":
                 continue
             detail = api(f"pulls/{number}")
@@ -155,21 +256,33 @@ def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None):
             if (detail.get("number") != number or detail.get("state") != "open"
                     or detail.get("merged") is True or detail.get("draft") is True
                     or "ready-to-merge" not in labels
-                    or not is_bot((detail.get("user") or {}).get("login"))
                     or (detail.get("head") or {}).get("sha") != sha
                     or (detail.get("head") or {}).get("ref") != branch
-                    or (detail.get("head") or {}).get("repo", {}).get("full_name") != repo
+                    or ((detail.get("head") or {}).get("repo") or {}).get("full_name") != repo
                     or (detail.get("base") or {}).get("ref") != "main"
                     or (detail.get("base") or {}).get("repo", {}).get("full_name") != repo):
+                continue
+            bot = bot and is_bot((detail.get("user") or {}).get("login"))
+            if allow_pr is not None and not allow_pr(number, branch):
                 continue
             rows = _comment_rows(run, repo, number, api_list)
             done = train_retries(rows, number)
             if latest["id"] in done:
                 continue
-            code = train_block(run("gh", "run", "view", str(latest["id"]),
-                                   "--repo", repo, "--log"))
-            if code not in RETRYABLE_TRAIN_BLOCKS:
-                continue          # a verdict on the PR: Policy C's human review stays
+            log = run("gh", "run", "view", str(latest["id"]), "--repo", repo, "--log")
+            code = train_block(log)
+            why = "no pudo observar un estado consistente"
+            if not (bot and code in RETRYABLE_TRAIN_BLOCKS
+                    and latest["event"] == "workflow_dispatch"):
+                state = recovered(api, code, train_detail(log), sha,
+                                  time.time() if now is None else now)
+                if state is None:
+                    continue      # a verdict on the PR: Policy C's human review stays
+                if state == "WAIT":
+                    outcomes.append({"pr": number, "head_sha": sha,
+                                     "status": "TRAIN_RETRY_WAITING", "reason": code})
+                    continue
+                why = WHY[code]
             if len(done) >= TRAIN_RETRY_MAX:
                 outcomes.append({"pr": number, "head_sha": sha,
                                  "status": "TRAIN_RETRY_EXHAUSTED", "reason": code})
@@ -179,7 +292,7 @@ def retry_transient_trains(listed, run, api, repo, api_list, *, allow_pr=None):
             marker = f"<!-- LF_TRAIN_RETRY:{number}:{latest['id']} -->"
             run("gh", "pr", "comment", str(number), "--repo", repo, "--body",
                 marker + "\nT20_TRAIN_RETRY: el Train #" + str(latest["id"]) +
-                " se detuvo con " + code + " (no pudo observar un estado consistente; "
+                " se detuvo con " + code + " (" + why + "; "
                 "no es un veredicto sobre el PR). Se vuelve a despachar el Train, que "
                 "revisa todo de nuevo y actualiza la rama desde main si hace falta. "
                 "Reintento " + str(len(done) + 1) + " de " + str(TRAIN_RETRY_MAX) + ".")

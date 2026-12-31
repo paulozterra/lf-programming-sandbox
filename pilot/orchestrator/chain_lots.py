@@ -2619,7 +2619,11 @@ def reconcile_complete_chain(request: str, state: dict, lots: dict,
     # which rules (the owner corrects, defers or the exam is completed).
     ledger = closure_rule_ledger(request, completed)
     if ledger is not None and ledger["closure_pending"]:
+        from pilot.orchestrator import inherited_closure   # CHG-1240: which defects keep it open
+        open_defects = ([d["finding"] for d in inherited_closure.unresolved(ledger[inherited_closure.KEY])]
+                        if ledger.get(inherited_closure.KEY, {}).get("mode") == "ENFORCED" else [])
         return {"status": "CHAIN_COMPLETE_LEDGER_PENDING", "pending_rules": ledger["closure_pending"],
+                **({"pending_inherited_defects": open_defects} if open_defects else {}),
                 "retired_blocked_prs": retired}
     visual = closure_visual_ledger(request, lots, completed)
     branch = prefix + head[:12]
