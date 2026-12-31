@@ -60,7 +60,9 @@ def on(monkeypatch):
     value = json.loads((ROOT / "pilot/config/destinations.json").read_text("utf-8"))["destinations"]
     value["saly"]["enabled"] = True
     monkeypatch.setattr(destinations, "load", lambda **_: value)
-    monkeypatch.setattr(pc, "active_project", lambda *, root=None: os.environ.get(pc.ACTIVE_PROJECT_ENV, "sandbox"))
+    active = lambda *, root=None: os.environ.get(pc.ACTIVE_PROJECT_ENV, "sandbox")  # noqa: E731
+    monkeypatch.setattr(pc, "active_project", active)
+    monkeypatch.setattr(t7_entry, "active_project", active)   # imported by name
     monkeypatch.delenv(pc.ACTIVE_PROJECT_ENV, raising=False)
     for who in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{who}_NAME", "t")
@@ -200,6 +202,12 @@ def only_backend(monkeypatch):
                     or not os.environ.get("SELECTOR_EXP_TEST_DSN"),
                     reason="the real selector needs the disposable database")
 def test_t7_plans_a_product_request_on_its_code(remote, monkeypatch):
+    # As in the route's own job: this repository's CI evidence is not taken for a product.
+    from pilot.orchestrator import pg06_baseline
+    from pilot.config.route_identity import ROUTE_REPO
+    monkeypatch.setenv("GITHUB_REPOSITORY", ROUTE_REPO)
+    monkeypatch.setenv("GH_TOKEN", "not-a-token")
+    monkeypatch.setattr(pg06_baseline, "plan_capture", lambda *a, **k: pytest.fail("the route's CI evidence"))
     monkeypatch.setenv("ATOMIZE_T1_SELECTOR", "YES")
     monkeypatch.setattr(composite_lot, "fetch_main", remote.fetch)
     only_backend(monkeypatch)
