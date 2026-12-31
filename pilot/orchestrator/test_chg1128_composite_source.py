@@ -331,4 +331,6 @@ def test_nothing_uses_it_yet():
                            cwd=ROOT, capture_output=True, text=True).stdout.split()
     assert set(found) <= {"pilot/orchestrator/composite_source.py",
                           "pilot/orchestrator/test_chg1128_composite_source.py",
-                          ".github/workflows/ci.yml"}      # its own test and its informative run
+                          ".github/workflows/ci.yml",      # its own test and its informative run
+                          "pilot/orchestrator/remote_branch.py",      # CHG-1143, without consumers
+                          "pilot/orchestrator/test_chg1143_remote_branch.py"}
