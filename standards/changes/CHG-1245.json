@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1245",
+  "title": "La suite de pantalla tiene su propio tope de 450 casos; cada archivo sigue con 300",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Examen #1732 (req1729frontend1) bloqueado con EXAM_REFERENCE_FAILS_VISIBLE:frontend-visible-suite, 3 de 3 ejecuciones."
+  },
+  "reason": "**Decisión del owner (31/12/2026, 11:42, hora de Lima; respuesta «ok procede con esos dos» a la pregunta «¿Subir el tope a 450 y reintentar el examen una vez?»):** aprueba subir el tope a 450, integrarlo con el pedido #1729 abierto si la revisión independiente da conforme y el CI queda en verde, y un solo reintento de #1732 después.\n\n**Qué pasaba.** `playwright_gate.py` usaba el mismo tope de 300 casos para un archivo y para la suma de `frontend/visible-tests`. Esa carpeta acumula los casos de todos los pedidos integrados: tiene 291. Un lote de caracterización necesita al menos un caso por regla (`characterization_covers.py`); el de #1732 tiene 13, y 291 + 13 = 304. Ninguna solución podía cumplir los dos controles.\n\n**Qué cambia.** La suma de la carpeta tiene su propio tope, 450 (`MAX_SUITE_CASES`). Cada archivo sigue con 300 (`MAX_CASES`) y el límite de tiempo no cambia (300 s). En la corrida de CI más lenta que se vio, 291 casos tardaron unos 141 s: a ese ritmo, 450 serían unos 218 s y 600 unos 291 s, por eso no se propone 600.\n\n**Es general.** Vale para cualquier pedido y pantalla.\n\n**Qué se conserva (regla 8).** Los mismos casos, comprobaciones, mutaciones y códigos de rechazo.\n\n**Límite conocido.** Quedan 159 lugares; después hará falta otra decisión.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/worker_v08/test_chg1245_suite_cap.py`.\n\n**Lo que no se probó.** Una suite real con 450 casos, cuánto alarga un examen una suite más grande, y el examen real de #1732.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_chg1245_suite_cap.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1245.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1734"
+  }
+}

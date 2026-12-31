@@ -119,6 +119,11 @@ BOX_POSITION = ("x", "y")
 CSS_PROPERTY = re.compile(r"[a-z-]{1,48}\Z")
 CASE_ID = re.compile(r"[A-Za-z0-9_.-]{1,96}\Z")
 MAX_CASES = 300          # CHG-1079 (owner 22/12/2026): 200 -> 300, the Home v3 with its variants
+# CHG-1245 (owner 31/12/2026): MAX_CASES is the cap of one file; the suite folder
+# adds up every characterization ever integrated and has its own. 291 cases took
+# about 141 s of SUITE_BUDGET_SECONDS in the slowest CI run seen: 450 would be
+# about 218 s of those 300 (600 would not fit safely).
+MAX_SUITE_CASES = 450
 # CHG-1077 (owner 21/12/2026: what the visual spec defines must be enforceable).
 # All optional; a case without them is checked exactly as before.
 # - "setup": declarative steps, data only, that bring the page to a state
@@ -374,8 +379,11 @@ def load_suite(root: Path, suite: str) -> list[dict]:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     cases, seen = [], set()
     for file in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        before = len(cases)
         _read_case_file(file, cases, seen)
-    if len(cases) > MAX_CASES:
+        if len(cases) - before > MAX_CASES:
+            raise BrowserBlocked("BROWSER_SUITE_INVALID")
+    if len(cases) > MAX_SUITE_CASES:
         raise BrowserBlocked("BROWSER_SUITE_INVALID")
     return cases
 
