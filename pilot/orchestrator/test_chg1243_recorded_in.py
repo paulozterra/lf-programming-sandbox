@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pilot/orchestrator"))
 
 from pilot.audit import correction_request  # noqa: E402
+from pilot.orchestrator import finding_verifications as fv  # noqa: E402
 from pilot.orchestrator import test_t7_accepted_risk as base  # noqa: E402
 from pilot.orchestrator.reuse_assessment import (  # noqa: E402
     ReuseBlocked, collect_findings, finding_policy)
@@ -82,6 +83,42 @@ def test_closing_the_later_one_is_its_own_decision(repo):
     # An expired accepted risk reopens the later one, never both.
     expired = base._accepted(finding="req-2:F-B", review_by="2027-01-01")
     assert _open(repo, [_row(), expired])[1] == ["req-2:F-B"]
+
+
+def _audit(root, request, verdicts):
+    """An audit of `request`, which inherited the findings it answers."""
+    task = {"id": "RULE:" + RULE, "status": "VERIFIED", "reason": "CUMPLE: medido",
+            "evidence_refs": ["EV-1"]}
+    folder = f"pilot/runs/{request}"
+    report = root / folder / "audit/report.json"
+    findings = json.loads(report.read_text("utf-8"))["findings"] if report.exists() else []
+    for rel, data in (
+            ("audit/report.json", {"findings": findings, "audit_tasks": [task]}),
+            ("reuse_assessment.json", {"finding_policy": {"open_defects": [
+                {"finding": f, "rule_code": RULE} for f in verdicts]}}),
+            ("audit/" + fv.FILE, {"schema_version": fv.SCHEMA, "request": request, "verifications": [
+                {"finding": f, "rule_code": RULE, "verdict": v, "task": "RULE:" + RULE,
+                 "evidence_refs": ["EV-1"]} for f, v in verdicts.items()]})):
+        base._write(root, f"{folder}/{rel}", json.dumps(data))
+
+
+def test_a_later_audit_that_still_sees_the_old_one_reopens_it(repo):
+    # req-3 inherited both: it corrected the later one and still measures the old one.
+    _audit(repo, "req-3", {"req-1:F-A": fv.STILL_OPEN, "req-2:F-B": fv.CORRECTED})
+    collected, defects = _open(repo, [_row()])
+    assert defects == ["req-1:F-A"]
+    policy, notes = finding_policy(collected, {RULE})
+    assert [d["finding"] for d in policy["open_defects"]] == ["req-1:F-A"]
+    assert "HALLAZGO_RECOGIDO_SIGUE_ABIERTO_REABRE:req-1:F-A:req-2:F-B" in notes
+    # A newer audit that measures it as corrected closes both.
+    _audit(repo, "req-4", {"req-1:F-A": fv.CORRECTED})
+    assert _open(repo, [_row()])[1] == []
+
+
+def test_the_audit_that_recorded_it_does_not_reopen_it(repo):
+    # req-2 is the audit that answered SIGUE_ABIERTO and wrote the later finding.
+    _audit(repo, "req-2", {"req-1:F-A": fv.STILL_OPEN})
+    assert _open(repo, [_row()])[1] == ["req-2:F-B"]
 
 
 def test_a_chain_ends_in_the_newest(repo):

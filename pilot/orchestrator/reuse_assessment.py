@@ -410,8 +410,9 @@ CLOSURES_VERSIONS = (CLOSURES_VERSION, "T7_FINDING_CLOSURES_V2", "T7_FINDING_CLO
 # CHG-1243: V4 adds the owner's RECORDED_IN rows: what a finding still lacks is
 # recorded in a finding of a later audit, so it is not handed to a lot twice. It
 # never says "corrected". It closes the old finding only while `recorded_in` is a
-# CONFIRMED DEFECT of a later request, of the same rule and area, at the cutoff;
-# otherwise the old finding stays open. The later finding follows its own life.
+# CONFIRMED DEFECT of a later request, of the same rule and area, at the cutoff,
+# and no audit after that request still measures the old one as open; otherwise
+# the old finding stays open. The later finding follows its own life.
 RECORDED_IN = "RECORDED_IN"
 RECORDED_IN_KEYS = {"finding", "rule_code", "resolution", "recorded_in", "justification",
                     "approved_by", "approved_on"}
@@ -785,10 +786,18 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     for m in moved:
         area, problem = _finding_area(m["file"], patterns, tree)
         row = {k: m[k] for k in ("finding", "rule_code", "report", "blob")}
-        current = area is not None and (m["rule_code"], area) in confirmed.get(m["recorded_in"], [])
-        recorded.append({**row, "recorded_in": m["recorded_in"],
-                         "status": "VIGENTE" if current else "SIN_DESTINO"})
-        if current:
+        status = ("VIGENTE" if area is not None and (m["rule_code"], area)
+                  in confirmed.get(m["recorded_in"], []) else "SIN_DESTINO")
+        # An audit after the later finding that still measures the old one as open wins
+        # over the row: otherwise correcting only the later one would hide what is left.
+        verdict = verified.get(m["finding"])
+        if (verdict is not None and verdict["rule_code"] == m["rule_code"]
+                and verdict["verdict"] == fv.STILL_OPEN
+                and fv.request_number(verdict["verified_by"])
+                > fv.request_number(m["recorded_in"].split(":", 1)[0])):
+            status = "SIGUE_ABIERTO"
+        recorded.append({**row, "recorded_in": m["recorded_in"], "status": status})
+        if status == "VIGENTE":
             closures_applied.append(row)
         else:
             defects.append({**row, "file": m["file"], "area": area, "problem": problem})
@@ -888,8 +897,10 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
                           else "HALLAZGO_FICHA_DEFINIDA_REABRE:") + d["finding"] + ":" + d["ficha_path"])
     for d in sorted(collected.get("recorded_in", []), key=lambda x: x["finding"]):
         if d["rule_code"] in rules:   # CHG-1243: notes only
-            notes.append(("HALLAZGO_RECOGIDO_EN:" if d["status"] == "VIGENTE"
-                          else "HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE:") + d["finding"] + ":" + d["recorded_in"])
+            notes.append({"VIGENTE": "HALLAZGO_RECOGIDO_EN:",
+                          "SIN_DESTINO": "HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE:",
+                          "SIGUE_ABIERTO": "HALLAZGO_RECOGIDO_SIGUE_ABIERTO_REABRE:"}[d["status"]]
+                         + d["finding"] + ":" + d["recorded_in"])
     key = lambda x: (x["finding"], x["rule_code"], x.get("file", ""))
     policy = {"version": FINDING_POLICY_VERSION, "cutoff_commit": collected["cutoff_commit"],
               "reports": dict(sorted(reports.items())), "closed": closed,

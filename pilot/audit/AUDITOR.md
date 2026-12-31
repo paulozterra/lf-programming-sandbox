@@ -152,6 +152,8 @@ reciba el mismo defecto dos veces.
 - Vale solo si `recorded_in` es un `DEFECT` `CONFIRMED` de un pedido **posterior**, de la **misma regla** y la misma
   área, en el commit de corte (`HALLAZGO_RECOGIDO_EN`). Si no, el anterior sigue abierto
   (`HALLAZGO_RECOGIDO_SIN_DESTINO_REABRE`).
+- Si una auditoría de un pedido posterior al de `recorded_in` responde `SIGUE_ABIERTO` por el anterior, la fila deja de
+  valer y el anterior vuelve a contar (`HALLAZGO_RECOGIDO_SIGUE_ABIERTO_REABRE`), aunque el otro se haya corregido.
 - El hallazgo posterior sigue su propio camino: queda abierto hasta que se corrija o el owner lo cierre.
 - El auditor no edita ese registro: si dos hallazgos se repiten, lo dice en su resumen.
 
