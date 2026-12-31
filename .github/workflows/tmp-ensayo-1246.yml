@@ -1,0 +1,56 @@
+# Temporary (CHG-1246 rehearsal). This branch is never merged; deleted after the run.
+name: tmp-ensayo-1246
+on:
+  push:
+    branches: [claude/project-thread-642fvc-ensayo1246]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-ensayo-1246
+  cancel-in-progress: true
+jobs:
+  ensayo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Examiner environment (examiner_env.sh only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash pilot/orchestrator/examiner_env.sh
+          bash pilot/orchestrator/examiner_env.sh --check
+      - name: The cut of the real suite and the refusal of 1201 cases
+        run: lf-python pilot/rehearsal/tmp_suite_groups.py check
+      - name: Exam (publish_exam.rehearse, FRONTEND canary)
+        timeout-minutes: 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          lf-python pilot/rehearsal/tmp_suite_groups.py exam "$RUNNER_TEMP/out/exam.json" "$RUNNER_TEMP/oracle.json"
+      - name: Worker, broken case and then the good suite
+        if: ${{ !cancelled() }}
+        timeout-minutes: 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /tmp/lf-examiner.env
+          lf-python pilot/rehearsal/tmp_suite_groups.py worker "$RUNNER_TEMP/out/worker.json" "$RUNNER_TEMP/oracle.json"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ensayo-1246
+          path: ${{ runner.temp }}/out/*.json
+          if-no-files-found: ignore
+          retention-days: 14
