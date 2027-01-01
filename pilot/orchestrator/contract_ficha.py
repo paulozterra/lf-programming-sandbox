@@ -27,6 +27,7 @@ from pathlib import Path
 
 SCHEMA = "SBX_CONTRACT_FICHA_API_V1"
 CLASSIFICATION = "CONTRATO_DIFIERE_DE_LA_FICHA"
+LOT_CLASSIFICATION = "LOTE_SIN_CONTRATO_DE_API"   # CHG-1321
 METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 LITERAL = re.compile(r"[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*\Z")
 ERROR_CODE = re.compile(r"SBX-[A-Z0-9-]+\Z")
@@ -363,6 +364,94 @@ def decisions(screen: str, diffs: list[dict]) -> list[dict]:
             "file": contract if contract != "-" else "",
         })
     return out
+
+
+# Why an operation leaves its lot without a contract (CHG-1321).
+SIN_CONTRATO = "SIN_CONTRATO"
+EN_VARIOS_CONTRATOS = "EN_VARIOS_CONTRATOS"
+NO_NOMBRADA = "NO_NOMBRADA"
+_WHY = {SIN_CONTRATO: "ningún contrato versionado la sirve",
+        EN_VARIOS_CONTRATOS: "la sirven varios contratos",
+        NO_NOMBRADA: "ninguna regla la nombra tal cual, `MÉTODO /ruta`"}
+
+
+def lots_without_contract(root: Path, package: dict, lots: dict | None, named: list[str]) -> list[dict]:
+    """CHG-1321: one row per BACKEND or FRONTEND lot that builds behaviour:
+    which contract it has, or which operation leaves it without one.
+
+    A lot the plan links to no contract is examined operation by operation
+    (CHG-1249): each one needs exactly one versioned contract and, when the
+    exam simulates it (FRONTEND), a rule that names it as ``METHOD /route``.
+    What the exam would refuse is refused here, before any exam or attempt
+    (``FALTA``). A BACKEND lot is only noticed (``AVISO``, the plan says it):
+    it builds the API and its exam does not simulate it, so a product whose
+    first lots come before its contracts is not stopped.
+    Only the operations the ficha declares as services count (``declared``): a
+    list of protected or excluded operations is not a need. A FRONTEND lot
+    needs those of the whole screen, a BACKEND lot those of its own rules.
+    ``named``: the exam's own reading of the ficha
+    (exam_api_contract.named_operations)."""
+    import contract_validate
+    rows = [lot for lot in (lots or {}).get("lots") or [] if isinstance(lot, dict)
+            and lot.get("area") in ("BACKEND", "FRONTEND") and lot.get("lot_kind") != "CHARACTERIZATION"]
+    out = [{"lot": lot["id"], "state": "NOMBRADO", "contract": lot["contract_context_ref"], "missing": []}
+           for lot in rows if lot.get("contract_context_ref")]
+    rows = [lot for lot in rows if not lot.get("contract_context_ref")]
+    if not rows:
+        return out
+    operations = declared(package)["operations"]
+    served: dict = {}
+    if operations:
+        for path in sorted((Path(root) / "contracts").glob("*.openapi.yaml")):
+            for op in contract_operations(contract_validate.load(path)):
+                served.setdefault(op, []).append(path.name)
+    # A contract this plan still has to write may serve what none serves yet.
+    planned = any(lot.get("area") == "CONTRATO" for lot in lots["lots"])
+    rule_of = {r.get("requirement_id"): r.get("source_requirement_id")
+               for r in package.get("requirements") or [] if isinstance(r, dict)}
+    for lot in rows:
+        rules = {rule_of.get(rid) for key in ("requirement_ids", "reexamined_requirement_ids")
+                 for rid in lot.get(key) or []}
+        needed = [op for op, row in operations.items() if lot["area"] == "FRONTEND"
+                  or rules & {source.split("#", 1)[0] for source in row["sources"]}]
+        missing = []
+        for op in needed:
+            found = len(served.get(op, []))
+            if found == 0 and not planned:
+                missing.append({"operation": op, "motive": SIN_CONTRATO})
+            elif found > 1:
+                missing.append({"operation": op, "motive": EN_VARIOS_CONTRATOS})
+            elif lot["area"] == "FRONTEND" and op not in named:
+                missing.append({"operation": op, "motive": NO_NOMBRADA})
+        out.append({"lot": lot["id"], "contract": None, "missing": missing,
+                    "state": ("FALTA" if lot["area"] == "FRONTEND" else "AVISO") if missing
+                             else "POR_OPERACION" if needed else "SIN_OPERACIONES"})
+    return sorted(out, key=lambda r: r["lot"])
+
+
+def lot_lines(rows: list[dict]) -> list[str]:
+    return [":".join([row["state"], row["lot"], detail]) for row in rows for detail in
+            ([m["motive"] + ":" + m["operation"] for m in row["missing"]] or [row["contract"] or "-"])]
+
+
+def plan_notices(rows: list[dict]) -> list[dict]:
+    """The ``AVISO`` rows as the plan (lots.json) and its report list them."""
+    return [{"lot": row["lot"], "operation": m["operation"], "motive": m["motive"]}
+            for row in rows if row["state"] == "AVISO" for m in row["missing"] if m["operation"].isascii()]
+
+
+def lot_decisions(screen: str, rows: list[dict]) -> list[dict]:
+    """One BLOQUEA decision per FRONTEND lot that needs a contract nobody can name."""
+    return [{
+        "code": f"REQUIRES_DECISION:{screen}:{row['lot']}#LOTE_SIN_CONTRATO",
+        "classification": LOT_CLASSIFICATION,
+        "question": (f"El lote `{row['lot']}` usa operaciones de la API y el plan no puede darle su contrato: "
+                     + "; ".join(f"`{m['operation']}` ({_WHY[m['motive']]})" for m in row["missing"])
+                     + ". ¿Se agrega o corrige el contrato, o se corrige la ficha?"),
+        "options": ["CORREGIR_EL_CONTRATO", "CORREGIR_LA_FICHA"],
+        "origin": {"ficha_path": "contracts/", "source_refs": []},
+        "file": "",
+    } for row in rows if row["state"] == "FALTA"]
 
 
 def contracts_sha256(root: Path) -> str:

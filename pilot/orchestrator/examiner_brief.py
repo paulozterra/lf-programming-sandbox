@@ -360,9 +360,9 @@ def inherited_for(root: Path, folder: Path, lot: dict) -> dict | None:
     try:
         reuse = json.loads(file.read_text("utf-8"))
         policy = ind.of_receipt(reuse)
-        rows = ind.lot_details(Path(root), reuse, area=lot.get("area"),
-                               requirement_ids=lot.get("requirement_ids"),
-                               write_paths=lot.get("write_paths")) if policy else []
+        rows = ind.examinable(ind.lot_details(   # CHG-1247: the exam's, not the UX review's
+            Path(root), reuse, area=lot.get("area"), requirement_ids=lot.get("requirement_ids"),
+            write_paths=lot.get("write_paths"))) if policy else []
     except (OSError, ValueError) as exc:
         raise BriefBlocked("EXAMINER_BRIEF_INHERITED_DEFECTS:" + str(exc)[:120]) from None
     if not rows:

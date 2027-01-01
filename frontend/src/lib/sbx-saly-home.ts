@@ -8,7 +8,6 @@ import {
   SALY_SESSION_KEY,
   salyClearRejectedSession,
   salyTokens,
-  salyValidateSession,
   type SalySessionStatus,
 } from "@/lib/sbx-saly-login";
 
@@ -355,6 +354,66 @@ export const salyHomeTokens = {
   },
 } as const;
 
+// SBX-SALY-HOME-R-DESIGN-TOKENS: the scale of the registered visual specification (type, space, radius, sizes).
+export const salyHomeScale = {
+  fontSize: {
+    p11: "11px",
+    p12: "12px",
+    p14: "14px",
+    p20: "20px",
+    p22: "22px",
+  },
+  line: {
+    p14: "14px",
+    p16: "16px",
+    p20: "20px",
+    p28: "28px",
+    p30: "30px",
+  },
+  space: {
+    p0: "0",
+    p2: "2px",
+    p4: "4px",
+    p5: "5px",
+    p6: "6px",
+    p8: "8px",
+    p10: "10px",
+    p12: "12px",
+    p14: "14px",
+    p16: "16px",
+    p17: "17px",
+  },
+  radius: {
+    p4: "4px",
+    p8: "8px",
+    p9: "9px",
+    p10: "10px",
+    p12: "12px",
+    p20: "20px",
+  },
+  size: {
+    p6: "6px",
+    p20: "20px",
+    p24: "24px",
+    p25: "25px",
+    p28: "28px",
+    p30: "30px",
+    p32: "32px",
+    p33: "33px",
+    p37: "37px",
+    p38: "38px",
+    p40: "40px",
+    p44: "44px",
+    p99: "99px",
+    p105: "105px",
+  },
+  weight: {
+    w400: 400,
+    w600: 600,
+    w700: 700,
+  },
+} as const;
+
 export type SalyViewport = "mobile" | "tablet" | "desktop";
 
 export function salyViewportOf(width: number): SalyViewport {
@@ -525,12 +584,11 @@ function failure(
   }
   if (status === HTTP_FORBIDDEN)
     return { ok: false, code: "SBX-SALY-HOME-E-FORBIDDEN", traceCode };
-  // A gateway or availability failure is a load problem, never an unexpected error.
-  if (
-    status === HTTP_BAD_GATEWAY ||
-    status === HTTP_UNAVAILABLE ||
-    status === HTTP_GATEWAY_TIMEOUT
-  )
+  // A bad gateway or a gateway timeout is the network error of the screen: no reference code, whatever the body says.
+  if (status === HTTP_BAD_GATEWAY || status === HTTP_GATEWAY_TIMEOUT)
+    return { ok: false, code: "SBX-SALY-HOME-E-LOAD" };
+  // The service itself reports it is unavailable: a load problem that keeps the server's reference code.
+  if (status === HTTP_UNAVAILABLE)
     return { ok: false, code: "SBX-SALY-HOME-E-LOAD", traceCode };
   return { ok: false, code: fallback, traceCode };
 }
@@ -541,19 +599,50 @@ function timeoutSignal(): AbortSignal {
   );
 }
 
+export type SalySessionCheck = {
+  status: SalySessionStatus;
+  traceCode?: string;
+};
+
+// Same operation as the login's session check, but it keeps the server's reference code of a 401 or 503.
+async function salyRequestSession(token: string): Promise<SalySessionCheck> {
+  if (!token) return { status: "rejected" };
+  try {
+    const { response, data, error } = await loginApi.GET(
+      "/api/saly/auth/session",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+    if (response.status === 200 && data?.portal === "SALY_EMPRESAS")
+      return { status: "valid" };
+    const traceCode = safeTraceCode(
+      (error as { trace_code?: unknown } | undefined)?.trace_code,
+    );
+    if (response.status === HTTP_UNAUTHORIZED)
+      return { status: "rejected", traceCode };
+    if (response.status === HTTP_UNAVAILABLE)
+      return { status: "unavailable", traceCode };
+    return { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 // The session check of the login has no waiting limit of its own: here it shares the Home timeout, no retries.
 export async function salyCheckSession(
   token: string,
-): Promise<SalySessionStatus> {
+): Promise<SalySessionCheck> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<SalySessionStatus>((resolve) => {
+  const limit = new Promise<SalySessionCheck>((resolve) => {
     timer = setTimeout(
-      () => resolve("unavailable"),
+      () => resolve({ status: "unavailable" }),
       SALY_HOME_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND,
     );
   });
   try {
-    return await Promise.race([salyValidateSession(token), limit]);
+    return await Promise.race([salyRequestSession(token), limit]);
   } finally {
     clearTimeout(timer);
   }
@@ -639,8 +728,10 @@ export function SalyReferenceView(): ReactElement {
     } else {
       void salyCheckSession(token).then((result) => {
         if (!mounted) return;
-        if (result === "rejected") salyClearRejectedSession();
-        setStatus(result === "rejected" ? "without-session" : "with-session");
+        if (result.status === "rejected") salyClearRejectedSession();
+        setStatus(
+          result.status === "rejected" ? "without-session" : "with-session",
+        );
       });
     }
     return () => {

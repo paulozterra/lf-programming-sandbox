@@ -1,0 +1,48 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1246",
+  "title": "La suite de pantalla se corre en grupos de 300 casos; dice cuándo no caben, T7 avisa y se espera el texto tardío",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "CHG-1245 dejó 159 lugares libres en la suite de pantalla (291 de 450); el examen #1732 se había bloqueado por ese tope y la prueba placeholder-message falla a ratos."
+  },
+  "reason": "**Decisión del owner (31/12/2026, 12:27, hora de Lima; respuesta «si a las 3» a la propuesta «Repartir las pruebas de pantalla en grupos, para no volver a llenar el tope, y corregir las tres mejoras guardadas»):** aprueba prepararlo en borrador. No incluye integrarlo.\n\n**Qué pasaba.** `frontend/visible-tests` acumula los casos de todos los pedidos y se corría de una vez, con un tope de 450. Un solo archivo puede traer 300, así que el siguiente pedido grande podía volver a llenarlo.\n\n**Qué cambia.**\n1. **Grupos.** La carpeta se corta en grupos de hasta 300 casos, en el orden de siempre. Cada grupo es un comando del lote (`--group <n>/<total>`) con su propio arranque y su límite de 300 s. Tope: 4 grupos, 1200 casos. Mientras quepa un archivo más de 300 en el comando de antes (hasta 150 casos), la plantilla no cambia; desde ahí trae siempre los 4. Los grupos sin casos terminan en menos de un segundo, y el número fijo evita que la plantilla cambie, y con ella la solicitud de examen, cada vez que crece la suite. El CI corre todos (`--group all`).\n2. **Causa.** El rechazo por cantidad dice `BROWSER_SUITE_TOO_MANY_CASES:<casos>:<tope>`, también en el aviso público del examen.\n3. **Aviso de T7** si los casos mínimos de un lote de caracterización no caben (archivo de más de 300 o carpeta de más de 1200) o si la suite pasa de 800, porque el examen puede quedarse sin tiempo. Solo avisa.\n4. **Texto tardío.** La compuerta espera hasta 3 s a que aparezca el texto del caso. Las esperas que terminan sin él suman como mucho 30 s por grupo. Al recargar para mutar también espera y exige que el caso pase antes de mutarlo: sin eso, un caso débil contaba como bueno.\n\n**De dónde salen los números.** En 28 corridas del CI de main, los 291 casos tardaron entre 107 y 176 s, y los 133 que había antes de la caracterización del Home, 39 y 54 s. Un caso del Home cuesta unos 0,6 s y hasta 0,8 s. Un grupo de 450 casos así pasaría de 300 s; uno de 300 tarda unos 240 s en el peor caso. El examen y el Worker corren la suite dos veces y tienen 32 minutos: con el peor ritmo caben unos 880 casos, por eso el aviso sale desde 800.\n\n**Es general.** Vale para cualquier pedido y pantalla.\n\n**Qué se conserva (regla 8).** Los mismos casos, comprobaciones, mutaciones y límites de tiempo. Se corta sobre la carpeta entera: ningún caso queda fuera, los identificadores repetidos se rechazan aunque caigan en grupos distintos, y si faltan grupos se rechaza. Sin `--group`, el comando sigue con su tope de 450. La suite visual de una ficha no se suma a esta carpeta y no cambia.\n\n**Qué se comporta distinto.** Un texto correcto que aparece tarde y luego desaparece ahora puede pasar; antes fallaba. Con más de 300 casos, si falla un grupo el Worker no corre los siguientes, así que el programador ve primero los fallos de ese grupo. Cada grupo con casos suma un arranque y hasta 300 s al lote. Los lotes FRONTEND pendientes al integrar esto reciben los comandos nuevos por la renovación de plan de siempre (T26).\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1246_suite_groups.py`.\n\n**Lo que no se probó.** Una suite real de más de 300 casos, un examen y un Worker reales con varios grupos llenos.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/context_fit_notice.py",
+      "pilot/orchestrator/exam_canary.py",
+      "pilot/orchestrator/exam_rounds.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1119_generator_profile.py",
+      "pilot/orchestrator/test_chg1246_suite_groups.py",
+      "pilot/orchestrator/visible_suite_room.py",
+      "pilot/ux/test_chg1079_session_gate.py",
+      "pilot/worker_v08/playwright_gate.py",
+      "pilot/worker_v08/test_chg1245_suite_cap.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1246.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1736"
+  }
+}

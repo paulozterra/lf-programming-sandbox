@@ -674,11 +674,16 @@
 | CHG-1243 | ADDITIVE | Un defecto cuyo resto quedó en un hallazgo posterior no se hereda dos veces; cierre de los cinco defectos antiguos del Home |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1726 |
 | CHG-1244 | EDITORIAL | La prueba del clon del programador no compite con el mantenimiento de git |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1727 |
 | CHG-1245 | ADDITIVE | La suite de pantalla tiene su propio tope de 450 casos; cada archivo sigue con 300 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1734 |
+| CHG-1246 | ADDITIVE | La suite de pantalla se corre en grupos de 300 casos; dice cuándo no caben, T7 avisa y se espera el texto tardío |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1736 |
+| CHG-1247 | ADDITIVE | Lo que la revisión UX midió distinto lo hereda como defecto el siguiente pedido de la pantalla |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1737 |
+| CHG-1249 | ADDITIVE | El examen de un lote sin contrato en el plan valida cada respuesta contra el único contrato que sirve la operación que nombra la ficha |  | paulozterra |  |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
 | CHG-1260 | ADDITIVE | P4: el EKB de la ruta como evidencia en sombra de EKB_PREVENTION_CLOSURE del Harness |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1646 |
 | CHG-1270 | ADDITIVE | P6 del Harness: una fila por intento con las columnas de la vara M1, solo lectura |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1648 |
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
+| CHG-1320 | EDITORIAL | Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo |  | paulozterra |  |
+| CHG-1321 | ADDITIVE | La planificación nombra el contrato de API de cada lote que lo necesita, o detiene el pedido antes del examen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1753 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
@@ -717,3 +722,9 @@
 | CHG-2048 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1706 |
 | CHG-2049 | EDITORIAL | CP3.6: encadenamiento gobernado req-1673 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1708 |
 | CHG-2050 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1733 |
+| CHG-2051 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1741 |
+| CHG-2052 | EDITORIAL | CP3.5: integración verificada nativa req1729frontend1 (run 53025583860) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1743 |
+| CHG-2054 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1756 |
+| CHG-2055 | EDITORIAL | CP3.5: integración verificada nativa req1729frontend2 (run 53067354378) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1760 |
+| CHG-2056 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1762 |
+| CHG-2057 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1765 |
