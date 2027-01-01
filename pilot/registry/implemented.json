@@ -2072,6 +2072,24 @@
         "SBX-SALY-HOME-R-INT-SESSION-REQUIRED": "62eaecd667306094243758063518776a0cc23d18c8d4db3eb861870ed7e30bf5"
       },
       "status": "ATTESTED",
+      "superseded_by": [
+        {
+          "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793",
+          "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION"
+        },
+        {
+          "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793",
+          "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS"
+        },
+        {
+          "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793",
+          "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE"
+        },
+        {
+          "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793",
+          "rule_code": "SBX-SALY-HOME-R-INT-HOME-API"
+        }
+      ],
       "visual_fingerprints": {
         "SBX-SALY-HOME-VR-CONTEXT": "f1563c7b32a5b8a764c0f85f3131782319dc8f28e6951f68beef76ae3bcf6fa3",
         "SBX-SALY-HOME-VR-NAV": "f1a21e5f9723a4798f4c9a1268deddc49383966a2f30979ba8f65594e8277cd4",
@@ -2107,6 +2125,7 @@
     },
     {
       "area": "FRONTEND",
+      "contract_link": "NONE_IN_PLAN",
       "endpoints": [],
       "files": [
         {
@@ -2124,9 +2143,7 @@
         "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
         "SBX-SALY-HOME-R-INT-HOME-API"
       ],
-      "reasons": [
-        "CONTRACT_ENDPOINTS_NOT_DERIVABLE"
-      ],
+      "reasons": [],
       "request": "req-1729",
       "requirement_ids": [
         "REQ-SBX-SALY-HOME-R-ATTENTION-SECTION",
@@ -2146,7 +2163,7 @@
         "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE": "1fc52d8e34a21a6a524c6acd22585293e363c77fab38d8159823b33492a0c035",
         "SBX-SALY-HOME-R-INT-HOME-API": "f47b4536f434a947ed188857c57ebeea97aa558466eddbd7e6d0e8caf60f46c1"
       },
-      "status": "NO_DERIVABLE",
+      "status": "ATTESTED",
       "visual_fingerprints": {
         "SBX-SALY-HOME-VR-CONTEXT": "f1563c7b32a5b8a764c0f85f3131782319dc8f28e6951f68beef76ae3bcf6fa3",
         "SBX-SALY-HOME-VR-NAV": "f1a21e5f9723a4798f4c9a1268deddc49383966a2f30979ba8f65594e8277cd4",
@@ -2161,5 +2178,5 @@
     }
   ],
   "schema_version": "T7_IMPLEMENTED_REGISTRY_V1",
-  "source_main_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793"
+  "source_main_sha": "34743f126e9dcc889436bc29b3c5f5bc88f659e5"
 }
