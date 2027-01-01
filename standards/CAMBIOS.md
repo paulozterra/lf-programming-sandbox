@@ -718,3 +718,4 @@
 | CHG-2050 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1733 |
 | CHG-2051 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1741 |
 | CHG-2052 | EDITORIAL | CP3.5: integración verificada nativa req1729frontend1 (run 53025583860) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1743 |
+| CHG-2054 | EDITORIAL | CP3.6: encadenamiento gobernado req-1729 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1756 |
