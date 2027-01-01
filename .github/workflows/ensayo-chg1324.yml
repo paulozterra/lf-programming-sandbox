@@ -1,0 +1,42 @@
+name: ensayo CHG-1324 (temporal)
+# Throwaway: the PR that carries it is closed without merging. Read-only, no
+# secret, no exam: four real templates of req-1571, one per area, regenerated
+# with the code of main, of CHG-1324's base, of CHG-1324 and of the chain's tip.
+on:
+  pull_request:
+    paths: [.github/workflows/ensayo-chg1324.yml, pilot/ensayo_chg1324/**]
+permissions:
+  contents: read
+jobs:
+  plantillas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAREAS: req1571data1 req1571contrato2 req1571backend3 req1571frontend4
+      MAIN: 5fa69430a2c615891e994ff530ca92fc35bd3de0
+      BASE: f1e71b708c68f932216deef0b5486c80eaaf9abb
+      REF: 63753a20e0996119a256502976aa262ba94acd2d
+      TIP: d9cb21a45f35cb00b0f2479b5abde4601a668664
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --disable-pip-version-check --no-input PyYAML==6.0.3
+      - name: Regenerate with each side's own code
+        run: |
+          set -euo pipefail
+          here="$PWD/pilot/ensayo_chg1324"; out="$RUNNER_TEMP/plantillas"; mkdir -p "$out"
+          for side in main:$MAIN base:$BASE ref:$REF tip:$TIP; do
+            tree="$RUNNER_TEMP/lado-${side%%:*}"
+            git worktree add -q --detach "$tree" "${side##*:}"
+            for task in $TAREAS; do
+              python3 "$here/regen.py" "$tree" "$out/${side%%:*}-$task.json" "$task" > /dev/null
+            done
+            python3 "$here/regen.py" "$tree" "$out/${side%%:*}-juntas.json" $TAREAS > /dev/null
+          done
+      - name: Compare
+        run: python3 pilot/ensayo_chg1324/compare.py "$RUNNER_TEMP/plantillas" $TAREAS
