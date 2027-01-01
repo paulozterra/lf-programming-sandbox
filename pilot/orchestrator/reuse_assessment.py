@@ -759,7 +759,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
     confirmed, moved = {}, []   # CHG-1243: every CONFIRMED DEFECT; RECORDED_IN candidates
-    reviews, reviewed_again = _ux_reviews_at(root, sha, tree, slug)   # CHG-1247
+    reviews, reviewed_again = _ux_reviews_at(root, sha, tree, slug, runs, product)   # CHG-1247
     for path in sorted(tree):
         match = report_path.fullmatch(path) or (visual_defects.PATH.fullmatch(path) if path in reviews else None)
         if not match or match.group(1) == slug:
@@ -886,18 +886,20 @@ def _destination_at(root: Path, sha: str, tree: set, runs: str, request: str) ->
     return name
 
 
-def _ux_reviews_at(root: Path, sha: str, tree: set, slug: str) -> tuple[set, list[dict]]:
+def _ux_reviews_at(root: Path, sha: str, tree: set, slug: str, runs: str, product: str | None) -> tuple[set, list[dict]]:
     """CHG-1247: (records of the UX review in force at `sha`, the DEFECTs of
     the earlier ones). The newest review of a screen measured every criterion
     again, so the findings of an earlier one count as closed: what is still
-    wrong is a finding of the newest."""
+    wrong is a finding of the newest. CHG-1148: only reviews of `product`, so
+    the review of one product never closes what was measured on another."""
     def load(path):
         try:
             return json.loads(_git_text(root, "show", sha + ":" + path) or "")
         except ValueError:
             return None
-    paths = [p for p in sorted(tree) if p.startswith(visual_defects.FOLDER)
-             and p != visual_defects.record_path(slug)]
+    paths = [p for p in sorted(tree) if (m := visual_defects.PATH.fullmatch(p))
+             and p != visual_defects.record_path(slug)
+             and _destination_at(root, sha, tree, runs, m.group(1)) == product]
     current, earlier = visual_defects.current(paths, load)
     closed = []
     for path in earlier:
