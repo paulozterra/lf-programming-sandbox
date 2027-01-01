@@ -53,6 +53,7 @@ from __future__ import annotations
 import re
 
 from pilot.config.project_config import storage
+from pilot.orchestrator.visual_defects import is_visual
 
 SCHEMA = "LF_AUDIT_FINDING_VERIFICATIONS_V1"
 SCHEMA_V2 = "LF_AUDIT_FINDING_VERIFICATIONS_V2"   # CHG-1237
@@ -79,12 +80,13 @@ def request_number(request: str) -> int | None:
 
 
 def inherited(reuse: dict | None) -> dict:
-    """{finding: rule_code} of the open DEFECTs a request's T7 handed to it."""
+    """{finding: rule_code} of the open DEFECTs a request's T7 handed to it.
+    CHG-1247: not the UX review's, which its next review measures again."""
     policy = (reuse or {}).get("finding_policy") if isinstance(reuse, dict) else None
     rows = policy.get("open_defects", []) if isinstance(policy, dict) else []
     return {d["finding"]: d["rule_code"] for d in rows
             if isinstance(d, dict) and isinstance(d.get("finding"), str)
-            and isinstance(d.get("rule_code"), str)}
+            and isinstance(d.get("rule_code"), str) and not is_visual(d["finding"])}
 
 
 def _task_backs(task: dict | None, verdict: str, refs: list) -> str | None:

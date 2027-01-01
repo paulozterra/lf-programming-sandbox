@@ -57,8 +57,9 @@ def lot_defects(root: Path, request: str, lot: dict) -> tuple[list[str], str | N
         policy = ind.of_receipt(reuse)
         if policy is None:
             return [], None
-        rows = ind.for_lot(reuse, area=lot.get("area"), requirement_ids=lot.get("requirement_ids"),
-                           write_paths=lot.get("write_paths"))
+        rows = ind.examinable(ind.for_lot(   # CHG-1247: an exam does not measure the visual spec
+            reuse, area=lot.get("area"), requirement_ids=lot.get("requirement_ids"),
+            write_paths=lot.get("write_paths")))
     except (OSError, ValueError):
         raise DefectCoverageError(INVALID) from None
     return sorted(r["finding"] for r in rows), policy["mode"]

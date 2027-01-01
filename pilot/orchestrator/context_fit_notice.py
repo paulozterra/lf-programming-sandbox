@@ -87,7 +87,7 @@ def body(report: dict) -> str:
                      "si se pueden registrar. Revisar la corrida de T7."
                      + (" **El pedido se detuvo.**" if report.get("stopped") else ""))
         return "\n".join(lines)
-    lines.append("Al planificar, la ruta registra cada lote en seco. Estos no pasaron y, si nada cambia, "
+    lines.append("Al planificar, la ruta comprueba cada lote en seco. Estos no pasaron y, si nada cambia, "
                  "pueden bloquearse al llegar a su examen:")
     lines.append("")
     pending = False

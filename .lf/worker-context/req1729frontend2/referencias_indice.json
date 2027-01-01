@@ -1,0 +1,19 @@
+{
+  "note": "Material de toda la pantalla que no cupo en el contexto de este lote (CHG-1049). Es parte del paquete y es obligatorio como si estuviera en él: lee cada archivo tal cual del repositorio en el commit base de la tarea (base_head_sha), en la ruta indicada, y comprueba que su sha256 coincide antes de usarlo. Si no puedes leerlo o el sha256 no coincide, no programes la propuesta: es un defecto de la ruta (ROUTE_DEFECT), no de tu código.",
+  "references": [
+    {
+      "bytes": 48369,
+      "name": "pantalla.json",
+      "path": ".lf/worker-context/req1729frontend2/referencias/pantalla.json",
+      "sha256": "8b7379eaab21eb9ca064b0153b8d81278c8eb37d5264c3726cca79fad404cf8f"
+    },
+    {
+      "bytes": 204403,
+      "name": "especificacion_visual.json",
+      "path": ".lf/worker-context/req1729frontend2/referencias/especificacion_visual.json",
+      "sha256": "9bb19a08f1b350db30bf30d1d685920d96d7c204dcc5818943b6b26122415c2a"
+    }
+  ],
+  "schema_version": "LF_CONTEXT_REFERENCES_V1",
+  "task": "req1729frontend2"
+}
