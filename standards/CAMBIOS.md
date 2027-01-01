@@ -684,6 +684,7 @@
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-1322 | ADDITIVE | E3: con el examen abierto, el código de un producto también corre con la cuenta aislada |  |  |  |
 | CHG-1323 | ADDITIVE | CP3.5 solo recibe el parche de la propuesta revisada |  |  |  |
+| CHG-1324 | ADDITIVE | Lo que un proceso recuerda de un proyecto no responde por otro |  |  |  |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
