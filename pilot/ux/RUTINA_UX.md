@@ -437,8 +437,20 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
    --merge-sha <sha> --out /tmp/ux/review.json`.
 5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue
    `UX_REVIEW: <fixture> (<req>)`, que abre T48 (`audit-request.yml`, CHG-1007) cuando el pedido cierra con libro
-   visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente; lo que falte entra como
-   insumo de la siguiente versión de la ficha (una nueva solicitud `ux-request`).
+   visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente.
+   **Dejar el registro (CHG-1247):** lo que falte lo hereda el siguiente pedido de la pantalla, como los defectos de
+   la auditoría. En un clon limpio de main:
+
+   ```bash
+   python3 -m pilot.ux.ux_review_record build --request <req> --review /tmp/ux/review.json
+   python3 -m pilot.ux.ux_review_record check      # UX_REVIEW_RECORDS_OK
+   ```
+
+   Se publica en un PR en borrador desde la rama `lf/ux-review/<req>`, con un solo archivo
+   (`pilot/ux/reviews/<req>.json`) y el enlace al issue de la revisión; el enlace del PR se comenta en ese issue. Se
+   registra **también si no hay diferencias**: así se cierran las de la revisión anterior. Lo integra el owner con su
+   etiqueta, como el informe de auditoría; la rutina nunca lo integra. Si `build` falla, comentar su código en el
+   issue y dejarlo abierto con `ux-blocked`.
    Después, quitar `ux-working` y cerrar el issue (`gh issue close <n> --reason completed`): T48 nunca reabre una
    revisión ya hecha y el vigilante no avisa por un issue cerrado (CHG-1072).
 6. Reparto con el auditor:

@@ -858,6 +858,25 @@ def _declared_by_its_rule(root, run, path, spec, skeleton):
     return out,known
 
 
+def _readable_contract(root, path):
+    """The parsed contract versioned at ``path``; a typed block when it cannot
+    be read or carries an unredacted secret example. Any other example defect
+    is a semantic gap for the caller."""
+    import contract_validate
+    try:
+        spec=contract_validate.load(Path(root)/path)
+    except contract_validate.ContractBlocked as exc:
+        code=str(exc).split(":",1)[0]
+        blocked("T2_CONTRACT_EXISTENTE_INVALIDO:"+
+                (code if code in CONTRACT_UNREADABLE else "CONTRACT_OPENAPI_INVALID"))
+    try:
+        contract_validate._examples(spec)
+    except contract_validate.ContractBlocked as exc:
+        if str(exc).split(":",1)[0]=="CONTRACT_SECRET_EXAMPLE":
+            blocked("T2_CONTRACT_EXISTENTE_INVALIDO:CONTRACT_SECRET_EXAMPLE")
+    return spec
+
+
 def _existing_contract_reuse(root, run, path, module, requirement_ids):
     """CHG-0709 (M2): None = plan the CONTRATO lot as today (absent contract,
     or present but not satisfying the skeleton); a contract_reuse record when
@@ -892,18 +911,8 @@ def _existing_contract_reuse(root, run, path, module, requirement_ids):
     # validate() classifies semantic gaps, so a secret blocks even when the
     # contract also has another defect that validate() reports first. It is
     # contract_validate's own loader and detector, not a second detector.
-    try:
-        spec=contract_validate.load(Path(root)/path)
-    except contract_validate.ContractBlocked as exc:
-        code=str(exc).split(":",1)[0]
-        blocked("T2_CONTRACT_EXISTENTE_INVALIDO:"+
-                (code if code in CONTRACT_UNREADABLE else "CONTRACT_OPENAPI_INVALID"))
-    try:
-        contract_validate._examples(spec)
-    except contract_validate.ContractBlocked as exc:
-        if str(exc).split(":",1)[0]=="CONTRACT_SECRET_EXAMPLE":
-            blocked("T2_CONTRACT_EXISTENTE_INVALIDO:CONTRACT_SECRET_EXAMPLE")
-        # Any other example defect stays a semantic gap, classified below.
+    # Any other example defect stays a semantic gap, classified below.
+    spec=_readable_contract(root,path)
     try:
         contract_validate.validate(Path(root)/path,skeleton,module)
     except contract_validate.ContractBlocked as exc:
@@ -1228,6 +1237,92 @@ def _data_visible_lots(folder: Path, lots: list, root: Path) -> list:
     return out
 
 
+# CHG-1321: only a request created after this moment (its request_meta.json
+# date); every earlier plan is computed as it was.
+OWN_CONTRACT_AFTER = "2026-12-31T23:59:59Z"
+
+
+def _own_contract_links(fixture, lots, root, run, stored=None):
+    """CHG-1321: a BACKEND or FRONTEND lot T2 linked to no contract (the
+    request builds only one of the two areas, so there is no CONTRATO atom)
+    names the contract of its own functional module when the base has it, with
+    the same fields as a contract M2 reuses. ``validated_with`` says what was
+    checked: that it is versioned and readable, not a skeleton (with one area
+    there is none); T7 compares it with the ficha as any reused contract.
+
+    A module without a versioned contract leaves the lot as it is: T7 decides
+    (contract_ficha.lots_without_contract). ``stored``: the lots of a plan
+    already written; one planned without these links is replayed without them."""
+    import generate_chain
+    from pilot.ux.visual_lot import request_date
+    created=request_date(root,run)
+    if not created or created<=OWN_CONTRACT_AFTER:
+        return lots
+    if stored is not None and not any(
+            isinstance(row.get("contract_reuse"),dict)
+            and row["contract_reuse"].get("validated_with")==generate_chain.OWN_CONTRACT
+            for row in stored):
+        return lots
+    import baseline_artifact
+    from pilot.orchestrator import atomize
+    template=atomize._rules()["contract_lot"]["write_path"]   # of the active project
+    out=copy.deepcopy(lots)
+    for row in out:
+        if row["area"] not in ("BACKEND","FRONTEND") or row.get("contract_context_ref"):
+            continue
+        modules={a.get("functional_module") for a in fixture["atoms"]
+                 if a.get("area")==row["area"] and set(a["paths"])==set(row["write_paths"])}
+        module=next(iter(modules)) if len(modules)==1 else None
+        if not isinstance(module,str) or not module:
+            continue
+        path=template.format(module=module)
+        state,data=baseline_artifact.versioned(root,path)
+        if state==baseline_artifact.ABSENT:
+            continue
+        if state!=baseline_artifact.OK:
+            blocked("T2_CONTRACT_EXISTENTE_INVALIDO:NO_VERSIONADA")
+        _readable_contract(root,path)
+        row["contract_context_ref"]=path
+        row["contract_module"]=module
+        row["contract_reuse"]={"path":path,"sha256":baseline_artifact.sha256(data),
+                               "validated_with":generate_chain.OWN_CONTRACT}
+    return out
+
+
+def _contract_notices(root, run, package, lots, stored):
+    """CHG-1321: the BACKEND lots whose operations have no single contract, for
+    the plan and its report; a notice, never a stop. ``stored``: the plan
+    already written, which keeps what it said (the contracts may have changed)."""
+    from pilot.orchestrator import contract_ficha
+    if stored is not None:
+        rows=stored.get("contract_notices",[])
+        ids={x["id"] for x in lots if x["area"]=="BACKEND"}
+        if (not isinstance(rows,list) or any(
+                not isinstance(r,dict) or set(r)!={"lot","operation","motive"} or r["lot"] not in ids
+                or r["motive"] not in (contract_ficha.SIN_CONTRATO,contract_ficha.EN_VARIOS_CONTRATOS)
+                or not isinstance(r["operation"],str) for r in rows)):
+            blocked("LOTES_OUTPUT_DRIFT")
+        return rows
+    from pilot.ux.visual_lot import request_date
+    created=request_date(root,run)
+    if not created or created<=OWN_CONTRACT_AFTER:
+        return []
+    backend=[x for x in lots if x["area"] in ("BACKEND","CONTRATO")]
+    return contract_ficha.plan_notices(
+        contract_ficha.lots_without_contract(root,package,{"lots":backend},[]))
+
+
+def _stored_lots(folder):
+    """The lots of the plan already written for this request, or None."""
+    file=folder/"lots.json"
+    if file.is_symlink() or not file.is_file():
+        return None
+    try:
+        return [x for x in json.loads(file.read_text("utf-8"))["lots"] if isinstance(x,dict)]
+    except (OSError,ValueError,KeyError,TypeError):
+        blocked("LOTES_OUTPUT_DRIFT")
+
+
 def lots_deferred(items) -> list[dict]:
     """The deferred items as the lot plan lists them: identifiers only, ASCII.
 
@@ -1306,6 +1401,8 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         lots,producer_hashes,assignments,currentness=_produce_lots(
             package,source_fixture,rows,outputs,dsn)
         lots=_t2_contract_lots(fixture,lots,root,run if generated else None)
+        if generated:
+            lots=_own_contract_links(fixture,lots,root,run,_stored_lots(folder))
         lots=_t3_infra_lots(package,fixture,lots)
         from affected_tests import with_affected_tests
         lots=with_affected_tests(root,run,lots)
@@ -1331,6 +1428,14 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
     # carries it). Absent without a mark: historical plans replay unchanged.
     if package_original.get("deferred_items"):
         document["deferred"]=lots_deferred(package_original["deferred_items"])
+    if generated:
+        written=folder/"lots.json"
+        if written.is_symlink():
+            blocked("LOTES_OUTPUT_DRIFT")
+        notices=_contract_notices(root,run,package_original,lots,
+            json.loads(written.read_text("utf-8")) if written.exists() else None)
+        if notices:
+            document["contract_notices"]=notices
     # Preserve the exact already-produced PG05 exit, rather than only its
     # digest, in the existing plan. This does not rebind its target to the
     # historical intake predecessor or create a second planning registry.
