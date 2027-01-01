@@ -203,7 +203,7 @@ def service_stop_argv(name, service):
 
 def acceptance(area, paths, *, run=None, module=None, has_contract=False, skeleton_path=None, infra_dependencies=None,
                data_chain=None, data_flyway=False, data_migration=None, visual_suite=None,
-               visual_elements=None, visual_part_elements=None, project=None):
+               visual_elements=None, visual_part_elements=None, project=None, visible_groups=1):
     # CHG-1119: every build, install and service command comes from the
     # project profile's component commands (project_config.component_commands;
     # the sandbox, without a block, gets today's, byte for byte).
@@ -263,8 +263,11 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
         # protect existing behavior; an empty suite passes without cases.
         suites=[r for r in web["test_roots"] if r.rstrip("/").endswith("visible-tests")]
         if len(suites)==1:
-            result.append(item("frontend-visible-suite",["python3","pilot/worker_v08/playwright_gate.py",
-                                                       "--suite",suites[0].rstrip("/"),"--mutation-check"],420))
+            # CHG-1246: one command per group of the suite; one group: as before.
+            for n in range(1,visible_groups+1):
+                result.append(item("frontend-visible-suite"+(f"-{n}" if n>1 else ""),
+                    ["python3","pilot/worker_v08/playwright_gate.py","--suite",suites[0].rstrip("/"),
+                     "--mutation-check",*(["--group",f"{n}/{visible_groups}"] if visible_groups>1 else [])],420))
         if visual_suite is not None:
             # CHG-1006: the screen's visual suite (ENFORCED stage only).
             from pilot.ux import visual_lot
@@ -385,6 +388,24 @@ def _visible_suite_root():
     roots=[r.rstrip("/") for r in _project.area_component("FRONTEND","npm")["test_roots"]
            if r.rstrip("/").endswith("visible-tests")]
     return roots[0] if len(roots)==1 else None
+
+
+def suite_group_count(root):
+    """CHG-1246: the groups a FRONTEND lot runs the visible suite in: the single
+    command of before while one more file of the largest size (MAX_CASES) fits
+    in it, and every group from then on. A group without cases ends at once, and
+    a fixed count keeps the templates (and the exam requests that carry their
+    fingerprint) as they are while the suite grows. A suite the gate refuses
+    gets every group too, and the first one says why."""
+    from pilot.worker_v08 import playwright_gate as gate
+    suite=_visible_suite_root()
+    if suite is None:
+        return 1
+    try:
+        cases=len(gate.load_suite(Path(root),suite))
+    except gate.BrowserBlocked:
+        return gate.MAX_SUITE_GROUPS
+    return 1 if cases+gate.MAX_CASES<=gate.MAX_SUITE_CASES else gate.MAX_SUITE_GROUPS
 
 
 def _item(name, argv, timeout=600):
@@ -707,6 +728,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                                                     assessment.get("technical_profile"))
         except provisional_refresh.RefreshBlocked as exc:
             raise ValueError(str(exc)) from exc
+    suite_groups=(suite_group_count(root) if any(lot["area"]=="FRONTEND" for lot in lots["lots"]) else 1)
     for pos,lot in enumerate(lots["lots"],1):
         task=f"{run.replace('-','')[:16]}{lot['area'].lower()}{pos}"
         if len(task)>32 or not task[0].isalpha():
@@ -944,7 +966,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
             "write_path_patterns":paths,
             "context_path_patterns":context_paths,
             "protected_path_patterns":protected,
-            "acceptance_commands":(acceptance(lot["area"],paths,run=run) + [
+            "acceptance_commands":(acceptance(lot["area"],paths,run=run,visible_groups=suite_groups) + [
                 _item("characterization-covers",["lf-python","pilot/worker_v08/characterization_covers.py",
                       "--suite-file",paths[0],"--requires",",".join(lot["characterized_requirement_ids"])]
                       + (["--sin-visual"] if visual is not None else []),120)]
@@ -958,6 +980,7 @@ def generate(root, run, lots, *, persist=True, allow_source_drift=frozenset(),
                 if characterization else
                 acceptance(lot["area"],paths,run=run,module=module,
                                              has_contract=bool(dependency_contract),
+                                             visible_groups=suite_groups,
                                              **({"visual_suite":visual_suite} if visual_suite else {}),
                                              # CHG-1047: a part runs its components' cases.
                                              **({"visual_elements":lot.get("visual_gate_elements"),
