@@ -500,7 +500,8 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
     behaviour runs on the screen outside the FRONTEND lots. Same brake and packet as CHG-0949 to CHG-0951; the files
     this run wrote (analysis, receipt, plan) are removed, so R1 analyses the
     request again once the ficha, the profile or the vocabulary changes.
-    CHG-0975: and a contract the plan reuses as is that differs from the ficha."""
+    CHG-0975: and a contract the plan reuses as is that differs from the ficha.
+    CHG-1321: and a lot that needs an API contract the plan cannot name."""
     from analysis.host import technical_profile
     from pilot.orchestrator import write_scope
     profile_file = Path(technical_profile.ROOT) / technical_profile.PATH
@@ -540,12 +541,16 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
 def _contract_decisions(screen: str, package: dict, lots: dict | None, root: Path) -> list[dict]:
     """CHG-0975 (owner request 15/12/2026): the BLOQUEA decisions of the
     contracts the plan reuses as is that differ from what the ficha declares;
-    one T7_CONTRACT_FICHA line per difference (or one OK line per contract)."""
+    one T7_CONTRACT_FICHA line per difference (or one OK line per contract).
+    CHG-1321: and those of the lots that need a contract the plan cannot name;
+    one T7_LOT_CONTRACT line per lot."""
     from pilot.orchestrator import contract_ficha
+    from pilot.worker_v08.exam_api_contract import named_operations
     try:
         specs, required = contract_ficha.plan_contracts(root, package, lots)
         diffs = contract_ficha.compare(specs, contract_ficha.declared(package),
                                        operations_required=required)
+        lot_rows = contract_ficha.lots_without_contract(root, package, lots, named_operations(package))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise EntryBlocked("CONTRATO_FICHA_INDETERMINADO") from exc
     differing = {d["contract"] or "-" for d in diffs}
@@ -554,7 +559,9 @@ def _contract_decisions(screen: str, package: dict, lots: dict | None, root: Pat
             print("T7_CONTRACT_FICHA:OK:" + path, file=sys.stderr)
     for diff in diffs:
         print("T7_CONTRACT_FICHA:" + contract_ficha.line(diff), file=sys.stderr)
-    return contract_ficha.decisions(screen, diffs)
+    for text in contract_ficha.lot_lines(lot_rows):
+        print("T7_LOT_CONTRACT:" + text, file=sys.stderr)
+    return contract_ficha.decisions(screen, diffs) + contract_ficha.lot_decisions(screen, lot_rows)
 
 
 def _contract_halt(folder: Path, slug: str, screen: str, package: dict, lots: dict | None, *,
