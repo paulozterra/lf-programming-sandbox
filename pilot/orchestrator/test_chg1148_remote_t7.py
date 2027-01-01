@@ -163,6 +163,30 @@ def test_an_audit_counts_only_for_its_own_product(remote):
     assert any("req-990041" in row for row in sandbox) and not any("req-990042" in row for row in sandbox)
 
 
+def test_a_ux_review_counts_only_for_its_own_product(remote):
+    # The same screen, reviewed first in the sandbox and later in a product.
+    runs, reviews = remote.route / "pilot/runs", remote.route / "pilot/ux/reviews"
+    for name, product in (("req-990051", None), ("req-990052", "saly")):
+        (runs / name).mkdir(parents=True)
+        (runs / name / "request.md").write_text("x")
+        if product:
+            (runs / name / "destination.json").write_bytes((remote.folder / "destination.json").read_bytes())
+        reviews.mkdir(parents=True, exist_ok=True)
+        (reviews / f"{name}.json").write_text(json.dumps({"fixture": "sbx_x", "findings": [
+            {"id": "F-UXREV-A", "status": "CONFIRMED", "kind": "DEFECT", "code": "RULE:SBX-X-R-A",
+             "location": {"file": "x"}}]}))
+    git(remote.route, "add", "-A", "-f")
+    git(remote.route, "commit", "-q", "-m", "revisiones")
+    head = git(remote.route, "rev-parse", "HEAD")
+
+    def seen(slug, key):
+        return {row["finding"] for row in ra.collect_findings(remote.route, head, slug)[key]}
+    mine = {"req-990051:F-UXREV-A", "req-990052:F-UXREV-A"}
+    assert seen(REQUEST, "defects") == {"req-990052:F-UXREV-A"} and not seen(REQUEST, "closed")
+    assert seen("req-990053", "defects") & mine == {"req-990051:F-UXREV-A"}
+    assert not seen("req-990053", "closed") & mine
+
+
 # ---- admission
 
 def test_a_sandbox_request_is_admitted_on_the_same_root(tmp_path, monkeypatch):
@@ -207,6 +231,8 @@ def test_t7_plans_a_product_request_on_its_code(remote, monkeypatch):
     from pilot.config.route_identity import ROUTE_REPO
     monkeypatch.setenv("GITHUB_REPOSITORY", ROUTE_REPO)
     monkeypatch.setenv("GH_TOKEN", "not-a-token")
+    monkeypatch.setenv("GITHUB_RUN_ID", "1")        # read before plan_capture is called
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
     monkeypatch.setattr(pg06_baseline, "plan_capture", lambda *a, **k: pytest.fail("the route's CI evidence"))
     monkeypatch.setenv("ATOMIZE_T1_SELECTOR", "YES")
     monkeypatch.setattr(composite_lot, "fetch_main", remote.fetch)

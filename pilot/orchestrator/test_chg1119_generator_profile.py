@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import os
 import shutil
 import socket
@@ -50,14 +51,27 @@ def _regenerate(code: Path) -> tuple[dict, str]:
     return json.loads(head), body
 
 
+def _without_groups(value):
+    """CHG-1246: the visible suite's commands as they were with one group."""
+    if isinstance(value, dict):
+        return {k: _without_groups(v) for k, v in value.items()}
+    if not isinstance(value, list):
+        return value
+    kept = [v for v in value if not (isinstance(v, dict) and re.fullmatch(
+        "frontend-visible-suite-[2-9]", str(v.get("name"))))]
+    return [{**v, "argv": v["argv"][:-2]} if isinstance(v, dict) and v.get("name") == "frontend-visible-suite"
+            and v["argv"][-2] == "--group" else _without_groups(v) for v in kept]
+
+
 def test_every_stored_request_regenerates_the_same_bytes(tmp_path):
     main = pinned_repo.checkout(tmp_path / "main", MAIN, paths=None)
     shutil.copy(HELPER, main / "pilot/orchestrator/generator_regeneration.py")  # same driver
     before_head, before = _regenerate(main)
     after_head, after = _regenerate(ROOT)
-    assert after == before
-    assert after_head == before_head
     entries = json.loads(after)
+    # The groups of the visible suite are the only difference (CHG-1246).
+    assert _without_groups(entries) == json.loads(before)
+    assert after_head["entries"] == before_head["entries"]
     lots = {k: v for k, v in entries.items() if "/" in k}
     names = {c["name"] for v in lots.values() if isinstance(v, list) for c in v}
     # Coverage that must not vanish silently: the five areas' commands.
