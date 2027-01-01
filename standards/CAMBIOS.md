@@ -589,6 +589,7 @@
 | CHG-1079 | ADDITIVE | Compuerta visual con precondición de pantalla (sesión ficticia sacada de la ficha, guarda 'sin token al login', código de redirección), variantes con nombre de un estado y tope de 300 casos (owner 22/12) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1576 |
 | CHG-1080 | ADDITIVE | La compuerta visual cabe en su tope (una llamada por caso para lo que la página puede medir) y no se cuelga (rutas fijas, red solo de la app, vigilante con código) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1601 |
 | CHG-1081 | ADDITIVE | El examen puede simular una operación de otra pantalla si una regla de la ficha la nombra y un solo contrato versionado la sirve, validada contra ese contrato |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1602 |
+| CHG-1082 | ADDITIVE | Diseño de Figma por el navegador como segunda fuente del prototipo: instantánea de PNG fijada y cifrada, y especificación visual con los valores de la ficha |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1655 |
 | CHG-1100 | ADDITIVE | Despliegue: esquema DEPLOY_HANDOFF_PACKAGE_V2 y su validador (PACKAGE_GAP, unidades del perfil, huella canónica) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1497 |
 | CHG-1101 | ADDITIVE | Despliegue: sección deploy genérica y opcional del perfil del proyecto; el sandbox declara time-service y web (linux/arm64, solo local) |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1498 |
 | CHG-1102 | ADDITIVE | Despliegue: Dockerfile linux/arm64 de time-service y web, ruta /health de time-service y job de CI que construye y prueba las imágenes |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1499 |
@@ -621,7 +622,7 @@
 | CHG-1141 | ADDITIVE | E3 B2: cada proyecto declara qué rutas y cuántas puede escribir un lote; saly deja de chocar con las listas del sandbox |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1722 |
 | CHG-1142 | ADDITIVE | E3 B3: el Worker arma el espacio de trabajo de un lote cuyo producto vive en otro repositorio |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1723 |
 | CHG-1143 | ADDITIVE | E3 B4: rama de un lote verificado en el repositorio de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1725 |
-| CHG-1144 | ADDITIVE | E3 D6: el nombre, las carpetas y el perfil del programador salen del proyecto activo |  |  |  |
+| CHG-1144 | ADDITIVE | E3 D6: el nombre, las carpetas y el perfil del programador salen del proyecto activo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1735 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
@@ -681,6 +682,7 @@
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-1320 | EDITORIAL | Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo |  | paulozterra |  |
 | CHG-1321 | ADDITIVE | La planificación nombra el contrato de API de cada lote que lo necesita, o detiene el pedido antes del examen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1753 |
+| CHG-1327 | ADDITIVE | El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar |  | paulozterra |  |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

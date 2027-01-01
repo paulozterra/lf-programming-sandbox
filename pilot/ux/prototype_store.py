@@ -29,6 +29,12 @@ only ``mlkem768x25519`` stanzas (``verify``). Post-quantum recipients need
 age >= 1.3.0; ``register`` and ``decrypt`` stop with
 ``PROTOTYPE_AGE_TOO_OLD`` before that. The pinned build (version, tarball
 and its sha256) is in ``pilot/ux/age_pin.json``.
+
+CHG-1082 (owner decision 28/12/2026): a ficha's prototype may also be a pinned
+Figma snapshot (``SBX_FIGMA_SNAPSHOT_V1``, ``pilot/ux/figma_snapshot.py``):
+the same store file, key and checks, with ``figma_snapshot.json`` at its root
+instead of ``index.html``. The ficha block says which one in ``bundle``. An
+HTML prototype is packed, hashed and checked exactly as before.
 """
 from __future__ import annotations
 
@@ -48,6 +54,8 @@ ROOT = Path(__file__).resolve().parents[2]
 STORE = "pilot/prototypes"
 RECIPIENT = f"{STORE}/recipient.txt"
 BUNDLE = "SBX_PROTOTYPE_BUNDLE_V1"
+FIGMA_BUNDLE = "SBX_FIGMA_SNAPSHOT_V1"
+ROOT_FILE = {BUNDLE: "index.html", FIGMA_BUNDLE: "figma_snapshot.json"}   # CHG-1082
 FIXTURE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 PQ_HRP = "age1pq"
 PQ_STANZA = "mlkem768x25519"
@@ -82,8 +90,15 @@ def _rel_ok(rel: str) -> bool:
     return bool(parts) and all(SAFE_NAME.fullmatch(p) and p not in (".", "..") for p in parts)
 
 
-def tree_files(folder: Path) -> list[tuple[str, Path]]:
+def _root_file(bundle: str) -> str:
+    if bundle not in ROOT_FILE:
+        raise PrototypeBlocked("PROTOTYPE_BUNDLE_UNKNOWN")
+    return ROOT_FILE[bundle]
+
+
+def tree_files(folder: Path, bundle: str = BUNDLE) -> list[tuple[str, Path]]:
     """Regular files of a prototype folder, sorted; no links, safe names."""
+    root_file = _root_file(bundle)
     folder = Path(folder)
     if folder.is_symlink() or not folder.is_dir():
         raise PrototypeBlocked("PROTOTYPE_FOLDER_INVALID")
@@ -97,26 +112,26 @@ def tree_files(folder: Path) -> list[tuple[str, Path]]:
         if not path.is_file() or not _rel_ok(rel):
             raise PrototypeBlocked("PROTOTYPE_PATH_INVALID")
         out.append((rel, path))
-    if not out or len(out) > MAX_FILES or "index.html" not in {r for r, _ in out}:
+    if not out or len(out) > MAX_FILES or root_file not in {r for r, _ in out}:
         raise PrototypeBlocked("PROTOTYPE_BUNDLE_INVALID")
     if sum(p.stat().st_size for _, p in out) > MAX_BYTES:
         raise PrototypeBlocked("PROTOTYPE_TOO_LARGE")
     return out
 
 
-def content_sha256(folder: Path) -> str:
+def content_sha256(folder: Path, bundle: str = BUNDLE) -> str:
     """Tree hash: sha256 over 'path\\0sha256\\n' of every file, sorted."""
     h = hashlib.sha256()
-    for rel, path in tree_files(folder):
+    for rel, path in tree_files(folder, bundle):
         h.update(f"{rel}\0{sha256_file(path)}\n".encode("utf-8"))
     return h.hexdigest()
 
 
-def pack(folder: Path) -> bytes:
+def pack(folder: Path, bundle: str = BUNDLE) -> bytes:
     """Deterministic tar (fixed mtime, owner and mode) of a prototype folder."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
-        for rel, path in tree_files(folder):
+        for rel, path in tree_files(folder, bundle):
             info = tarfile.TarInfo(rel)
             info.size = path.stat().st_size
             info.mtime, info.uid, info.gid, info.mode = 0, 0, 0, 0o644
@@ -269,7 +284,8 @@ def _outside_repo(path: Path, root: Path) -> bool:
     return False
 
 
-def register(folder: Path, fixture: str, root: Path = ROOT, recipient_file: Path | None = None) -> dict:
+def register(folder: Path, fixture: str, root: Path = ROOT, recipient_file: Path | None = None,
+             bundle: str = BUNDLE) -> dict:
     """Encrypt a prototype folder (kept outside the repository) into the store
     and return the block for the ficha. The coordinator runs it; the folder in
     clear never enters the repository."""
@@ -282,8 +298,14 @@ def register(folder: Path, fixture: str, root: Path = ROOT, recipient_file: Path
             raise PrototypeBlocked("PROTOTYPE_RECIPIENT_NOT_CONFIGURED:" + problem)
     else:
         rec = recipient(root)
+    _root_file(bundle)
+    if bundle == FIGMA_BUNDLE:
+        from pilot.ux import figma_snapshot
+        problems = figma_snapshot.check(Path(folder))
+        if problems:
+            raise PrototypeBlocked(problems[0])
     require_age()
-    raw = pack(folder)
+    raw = pack(folder, bundle)
     ref = ref_for(fixture)
     out = Path(root) / ref
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -291,12 +313,12 @@ def register(folder: Path, fixture: str, root: Path = ROOT, recipient_file: Path
     if header_stanzas(out.read_bytes()[:65536]) != [PQ_STANZA]:
         out.unlink()
         raise PrototypeBlocked("PROTOTYPE_NOT_POST_QUANTUM")
-    return {"ref": ref, "content_sha256": content_sha256(folder), "ciphertext_sha256": sha256_file(out),
-            "bundle": BUNDLE}
+    return {"ref": ref, "content_sha256": content_sha256(folder, bundle), "ciphertext_sha256": sha256_file(out),
+            "bundle": bundle}
 
 
 def decrypt(ref: str, target: Path, root: Path = ROOT, identity: Path | None = None,
-            expected_content_sha256: str | None = None) -> Path:
+            expected_content_sha256: str | None = None, bundle: str = BUNDLE) -> Path:
     """Decrypt a prototype into a private folder outside the repository (the UX
     routine's temporary folder). The identity comes from a file or from
     $PILOT_PROTOTYPE_AGE_KEY; it is written to a 0600 temporary file and
@@ -325,7 +347,7 @@ def decrypt(ref: str, target: Path, root: Path = ROOT, identity: Path | None = N
         if temp_key:
             os.unlink(temp_key)
     folder = unpack(done.stdout, Path(target))
-    if expected_content_sha256 and content_sha256(folder) != expected_content_sha256:
+    if expected_content_sha256 and content_sha256(folder, bundle) != expected_content_sha256:
         raise PrototypeBlocked("PROTOTYPE_FINGERPRINT_MISMATCH")
     return folder
 
@@ -350,7 +372,7 @@ def verify(root: Path = ROOT) -> list[str]:
     referenced = set()
     for fixture, proto in ficha_blocks(root):
         if not isinstance(proto, dict) or set(proto) - {"ref", "content_sha256", "ciphertext_sha256", "bundle"} \
-                or proto.get("ref") != ref_for(fixture) or proto.get("bundle", BUNDLE) != BUNDLE \
+                or proto.get("ref") != ref_for(fixture) or proto.get("bundle", BUNDLE) not in ROOT_FILE \
                 or not all(re.fullmatch(r"[0-9a-f]{64}", str(proto.get(k)))
                            for k in ("content_sha256", "ciphertext_sha256")):
             problems.append("PROTOTYPE_BLOCK_INVALID:" + fixture)
@@ -396,6 +418,8 @@ def main(argv=None) -> int:
     r = sub.add_parser("register", help="encrypt a prototype folder and print the ficha block")
     r.add_argument("--folder", required=True)
     r.add_argument("--fixture", required=True)
+    r.add_argument("--bundle", default=BUNDLE, choices=sorted(ROOT_FILE),
+                   help="CHG-1082: SBX_FIGMA_SNAPSHOT_V1 for a Figma snapshot folder")
     d = sub.add_parser("decrypt", help="UX routine only: decrypt into a private folder")
     d.add_argument("--fixture", required=True)
     d.add_argument("--target", required=True)
@@ -408,7 +432,7 @@ def main(argv=None) -> int:
             print("AGE_OK " + require_age())
             return 0
         if a.cmd == "register":
-            print(json.dumps(register(Path(a.folder), a.fixture), indent=1))
+            print(json.dumps(register(Path(a.folder), a.fixture, bundle=a.bundle), indent=1))
             return 0
         if a.cmd == "decrypt":
             blocks = dict(ficha_blocks())
@@ -416,7 +440,7 @@ def main(argv=None) -> int:
             if not proto:
                 raise PrototypeBlocked("PROTOTYPE_NOT_DECLARED")
             decrypt(proto["ref"], Path(a.target), identity=Path(a.identity) if a.identity else None,
-                    expected_content_sha256=proto["content_sha256"])
+                    expected_content_sha256=proto["content_sha256"], bundle=proto.get("bundle", BUNDLE))
             print("PROTOTYPE_READY")   # never the folder content
             return 0
         problems = verify()

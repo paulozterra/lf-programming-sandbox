@@ -93,6 +93,9 @@ LEAK = (re.compile(r"[a-z][a-z0-9+.-]*://", re.I), re.compile(r"[\w.+-]+@[\w-]+\
         re.compile(r"data:", re.I), re.compile(r"[A-Za-z0-9+/=]{40,}"), re.compile(r"<[a-z!/]", re.I))
 MIN_LEAK_LENGTH = 12
 
+# CHG-1082: a spec built from the ficha's values for a Figma snapshot (ficha_spec.py).
+FIGMA_BUNDLE = "SBX_FIGMA_SNAPSHOT_V1"
+FICHA_TOKENS = "FICHA_TOKENS"
 TOP_KEYS = {"schema_version", "screen", "fixture", "route", "spec_version", "prototype", "derived",
             "viewports", "themes", "hooks", "scale", "composition", "components", "assets",
             "excluded_elements", "requirements", "criteria", "mockups", "states", "edge_viewports",
@@ -193,7 +196,8 @@ def validate(spec) -> list[str]:
             or not isinstance(proto.get("content_sha256"), str) or not SHA256.fullmatch(proto["content_sha256"])):
         add("SPEC_PROTOTYPE")
     derived = spec["derived"]
-    if (not _keys(derived, {"routine", "date"}, {"browser", "ux_request", "revision"})
+    if (not _keys(derived, {"routine", "date"}, {"browser", "ux_request", "revision", "source"})
+            or derived.get("source", FICHA_TOKENS) != FICHA_TOKENS
             or ("revision" in derived and not CHG.fullmatch(str(derived["revision"])))
             or derived.get("routine") != "SBX_UX_ROUTINE_V1"
             or not isinstance(derived.get("date"), str) or not DATE.fullmatch(derived["date"])
@@ -1014,6 +1018,9 @@ def completeness(spec: dict | None, contract: dict) -> list[str]:
     errors = validate(spec)
     if errors:
         return ["VISUAL_SPEC_INVALID:" + e for e in errors]
+    from_ficha = spec["derived"].get("source") == FICHA_TOKENS
+    if from_ficha and proto.get("bundle") != FIGMA_BUNDLE:
+        return ["VISUAL_SPEC_SOURCE_NOT_ALLOWED"]
     gaps = []
     if spec["prototype"]["content_sha256"] != proto.get("content_sha256") \
             or spec["prototype"]["ref"] != proto.get("ref"):
@@ -1036,12 +1043,12 @@ def completeness(spec: dict | None, contract: dict) -> list[str]:
     measured = {(c["viewport"], c["theme"]) for c in spec["criteria"]}
     for vp in vps:
         for theme in spec["themes"]:
-            if (vp, theme) not in layouts:
+            if (vp, theme) not in layouts and not from_ficha:
                 gaps.append(f"VISUAL_SPEC_COMPOSITION_MISSING:{vp}:{theme}")
             if (vp, theme) not in measured:
                 gaps.append(f"VISUAL_SPEC_CRITERIA_MISSING:{vp}:{theme}")
     scale = spec["scale"]
-    for key in ("type", "space", "radius", "shadow"):
+    for key in ("type", "radius") if from_ficha else ("type", "space", "radius", "shadow"):
         if not scale[key]:
             gaps.append("VISUAL_SPEC_SCALE_MISSING:" + key)
     for theme in spec["themes"]:
@@ -1051,7 +1058,9 @@ def completeness(spec: dict | None, contract: dict) -> list[str]:
                 if isinstance(e, dict) and e.get("status", "VIGENTE") == "VIGENTE"]
     placed = {e for c in spec["composition"] for r in c["regions"] for e in r["elements"]}
     excluded = {r["element"] for r in spec.get("excluded_elements", [])}
-    for code in elements:
+    if from_ficha:
+        gaps += _ficha_token_gaps(spec, contract)
+    for code in elements if not from_ficha else []:
         if code not in placed and code not in excluded:
             gaps.append("VISUAL_SPEC_ELEMENT_UNCOVERED:" + code)
     known = set(elements)
@@ -1064,6 +1073,82 @@ def completeness(spec: dict | None, contract: dict) -> list[str]:
             gaps.append("VISUAL_SPEC_COMPONENT_DEFAULT_MISSING:" + comp["element"])
     gaps += enforcement_gaps(spec)
     return sorted(set(gaps))
+
+
+# CHG-1082: the values a ficha fixes for an element token (ficha_spec.py).
+TOKEN_HEX = re.compile(r"#([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?\Z")
+
+
+def css_color(value) -> str | None:
+    """#RRGGBB[AA] as the browser computes it: rgb(r, g, b) or rgba(r, g, b, a)."""
+    m = TOKEN_HEX.fullmatch(str(value or ""))
+    if not m:
+        return None
+    r, g, b = (int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
+    if m.group(2) is None or m.group(2).lower() == "ff":
+        return f"rgb({r}, {g}, {b})"
+    alpha = round(int(m.group(2), 16) / 255, 3)
+    return f"rgba({r}, {g}, {b}, {alpha:g})"
+
+
+def _px(value) -> str | None:
+    return f"{value:g}px" if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def ficha_token_tables(visual: dict) -> dict:
+    light = {c["token"]: c.get("hex") for c in visual.get("colors") or [] if isinstance(c, dict)}
+    dark = {**light, **{c["token"]: c.get("hex") for c in visual.get("colors_dark") or [] if isinstance(c, dict)}}
+    return {"colors": {"LIGHT": light, "DARK": dark},
+            "type": {t["token"]: t for t in visual.get("typography") or [] if isinstance(t, dict)},
+            "size": {s["token"]: s.get("px") for s in visual.get("spacing_and_radius") or [] if isinstance(s, dict)},
+            "components": {c["token"]: c.get("bindings") or {} for c in visual.get("components") or []
+                           if isinstance(c, dict)}}
+
+
+def _type_styles(entry: dict) -> dict:
+    styles = {"font-size": _px(entry.get("size_px")), "line-height": _px(entry.get("line_height_px")),
+              "font-weight": str(entry["weight"]) if isinstance(entry.get("weight"), int) else None,
+              "font-family": entry.get("family") if isinstance(entry.get("family"), str) else None}
+    return {k: v for k, v in styles.items() if v}
+
+
+def _component_styles(bindings: dict, tables: dict, theme: str) -> dict:
+    colors = tables["colors"][theme]
+    radius = _px(tables["size"].get(bindings.get("radius")))
+    styles = {"color": css_color(colors.get(bindings.get("text"))),
+              "background-color": css_color(colors.get(bindings.get("background"))),
+              "border-radius": radius, "border-top-left-radius": radius}
+    styles.update(_type_styles(tables["type"].get(bindings.get("typography")) or {}))
+    return {k: v for k, v in styles.items() if v}
+
+
+def element_styles(token, tables: dict, theme: str) -> dict:
+    """Computed-style values the ficha fixes for an element token ({} if none)."""
+    if token in tables["components"]:
+        return _component_styles(tables["components"][token], tables, theme)
+    if token in tables["type"]:
+        return _type_styles(tables["type"][token])
+    return {}
+
+
+def tokened_elements(contract: dict) -> dict:
+    """{element code: token} of the VIGENTE elements whose token gives values."""
+    tables = ficha_token_tables(contract.get("visual") or {})
+    out = {}
+    for element in (contract.get("context") or {}).get("elements") or []:
+        if isinstance(element, dict) and element.get("status", "VIGENTE") == "VIGENTE" \
+                and element_styles(element.get("component_token"), tables, "LIGHT"):
+            out[element["code"]] = element["component_token"]
+    return out
+
+
+def _ficha_token_gaps(spec: dict, contract: dict) -> list[str]:
+    """CHG-1082: a spec from the ficha's values checks every element whose token
+    the ficha resolves; sizes, positions and composition are reviewed against
+    the Figma image, so they are not gaps."""
+    checked = {c["element"] for c in spec["criteria"]}
+    return ["VISUAL_SPEC_TOKEN_UNCHECKED:" + code for code in tokened_elements(contract)
+            if code not in checked]
 
 
 def enforcement_gaps(spec: dict) -> list[str]:
