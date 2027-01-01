@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1323",
+  "title": "CP3.5 solo recibe el parche de la propuesta revisada",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "REVIEW",
+    "reference": "Revisión independiente de CHG-1322 (31/12/2026): control pedido antes de encender saly."
+  },
+  "reason": "CP3.5 integra el `worker.patch` que deja la corrida y no lo comparaba con la propuesta. El código de la propuesta corre junto al Worker que escribe ese archivo, así que uno hostil podía entregar como aprobado otro parche. Va encima de CHG-1322.\n\n**Qué cambia, en un lote del sandbox y en uno remoto:**\n- Después de un PASS, en el mismo paso y con la cuenta del runner, `verified_delivery.py` lee la propuesta desde el commit revisado y la aplica, con las funciones del Worker, a la fuente registrada.\n- `worker.patch` debe tener los mismos bytes. Tarea, intento, corrida y huella deben coincidir en la prueba del intento y en el resumen.\n- Si algo no coincide, el paso falla y el parche no se sube. Solo se imprime un código.\n\n**Regla 8.** Nada se retira. El Worker, los nombres de los pasos, los artefactos y el número de jobs no cambian. Se agrega un control al final del paso.\n\n**Probado en local.** Se recalculó el parche de 47 lotes reales ya integrados desde su propuesta: los 47 dan el SHA-256 que registró CP3.5. Las pruebas rechazan un parche cambiado, vacío, ausente o enlazado, y una evidencia de otra tarea, intento, corrida o propuesta.\n\n**Sin probar.** El paso completo en el CI de GitHub y un lote remoto real.\n\n**Límites que quedan.**\n- No garantiza el veredicto: un código hostil podría marcar como aprobada su propia propuesta. Revisión lo acepta mientras una persona integre cada lote de `saly`.\n- En el sandbox el código corre con la cuenta del runner y podría alterar este control. En un lote remoto corre aparte.\n- Si no coincide, el resumen puede seguir diciendo PASS, pero el paso queda en rojo y no hay parche que integrar.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/worker-native.yml",
+      "pilot/worker_v08/test_chg1322_isolated_worker.py",
+      "pilot/worker_v08/test_chg1323_verified_delivery.py",
+      "pilot/worker_v08/verified_delivery.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1323.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}
