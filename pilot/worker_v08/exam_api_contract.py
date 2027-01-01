@@ -664,13 +664,16 @@ def check_extracted(spec: dict, rows: list[dict]) -> list[dict]:
 
 
 def read_responses(body: str, contract: Path | None, mode: str, named: list[str] | None = None,
-                   folder: Path | None = None) -> dict:
+                   folder: Path | None = None, unlinked: bool = False) -> dict:
     """{"outcome", "findings"} for one exam body. mode "new": the declaration
     is the only form (publish_exam). mode "published": a body without it is
     read best effort (T40). ``named`` and ``folder`` (CHG-1081): the
     operations the ficha names and the folder of the versioned contracts; a
     declared response of one of them is checked against the one contract
-    that serves it."""
+    that serves it. ``unlinked`` (CHG-1249): the plan gives the lot no
+    contract, so every declared response follows that same rule; a request
+    whose ficha names no operation, an exam without the declaration and a
+    contract that is named but missing stay UNRESOLVED."""
     try:
         declared = declared_responses(body)
     except ApiContractError as exc:
@@ -685,8 +688,11 @@ def read_responses(body: str, contract: Path | None, mode: str, named: list[str]
             return {"outcome": state, "findings": []}
         kind = "extracted"
     if contract is None:
-        return {"outcome": UNRESOLVED, "findings": []}
-    spec = load_contract(contract)
+        if not (unlinked and kind == "declared" and named and folder is not None):
+            return {"outcome": UNRESOLVED, "findings": []}
+        spec = {"paths": {}}   # serves nothing: the ficha and one versioned contract decide
+    else:
+        spec = load_contract(contract)
     if kind == "declared":
         findings = check_declared(spec, rows, foreign_specs(contract, named or [], folder))
     else:
@@ -855,6 +861,17 @@ def lot_contract(lot: dict, roots: list[Path]) -> Path | None:
     return None
 
 
+def lot_args(lot: dict, contract: Path | None, foreign: list[str]) -> list[str]:
+    """The tool's arguments for the lot's contract (``foreign``: foreign_args).
+    CHG-1249: a lot the plan links to no contract (a request that changes only
+    one area of a screen) is ``--unlinked``; one whose named contract is not
+    there is not, and stays UNRESOLVED."""
+    if contract is not None:
+        return ["--contract", str(contract), *foreign]
+    linked = not isinstance(lot, dict) or lot.get("contract_context_ref") is not None
+    return [*foreign] if linked or not foreign else ["--unlinked", *foreign]
+
+
 # --------------------------------------------------------------------- CLI
 
 def main(argv: list[str]) -> int:
@@ -869,6 +886,7 @@ def main(argv: list[str]) -> int:
     # CHG-1081: the operations the ficha names (a JSON list) and the contracts folder
     responses.add_argument("--named", type=Path)
     responses.add_argument("--contracts", type=Path)
+    responses.add_argument("--unlinked", action="store_true")   # CHG-1249: lot_args
     cite = sub.add_parser("citations")
     cite.add_argument("--query", type=Path, required=True)
     cite.add_argument("--root", type=Path, action="append", default=[])
@@ -892,7 +910,8 @@ def main(argv: list[str]) -> int:
             if not isinstance(named, list) or not all(isinstance(x, str) and OPERATION.fullmatch(x)
                                                       for x in named):
                 raise ApiContractError(UNRESOLVED)
-            value = read_responses(body, args.contract, args.mode, named, args.contracts)
+            value = read_responses(body, args.contract, args.mode, named, args.contracts,
+                                   args.unlinked)
         else:
             query = json.loads(args.query.read_text("utf-8"))
             value = citations(args.root, list(query.get("refs") or []), list(query.get("expects") or []))

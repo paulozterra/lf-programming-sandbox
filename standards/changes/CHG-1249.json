@@ -1,0 +1,40 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1249",
+  "title": "El examen de un lote sin contrato en el plan valida cada respuesta contra el único contrato que sirve la operación que nombra la ficha",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Examen #1747 (req1729frontend2) bloqueado con EXAM_CONTRACT_UNRESOLVED, 6 de 6 controles previos."
+  },
+  "reason": "Encargo del coordinador (31/12/2026): prepararlo en local. **Decisión del owner (31/12/2026, 17:21 de Lima):** respondió «ok procede» a la pregunta de destrabar el Home, que incluía «Aprobar, subir e integrar el arreglo del examen, que es general».\n\n**Qué pasaba.** Si un examen simula la API, `publish_exam` exige que el lote nombre su contrato (`contract_context_ref`). T7 solo lo pone cuando el plan trae CONTRATO, BACKEND y FRONTEND. Un pedido que solo cambia la pantalla deja el lote sin ese dato, aunque el contrato exista en main. Ningún examen que simule la API podía pasar.\n\n**Qué cambia.** Si el plan no le dio contrato al lote, cada respuesta declarada sigue la regla de CHG-1081, que ya se usa para operaciones de otra pantalla: la ficha del pedido nombra la operación, exactamente un contrato versionado la sirve y la respuesta lo cumple. La T40 hace la misma lectura en su nota. `EXAMINADOR_AUTOMATICO.md` lo explica.\n\n**Qué sigue rechazado.** Ningún contrato sirve la operación, la sirven varios, la ficha no la nombra, la respuesta se sale del contrato, un contrato no se puede leer, o la ficha no nombra ninguna operación. Un lote que sí nombra un contrato y ese archivo no está sigue dando `EXAM_CONTRACT_UNRESOLVED`.\n\n**Es general.** Vale para cualquier pedido que deje un lote sin contrato; no nombra al Home.\n\n**Qué se conserva (regla 8).** Un lote con contrato llama al control con los mismos datos que antes. Un examen ya publicado sin `LF_API_RESPONSES` conserva su nota. No cambian los códigos ni los topes del examinador.\n\n**Límite conocido.** El plan sigue sin nombrar el contrato, así que tampoco llega por esa vía al contexto del programador. Ese cambio en T7 va aparte.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/worker_v08/test_chg1249_unlinked_lot.py`.\n\n**Lo que no se probó.** Un examen real de un lote sin contrato, ni el de #1747.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/worker_v08/exam_api_contract.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_chg1249_unlinked_lot.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1249.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

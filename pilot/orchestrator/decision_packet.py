@@ -96,6 +96,10 @@ RISK[CONTRACT_CLASS] = ("El contrato de la API que el plan reutiliza dice otra c
                         "respuestas, códigos de error, cuerpos o petición): el constructor tendría dos fuentes "
                         "que se contradicen y el examen mediría una de ellas; el lote perdería intentos por una "
                         "diferencia que nadie decidió (pedido del owner del 15/12/2026, CHG-0975).")
+LOT_CONTRACT_CLASS = "LOTE_SIN_CONTRATO_DE_API"
+RISK[LOT_CONTRACT_CLASS] = ("El lote usa la API y no tiene un contrato con el que comprobarla: el examen que simule sus "
+                            "respuestas se bloquearía (`EXAM_CONTRACT_UNRESOLVED`, examen #1747) y el constructor "
+                            "programaría sin saber qué responde la API (pedido del owner del 31/12/2026, CHG-1321).")
 LEDGER_CLASS = "REGLA_SIN_COBERTURA_EN_EL_PLAN"
 RISK[LEDGER_CLASS] = ("Una regla de la ficha quedaría sin lote que la implemente, sin reutilización con la "
                       "misma huella y sin diferimiento del owner: nadie estaría obligado a cumplirla ni el "
@@ -249,6 +253,10 @@ def _resume(fixture_rel: str, path: str, classification=None) -> str:
         return ("Un PR que corrija la ficha (`" + fixture_rel + "`) o el contrato (`" + path + "`), o el "
                 "comparador `pilot/orchestrator/contract_ficha.py`, entra a main. La T7 programada vuelve a "
                 "analizar el pedido; no hay lotes abiertos, así que no se gasta ningún intento.")
+    if classification == LOT_CONTRACT_CLASS:
+        return ("Un PR que agregue o corrija el contrato (`contracts/*.openapi.yaml`) o que corrija la operación en "
+                "la ficha (`" + fixture_rel + "`) entra a main. La T7 programada vuelve a analizar el pedido; no "
+                "hay lotes abiertos, así que no se gasta ningún intento.")
     if classification == SCREEN_RULE_CLASS:
         return ("Un PR que declare el área de la regla en la ficha (`obligation_areas` de `" + path
                 + "` en `" + fixture_rel + "`) o que corrija el reparto por áreas (`analysis/a9/front_bindings.py`, "
@@ -306,7 +314,7 @@ def packet(slug: str, base_sha: str, package: dict, decisions: list[dict], fixtu
         "resume_pin": resume_pin(fixture, scope=any(
             d.get("classification") == SCOPE_CLASS for d in decisions), route=any(
             d.get("classification") in (ROUTE_CLASS, SCREEN_RULE_CLASS) for d in decisions),
-            contract=any(d.get("classification") == CONTRACT_CLASS for d in decisions),
+            contract=any(d.get("classification") in (CONTRACT_CLASS, LOT_CONTRACT_CLASS) for d in decisions),
             ledger=any(d.get("classification") == LEDGER_CLASS for d in decisions),
             split=any(d.get("classification") == SPLIT_CLASS for d in decisions)),
         "decisions": blocks,
@@ -368,6 +376,10 @@ def body(doc: dict) -> str:
     if any(d.get("classification") == CONTRACT_CLASS for d in doc["decisions"]):
         lines[-1:] = ["", "El contrato de la API que el plan reutiliza difiere de lo que declara la ficha "
                       "(CHG-0975): no se abrió ningún lote ni se generó examen.", ""]
+    if any(d.get("classification") == LOT_CONTRACT_CLASS for d in doc["decisions"]):
+        lines[-1:] = ["", "Hay lotes que usan la API y a los que el plan no puede darles su contrato (CHG-1321): "
+                      "el plan de lotes se calculó para comprobarlo y se descartó; no se abrió ningún lote ni "
+                      "se generó examen.", ""]
     if any(d.get("classification") == LEDGER_CLASS for d in doc["decisions"]):
         lines[-1:] = ["", "Hay reglas de la ficha que el plan no cubre con un lote, con reutilización de la "
                       "misma huella ni con un diferimiento del owner (libro de reglas, CHG-0944): no se abrió "
