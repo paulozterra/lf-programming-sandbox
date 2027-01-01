@@ -26,7 +26,9 @@ class RangesFileTests(unittest.TestCase):
 
     def test_file_declares_the_owner_ranges(self):
         self.assertEqual(chg_ranges.route_span(self.doc), (2000, 2999))
-        expected = {"examen-api": [(1010, 1027), (1038, 1049), (1200, 1249)],
+        expected = {"examen-api": [(1010, 1027), (1038, 1049), (1200, 1249),
+                                   # CHG-1320: 1200-1249 is used up.
+                                   (1320, 1349)],
                     "programador-claude": [(1028, 1037), (1150, 1199)],
                     "ux": [(1000, 1009), (1050, 1099)],
                     "despliegue": [(1100, 1149)],
@@ -66,12 +68,14 @@ class RangesFileTests(unittest.TestCase):
         self.assertEqual(chg_ranges.check(self.doc, change(2001)), [chg_ranges.RESERVED])
 
     def test_session_series_and_undeclared_numbers(self):
-        for number in (1010, 1043, 1065, 1110, 1150, 1199, 1200, 1249, 1250, 1299, 1300, 1319):
+        for number in (1010, 1043, 1065, 1110, 1150, 1199, 1200, 1249, 1250, 1299, 1300, 1319,
+                       1320, 1349):
             self.assertEqual(chg_ranges.check(self.doc, change(number)), [])
         # CHG-1200: the examen-api series 1200-1249 (owner 21/12/2026).
         # CHG-1250: the harness series 1250-1299 (owner 28/12/2026).
         # CHG-1300: the analista-alcance series 1300-1319 (Paulo 28/12/2026).
-        for number in (999, 1320, 1999, 3000):
+        # CHG-1320: the examen-api series 1320-1349.
+        for number in (999, 1350, 1999, 3000):
             self.assertEqual(chg_ranges.check(self.doc, change(number)),
                              [chg_ranges.UNDECLARED])
 

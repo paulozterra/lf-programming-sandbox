@@ -337,7 +337,9 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     # Only a split may stop the request: until it ends well, the report says so.
     splits = (halt is not None and mode == context_fit.ENFORCED
               and any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values()))
-    context_fit_notice.write(slug, base, rows.values(), stopped=splits)
+    full = _visible_suite_room(root, lots)
+    # A task name comes from the chain in both reports, also for these rows.
+    context_fit_notice.write(slug, base, [*rows.values(), *full], plan=chain, stopped=splits)
     if not splits:
         return lots, chain
     result = context_fit.split_request(root, slug, lots, rows)
@@ -351,8 +353,26 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
               source=halt["source"], root=root, base_sha=halt["base_sha"],
               entries_before=halt["entries_before"])
     # The split numbers the tasks again: the report names them as in the final plan.
-    context_fit_notice.write(slug, base, rows.values(), plan=result["plan"])
+    context_fit_notice.write(slug, base, [*rows.values(), *_visible_suite_room(root, result["lots"], quiet=True)],
+                             plan=result["plan"])
     return result["lots"], result["plan"]
+
+
+def _visible_suite_room(root: Path, lots: dict, *, quiet: bool = False) -> list[dict]:
+    """CHG-1246: the characterization lots whose fewest cases do not fit in the
+    visible suite, for the early notice. Only reported; a failure is one line."""
+    from pilot.orchestrator import visible_suite_room
+    try:
+        found = visible_suite_room.rows(root, lots)
+        lines = [visible_suite_room.line(row) for row in found]
+        full = visible_suite_room.notice_rows(found)
+    except Exception as exc:  # noqa: BLE001 - reported, the admission goes on
+        lines, full = ["T7_VISIBLE_SUITE:UNAVAILABLE:" + type(exc).__name__], []
+    if not quiet:
+        for line in lines:
+            print(line, file=sys.stderr)
+        _summary(lines)
+    return full
 
 
 def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: dict,
