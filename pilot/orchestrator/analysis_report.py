@@ -109,6 +109,15 @@ def render(package: dict, reuse: dict, lots: dict | None, meta: dict,
                      f"{join(lot.get('write_paths', []))} | {join(lot.get('depends_on', []))} |")
     if not (lots or {}).get("lots"):
         lines.append("| Ninguno | — | — | — |")
+    notices = (lots or {}).get("contract_notices")
+    if notices:   # CHG-1321: absent in every plan without a notice
+        why = {"SIN_CONTRATO": "ningún contrato versionado la sirve",
+               "EN_VARIOS_CONTRATOS": "la sirven varios contratos"}
+        lines += ["", "## Avisos: lotes de backend sin contrato de API", "",
+                  "No detienen el pedido: el lote construye la API y su examen no la simula.", "",
+                  "| Lote | Operación | Motivo |", "| --- | --- | --- |"]
+        lines += [f"| {text(r['lot'])} | {text(r['operation'])} | {text(why.get(r['motive'], r['motive']))} |"
+                  for r in notices]
     lines += ["", "Solo evidencia fuente; no acredita autoridad productiva.", ""]
     return "\n".join(lines).encode("utf-8")
 

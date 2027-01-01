@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import re
 from pilot.orchestrator import finding_verifications as fv
-from pilot.orchestrator import inherited_defects
+from pilot.orchestrator import inherited_defects, visual_defects
 
 # CHG-1208 (E0): the route's identity comes from pilot/config/route_identity.py,
 # loaded by its path (this file also runs as a script, outside the package),
@@ -759,8 +759,9 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
     confirmed, moved = {}, []   # CHG-1243: every CONFIRMED DEFECT; RECORDED_IN candidates
+    reviews, reviewed_again = _ux_reviews_at(root, sha, tree, slug)   # CHG-1247
     for path in sorted(tree):
-        match = report_path.fullmatch(path)
+        match = report_path.fullmatch(path) or (visual_defects.PATH.fullmatch(path) if path in reviews else None)
         if not match or match.group(1) == slug:
             continue
         request = match.group(1)
@@ -863,6 +864,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             defects.append({"finding": debt["finding"], "rule_code": rule,
                             "report": ROLLBACK_DEBT, "blob": debt["blob"],
                             "file": debt["path"], "area": area, "problem": problem})
+    closures_applied += reviewed_again
     return {"cutoff_commit": sha, "defects": defects, "informed": informed,
             "invalid_reports": invalid, "closed": closures_applied,
             "accepted_risks": accepted, "rollback_debts": debts, "ficha_gaps": ficha_gaps,
@@ -882,6 +884,29 @@ def _destination_at(root: Path, sha: str, tree: set, runs: str, request: str) ->
     if not isinstance(name, str) or not name:
         raise ReuseBlocked("REGISTRO_DESTINO_INCOHERENTE")
     return name
+
+
+def _ux_reviews_at(root: Path, sha: str, tree: set, slug: str) -> tuple[set, list[dict]]:
+    """CHG-1247: (records of the UX review in force at `sha`, the DEFECTs of
+    the earlier ones). The newest review of a screen measured every criterion
+    again, so the findings of an earlier one count as closed: what is still
+    wrong is a finding of the newest."""
+    def load(path):
+        try:
+            return json.loads(_git_text(root, "show", sha + ":" + path) or "")
+        except ValueError:
+            return None
+    paths = [p for p in sorted(tree) if p.startswith(visual_defects.FOLDER)
+             and p != visual_defects.record_path(slug)]
+    current, earlier = visual_defects.current(paths, load)
+    closed = []
+    for path in earlier:
+        rows, request = load(path).get("findings"), visual_defects.PATH.fullmatch(path).group(1)
+        for f in rows if isinstance(rows, list) else []:
+            rule = FINDING_RULE.fullmatch(str(f.get("code"))) if isinstance(f, dict) else None
+            if rule and f.get("kind") == "DEFECT" and visual_defects.is_visual(f"{request}:{f.get('id')}"):
+                closed.append({"finding": f"{request}:{f['id']}", "rule_code": rule.group(1)})
+    return set(current), closed
 
 
 def _verified_closures_at(root: Path, sha: str, tree: set, slug: str) -> dict:

@@ -1,0 +1,368 @@
+{
+ "captures": [
+  {
+   "different_pixels": 0.0793,
+   "differs": true,
+   "layout": "DESKTOP:DARK:DEFAULT"
+  },
+  {
+   "different_pixels": 0.0809,
+   "differs": true,
+   "layout": "DESKTOP:DARK:FOCUS"
+  },
+  {
+   "different_pixels": 0.2012,
+   "differs": true,
+   "layout": "DESKTOP:DARK:GENERAL_ERROR"
+  },
+  {
+   "different_pixels": 0.0793,
+   "differs": true,
+   "layout": "DESKTOP:DARK:HOVER"
+  },
+  {
+   "different_pixels": 0.0701,
+   "differs": true,
+   "layout": "DESKTOP:DARK:OPEN.PROFILE_MENU"
+  },
+  {
+   "different_pixels": 0.072,
+   "differs": true,
+   "layout": "DESKTOP:DARK:SELECTED.COLLAPSED_MENU"
+  },
+  {
+   "different_pixels": 0.0624,
+   "differs": true,
+   "layout": "DESKTOP:LIGHT:DEFAULT"
+  },
+  {
+   "different_pixels": 0.0642,
+   "differs": true,
+   "layout": "DESKTOP:LIGHT:FOCUS"
+  },
+  {
+   "different_pixels": 0.0492,
+   "differs": true,
+   "layout": "DESKTOP:LIGHT:GENERAL_ERROR"
+  },
+  {
+   "different_pixels": 0.0624,
+   "differs": true,
+   "layout": "DESKTOP:LIGHT:HOVER"
+  },
+  {
+   "different_pixels": 0.0671,
+   "differs": true,
+   "layout": "DESKTOP:LIGHT:OPEN.PROFILE_MENU"
+  },
+  {
+   "different_pixels": 0.054,
+   "differs": true,
+   "layout": "DESKTOP:LIGHT:SELECTED.COLLAPSED_MENU"
+  },
+  {
+   "different_pixels": 0.0811,
+   "differs": true,
+   "layout": "MOBILE:DARK:ACTIVE.NAV_DRAWER"
+  },
+  {
+   "different_pixels": 0.1112,
+   "differs": true,
+   "layout": "MOBILE:DARK:DEFAULT"
+  },
+  {
+   "different_pixels": 0.235,
+   "differs": true,
+   "layout": "MOBILE:DARK:GENERAL_ERROR"
+  },
+  {
+   "different_pixels": 0.1099,
+   "differs": true,
+   "layout": "MOBILE:DARK:OPEN.ALL_ACCESSES"
+  },
+  {
+   "different_pixels": 0.1328,
+   "differs": true,
+   "layout": "MOBILE:DARK:OPEN.CONTEXT_DIALOG"
+  },
+  {
+   "different_pixels": 0.1038,
+   "differs": true,
+   "layout": "MOBILE:DARK:OPEN.PROFILE_MENU"
+  },
+  {
+   "different_pixels": 0.1098,
+   "differs": true,
+   "layout": "MOBILE:DARK:OPEN.RECENT_PANEL"
+  },
+  {
+   "different_pixels": 0.0768,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:ACTIVE.NAV_DRAWER"
+  },
+  {
+   "different_pixels": 0.0985,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:DEFAULT"
+  },
+  {
+   "different_pixels": 0.1012,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:GENERAL_ERROR"
+  },
+  {
+   "different_pixels": 0.0955,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:OPEN.ALL_ACCESSES"
+  },
+  {
+   "different_pixels": 0.1418,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:OPEN.CONTEXT_DIALOG"
+  },
+  {
+   "different_pixels": 0.1139,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:OPEN.PROFILE_MENU"
+  },
+  {
+   "different_pixels": 0.1017,
+   "differs": true,
+   "layout": "MOBILE:LIGHT:OPEN.RECENT_PANEL"
+  },
+  {
+   "different_pixels": 0.0592,
+   "differs": true,
+   "layout": "TABLET:DARK:ACTIVE.NAV_DRAWER"
+  },
+  {
+   "different_pixels": 0.093,
+   "differs": true,
+   "layout": "TABLET:DARK:DEFAULT"
+  },
+  {
+   "different_pixels": 0.2012,
+   "differs": true,
+   "layout": "TABLET:DARK:GENERAL_ERROR"
+  },
+  {
+   "different_pixels": 0.0899,
+   "differs": true,
+   "layout": "TABLET:DARK:OPEN.CONTEXT_DIALOG"
+  },
+  {
+   "different_pixels": 0.0737,
+   "differs": true,
+   "layout": "TABLET:DARK:OPEN.PROFILE_MENU"
+  },
+  {
+   "different_pixels": 0.0487,
+   "differs": true,
+   "layout": "TABLET:LIGHT:ACTIVE.NAV_DRAWER"
+  },
+  {
+   "different_pixels": 0.0694,
+   "differs": true,
+   "layout": "TABLET:LIGHT:DEFAULT"
+  },
+  {
+   "different_pixels": 0.0548,
+   "differs": true,
+   "layout": "TABLET:LIGHT:GENERAL_ERROR"
+  },
+  {
+   "different_pixels": 0.0873,
+   "differs": true,
+   "layout": "TABLET:LIGHT:OPEN.CONTEXT_DIALOG"
+  },
+  {
+   "different_pixels": 0.0722,
+   "differs": true,
+   "layout": "TABLET:LIGHT:OPEN.PROFILE_MENU"
+  }
+ ],
+ "differences": [
+  {
+   "id": "SBX-SALY-HOME-VC-1905",
+   "observed": "rgb(8, 22, 49)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1906",
+   "observed": "rgb(255, 255, 255)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1909",
+   "observed": "108"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1913",
+   "observed": "rgb(8, 22, 49)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1934",
+   "observed": "rgb(237, 243, 251)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1935",
+   "observed": "rgb(23, 34, 53)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1937",
+   "observed": "108"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1941",
+   "observed": "rgb(237, 243, 251)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1946",
+   "observed": "rgb(8, 22, 49)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1947",
+   "observed": "rgb(255, 255, 255)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1950",
+   "observed": "108"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1954",
+   "observed": "rgb(8, 22, 49)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1959",
+   "observed": "rgb(237, 243, 251)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1960",
+   "observed": "rgb(23, 34, 53)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1962",
+   "observed": "108"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1966",
+   "observed": "rgb(237, 243, 251)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1971",
+   "observed": "rgb(8, 22, 49)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1972",
+   "observed": "rgb(255, 255, 255)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1975",
+   "observed": "108"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1979",
+   "observed": "rgb(8, 22, 49)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1984",
+   "observed": "rgb(237, 243, 251)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1985",
+   "observed": "rgb(23, 34, 53)"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1987",
+   "observed": "108"
+  },
+  {
+   "id": "SBX-SALY-HOME-VC-1991",
+   "observed": "rgb(237, 243, 251)"
+  }
+ ],
+ "file": "frontend/src/app/saly-inicio/page.tsx",
+ "findings": [
+  {
+   "code": "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS",
+   "correction": {
+    "proposed_only": true,
+    "targets": [
+     "frontend/src/app/saly-inicio/page.tsx"
+    ]
+   },
+   "criteria": [
+    "SBX-SALY-HOME-VC-1905",
+    "SBX-SALY-HOME-VC-1906",
+    "SBX-SALY-HOME-VC-1909",
+    "SBX-SALY-HOME-VC-1913",
+    "SBX-SALY-HOME-VC-1934",
+    "SBX-SALY-HOME-VC-1935",
+    "SBX-SALY-HOME-VC-1937",
+    "SBX-SALY-HOME-VC-1941",
+    "SBX-SALY-HOME-VC-1946",
+    "SBX-SALY-HOME-VC-1947",
+    "SBX-SALY-HOME-VC-1950",
+    "SBX-SALY-HOME-VC-1954",
+    "SBX-SALY-HOME-VC-1959",
+    "SBX-SALY-HOME-VC-1960",
+    "SBX-SALY-HOME-VC-1962",
+    "SBX-SALY-HOME-VC-1966",
+    "SBX-SALY-HOME-VC-1971",
+    "SBX-SALY-HOME-VC-1972",
+    "SBX-SALY-HOME-VC-1975",
+    "SBX-SALY-HOME-VC-1979",
+    "SBX-SALY-HOME-VC-1984",
+    "SBX-SALY-HOME-VC-1985",
+    "SBX-SALY-HOME-VC-1987",
+    "SBX-SALY-HOME-VC-1991"
+   ],
+   "defect": "La revisión UX midió 24 criterios distintos de la especificación visual en SBX-SALY-HOME-VR-SECTIONS, estado GENERAL_ERROR. SBX-SALY-HOME-EL-SECTION-ERROR color: esperado rgb(162, 45, 45), medido rgb(8, 22, 49) (LIGHT en DESKTOP, TABLET, MOBILE). SBX-SALY-HOME-EL-SECTION-ERROR background-color: esperado rgb(255, 240, 240), medido rgb(255, 255, 255) (LIGHT en DESKTOP, TABLET, MOBILE). SBX-SALY-HOME-EL-SECTION-RETRY width: esperado 82 ± 2, medido 108 (LIGHT en DESKTOP, TABLET, MOBILE; DARK en DESKTOP, TABLET, MOBILE). SBX-SALY-HOME-EL-SECTION-RETRY color: esperado rgb(0, 130, 0), medido rgb(8, 22, 49) (LIGHT en DESKTOP, TABLET, MOBILE). SBX-SALY-HOME-EL-SECTION-ERROR color: esperado rgb(255, 180, 180), medido rgb(237, 243, 251) (DARK en DESKTOP, TABLET, MOBILE). SBX-SALY-HOME-EL-SECTION-ERROR background-color: esperado rgb(67, 40, 44), medido rgb(23, 34, 53) (DARK en DESKTOP, TABLET, MOBILE). SBX-SALY-HOME-EL-SECTION-RETRY color: esperado rgb(118, 227, 154), medido rgb(237, 243, 251) (DARK en DESKTOP, TABLET, MOBILE).",
+   "expected": {
+    "behavior": "En SBX-SALY-HOME-VR-SECTIONS, estado GENERAL_ERROR, cada valor es el de la especificación visual vigente de la ficha; si cambió después de esta revisión, manda la vigente.",
+    "contract_refs": [
+     "analysis/fixtures/sbx_saly_home/visual_spec.json"
+    ]
+   },
+   "id": "F-UXREV-SECTIONS-GENERAL_ERROR",
+   "kind": "DEFECT",
+   "location": {
+    "commit": null,
+    "end_line": null,
+    "file": "frontend/src/app/saly-inicio/page.tsx",
+    "function": null,
+    "start_line": null
+   },
+   "negative_test": {
+    "description": "Los criterios que la revisión no lista se cumplen: no los cambies."
+   },
+   "positive_test": {
+    "description": "Medir en la página, en el estado GENERAL_ERROR, los criterios SBX-SALY-HOME-VC-1905 a SBX-SALY-HOME-VC-1991 de la lista: difieren."
+   },
+   "requirement": "SBX-SALY-HOME-VR-SECTIONS",
+   "state": "GENERAL_ERROR",
+   "status": "CONFIRMED"
+  },
+  {
+   "code": "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS",
+   "defect": "30 capturas difieren del prototipo entre 4.87% y 14.18% aunque todos sus criterios se cumplen. La revisión no dice en qué parte de la pantalla.",
+   "id": "F-UXREV-CAPTURES",
+   "kind": "OBSERVATION",
+   "location": {
+    "commit": null,
+    "end_line": null,
+    "file": "frontend/src/app/saly-inicio/page.tsx",
+    "function": null,
+    "start_line": null
+   },
+   "status": "CONFIRMED"
+  }
+ ],
+ "fixture": "sbx_saly_home",
+ "merge_sha": null,
+ "request": "req-1729",
+ "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+ "schema_version": "SBX_UX_REVIEW_RECORD_V1",
+ "screen": "SBX-SALY-HOME",
+ "spec_sha256": "d6ccf023e98582127bdd263389837c3a33c411875b62a703adf688eb1a433230",
+ "spec_version": 1,
+ "verdict": "DIFFERS"
+}

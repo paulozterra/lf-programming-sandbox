@@ -1,0 +1,12 @@
+{
+  "note": "Archivo del repositorio que no cupo en el contexto de este lote (CHG-1229). Es parte del paquete y es obligatorio como si estuviera en él: léelo tal cual y completo del repositorio en el commit base de la tarea (base_head_sha), en la ruta indicada, y comprueba que su sha256 coincide antes de escribir la propuesta: define las claves y las aserciones que admite la suite. Es de solo lectura. Si no puedes leerlo o el sha256 no coincide, no programes la propuesta: es un defecto de la ruta (ROUTE_DEFECT), no de tu código.",
+  "references": [
+    {
+      "bytes": 85287,
+      "path": "pilot/worker_v08/playwright_gate.py",
+      "sha256": "a602ce67b27450a2031e50ba4fd6a6cb0ccb9d0c67c51a14639f80fcf308eab4"
+    }
+  ],
+  "schema_version": "LF_CONTEXT_REPOSITORY_REFERENCES_V1",
+  "task": "req1729frontend1"
+}

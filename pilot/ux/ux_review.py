@@ -173,6 +173,12 @@ def markdown(review: dict) -> str:
         lines += ["", "| Captura | Píxeles distintos | ¿Difiere? |", "|---|---|---|"]
         lines += [f"| {c['layout']} | {c['different_pixels']:.2%} | {'sí' if c['differs'] else 'no'} |"
                   for c in review["captures"]]
+        # CHG-1247: say it when the number has no criterion that explains it.
+        explained = {f"{d['viewport']}:{d['theme']}:{d['state']}" for d in review["differences"]}
+        alone = [c for c in review["captures"] if c["differs"] and c["layout"] not in explained]
+        if alone:
+            lines += ["", f"{len(alone)} capturas pasan del {CAPTURE_TOLERANCE:.0%} aunque todos sus criterios se "
+                      "cumplen: esta revisión no dice en qué parte de la pantalla está la diferencia."]
     return "\n".join(lines) + "\n"
 
 

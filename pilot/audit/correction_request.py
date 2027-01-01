@@ -40,6 +40,7 @@ sys.path.insert(0, str(HERE))
 from request_trigger import gh, _paged  # noqa: E402
 from pilot.config.project_config import storage  # noqa: E402
 from pilot.orchestrator.reuse_assessment import ReuseBlocked, collect_findings  # noqa: E402
+from pilot.orchestrator.visual_defects import PREFIX as VISUAL, is_visual  # noqa: E402
 
 LABEL = "correccion-auditoria"
 MARK = "<!-- correccion-auditoria:{request} -->"
@@ -135,6 +136,9 @@ def issue_body(request: str, row: dict, repo: str) -> str:
     for d in row["defects"]:
         lines.append(f"| `{d['finding']}` | `{d['rule_code']}` | `{d['file']}` | {d['defect']} | "
                      f"{', '.join(d['inherited_by']) or '—'} |")
+    if any(is_visual(d["finding"]) for d in row["defects"]):   # CHG-1247
+        lines += ["", f"Los `{VISUAL}…` los midió la revisión UX, no la auditoría: los cierra la revisión UX del "
+                  "pedido que los corrija."]
     lines.append("")
     if row["ficha"]:
         text = f"modifica {row['ficha']}"

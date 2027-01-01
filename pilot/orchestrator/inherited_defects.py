@@ -19,6 +19,9 @@ that answers, for a NEW request:
 SHADOW reports only. ENFORCED is written by no request until the owner changes
 inherited_defects_v1.json. Rollback debts (rollback-debt:F-...) come from the
 CI cycle, not from an audit, and are left out. No GitHub call, no exam read.
+
+CHG-1247: the defects of the UX review (visual_defects) come the same way. Their
+text reaches the lot; ``examinable`` leaves them out of the exam and the closure.
 """
 from __future__ import annotations
 
@@ -27,6 +30,8 @@ import json
 from pathlib import Path
 import re
 import subprocess
+
+from pilot.orchestrator import visual_defects
 
 CONFIG = Path(__file__).with_name("inherited_defects_v1.json")
 CONFIG_VERSION = "SBX_INHERITED_DEFECTS_STAGE_V1"
@@ -64,6 +69,11 @@ def audit_defects(finding_policy) -> list[dict]:
     """The inherited DEFECTs that come from an audit, as T7 recorded them."""
     rows = finding_policy.get("open_defects", []) if isinstance(finding_policy, dict) else []
     return [d for d in rows if isinstance(d, dict) and AUDIT_FINDING.fullmatch(str(d.get("finding")))]
+
+
+def examinable(rows) -> list[dict]:
+    """CHG-1247: without the UX review's: its next review measures them, not an exam."""
+    return [d for d in rows if not visual_defects.is_visual(d["finding"])]
 
 
 def new_policy(finding_policy) -> dict | None:
@@ -140,7 +150,9 @@ def detail(root: Path, reuse, defect: dict) -> dict:
     the proposed correction and how it was measured. Copied, never invented."""
     request, own = AUDIT_FINDING.fullmatch(defect["finding"]).groups()
     reports = _dict(_dict(_dict(reuse).get("finding_policy")).get("reports"))
-    path = next((p for p in reports if p.endswith(f"/{request}/audit/report.json")), None)
+    path = next((p for p in reports if (p == visual_defects.record_path(request)
+                 if visual_defects.is_visual(defect["finding"])
+                 else p.endswith(f"/{request}/audit/report.json"))), None)
     if path is None:
         raise InheritedDefectsInvalid("DEFECTOS_HEREDADOS_INFORME_AUSENTE")
     row = next((f for f in _report(Path(root), path, reports[path])["findings"]
