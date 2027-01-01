@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1326",
+  "title": "Ensayo verified-delivery: el paso del Worker sobre cinco corridas reales ya aprobadas",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "REVIEW",
+    "reference": "Revisión independiente de CHG-1323 (#1757, 31/12/2026): ensayo de solo lectura pedido antes de integrarlo."
+  },
+  "reason": "CHG-1323 agrega un control al paso del Worker, también para los lotes del sandbox. `worker-native.yml` solo corre desde main, así que ese paso no se puede probar en su flujo antes de integrarlo. El riesgo es un falso rechazo: un lote aprobado que no entrega su parche.\n\n**Qué cambia:** un tipo nuevo en `route-rehearsal.yml`, `verified-delivery`. Toma de cada lado el texto exacto del paso del Worker y lo corre sobre los archivos originales de cinco corridas reales aprobadas: una de BACKEND, una de FRONTEND, una de DATA, una de contrato y el relanzamiento `req1426backend3`. Solo se sustituye la llamada que corre el Worker, que deja esos archivos y su código de salida.\n- Las cinco deben terminar bien y su parche debe ser el que integró CP3.5.\n- Con un parche alterado el paso debe detenerse, y si el Worker falla no se debe llegar al control.\n- Sale en rojo si `ref` no tiene el control, si un caso da otro resultado o, en un despacho, si venció alguna corrida.\n\n**Seguridad.** Solo lectura, con el token de lectura del job, que el paso ensayado no recibe. Ningún examen, ninguna clave y ningún intento.\n\n**Regla 8.** Nada se retira: los demás tipos y sus casos no cambian. La autoprueba gana un caso.\n\n**Probado en local.** Con el código de #1757, los cinco parches se entregan, el alterado se rechaza y el Worker que falla no llega al control. Con main, el alterado también se entrega. Los parches se reconstruyeron desde la propuesta y dan el SHA-256 que registró CP3.5; el resumen y la prueba del intento se armaron a mano.\n\n**Sin probar.** La descarga de los archivos originales: la red local no lo permite. Solo se verá en GitHub.\n\n**Límite.** GitHub guarda esos archivos 90 días. El primero vence el 18/03/2027; después hay que fijar corridas más nuevas para volver a despachar el ensayo. La autoprueba sigue sin las vencidas y lo anota.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/route-rehearsal.yml",
+      "pilot/rehearsal/README.md",
+      "pilot/rehearsal/fixtures/self_test_side_facts_chg1216.json",
+      "pilot/rehearsal/route_rehearsal.py",
+      "pilot/rehearsal/self_test_cases.json",
+      "pilot/rehearsal/test_route_rehearsal.py",
+      "pilot/rehearsal/verified_delivery_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1326.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

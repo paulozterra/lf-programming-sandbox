@@ -595,6 +595,24 @@
     "kind": "write-scope",
     "status": "REHEARSAL_WRITE_SCOPE_DONE"
    }
+  },
+  "verified-delivery-chg1323": {
+   "base": {
+    "kind": "verified-delivery",
+    "status": "REHEARSAL_VERIFIED_DELIVERY_DONE",
+    "expired": [],
+    "control": false,
+    "not_ok": [
+     "changed_patch"
+    ]
+   },
+   "ref": {
+    "kind": "verified-delivery",
+    "status": "REHEARSAL_VERIFIED_DELIVERY_DONE",
+    "expired": [],
+    "control": true,
+    "not_ok": []
+   }
   }
  },
  "note": "CHG-1216: the facts each side of the PR self-test printed in route-rehearsal.yml run 51637477331 (24/12/2026, head c8dab914), trimmed to the keys side_stop reads. Statuses only: no request content.",

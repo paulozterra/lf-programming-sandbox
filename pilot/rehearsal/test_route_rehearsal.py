@@ -2502,3 +2502,125 @@ def test_every_kind_with_its_own_script_is_red_on_error_or_no_report():
         assert rr.side_stop(kind, _stop_side(status)) is None, kind
         for bad in (status[:-5] + "_ERROR", status[:-5] + "_NO_REPORT"):
             assert rr.side_stop(kind, _stop_side(bad)) == (bad, False), (kind, bad)
+
+
+# --- CHG-1326: verified-delivery ---------------------------------------------
+
+def _delivery_step(control: bool) -> dict:
+    text = ("set -euo pipefail\nargs=(--control control --source source --proposal proposal\n"
+            '      --private "$RUNNER_TEMP/native-private" --task "$NATIVE_TASK"\n'
+            '      --attempt "$NATIVE_ATTEMPT" --run-id "$NATIVE_RUN_ID")\n'
+            'python3 control/pilot/worker_v08/native_run.py execute "${args[@]}"\n')
+    if control:
+        text += 'python3 control/pilot/worker_v08/verified_delivery.py --private "$RUNNER_TEMP/native-private"\n'
+    return {"id": "worker", "shell": "bash", "run": text,
+            "env": {"NATIVE_TASK": "", "NATIVE_ATTEMPT": "", "NATIVE_RUN_ID": "", "REMOTE": ""}}
+
+
+DELIVERY_IDENTITY = {"NATIVE_TASK": "req1backend1", "NATIVE_ATTEMPT": "1", "NATIVE_RUN_ID": "7",
+                     "NATIVE_PROPOSAL_SHA": "a" * 40}
+
+
+def _delivery_replay(tmp_path, control: bool, body: bytes, exit_code: int = 0, step: dict | None = None) -> str:
+    """The step on a made-up control/: its check only accepts the patch 'good'."""
+    import verified_delivery_rehearsal as vr
+    code = tmp_path / "work/control/pilot/worker_v08"
+    code.mkdir(parents=True, exist_ok=True)
+    (code / "native_run.py").write_text("raise SystemExit('the original Worker ran')\n")
+    (code / "verified_delivery.py").write_text(
+        "import os, pathlib, sys\n"
+        "assert not [k for k in os.environ if 'TOKEN' in k]\n"
+        "if (pathlib.Path(sys.argv[-1]) / 'public/worker.patch').read_bytes() != b'good':\n"
+        "    print('BLOCKED:DELIVERY_PATCH_IS_NOT_THE_PROPOSAL', file=sys.stderr); sys.exit(1)\n")
+    return vr.replay(step or _delivery_step(control), tmp_path / "work", tmp_path / "temp", DELIVERY_IDENTITY,
+                     {"worker.patch": body}, exit_code)
+
+
+def test_verified_delivery_replays_the_step_and_replaces_only_the_worker(tmp_path, monkeypatch):
+    import verified_delivery_rehearsal as vr
+    monkeypatch.setenv("GH_TOKEN", "x")
+    assert _delivery_replay(tmp_path, True, b"good") == "DELIVERED"
+    assert _delivery_replay(tmp_path, True, b"bad") == vr.PATCH_REFUSED
+    assert _delivery_replay(tmp_path, True, b"good", 1) == "WORKER_FAILED"
+    assert _delivery_replay(tmp_path, False, b"bad") == "DELIVERED"          # main before CHG-1323
+    loose = _delivery_step(True)
+    loose["run"] = loose["run"].replace("set -euo pipefail", "set +e")
+    assert _delivery_replay(tmp_path, True, b"good", 1, loose) == "CONTROL_REACHED_AFTER_FAILURE"
+    other = _delivery_step(True)
+    other["run"] = other["run"].replace("--source source", "--source elsewhere")
+    assert _delivery_replay(tmp_path, True, b"good", 0, other) == "WORKER_ARGUMENTS_UNEXPECTED"
+    other = _delivery_step(True)
+    other["env"]["NEW"] = "${{ secrets.X }}"
+    with pytest.raises(vr.Unusable, match="WORKER_STEP_VARIABLE_UNKNOWN:NEW"):
+        _delivery_replay(tmp_path, True, b"good", 0, other)
+
+
+def test_verified_delivery_reads_the_step_of_this_tree_and_its_pinned_runs():
+    import verified_delivery_rehearsal as vr
+    step = vr.worker_step(ROOT)
+    assert vr.step_environment(step, DELIVERY_IDENTITY)["NATIVE_TASK"] == "req1backend1"
+    changes = [json.loads(p.read_text("utf-8")) for p in (ROOT / "standards/changes").glob("CHG-*.json")]
+    for task, run, _attempt, _sha, integrated in vr.RUNS:
+        found, = [c for c in changes if c["title"] == f"CP3.5: integración verificada nativa {task} (run {run})"]
+        assert f"SHA-256 {integrated};" in found["reason"]
+        assert (ROOT / f"pilot/worker_v08/native_tasks/{task}.json").is_file()
+
+
+def test_verified_delivery_checks_the_run_and_its_artifacts():
+    import io
+    import zipfile
+    import verified_delivery_rehearsal as vr
+
+    def pack(names):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name in names:
+                archive.writestr(name, name)
+        return out.getvalue()
+
+    class Fake:
+        def __init__(self, **meta):
+            self.meta = {"conclusion": "success", "display_title": "lf-native-auto-x-" + "a" * 40,
+                         "path": ".github/workflows/worker-native.yml", **meta}
+            self.expired, self.extra = False, ()
+
+        def raw(self, path):
+            if path == "actions/runs/7":
+                return json.dumps(self.meta).encode()
+            if path.startswith("actions/runs/7/artifacts"):
+                return json.dumps({"artifacts": [{"id": i, "name": n, "expired": self.expired}
+                                                 for i, n in enumerate(vr.ARTIFACTS)]}).encode()
+            return pack(list(vr.ARTIFACTS.values())[int(path.split("/")[2])] + self.extra)
+
+    gh = Fake()
+    assert set(vr.real_files(gh, 7, "a" * 40)) == {"worker.patch", "attempt-proof.json", "status.json",
+                                                    "feedback.json", "cost.json"}
+    gh.extra = ("../x",)
+    with pytest.raises(vr.Unusable, match="ARTIFACT_CONTENT_UNEXPECTED"):
+        vr.real_files(gh, 7, "a" * 40)
+    gh.expired = True
+    assert vr.real_files(gh, 7, "a" * 40) is None
+    for meta in ({"conclusion": "failure"}, {"path": ".github/workflows/ci.yml"}, {"display_title": "x"}):
+        with pytest.raises(vr.Unusable, match="RUN_IDENTITY_MISMATCH"):
+            vr.real_files(Fake(**meta), 7, "a" * 40)
+    assert vr.changed(b"+++ b/x\n+one\n two\n") == b"+++ b/x\n+one \n two\n"
+
+
+def test_verified_delivery_fails_the_rehearsal_when_it_proves_nothing(monkeypatch, tmp_path):
+    def failing(case_id="dispatch", **ref):
+        done = {"status": "REHEARSAL_VERIFIED_DELIVERY_DONE", "expired": []}
+        sides = {"base": {"facts": {**done, "control": False, "not_ok": ["changed_patch"]}},
+                 "ref": {"facts": {**done, "control": True, "not_ok": [], **ref}}}
+        return rr.unfinished_sides({"id": case_id, "kind": "verified-delivery"}, sides)[0]
+    assert failing() == []
+    assert failing(not_ok=["req1571data1"]) == ["ref=DELIVERY_NOT_AS_EXPECTED"]
+    assert failing(control=False) == ["ref=DELIVERY_CONTROL_ABSENT"]
+    assert failing(expired=["req1571data1"]) == ["ref=DELIVERY_RUNS_EXPIRED"]
+    assert failing("verified-delivery-chg1323", expired=["req1571data1"]) == []
+    seen = {}
+    monkeypatch.setattr(rr, "execute", lambda argv, cwd, env, timeout: seen.update(argv=argv, env=env) or {"rc": 1})
+    monkeypatch.setenv("LF_GH_READ_TOKEN", "app")
+    value = rr.verified_delivery_side(tmp_path, {"id": "dispatch"}, tmp_path, "job-read")
+    assert value["facts"]["status"] == "REHEARSAL_VERIFIED_DELIVERY_NO_REPORT"
+    assert seen["argv"][2].endswith("verified_delivery_rehearsal.py") and seen["env"]["GH_TOKEN"] == "job-read"
+    assert not any(k in seen["env"] for k in rr.TOKEN_ENV if k != "GH_TOKEN")

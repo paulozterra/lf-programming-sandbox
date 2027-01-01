@@ -680,6 +680,7 @@
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-1320 | EDITORIAL | Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo |  | paulozterra |  |
 | CHG-1321 | ADDITIVE | La planificación nombra el contrato de API de cada lote que lo necesita, o detiene el pedido antes del examen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1753 |
+| CHG-1326 | EDITORIAL | Ensayo verified-delivery: el paso del Worker sobre cinco corridas reales ya aprobadas |  |  |  |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

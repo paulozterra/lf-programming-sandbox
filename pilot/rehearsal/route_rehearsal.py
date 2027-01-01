@@ -44,7 +44,7 @@ KINDS = ("t7-dry", "data-flyway", "suites-diff", "registry-diff", "sweep-dry", "
          "ficha-decision", "technical-profile", "ficha-deferred", "reference-gate",
          "native-precheck", "retire-trigger", "blocked-lot", "write-scope", "variant-path",
          "rule-coverage", "early-t40", "shadow-proposal", "context-split", "clean-label",
-         "reference-lot", "wake-ready", "t9-report", "destination-gate")
+         "reference-lot", "wake-ready", "t9-report", "destination-gate", "verified-delivery")
 # CHG-0897: kinds that need the examiner's environment (examiner_env.sh:
 # disposable PostgreSQL, lf-python, java and mvn on the vendor PATH), both sides.
 EXAMINER_KINDS = ("exam-parity", "backend-demo-login")
@@ -177,6 +177,11 @@ DESTINATION_GATE_TIMEOUT = 5 * 60
 # GitHub as of each moment, main at the registration's merge, every label
 # write recorded, none sent).
 WAKE_READY_TIMEOUT = 5 * 60
+# verified-delivery (CHG-1326): the side's Worker step replayed on the files of
+# real runs that passed (read-only token), and two cases that must stop. A ref
+# without the delivery control, a case with another result or, in a dispatch, a
+# run whose artifacts expired fails the rehearsal.
+VERIFIED_DELIVERY_TIMEOUT = 15 * 60
 # reference-lot (CHG-1202): the side's registration of req-1571's Home lot by
 # exact reference (CHG-1049) on main, through the original Worker up to and
 # including its visible commands, with a synthetic proposal (no exam).
@@ -859,6 +864,9 @@ def unfinished_sides(case: dict, sides: dict) -> tuple[list[str], list[dict]]:
         if not runs_side(case, label) or side is None:
             continue                    # a missing side already fails
         stop = None if case["kind"] == "sweep-dry" else side_stop(case["kind"], side)
+        if case["kind"] == "verified-delivery" and stop is None:
+            code = verified_delivery_stop(case, label, side["facts"])
+            stop = (code, False) if code else None
         if label in declared:
             actual = stop[0] if stop else "FINISHED"
             rows.append({"side": label, "expect_stop": declared[label], "actual": actual,
@@ -1118,6 +1126,37 @@ def wake_ready_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
         "facts": {"status": "REHEARSAL_WAKE_READY_NO_REPORT"}}
     value["command"] = run
     return value
+
+
+def verified_delivery_side(tree: Path, case: dict, out_dir: Path, read_token: str = "") -> dict:
+    """CHG-1326: the side's Worker step on the files real runs left. Only the
+    job's read-only GITHUB_TOKEN goes in (as GH_TOKEN), and never to the step."""
+    report = out_dir / "verified-delivery.json"
+    env = clean_env()
+    if read_token:
+        env["GH_TOKEN"] = read_token
+    run = execute([sys.executable, "-I", str(Path(__file__).with_name("verified_delivery_rehearsal.py")),
+                   str(tree), str(report)], tree, env, timeout=VERIFIED_DELIVERY_TIMEOUT)
+    value = json.loads(report.read_text("utf-8")) if report.is_file() else {
+        "status": "REHEARSAL_VERIFIED_DELIVERY_NO_REPORT",
+        "facts": {"status": "REHEARSAL_VERIFIED_DELIVERY_NO_REPORT"}}
+    value["command"] = run
+    return value
+
+
+def verified_delivery_stop(case: dict, label: str, facts: dict) -> str | None:
+    """CHG-1326: why a finished verified-delivery side proves nothing or fails.
+    The base may not have the control yet: its results are only recorded. The
+    PR self-test goes on when GitHub no longer keeps the artifacts (90 days)."""
+    if facts.get("status") != "REHEARSAL_VERIFIED_DELIVERY_DONE":
+        return None                     # side_stop already says it
+    if case.get("id") == "dispatch" and facts.get("expired") != []:
+        return "DELIVERY_RUNS_EXPIRED"
+    if facts.get("control") is not True:
+        return "DELIVERY_CONTROL_ABSENT" if label == "ref" else None
+    if facts.get("not_ok") != []:
+        return "DELIVERY_NOT_AS_EXPECTED"
+    return None
 
 
 def blocked_lot_side(tree: Path, out_dir: Path, read_token: str = "") -> dict:
@@ -1442,6 +1481,8 @@ def cmd_side(args) -> int:
         value = clean_label_side(tree, out.parent, read_token)
     elif kind == "wake-ready":
         value = wake_ready_side(tree, out.parent, read_token)
+    elif kind == "verified-delivery":
+        value = verified_delivery_side(tree, case, out.parent, read_token)
     elif kind == "destination-gate":
         value = destination_gate_side(tree, out.parent, read_token)
     elif kind == "reference-lot":
@@ -1542,7 +1583,7 @@ def diff_sides(kind: str, base: dict | None, ref: dict | None) -> dict:
                 "technical-profile", "ficha-deferred", "reference-gate", "native-precheck",
                 "retire-trigger", "blocked-lot", "write-scope", "variant-path",
                 "rule-coverage", "early-t40", "shadow-proposal", "context-split", "clean-label",
-                "reference-lot", "wake-ready", "destination-gate"):
+                "reference-lot", "wake-ready", "destination-gate", "verified-delivery"):
         b, r = base.get("facts") or {}, ref.get("facts") or {}
         keys = sorted((set(b) | set(r)) - {"status"})
         return {"facts": {k: [b.get(k), r.get(k)] for k in keys},
