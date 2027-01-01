@@ -337,7 +337,9 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
     # Only a split may stop the request: until it ends well, the report says so.
     splits = (halt is not None and mode == context_fit.ENFORCED
               and any(r.get("verdict") == context_fit.EXCEEDS for r in rows.values()))
-    context_fit_notice.write(slug, base, rows.values(), stopped=splits)
+    full = _visible_suite_room(root, lots)
+    # A task name comes from the chain in both reports, also for these rows.
+    context_fit_notice.write(slug, base, [*rows.values(), *full], plan=chain, stopped=splits)
     if not splits:
         return lots, chain
     result = context_fit.split_request(root, slug, lots, rows)
@@ -351,8 +353,26 @@ def _context_fit(root: Path, slug: str, lots: dict, chain: dict, *, halt: dict |
               source=halt["source"], root=root, base_sha=halt["base_sha"],
               entries_before=halt["entries_before"])
     # The split numbers the tasks again: the report names them as in the final plan.
-    context_fit_notice.write(slug, base, rows.values(), plan=result["plan"])
+    context_fit_notice.write(slug, base, [*rows.values(), *_visible_suite_room(root, result["lots"], quiet=True)],
+                             plan=result["plan"])
     return result["lots"], result["plan"]
+
+
+def _visible_suite_room(root: Path, lots: dict, *, quiet: bool = False) -> list[dict]:
+    """CHG-1246: the characterization lots whose fewest cases do not fit in the
+    visible suite, for the early notice. Only reported; a failure is one line."""
+    from pilot.orchestrator import visible_suite_room
+    try:
+        found = visible_suite_room.rows(root, lots)
+        lines = [visible_suite_room.line(row) for row in found]
+        full = visible_suite_room.notice_rows(found)
+    except Exception as exc:  # noqa: BLE001 - reported, the admission goes on
+        lines, full = ["T7_VISIBLE_SUITE:UNAVAILABLE:" + type(exc).__name__], []
+    if not quiet:
+        for line in lines:
+            print(line, file=sys.stderr)
+        _summary(lines)
+    return full
 
 
 def _visible_contract(root: Path, slug: str, screen: str, package: dict, lots: dict,
@@ -480,7 +500,8 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
     behaviour runs on the screen outside the FRONTEND lots. Same brake and packet as CHG-0949 to CHG-0951; the files
     this run wrote (analysis, receipt, plan) are removed, so R1 analyses the
     request again once the ficha, the profile or the vocabulary changes.
-    CHG-0975: and a contract the plan reuses as is that differs from the ficha."""
+    CHG-0975: and a contract the plan reuses as is that differs from the ficha.
+    CHG-1321: and a lot that needs an API contract the plan cannot name."""
     from analysis.host import technical_profile
     from pilot.orchestrator import write_scope
     profile_file = Path(technical_profile.ROOT) / technical_profile.PATH
@@ -520,12 +541,16 @@ def _write_scope(folder: Path, slug: str, screen: str, package: dict, lots: dict
 def _contract_decisions(screen: str, package: dict, lots: dict | None, root: Path) -> list[dict]:
     """CHG-0975 (owner request 15/12/2026): the BLOQUEA decisions of the
     contracts the plan reuses as is that differ from what the ficha declares;
-    one T7_CONTRACT_FICHA line per difference (or one OK line per contract)."""
+    one T7_CONTRACT_FICHA line per difference (or one OK line per contract).
+    CHG-1321: and those of the lots that need a contract the plan cannot name;
+    one T7_LOT_CONTRACT line per lot."""
     from pilot.orchestrator import contract_ficha
+    from pilot.worker_v08.exam_api_contract import named_operations
     try:
         specs, required = contract_ficha.plan_contracts(root, package, lots)
         diffs = contract_ficha.compare(specs, contract_ficha.declared(package),
                                        operations_required=required)
+        lot_rows = contract_ficha.lots_without_contract(root, package, lots, named_operations(package))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise EntryBlocked("CONTRATO_FICHA_INDETERMINADO") from exc
     differing = {d["contract"] or "-" for d in diffs}
@@ -534,7 +559,9 @@ def _contract_decisions(screen: str, package: dict, lots: dict | None, root: Pat
             print("T7_CONTRACT_FICHA:OK:" + path, file=sys.stderr)
     for diff in diffs:
         print("T7_CONTRACT_FICHA:" + contract_ficha.line(diff), file=sys.stderr)
-    return contract_ficha.decisions(screen, diffs)
+    for text in contract_ficha.lot_lines(lot_rows):
+        print("T7_LOT_CONTRACT:" + text, file=sys.stderr)
+    return contract_ficha.decisions(screen, diffs) + contract_ficha.lot_decisions(screen, lot_rows)
 
 
 def _contract_halt(folder: Path, slug: str, screen: str, package: dict, lots: dict | None, *,

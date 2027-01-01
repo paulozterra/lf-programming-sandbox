@@ -176,7 +176,7 @@ def write_request(data_root: Path, canary: dict) -> None:
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)  # generate_chain imports its siblings flat
-    from pilot.orchestrator.generate_chain import acceptance
+    from pilot.orchestrator.generate_chain import acceptance, suite_group_count
     from pilot.config.project_config import storage_path
     folder = storage_path("requests_root", root=data_root) / canary["request"]
     template = folder / "templates" / f"{canary['task']}.task.json"
@@ -195,6 +195,9 @@ def write_request(data_root: Path, canary: dict) -> None:
     # (data_visible "V3": no prior migration for V1, the Flyway history lint
     # and data-flyway-restart-visible).
     extra = {"data_chain": [], "data_flyway": True} if canary["area"] == "DATA" else {}
+    if canary["area"] == "FRONTEND":
+        # CHG-1246: the visible suite in the groups of a lot planned today.
+        extra = {"visible_groups": suite_group_count(Path(__file__).resolve().parents[2])}
     template.write_text(json.dumps({"task_spec": {
         "write_path_patterns": paths,
         "acceptance_commands": acceptance(canary["area"], paths, has_contract=True, **extra)}}), "utf-8")
