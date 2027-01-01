@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1320",
+  "title": "Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Examen #1747 (req1729frontend2) bloqueado con EXAM_CONTRACT_UNRESOLVED, 6 de 6 controles previos."
+  },
+  "reason": "Decisión del owner (31/12/2026, 17:21 de Lima): respondió «ok procede» a la pregunta de destrabar el Home, que incluía aprobar, subir e integrar «un cambio que actualiza la plantilla del lote 2. Sirve solo para este pedido y reserva los números de cambio 1320 a 1349. La solución general iría aparte», y cerrar el examen bloqueado. El segundo lote del pedido #1729 se planificó cuando la suite visible de pantalla corría en un solo comando. Con CHG-1246 en main, el generador vigente la reparte en grupos, pero una plantilla ya guardada no cambia sola hasta que la ruta registra el lote, y eso ocurre después del examen. Este cambio adelanta ese mismo refresco: es la salida exacta de pilot/orchestrator/pending_plan_refresh.refresh para req-1729, sin edición a mano (precedente de la ruta: CHG-2027). Solo cambian los comandos de aceptación (la suite visible pasa de 1 comando a 4 grupos). No cambian el alcance, las rutas de escritura, los requisitos, el plan de lotes ni la identidad de la tarea. Al cambiar la plantilla cambia la clave de la solicitud de examen, así que la ruta pide un examen nuevo; la solicitud anterior (#1747) se cierra aparte como no planificada, después de integrar este cambio. Requiere CHG-1246 y CHG-1249 en main. Declara además la serie 1320-1349 en standards/changes/ranges.json, porque la 1200-1249 de esta sesión está agotada y un número sin serie declarada se rechaza.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/runs/req-1729/templates/req1729frontend2.task.json",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1320.json",
+      "standards/changes/ranges.json",
+      "standards/tests/test_chg1065_ranges.py"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}

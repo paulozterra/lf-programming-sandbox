@@ -1,0 +1,116 @@
+{
+  "schema_version": "DEPLOY_HANDOFF_PACKAGE_V2",
+  "project": "lf-sandbox",
+  "environments": [
+    "local"
+  ],
+  "identity": {
+    "repo": "paulozterra/lf-programming-sandbox",
+    "commit_sha": "4673447064d4565cd3bec7e6d6cb2860e85ea42d",
+    "pr": 1760,
+    "chg": "CHG-2055",
+    "merged_at": "2027-01-01T02:56:35Z",
+    "package_sha256": "f7b965e0ba096c1b617ef8ba6a5e538f6c350670665c395f771a09a22aab52c8",
+    "request": "req-1729",
+    "lots": [
+      {
+        "lot": "SOL-K4ee1f113342a",
+        "pr": 1743,
+        "chg": "CHG-2052"
+      },
+      {
+        "lot": "SOL-001",
+        "pr": 1760,
+        "chg": "CHG-2055"
+      }
+    ],
+    "generated_at": "2027-01-01T03:07:09Z",
+    "profile_sha256": "9d376365390179ab7e2a8d895f71a05617ab05b098f8fd2a61406b8621990722",
+    "compared_to": {
+      "kind": "previous_package",
+      "commit_sha": "e09cd10c481f589ae0085987e14587cd2ca050d7",
+      "package": "req-1673-e09cd10c481f"
+    }
+  },
+  "units": [
+    {
+      "name": "time-service",
+      "changed": false,
+      "platform": "linux/arm64",
+      "build": {
+        "context": "apps/time-service",
+        "dockerfile": "apps/time-service/Dockerfile"
+      }
+    },
+    {
+      "name": "web",
+      "changed": true,
+      "platform": "linux/arm64",
+      "build": {
+        "context": "frontend",
+        "dockerfile": "frontend/Dockerfile"
+      }
+    }
+  ],
+  "runtime": {
+    "time-service": {
+      "port": 8080,
+      "health_path": "/health",
+      "env": [
+        {
+          "name": "DB_URL",
+          "type": "url",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/db_url"
+        },
+        {
+          "name": "DB_USERNAME",
+          "type": "string",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/db_username"
+        },
+        {
+          "name": "DB_PASSWORD",
+          "type": "string",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/db_password"
+        },
+        {
+          "name": "APP_AUTH_DEFAULT_USERNAME",
+          "type": "string",
+          "secret": false
+        },
+        {
+          "name": "APP_AUTH_DEFAULT_PASSWORD_BCRYPT",
+          "type": "string",
+          "secret": true,
+          "secret_ref": "lf-sandbox/time-service/demo_password"
+        }
+      ]
+    },
+    "web": {
+      "port": 8080,
+      "health_path": "/",
+      "env": []
+    }
+  },
+  "database": {
+    "migrations": [],
+    "path": "apps/time-service/src/main/resources/db/migration"
+  },
+  "app_resources": {
+    "changed": false
+  },
+  "quality": {
+    "ci_status": "success",
+    "ci_run": "https://github.com/paulozterra/lf-programming-sandbox/actions/runs/53078942778",
+    "integration_tests": "passed"
+  },
+  "external_config": [],
+  "risk": {
+    "level": "low",
+    "breaking_changes": [],
+    "rollback": "Redesplegar la imagen anterior (web). Este pedido no trae migraciones.",
+    "maintenance_window": false
+  }
+}
