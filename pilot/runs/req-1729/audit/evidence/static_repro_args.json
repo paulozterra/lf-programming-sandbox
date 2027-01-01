@@ -1,0 +1,26 @@
+{
+  "base_commit": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793",
+  "lots": "pilot/runs/req-1729/lots.json",
+  "worker_rules": {
+    "FRONTEND": [
+      ".lf/worker-context/req1729frontend2/reglas_negocio.json",
+      ".lf/worker-context/req1729frontend2/reglas_reexaminadas.json"
+    ]
+  },
+  "screen_rules": [
+    "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+    "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+    "SBX-SALY-HOME-R-SECTION-STATES"
+  ],
+  "control_rules": [
+    "SBX-SALY-HOME-R-ATTENTION-SECTION",
+    "SBX-SALY-HOME-R-RECENT-OPERATIONS"
+  ],
+  "page": "frontend/src/app/saly-inicio/page.tsx",
+  "control_page": "frontend/src/lib/sbx-saly-home.ts",
+  "literal_pattern": "(?<![-\\w])(font-size|line-height|font-weight|padding|gap|border-radius|height|width|min-height): (?!0[ ;]|100 900|100%|50%|1px;)-?[0-9][0-9.]*(px)?( -?[0-9.]+(px)?)*(?=;| |$)",
+  "color_pattern": "#[0-9A-Fa-f]{3,8}\\b|rgba?\\(",
+  "any_measure_pattern": "(?<![-\\w])(padding|padding-left|padding-bottom|margin|margin-top|max-width|width|height|gap|letter-spacing|outline|outline-offset|inset|border|border-left|border-top|border-bottom|line-height|font-size|font-weight|border-radius|min-height): [^;§]*?(?<![\\w.#])-?[1-9][0-9.]*(px|em|vh)|(?<![-\\w])(padding|margin|inset): [^;]*?(?<![\\w.#])-?[1-9][0-9.]*(px|em|vh)|(?<![-\\w])(letter-spacing): 0\\.[0-9]+em",
+  "reuse": "pilot/runs/req-1729/reuse_assessment.json",
+  "hairline_pattern": "^(border|border-left|border-top|border-bottom): 1px$|^height: 1px$|^width: 1px$"
+}
