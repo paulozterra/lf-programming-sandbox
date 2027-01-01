@@ -90,13 +90,17 @@ def template_binding(data: Path, request: str, task: str) -> tuple[Path, dict, d
 
 def simulated_registration(code_root: Path, data: Path, request: str, task: str,
                            source: Path, base: str, *,
-                           project: str = route_identity.PROJECT_REF) -> tuple[dict, dict[str, bytes]]:
+                           project: str | None = None,
+                           request_root: Path | None = None) -> tuple[dict, dict[str, bytes]]:
     """(task_spec, generated context) of the registration the route would
     write for ``task`` on ``source`` at commit ``base`` (an ancestor of main,
     as lot_preflight requires). Writes nothing. Raises GateSpecUnresolved
-    with the registration's own code."""
+    with the registration's own code. CHG-1146: ``request_root`` is given for
+    a remote lot, whose ``source`` is its composed workspace: the route's tree
+    with the request's own files."""
     code_paths(code_root)
     import native_lot_registration as nlr
+    from pilot.config.project_config import project_ref
     from native_lot_binding import NativeLotBlocked, real_write_paths
     from register_task_context import ContextBlocked
     folder, lot, template = template_binding(data, request, task)
@@ -117,8 +121,9 @@ def simulated_registration(code_root: Path, data: Path, request: str, task: str,
         # are the route's, not this control's (and carry no exam content).
         with contextlib.redirect_stderr(io.StringIO()):
             output, artifacts, _ = nlr.lot_context_registration(
-                Path(source), folder, lot, paths, task, template, project,
-                ekb_lookup=lambda *_args: None)
+                Path(source), folder, lot, paths, task, template, project or project_ref(),
+                ekb_lookup=lambda *_args: None,
+                **({} if request_root is None else {"request_root": Path(request_root)}))
     except GateSpecUnresolved:
         raise
     except (NativeLotBlocked, ContextBlocked) as exc:

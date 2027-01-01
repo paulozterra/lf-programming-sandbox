@@ -54,6 +54,14 @@ def policy_file(project=None):
     return path
 
 
+def base_root(root):
+    """Where the manifests of the planned code are. The sandbox's are always
+    this checkout's (its planning root may be a staging folder with only the
+    request); CHG-1148: another project's come with the tree it is planned on,
+    never with this repository."""
+    return ROOT if policy_file() == POLICY else Path(root)
+
+
 def allowed_paths(config):
     """The exact files an INFRA lot may write."""
     targets = config["targets"].values()

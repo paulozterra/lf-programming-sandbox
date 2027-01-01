@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1146",
+  "title": "E3: el examen de un lote de otro repositorio se escribe, se comprueba y se ensaya con el código de su producto",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (31/12/2026): preparar en borrador la conexión de la ruta con el repositorio de Saly. No incluye integrar, encender saly ni escribir en saly-main."
+  },
+  "reason": "Tercero de cinco cambios para conectar la ruta con el producto `saly`. Va encima de CHG-1145. El examinador escribía, comprobaba y ensayaba todo examen sobre un clon de la ruta: para un lote de otro repositorio, ese no es el código que ve el programador.\n\n**Qué cambia, solo para un destino remoto encendido:**\n- **Espacio del examinador:** `composite_lot.py exam` arma el producto más la capa cerrada de la ruta, lo mismo que lee el registro.\n- **Publicación:** `publish_exam` compone ese espacio otra vez y se detiene si no coincide con el usado. La referencia pasa los controles con el registro que recibirá el lote. La metadata pública anota los commits y el proyecto del producto.\n- **Ensayo T40:** compone el espacio con los commits que nombra el examen o, si el lote ya está registrado, con los de su registro, que son los del Worker. La caché de Maven se prepara en un paso anterior de `exam-rehearsal.yml`, sin la clave del examen y sobre un espacio que se descarta: el código del producto corre con red antes de que exista un examen descifrado, y su salida no puede contenerlo. Ese paso se niega a correr si encuentra una credencial o la carpeta privada del examen; si falla, cuenta como falla de entorno.\n- **Dependencias:** se buscan en la historia del producto.\n- **Brief:** el código existente se lee del espacio del producto, con `--workspace`.\n- **Vueltas:** un fallo al armar el espacio cuenta como entorno, no como vuelta del examinador.\n\n**Regla 8.** En el T40 de un lote del sandbox, el paso nuevo responde `REHEARSAL_CACHE_NOT_NEEDED` y no hace nada. Un lote del sandbox no consulta otro repositorio, no cambia de configuración y sigue con su clon y sus controles de siempre.\n\n**Sin probar.** Un examen real de `saly`: el destino sigue apagado. Las pruebas usan un producto ficticio local y un examen de relleno, sin descifrar nada; la ejecución de la referencia dentro del T40 está simulada. Falta el ensayo real que pide la regla 8, con Quarkus y PostgreSQL. Las dependencias entre lotes necesitan que la integración en el producto conserve el título `[CP3.5] … Verified native <tarea> run <n>`: va en CHG-1147.\n\n**Límite que queda, igual que hoy en el sandbox.** La referencia se ejecuta con el examen descifrado en el equipo del ensayo.\n\n**Orden de entrada.** Después de que cierre el pedido #1729, de CHG-1145, de CHG-1246 (cambia `publish_exam.py` y `exam_rounds.py`) y de CHG-1247 (cambia `examiner_brief.py`). Ningún archivo de este cambio está en la lista que PG-06 compara al cierre.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/exam-rehearsal.yml",
+      "pilot/orchestrator/EXAMINADOR_AUTOMATICO.md",
+      "pilot/orchestrator/composite_lot.py",
+      "pilot/orchestrator/exam_reference_gate.py",
+      "pilot/orchestrator/exam_rounds.py",
+      "pilot/orchestrator/examiner_brief.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/t40_infra_rerun.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1146_remote_exam.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1146.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

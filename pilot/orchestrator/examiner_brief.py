@@ -374,10 +374,27 @@ def inherited_for(root: Path, folder: Path, lot: dict) -> dict | None:
                             "schema_version": edc.DECLARATION_VERSION}}
 
 
+def lot_code(root: Path, request: str, workspace: Path | None) -> Path:
+    """CHG-1146: where the lot's code is read: this repository, or for a lot
+    whose product is another one, the workspace ``composite_lot.py exam`` left."""
+    from pilot.orchestrator import composite_lot
+    try:
+        remote = composite_lot.remote_destination(root, request)
+    except composite_lot.CompositeLotBlocked as exc:
+        raise BriefBlocked("EXAMINER_BRIEF_" + str(exc)) from None
+    if remote is None:
+        return root
+    if workspace is None or not (Path(workspace) / ".git" / composite_lot.EXAM_RECORD).is_file():
+        raise BriefBlocked("EXAMINER_BRIEF_WORKSPACE_REQUIRED")
+    return Path(workspace)
+
+
 def build_brief(root: Path, request: str, task: str, write_paths: list[str],
-                requirement_ids: list[str], issue: int | None = None) -> dict:
+                requirement_ids: list[str], issue: int | None = None,
+                workspace: Path | None = None) -> dict:
     if not TASK.fullmatch(task) or not SLUG.fullmatch(request):
         raise BriefBlocked("EXAMINER_BRIEF_IDENTITY_INVALID")
+    code = lot_code(root, request, workspace)
     folder = storage_path("requests_root", root=root) / request
     try:
         bound_task = public_task(root, request, task)
@@ -401,11 +418,11 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
     context = {}
     for rel in spec.get("context_path_patterns") or []:
         if isinstance(rel, str) and "*" not in rel:
-            text = _read_small(root, rel)
+            text = _read_small(code, rel)
             if text is not None:
                 context[rel] = text
-    existing = {rel: _read_small(root, rel) for rel in write_paths
-                if _read_small(root, rel) is not None}
+    existing = {rel: _read_small(code, rel) for rel in write_paths
+                if _read_small(code, rel) is not None}
     deferred = deferred_for(folder)
     inherited = inherited_for(root, folder, lot)
     # CHG-1049: a lot that reads its visual spec by exact reference: the same
@@ -419,9 +436,9 @@ def build_brief(root: Path, request: str, task: str, write_paths: list[str],
         "lot_kind": lot.get("lot_kind"),
         # A characterization lot pins existing behavior: the examiner needs
         # the current files it describes, not new code to implement.
-        "characterized_file_content": ({rel: _read_small(root, rel)
+        "characterized_file_content": ({rel: _read_small(code, rel)
                                         for rel in lot.get("characterized_files") or []
-                                        if _read_small(root, rel) is not None}
+                                        if _read_small(code, rel) is not None}
                                        if lot.get("lot_kind") == "CHARACTERIZATION" else {}),
         "depends_on": lot.get("depends_on") or [],
         # The template carries a placeholder until registration: the exam is
@@ -579,6 +596,9 @@ def main() -> int:
     parser.add_argument("--requirement-ids", required=True, help="JSON list")
     parser.add_argument("--issue", type=int, default=None)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--workspace", type=Path, default=None,
+                        help="only for a lot whose product is another repository: what "
+                             "composite_lot.py exam left (the --worktree of publish_exam)")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -587,7 +607,7 @@ def main() -> int:
             raise BriefBlocked("EXAMINER_BRIEF_OUT_INSIDE_REPO")
         brief = build_brief(args.root, args.request, args.task,
                             json.loads(args.write_paths), json.loads(args.requirement_ids),
-                            args.issue)
+                            args.issue, args.workspace)
         out.mkdir(parents=True, exist_ok=True)
         if brief.get("visual_spec"):
             # CHG-1075: the same bytes as the lot's context file for GPT.

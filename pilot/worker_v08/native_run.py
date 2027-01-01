@@ -14,6 +14,7 @@ _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from dataclasses import replace
@@ -797,6 +798,12 @@ def main() -> None:
         if a.phase == "preflight":
             preflight(a.control, a.task, a.github_output, a.source)
         else:
+            # CHG-1322: set only for a lot of a product in another repository,
+            # whose code never runs as the account that can reach the key.
+            from pilot.config.project_config import ACTIVE_PROJECT_ENV
+            from pilot.worker_v08 import product_isolation
+            if os.environ.get(ACTIVE_PROJECT_ENV) and not product_isolation.inside():
+                raise ValueError("NATIVE_PRODUCT_NOT_ISOLATED")
             if not execute_recorded(a.control, a.source, a.proposal, a.private,
                            a.task, a.attempt, a.run_id,
                            route_retry=a.route_retry, proposal_sha=a.proposal_sha):

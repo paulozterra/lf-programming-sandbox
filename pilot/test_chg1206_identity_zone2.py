@@ -122,7 +122,7 @@ def test_bot_constant_is_the_same(name):
 
 def test_project_ref_defaults_are_the_same(monkeypatch):
     gate = orch("exam_reference_gate")
-    assert inspect.signature(gate.simulated_registration).parameters["project"].default == OLD_PROJECT
+    assert inspect.signature(gate.simulated_registration).parameters["project"].default is None  # CHG-1148: the active project's
     pe = orch("publish_exam")
     seen = {}
 
@@ -135,8 +135,8 @@ def test_project_ref_defaults_are_the_same(monkeypatch):
         pe.main()
     assert seen["parser"].get_default("project_ref") == OLD_PROJECT
     src = (ROOT / "pilot/orchestrator/publish_exam.py").read_text("utf-8")
-    assert 'project=getattr(a, "project_ref", None) or route_identity.PROJECT_REF)' in src
-    assert pe.route_identity.PROJECT_REF == OLD_PROJECT
+    assert 'project=getattr(a, "project_ref", None) or project_ref())' in src   # CHG-1148
+    assert pe.project_ref() == OLD_PROJECT
 
 
 def test_publish_exam_reads_the_same_api_path(monkeypatch):

@@ -431,6 +431,13 @@ def _selector(dsn, project, area, paths):
     return prepare,finalize
 
 
+def _project_rules():
+    """CHG-1144 (D6): the T1 rules of the active project; the sandbox's are
+    the shared file, unchanged."""
+    from pilot.orchestrator import atomize
+    return atomize._rules()
+
+
 def _rules(dsn, project):
     q="COALESCE((SELECT jsonb_agg(jsonb_build_object('area',area,'path_prefix',path_prefix) ORDER BY area,path_prefix) FROM public.lf_project_area_pattern_exp WHERE project_ref="+lit(project)+"),'[]'::jsonb)"
     rules=call(dsn,q)
@@ -476,8 +483,7 @@ def _produce_lots(package, fixture, rows, outputs, dsn):
         if fixture["schema_version"]=="T1_ATOMIZED_INPUTS_V1":
             # Selector input comes from versioned, source-pinned project policy;
             # SQL PG05 validates candidate eligibility and finalizes selection.
-            policy_path = ROOT / "pilot/orchestrator/atomize_rules_v1.json"
-            policy = json.loads(policy_path.read_text(encoding="utf-8"))
+            policy = _project_rules()
             selector_policy = policy.get("profile_resolution", {})
             source = ROOT / selector_policy.get("source_ref", "")
             if (policy.get("schema_version") != "T1_ATOMIZE_RULES_V1"
@@ -950,8 +956,7 @@ def _t2_contract_lots(fixture, lots, root=ROOT, run=None):
              if x.get("area") == "CONTRATO"]
     if not items:
         return lots
-    policy_path = ROOT / "pilot/orchestrator/atomize_rules_v1.json"
-    policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    policy = _project_rules()
     t2 = policy.get("contract_lot", {})
     if (t2.get("schema_version") != "T2_CONTRACT_LOT_POLICY_V1"
             or policy.get("profile_resolution", {}).get("area_to_profile", {}).get("CONTRATO")
@@ -1008,7 +1013,7 @@ def _t2_contract_lots(fixture, lots, root=ROOT, run=None):
     return topo(out)
 
 
-def _t3_infra_lots(package, fixture, lots):
+def _t3_infra_lots(package, fixture, lots, root=ROOT):
     """Project the allowlist-vetted INFRA atom around untouched PG02–PG05."""
     atoms = [a for a in fixture.get("atoms", []) if a.get("area") == "INFRA"]
     if not atoms:
@@ -1018,7 +1023,7 @@ def _t3_infra_lots(package, fixture, lots):
     atom = atoms[0]
     from pilot.orchestrator import infra_lot
     allowlist = infra_lot.policy()
-    rules = json.loads((ROOT/"pilot/orchestrator/atomize_rules_v1.json").read_text())
+    rules = _project_rules()
     if (rules.get("infra_lot", {}).get("schema_version") != "T3_INFRA_POLICY_V1"
             or rules["infra_lot"]["profile_area"] != "BACKEND"
             or rules["profile_resolution"]["area_to_profile"].get("INFRA") !=
@@ -1026,7 +1031,8 @@ def _t3_infra_lots(package, fixture, lots):
         blocked("T3_INFRA_POLICY_INVALID")
     missing, _ = infra_lot.unresolved(
         package,
-        [a for a in fixture["atoms"] if a.get("area") in ("DATA","BACKEND","FRONTEND")])
+        [a for a in fixture["atoms"] if a.get("area") in ("DATA","BACKEND","FRONTEND")],
+        infra_lot.base_root(root))
     if missing != atom["missing_dependencies"]:
         blocked("T3_DEPENDENCY_DRIFT")
     paths = atom.get("paths", [])
@@ -1403,7 +1409,7 @@ def plan(root: Path, run: str, *, a7_original=None, baseline_context=None) -> di
         lots=_t2_contract_lots(fixture,lots,root,run if generated else None)
         if generated:
             lots=_own_contract_links(fixture,lots,root,run,_stored_lots(folder))
-        lots=_t3_infra_lots(package,fixture,lots)
+        lots=_t3_infra_lots(package,fixture,lots,root)
         from affected_tests import with_affected_tests
         lots=with_affected_tests(root,run,lots)
         lots=_characterization_lots(package,folder,lots,root)

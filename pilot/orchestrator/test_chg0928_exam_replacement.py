@@ -126,7 +126,7 @@ def test_t40_uses_the_authorized_registration_and_marks_it():
     body = source[source.index("def rehearse("):]
     assert "simulated = replacement_registration(control, data, task)" in body
     # the simulation is decided before any decrypt and only with control's view
-    assert body.index("replacement_registration(control, data, task)") < body.index("decrypt_private(")
+    assert body.index("replacement_registration(control, data, task)") < body.index("decrypt_exam(")
     assert rh.REANCHOR_NOTE == " reanchor=simulado"
 
 

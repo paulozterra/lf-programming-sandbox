@@ -41,6 +41,7 @@ def missing_db_manifests(tmp_path, monkeypatch):
     def unresolved_from_fixture(package, atoms, root=root):
         return original_unresolved(package, atoms, root=root)
 
+    monkeypatch.setattr(infra_lot, "base_root", lambda _: root)   # CHG-1148: where T7 looks for them
     monkeypatch.setattr(infra_lot, "infra_atom", from_fixture)
     # Planning independently rechecks the atom's missing dependencies.
     monkeypatch.setattr(infra_lot, "unresolved", unresolved_from_fixture)

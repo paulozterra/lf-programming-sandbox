@@ -45,23 +45,26 @@ def _product_scope() -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]]:
     from pathlib import Path as _P
     _sys.path.insert(0, str(_P(__file__).resolve().parents[2]))
     from pilot.config import project_config as _project
-    return _product_scope_for(str(_project.CONFIG_ROOT))
+    return _product_scope_for(str(_project.CONFIG_ROOT), _project.active_project(root=_project.CONFIG_ROOT))
 
 
 @functools.lru_cache(maxsize=8)
-def _product_scope_for(config_root: str) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]]:
+def _product_scope_for(config_root: str, project: str) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]]:
     """T54 3c: writable product tops, free DATA roots and allowed env examples.
 
     Top directories of the configured components plus the DATA area roots
     outside components (in the sandbox: db/ and supabase/migrations/); each maven
     component's .env.example is the only readable .env* file.
+
+    CHG-1324: remembered per project too, because one process may prepare
+    lots of more than one (LF_ACTIVE_PROJECT changes while it runs).
     """
     import sys as _sys
     from pathlib import Path as _P
     _sys.path.insert(0, str(_P(__file__).resolve().parents[2]))
     from pilot.config import project_config as _project
-    comps = _project.components().values()
-    free_all = _project.free_project_roots("DATA")
+    comps = _project.components(project).values()
+    free_all = _project.free_project_roots("DATA", project)
     # A one-segment free root ("db/") is a whole top directory, as before.
     tops = tuple(sorted({item["root"].split("/", 1)[0] for item in comps}
                         | {r.rstrip("/") for r in free_all if r.count("/") == 1}))

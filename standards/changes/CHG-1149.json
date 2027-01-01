@@ -1,0 +1,39 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1149",
+  "title": "E3: el ciclo de migración, reversa y migración de un lote de datos usa el Flyway de su producto",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (31/12/2026): preparar en borrador la conexión de la ruta con el repositorio de Saly. No incluye integrar, encender saly ni escribir en saly-main."
+  },
+  "reason": "Sexto cambio para conectar la ruta con el producto `saly`. Va encima de CHG-1148.\n\nT7 detenía todo lote de datos de `saly` con `T3_DATA_FLYWAY_RESTART_NOT_CONFIGURED`. El visible que comprueba que una reversa deja volver a migrar (CHG-0871) arranca el servicio del sandbox, que migra al iniciar. El producto nunca migra al iniciar: lo hace su despliegue con Flyway.\n\n**Qué cambia, solo para un componente con comandos propios en su perfil:**\n- El ciclo aplica las migraciones con la meta de Flyway que el perfil ya declara entre las que llenan la caché del lote (`commands.prepare_cache`). No se agrega ninguna dependencia, versión ni campo al perfil, y corre sin red porque es la misma meta.\n- Lo demás es igual: la misma comprobación de base desechable, los mismos pasos, la misma comparación del esquema y los mismos códigos.\n- La carpeta de reversas es la que declara el perfil.\n- Si el perfil no declara esa meta, o declara más de una, T7 se detiene con el mismo código de antes.\n\n**Regla 8.** El sandbox no tiene comandos propios en su perfil: empaqueta y arranca su servicio con el mismo comando. El paso del CI que revisa todas sus reversas no cambia.\n\n**Probado en local.** Con el código actual de `saly-main`, PostgreSQL 16 y Maven reales: una reversa correcta pasa, una que deja su versión en el historial se rechaza y una migración con error se nombra. T7 completo, con el selector real, planificó un lote de datos con sus cuatro controles.\n\n**Sin probar.** Un lote de datos real de `saly` en el Worker: sigue apagado.\n\n**Diferencia con el sandbox.** Este ciclo no arranca el servicio del producto, porque su arranque no migra.\n\n**Orden de entrada.** Después de CHG-1148, con las mismas condiciones. Ningún archivo de este cambio está en la lista que PG-06 compara al cierre.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/data_flyway_restart.py",
+      "pilot/orchestrator/generate_chain.py",
+      "pilot/orchestrator/test_chg1119_generator_profile.py",
+      "pilot/orchestrator/test_chg1149_flyway_goal.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1149.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

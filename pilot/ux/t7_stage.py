@@ -71,6 +71,18 @@ def ficha_inputs(source: Path) -> tuple[dict, dict | None]:
     return contract, spec
 
 
+def _has_screens() -> bool:
+    """CHG-1325: the active project configures a web component. Without one
+    (a product that so far only has its service) no file of a visual spec has
+    a place in it, and the spec cannot be validated."""
+    from pilot.config import project_config
+    try:
+        project_config.area_component("FRONTEND", "npm")
+    except project_config.ProjectConfigError:
+        return False
+    return True
+
+
 def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
              cfg: dict | None = None, registry: dict | None = None,
              request_created_at: str | None = None) -> dict:
@@ -80,7 +92,10 @@ def evaluate(slug: str, source: Path, raw: bytes | str, lots: dict | None,
     kind = request_kind(raw)
     proto = visual_spec.ficha_prototype(contract.get("visual"))
     ledger = None
-    if proto is not None and isinstance(spec, dict) and not visual_spec.validate(spec):
+    # CHG-1325: a plan without screens does not need them; one with a FRONTEND
+    # lot in a project without web component still fails here and stops.
+    if (proto is not None and isinstance(spec, dict) and ("FRONTEND" in areas or _has_screens())
+            and not visual_spec.validate(spec)):
         ledger = visual_ledger.plan(spec, lots, visual_ledger.registry_fingerprints(registry))
     touches = "FRONTEND" in areas and (ledger is None or bool(ledger["changed"]))
     decision = ux_request.decide(request_kind=kind, areas=areas, contract=contract, spec=spec,

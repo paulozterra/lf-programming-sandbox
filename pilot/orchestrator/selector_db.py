@@ -62,19 +62,24 @@ def seed_t1_patterns():
     dsn = dsn_checked()
     # T1 routes are versioned project metadata in a local disposable DB only.
     # The original pinned selector SQL and seed remain byte-identical.
-    rules = json.loads((Path(__file__).parent / "atomize_rules_v1.json").read_text())
+    # CHG-1144 (D6): a product seeds its own name and prefixes.
+    from pilot.config import project_config
+    from pilot.orchestrator.atomize import _rules
+    rules = _rules()
+    sandbox = project_config.active_project(
+        root=project_config.CONFIG_ROOT) == project_config.LEGACY_COMMANDS_PROJECT
     patterns = rules.get("project_patterns", {})
     if rules.get("schema_version") != "T1_ATOMIZE_RULES_V1":
         raise ValueError("ATOM_RULES_INVALID")
     for area, prefix in sorted(patterns.items()):
         if (area not in ("BACKEND", "FRONTEND", "DATA") or not
                 isinstance(prefix, str) or not prefix.endswith("/") or
-                not prefix.startswith(("apps/", "frontend/", "db/")) or
+                (sandbox and not prefix.startswith(("apps/", "frontend/", "db/"))) or
                 ".." in prefix or "'" in prefix):
             raise ValueError("ATOM_PROJECT_PATTERN_INVALID")
         run_psql(dsn, sql=("INSERT INTO public.lf_project_area_pattern_exp"
             "(project_ref,area,path_prefix) VALUES "
-            "('" + route_identity.PROJECT_REF + "','" + area + "','" + prefix + "') ON CONFLICT DO NOTHING"))
+            "('" + project_config.project_ref() + "','" + area + "','" + prefix + "') ON CONFLICT DO NOTHING"))
     print("ATOM_T1_SELECTOR_PATTERNS_READY")
 
 
