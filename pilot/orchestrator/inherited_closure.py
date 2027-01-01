@@ -104,7 +104,9 @@ def rows(root: Path, folder: Path, reuse, lots, integrated: dict[str, str]) -> d
     policy = ind.of_receipt(reuse)
     if policy is None:
         return None
-    defects = ind.audit_defects(reuse.get("finding_policy"))
+    defects = ind.examinable(ind.audit_defects(reuse.get("finding_policy")))
+    if not defects:   # CHG-1247: only the UX review's, measured after the closure
+        return None
     problem = None
     try:
         accepted = _accepted(root, reuse, defects)
