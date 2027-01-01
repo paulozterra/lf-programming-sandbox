@@ -83,8 +83,10 @@ def remote(tmp_path, on):
     folder = route / "pilot/runs" / REQUEST
     folder.mkdir(parents=True)
     (folder / "destination.json").write_text(json.dumps(ask))
-    (folder / "request.md").write_text("Pantalla SBX-SALY-LOGIN\n")
-    (folder / "request_meta.json").write_text(json.dumps({"issue": 990031, "author": "x", "date": "2026-12-31"}))
+    (folder / "request.md").write_text("implementa SBX-SALY-LOGIN\n")
+    # CHG-1325: the full date of a real request, for which the UX stage is ENFORCED.
+    (folder / "request_meta.json").write_text(json.dumps({"issue": 990031, "author": "x",
+                                                          "date": "2027-01-02T00:00:00Z"}))
     git(route, "add", "-A", "-f")
     git(route, "commit", "-q", "-m", "pedido")
     return SimpleNamespace(route=route, product=product, folder=folder, head=git(route, "rev-parse", "HEAD"),
