@@ -291,7 +291,7 @@ def inherited_material(root: Path, task_spec: dict | None, slug: str, requiremen
         return None
     if file.is_symlink() or not file.is_file():
         _fail("CONTEXTO_NEGOCIO_DEFECTOS_INVALIDO")
-    from pilot.orchestrator import inherited_defects
+    from pilot.orchestrator import inherited_defects, visual_defects
     try:
         rows = inherited_defects.lot_details(
             root, json.loads(file.read_text("utf-8")), area=area, requirement_ids=requirement_ids,
@@ -309,6 +309,16 @@ def inherited_material(root: Path, task_spec: dict | None, slug: str, requiremen
             row["text_omitted"] = "El texto parece contener un secreto: léelo en `report`, por su id."
     doc = {"schema_version": "LF_LOT_INHERITED_DEFECTS_V1", "note": INHERITED_NOTE,
            "run": slug, "area": area, "defects": rows}
+    # CHG-1247: the UX review's values give way first, the longest row first,
+    # so they never take the place of an auditor's proposed correction.
+    visual = [r for r in rows if visual_defects.is_visual(r["finding"])]
+    if visual and len(inherited_bytes(doc)) > INHERITED_MAX_BYTES:
+        doc["note"] += (" Por tamaño, uno o más defectos `F-UXREV-` van sin sus valores: están en el informe "
+                        "`report`, buscando el id del defecto.")
+        for row in sorted(visual, key=lambda r: (-len(inherited_bytes(r)), r["finding"])):
+            visual_defects.shorten(row)
+            if len(inherited_bytes(doc)) <= INHERITED_MAX_BYTES:
+                break
     if len(inherited_bytes(doc)) > INHERITED_MAX_BYTES:
         for row in rows:
             row["root_cause"] = row["proposed_correction"] = None

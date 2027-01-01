@@ -1,0 +1,34 @@
+{
+  "holdout_ref": "pilot/holdouts/req1729frontend2.oracle.json.age",
+  "holdout_sha256": "bce3e4d3b560bd09d42cd4390d3eed08e2015c17de121414d5207f588db040ef",
+  "project_ref": "lf_java",
+  "written_by": "claude",
+  "derived_from": "ficha sbx_saly_home (SBX-SALY-HOME-R-ATTENTION-SECTION, SBX-SALY-HOME-R-DESIGN-TOKENS, SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE, SBX-SALY-HOME-R-INT-HOME-API y reglas reexaminadas)",
+  "exam_convention": "LF_S2_V2",
+  "rule_coverage_sha256": "fbc710e0515448992c83bdaeb74f29f5044e14066dd224bd0baeb0b64e990c55",
+  "not_examinable": [],
+  "inherited_defects": [
+    {
+      "finding": "req-1673:F-FE-ACTION-TEXT-MISSING-MOBILE",
+      "state": "CASO"
+    },
+    {
+      "finding": "req-1673:F-FE-HARDCODED-MEASURES",
+      "state": "NO_EXAMINABLE",
+      "reason": "SOLO_LECTURA_DE_CODIGO"
+    },
+    {
+      "finding": "req-1673:F-FE-NETWORK-ERROR-SHOWS-CODE",
+      "state": "NO_EXAMINABLE",
+      "reason": "REQUIERE_FALLA_INYECTADA"
+    },
+    {
+      "finding": "req-1673:F-FE-SESSION-401-TRACE-DROPPED",
+      "state": "CASO"
+    },
+    {
+      "finding": "req-1673:F-FE-STALE-REFERENCE-CODE",
+      "state": "CASO"
+    }
+  ]
+}

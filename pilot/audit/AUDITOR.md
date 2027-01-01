@@ -175,7 +175,8 @@ Cuando la pantalla del pedido tiene prototipo, la rutina UX hace aparte una revi
 
 ## 3.5 Hallazgos heredados: corregidos o abiertos (CHG-1125)
 Si el pedido heredó hallazgos abiertos (`pilot/runs/<pedido>/reuse_assessment.json` →
-`finding_policy.open_defects`), el auditor dice de cada uno si quedó corregido. Escribe
+`finding_policy.open_defects`), el auditor dice de cada uno si quedó corregido. No responde los `F-UXREV-…`: son
+diferencias que midió la revisión UX (3.4) y las cierra la siguiente revisión UX (CHG-1247). Escribe
 `pilot/runs/<pedido>/audit/finding_verifications.json`:
 ```
 {"schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1", "request": "<pedido>",
