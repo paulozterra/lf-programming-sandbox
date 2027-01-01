@@ -95,6 +95,26 @@ test -n "$PILOT_PROTOTYPE_AGE_KEY" || exit 1   # UX_ENV_NOT_READY:prototype-key
 
 ## 2. Solicitud `ux-request`: derivar la especificación visual
 
+### 2.0 Fuente del prototipo (CHG-1082)
+
+El bloque `visual.prototype` de la ficha dice la fuente en `bundle`:
+- `SBX_PROTOTYPE_BUNDLE_V1` (o sin `bundle`): prototipo HTML. Todo sigue como en 2.1 a 2.6.
+- `SBX_FIGMA_SNAPSHOT_V1`: diseño de Figma tomado por el navegador (decisión del owner del 28/12/2026: sin plan de
+  pago, ni API ni MCP). La carpeta descifrada tiene `figma_snapshot.json` y un PNG por tamaño de pantalla × tema ×
+  estado (`frames/<PANTALLA>-<TEMA>-<ESTADO>[-<VARIANTE>].png`), cada uno del ancho de su pantalla. Se comprueba con
+  `python3 -m pilot.ux.figma_snapshot check --folder /tmp/ux/<fixture>/clear` (`FIGMA_SNAPSHOT_OK`).
+  - Son píxeles, no una página: `measure.py` y `mockups.py` no aplican, y no hay estilos calculados que medir.
+  - **Especificación desde la ficha (decisión del owner del 31/12/2026):** en lugar de 2.2 a 2.5,
+    `python3 -m pilot.ux.ficha_spec --ficha analysis/fixtures/<fixture> --date <hoy> --out /tmp/ux/<fixture>/visual_spec.json`
+    (`VISUAL_SPEC_DRAFT_OK`). Cada elemento cuyo token resuelve la ficha (`component_token`: colores claro y oscuro,
+    tipografía, radios) recibe criterios `GATE` en los tres tamaños y los dos temas; la especificación lleva
+    `derived.source = "FICHA_TOKENS"`. Tamaños, posiciones, composición y sombras no están en la ficha: se revisan
+    contra la imagen de Figma en la `ux-review` (3), sin frenar el pedido. Sigue en 2.6 sin maquetas (los PNG de Figma
+    no entran sin cifrar).
+  - Si `ficha_spec` da `FICHA_SPEC_NO_TOKENED_ELEMENTS` o la especificación no está completa, la rutina comenta el
+    código en la `ux-request`, pone `ux-blocked` y el owner decide.
+  - Nunca se pegan en issues, PR ni logs el enlace del archivo, la versión, los nombres de las capas ni las imágenes.
+
 ### 2.1 Descifrar (privado)
 
 ```bash
@@ -399,6 +419,9 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
 ## 3. Solicitud `ux-review`: revisión después de integrar el FRONTEND
 
 1. Descifrar el prototipo (2.1) y medirlo con `--shots /tmp/ux/<fixture>/shots_proto`. Las capturas son privadas.
+   **Fuente Figma (CHG-1082):** no se mide; la referencia de cada tamaño de pantalla, tema y estado es
+   `figma_snapshot.review_crop(<PNG del marco>, <pantalla>)`, la parte de arriba del marco al tamaño de la ventana,
+   en `/tmp/ux/<fixture>/shots_proto/<pantalla>_<tema>_<ESTADO>[.<VARIANTE>].png`.
 2. Levantar el FRONTEND de main con el entorno del examinador y medirlo con una sonda de ganchos:
    - cada elemento → `[data-sbx-el="<código>"]`;
    - los mismos estados y variantes (CHG-1079: una entrada por variante, con su etiqueta), con las acciones sobre
@@ -414,8 +437,20 @@ python3 -m pilot.ux.mockups capture --target /tmp/ux/<fixture>/clear --probe /tm
    --merge-sha <sha> --out /tmp/ux/review.json`.
 5. Publicar **solo el informe de diferencias** (`review.md`) como comentario en el issue
    `UX_REVIEW: <fixture> (<req>)`, que abre T48 (`audit-request.yml`, CHG-1007) cuando el pedido cierra con libro
-   visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente; lo que falte entra como
-   insumo de la siguiente versión de la ficha (una nueva solicitud `ux-request`).
+   visual. El H_REPORT ya lleva la sección "Revisión UX" con cada VR y la revisión pendiente.
+   **Dejar el registro (CHG-1247):** lo que falte lo hereda el siguiente pedido de la pantalla, como los defectos de
+   la auditoría. En un clon limpio de main:
+
+   ```bash
+   python3 -m pilot.ux.ux_review_record build --request <req> --review /tmp/ux/review.json
+   python3 -m pilot.ux.ux_review_record check      # UX_REVIEW_RECORDS_OK
+   ```
+
+   Se publica en un PR en borrador desde la rama `lf/ux-review/<req>`, con un solo archivo
+   (`pilot/ux/reviews/<req>.json`) y el enlace al issue de la revisión; el enlace del PR se comenta en ese issue. Se
+   registra **también si no hay diferencias**: así se cierran las de la revisión anterior. Lo integra el owner con su
+   etiqueta, como el informe de auditoría; la rutina nunca lo integra. Si `build` falla, comentar su código en el
+   issue y dejarlo abierto con `ux-blocked`.
    Después, quitar `ux-working` y cerrar el issue (`gh issue close <n> --reason completed`): T48 nunca reabre una
    revisión ya hecha y el vigilante no avisa por un issue cerrado (CHG-1072).
 6. Reparto con el auditor:
