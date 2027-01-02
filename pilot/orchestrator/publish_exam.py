@@ -1373,6 +1373,7 @@ def gate_source(root: Path, a):
     copy of the worktree's git-tracked files (what the Worker's checkout of
     the base holds) with the generated context laid over it."""
     gate = _reference_gate()
+    remote = getattr(a, "remote", None)
     try:
         base = subprocess.run(["git", "-C", str(a.worktree), "rev-parse", "HEAD"], check=True,
                               capture_output=True, text=True, timeout=30).stdout.strip()
@@ -1388,7 +1389,10 @@ def gate_source(root: Path, a):
     # (SPEC_UNRESOLVED:<code>); if the registration resolves it, it still blocks.
     plan_unverified = None
     try:
-        pending = pending_dependencies(root, a.request, a.task, a.worktree)
+        # CHG-1146: a remote lot's predecessors are integrated in its product.
+        pending = (pending_dependencies(root, a.request, a.task, a.worktree) if remote is None else
+                   pending_dependencies(root, a.request, a.task, remote["product"],
+                                        remote["record"]["product_sha"]))
     except DependencyUnverified as exc:
         if not str(exc).endswith(":PLAN"):
             raise ExamBlocked(str(exc)) from None
@@ -1398,6 +1402,7 @@ def gate_source(root: Path, a):
     try:
         spec, artifacts = gate.simulated_registration(
             ROOT, root, a.request, a.task, a.worktree, base,
+            **({} if remote is None else {"request_root": root}),
             project=getattr(a, "project_ref", None) or route_identity.PROJECT_REF)
     except gate.GateSpecUnresolved as exc:
         raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
@@ -1410,6 +1415,25 @@ def gate_source(root: Path, a):
         except gate.GateSpecUnresolved as exc:
             raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
         yield spec, source, Path(tmp)
+
+
+@contextlib.contextmanager
+def lot_workspace(root: Path, a, *, fetch=None):
+    """CHG-1146: nothing for a lot of the sandbox. For a remote one, the
+    ``--worktree`` must be what ``composite_lot.py exam`` left; from here on
+    the exam runs on that composition made again, with the product's
+    configuration active, and it is published for the product's project."""
+    from pilot.orchestrator import composite_lot, composite_source
+    a.remote = None
+    with tempfile.TemporaryDirectory(prefix="lf-exam-remote-") as tmp:
+        try:
+            a.remote = composite_lot.exam_workspace(root, a.request, a.task, a.worktree, Path(tmp), fetch=fetch)
+        except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+            raise ExamBlocked("EXAM_" + str(exc)) from None
+        if a.remote is not None:
+            a.worktree, a.project_ref = a.remote["source"], a.remote["project"]
+        with composite_lot.active(None if a.remote is None else a.remote["project"]):
+            yield a.remote
 
 
 def check_reference_gates(a, spec: dict, source: Path, patch: str) -> None:
@@ -1706,7 +1730,8 @@ def main() -> int:
     p.add_argument("--timeout", type=int, default=300)
     p.add_argument("--max-output", type=int, default=8000)
     p.add_argument("--worktree", type=Path, required=True,
-                   help="scratch checkout of current main used to run the exam")
+                   help="scratch checkout of current main used to run the exam (CHG-1146: for a lot whose "
+                        "product is another repository, what composite_lot.py exam leaves)")
     p.add_argument("--reference", type=Path, required=True)
     p.add_argument("--mutants", type=Path, required=True,
                    help="directory with one overlay directory per mutant")
@@ -1753,6 +1778,7 @@ def main() -> int:
         if not v2 and not a.add_reference:
             raise ExamBlocked("EXAM_CONVENTION_V1_ONLY_FOR_LEGACY_REFERENCE")
         with contextlib.ExitStack() as stack:
+            stack.enter_context(lot_workspace(ROOT, a))
             gated = []
             if not a.add_reference:
                 # CHG-0961: the reference faces the gates a proposal faces in
@@ -1802,6 +1828,9 @@ def main() -> int:
             "holdout_sha256": hashlib.sha256(raw).hexdigest(),
             "project_ref": a.project_ref, "written_by": "claude",
             "derived_from": a.derived_from,
+            # CHG-1146: the commits a remote lot's exam was written on; the
+            # T40 composes the same workspace from them.
+            **({"composite": a.remote["record"]} if a.remote is not None else {}),
             # S2: public marker of the convention (never the signal map).
             "exam_convention": "LF_S2_V2",
             # Rule ledger cut 2: the fingerprint of the sealed declaration and

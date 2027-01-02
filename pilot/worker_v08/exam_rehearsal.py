@@ -25,6 +25,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 # CHG-1209 (E0): the route's identity comes from pilot/config/route_identity.py,
@@ -124,7 +125,8 @@ def pending_exam(data: Path, task: str) -> dict | None:
                 or request_for_task(task, root=data, registered=False) != request):
             return None
         project = meta.get("project_ref") if isinstance(meta.get("project_ref"), str) else route_identity.PROJECT_REF
-        return {"request": request, "holdout_ref": ref, "holdout_sha256": sha, "project_ref": project}
+        return {"request": request, "holdout_ref": ref, "holdout_sha256": sha, "project_ref": project,
+                **({"composite": meta["composite"]} if "composite" in meta else {})}
     except Exception:
         return None
 
@@ -401,12 +403,15 @@ def contract_notes(data: Path, task: str, private: Path, holdout_sha: str, raw_t
     return note
 
 
+# CHG-1146: nothing of this may be in the step that runs the product's build.
+CREDENTIALS = ("PILOT_HOLDOUT_AGE_KEY", "GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN")
 REANCHOR_NOTE = " reanchor=simulado"
 # CHG-0961: rehearsed with the registration its template will produce.
 TEMPLATE_NOTE = " registration=simulada"
 
 
-def exam_branch_task(control: Path, data: Path, pending: dict, task: str, source: Path) -> dict:
+def exam_branch_task(control: Path, data: Path, pending: dict, task: str, source: Path,
+                     request_root: Path | None = None) -> dict:
     """CHG-0961: the task_spec of an exam branch whose task is not registered
     yet. ``source`` is a disposable worktree of the main commit the branch
     starts from (merge-base with origin/main). The route's own registration
@@ -419,7 +424,8 @@ def exam_branch_task(control: Path, data: Path, pending: dict, task: str, source
     base = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"], check=True,
                           capture_output=True, text=True).stdout.strip()
     spec, artifacts = gate.simulated_registration(control, data, pending["request"], task, source,
-                                                  base, project=pending["project_ref"])
+                                                  base, project=pending["project_ref"],
+                                                  **({} if request_root is None else {"request_root": request_root}))
     gate.write_artifacts(source, artifacts)
     git = ["git", "-C", str(source), "-c", "user.name=lf-exam-rehearsal",
            "-c", "user.email=lf-exam-rehearsal@invalid.local"]
@@ -431,15 +437,19 @@ def exam_branch_task(control: Path, data: Path, pending: dict, task: str, source
     return dict(spec, base_head_sha=head, source_snapshot_sha256=source_snapshot_sha256(source))
 
 
-def exam_branch_dependency_failure(data: Path, request: str, task: str) -> str | None:
+def exam_branch_dependency_failure(data: Path, request: str, task: str,
+                                   remote: dict | None = None) -> str | None:
     """CHG-1010: None when every lot the task's lot depends on is integrated
     (by its task, variant or successor) at the main commit the exam branch
     starts from; else EXAM_DEPENDENCY_NOT_INTEGRATED:<lots> or
-    EXAM_DEPENDENCY_UNVERIFIED:<why>. Lot ids only: never the exam."""
+    EXAM_DEPENDENCY_UNVERIFIED:<why>. Lot ids only: never the exam.
+    CHG-1146: a remote lot's predecessors are integrated in its product."""
     from pilot.orchestrator.exam_dependencies import (
         DependencyUnverified, blocked, pending_dependencies)
     try:
-        pending = pending_dependencies(data, request, task, data, exam_branch_base(data))
+        pending = (pending_dependencies(data, request, task, data, exam_branch_base(data)) if remote is None
+                   else pending_dependencies(data, request, task, remote["product"],
+                                             remote["record"]["product_sha"]))
     except DependencyUnverified as exc:
         return str(exc)
     except ValueError:
@@ -463,8 +473,73 @@ def replacement_registration(control: Path, data: Path, task: str) -> bytes | No
     return authorized(Path(control), Path(data), task)
 
 
+def remote_lot(control: Path, task: str) -> dict | None:
+    """CHG-1146: the enabled destination of a task whose product is another
+    repository, decided by trusted main; None for a lot of the sandbox."""
+    from pilot.orchestrator import composite_lot
+    named = composite_lot.REMOTE_TASK.match(task)
+    found = composite_lot.remote_destination(control, "req-" + named.group(1)) if named else None
+    return None if found is None else {"name": found[0], "item": found[1], "request": "req-" + named.group(1)}
+
+
+def remote_source(control: Path, data: Path, task: str, lot: dict, pending: dict | None,
+                  workdir: Path, *, fetch=None) -> dict:
+    """CHG-1146: the composed workspace a remote lot's exam is rehearsed on. A
+    registered lot: the one its registration seals (what the Worker composes).
+    An exam branch: the one its exam was written on (claude_meta), read from
+    trusted main and the product's main."""
+    from pilot.orchestrator import composite_lot
+    if pending is not None:
+        if pending["project_ref"] != lot["item"]["project"]:
+            raise composite_lot.CompositeLotBlocked("COMPOSITE_DESTINATION_MISMATCH")
+        return composite_lot.exam_source(control, lot["request"], task, pending.get("composite"), workdir, fetch=fetch)
+    source = workdir / "source"
+    found = composite_lot.prepare(data, task, source, fetch=fetch)
+    if found is None or found["destination"] != lot["name"] or found["product_repo"] != lot["item"]["repo"]:
+        raise composite_lot.CompositeLotBlocked("COMPOSITE_DESTINATION_MISMATCH")
+    return {"project": found["project"], "source": source}
+
+
+def prepare_cache(control: Path, data: Path, task: str, *, fetch=None) -> str:
+    """CHG-1146: the Maven cache of a remote lot, as the Worker prepares it: in
+    a step of its own that has neither the exam's key nor a decrypted exam.
+    Filling it runs the product's build with the network open, so it works on
+    a workspace that is thrown away; rehearse() composes its own again and
+    only finds the cache. A lot of the sandbox prepares nothing."""
+    from pilot.orchestrator import composite_lot, composite_source
+    try:
+        lot = remote_lot(control, task)
+        if lot is None:
+            return "REHEARSAL_CACHE_NOT_NEEDED"
+        pending = None
+        if not storage_path("registrations_root", task + ".json", root=data).is_file():
+            pending = pending_exam(data, task)
+            if pending is None:
+                return "REHEARSAL_FAIL:EXAM_TASK_NOT_REGISTERED_OR_PUBLISHED"
+        with composite_lot.active(lot["item"]["project"]), tempfile.TemporaryDirectory(prefix="lf-t40-cache-") as tmp:
+            found = remote_source(control, data, task, lot, pending, Path(tmp), fetch=fetch)
+            composite_lot.fill_cache(found["project"], task, found["source"])
+    except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+        return "REHEARSAL_FAIL:" + str(exc)
+    return "REHEARSAL_CACHE_READY"
+
+
+def rehearse_lot(control: Path, data: Path, task: str, private: Path, age_bin: str,
+                 key: str, *, fetch=None) -> str:
+    """rehearse() of a task. CHG-1146: with the product's configuration active
+    when the lot's product is another repository."""
+    from pilot.orchestrator import composite_lot, composite_source
+    try:
+        lot = remote_lot(control, task)
+        with composite_lot.active(None if lot is None else lot["item"]["project"]):
+            return rehearse(control, data, task, private, age_bin, key,
+                            **({} if lot is None else {"lot": lot, "fetch": fetch}))
+    except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+        return "REHEARSAL_FAIL:" + str(exc)
+
+
 def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
-             key: str) -> str:
+             key: str, *, lot: dict | None = None, fetch=None) -> str:
     sys.path.insert(0, str(control / "pilot/worker_v08"))
     sys.path.insert(0, str(control / "vendor/programming-agent/src"))
     from dataclasses import replace
@@ -480,6 +555,7 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     # being skipped. A registered task follows the path it always had.
     pending = None
     simulated = None
+    remote = None
     if not storage_path("registrations_root", task + ".json", root=data).is_file():
         pending = pending_exam(data, task)
         if pending is None:
@@ -489,7 +565,11 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         # decrypting anything. The plan is the one pending_exam resolved (an
         # exam branch never changes a plan: Policy C and the Train scope). An
         # unreadable plan keeps the simulated registration's own code first.
-        dependency = exam_branch_dependency_failure(data, pending["request"], task)
+        if lot is not None:
+            private.mkdir(parents=True, exist_ok=True, mode=0o700)
+            remote = remote_source(control, data, task, lot, pending, private, fetch=fetch)
+        dependency = exam_branch_dependency_failure(data, pending["request"], task,
+                                                    **({} if remote is None else {"remote": remote}))
         if dependency is not None and not dependency.endswith(":PLAN"):
             return "REHEARSAL_FAIL:" + dependency
         pending["dependency_plan"] = dependency
@@ -524,16 +604,20 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
     except (ValueError, UnicodeError) as exc:
         return "REHEARSAL_FAIL:" + str(exc).split(":", 1)[0]
     source = private / "source"
-    subprocess.run(["git", "-C", str(data), "worktree", "add", "-q", "--detach", str(source),
-                    exam_branch_base(data) if pending is not None else spec.base_head_sha],
-                   check=True, capture_output=True)
+    if lot is None:
+        subprocess.run(["git", "-C", str(data), "worktree", "add", "-q", "--detach", str(source),
+                        exam_branch_base(data) if pending is not None else spec.base_head_sha],
+                       check=True, capture_output=True)
+    elif remote is None:
+        remote = remote_source(control, data, task, lot, None, private, fetch=fetch)
     # A registered task calls the checks exactly as before (no new argument).
     request = {"request": pending["request"]} if pending is not None else {}
     try:
         if pending is not None:
             from pilot.orchestrator.exam_reference_gate import GateSpecUnresolved, PREFIX, SPEC_UNRESOLVED
             try:
-                raw_task = exam_branch_task(control, data, pending, task, source)
+                raw_task = exam_branch_task(control, data, pending, task, source,
+                                            **({} if lot is None else {"request_root": data}))
             except GateSpecUnresolved as exc:
                 return f"REHEARSAL_FAIL:{PREFIX}:{SPEC_UNRESOLVED}:{exc}"
             if pending.get("dependency_plan"):
@@ -569,8 +653,9 @@ def rehearse(control: Path, data: Path, task: str, private: Path, age_bin: str,
         result = run_reference(source, spec, oracle, patch, private / "work")
         elapsed = time.monotonic() - started
     finally:
-        subprocess.run(["git", "-C", str(data), "worktree", "remove", "--force", str(source)],
-                       capture_output=True)
+        if lot is None:
+            subprocess.run(["git", "-C", str(data), "worktree", "remove", "--force", str(source)],
+                           capture_output=True)
     if result["status"] == "PASS":
         if convention_v2:
             # Measured on the original Worker. Only the rounded total is shown.
@@ -647,6 +732,7 @@ def main() -> int:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--lifecycle-only", action="store_true")
     mode.add_argument("--select-only", action="store_true")
+    mode.add_argument("--cache-only", action="store_true")
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--task")
     g.add_argument("--changed-since")
@@ -660,6 +746,21 @@ def main() -> int:
         tasks = [a.task] if a.task else changed_tasks(a.data, a.changed_since)
         print(json.dumps(tasks, separators=(",", ":")))
         return 0
+    if a.cache_only:
+        # CHG-1146: this step runs the product's code before any decryption. A
+        # child can read its parent's environment, so a secret here is refused.
+        if not a.task:
+            print("REHEARSAL_FAIL:INDIVIDUAL_AUTHORIZATION_REQUIRED")
+            return 1
+        if any(os.environ.get(k) for k in CREDENTIALS) or (a.private / a.task).exists():
+            print(f"{a.task}: REHEARSAL_FAIL:CACHE_STEP_NOT_CLEAN")
+            return 1
+        try:
+            verdict = prepare_cache(a.control, a.data, a.task)
+        except Exception as exc:
+            verdict = "REHEARSAL_FAIL:ERROR_" + type(exc).__name__
+        print(f"{a.task}: {verdict}")
+        return 1 if verdict.startswith("REHEARSAL_FAIL") else 0
     # The workflow selects first, then each task has its own adjacent gate
     # and rehearsal. No grouped execution or transferable authorization.
     if not a.task or a.gate_receipt is None:
@@ -689,7 +790,7 @@ def main() -> int:
     key = os.environ.pop("PILOT_HOLDOUT_AGE_KEY", "")
     try:
         consume_authorization(a.control, a.data, a.task, a.gate_receipt)
-        verdict = rehearse(a.control, a.data, a.task, a.private / a.task, a.age_bin, key)
+        verdict = rehearse_lot(a.control, a.data, a.task, a.private / a.task, a.age_bin, key)
     except Exception as exc:  # never print exam content
         verdict = "REHEARSAL_FAIL:ERROR_" + type(exc).__name__
     print(f"{a.task}: {verdict}")

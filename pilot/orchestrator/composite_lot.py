@@ -18,6 +18,7 @@ this checkout's history, and the composition must give the registered SHA.
     python3 pilot/orchestrator/composite_lot.py prepare --control DIR --task T \
         --output DIR --github-output FILE [--github-env FILE]
     python3 pilot/orchestrator/composite_lot.py cache --control DIR --task T --source DIR
+    python3 pilot/orchestrator/composite_lot.py exam --request R --task T --output DIR
     exit 0; 2 BLOCKED:<code>
 """
 from __future__ import annotations
@@ -158,6 +159,70 @@ def begin(control: Path, request: str, task: str, workdir: Path, *, fetch=None) 
                                     "product_sha": product_sha, "route_sha": receipt["route_sha"]})}
 
 
+# CHG-1146: which commits an examiner's workspace is made of. Inside .git, so
+# it is not one of its files; exam_workspace never trusts it, it composes again.
+EXAM_RECORD = "lf-composite.json"
+
+
+def exam_begin(control: Path, request: str, task: str, output: Path, *, fetch=None) -> dict | None:
+    """CHG-1146: the examiner's workspace of a remote lot: what CP3.4 will read
+    to register it (begin), left in `output`. None for a lot of the sandbox:
+    its examiner clones this repository's main, as always."""
+    with tempfile.TemporaryDirectory(prefix="lf-composite-exam-") as tmp:
+        found = begin(control, request, task, Path(tmp), fetch=fetch)
+        if found is None:
+            return None
+        product, record = found["product"], found["record"]
+        cs.compose(product, record["product_sha"], output, project=found["project"], request=request,
+                   task=task, route=control, route_sha=record["route_sha"])
+    (Path(output) / ".git" / EXAM_RECORD).write_text(json.dumps(record, sort_keys=True) + "\n", "utf-8")
+    return {"composite": record, "composite_sha": found["base"], "output": str(output)}
+
+
+def exam_source(control: Path, request: str, task: str, record: object, workdir: Path, *,
+                fetch=None) -> dict | None:
+    """CHG-1146: the workspace an exam of a remote lot was written on, composed
+    again from its record: {project, product, source, base, record}. Both
+    commits must be on their main. None for a lot of the sandbox, which must
+    not carry a record."""
+    found = remote_destination(control, request)
+    if found is None:
+        if record is not None:
+            _deny("COMPOSITE_DESTINATION_MISMATCH")
+        return None
+    name, item = found
+    if record is None:
+        _deny("COMPOSITE_RECORD_MISSING")
+    record = check_record(record)
+    if record["destination"] != name or record["product_repo"] != item["repo"]:
+        _deny("COMPOSITE_DESTINATION_MISMATCH")
+    on_main(control, record["route_sha"], "HEAD", "COMPOSITE_ROUTE_NOT_ON_MAIN")
+    product = (fetch or fetch_on_main)(item["repo"], record["product_sha"], workdir / "product.git")
+    source = workdir / "source"
+    receipt = cs.compose(product, record["product_sha"], source, project=item["project"], request=request,
+                         task=task, route=control, route_sha=record["route_sha"])
+    return {"project": item["project"], "product": product, "source": source,
+            "base": receipt["composite_sha"], "record": record}
+
+
+def exam_workspace(control: Path, request: str, task: str, worktree: Path, workdir: Path, *,
+                   fetch=None) -> dict | None:
+    """exam_source of the workspace the examiner used (exam_begin); it must
+    still be that composition, with nothing edited in it."""
+    if remote_destination(control, request) is None:
+        return None
+    file = Path(worktree) / ".git" / EXAM_RECORD
+    try:
+        record = json.loads(file.read_text("utf-8")) if not file.is_symlink() else None
+    except (OSError, ValueError):
+        record = None
+    found = exam_source(control, request, task, record, workdir, fetch=fetch)
+    head = cs._git(worktree, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
+    if head != found["base"] or cs._git(worktree, "status", "--porcelain=v1", "--untracked-files=no"):
+        _deny("COMPOSITE_BASE_DRIFT")
+    return found
+
+
 @contextlib.contextmanager
 def active(project: str | None):
     """The product's configuration while its lot is prepared; None: nothing
@@ -220,12 +285,14 @@ def cache(control: Path, task: str, source: Path) -> list[dict]:
     """CHG-1120's preparation, for the Worker: the profile's goals fill the
     account's Maven cache from a copy, before any charged attempt."""
     lot = resolve(control, task)
-    if lot is None:
-        return []
+    return [] if lot is None else fill_cache(lot["project"], task, source)
+
+
+def fill_cache(project: str, task: str, source: Path) -> list[dict]:
     from pilot.orchestrator import maven_cache_prepare as mc
     from pilot.orchestrator.publish_exam import visible_env
     area = re.sub(r"[0-9]+", "", task.removeprefix("req")).upper()
-    goals = mc.lot_prepare_commands(area if area in project_config.AREAS else "BACKEND", lot["project"])
+    goals = mc.lot_prepare_commands(area if area in project_config.AREAS else "BACKEND", project)
     with tempfile.TemporaryDirectory(prefix="lf-composite-cache-") as runtime:
         # As the examiner does (publish_exam.prepare_lot_cache): the visible
         # commands' environment, plus the same disposable database for Flyway.
@@ -237,15 +304,17 @@ def cache(control: Path, task: str, source: Path) -> list[dict]:
         try:
             return mc.prepare(source, goals, env)
         except mc.CachePrepareError as exc:
-            for row in exc.args[1]:         # why a goal failed; the lot has no secret here
+            for row in exc.args[1]:         # why a goal failed; every caller runs before any exam is decrypted
                 print(json.dumps(row, sort_keys=True), file=sys.stderr)
             _deny(str(exc.args[0]))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="composite_lot.py")
-    parser.add_argument("phase", choices=("prepare", "cache"))
-    parser.add_argument("--control", type=Path, required=True)
+    parser.add_argument("phase", choices=("prepare", "cache", "exam"))
+    parser.add_argument("--control", type=Path,
+                        default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--request")
     parser.add_argument("--task", required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--source", type=Path)
@@ -258,6 +327,12 @@ def main(argv: list[str] | None = None) -> int:
                 _deny("COMPOSITE_ARGUMENTS_INVALID")
             for row in cache(args.control, args.task, args.source):
                 print(json.dumps(row, sort_keys=True))
+            return 0
+        if args.phase == "exam":
+            if args.output is None or args.request is None:
+                _deny("COMPOSITE_ARGUMENTS_INVALID")
+            made = exam_begin(args.control, args.request, args.task, args.output)
+            print(json.dumps(made or {"remote": False}, sort_keys=True))
             return 0
         if args.output is None or args.github_output is None:
             _deny("COMPOSITE_ARGUMENTS_INVALID")

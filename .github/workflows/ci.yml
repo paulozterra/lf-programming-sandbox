@@ -662,6 +662,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1142_composite_lot.py
       - name: CHG-1145 registration of a remote lot from its product (E3)
         run: python3 -m pytest -q pilot/orchestrator/test_chg1145_remote_registration.py -p no:cacheprovider
+      - name: CHG-1146 exam of a remote lot on its product's code (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1146_remote_exam.py -p no:cacheprovider
       - name: CHG-1143 branch of a verified lot in its product
         run: python3 -m pytest -q pilot/orchestrator/test_chg1143_remote_branch.py
       - name: T54 phase 2 storage equivalence and safety tests
