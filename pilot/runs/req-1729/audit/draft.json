@@ -1,0 +1,763 @@
+{
+  "schema_version": "LF_ROUTE_AUDIT_DRAFT_V1",
+  "evidence": [
+    {
+      "id": "EV-CTRL",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Controlador leído entero: 401 con motivo y trace_code (129-132), 403 para petición sin permiso o incompleta (88-90), 503 si la base no está disponible (92-94), lo demás 500; el log lleva trace_code, correlation_id y código (143)."
+    },
+    {
+      "id": "EV-SVC",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Servicio leído entero: autoriza con el servicio del login (137-152), consultas con parámetros enlazados y cruce con las empresas de la cuenta, NUL y blancos rechazados con 403 (57-59, 86-88), null sin permiso, límite 3."
+    },
+    {
+      "id": "EV-V4",
+      "ref": "apps/time-service/src/main/resources/db/migration/V4__sbx_saly_home.sql",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Seis tablas, RLS, REVOKE a PUBLIC, triggers y semilla ficticia. La semilla de empresas usa JOIN sin ORDER BY (99-106)."
+    },
+    {
+      "id": "EV-U4",
+      "ref": "apps/time-service/src/main/resources/db/rollback/U4__sbx_saly_home.sql",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Retira solo V4 en orden inverso y borra la fila 4 de flyway_schema_history."
+    },
+    {
+      "id": "EV-CONTRACT",
+      "ref": "contracts/sbx-saly-home.openapi.yaml",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Contrato leído: 200/401/500 en context; 200/401/403/500/503 en home; petición inválida = 403, sin 400 ni 422."
+    },
+    {
+      "id": "EV-PAGE",
+      "ref": "frontend/src/app/saly-inicio/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Página de Inicio leída entera (1602 líneas)."
+    },
+    {
+      "id": "EV-LIB",
+      "ref": "frontend/src/lib/sbx-saly-home.ts",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Módulo de Inicio leído entero (799 líneas): textos, menú, accesos, alcance, escala de medidas, cliente, verificación de sesión propia que conserva el trace_code (608-649), cierre de sesión y vista de referencia."
+    },
+    {
+      "id": "EV-LOGINLIB",
+      "ref": "frontend/src/lib/sbx-saly-login.ts",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Dependencia leída: salyValidateSession (224-236) ya no la usa Inicio; sí reutiliza rutas, claves, tema, tokens y salyClearRejectedSession."
+    },
+    {
+      "id": "EV-LOGINSVC",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginService.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Dependencia reutilizada: sesión por hash SHA-256 del token, motivos de rechazo, inactividad 900 s y tope 28800 s, bcrypt y bloqueo por intentos."
+    },
+    {
+      "id": "EV-LOGINCTRL",
+      "ref": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalylogin/SbxSalyLoginController.java",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Dependencia reutilizada: ante cualquier fallo GET /api/saly/auth/session responde 401 INVALID; el cierre de sesión responde siempre 204."
+    },
+    {
+      "id": "EV-REF",
+      "ref": "frontend/src/app/saly-colaboradores/page.tsx",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Las ocho páginas de destino son idénticas (misma huella MD5) y solo muestran SalyReferenceView."
+    },
+    {
+      "id": "EV-FICHA",
+      "ref": "analysis/fixtures/sbx_saly_home/direct_rules.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reglas y valor_config de la ficha."
+    },
+    {
+      "id": "EV-SCREEN",
+      "ref": "analysis/fixtures/sbx_saly_home/screen_contract.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Contrato de pantalla: catálogo de errores, elementos y composición."
+    },
+    {
+      "id": "EV-POL",
+      "ref": "analysis/fixtures/sbx_saly_home/policies.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "SBX-SALY-HOME-P-TIMEOUT: 15 s, sin reintentos, error SBX-SALY-HOME-E-LOAD."
+    },
+    {
+      "id": "EV-PROFILE",
+      "ref": "analysis/profile/sandbox_technical_profile_v1_3.md",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Perfil técnico v1.3: P3.4 vista de referencia, P3.5 error de red y 502/504, P3.9 cierre de sesión."
+    },
+    {
+      "id": "EV-LOTS",
+      "ref": "pilot/runs/req-1729/lots.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Reparto de requisitos por lote."
+    },
+    {
+      "id": "EV-ANA",
+      "ref": "pilot/runs/req-1729/analysis.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Análisis del pedido: reglas aplicables y frentes."
+    },
+    {
+      "id": "EV-AREA",
+      "ref": "analysis/a9/area_rules_v1.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "La sección errors y la categoría error se asignan a BACKEND."
+    },
+    {
+      "id": "EV-BE-RUN",
+      "ref": "pilot/runs/req-1729/audit/evidence/backend_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "41 casos HTTP contra el jar de aeee1c9 y Postgres local: todos como se esperaba."
+    },
+    {
+      "id": "EV-BE-LIFE",
+      "ref": "pilot/runs/req-1729/audit/evidence/backend_lifecycle.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Base detenida, recuperación, retirada y reaplicación de V4, RLS y permisos."
+    },
+    {
+      "id": "EV-FE-RUN",
+      "ref": "pilot/runs/req-1729/audit/evidence/frontend_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "27 casos en Chromium con el export estático de aeee1c9 y el jar local; tres no salen como se esperaría y corresponden a las dos brechas de la ficha."
+    },
+    {
+      "id": "EV-ST-RUN",
+      "ref": "pilot/runs/req-1729/audit/evidence/static_repro.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Reparto de las reglas de pantalla, decisión de reuso y recuento de literales, con el patrón anterior (0) y con uno que incluye espacios que empiezan en 0 (44 medidas y 3 colores)."
+    },
+    {
+      "id": "EV-SRC-BE",
+      "ref": "pilot/runs/req-1729/audit/evidence/backend_repro.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor HTTP."
+    },
+    {
+      "id": "EV-SRC-LIFE",
+      "ref": "pilot/runs/req-1729/audit/evidence/backend_lifecycle.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor de caída y reaplicación."
+    },
+    {
+      "id": "EV-SRC-FE",
+      "ref": "pilot/runs/req-1729/audit/evidence/frontend_repro.mjs",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor de navegador."
+    },
+    {
+      "id": "EV-SRC-SRV",
+      "ref": "pilot/runs/req-1729/audit/evidence/static_server.mjs",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Servidor local del export con /api hacia el jar."
+    },
+    {
+      "id": "EV-SRC-ST",
+      "ref": "pilot/runs/req-1729/audit/evidence/static_repro.py",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Código del reproductor estático."
+    },
+    {
+      "id": "EV-CHAR-FE",
+      "ref": "frontend/visible-tests/sol-k4ee1f113342a.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "Prueba de caracterización del pedido leída entera: 102 casos visibles con respuestas simuladas y perfil CHECKER; 13 requisitos en covers, sin SECTION-STATES ni NAV-BY-PERMISSION."
+    },
+    {
+      "id": "EV-ST-BEFORE",
+      "ref": "pilot/runs/req-1729/audit/evidence/static_repro_before.json",
+      "kind": "MEASURED_THIS_AUDIT",
+      "origin": "LOCAL_HELPER",
+      "claim": "Mismo recuento sobre el commit de cierre de req-1673: 192 declaraciones con medida literal y 3 colores."
+    },
+    {
+      "id": "EV-REUSE",
+      "ref": "pilot/runs/req-1729/reuse_assessment.json",
+      "kind": "CODE_READ_ONLY",
+      "origin": "SOURCE_FILE",
+      "claim": "NAV-BY-PERMISSION y SECTION-STATES: REUSE_AS_IS apuntando al controlador del servicio."
+    }
+  ],
+  "cohort_ref": "pilot/runs/req-1729/audit/cohort_sample.json#/rows",
+  "tasks": {
+    "RULE:SBX-SALY-HOME-R-A11Y-INTERACTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: el foco va al título en Inicio y en la vista de referencia; Tab y Mayús+Tab no salen de los diálogos; etiquetas y foco visible; 0 controles por debajo de 44 px en móvil. Brecha aparte de la ficha: F-FICHA-FOCUS-DRAWER-AND-SUPPORT."
+    },
+    "RULE:SBX-SALY-HOME-R-ATTENTION-SECTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: sumas por tipo (4 y 3), destino, panel abierto y «7 pendientes»; en los tres tamaños el CHECKER ve la descripción de la acción y el MAKER «Solo seguimiento». De 320 a 767 px el texto no se sale de la tarjeta."
+    },
+    "RULE:SBX-SALY-HOME-R-CONTEXT-SELECTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-SVC",
+        "EV-FE-RUN",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: selectores desde 901 px y botón hasta 900 px; nada se pide hasta «Aplicar selección»; los datos anteriores se borran y una respuesta tardía no los repone; el servidor devuelve 403 fuera del alcance. El menú se recalcula sobre los mismos permisos, que la ficha define por perfil."
+    },
+    "RULE:SBX-SALY-HOME-R-DATA-PORTAL-SEED": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V4",
+        "EV-U4",
+        "EV-BE-LIFE",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: seis tablas y datos ficticios de la ficha, RLS y sin permisos a PUBLIC; U4 retira solo V4 y se reaplica. El pedido no cambia el esquema. Observación: el selector mostró Empresa Demo B antes que A; la ficha no define ese orden."
+    },
+    "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-ST-RUN",
+        "EV-ST-BEFORE"
+      ],
+      "reason": "CUMPLE parcial: tipografía, interlineado, pesos y radios ya van por tokens; quedan 44 medidas y 3 colores literales en el CSS (F-FE-HARDCODED-MEASURES)."
+    },
+    "RULE:SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-CTRL",
+        "EV-LOGINCTRL",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: título, mensaje, botón y código del error mostrado, sin detalles técnicos. El 401 de la verificación muestra el trace_code real del servicio y un reintento no arrastra el anterior. Observación: un 500 en la verificación de sesión se mostraría como error de carga y sin su código; el servicio no lo emite (responde 401)."
+    },
+    "RULE:SBX-SALY-HOME-R-HOME-OPERATIONAL": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: sin indicadores, montos ni elementos que solo están en el prototipo; subtítulo móvil correcto."
+    },
+    "RULE:SBX-SALY-HOME-R-INT-CONTEXT-API": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-FE-RUN",
+        "EV-BE-LIFE"
+      ],
+      "reason": "CUMPLE: se pide tras validar la sesión; devuelve nombre, perfil, alcance y permisos por cuenta; 500 con su código si falla la base; 502, 504 y red caída sin código."
+    },
+    "RULE:SBX-SALY-HOME-R-INT-HOME-API": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-CONTRACT",
+        "EV-LIB",
+        "EV-BE-RUN",
+        "EV-FE-RUN",
+        "EV-BE-LIFE"
+      ],
+      "reason": "CUMPLE: sumas, orden, máximo 3, null sin permiso y 403, también con el carácter NUL; 502, 504, red caída y 15 s sin respuesta dan el error de red sin código; el 503 conserva el suyo."
+    },
+    "RULE:SBX-SALY-HOME-R-INT-SESSION-REQUIRED": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-LOGINCTRL",
+        "EV-FE-RUN",
+        "EV-BE-RUN",
+        "EV-BE-LIFE"
+      ],
+      "reason": "CUMPLE: sin token va directo al login sin llamadas; los cinco motivos dan 401 en el servicio; aviso, borrado del token y paso al login correctos; la verificación sin respuesta corta a los 15 s, también en la vista de referencia."
+    },
+    "RULE:SBX-SALY-HOME-R-LOGOUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: POST al servicio del login, sesión LOGGED_OUT en el servidor, token borrado y otra cuenta intacta; si la red falla borra igual (P3.9). Las otras dos acciones no llaman al servidor."
+    },
+    "RULE:SBX-SALY-HOME-R-MAKER-CHECKER": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-V4",
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: el MAKER no recibe review, payments, reports ni advances y ve solo sus empresas; los perfiles son ficticios."
+    },
+    "RULE:SBX-SALY-HOME-R-NAV-BY-PERMISSION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-LOTS"
+      ],
+      "reason": "CUMPLE: seis ítems en orden para CHECKER, solo Inicio para el perfil limitado; actual marcado. Ningún lote la tenía asignada (F-LOTS-SCREEN-RULES-IN-BACKEND)."
+    },
+    "RULE:SBX-SALY-HOME-R-PLACEHOLDER-MODULES": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-REF",
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: las ocho rutas, con y sin sesión, muestran «Vista de referencia» con el enlace correcto y nunca a sí mismas. Brecha de tema: F-FICHA-REFERENCE-THEME."
+    },
+    "RULE:SBX-SALY-HOME-R-QUICK-ACCESS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: seis tarjetas en orden para el CHECKER y mensaje de vacío para el perfil limitado; en móvil se ven 4 y «Ver todos los accesos» despliega el resto."
+    },
+    "RULE:SBX-SALY-HOME-R-RECENT-OPERATIONS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: tres operaciones de la más nueva a la más antigua (también con fecha igual), cuatro columnas; abierto en tableta y cerrado en móvil. «Ver historial» se oculta si no hay operaciones."
+    },
+    "RULE:SBX-SALY-HOME-R-RESP-VIEWPORTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: cortes 767/768, 900/901 y 1023/1024 correctos y sin desbordamiento de 320 a 1280 px; lista con etiquetas en móvil. De 901 a 1023 px la barra mide 114 px con una sola fila de 59: queda para la revisión UX."
+    },
+    "RULE:SBX-SALY-HOME-R-SECTION-STATES": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN",
+        "EV-LOTS"
+      ],
+      "reason": "CUMPLE: «Consultando…», error con «Reintentar» sin mostrar cero, recuperación al reintentar y mensajes de vacío. Ningún lote la tenía asignada (F-LOTS-SCREEN-RULES-IN-BACKEND)."
+    },
+    "RULE:SBX-SALY-HOME-R-SIDEBAR-COLLAPSE": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: la preferencia se recuerda al recargar; el cajón se cierra con Escape y tocando fuera. Recorrido de teclado sin definir: F-FICHA-FOCUS-DRAWER-AND-SUPPORT."
+    },
+    "RULE:SBX-SALY-HOME-R-SUPPORT-PENDING": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: ambos accesos abren el mismo aviso y no se envía ninguna petición. Retorno del foco sin definir: F-FICHA-FOCUS-DRAWER-AND-SUPPORT."
+    },
+    "RULE:SBX-SALY-HOME-R-THEME-RESOLUTION": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: en Inicio, selectores sincronizados, preferencia guardada y Automático sigue al sistema. Las vistas de referencia no la aplican y la ficha no lo define (F-FICHA-REFERENCE-THEME)."
+    },
+    "SEC:AUTH-LOCKOUT": {
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-LOGINSVC"
+      ],
+      "reason": "El pedido no implementa ni cambia el ingreso ni el bloqueo; solo usa la sesión del login.",
+      "description": "Autenticación y bloqueo por intentos."
+    },
+    "SEC:USER-ENUM": {
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "El pedido no recibe correos ni contraseñas. Un código de empresa inexistente y uno no autorizado dan la misma respuesta 403.",
+      "description": "Enumeración de usuarios."
+    },
+    "SEC:PASSWORD-HASH": {
+      "status": "NOT_APPLICABLE",
+      "evidence_refs": [
+        "EV-PAGE"
+      ],
+      "reason": "El pedido no maneja contraseñas; «Cambiar contraseña» no envía nada.",
+      "description": "Hash de contraseñas."
+    },
+    "SEC:SESSION-TOKENS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-LOGINSVC",
+        "EV-LOGINCTRL",
+        "EV-BE-RUN",
+        "EV-BE-LIFE",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: token en sessionStorage como fija la ficha y enviado solo en Authorization; el servidor guarda su hash; reemplazo, cierre e inactividad de 901 s lo invalidan. Observación: con la base detenida el servicio del login responde 401 y, si llega antes de 15 s, Inicio borra un token aún válido (falla cerrado; archivo fuera del pedido). En esta corrida tardó 30 s.",
+      "description": "Sesiones y tokens: almacenamiento, expiración e invalidación."
+    },
+    "SEC:REDIRECTS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB"
+      ],
+      "reason": "CUMPLE: todos los destinos son constantes internas; no se lee next ni returnTo.",
+      "description": "Redirecciones solo a rutas internas."
+    },
+    "SEC:SQLI-INPUT": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-SVC",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: todos los valores van enlazados; dos cargas de inyección y el carácter NUL dan 403.",
+      "description": "Inyección SQL y validación de entrada."
+    },
+    "SEC:XSS-HTML": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FE-RUN"
+      ],
+      "reason": "CUMPLE: sin dangerouslySetInnerHTML ni innerHTML; una etiqueta con HTML en los datos se mostró como texto y no se ejecutó; trace_code filtrado por patrón.",
+      "description": "XSS y manejo de HTML en el frontend."
+    },
+    "SEC:CORS-HEADERS": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN"
+      ],
+      "reason": "CUMPLE: no configura CORS; un origen ajeno no recibe Access-Control-Allow-Origin. El servicio no envía Cache-Control; el cliente usa cache no-store.",
+      "description": "CORS y cabeceras de seguridad que el pedido define o cambia."
+    },
+    "SEC:ERROR-LEAK": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-BE-LIFE"
+      ],
+      "reason": "CUMPLE: sobres fijos en 401, 403, 500 y 503, también con la base detenida; sin trazas ni SQL.",
+      "description": "Errores que filtren información."
+    },
+    "SEC:SECRETS-REAL-DATA": {
+      "status": "VERIFIED",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-CHAR-FE"
+      ],
+      "reason": "CUMPLE: el pedido cambia dos archivos de frontend y añade una prueba visible; nombres y códigos ficticios, sin credenciales, URLs ni datos reales.",
+      "description": "Secretos o datos reales en el diff del pedido."
+    }
+  },
+  "findings": [
+    {
+      "id": "F-FE-HARDCODED-MEASURES",
+      "kind": "DEFECT",
+      "code": "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "file": "frontend/src/app/saly-inicio/page.tsx",
+      "function": "STYLES",
+      "start_line": 359,
+      "end_line": 362,
+      "behavior": "Tipografía, colores y medidas por tokens (RULE:SBX-SALY-HOME-R-DESIGN-TOKENS; ficha:visual/composition/measures = TOKENS_ONLY).",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_home/direct_rules.json",
+        "analysis/fixtures/sbx_saly_home/screen_contract.json"
+      ],
+      "defect": "El CSS de Inicio todavía escribe a mano 44 medidas (sobre todo espacios, como padding: 0 16px) y 3 colores #FFFFFF, en lugar de tomarlos de los tokens.",
+      "root_cause": "El pedido pasó a salyHomeScale los literales que contaba el reproductor de req-1673 (182 a 0). Ese patrón no contaba los espacios que empiezan en 0, los márgenes, el espaciado de letras ni los colores, y son los que quedaron.",
+      "impact": [
+        "Un cambio en el sistema de diseño no llega a esos espacios ni al color del encabezado móvil.",
+        "No cambia el aspecto actual.",
+        "Resto de req-1673:F-FE-HARDCODED-MEASURES: de 192 declaraciones con medida literal a 44, con el mismo patrón.",
+        "Severidad: baja."
+      ],
+      "correction": "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS. Tomar de salyHomeScale.space los espacios de las 39 líneas listadas en la evidencia, añadir los pasos que faltan (3, 7, 22, 24 y 76 px, ancho de 460 y 260 px, espaciado de letras) y usar h.sidebar.activeText o un token propio para #FFFFFF. Prueba: remaining_measure_literals_css y remaining_colour_literals_css de static_repro.py bajan a 0 y las pruebas visuales no cambian.",
+      "targets": [
+        "frontend/src/app/saly-inicio/page.tsx",
+        "frontend/src/lib/sbx-saly-home.ts"
+      ],
+      "positive": {
+        "description": "44 declaraciones con medida literal en 39 líneas del CSS (además, 3 colores en results/4).",
+        "ref": "pilot/runs/req-1729/audit/evidence/static_repro.json#/results/5"
+      },
+      "negative": {
+        "description": "Control: con el patrón anterior la página tiene 0 literales; tipografía, pesos y radios sí van por tokens.",
+        "ref": "pilot/runs/req-1729/audit/evidence/static_repro.json#/results/2"
+      },
+      "command": "python3 -I evidence/static_repro.py evidence/static_repro_args.json evidence/static_repro.json",
+      "run_file": "pilot/runs/req-1729/audit/evidence/static_repro.json",
+      "consumer": "/saly-inicio",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: 44 medidas y 3 colores literales; negativo: 0 con el patrón de req-1673.",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-SCREEN",
+        "EV-ST-RUN",
+        "EV-ST-BEFORE"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Recuento reproducible por patrón sobre el CSS del commit de cierre; excluye los bordes de 1 px y no mira estilos en línea ni tamaños de iconos."
+    },
+    {
+      "id": "F-LOTS-SCREEN-RULES-IN-BACKEND",
+      "kind": "GOVERNANCE_GAP",
+      "code": "RULE:SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "file": "pilot/runs/req-1729/lots.json",
+      "function": "lots[].requirement_ids",
+      "start_line": 1,
+      "end_line": 1,
+      "behavior": "Cada regla se asigna al área que la cumple, para que su examen la pruebe (AUDITOR.md §3; EKB IG-M1013-REPOSITORY-REPAIR-POLICY-054).",
+      "contract_refs": [
+        "pilot/runs/req-1729/lots.json"
+      ],
+      "defect": "El menú por permiso y los estados de sección se ven en la pantalla, pero ningún lote del pedido los tiene asignados: se dan por cubiertos reutilizando el controlador del servicio, aunque el pedido reescribió page.tsx, que es donde se cumplen.",
+      "root_cause": "El reuso de las dos reglas apunta a SbxSalyHomeController.java, cuya huella no cambió. Como no figuran como reglas de FRONTEND, tampoco entraron en la lista de reexaminadas del lote que reescribió la página.",
+      "impact": [
+        "Un cambio en la página puede romper el menú o los estados sin que un examen asignado lo detecte.",
+        "Las dos reglas se cumplen (medido aquí), pero no por un control de la ruta.",
+        "Severidad: media (proceso). Informado antes en req-1571 y req-1673."
+      ],
+      "correction": "RULE:SBX-SALY-HOME-R-NAV-BY-PERMISSION. Declarar obligation_areas [\"BACKEND\",\"FRONTEND\"] para NAV-BY-PERMISSION y [\"FRONTEND\"] para SECTION-STATES en la ficha. Prueba: el lote FRONTEND contiene las dos reglas.",
+      "targets": [
+        "analysis/fixtures/sbx_saly_home/direct_rules.json"
+      ],
+      "positive": {
+        "description": "NAV-BY-PERMISSION y SECTION-STATES: sin área con examen, sin texto para el worker y REUSE_AS_IS sobre el controlador.",
+        "ref": "pilot/runs/req-1729/audit/evidence/static_repro.json#/results/0"
+      },
+      "negative": {
+        "description": "Control: ATTENTION-SECTION y RECENT-OPERATIONS están en FRONTEND.",
+        "ref": "pilot/runs/req-1729/audit/evidence/static_repro.json#/results/1"
+      },
+      "command": "python3 -I evidence/static_repro.py evidence/static_repro_args.json evidence/static_repro.json",
+      "run_file": "pilot/runs/req-1729/audit/evidence/static_repro.json",
+      "consumer": "plan de lotes del pedido",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: dos reglas de pantalla sin lote; negativo: reglas bien asignadas.",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-ANA",
+        "EV-AREA",
+        "EV-REUSE",
+        "EV-ST-RUN"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Lectura directa de lots.json, del reuso y del contexto entregado al worker."
+    },
+    {
+      "id": "F-FICHA-FOCUS-DRAWER-AND-SUPPORT",
+      "kind": "GOVERNANCE_GAP",
+      "code": "RULE:SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "file": "frontend/src/app/saly-inicio/page.tsx",
+      "function": "SalyStartPage",
+      "start_line": 1568,
+      "end_line": 1596,
+      "behavior": "La ficha define el retorno del foco solo para el diálogo de contexto. Falta ficha:rules/SBX-SALY-HOME-R-SIDEBAR-COLLAPSE/config/focus y ficha:rules/SBX-SALY-HOME-R-SUPPORT-PENDING/config/mobile_button/focus_returns_to.",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_home/direct_rules.json"
+      ],
+      "defect": "[FICHA_BRECHA] ficha:rules/SBX-SALY-HOME-R-SIDEBAR-COLLAPSE/config/focus y ficha:rules/SBX-SALY-HOME-R-SUPPORT-PENDING/config/mobile_button/focus_returns_to no están definidas: no se dice dónde queda el foco al abrir el cajón ni al cerrar el aviso de soporte.",
+      "root_cause": "La ficha pide ocultar el botón de soporte con un diálogo abierto, así que el control que abrió el aviso ya no existe al cerrarlo; y no describe el recorrido de teclado del cajón.",
+      "impact": [
+        "Con teclado, en móvil, el menú es difícil de alcanzar y el foco se pierde al cerrar el aviso.",
+        "Informado en req-1571 y req-1673; la ficha sigue sin definirlo.",
+        "Severidad: media-baja."
+      ],
+      "correction": "Análisis u owner definen en ficha:rules/SBX-SALY-HOME-R-SIDEBAR-COLLAPSE/config/focus y ficha:rules/SBX-SALY-HOME-R-SUPPORT-PENDING/config/mobile_button/focus_returns_to dónde va el foco. No se propone código hasta entonces.",
+      "targets": [
+        "analysis/fixtures/sbx_saly_home/direct_rules.json"
+      ],
+      "positive": {
+        "description": "Con el cajón abierto por teclado hacen falta 13 Tab, por los controles tapados, para llegar a su primer ítem. Al cerrar «Contáctenos» en móvil el foco queda en BODY (dialog_focus_return).",
+        "ref": "pilot/runs/req-1729/audit/evidence/frontend_repro.json#/results/13"
+      },
+      "negative": {
+        "description": "Control: para el diálogo de contexto la ficha sí define el retorno del foco y se cumple.",
+        "ref": "pilot/runs/req-1729/audit/evidence/frontend_repro.json#/results/3"
+      },
+      "command": "SBX_AUDIT_PW=<local> node evidence/frontend_repro.mjs evidence/frontend_repro_args.json evidence/frontend_repro.json (export estático y jar de aeee1c9, Postgres local)",
+      "run_file": "pilot/runs/req-1729/audit/evidence/frontend_repro.json",
+      "consumer": "/saly-inicio",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: 13 Tab hasta el menú y foco en BODY tras el aviso; negativo: el diálogo de contexto lo resuelve.",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FICHA",
+        "EV-FE-RUN"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Comportamiento medido; la falta de definición se leyó en la ficha."
+    },
+    {
+      "id": "F-FICHA-REFERENCE-THEME",
+      "kind": "GOVERNANCE_GAP",
+      "code": "RULE:SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "file": "frontend/src/lib/sbx-saly-home.ts",
+      "function": "SalyReferenceView",
+      "start_line": 742,
+      "end_line": 762,
+      "behavior": "La ficha define el tema de Inicio, no el de las vistas de referencia: falta ficha:rules/SBX-SALY-HOME-R-PLACEHOLDER-MODULES/config/theme.",
+      "contract_refs": [
+        "analysis/fixtures/sbx_saly_home/direct_rules.json"
+      ],
+      "defect": "[FICHA_BRECHA] ficha:rules/SBX-SALY-HOME-R-PLACEHOLDER-MODULES/config/theme no está definida: no se dice si las vistas de referencia siguen la preferencia de tema. Hoy siempre son claras.",
+      "root_cause": "SalyReferenceView usa solo salyHomeTokens.light; ni la regla de tema ni la de módulos mencionan estas páginas.",
+      "impact": [
+        "Quien usa el tema oscuro pasa a una página clara al salir de Inicio.",
+        "Informado en req-1571 y req-1673; la ficha sigue sin definirlo.",
+        "Severidad: baja."
+      ],
+      "correction": "Análisis u owner definen ficha:rules/SBX-SALY-HOME-R-PLACEHOLDER-MODULES/config/theme. No se propone código hasta entonces.",
+      "targets": [
+        "analysis/fixtures/sbx_saly_home/direct_rules.json"
+      ],
+      "positive": {
+        "description": "Con preferencia Oscuro, la vista de referencia tiene fondo claro rgb(245, 247, 247).",
+        "ref": "pilot/runs/req-1729/audit/evidence/frontend_repro.json#/results/6"
+      },
+      "negative": {
+        "description": "Control: Inicio aplica y recuerda la preferencia.",
+        "ref": "pilot/runs/req-1729/audit/evidence/frontend_repro.json#/results/16"
+      },
+      "command": "SBX_AUDIT_PW=<local> node evidence/frontend_repro.mjs evidence/frontend_repro_args.json evidence/frontend_repro.json (export estático y jar de aeee1c9, Postgres local)",
+      "run_file": "pilot/runs/req-1729/audit/evidence/frontend_repro.json",
+      "consumer": "las ocho vistas de referencia",
+      "effect": "ninguno (solo entorno local)",
+      "summary": "Positivo: fondo claro con preferencia Oscuro; negativo: Inicio la respeta.",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FICHA",
+        "EV-FE-RUN"
+      ],
+      "confidence": "HIGH",
+      "confidence_reason": "Color medido; la falta de definición se leyó en la ficha."
+    }
+  ],
+  "checklist": [
+    {
+      "ekb_code": "LF-PE-STEP70-RUN-CLOSED-EKB-ENFORCEMENT-OPEN-20261031-005",
+      "applies": true,
+      "reason": "Las 21 reglas y los 10 ítems SEC tienen tarea con evidencia en aeee1c9; cuatro hallazgos con reproductor positivo y negativo.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-BE-RUN",
+        "EV-FE-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "IG-M1013-REPOSITORY-REPAIR-POLICY-054",
+      "applies": true,
+      "reason": "Reparto revisado: dos reglas de pantalla sin lote (F-LOTS-SCREEN-RULES-IN-BACKEND).",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-LOTS",
+        "EV-ANA",
+        "EV-ST-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PE10A-ASSERTION-CONTRACT-PASSWHEN-NULL-READY-20261027-001",
+      "applies": true,
+      "reason": "Los errores del servicio traen trace_code y la pantalla lo muestra solo cuando viene del servidor.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-CTRL",
+        "EV-BE-RUN",
+        "EV-FE-RUN"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    },
+    {
+      "ekb_code": "LF-PROMO-INDEPENDENT-JUDGE-OWNER-20261114-001",
+      "applies": true,
+      "reason": "Esta auditoría no concede promoción: promotion_authorized=false, modo SHADOW; el auditor no es el constructor.",
+      "result": "REVIEWED",
+      "evidence_refs": [
+        "EV-ANA"
+      ],
+      "evidence_kind": "CODE_READ_ONLY"
+    }
+  ],
+  "limitations": [
+    "Reproductores solo en local: jar, Postgres y export estático de aeee1c9 en Chromium; no se probó en Safari, Firefox, lector de pantalla ni dispositivos reales.",
+    "Los casos 401 en home, 403, 5xx, 502/504, sin respuesta, sin permiso home y datos con HTML se simularon interceptando la respuesta en el navegador; los datos normales vinieron del servicio real.",
+    "Las correcciones propuestas no se ejecutaron.",
+    "El examen oculto del pedido no es visible para el auditor: F-LOTS-SCREEN-RULES-IN-BACKEND se basa en el reparto y en el contexto entregado.",
+    "No se evaluaron diferencias visuales contra el prototipo: corresponden a la revisión UX (CHG-1007).",
+    "SESSION-IDLE y SESSION-REPLACED están diferidas por el owner y no se auditaron.",
+    "Los códigos EKB del checklist se reutilizaron de auditorías previas; el CI los valida en vivo.",
+    "Modo SHADOW: el informe no bloquea el pedido ni autoriza efectos.",
+    "Los reproductores parten de los de req-1673, releídos y ampliados (502 y 504 en session y context, código real del 401, código tras reintentar, recuento de literales más amplio).",
+    "El recuento de medidas de req-1673 era incompleto: no contaba los espacios que empiezan en 0. Aquí se corrige y se mide también el commit anterior.",
+    "El 401 por la base detenida llegó a los 30 s en esta corrida; no se midió el caso inmediato en el navegador.",
+    "La prueba de caracterización del pedido se leyó; no se volvió a ejecutar (la corre el CI)."
+  ],
+  "unknown_scope": [
+    "Exámenes ciegos del pedido (fuera del repo)",
+    "Prototipos Saly v0.11 (no están en el repo)"
+  ]
+}
