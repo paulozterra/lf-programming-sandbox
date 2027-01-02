@@ -733,8 +733,12 @@ def _rollback_debts_at(root: Path, sha: str) -> list[dict]:
     return out
 
 
-def collect_findings(root: Path, commit: str, slug: str) -> dict:
+def collect_findings(root: Path, commit: str, slug: str, *, product_at: tuple[Path, str] | None = None) -> dict:
     """Every audit finding visible at `commit`, read from git objects only.
+
+    CHG-1329: the audits are the route's, but the files of a request whose
+    product lives in another repository are that product's: `product_at` is
+    (its clone, its commit), and a finding's file is looked up there.
 
     Nothing here stops T7: problems are attached to each finding or report and
     `finding_policy` raises only for rules of the current request.
@@ -755,6 +759,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
         c.get("resolution") == ACCEPTED_RISK for c in closed.values()) else None)
     verified = _verified_closures_at(root, sha, tree, slug)   # CHG-1125
     product = _destination_at(root, sha, tree, runs, slug)    # CHG-1148
+    files = tree if product_at is None else _product_files(product, *product_at)   # CHG-1329
     defects, informed, invalid, closures_applied, accepted = [], [], [], [], []
     verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
@@ -794,7 +799,7 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             row = {"finding": finding, "rule_code": rule.group(1), "report": path, "blob": blob}
             closure = closed.get(finding)
             if f["kind"] == "DEFECT":
-                area, _ = _finding_area(f.get("location", {}).get("file"), patterns, tree)
+                area, _ = _finding_area(f.get("location", {}).get("file"), patterns, files)
                 confirmed.setdefault(finding, []).append((rule.group(1), area))
             if closure is not None and closure.get("resolution") == RECORDED_IN:
                 if closure["rule_code"] == rule.group(1) and f["kind"] == "DEFECT":
@@ -834,12 +839,12 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             if f["kind"] != "DEFECT":
                 informed.append({**row, "kind": f["kind"]})
                 continue
-            area, problem = _finding_area(f.get("location", {}).get("file"), patterns, tree)
+            area, problem = _finding_area(f.get("location", {}).get("file"), patterns, files)
             defects.append({**row, "file": f.get("location", {}).get("file"),
                             "area": area, "problem": problem})
     recorded = []   # CHG-1243
     for m in moved:
-        area, problem = _finding_area(m["file"], patterns, tree)
+        area, problem = _finding_area(m["file"], patterns, files)
         row = {k: m[k] for k in ("finding", "rule_code", "report", "blob")}
         status = ("VIGENTE" if area is not None and (m["rule_code"], area)
                   in confirmed.get(m["recorded_in"], []) else "SIN_DESTINO")
@@ -868,7 +873,54 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     return {"cutoff_commit": sha, "defects": defects, "informed": informed,
             "invalid_reports": invalid, "closed": closures_applied,
             "accepted_risks": accepted, "rollback_debts": debts, "ficha_gaps": ficha_gaps,
-            "verified_closures": verified_applied, "recorded_in": recorded}
+            "verified_closures": verified_applied, "recorded_in": recorded,
+            **({} if product_at is None else {"product": {"destination": product, "commit": product_at[1]}})}
+
+
+def _product_files(product: str | None, clone: Path, commit: str) -> set:
+    """CHG-1329: the paths of the product at `commit`."""
+    from pilot.orchestrator import composite_source
+    if product is None:
+        raise ReuseBlocked("REGISTRO_DESTINO_INCOHERENTE")
+    try:
+        return set(composite_source.product_entries(Path(clone), commit))
+    except composite_source.CompositeError as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_CORTE_NO_DISPONIBLE") from exc
+
+
+def policy_product(policy) -> dict | None:
+    """CHG-1329: the product and commit a stored policy was decided on; None
+    for this repository's and for one that no finding of the product touched."""
+    value = policy.get("product") if isinstance(policy, dict) else None
+    if value is None:
+        return None
+    if (not isinstance(value, dict) or set(value) != {"destination", "commit"}
+            or not isinstance(value["destination"], str)
+            or not re.fullmatch(r"[0-9a-f]{40}", str(value["commit"]))):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_DRIFT")
+    return value
+
+
+def recollect_findings(root: Path, policy: dict, slug: str, *, fetch=None) -> dict:
+    """collect_findings again, outside T7, for a stored policy. One decided on
+    another repository's code is read at the commit it recorded, which must be
+    on that product's main, under the product's configuration (no token)."""
+    pin = policy_product(policy)
+    if pin is None:
+        return collect_findings(root, policy["cutoff_commit"], slug)
+    import tempfile
+    from pilot.orchestrator import composite_lot, composite_source
+    remote = composite_lot.remote_destination(root, slug)
+    if remote is None or remote[0] != pin["destination"]:
+        raise ReuseBlocked("REGISTRO_DESTINO_INCOHERENTE")
+    with tempfile.TemporaryDirectory(prefix="lf-policy-product-") as tmp:
+        try:
+            clone = (fetch or composite_lot.fetch_main)(remote[1]["repo"], Path(tmp) / "product.git")
+        except composite_source.CompositeError as exc:
+            raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_CORTE_NO_DISPONIBLE") from exc
+        composite_lot.on_main(clone, pin["commit"], "refs/heads/main", "COMPOSITE_PRODUCT_NOT_ON_MAIN")
+        with composite_lot.active(remote[1]["project"]):
+            return collect_findings(root, policy["cutoff_commit"], slug, product_at=(clone, pin["commit"]))
 
 
 def _destination_at(root: Path, sha: str, tree: set, runs: str, request: str) -> str | None:
@@ -1003,6 +1055,10 @@ def finding_policy(collected: dict, rule_codes) -> tuple[dict, list[str]]:
               "reports": dict(sorted(reports.items())), "closed": closed,
               "open_defects": sorted(open_defects, key=key),
               "informed": sorted(informed, key=key)}
+    # CHG-1329: where the files of these findings were looked up. Only with a
+    # finding of the request: without one the product's files decide nothing.
+    if collected.get("product") and (reports or closed):
+        policy["product"] = dict(collected["product"])
     # CHG-0888: constancia for the auditor, only when a request rule has an
     # accepted risk; a policy without one is byte for byte the one of before.
     accepted = sorted(({k: d[k] for k in ACCEPTED_RISK_POLICY_KEYS}

@@ -697,13 +697,13 @@ def verify_generated_content(api, pr, paths, kind):
             if candidate_reuse in paths:
                 policy = json.loads(_content(api, candidate_reuse, head)).get("finding_policy")
                 if policy is not None:
-                    from pilot.orchestrator.reuse_assessment import collect_findings
+                    from pilot.orchestrator.reuse_assessment import recollect_findings
                     cutoff = policy.get("cutoff_commit") if isinstance(policy, dict) else None
                     if (not isinstance(cutoff, str) or not re.fullmatch(r"[0-9a-f]{40}", cutoff)
                             or subprocess.run(["git", "merge-base", "--is-ancestor", cutoff, main],
                                               cwd=root, capture_output=True).returncode != 0):
                         block("GENERATED_CONTENT_DRIFT")
-                    collected = collect_findings(root, cutoff, slug)
+                    collected = recollect_findings(root, policy, slug)
             from pilot.orchestrator.reuse_assessment import finding_areas, finding_policy
             with tempfile.TemporaryDirectory(prefix="t7-content-check-") as temp:
                 staging = Path(temp) / storage()["requests_root"] / slug

@@ -1007,9 +1007,9 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
         # own cutoff commit; without one (legacy) the replay is unchanged.
         policy=ledger.get("finding_policy") if isinstance(ledger,dict) else None
         if policy is not None:
-            from pilot.orchestrator.reuse_assessment import (collect_findings,
+            from pilot.orchestrator.reuse_assessment import (recollect_findings,
                 finding_areas,finding_policy)
-            collected=collect_findings(root,policy["cutoff_commit"],request)
+            collected=recollect_findings(root,policy,request)
             if finding_policy(collected,{r["rule_code"] for r in package.get("applicable_rules",[])})[0]!=policy:
                 fail("REUSE_SOURCE_REPLAY_DRIFT")
             source["finding_areas"]=finding_areas(collected)
