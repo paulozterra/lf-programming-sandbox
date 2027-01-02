@@ -147,10 +147,12 @@ def test_quarkus_data_finds_its_migration_and_rollback():
         got = generate_chain.acceptance("DATA", paths, data_chain=chain, project="quarkus-canary")
         assert generate_chain.data_chain_paths(paths, chain, project="quarkus-canary") == (
             paths[0], paths[1], chain)
-        # The Flyway restart ("V3") is Spring's: not configured for a block.
-        with pytest.raises(ValueError, match="T3_DATA_FLYWAY_RESTART_NOT_CONFIGURED"):
-            generate_chain.acceptance("DATA", paths, data_chain=chain, data_flyway=True,
-                                      project="quarkus-canary")
+        # CHG-1149: the Flyway restart ("V3") runs the goal the block declares.
+        v3 = generate_chain.acceptance("DATA", paths, data_chain=chain, data_flyway=True,
+                                       project="quarkus-canary")
+        assert v3[3] == {"name": "data-flyway-restart-visible", "argv": [
+            v3[0]["argv"][0], "pilot/orchestrator/data_flyway_restart.py", "--undo", paths[1]],
+            "timeout_seconds": 900, "max_output_bytes": v3[3]["max_output_bytes"]}
         # A U<n> outside the declared rollback root is no rollback.
         with pytest.raises(ValueError, match="T3_DATA_MIGRATIONS_MISSING"):
             generate_chain.data_chain_paths(

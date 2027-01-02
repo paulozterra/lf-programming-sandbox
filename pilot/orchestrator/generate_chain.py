@@ -328,11 +328,14 @@ def acceptance(area, paths, *, run=None, module=None, has_contract=False, skelet
                                                       "--objects",*lot_migration,"--check-data",*paths]),
                     item("data-migration-visible",[*prefix,*files],180),
                     item("data-rollback-visible",rollback,180)]
-        # CHG-1119: data_flyway_restart starts the sandbox's Spring service
-        # (--spring.flyway.target); a component with its own commands block
-        # has no such restart yet (a later schema of the block).
-        if "commands" in _project.area_component("DATA","maven",project):
-            raise ValueError("T3_DATA_FLYWAY_RESTART_NOT_CONFIGURED")
+        # CHG-1119/1149: data_flyway_restart starts the sandbox's Spring
+        # service, or runs the Flyway goal a component with its own commands
+        # declares; without one there is no restart to check.
+        data=_project.area_component("DATA","maven",project)
+        if "commands" in data:
+            from data_flyway_restart import migrate_goal
+            if migrate_goal(data) is None:
+                raise ValueError("T3_DATA_FLYWAY_RESTART_NOT_CONFIGURED")
         # CHG-0871 ("V3" lots, STD-DB-08): the lint also requires the lot's
         # U<n> to remove its own version from Flyway's history, and a fourth
         # visible starts the real service with Flyway, applies U<n> and starts

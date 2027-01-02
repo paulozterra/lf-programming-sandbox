@@ -17,6 +17,12 @@ guard as the DATA "V2" visibles: pilot or lf_ci, role pilot, over TCP):
 3. start the service again: Flyway must apply V<n> again and leave the same
    relations, constraints and functions as after step 1.
 
+CHG-1149: a product that never migrates when it starts (its deployment runs
+Flyway) has no service to restart. When its profile declares the Flyway Maven
+goal among the goals that fill the lot's cache (commands.prepare_cache), steps
+1 and 3 run that same goal with the target version, as its deployment does;
+the rest of the cycle, the guard and the codes are the same.
+
 Modes:
   --undo <path of U<n>>        the lot's visible (data-flyway-restart-visible);
   --all --debt <debt.json>     every U of the rollback directory (CI, job
@@ -46,6 +52,8 @@ ROOT = Path(__file__).resolve().parents[2]
 UNDO = re.compile(r"U([1-9][0-9]*)__[a-z][a-z0-9_]*[.]sql\Z")
 HISTORY = "flyway_schema_history"
 START_SECONDS = 240
+MIGRATE_SECONDS = 240
+MIGRATE_GOAL = re.compile(r"org[.]flywaydb:flyway-maven-plugin:[0-9]+(?:[.][0-9]+)*:migrate")
 STARTED = re.compile(r"\bStarted \S+ in [0-9.]+ seconds")
 DEBT_SCHEMA = "LF_DATA_ROLLBACK_DEBT_V1"
 # CHG-0890: V2 adds rule_codes (T7 reads them); V1 files stay valid.
@@ -88,6 +96,14 @@ class Failed(Exception):
 def component() -> dict:
     from pilot.config.project_config import area_component
     return area_component("DATA", "maven")
+
+
+def migrate_goal(item: dict) -> list[str] | None:
+    """The product's own Flyway goal, already among those that fill its lot's
+    cache; None when its profile declares none, or more than one."""
+    found = [argv for argv in item.get("commands", {}).get("prepare_cache", [])
+             if MIGRATE_GOAL.fullmatch(argv[-1])]
+    return list(found[0]) if len(found) == 1 else None
 
 
 def psql(*args: str, single: bool = False) -> str:
@@ -148,9 +164,45 @@ def _tail(text: str, lines: int = 12) -> str:
     return "\n".join(kept)
 
 
-def start(jar: Path, version: int) -> str:
+def migrate(goal: list[str], version: int) -> str:
+    """Apply V1..V<version> with the product's Flyway goal, on the database the
+    guard checked (PG* and DB_* come from the same approved values)."""
+    if not os.environ.get("DB_URL"):
+        raise Failed("DATA_FLYWAY_ENV_DATABASE", "DB_URL is not set")
+    location = (ROOT / component()["migrations_root"]).as_posix()
+    env = {**os.environ, "FLYWAY_URL": os.environ["DB_URL"],
+           "FLYWAY_USER": os.environ.get("DB_USERNAME", ""),
+           "FLYWAY_PASSWORD": os.environ.get("DB_PASSWORD", "")}
+    argv = [*goal, f"-Dflyway.target={version}", f"-Dflyway.locations=filesystem:{location}"]
+    try:
+        done = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True,
+                              timeout=MIGRATE_SECONDS, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        raise Failed("DATA_FLYWAY_ENV_MAVEN", "mvn did not run") from None
+    if done.returncode != 0:
+        # Maven explains itself in the last lines; the SQL error comes first.
+        why = [line for line in (done.stdout + done.stderr).splitlines()
+               if line.startswith("[ERROR]") and line[7:].strip()][:12]
+        raise Failed("DATA_FLYWAY_START_FAILED", _tail("\n".join(why)))
+    return done.stdout
+
+
+def runner(item: dict) -> Path | list[str]:
+    """What applies the migrations: the packaged service (sandbox, as always)
+    or, for a component with its own commands, its Flyway goal."""
+    if "commands" not in item:
+        return package(item["build_file"])
+    goal = migrate_goal(item)
+    if goal is None:
+        raise Failed("DATA_FLYWAY_NOT_CONFIGURED", "the profile declares no Flyway goal")
+    return goal
+
+
+def start(jar: Path | list[str], version: int) -> str:
     """Start the real service with Flyway up to `version`; stop it once it has
     started. Returns its log. A start that exits or never starts fails."""
+    if isinstance(jar, list):
+        return migrate(jar, version)
     argv = ["java", "-jar", str(jar), "--server.port=0", f"--spring.flyway.target={version}"]
     try:
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -183,7 +235,7 @@ def start(jar: Path, version: int) -> str:
     return log
 
 
-def cycle(jar: Path, undo: Path) -> dict:
+def cycle(jar: Path | list[str], undo: Path) -> dict:
     match = UNDO.fullmatch(undo.name)
     if match is None or not undo.is_file() or undo.is_symlink():
         raise Failed("DATA_FLYWAY_UNDO_INVALID", undo.as_posix())
@@ -216,7 +268,11 @@ def cycle(jar: Path, undo: Path) -> dict:
 
 
 def rollback_dir() -> Path:
-    return (ROOT / component()["migrations_root"]).parent / "rollback"
+    item = component()
+    declared = item.get("commands", {}).get("rollback_root")
+    if declared:
+        return ROOT / declared
+    return (ROOT / item["migrations_root"]).parent / "rollback"
 
 
 def load_debt(path: Path) -> dict[str, dict]:
@@ -239,7 +295,7 @@ def load_debt(path: Path) -> dict[str, dict]:
     return entries
 
 
-def run_all(jar: Path, debt: dict[str, dict]) -> dict:
+def run_all(jar: Path | list[str], debt: dict[str, dict]) -> dict:
     results, failed = [], False
     undos = sorted((p for p in rollback_dir().glob("U*.sql") if UNDO.fullmatch(p.name)),
                    key=lambda p: int(UNDO.fullmatch(p.name).group(1)), reverse=True)
@@ -288,7 +344,7 @@ def main(argv=None) -> int:
     try:
         if args.all != bool(args.debt):
             raise Failed("DATA_FLYWAY_ARGUMENTS_INVALID", "--all needs --debt and --undo takes none")
-        jar = package(component()["build_file"])
+        jar = runner(component())
         if args.all:
             result = run_all(jar, load_debt(ROOT / args.debt))
             annotate(result)
