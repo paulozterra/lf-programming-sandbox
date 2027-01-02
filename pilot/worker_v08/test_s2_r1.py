@@ -625,8 +625,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1233 (encargo del owner, 29 y 30/12/2026; contenido aprobado por el owner el 30/12/2026): CP3.5
     # avisa al workflow (main_moved) cuando main avanzó antes de publicar; el resto de la
     # integración no cambia (test_chg1233_main_moved_relaunch).
+    # CHG-1147 (E3): un lote cuyo producto vive en otro repositorio va a su rama allí
+    # (publish_remote), que hoy se detiene sin escribir; la integración de un lote de la
+    # ruta no cambia (test_chg1147_remote_chain).
     "pilot/orchestrator/native_verified_integration.py":
-        "15c552714194d211cb649b27d440cce1d5d9b3160c7d31370c80b70ab05536bf",
+        "138c22b81e58bb2fcbcf8030fe61090b1d1342d7acad449e347640d670bf7c23",
 }
 
 

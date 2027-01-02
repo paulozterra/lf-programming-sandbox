@@ -1391,8 +1391,7 @@ def gate_source(root: Path, a):
     try:
         # CHG-1146: a remote lot's predecessors are integrated in its product.
         pending = (pending_dependencies(root, a.request, a.task, a.worktree) if remote is None else
-                   pending_dependencies(root, a.request, a.task, remote["product"],
-                                        remote["record"]["product_sha"]))
+                   pending_dependencies(root, a.request, a.task, remote["product"], integrated=_in_product(root, remote)))
     except DependencyUnverified as exc:
         if not str(exc).endswith(":PLAN"):
             raise ExamBlocked(str(exc)) from None
@@ -1415,6 +1414,11 @@ def gate_source(root: Path, a):
         except gate.GateSpecUnresolved as exc:
             raise ExamBlocked(gate.blocked(gate.SPEC_UNRESOLVED, str(exc))) from None
         yield spec, source, Path(tmp)
+
+
+def _in_product(root: Path, remote: dict):
+    from pilot.orchestrator.remote_chain import integrated_in
+    return integrated_in(root, remote["product"], remote["record"]["product_sha"])
 
 
 @contextlib.contextmanager

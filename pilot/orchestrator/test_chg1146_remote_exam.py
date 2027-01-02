@@ -97,14 +97,7 @@ def test_a_workspace_that_is_not_the_composition_stops(exam, change):
     assert exam_rounds.kind(str(found.value), "PREFLIGHT") == exam_rounds.ENVIRONMENT
 
 
-def integrate(product: Path, task: str) -> str:
-    (product / "predecessor.txt").write_text("x\n")
-    git(product, "add", "-A")
-    git(product, "commit", "-q", "-m", f"[CP3.5] Verified native {task} run 7")
-    return git(product, "rev-parse", "HEAD")
-
-
-def test_a_predecessor_counts_only_when_its_product_has_it(exam):
+def test_a_predecessor_counts_only_when_its_product_has_it(exam, monkeypatch):
     folder = exam.route / "pilot/runs" / REQUEST
     lots = json.loads((folder / "lots.json").read_text("utf-8"))
     lots["lots"][0]["depends_on"] = ["SOL-000"]
@@ -113,10 +106,16 @@ def test_a_predecessor_counts_only_when_its_product_has_it(exam):
     plan["bindings"].append({"lot_id": "SOL-000", "task_name": "req990021contrato1"})
     (folder / "chain_plan.json").write_text(json.dumps(plan))
     remote = {"product": exam.product, "record": exam.made["composite"]}
+    asked = []
+
+    def integration(control, product, tip, task, *_):
+        asked.append((product, tip, task))
+        return {"merge_sha": "a" * 40} if len(asked) > 1 else None
+    monkeypatch.setattr("pilot.orchestrator.remote_chain.integration", integration)
     pending = rh.exam_branch_dependency_failure(exam.route, REQUEST, exam.task, remote)
     assert pending == "EXAM_DEPENDENCY_NOT_INTEGRATED:SOL-000"
-    remote["record"] = {**remote["record"], "product_sha": integrate(exam.product, "req990021contrato1")}
     assert rh.exam_branch_dependency_failure(exam.route, REQUEST, exam.task, remote) is None
+    assert asked[0] == (exam.product, exam.product_sha, "req990021contrato1")
 
 
 def never_with_the_exam(*_):
@@ -158,12 +157,14 @@ def published(exam, **over) -> None:
 
 def test_t40_of_an_exam_branch_runs_on_the_commits_the_exam_names(exam, monkeypatch):
     published(exam)
-    later = integrate(exam.product, "req990021other1")               # the product moves on meanwhile
+    (exam.product / "later.txt").write_text("x\n")                    # the product moves on meanwhile
+    git(exam.product, "add", "-A")
+    git(exam.product, "commit", "-q", "-m", "later")
     verdict, seen = rehearse(exam, monkeypatch)
     assert verdict == "REHEARSAL_PASS derivation=LEGADO_SIN_DERIVACION registration=simulada"
     assert seen["product"] and seen["project"] == "saly"
     assert seen["spec"].base_head_sha == seen["head"] and seen["spec"].source_snapshot_sha256 == seen["snapshot"]
-    assert not (exam.tmp / "private/source/predecessor.txt").exists() and later != exam.product_sha
+    assert not (exam.tmp / "private/source/later.txt").exists()
     assert pc.ACTIVE_PROJECT_ENV not in os.environ
 
 

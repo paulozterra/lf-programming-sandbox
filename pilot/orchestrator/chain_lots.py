@@ -16,7 +16,9 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import argparse
+import contextlib
 from datetime import datetime, timezone
+import functools
 import importlib.util
 import time
 import hashlib
@@ -1721,7 +1723,7 @@ def regenerate_template(root: Path, request: str, binding: dict, completed: dict
 
 
 def publish_pending_plan_refresh(request: str, binding: dict, completed: dict,
-                                 head: str) -> dict | None:
+                                 head: str, *, chain=None) -> dict | None:
     """T26: a pending lot is never registered from a stale plan or template.
 
     Recompute the request's pending lots (affected tests, current generator)
@@ -1730,6 +1732,7 @@ def publish_pending_plan_refresh(request: str, binding: dict, completed: dict,
     registered by a later sweep, once main carries the refreshed plan.
     """
     from pending_plan_refresh import refresh as refresh_pending_plan, PlanRefreshBlocked
+    from pilot.orchestrator.remote_chain import plan_tree
     task = binding["task_name"]
     branch = f"lf/native-registration/plan-{task}-{head[:12]}"
     # A plan draft built on an older main can never match the current plan.
@@ -1739,7 +1742,8 @@ def publish_pending_plan_refresh(request: str, binding: dict, completed: dict,
         return {"status": "PLAN_REFRESH_PENDING", "task": task, "branch": branch}
     def create(root: Path):
         try:
-            changed = refresh_pending_plan(root, request, completed)
+            with plan_tree(root, chain) as planned:
+                changed = refresh_pending_plan(planned, request, completed)
         except PlanRefreshBlocked as exc:
             deny(str(exc))
         if not changed:
@@ -2176,9 +2180,11 @@ def retire_stale_exam(request: str, task: str, head: str, reason: str | None = N
     return worktree(head, branch, create)
 
 
-def prepare_successor(request: str, binding: dict, completed: dict, head: str) -> dict:
+def prepare_successor(request: str, binding: dict, completed: dict, head: str, *, chain=None) -> dict:
+    from pilot.orchestrator.remote_chain import plan_tree
     task = binding["task_name"]
-    refreshed = publish_pending_plan_refresh(request, binding, completed, head)
+    refreshed = publish_pending_plan_refresh(request, binding, completed, head,
+                                             **({} if chain is None else {"chain": chain}))
     if refreshed is not None:
         return refreshed
     branch = f"lf/native-registration/{task}-{head[:12]}"
@@ -2198,7 +2204,8 @@ def prepare_successor(request: str, binding: dict, completed: dict, head: str) -
         # older generator. Regenerate it from the request's committed inputs
         # with the current generator; persist the refreshed template in this
         # same registration branch so main and the registered task agree.
-        template = regenerate_template(root, request, binding, completed, template)
+        with plan_tree(root, chain) as planned:
+            template = regenerate_template(planned, request, binding, completed, template)
         # Bind to NEW merged main; no stale sha from a prior lot.
         from native_lot_registration import canonical
         spec = template["task_spec"]
@@ -3593,8 +3600,26 @@ def retire_recovery_block(request, row, state=None):
         + row["lot_id"] + "; se conservan el historial, los tres intentos y la rama.")
 
 
+def _with_product(step):
+    """CHG-1147: `open_chain`, for a request whose product lives in another
+    repository (remote_chain): None for one of the sandbox, without a read.
+    What it opens lasts until the step ends."""
+    @functools.wraps(step)
+    def run_step(request, *args, **kwargs):
+        from pilot.orchestrator import composite_lot, composite_source, remote_chain
+        with contextlib.ExitStack() as stack:
+            try:
+                return step(request, *args, **kwargs, open_chain=lambda: stack.enter_context(
+                    remote_chain.open_chain(ROOT, request)))
+            except (remote_chain.RemoteChainBlocked, composite_lot.CompositeLotBlocked,
+                    composite_source.CompositeError) as exc:
+                deny(str(exc))
+    return run_step
+
+
+@_with_product
 def process_one_plan(request, lots, state, bindings, head, kind, sweep,
-                     new_plan_request, manual_sha, history, *, format_exhausted=()) -> list[dict]:
+                     new_plan_request, manual_sha, history, *, format_exhausted=(), open_chain) -> list[dict]:
     outcomes = []
     if terminal_intent(state):
         return [{"request": request, "status": "REQUEST_CLOSED"}]
@@ -3636,12 +3661,14 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                  "notice": notice}]
     # Historical Train receipts take precedence over attempt exhaustion.
     # Resolve completion before exam re-requests or the failed Worker ledger.
-    completed = completed_lots(lots, bindings, history)
+    chain = open_chain()
+    completed = completed_lots(lots, bindings, history) if chain is None else chain.completed(lots, bindings)
     recoveries = lot_recoveries(ROOT, request, bindings)
     for lot_id, row in recoveries.items():
         if lot_id in completed and completed[lot_id]["task_name"] != row["successor_task"]:
             deny("LOT_RECOVERY_COMPLETION_UNAUTHORIZED")
-    outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed, bindings, history)))
+    if chain is None:
+        outcomes.extend(s2_lot_verdicts(request, _s2_integrated(completed, bindings, history)))
     if manual_sha is not None and not any(
             proof["merge_sha"] == manual_sha for proof in completed.values()):
         return outcomes
@@ -3659,6 +3686,10 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             if orphans:
                 outcomes.append({"request": request, "status": "ORPHAN_EXAM_REQUEST_CLOSED",
                                  "closed": orphans})
+    if chain is not None and len(completed) == len(lots["lots"]):
+        # The closure (registry, audit, H_REPORT) still reads the route's merges.
+        from pilot.orchestrator import remote_chain
+        return outcomes + [{"request": request, "status": remote_chain.COMPLETE}]
     if len(completed) == len(lots["lots"]):
         outcomes.append({"request": request, **reconcile_complete_chain(
             request, state, lots, completed, head, sweep=sweep and kind == "TRAIN")})
@@ -3772,15 +3803,19 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             # unregistered task cannot have an integration PR.
             if open_integrations is None:
                 open_integrations = open_integration_branches()
-            pending = pending_lot_integrations(lot_id, bindings, recoveries, open_integrations)
+            pending = (pending_lot_integrations(lot_id, bindings, recoveries, open_integrations)
+                       if chain is None else chain.pending(task))
             if pending:
                 outcomes.append({"request": request, "lot_id": lot_id,
                                  "status": "LOT_PASS_PENDING_INTEGRATION",
                                  "branches": pending})
                 continue
             def relevant_base_diff(base_sha: str) -> set[str]:
+                product = set()
+                if chain is not None:
+                    base_sha, product = chain.changed_since(base_sha)
                 run("git", "merge-base", "--is-ancestor", base_sha, head)
-                return set(run("git", "diff", "--name-only", base_sha, head).splitlines())
+                return product | set(run("git", "diff", "--name-only", base_sha, head).splitlines())
             candidate = registration_variant(
                 ROOT, task, bindings[lot_id]["template_path"],
                 relevant_base_diff)
@@ -3874,7 +3909,8 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
                              "status": "EXAM_STALE_RETIRING"})
             continue
         admission = admit_registration(request, chosen, lot, head,
-                                       completed if own_exam else None)
+                                       # The split measures the route's code: never a remote lot.
+                                       completed if own_exam and chain is None else None)
         if admission is not None:
             from stale_exam import exam_retired
             if own_exam and exam_retired(ROOT, candidate):
@@ -3882,13 +3918,14 @@ def process_one_plan(request, lots, state, bindings, head, kind, sweep,
             outcomes.append({"request": request, "lot_id": lot_id, **admission})
             continue
         try:
-            prepared = prepare_successor(request, chosen, completed, head)
+            prepared = prepare_successor(request, chosen, completed, head,
+                                         **({} if chain is None else {"chain": chain}))
         except ChainBlocked as exc:
             # CHG-1048: CP3.4 net. A lot that reaches its registration without
             # fitting (main changed after CP3.6 measured it) is split as before
             # its exam; never a part (REPARTO_INSUFICIENTE: the owner decides).
             net = (context_net(request, chosen, lot, completed, head, str(exc))
-                   if own_exam and candidate == task else None)
+                   if own_exam and candidate == task and chain is None else None)
             if net is None:
                 raise
             outcomes.append({"request": request, "lot_id": lot_id, **net})

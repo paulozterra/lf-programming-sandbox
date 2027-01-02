@@ -1,0 +1,208 @@
+"""CHG-1147 (E3): the chain of a request whose product lives in another
+repository: which of its lots the product already has, and the tree its
+pending lots are planned on.
+
+A lot counts as integrated when the product's main has, on its first-parent
+history, a merge commit of exactly the branch CP3.5 builds for it
+(remote_branch): the same commit, over the product commit its registration
+names, inside its write paths and unchanged by the merge. Merging there is
+somebody's decision; nothing here merges, pushes or writes in the product,
+and it is read without a token.
+
+A request of the sandbox never gets here: `open_chain` answers None without
+reading the network.
+"""
+from __future__ import annotations
+
+import sys as _project_sys
+from pathlib import Path as _project_Path
+_project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
+
+import contextlib
+import json
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+from pilot.config import project_config
+from pilot.orchestrator import composite_lot as cl, composite_source as cs, remote_branch as rb
+
+SUFFIX = r"(?:[2-9]|[1-9][0-9]+)?"          # chain_contract.attest_merge: a retry of the same lot
+PULL = re.compile(rb"Merge pull request #([1-9][0-9]{0,8}) from ")
+COMPLETE = "REMOTE_CHAIN_COMPLETE"          # every lot is in the product; the closure is not connected
+
+
+class RemoteChainBlocked(ValueError):
+    """The message is the code."""
+
+
+def _deny(code: str) -> None:
+    raise RemoteChainBlocked(code)
+
+
+def _text(repo: Path, *args: str) -> str:
+    return cs._git(repo, *args).decode("utf-8", "replace")
+
+
+def _changes(repo: Path, old: str, new: str) -> dict[str, str]:
+    raw = _text(repo, "diff-tree", "-r", "-z", "--no-renames", "--name-status", old, new).split("\0")[:-1]
+    return dict(zip(raw[1::2], raw[::2], strict=True))
+
+
+def _records(control: Path, task: str) -> list[tuple[str, dict]]:
+    """(task, registration) of the lot's task and its numbered retries."""
+    folder = project_config.storage_path("registrations_root", root=control)
+    named = re.compile(re.escape(task) + SUFFIX)
+    found = []
+    for file in sorted(folder.glob(task + "*.json")):
+        if named.fullmatch(file.stem) is None:
+            continue
+        value = json.loads(file.read_text("utf-8")) if not file.is_symlink() else None
+        if not isinstance(value, dict) or not isinstance(value.get("task_spec"), dict):
+            _deny("REMOTE_CHAIN_REGISTRATION_INVALID")
+        if "composite" in value:
+            found.append((file.stem, value))
+    return found
+
+
+def integration(control: Path, product: Path, tip: str, task: str,
+                write_paths: list[str] | None = None) -> dict | None:
+    """The receipt of the lot in the product at `tip`, in the shape of
+    chain_contract.attest_merge; None while it is not there."""
+    found = []
+    for name, record in _records(control, task):
+        base = cl.check_record(record["composite"])["product_sha"]
+        allowed = set(write_paths if write_paths is not None else record["task_spec"]["write_path_patterns"])
+        for row in _text(product, "rev-list", "--first-parent", "--merges", "--parents",
+                         f"{base}..{tip}").splitlines():
+            merge, *parents = row.split()
+            if len(parents) != 2 or not rb.is_lot_commit(product, parents[1], base, name):
+                continue
+            changed = _changes(product, parents[0], merge)
+            if changed != _changes(product, base, parents[1]) or not set(changed) <= allowed:
+                _deny("REMOTE_CHAIN_MERGE_ALTERED")
+            for path in changed:            # the merge keeps the verified bytes
+                if (_text(product, "rev-parse", f"{merge}:{path}")
+                        != _text(product, "rev-parse", f"{parents[1]}:{path}")):
+                    _deny("REMOTE_CHAIN_MERGE_ALTERED")
+            number = PULL.match(cs._git(product, "show", "-s", "--format=%B", merge))
+            found.append({"merge_sha": merge, "expected_files": sorted(changed), "task_name": name,
+                          "integration_pr": int(number.group(1)) if number else None})
+    if len(found) > 1:
+        _deny("DUPLICATE_LOT_MERGE")
+    return found[0] if found else None
+
+
+def integrated_in(control: Path, product: Path, tip: str):
+    """exam_dependencies.pending_dependencies' question, asked to the product."""
+    return lambda task: integration(control, product, tip, task) is not None
+
+
+class Chain:
+    """One remote request during a sweep. `product` is a bare clone."""
+
+    def __init__(self, control: Path, request: str, name: str, item: dict, product: Path):
+        self.control, self.request, self.name, self.item, self.product = control, request, name, item, product
+        self.tip = _text(product, "rev-parse", "--verify", "refs/heads/main^{commit}").strip()
+
+    def completed(self, lots: dict, bindings: dict) -> dict:
+        """As chain_lots.completed_lots, with the product's history."""
+        rows = {}
+        for lot in lots["lots"]:
+            receipt = integration(self.control, self.product, self.tip,
+                                  bindings[lot["id"]]["task_name"], lot["write_paths"])
+            if receipt is not None:
+                rows[lot["id"]] = {"lot_id": lot["id"], **receipt}
+        for lot in lots["lots"]:
+            if lot["id"] in rows and any(
+                    before not in rows or not self._before(rows[before], rows[lot["id"]])
+                    for before in lot["depends_on"]):
+                _deny("OUT_OF_ORDER_MERGE")
+        return rows
+
+    def _before(self, first: dict, second: dict) -> bool:
+        try:
+            cs._git(self.product, "merge-base", "--is-ancestor", first["merge_sha"], second["merge_sha"])
+        except cs.CompositeError:
+            return False
+        return True
+
+    def pending(self, task: str, *, heads=None) -> list[str]:
+        """The product's branches of the lot (or a retry) that wait there."""
+        prefix = f"lf/{self.request}/"
+        found = (heads or product_heads)(self.item["repo"], prefix)
+        return sorted(b for b in found if re.fullmatch(re.escape(prefix + task) + SUFFIX, b))
+
+    def changed_since(self, base: str) -> tuple[str, set[str]]:
+        """(route commit, product paths changed) since the registration whose
+        composed base is `base` (t4_admission.registration_variant)."""
+        folder = project_config.storage_path("registrations_root", root=self.control)
+        for file in sorted(folder.glob("req" + self.request[4:] + "*.json")):
+            record = json.loads(file.read_text("utf-8"))
+            if "composite" in record and record.get("task_spec", {}).get("base_head_sha") == base:
+                made = cl.check_record(record["composite"])
+                cl.on_main(self.product, made["product_sha"], self.tip, "COMPOSITE_PRODUCT_NOT_ON_MAIN")
+                return made["route_sha"], set(_changes(self.product, made["product_sha"], self.tip))
+        _deny("REMOTE_CHAIN_REGISTRATION_INVALID")
+
+
+def product_heads(repo: str, prefix: str) -> list[str]:
+    with tempfile.TemporaryDirectory(prefix="lf-remote-heads-") as tmp:
+        raw = _text(Path(tmp), "ls-remote", "--heads", cs.product_url(repo), f"refs/heads/{prefix}*")
+    return [row.split("\t", 1)[1].removeprefix("refs/heads/") for row in raw.splitlines()]
+
+
+@contextlib.contextmanager
+def open_chain(control: Path, request: str, *, fetch=None):
+    """The request's Chain; None for one of the sandbox (no network)."""
+    found = cl.remote_destination(control, request)
+    if found is None:
+        yield None
+        return
+    with tempfile.TemporaryDirectory(prefix="lf-remote-chain-") as tmp:
+        product = (fetch or cl.fetch_main)(found[1]["repo"], Path(tmp) / "product.git")
+        yield Chain(Path(control), request, *found, product)
+
+
+@contextlib.contextmanager
+def plan_tree(root: Path, chain: Chain | None):
+    """Where a request's lots are planned: `root` itself for the sandbox. For
+    a remote one, a disposable tree with the route's own folders and the
+    product's files at `chain.tip` (they never share a path: composite_source
+    refuses a product with a folder of the route), under the product's
+    configuration; what the planner writes in the route's folders comes back
+    to `root`, and nothing else."""
+    if chain is None:
+        yield root
+        return
+    root = Path(root)
+    with tempfile.TemporaryDirectory(prefix="lf-remote-plan-") as tmp:
+        tree = Path(tmp) / "tree"
+        tree.mkdir()
+        for name in cs.RESERVED:
+            if (root / name).is_dir():
+                shutil.copytree(root / name, tree / name, symlinks=True)
+        entries = cs.product_entries(chain.product, chain.tip)
+        for path, body in cs._blobs(chain.product, entries).items():
+            target = tree / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(body)
+        before = _files(tree)
+        with cl.active(chain.item["project"]):
+            yield tree
+        after = _files(tree)
+        for path in sorted(set(before) | set(after)):
+            if before.get(path) == after.get(path) or "__pycache__" in path:
+                continue
+            if path not in after or path.split("/", 1)[0] not in cs.RESERVED:
+                _deny("REMOTE_CHAIN_PLAN_WROTE_PRODUCT")
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tree / path, target)
+
+
+def _files(tree: Path) -> dict[str, tuple[int, int]]:
+    """{path: (mtime, size)} of every file (a planner's write changes it)."""
+    return {file.relative_to(tree).as_posix(): (file.stat().st_mtime_ns, file.stat().st_size)
+            for file in tree.rglob("*") if file.is_file() and not file.is_symlink()}

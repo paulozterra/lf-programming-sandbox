@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1147",
+  "title": "E3: integración de un lote en el repositorio de su producto y paso al lote siguiente, sin escribir todavía",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (31/12/2026): preparar en borrador la conexión de la ruta con el repositorio de Saly. No incluye integrar, encender saly ni escribir en saly-main."
+  },
+  "reason": "Cuarto de cinco cambios para conectar la ruta con el producto `saly`. Va encima de CHG-1146. CP3.5 aplicaba todo parche verificado en la ruta, y CP3.6 solo reconocía como terminado un lote integrado en el `main` de la ruta. Un lote de otro repositorio no podía terminar ni dar paso al siguiente.\n\n**Qué cambia, solo para un destino remoto encendido:**\n- **Integración (CP3.5):** arma el commit del lote para el repositorio del producto con `remote_branch` (CHG-1143) y comprueba que el producto no haya cambiado esos archivos. **No escribe nada:** sin el permiso de E4 se detiene con `CP35_REMOTE_BRANCH_NO_PERMISSION` y dice qué commit publicaría. Nunca abre un PR en la ruta con código del producto.\n- **Lote terminado (CP3.6):** lo está cuando el `main` del producto tiene un merge de exactamente ese commit, sin alterar los archivos verificados. El mismo cambio hecho a mano, o un merge por *squash*, no cuenta.\n- **Lote siguiente:** su plan y su plantilla se regeneran con el código actual del producto. Lo que escribe el planificador vuelve a la ruta; si toca el producto, se detiene.\n- **Dependencias del examen:** usan ese mismo recibo, en vez del título del merge.\n\n**Regla 8.** Un lote del sandbox no consulta otro repositorio y sigue por el mismo camino, con las mismas funciones y el mismo orden. `native_verified_integration.py` tiene su huella fijada en `test_s2_r1`; se actualiza con su nota, como en los cambios anteriores de ese archivo.\n\n**Sin probar.** Una integración real: `saly` sigue apagado y no hay permiso de escritura. Las pruebas usan un producto ficticio local.\n\n**Qué falta después de este cambio.**\n- El permiso de escritura y quién abre el PR en el producto (E4). Ese PR tiene que integrarse con *merge commit*.\n- El cierre de un pedido remoto: con todos los lotes integrados, CP3.6 informa `REMOTE_CHAIN_COMPLETE` y se detiene, porque el registro, la auditoría y el informe final todavía leen los merges de la ruta.\n- Un lote remoto que no cabe en su contexto no se reparte solo: el registro se detiene con su código.\n- No se publica el resumen S2 de un lote remoto integrado.\n\n**Orden de entrada.** Después de que cierre el pedido #1729 y de CHG-1146. Ningún archivo de este cambio está en la lista que PG-06 compara al cierre.\n\n**Aprobación del owner.** 01/01/2027, 18:56 (Lima): integrar los once cambios de CHG-1144 a CHG-1325, de uno en uno, con `saly` apagado. Aceptó que ocho no tienen ensayo propio, que CHG-1322 solo se comprueba después de integrarse y que en CHG-1323 no se vio un lote nuevo con el programador real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/chain_lots.py",
+      "pilot/orchestrator/exam_dependencies.py",
+      "pilot/orchestrator/native_verified_integration.py",
+      "pilot/orchestrator/publish_exam.py",
+      "pilot/orchestrator/remote_branch.py",
+      "pilot/orchestrator/remote_chain.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1146_remote_exam.py",
+      "pilot/orchestrator/test_chg1147_remote_chain.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1147.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1742"
+  }
+}

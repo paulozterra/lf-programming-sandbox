@@ -446,10 +446,11 @@ def exam_branch_dependency_failure(data: Path, request: str, task: str,
     CHG-1146: a remote lot's predecessors are integrated in its product."""
     from pilot.orchestrator.exam_dependencies import (
         DependencyUnverified, blocked, pending_dependencies)
+    from pilot.orchestrator.remote_chain import integrated_in
     try:
         pending = (pending_dependencies(data, request, task, data, exam_branch_base(data)) if remote is None
-                   else pending_dependencies(data, request, task, remote["product"],
-                                             remote["record"]["product_sha"]))
+                   else pending_dependencies(data, request, task, remote["product"], integrated=integrated_in(
+                       data, remote["product"], remote["record"]["product_sha"])))
     except DependencyUnverified as exc:
         return str(exc)
     except ValueError:

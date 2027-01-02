@@ -51,11 +51,13 @@ def _lot_and_bindings(plan_root: Path, request: str, task: str) -> tuple[dict, d
 
 
 def pending_dependencies(plan_root: Path, request: str, task: str,
-                         history_root: Path, rev: str = "HEAD") -> list[str]:
+                         history_root: Path, rev: str = "HEAD", *,
+                         integrated=None) -> list[str]:
     """Lot ids (sorted) the task's lot depends on with no CP3.5 integration
     reachable from ``rev`` in ``history_root``; [] for a lot without
     dependencies. The plan is read from ``plan_root`` (trusted main).
-    Raises DependencyUnverified when the plan or a full history is missing."""
+    CHG-1147: a remote lot's caller gives ``integrated(task)``, which asks its
+    product (remote_chain.integrated_in). Raises DependencyUnverified when the plan or a full history is missing."""
     from pilot.orchestrator.stale_exam import dependency_integration
     lot, bindings = _lot_and_bindings(plan_root, request, task)
     depends = lot.get("depends_on") or []
@@ -67,6 +69,8 @@ def pending_dependencies(plan_root: Path, request: str, task: str,
                              capture_output=True, text=True, timeout=60)
     if shallow.returncode or shallow.stdout.strip() != "false":
         raise DependencyUnverified(f"{UNVERIFIED}:HISTORY")
+    if integrated is not None:
+        return sorted(d for d in depends if not integrated(bindings[d]))
     return sorted(d for d in depends if dependency_integration(Path(history_root), bindings[d], rev) is None)
 
 
