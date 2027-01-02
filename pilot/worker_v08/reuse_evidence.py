@@ -21,6 +21,14 @@ attests them:
     its integration is later than the report),
   * listing the file with exactly the current sha256.
 
+CHG-1331: the workspace of a lot whose product is another repository has
+neither that registry nor lots.json. Composing it
+leaves pilot/runs/<request>/integrated_lots.json instead: the files each lot
+of the request left in the product, each proved there by the merge of exactly
+the branch CP3.5 built for it, inside its write_paths
+(remote_chain.integrated_files). Only such a workspace is asked for it (its
+active project is not the sandbox's), and it is the only evidence there.
+
 Anything else stays closed (REUTILIZACION_INDETERMINADA), and the code names
 the file and the evidence that was missing. Only the tree is read: no git, no
 network, no exam. The caller keeps its own checks (write scope, symlinks,
@@ -37,6 +45,10 @@ from pathlib import Path, PurePosixPath
 REPORT = re.compile(r"pilot/runs/([a-z][a-z0-9_-]{0,63})/reuse_assessment[.]json")
 REGISTRY = "pilot/registry/implemented.json"
 REGISTRY_SCHEMA = "T7_IMPLEMENTED_REGISTRY_V1"
+INTEGRATIONS = "integrated_lots.json"
+INTEGRATIONS_SCHEMA = "LF_REMOTE_INTEGRATED_LOTS_V1"
+ACTIVE_PROJECT = "pilot/config/active_project.json"
+SANDBOX_PROJECT = "sandbox"
 SHA64 = re.compile(r"[0-9a-f]{64}")
 SHA40 = re.compile(r"[0-9a-f]{40}")
 CODE = "REUTILIZACION_INDETERMINADA"
@@ -95,6 +107,8 @@ def attested_change(root: Path, report: str, path: str, report_sha: str,
             or current_sha == report_sha):
         raise _missing(NO_REPORT, path if _safe(path) else "?")
     request = match.group(1)
+    if _of_a_product(root):
+        return _integrated_change(root, request, path, report_sha, current_sha)
     registry = _json(root / REGISTRY) if _regular(root / REGISTRY) else None
     if (not isinstance(registry, dict) or registry.get("schema_version") != REGISTRY_SCHEMA
             or not isinstance(registry.get("entries"), list)):
@@ -125,6 +139,35 @@ def attested_change(root: Path, report: str, path: str, report_sha: str,
     merge_sha, lot = sorted(found)[0]
     return {"path": path, "t7_sha256": report_sha, "sha256": current_sha,
             "request": request, "lot": lot, "merge_sha": merge_sha}
+
+
+def _of_a_product(root: Path) -> bool:
+    """CHG-1331: a workspace composed for another repository's product."""
+    active = _json(root / ACTIVE_PROJECT) if _regular(root / ACTIVE_PROJECT) else None
+    return isinstance(active, dict) and active.get("project_id") != SANDBOX_PROJECT
+
+
+def _integrated_change(root: Path, request: str, path: str, report_sha: str, current_sha: str) -> dict:
+    """attested_change in such a workspace (remote_chain.integrated_files)."""
+    try:
+        file = _requests_root(root, request) / INTEGRATIONS
+    except Exception:  # undeclared storage: no evidence, closed
+        raise _missing(NO_LOTS, path) from None
+    value = _json(file) if _regular(file) else None
+    if value is None:
+        raise _missing(NO_ATTESTATION, path)
+    try:
+        if (value["schema_version"], value["request"]) != (INTEGRATIONS_SCHEMA, request):
+            raise ValueError
+        found = sorted((row["merge_sha"], row["lot"]) for row in value["lots"]
+                       if SHA40.fullmatch(row["merge_sha"])
+                       and {"path": path, "sha256": current_sha} in row["files"])
+    except (KeyError, TypeError, ValueError):
+        raise _missing(NO_LOTS, path) from None
+    if not found:
+        raise _missing(NO_ATTESTATION, path)
+    return {"path": path, "t7_sha256": report_sha, "sha256": current_sha,
+            "request": request, "lot": found[0][1], "merge_sha": found[0][0]}
 
 
 def current_sha256(file: Path) -> str:

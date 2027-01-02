@@ -19,6 +19,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -68,11 +69,13 @@ def _records(control: Path, task: str) -> list[tuple[str, dict]]:
 
 
 def integration(control: Path, product: Path, tip: str, task: str,
-                write_paths: list[str] | None = None) -> dict | None:
+                write_paths: list[str] | None = None, *,
+                records: list[tuple[str, dict]] | None = None) -> dict | None:
     """The receipt of the lot in the product at `tip`, in the shape of
-    chain_contract.attest_merge; None while it is not there."""
+    chain_contract.attest_merge; None while it is not there. `records`: the
+    lot's registrations when they are not those of `control`'s files."""
     found = []
-    for name, record in _records(control, task):
+    for name, record in _records(control, task) if records is None else records:
         base = cl.check_record(record["composite"])["product_sha"]
         allowed = set(write_paths if write_paths is not None else record["task_spec"]["write_path_patterns"])
         for row in _text(product, "rev-list", "--first-parent", "--merges", "--parents",
@@ -98,6 +101,44 @@ def integration(control: Path, product: Path, tip: str, task: str,
 def integrated_in(control: Path, product: Path, tip: str):
     """exam_dependencies.pending_dependencies' question, asked to the product."""
     return lambda task: integration(control, product, tip, task) is not None
+
+
+def integrated_files(route: Path, route_sha: str, product: Path, product_sha: str, request: str,
+                     storage: dict) -> dict | None:
+    """CHG-1331: the files each lot of the request already in the product left
+    there, for reuse_evidence; None when there is none. The plan and the
+    registrations are the ones committed at `route_sha`, so whoever composes
+    the same two commits again reads the same."""
+    folder, tasks = f"{storage['requests_root']}/{request}", storage["registrations_root"]
+
+    def read(*paths):
+        entries = cs._tree(route, route_sha, *paths)
+        cs._regular(entries)
+        return {path: json.loads(raw) for path, raw in cs._blobs(route, entries).items()} if entries else {}
+    try:
+        plan = read(f"{folder}/lots.json", f"{folder}/chain_plan.json")
+        if len(plan) != 2:
+            return None                      # not planned: nothing of it can be integrated
+        bound = {row["lot_id"]: row["task_name"] for row in plan[f"{folder}/chain_plan.json"]["bindings"]}
+        lots = {row["id"]: row["write_paths"] for row in plan[f"{folder}/lots.json"]["lots"]}
+        mine = re.compile(re.escape(tasks) + "/(req" + re.escape(request[4:]) + r"[a-z]+[0-9]+)\.json")
+        listed = _text(route, "ls-tree", "-z", "--name-only", route_sha, tasks + "/").split("\0")
+        names = {found.group(1): path for path in listed if (found := mine.fullmatch(path))}
+        stored = read(*names.values()) if names else {}
+        records = {name: stored[path] for name, path in sorted(names.items()) if "composite" in stored[path]}
+        rows = []
+        for lot, paths in sorted(lots.items()):
+            own = re.compile(re.escape(bound[lot]) + SUFFIX)
+            receipt = integration(route, product, product_sha, bound[lot], paths,
+                                  records=[(n, r) for n, r in records.items() if own.fullmatch(n)])
+            if receipt is not None:
+                blobs = cs._blobs(product, {p: e for p, e in cs._tree(product, receipt["merge_sha"]).items()
+                                            if p in receipt["expected_files"]})
+                rows.append({"lot": lot, "merge_sha": receipt["merge_sha"], "files": [
+                    {"path": p, "sha256": hashlib.sha256(raw).hexdigest()} for p, raw in sorted(blobs.items())]})
+    except (KeyError, TypeError, AttributeError, UnicodeError, json.JSONDecodeError):
+        _deny("REMOTE_CHAIN_PLAN_INVALID")
+    return {"schema_version": "LF_REMOTE_INTEGRATED_LOTS_V1", "request": request, "lots": rows} if rows else None
 
 
 class Chain:
