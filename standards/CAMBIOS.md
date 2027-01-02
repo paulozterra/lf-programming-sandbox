@@ -682,7 +682,7 @@
 | CHG-1320 | EDITORIAL | Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo |  | paulozterra |  |
 | CHG-1321 | ADDITIVE | La planificación nombra el contrato de API de cada lote que lo necesita, o detiene el pedido antes del examen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1753 |
 | CHG-1327 | ADDITIVE | El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar |  | paulozterra |  |
-| CHG-1328 | ADDITIVE | El lote que corrige un defecto heredado puede cambiar los archivos que pide la corrección, si el registro ya los atribuye a esa regla |  |  |  |
+| CHG-1328 | ADDITIVE | El lote que corrige un defecto heredado puede cambiar los archivos que pide la corrección, si el registro ya los atribuye a esa regla |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1775 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
