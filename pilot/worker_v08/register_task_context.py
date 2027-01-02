@@ -420,7 +420,10 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
              yield_foreign_sources: bool = False,
              reference_material: list[str] | None = None,
              reference_repository_files: bool = False,
-             visible_output_limits: bool = True) -> tuple[dict, dict[str, bytes]]:
+             visible_output_limits: bool = True,
+             request_root: Path | None = None) -> tuple[dict, dict[str, bytes]]:
+    # CHG-1145: a remote lot reads its code in the composed workspace (root)
+    # and its request's analysis in the route (request_root). Absent: root.
     # CHG-1027: visible_output_limits=False only to replay a registration
     # written before CHG-1027 (t4_admission, visible_output_limit.limits_applied).
     if not ID.fullmatch(task_name):
@@ -611,6 +614,10 @@ def register(task: dict, *, project: str, area: str, lot_paths: list[str],
         try:
             slug = run_slug(spec.get("context_path_patterns", []))
             if slug is not None:
+                if request_root is not None:
+                    # CHG-1145: the request's analysis is the route's.
+                    def business_material(_root, *args, _read=business_material, **kwargs):
+                        return _read(request_root, *args, **kwargs)
                 # CHG-1009: the template lets a gated FRONTEND lot carry its visual spec.
                 if reexamined_requirement_ids is not None:
                     # CHG-1112: the reused rules the lot's exam examines again travel too.
@@ -901,11 +908,12 @@ def write_native_registration(root: Path, task_name: str, native_out: Path,
                               task_spec: dict, holdout_sha256: str,
                               holdout_reference: str | None = None,
                               template_path: str | None = None,
-                              template_sha256: str | None = None) -> bytes:
+                              template_sha256: str | None = None,
+                              composite: dict | None = None) -> bytes:
     destination = native_path(root, task_name, native_out)
     payload = native_registration_bytes(task_spec, holdout_sha256,
                                         holdout_reference, task_name,
-                                        template_path, template_sha256)
+                                        template_path, template_sha256, composite)
     if destination.exists():
         if not destination.is_file() or destination.read_bytes() != payload:
             block("NATIVE_TASK_EXISTS")

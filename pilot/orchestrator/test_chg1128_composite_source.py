@@ -335,5 +335,15 @@ def test_only_the_worker_s_remote_lots_use_it():
                           "pilot/orchestrator/composite_lot.py",      # CHG-1142
                           "pilot/orchestrator/test_chg1142_composite_lot.py",
                           "pilot/worker_v08/lot_preflight.py",
-                          "pilot/orchestrator/remote_branch.py",      # CHG-1143, without consumers
+                          "pilot/orchestrator/native_lot_registration.py",      # CHG-1145
+                          "pilot/orchestrator/test_chg1145_remote_registration.py",
+                          "pilot/orchestrator/remote_branch.py",      # CHG-1143
+                          "pilot/orchestrator/remote_chain.py",      # CHG-1147
+                          "pilot/orchestrator/test_chg1147_remote_chain.py",
+                          "pilot/orchestrator/test_chg1148_remote_t7.py",      # CHG-1148
+                          "pilot/orchestrator/chain_lots.py",
+                          "pilot/orchestrator/native_verified_integration.py",
+                          "pilot/orchestrator/publish_exam.py",      # CHG-1146
+                          "pilot/worker_v08/exam_rehearsal.py",
+                          "pilot/orchestrator/test_chg1146_remote_exam.py",
                           "pilot/orchestrator/test_chg1143_remote_branch.py"}

@@ -33,6 +33,13 @@ JAVA_METHOD = re.compile(r"(?m)^\s*public\s+(?:static\s+|final\s+|synchronized\s
 JAVA_MAPPING = re.compile(r'@(Get|Post|Put|Patch|Delete|Request)Mapping\s*\(\s*(?:"([^"]+)"|value\s*=\s*"([^"]+)")')
 JAVA_ERRORS = re.compile(r'\b[A-Z][A-Z0-9]*-[A-Z0-9-]{2,}\b')
 TS_EXPORT = re.compile(r"(?m)^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|type|interface)\s+([A-Za-z_]\w*)")
+# CHG-1148: the same for a product whose HTTP layer is Jakarta REST (Quarkus).
+_JAX_ARGS = r'\((?:[^()"]|"(?:\\.|[^"\\])*"|\((?:[^()"]|"(?:\\.|[^"\\])*"|\([^()]*\))*\))*\)'
+JAX_RUN = re.compile(r"(?:@[A-Za-z_][\w.]*(?:\s*" + _JAX_ARGS + r")?\s*)+")
+JAX_VERB = re.compile(r"@(GET|POST|PUT|PATCH|DELETE)\b")
+JAX_PATH = re.compile(r'@Path\s*\(\s*(?:value\s*=\s*)?(?:"([^"]*)"\s*\))?')
+JAX_TYPE = re.compile(r"(?:(?:public|protected|private|abstract|final|static|sealed)\s+)*(?:class|interface|record)\b")
+JAVA_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', re.S)
 METHODS = {"Get": "GET", "Post": "POST", "Put": "PUT", "Patch": "PATCH", "Delete": "DELETE"}
 
 
@@ -42,7 +49,9 @@ class ReuseBlocked(ValueError):
 
 def _code_files(root: Path):
     from pilot.config import project_config as _project
+    # CHG-1145: a product may have no component of one of the areas yet.
     folders = tuple(root / source for kind, area in (("maven", "BACKEND"), ("npm", "FRONTEND"))
+                    if any(item["kind"] == kind for _, item in _project.area_components(area))
                     for source in _project.area_component(area, kind)["source_roots"])
     for folder in folders:
         if not folder.is_dir() or folder.is_symlink():
@@ -55,8 +64,47 @@ def _code_files(root: Path):
                 yield path
 
 
+def jax_endpoints(src: str, prefix: str = "") -> list[tuple[str, str]]:
+    """CHG-1148: [(method, route)] a Jakarta REST class serves: the product's
+    HTTP prefix, the type's @Path and the method's. A path that is not a
+    literal cannot be read here and is left out."""
+    if "jakarta.ws.rs" not in src:
+        return []
+    src = JAVA_COMMENT.sub(lambda m: m.group(0) if m.group(0).startswith('"') else " ", src)
+    found, base = [], ""
+    for run in JAX_RUN.finditer(src):
+        path = JAX_PATH.search(run.group(0))
+        own = "" if path is None else path.group(1)
+        if JAX_TYPE.match(src, run.end()):
+            base = own
+            continue
+        verb = JAX_VERB.search(run.group(0))
+        if verb is None or own is None or base is None:
+            continue
+        parts = [part.strip("/") for part in (prefix, base, own)]
+        route = "/" + "/".join(part for part in parts if part)
+        found.append((verb.group(1), re.sub(r"\{\s*(\w+)\s*:[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", r"{\1}", route)))
+    return found
+
+
+def http_prefix(root: Path) -> str:
+    """The prefix a Quarkus component puts before every route, as its versioned
+    configuration declares it; "" without one (the sandbox)."""
+    from pilot.config import project_config as _project
+    for _, item in _project.area_components("BACKEND"):
+        for name in item["config_files"]:
+            file = Path(root) / name
+            if file.suffix == ".properties" and file.is_file() and not file.is_symlink():
+                for line in file.read_text("utf-8").splitlines():
+                    key, _, value = line.partition("=")
+                    if key.strip() == "quarkus.http.root-path":
+                        return value.strip()
+    return ""
+
+
 def index(root: Path) -> dict:
     entries = []
+    prefix = http_prefix(root)
     for file in _code_files(root):
         raw = file.read_bytes()
         try:
@@ -75,6 +123,8 @@ def index(root: Path) -> dict:
                            for result, name, params in JAVA_METHOD.findall(src)]
             endpoints = [{"method": METHODS.get(kind, "ANY"),
                           "route": a or b} for kind, a, b in JAVA_MAPPING.findall(src)]
+            endpoints += [{"method": method, "route": route}
+                          for method, route in jax_endpoints(src, prefix)]
         else:
             signatures = ["export:" + name for name in TS_EXPORT.findall(src)]
             if "/app/" in rel and file.name == "page.tsx":
@@ -704,16 +754,19 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
     cutoff_date = (_cutoff_date(root, sha) if any(
         c.get("resolution") == ACCEPTED_RISK for c in closed.values()) else None)
     verified = _verified_closures_at(root, sha, tree, slug)   # CHG-1125
+    product = _destination_at(root, sha, tree, runs, slug)    # CHG-1148
     defects, informed, invalid, closures_applied, accepted = [], [], [], [], []
     verified_applied = []
     ficha_gaps = []   # CHG-0917: FICHA_BRECHA closures, with whether the gap is still there
     confirmed, moved = {}, []   # CHG-1243: every CONFIRMED DEFECT; RECORDED_IN candidates
-    reviews, reviewed_again = _ux_reviews_at(root, sha, tree, slug)   # CHG-1247
+    reviews, reviewed_again = _ux_reviews_at(root, sha, tree, slug, runs, product)   # CHG-1247
     for path in sorted(tree):
         match = report_path.fullmatch(path) or (visual_defects.PATH.fullmatch(path) if path in reviews else None)
         if not match or match.group(1) == slug:
             continue
         request = match.group(1)
+        if _destination_at(root, sha, tree, runs, request) != product:
+            continue   # CHG-1148: an audit of another product's code
         blob = _git(root, "rev-parse", sha + ":" + path).stdout.strip()
         shown = _git_text(root, "show", sha + ":" + path) or ""
         rows = None
@@ -803,7 +856,8 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             closures_applied.append(row)
         else:
             defects.append({**row, "file": m["file"], "area": area, "problem": problem})
-    debts = _rollback_debts_at(root, sha)
+    # CHG-1148: the debt file lists migrations of this repository.
+    debts = _rollback_debts_at(root, sha) if product is None else []
     for debt in debts:
         area, problem = _finding_area(debt["path"], patterns, tree)
         for rule in debt["rule_codes"]:
@@ -817,18 +871,35 @@ def collect_findings(root: Path, commit: str, slug: str) -> dict:
             "verified_closures": verified_applied, "recorded_in": recorded}
 
 
-def _ux_reviews_at(root: Path, sha: str, tree: set, slug: str) -> tuple[set, list[dict]]:
+def _destination_at(root: Path, sha: str, tree: set, runs: str, request: str) -> str | None:
+    """CHG-1148: the product of `request` at `sha`; None: this repository."""
+    path = f"{runs}/{request}/destination.json"
+    if path not in tree:
+        return None
+    try:
+        value = json.loads(_git_text(root, "show", sha + ":" + path) or "")
+        name = value["destination"]
+    except (ValueError, KeyError, TypeError):
+        name = None
+    if not isinstance(name, str) or not name:
+        raise ReuseBlocked("REGISTRO_DESTINO_INCOHERENTE")
+    return name
+
+
+def _ux_reviews_at(root: Path, sha: str, tree: set, slug: str, runs: str, product: str | None) -> tuple[set, list[dict]]:
     """CHG-1247: (records of the UX review in force at `sha`, the DEFECTs of
     the earlier ones). The newest review of a screen measured every criterion
     again, so the findings of an earlier one count as closed: what is still
-    wrong is a finding of the newest."""
+    wrong is a finding of the newest. CHG-1148: only reviews of `product`, so
+    the review of one product never closes what was measured on another."""
     def load(path):
         try:
             return json.loads(_git_text(root, "show", sha + ":" + path) or "")
         except ValueError:
             return None
-    paths = [p for p in sorted(tree) if p.startswith(visual_defects.FOLDER)
-             and p != visual_defects.record_path(slug)]
+    paths = [p for p in sorted(tree) if (m := visual_defects.PATH.fullmatch(p))
+             and p != visual_defects.record_path(slug)
+             and _destination_at(root, sha, tree, runs, m.group(1)) == product]
     current, earlier = visual_defects.current(paths, load)
     closed = []
     for path in earlier:

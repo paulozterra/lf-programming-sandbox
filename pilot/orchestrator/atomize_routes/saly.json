@@ -1,5 +1,5 @@
 {
-  "schema_version": "LF_PROJECT_ATOMIZE_ROUTES_V1",
+  "schema_version": "LF_PROJECT_ATOMIZE_ROUTES_V2",
   "service": "core",
   "routes": {
     "DATA": "core/src/main/resources/db/migration/V{next}__{module}.sql",
@@ -13,5 +13,11 @@
       "core/src/main/java/pe/saly/core/{module_java}/infrastructure/adapter/out/Jpa{class}Repository.java"
     ]
   },
-  "backend_classes": []
+  "backend_classes": [],
+  "area_to_profile": {
+    "DATA": "PERFIL-PROG-DATA-EXP",
+    "BACKEND": "PERFIL-PROG-BACKEND-EXP",
+    "CONTRATO": "PERFIL-PROG-BACKEND-EXP",
+    "INFRA": "PERFIL-PROG-BACKEND-EXP"
+  }
 }

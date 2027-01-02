@@ -40,15 +40,17 @@ BACKEND_AREA="BACKEND"
 FRONTEND_AREA="FRONTEND"
 BACKEND_JOB=BACKEND_AREA.lower()
 FRONTEND_JOB=FRONTEND_AREA.lower()
-BACKEND_COMPONENT=project_config.area_component(BACKEND_AREA,"maven")
-FRONTEND_COMPONENT=project_config.area_component(FRONTEND_AREA,"npm")
+# CHG-1148: this evidence is of this repository's own CI, whichever project is active.
+ROUTE_PROJECT=project_config.LEGACY_COMMANDS_PROJECT
+BACKEND_COMPONENT=project_config.area_component(BACKEND_AREA,"maven",ROUTE_PROJECT)
+FRONTEND_COMPONENT=project_config.area_component(FRONTEND_AREA,"npm",ROUTE_PROJECT)
 BACKEND_ROOT=BACKEND_COMPONENT["root"]
 FRONTEND_ROOT=FRONTEND_COMPONENT["root"]
 # Public product source only; no private metadata, worker/exams or provider
 # operations. The component roots come from the existing project policy.
 PUBLIC_PREFIXES=tuple(sorted({BACKEND_ROOT+"/",FRONTEND_ROOT+"/",
-    *project_config.area_project_roots(BACKEND_AREA),
-    *project_config.area_project_roots(FRONTEND_AREA),
+    *project_config.area_project_roots(BACKEND_AREA,ROUTE_PROJECT),
+    *project_config.area_project_roots(FRONTEND_AREA,ROUTE_PROJECT),
     "db/","contracts/","infra/","docker/",".github/workflows/"}))
 
 def public_path(name):

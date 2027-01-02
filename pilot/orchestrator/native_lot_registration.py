@@ -13,9 +13,11 @@ from __future__ import annotations
 import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
-from pilot.config.project_config import storage_path, storage
+from pilot.config.project_config import is_other_project, project_ref, storage_path, storage
 
 import argparse
+import contextlib
+import copy
 import hashlib
 import importlib.util
 import json
@@ -76,7 +78,7 @@ def load(folder: Path, name: str) -> dict:
         blocked("CP34_INPUT_INVALID:" + name)
 
 
-def verify_handoffs(root: Path, lots: dict, proofs: list[dict]) -> set[str]:
+def verify_handoffs(root: Path, lots: dict, proofs: list[dict], tip: str = "HEAD") -> set[str]:
     """A dependent lot never unlocks based on caller-supplied IDs alone.
 
     CP3.4 validates only explicit, existing merge evidence. The later CP3.6
@@ -100,14 +102,16 @@ def verify_handoffs(root: Path, lots: dict, proofs: list[dict]) -> set[str]:
             blocked("CP34_HANDOFF_PROOF_INVALID")
         # Prove SHA is on current HEAD history (caller should work on main
         # containing the predecessor merge), not just any reachable object.
-        git(root, "merge-base", "--is-ancestor", sha, "HEAD")
+        git(root, "merge-base", "--is-ancestor", sha, tip)
         for path in files:
             git(root, "cat-file", "-e", f"{sha}:{path}")
         completed.add(lot_id)
     return completed
 
 
-def choose(root: Path, request: str, lot_id: str, proofs: list[dict]):
+def choose(root: Path, request: str, lot_id: str, proofs: list[dict], remote: dict | None = None):
+    """`remote` (composite_lot.begin, CHG-1145): the lot's code and its
+    predecessors' merges are the product's, not the route's."""
     folder = storage_path("requests_root", root=root) / request
     if folder.is_symlink() or not folder.is_dir():
         blocked("CP34_RUN_INVALID")
@@ -116,13 +120,32 @@ def choose(root: Path, request: str, lot_id: str, proofs: list[dict]):
         blocked("CP34_LOTS_NOT_PLANNED")
     if state.get("lots_sha256") != hashlib.sha256(canonical(lots)).hexdigest():
         blocked("CP34_LOTS_SHA_DRIFT")
-    completed = verify_handoffs(root, lots, proofs)
+    completed = (verify_handoffs(root, lots, proofs) if remote is None else
+                 verify_handoffs(remote["product"], lots, proofs, remote["record"]["product_sha"]))
     candidates = {lot["id"]: lot for lot in next_ready(lots, completed)}
     if lot_id not in candidates:
         blocked("CP34_DEPENDENCY_NOT_VERIFIED")
     lot = candidates[lot_id]
     return folder, lot, map_profile(lot["profile_code"], lot["area"]), real_write_paths(
-        root, lot["area"], lot["write_paths"], lot=lot)
+        root if remote is None else remote["source"], lot["area"], lot["write_paths"], lot=lot)
+
+
+@contextlib.contextmanager
+def lot_source(root: Path, request: str, task_name: str, *, fetch=None):
+    """CHG-1145: None for a lot of the sandbox (nothing is read or changed);
+    for a remote one, what composite_lot.begin gives, with the product's
+    configuration active meanwhile."""
+    import tempfile
+    from pilot.orchestrator import composite_lot, composite_source
+    with tempfile.TemporaryDirectory(prefix="cp34-remote-") as tmp:
+        try:
+            found = composite_lot.remote_destination(root, request)
+            if found is not None:
+                found = composite_lot.begin(root, request, task_name, Path(tmp), fetch=fetch)
+        except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+            blocked("CP34_" + str(exc))
+        with composite_lot.active(None if found is None else found["project"]):
+            yield found
 
 
 def verify_holdout(root: Path, name: str, config: dict) -> tuple[str, str]:
@@ -250,7 +273,8 @@ FIT_ROUNDS = 4
 
 def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[str],
                              task_name: str, template: dict, project: str, *,
-                             ekb_lookup=None) -> tuple[dict, dict[str, bytes], dict]:
+                             ekb_lookup=None, request_root: Path | None = None
+                             ) -> tuple[dict, dict[str, bytes], dict]:
     """The lot's registered context, within the Worker's budget (CHG-0893).
 
     Same files as before for every lot that fits. When it would not fit,
@@ -266,6 +290,13 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     browser gate's source is read in the repository by path and sha256. If the rest alone exceeds the budget, the registration stops
     here, before any commit.
     """
+    # CHG-1145: of a remote lot, `root` is its composed workspace and
+    # `request_root` the route, where the request's folder and history are.
+    remote_extra = {} if request_root is None else {"request_root": request_root}
+    # CHG-1144 (D6): an exam or a call that names another project of the route
+    # never registers this one's lot.
+    if is_other_project(project):
+        blocked("CP34_PROJECT_REF_MISMATCH")
     budget = template["task_spec"].get("max_context_bytes", 240000)
     template_context = list(template["task_spec"].get("context_path_patterns", []))
     from reuse_view import REPORT as REUSE_REPORT
@@ -287,7 +318,7 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
         return register(
             template, project=project, area=lot["area"], lot_paths=paths, task_name=task_name,
             budget=budget, root=root, persist=False,
-            requirement_ids=examinable_requirements(lot), **extra, ekb_markdown=ekb,
+            requirement_ids=examinable_requirements(lot), **extra, **remote_extra, ekb_markdown=ekb,
             ekb_manifest=ekb_manifest)
 
     def log(**row):
@@ -371,7 +402,8 @@ def lot_context_registration(root: Path, folder: Path, lot: dict, paths: list[st
     # F4.3 (CHG-0791): a variant/successor also receives the memory of this
     # same task in this same request. Gated by LF_REQUEST_MEMORY=1 (trusted
     # CP3.6 step only); it never blocks the registration.
-    memory, memory_status = _lot_request_memory(root, folder, lot, task_name, output, artifacts)
+    memory, memory_status = _lot_request_memory(
+        root if request_root is None else request_root, folder, lot, task_name, output, artifacts)
     log(request_memory=memory_status)
     # With the memory first; if the context exceeds the budget, once more
     # without it (the memory is advisory and never blocks a registration).
@@ -502,13 +534,21 @@ def _lot_request_memory(root: Path, folder: Path, lot: dict, task_name: str,
 
 def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
                  paths: list[str], task_name: str, template: dict,
-                 holdout: dict, *, template_path: str | None = None) -> dict:
+                 holdout: dict, *, template_path: str | None = None,
+                 remote: dict | None = None) -> dict:
     spec, base = common(root, folder, lot, mapped, paths, task_name, template)
     sha, ref = verify_holdout(root, task_name, holdout)
     # CHG-0893: EKB, memory and the Worker's exact context count, in one place
     # the route rehearsal can also run without a holdout.
+    reading, extra = root, {}
+    if remote is not None:
+        # CHG-1145: the code the Worker will see, at the base it was composed at.
+        reading, extra = remote["source"], {"request_root": root}
+        template = copy.deepcopy(template)
+        template["task_spec"]["base_head_sha"] = remote["base"]
     output, artifacts, _statuses = lot_context_registration(
-        root, folder, lot, paths, task_name, template, holdout.get("project_ref", route_identity.PROJECT_REF))
+        reading, folder, lot, paths, task_name, template,
+        holdout.get("project_ref", project_ref()), **extra)
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)
@@ -537,7 +577,8 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
         stamp_path = template_path
         stamp_sha = hashlib.sha256(canonical(source_spec)).hexdigest()
     write_native_registration(root, task_name, native_file, enriched, sha, ref,
-                              stamp_path, stamp_sha)
+                              stamp_path, stamp_sha,
+                              **({} if remote is None else {"composite": remote["record"]}))
     return {"status": "CONTEXT_CREATED_NOT_COMMITTED", "task_name": task_name,
             "lot_id": lot["id"], "base_head_sha": base,
             "profile": mapped, "write_paths": paths,
@@ -546,8 +587,62 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
             "production_authority": False}
 
 
+def _remote_lot(root: Path, task_name: str) -> dict | None:
+    """The registration's remote lot, checked against its request's
+    destination; None for a lot of the sandbox."""
+    from pilot.orchestrator import composite_lot
+    try:
+        return composite_lot.resolve(root, task_name)
+    except composite_lot.CompositeLotBlocked as exc:
+        blocked("CP34_" + str(exc))
+
+
+def _seal_remote(root: Path, task_name: str, spec: dict, remote: dict, head: str,
+                 fetch) -> tuple[dict, dict]:
+    """CHG-1145: compose the workspace with the context committed at `head`
+    and the same product commit the registration read."""
+    import tempfile
+    from pilot.orchestrator import composite_lot, composite_source
+    with tempfile.TemporaryDirectory(prefix="cp34-seal-") as tmp:
+        try:
+            product = (fetch or composite_lot.fetch_on_main)(
+                remote["product_repo"], remote["product_sha"], Path(tmp) / "product.git")
+            record, base = composite_lot.seal(
+                root, task_name, destination=remote["destination"], product=product,
+                product_sha=remote["product_sha"], route_sha=head, output=Path(tmp) / "source")
+        except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+            blocked("CP34_" + str(exc))
+        _path_order(Path(tmp) / "source", ())
+        sealed = dict(spec, base_head_sha=base,
+                      source_snapshot_sha256=source_snapshot_sha256(Path(tmp) / "source"))
+    return sealed, {"composite": record}
+
+
+@contextlib.contextmanager
+def _base_tree(root: Path, base: str, task_name: str, remote: dict | None, tmp: Path, fetch):
+    """The tree the Worker will hash: the route's commit in a worktree or, for
+    a remote lot, the composition of its record (it must give `base`)."""
+    source = tmp / "source"
+    if remote is not None:
+        from pilot.orchestrator import composite_lot, composite_source
+        try:
+            composite_lot.prepare(root, task_name, source, fetch=fetch)
+        except (composite_lot.CompositeLotBlocked, composite_source.CompositeError) as exc:
+            blocked("CP34_" + str(exc))
+        yield source
+        return
+    # The Worker hashes the base source tree. Never export from the control
+    # checkout containing the newer sealed registration commit.
+    git(root, "worktree", "add", "--detach", str(source), base)
+    try:
+        yield source
+    finally:
+        git(root, "worktree", "remove", "--force", str(source))
+
+
 def seal_lot(root: Path, folder: Path, lot: dict, mapped: dict,
-             paths: list[str], task_name: str, template: dict, holdout: dict) -> dict:
+             paths: list[str], task_name: str, template: dict, holdout: dict, *,
+             fetch=None) -> dict:
     """After committing generated context, pin the native task to that commit.
 
     This deliberately precedes any export. The seal itself must be committed
@@ -564,7 +659,10 @@ def seal_lot(root: Path, folder: Path, lot: dict, mapped: dict,
     if git(root, "status", "--porcelain"):
         blocked("CP34_WORKTREE_NOT_CLEAN")
     head = git(root, "rev-parse", "HEAD")
-    old = spec.get("base_head_sha")
+    # CHG-1145: a remote lot's base is a composed commit; the route's commit it
+    # was registered at is in its record.
+    remote = _remote_lot(root, task_name)
+    old = spec.get("base_head_sha") if remote is None else remote["route_sha"]
     if old == head or not SHA40.fullmatch(old or ""):
         blocked("CP34_SEAL_BASE_INVALID")
     if git(root, "merge-base", "--is-ancestor", old, head):
@@ -575,22 +673,27 @@ def seal_lot(root: Path, folder: Path, lot: dict, mapped: dict,
         git(root, "cat-file", "-e", f"{head}:.lf/worker-context/{task_name}/{name}")
     # CHG-1202: the committed tree the Worker will list, as it lists it.
     _path_order(root, ())
-    sealed = dict(spec, base_head_sha=head,
-                  source_snapshot_sha256=source_snapshot_sha256(root))
+    composite = {}
+    if remote is None:
+        sealed = dict(spec, base_head_sha=head,
+                      source_snapshot_sha256=source_snapshot_sha256(root))
+    else:
+        sealed, composite = _seal_remote(root, task_name, spec, remote, head, fetch)
     # Validate the sealed input against the identical Worker parser used in
     # native_run; registration-time SHA mutations cannot bypass T16.
     validate_template_worker({"task_spec": sealed}, lot["area"])
     payload = native_registration_bytes(sealed, sha, ref, task_name,
                                         record.get("template_path"),
-                                        record.get("template_sha256"))
+                                        record.get("template_sha256"), **composite)
     task_file.write_bytes(payload)
-    return {"status": "SEALED_NEEDS_COMMIT", "base_head_sha": head,
+    return {"status": "SEALED_NEEDS_COMMIT", "base_head_sha": sealed["base_head_sha"],
             "native_task": task_file.relative_to(root).as_posix(),
             "production_authority": False}
 
 
 def export_lot(root: Path, folder: Path, lot: dict, mapped: dict,
-               paths: list[str], task_name: str, template: dict, holdout: dict) -> dict:
+               paths: list[str], task_name: str, template: dict, holdout: dict, *,
+               fetch=None) -> dict:
     sha, ref = verify_holdout(root, task_name, holdout)
     record = load(WORKER / "native_tasks", task_name + ".json")
     spec = record.get("task_spec")
@@ -604,9 +707,11 @@ def export_lot(root: Path, folder: Path, lot: dict, mapped: dict,
         blocked("CP34_BASE_INVALID")
     # The native Worker reads the base commit, not the present checkout. The
     # three generated files MUST be in that base before export.
+    remote = _remote_lot(root, task_name)
+    committed = base if remote is None else remote["route_sha"]
     for name in ("profile.md", "skills.md", "receipt.json"):
         rel = f".lf/worker-context/{task_name}/{name}"
-        git(root, "cat-file", "-e", f"{base}:{rel}")
+        git(root, "cat-file", "-e", f"{committed}:{rel}")
     if git(root, "status", "--porcelain"):
         blocked("CP34_WORKTREE_NOT_CLEAN")
     pack_dir = folder / "proposal_requests"
@@ -618,11 +723,7 @@ def export_lot(root: Path, folder: Path, lot: dict, mapped: dict,
     # Temporary specs never enter the git repository or the proposal pack.
     import tempfile
     with tempfile.TemporaryDirectory(prefix="cp34-source-") as tmp:
-        source = Path(tmp) / "source"
-        # The Worker hashes the base source tree. Never export from the control
-        # checkout containing the newer sealed registration commit.
-        git(root, "worktree", "add", "--detach", str(source), base)
-        try:
+        with _base_tree(root, base, task_name, remote, Path(tmp), fetch) as source:
             raw_spec = Path(tmp) / "task.json"
             raw_spec.write_bytes(canonical(spec))
             try:
@@ -636,8 +737,6 @@ def export_lot(root: Path, folder: Path, lot: dict, mapped: dict,
                     message)
                 blocked("CP34_EXPORT_" + match.group(1)
                         if match else "CP34_EXPORT_FAILED")
-        finally:
-            git(root, "worktree", "remove", "--force", str(source))
     request = {"schema_version": "CP34_NATIVE_PROPOSAL_REQUEST_V1",
                "status": "PROPOSAL_REQUEST_ONLY",
                "task_name": task_name, "lot_id": lot["id"],
@@ -674,19 +773,20 @@ def main() -> int:
     args = ap.parse_args()
     try:
         proofs = [json.loads(path.read_text("utf-8")) for path in args.handoff_proof]
-        folder, lot, mapped, paths = choose(
-            args.root, args.request_id, args.lot_id, proofs)
         template = json.loads(args.template.read_text("utf-8"))
         metadata = json.loads(args.holdout_metadata.read_text("utf-8"))
-        if args.phase == "register":
-            result = register_lot(args.root, folder, lot, mapped, paths,
+        with lot_source(args.root, args.request_id, args.task_name) as remote:
+            folder, lot, mapped, paths = choose(
+                args.root, args.request_id, args.lot_id, proofs, remote)
+            if args.phase == "register":
+                result = register_lot(args.root, folder, lot, mapped, paths,
+                                      args.task_name, template, metadata, remote=remote)
+            elif args.phase == "seal":
+                result = seal_lot(args.root, folder, lot, mapped, paths,
                                   args.task_name, template, metadata)
-        elif args.phase == "seal":
-            result = seal_lot(args.root, folder, lot, mapped, paths,
-                              args.task_name, template, metadata)
-        else:
-            result = export_lot(args.root, folder, lot, mapped, paths,
-                                args.task_name, template, metadata)
+            else:
+                result = export_lot(args.root, folder, lot, mapped, paths,
+                                    args.task_name, template, metadata)
     except (NativeLotBlocked, ContextBlocked, OSError, ValueError, KeyError) as exc:
         print("CP34_BLOCKED:" + str(exc), file=sys.stderr)
         return 1

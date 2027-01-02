@@ -175,8 +175,8 @@ def test_feedback_scope_counts_only_the_bot(monkeypatch):
 
 def test_exam_rehearsal_default_project_is_the_same():
     source = (ROOT / "pilot/worker_v08/exam_rehearsal.py").read_text("utf-8")
-    assert source.count('isinstance(meta.get("project_ref"), str) else route_identity.PROJECT_REF') == 1
-    assert load("pilot/worker_v08/exam_rehearsal.py").route_identity.PROJECT_REF == OLD_PROJECT
+    assert source.count('isinstance(meta.get("project_ref"), str) else project_ref()') == 1   # CHG-1148
+    assert load("pilot/worker_v08/exam_rehearsal.py").project_ref() == OLD_PROJECT
 
 
 def test_infra_retry_default_repository_is_the_same(monkeypatch):
@@ -398,6 +398,8 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                 "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py",
                 # CHG-1218 (E1-b): the destinations reader loads it by path.
                 "pilot/config/destinations.py",
+                # CHG-1144: project_ref() reads the sandbox's name from it.
+                "pilot/config/project_config.py",
                 # CHG-1219 (E1-c): the destination gate loads it by path.
                 "pilot/orchestrator/request_destination.py",
                 # CHG-1225 (E2-e): the destination draft reads it through that gate.

@@ -709,8 +709,13 @@ def verify_generated_content(api, pr, paths, kind):
                 staging = Path(temp) / storage()["requests_root"] / slug
                 staging.mkdir(parents=True)
                 (staging / "request.md").write_bytes(original.stdout)
-                run_f4(Path(temp), slug=slug, fixtures=fixture,
-                       finding_areas=finding_areas(collected))
+                # CHG-1148: a request of another product was analysed under its
+                # configuration (t7_entry.admit); the sandbox's, as always.
+                from pilot.orchestrator import composite_lot
+                remote = composite_lot.remote_destination(root, slug)
+                with composite_lot.active(None if remote is None else remote[1]["project"]):
+                    run_f4(Path(temp), slug=slug, fixtures=fixture,
+                           finding_areas=finding_areas(collected))
                 expected = (staging / "analysis.json").read_bytes()
             if _content(api, path, head) != expected:
                 block("GENERATED_CONTENT_DRIFT")

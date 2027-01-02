@@ -1,0 +1,38 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1325",
+  "title": "La etapa UX no detiene un pedido sin pantallas de un producto sin componente web",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Hallazgo sobre CHG-1148 (31/12/2026): con la fecha completa de un pedido real, T7 se detiene con ETAPA_UX_INDETERMINADA."
+  },
+  "reason": "La etapa UX de T7 validaba la especificación visual de la ficha antes de mirar si el plan tiene pantallas. Esa validación busca el componente web del proyecto activo, y el perfil de `saly` solo tiene el servicio. Un pedido real, con fecha completa, corre en modo ENFORCED y se detenía aunque solo tuviera lotes de datos o de servicio. La prueba de CHG-1148 usaba una fecha corta, que deja la etapa en SHADOW y convierte el fallo en un aviso.\n\n**Qué cambia:**\n- `t7_stage.py`: si el plan no tiene lote FRONTEND y el proyecto no tiene componente web, no se valida la especificación visual ni se arma el registro visual. El resultado es `NOT_APPLICABLE`, como en el sandbox.\n- La prueba de CHG-1148 usa fecha completa y el texto de un pedido real (`implementa …`).\n\n**Regla 8.** Nada se retira. En el sandbox el resultado y el registro visual son los mismos. Un plan con pantallas en un producto sin componente web se sigue deteniendo.\n\n**Probado en local.** El T7 completo de un pedido de `saly` sobre un producto de prueba, con el selector real en PostgreSQL: llega a `LOTS_PLANNED` con el arreglo y se detiene sin él.\n\n**Sin probar.** El CI de GitHub y un pedido real de `saly`, que sigue apagado.\n\n**Límite.** Un pedido de `saly` con pantallas se detiene hasta que su perfil declare el componente web. Los activos de su ficha apuntan hoy a la carpeta del sandbox.\n\n**Aprobación del owner.** 01/01/2027, 18:56 (Lima): integrar los once cambios de CHG-1144 a CHG-1325, de uno en uno, con `saly` apagado. Aceptó que ocho no tienen ensayo propio, que CHG-1322 solo se comprueba después de integrarse y que en CHG-1323 no se vio un lote nuevo con el programador real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/test_chg1148_remote_t7.py",
+      "pilot/ux/t7_stage.py",
+      "pilot/ux/test_chg1325_product_without_screens.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1325.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1759"
+  }
+}

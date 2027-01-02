@@ -656,8 +656,34 @@ jobs:
         run: python3 -m pytest -q pilot/worker_v08/test_chg1140_stack_pins.py -p no:cacheprovider
       - name: CHG-1141 write scope per project (E3 B2)
         run: python3 -m pytest -q pilot/orchestrator/test_chg1141_project_scope.py -p no:cacheprovider
+      - name: CHG-1144 name, prefixes and profile of a lot per project (E3 D6)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1144_project_identity.py -p no:cacheprovider
       - name: CHG-1142 composed workspace of a remote lot
         run: python3 -m pytest -q pilot/orchestrator/test_chg1142_composite_lot.py
+      - name: CHG-1145 registration of a remote lot from its product (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1145_remote_registration.py -p no:cacheprovider
+      - name: CHG-1146 exam of a remote lot on its product's code (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1146_remote_exam.py -p no:cacheprovider
+      - name: CHG-1147 integration and chain of a remote lot (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1147_remote_chain.py -p no:cacheprovider
+      - name: CHG-1148 T7 of a request on its product's code (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -p no:cacheprovider
+      - name: CHG-1149 migration cycle of a product's DATA lot (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1149_flyway_goal.py -p no:cacheprovider
+      - name: CHG-1248 a product's build runs apart from what the exam's key trusts (real unit, hostile program)
+        env:
+          LF_PRODUCT_ISOLATION_REAL: "YES"
+        run: python3 -m pytest -q pilot/worker_v08/test_chg1248_product_isolation.py -p no:cacheprovider
+      - name: CHG-1322 a product's code runs apart also with its exam open (original Worker in the real unit)
+        env:
+          LF_PRODUCT_ISOLATION_REAL: "YES"
+        run: python3 -m pytest -q pilot/worker_v08/test_chg1322_isolated_worker.py -p no:cacheprovider
+      - name: CHG-1323 a PASS delivers the patch of its proposal
+        run: python3 -m pytest -q pilot/worker_v08/test_chg1323_verified_delivery.py -p no:cacheprovider
+      - name: CHG-1324 a process that changes of project does not answer with the other one's folders
+        run: python3 -m pytest -q pilot/worker_v08/test_chg1324_project_memory.py -p no:cacheprovider
+      - name: CHG-1325 the UX stage of a product without web component
+        run: python3 -m pytest -q pilot/ux/test_chg1325_product_without_screens.py -p no:cacheprovider
       - name: CHG-1143 branch of a verified lot in its product
         run: python3 -m pytest -q pilot/orchestrator/test_chg1143_remote_branch.py
       - name: T54 phase 2 storage equivalence and safety tests
@@ -1653,6 +1679,10 @@ jobs:
           python3 -m pytest -q pilot/orchestrator/test_t72_dependencies.py -k 'test_confirmed_dependency_reaches_real_plan_lots or test_mixed_frontend_build_and_backend_reuse_plans_without_phantom_lot' -p no:cacheprovider
           python3 -m pytest -q pilot/orchestrator/test_t9_3_e2e.py -p no:cacheprovider
           python3 -m pytest -q pilot/orchestrator/test_atomize.py pilot/orchestrator/test_atomize_modules.py pilot/orchestrator/test_contract_t2.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_t3_infra.py pilot/orchestrator/test_t4_pipeline.py pilot/orchestrator/test_t5_pipeline.py -p no:cacheprovider
+      - name: "CHG-1144: the real selector plans a product's request with its own name and folders"
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1144_project_identity.py -p no:cacheprovider -rs
+      - name: "CHG-1148: T7 plans a product's request on its own code with the real selector"
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -k plans_a_product_request -p no:cacheprovider -rs
       - name: A9 regression suites; T2 three-case test supersedes old two-area T1-A check
         env:
           T1A_ARTIFACT_DIR: ${{ runner.temp }}/t1a

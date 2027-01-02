@@ -104,12 +104,46 @@ def _rules():
     if path.is_symlink() or not path.is_file():
         raise AtomBlocked("ATOM_ROUTES_PROJECT_MISSING:" + name)
     own = json.loads(path.read_text("utf-8"))
-    if (set(own) != {"schema_version", "service", "routes", "backend_classes"}
-            or own["schema_version"] != "LF_PROJECT_ATOMIZE_ROUTES_V1"
-            or not isinstance(own["routes"], dict) or not isinstance(own["backend_classes"], list)):
+    if (set(own) != {"schema_version", "service", "routes", "backend_classes",
+                    "area_to_profile"}
+            or own["schema_version"] != "LF_PROJECT_ATOMIZE_ROUTES_V2"
+            or not isinstance(own["routes"], dict) or not isinstance(own["backend_classes"], list)
+            or not isinstance(own["area_to_profile"], dict)):
         raise AtomBlocked("ATOM_ROUTES_PROJECT_INVALID:" + name)
     return {**rules, "service": own["service"], "routes": own["routes"],
-            "backend_classes": own["backend_classes"]}
+            "backend_classes": own["backend_classes"],
+            "project_patterns": _own_patterns(rules, name),
+            "profile_resolution": {**rules["profile_resolution"],
+                                   "project_ref": project_config.project_ref(name),
+                                   "area_to_profile": own["area_to_profile"]}}
+
+
+def _routes_ref():
+    """CHG-1148: the file that declares where the active project's code goes."""
+    from pilot.config import project_config
+    name = project_config.active_project(root=project_config.CONFIG_ROOT)
+    return ("pilot/orchestrator/" + RULES.name if name == project_config.LEGACY_COMMANDS_PROJECT
+            else f"pilot/orchestrator/atomize_routes/{name}.json")
+
+
+def _own_patterns(rules, name):
+    """CHG-1144 (D6): a product's path prefix per area is the one its project
+    configuration declares; two or none cannot name the area of a file."""
+    from pilot.config import project_config
+    patterns = {}
+    for area in rules["order"]:
+        found = project_config.area_project_roots(area, name)
+        if len(found) != 1:
+            raise AtomBlocked("ATOM_PROJECT_PATTERN_AMBIGUOUS:" + area)
+        patterns[area] = found[0]
+    return patterns
+
+
+def _rules_sha256(rules):
+    """The sandbox keeps the digest of the shared file; a product's rules also
+    come from its own files, so its digest covers the rules in effect."""
+    raw = RULES.read_bytes() if rules == _shared_rules() else canonical(rules)
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _project_file_limit() -> int:
@@ -387,7 +421,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
                     "scope_id": {"source": "A9.scope_proposals", "value": scope_id},
                     "front_id": {"source": "A9.material_fronts", "value": front["front_id"]},
                     "area": area_source,
-                    "paths": {"source": "pilot/orchestrator/atomize_rules_v1.json",
+                    "paths": {"source": _routes_ref(),
                               "route": area, "functional_module": module,
                               "java_package_token": _java_module(module) if area == "BACKEND" else None},
                     "business_outcome": {"source": "A9.requirements",
@@ -483,7 +517,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
     # only if checked-out manifests/configuration lack a required dependency.
     from pilot.orchestrator import infra_lot
     try:
-        infra = infra_lot.infra_atom(package, rows)
+        infra = infra_lot.infra_atom(package, rows, infra_lot.base_root(root))
     except infra_lot.DependencyBlocked as exc:
         raise AtomBlocked(str(exc)) from exc
     if infra is not None:
@@ -532,7 +566,7 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
            if reuse_assessment is not None else {}),
         "schema_version": "T1_ATOMIZED_INPUTS_V1",
         "simulation_only": True,
-        "project_ref": route_identity.PROJECT_REF,
+        "project_ref": rules["profile_resolution"]["project_ref"],
         "target_binding": {
             "repo_full_name": REPO,
             "base_head_sha": base_head_sha,
@@ -540,5 +574,5 @@ def atomize(package, root, base_head_sha, *, run, reuse_assessment=None):
         },
         "atoms": rows,
         "provenance": provenance,
-        "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(),
+        "rules_sha256": _rules_sha256(rules),
     }

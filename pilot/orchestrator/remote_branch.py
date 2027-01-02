@@ -6,8 +6,8 @@ paths, only added or modified files, never a folder of the route.
 `publish` creates `lf/<request>/<task>` there: it never forces, never writes
 another branch and repeating it changes nothing.
 
-Nobody calls it yet. It holds no credential: the caller hands over `push`, and
-the permission to write in another repository is E4's. With the destination
+CP3.5 calls it (CHG-1147) without `push`: it holds no credential, the caller
+hands it over, and the permission to write in another repository is E4's. With the destination
 off, or without `push`, it stops before touching anything.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
 
 import hashlib
+import re
 import tempfile
 from pathlib import Path
 from typing import Callable
@@ -82,15 +83,30 @@ def build(product: Path, product_sha: str, patch: bytes, *, request: str, task: 
         cs._regular(cs._tree(product, tree, *changed))
     except cs.CompositeError:
         _deny("REMOTE_BRANCH_SCOPE_INVALID")
-    # The product commit's own date: the same input gives the same SHA.
-    date = _git(product, "REMOTE_BRANCH_GIT_FAILED", "show", "-s", "--format=%ct", product_sha).decode().strip()
     patch_sha = hashlib.sha256(patch).hexdigest()
-    commit = _git(product, "REMOTE_BRANCH_GIT_FAILED", "commit-tree", tree, "-p", product_sha,
-                  data=f"{task}: lote verificado\n\nLF-Patch-SHA256: {patch_sha}\n".encode(),
-                  extra={**IDENTITY, "GIT_AUTHOR_DATE": f"{date} +0000",
-                         "GIT_COMMITTER_DATE": f"{date} +0000"}).decode("ascii").strip()
+    commit = _lot_commit(product, tree, product_sha, task, patch_sha)
     return {"branch": branch, "commit": commit, "base": product_sha, "patch_sha256": patch_sha,
             "changed_paths": sorted(changed)}
+
+
+def _lot_commit(product: Path, tree: str, product_sha: str, task: str, patch_sha: str) -> str:
+    # The product commit's own date: the same input gives the same SHA.
+    date = _git(product, "REMOTE_BRANCH_GIT_FAILED", "show", "-s", "--format=%ct", product_sha).decode().strip()
+    return _git(product, "REMOTE_BRANCH_GIT_FAILED", "commit-tree", tree, "-p", product_sha,
+                data=f"{task}: lote verificado\n\nLF-Patch-SHA256: {patch_sha}\n".encode(),
+                extra={**IDENTITY, "GIT_AUTHOR_DATE": f"{date} +0000",
+                       "GIT_COMMITTER_DATE": f"{date} +0000"}).decode("ascii").strip()
+
+
+def is_lot_commit(product: Path, commit: str, product_sha: str, task: str) -> bool:
+    """CHG-1147: `commit` is one `build` makes for `task` over `product_sha`:
+    made again from its tree and the patch it names, it has the same SHA."""
+    body = _git(product, "REMOTE_BRANCH_GIT_FAILED", "show", "-s", "--format=%B", commit).decode("utf-8", "replace")
+    named = re.fullmatch(re.escape(task) + r": lote verificado\n\nLF-Patch-SHA256: ([0-9a-f]{64})\n*", body)
+    if named is None:
+        return False
+    tree = _git(product, "REMOTE_BRANCH_GIT_FAILED", "rev-parse", commit + "^{tree}").decode("ascii").strip()
+    return _lot_commit(product, tree, product_sha, task, named.group(1)) == commit
 
 
 def publish(product: Path, built: dict, *, destination: str, root: Path = destinations.ROOT,

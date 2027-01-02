@@ -702,6 +702,33 @@ def stack_pins(project: str | None = None) -> dict[str, str] | None:
     return None if found is None else dict(found)
 
 
+def project_ref(project: str | None = None) -> str:
+    """CHG-1144 (D6): the name the route's records give the project. The
+    sandbox keeps the historical one (route_identity.PROJECT_REF, pinned in the
+    selector and in every stored record); a product uses its own project id."""
+    name = active_project(root=CONFIG_ROOT) if project is None else project
+    if name != LEGACY_COMMANDS_PROJECT:
+        load(name, root=CONFIG_ROOT)
+        return name
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "lf_route_identity", Path(__file__).resolve().parent / "route_identity.py")
+    identity = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(identity)
+    return identity.PROJECT_REF
+
+
+def is_other_project(value: object) -> bool:
+    """True when `value` names a project of the route that is not the active
+    one, or, for a product, anything but its own name. The sandbox's stored
+    records keep whatever historical name they carry."""
+    if active_project(root=CONFIG_ROOT) != LEGACY_COMMANDS_PROJECT:
+        return value != project_ref()
+    return (isinstance(value, str) and value != LEGACY_COMMANDS_PROJECT
+            and bool(PROJECT_ID.fullmatch(value))
+            and (CONFIG_ROOT / CONFIG_DIR / (value + ".json")).is_file())
+
+
 # T54 phase 3a accessors: configuration always from the code repository.
 def _repo_config(project: str | None = None) -> dict:
     name = active_project(root=CONFIG_ROOT) if project is None else project

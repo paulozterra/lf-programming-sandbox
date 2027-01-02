@@ -415,6 +415,7 @@ jobs:
           NATIVE_SHA: ${{ steps.source.outputs.proposal_sha }}
           NATIVE_ATTEMPT: ${{ steps.history.outputs.attempt }}
           MANUAL_ROUTE_RETRY: ${{ inputs.route_retry }}
+          REMOTE: ${{ steps.workspace.outputs.remote }}
         shell: bash
         run: |
           set -euo pipefail
@@ -426,6 +427,12 @@ jobs:
                 --run-id "$GITHUB_RUN_ID" --output "$RUNNER_TEMP/native-format-public")
           if [ "$MANUAL_ROUTE_RETRY" = "true" ]; then
             args+=(--route-retry)
+          fi
+          # CHG-1248: this runs the product's build before the exam's key is
+          # used; a product of another repository runs apart, on copies.
+          if [ "$REMOTE" = "true" ]; then
+            python3 control/pilot/worker_v08/product_isolation.py format -- "${args[@]}"
+            exit 0
           fi
           env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" \
             XDG_CONFIG_HOME="$scratch" LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 \
@@ -563,6 +570,7 @@ jobs:
           NATIVE_RUN_ID: ${{ github.run_id }}
           NATIVE_PROPOSAL_SHA: ${{ steps.source.outputs.proposal_sha }}
           MANUAL_ROUTE_RETRY: ${{ inputs.route_retry }}
+          REMOTE: ${{ steps.workspace.outputs.remote }}
         shell: bash
         run: |
           set -euo pipefail
@@ -572,7 +580,18 @@ jobs:
           if [ "$MANUAL_ROUTE_RETRY" = "true" ]; then
             args+=(--route-retry --proposal-sha "$NATIVE_PROPOSAL_SHA")
           fi
-          python3 control/pilot/worker_v08/native_run.py execute "${args[@]}"
+          # CHG-1322: the code of a product of another repository runs apart.
+          if [ "$REMOTE" = "true" ]; then
+            python3 control/pilot/worker_v08/product_isolation.py worker -- "${args[@]}"
+          else
+            python3 control/pilot/worker_v08/native_run.py execute "${args[@]}"
+          fi
+          # CHG-1323: only after a PASS; a patch that is not the proposal's
+          # fails this step, so it is never uploaded for CP3.5.
+          python3 control/pilot/worker_v08/verified_delivery.py \
+            --control control --source source --proposal proposal \
+            --private "$RUNNER_TEMP/native-private" --task "$NATIVE_TASK" \
+            --attempt "$NATIVE_ATTEMPT" --run-id "$NATIVE_RUN_ID" --proposal-sha "$NATIVE_PROPOSAL_SHA"
       - name: Require durable attempt or trusted NO_ATTEMPT evidence after Worker execution
         if: ${{ always() && (steps.worker.outcome == 'success' || steps.worker.outcome == 'failure') }}
         shell: bash

@@ -474,6 +474,45 @@ def _require_live_task(root: Path, task: str) -> None:
         print(ratelimit_line(), file=sys.stderr)  # M3.3 diagnostic only
 
 
+def remote_lot(root: Path, task: str) -> dict | None:
+    """CHG-1147: the lot's product when it lives in another repository; None
+    for a lot of the sandbox (nothing is read)."""
+    from pilot.orchestrator import composite_lot
+    try:
+        return composite_lot.resolve(root, task)
+    except composite_lot.CompositeLotBlocked as exc:
+        block(str(exc))
+
+
+def publish_remote(root: Path, lot: dict, patch: bytes, allowed: set[str], run_id: int, *,
+                   fetch=None, existing=None, push=None) -> dict:
+    """CHG-1147: the verified patch as the lot's branch in its product
+    (remote_branch), never as a PR of the route. The commit is always built
+    and checked. Writing there needs E4's permission: the workflow has none,
+    so without ``push`` it stops with CP35_REMOTE_BRANCH_NO_PERMISSION and
+    says on stderr which commit it would publish."""
+    from pilot.orchestrator import composite_lot, composite_source, remote_branch
+    try:
+        with tempfile.TemporaryDirectory(prefix="cp35-remote-") as tmp:
+            product = (fetch or composite_lot.fetch_on_main)(
+                lot["product_repo"], lot["product_sha"], Path(tmp) / "product.git")
+            moved = composite_source._git(product, "--literal-pathspecs", "diff", "--name-only",
+                                          lot["product_sha"], "refs/heads/main", "--", *sorted(allowed))
+            if moved.strip():
+                block("TASK_BASE_STALE")
+            built = remote_branch.build(product, lot["product_sha"], patch, request=lot["request"],
+                                        task=lot["task"], allowed=allowed)
+            print("CP35_REMOTE_BRANCH_BUILT:" + json.dumps(built, sort_keys=True), file=sys.stderr)
+            _require_live_task(root, lot["task"])
+            outcome = remote_branch.publish(product, built, destination=lot["destination"], root=root,
+                                            existing=existing, push=push)
+    except (composite_lot.CompositeLotBlocked, composite_source.CompositeError,
+            remote_branch.RemoteBranchBlocked) as exc:
+        block(str(exc))
+    return {**built, "product_repo": lot["product_repo"], "outcome": outcome, "run_id": run_id,
+            "merge_authorized": False}
+
+
 def publish(root: Path, run_id: int, patch: bytes, status: dict, proof: dict) -> dict:
     task = status["task_id"]
     _require_live_task(root, task)
@@ -482,12 +521,15 @@ def publish(root: Path, run_id: int, patch: bytes, status: dict, proof: dict) ->
         block("NATIVE_TASK_UNREGISTERED")
     reg = obj(reg_path.read_bytes())
     base, allowed = allowed_paths(reg)
+    remote = remote_lot(root, task)
     if (status.get("task_pack_sha256") != proof.get("task_pack_sha256")
             or not SHA64.fullmatch(status.get("proposal_sha256", ""))):
         block("NATIVE_PROOF_INVALID")
     main = command(["git", "rev-parse", "HEAD"], cwd=root).decode().strip()
     if main != command(["git", "rev-parse", "origin/main"], cwd=root).decode().strip():
         block("MAIN_NOT_CURRENT")
+    if remote is not None:
+        return publish_remote(root, remote, patch, allowed, run_id)
     branch = f"lf/native-integration/{task}-run-{run_id}"
     patch_hash = hashlib.sha256(patch).hexdigest()
     # Replay (including T46 source_run_id) never bypasses live authorization.

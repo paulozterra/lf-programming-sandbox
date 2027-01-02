@@ -237,10 +237,14 @@ def test_the_cache_gets_the_visible_environment_and_the_disposable_database(lot,
         monkeypatch.setenv(key, value)
     seen = {}
     monkeypatch.setattr(mc, "prepare", lambda source, goals, env: seen.update(goals=goals, env=env) or [])
-    assert cl.cache(lot.control, TASK, lot.tmp) == []
+    with cl.active("saly"):
+        assert cl.fill_cache("saly", TASK, lot.tmp) == []
     assert seen["goals"] == mc.lot_prepare_commands("BACKEND", "saly") != []
     assert seen["env"]["FLYWAY_URL"] == seen["env"]["DB_URL"] and seen["env"]["FLYWAY_USER"] == "pilot"
     assert "GH_TOKEN" not in seen["env"]
+    apart = []                                    # CHG-1248: the Worker runs it apart
+    monkeypatch.setattr(cl, "isolated_cache", lambda *a: apart.append(a) or [])
+    assert cl.cache(lot.control, TASK, lot.tmp) == [] and apart == [(lot.control, "saly", TASK, lot.tmp)]
 
 
 def test_the_format_check_keeps_the_lot_s_project_and_the_cache_runs_before_the_attempt():

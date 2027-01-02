@@ -622,6 +622,12 @@
 | CHG-1141 | ADDITIVE | E3 B2: cada proyecto declara qué rutas y cuántas puede escribir un lote; saly deja de chocar con las listas del sandbox |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1722 |
 | CHG-1142 | ADDITIVE | E3 B3: el Worker arma el espacio de trabajo de un lote cuyo producto vive en otro repositorio |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1723 |
 | CHG-1143 | ADDITIVE | E3 B4: rama de un lote verificado en el repositorio de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1725 |
+| CHG-1144 | ADDITIVE | E3 D6: el nombre, las carpetas y el perfil del programador salen del proyecto activo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1735 |
+| CHG-1145 | ADDITIVE | E3: el registro, el sello y el paquete de un lote de otro repositorio salen del código de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1738 |
+| CHG-1146 | ADDITIVE | E3: el examen de un lote de otro repositorio se escribe, se comprueba y se ensaya con el código de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1740 |
+| CHG-1147 | ADDITIVE | E3: integración de un lote en el repositorio de su producto y paso al lote siguiente, sin escribir todavía |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1742 |
+| CHG-1148 | ADDITIVE | E3: T7 analiza y planifica un pedido con el código de su producto, y se quitan los nombres fijos que quedaban |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1744 |
+| CHG-1149 | ADDITIVE | E3: el ciclo de migración, reversa y migración de un lote de datos usa el Flyway de su producto |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1745 |
 | CHG-1150 | ADDITIVE | Un lote cuyo último intento pasó deja de ser trabajo del programador Claude |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1542 |
 | CHG-1151 | ADDITIVE | Ficha SBX-SALY-HOME v2: destinos provisionales, diferidos, tamaños y tema del login, perfil y selectores |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1553 |
 | CHG-1152 | ADDITIVE | Ficha del Home de Saly v3: tableta y móvil como el prototipo |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1575 |
@@ -673,6 +679,7 @@
 | CHG-1245 | ADDITIVE | La suite de pantalla tiene su propio tope de 450 casos; cada archivo sigue con 300 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1734 |
 | CHG-1246 | ADDITIVE | La suite de pantalla se corre en grupos de 300 casos; dice cuándo no caben, T7 avisa y se espera el texto tardío |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1736 |
 | CHG-1247 | ADDITIVE | Lo que la revisión UX midió distinto lo hereda como defecto el siguiente pedido de la pantalla |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1737 |
+| CHG-1248 | ADDITIVE | E3: el código de un producto corre aparte antes de abrir su examen, y la clave no llega al paso que lo ejecuta |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1748 |
 | CHG-1249 | ADDITIVE | El examen de un lote sin contrato en el plan valida cada respuesta contra el único contrato que sirve la operación que nombra la ficha |  | paulozterra |  |
 | CHG-1250 | ADDITIVE | P2 del Harness: adaptador de los reportes de validación a lf-validation-report/v1, en sombra |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1645 |
 | CHG-1251 | EDITORIAL | P2 del Harness: ensayo con la skill fijada y el EKB; el adaptador no calla la línea BLOCKED |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1657 |
@@ -681,6 +688,10 @@
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-1320 | EDITORIAL | Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo |  | paulozterra |  |
 | CHG-1321 | ADDITIVE | La planificación nombra el contrato de API de cada lote que lo necesita, o detiene el pedido antes del examen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1753 |
+| CHG-1322 | ADDITIVE | E3: con el examen abierto, el código de un producto también corre con la cuenta aislada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1750 |
+| CHG-1323 | ADDITIVE | CP3.5 solo recibe el parche de la propuesta revisada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1757 |
+| CHG-1324 | ADDITIVE | Lo que un proceso recuerda de un proyecto no responde por otro |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1758 |
+| CHG-1325 | ADDITIVE | La etapa UX no detiene un pedido sin pantallas de un producto sin componente web |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1759 |
 | CHG-1327 | ADDITIVE | El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar |  | paulozterra |  |
 | CHG-1328 | ADDITIVE | El lote que corrige un defecto heredado puede cambiar los archivos que pide la corrección, si el registro ya los atribuye a esa regla |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1775 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |

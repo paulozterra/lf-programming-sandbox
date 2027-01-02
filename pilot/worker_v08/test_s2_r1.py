@@ -572,7 +572,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1213 (E0, PR 6b, aprobado por el owner el 24/12/2026): el repo, el bot, el
     # asunto del merge y los checks requeridos se leen de pilot/config/route_identity.py,
     # con los mismos valores; nada más cambia (test_chg1213_identity_zone6b).
-    "pilot/auto_integrate.py": "655db79d72648190fc76383d86a470fa1337571413abff122f7210920fc422f4",
+    # CHG-1148 (E3): el análisis de un pedido de otro producto se recalcula con la
+    # configuración de ese producto; el de un pedido del sandbox no cambia
+    # (test_chg1148_remote_t7).
+    "pilot/auto_integrate.py": "b7965024a4c2127f4e16a8d6d2f99553420b171793c3db5c4c611bd29886e1bf",
     # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
     # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
     # (test_chg1209_identity_zone4b).
@@ -625,8 +628,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1233 (encargo del owner, 29 y 30/12/2026; contenido aprobado por el owner el 30/12/2026): CP3.5
     # avisa al workflow (main_moved) cuando main avanzó antes de publicar; el resto de la
     # integración no cambia (test_chg1233_main_moved_relaunch).
+    # CHG-1147 (E3): un lote cuyo producto vive en otro repositorio va a su rama allí
+    # (publish_remote), que hoy se detiene sin escribir; la integración de un lote de la
+    # ruta no cambia (test_chg1147_remote_chain).
     "pilot/orchestrator/native_verified_integration.py":
-        "15c552714194d211cb649b27d440cce1d5d9b3160c7d31370c80b70ab05536bf",
+        "138c22b81e58bb2fcbcf8030fe61090b1d1342d7acad449e347640d670bf7c23",
 }
 
 
