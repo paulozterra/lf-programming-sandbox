@@ -321,7 +321,9 @@ def admit(root: Path, slug: str, base_sha: str, *, fetch=None) -> dict:
     main (remote_chain.plan_tree), under its configuration and with its name in
     the local selector; only what T7 writes for the request comes back."""
     from pilot.orchestrator.remote_chain import open_chain, plan_tree
-    with open_chain(root, slug, fetch=fetch) as chain, plan_tree(root, chain) as tree:
+    # CHG-1330: a stored receipt is replayed on the product's commit it records.
+    _, base = stored_product_base(root, slug)
+    with open_chain(root, slug, fetch=fetch, at=base) as chain, plan_tree(root, chain) as tree:
         if chain is not None:
             from pilot.orchestrator import selector_db
             with contextlib.redirect_stdout(sys.stderr):

@@ -6,6 +6,7 @@ T7 said CREATE and the check MODIFY, and the plan was refused. No network, no
 token, no exam: the product is a local repository."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 
@@ -109,11 +110,7 @@ def ra_bytes(value):
 
 @needs_db
 def test_the_plan_that_inherits_a_defect_of_its_product_is_accepted(remote, monkeypatch):
-    (remote.product / SERVICE).parent.mkdir(parents=True)
-    (remote.product / SERVICE).write_text("package pe.saly.core.sbxsalylogin.application;\n\n"
-                                          "public class SbxSalyLoginService {\n}\n")
-    git(remote.product, "add", "-A")
-    git(remote.product, "commit", "-q", "-m", "servicio")
+    service(remote)
     head = audit(remote, AUDITED, "saly", SERVICE, rule=LOGIN + "-R-INT-LOGIN-API")
     files = t7(remote, monkeypatch, head)
     drop(remote, SERVICE)
@@ -124,6 +121,47 @@ def test_the_plan_that_inherits_a_defect_of_its_product_is_accepted(remote, monk
         change(value["finding_policy"])
         with pytest.raises(auto_integrate.PolicyBlocked, match="GENERATED_CONTENT_DRIFT"):
             check(remote, monkeypatch, {**files, reuse: ra_bytes(value)})
+
+
+def service(remote):
+    """The product already has the screen's service file."""
+    (remote.product / SERVICE).parent.mkdir(parents=True)
+    (remote.product / SERVICE).write_text("package pe.saly.core.sbxsalylogin.application;\n\n"
+                                          "public class SbxSalyLoginService {\n}\n")
+    git(remote.product, "add", "-A")
+    git(remote.product, "commit", "-q", "-m", "servicio")
+
+
+@needs_db
+def test_the_plan_that_modifies_a_screen_of_its_product_is_accepted(remote, monkeypatch):
+    service(remote)
+    row = {"area": "BACKEND", "endpoints": [], "lot": "SOL-001", "merge_sha": "a" * 40, "reasons": [],
+           "request": "req-1306", "requirement_ids": [], "rule_codes": [], "rule_fingerprints": {},
+           "status": "ATTESTED", "files": [{"path": SERVICE, "sha256": hashlib.sha256(
+               (remote.product / SERVICE).read_bytes()).hexdigest()}]}
+    item = destinations.load(root=remote.route)["saly"]
+    registry = remote.route / item["registry_path"]
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_bytes(ra_bytes({"schema_version": "T7_IMPLEMENTED_REGISTRY_V1", "entries": [row]}))
+    git(remote.route, "add", "-A", "-f")
+    git(remote.route, "commit", "-q", "-m", "registro de saly")
+    head = git(remote.route, "rev-parse", "HEAD")
+    files = t7(remote, monkeypatch, head)
+    analysis = files[RUN + "analysis.json"].decode()
+    assert json.loads(analysis)["classification"]["implementation_state"] == "EXISTING"
+    assert item["repo"] in analysis                              # not the folder T7 ran in
+    advance(remote)
+    check(remote, monkeypatch, files)
+    # T7 again on the stored analysis and receipt: the recorded commit, the same plan.
+    same = [RUN + name for name in ("analysis.json", "reuse_assessment.json", "lots.json")]
+    for path in same[:2]:
+        (remote.route / path).write_bytes(files[path])
+    again = t7(remote, monkeypatch, head)
+    assert [again[path] for path in same] == [files[path] for path in same]
+    reuse = json.loads(files[same[1]])
+    reuse["product_base"]["commit"] = git(remote.product, "rev-parse", "HEAD")
+    with pytest.raises(auto_integrate.PolicyBlocked, match="GENERATED_CONTENT_DRIFT"):
+        check(remote, monkeypatch, {**files, same[1]: ra_bytes(reuse)})
 
 
 def test_the_tree_of_a_product_has_the_same_commit_every_time(remote):

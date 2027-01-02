@@ -230,6 +230,9 @@ def product_tree(root: Path, chain: Chain):
         own = root / chain.item["registry_path"]
         registry.write_bytes(own.read_bytes() if own.is_file() and not own.is_symlink() else EMPTY_REGISTRY)
         _commit(tree, [*entries, destinations.SANDBOX_REGISTRY])
+        # The analysis cites the repository whose code it read: the product,
+        # not the folder this tree was cloned from.
+        _text(tree, "remote", "set-url", "origin", cs.product_url(chain.item["repo"]))
         with cl.active(chain.item["project"]):
             yield tree
 
