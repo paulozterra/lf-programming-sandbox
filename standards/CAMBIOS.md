@@ -691,6 +691,7 @@
 | CHG-1322 | ADDITIVE | E3: con el examen abierto, el código de un producto también corre con la cuenta aislada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1750 |
 | CHG-1323 | ADDITIVE | CP3.5 solo recibe el parche de la propuesta revisada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1757 |
 | CHG-1324 | ADDITIVE | Lo que un proceso recuerda de un proyecto no responde por otro |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1758 |
+| CHG-1325 | ADDITIVE | La etapa UX no detiene un pedido sin pantallas de un producto sin componente web |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1759 |
 | CHG-1327 | ADDITIVE | El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar |  | paulozterra |  |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
