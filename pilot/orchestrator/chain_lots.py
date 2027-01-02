@@ -1698,7 +1698,10 @@ def regenerate_template(root: Path, request: str, binding: dict, completed: dict
     lots_path = folder / "lots.json"
     if not lots_path.is_file() or lots_path.is_symlink():
         deny("TEMPLATE_REGENERATION_INPUT_MISSING")
-    orchestrator = str(root / "pilot/orchestrator")
+    # CHG-1324: the generator of the running checkout, as in the refresh of
+    # T26. `root` is disposable: what is imported from it stays in memory
+    # after it is deleted, and the next lot reads files that are gone.
+    orchestrator = str(Path(__file__).resolve().parent)
     if orchestrator not in sys.path:
         sys.path.insert(0, orchestrator)
     import generate_chain
