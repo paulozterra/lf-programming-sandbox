@@ -8,7 +8,8 @@ of the final plan (inherited_defects.outside_scope) and hands this step a
 report only when there is something to say; the step comments it once.
 
 Warning only: it never stops a request or a lot and never widens a write
-scope. The text is identifiers and repository paths, checked against a closed
+scope itself. What the registry attributes to the same rule and area was opened
+before, in the receipt (CHG-1328): this names only what stayed closed. The text is identifiers and repository paths, checked against a closed
 shape; never the auditor's text nor a holdout path. No report, no GitHub call.
 """
 from __future__ import annotations
@@ -100,7 +101,7 @@ def body(report: dict) -> str:
             lines.append(f"  - `{_path(file['path'])}`: " + (
                 f"lo escribe otro lote ({_tasks(others)})." if others
                 else "ningún lote de este pedido puede escribirlo."))
-    lines += ["", "**No detiene el pedido ni los lotes, y la ruta no amplía sola lo que un lote puede escribir.** "
+    lines += ["", "**No detiene el pedido ni los lotes, y la ruta solo abre los archivos que el registro ya atribuye a esa regla y área.** "
                   "Si el archivo hace falta, lo decide el owner."]
     return "\n".join(lines)
 

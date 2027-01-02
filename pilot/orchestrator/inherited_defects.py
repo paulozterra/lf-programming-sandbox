@@ -13,6 +13,8 @@ that answers, for a NEW request:
   the defect's file among the files the lot writes).
 * outside_scope (CHG-1241): the files a proposed correction needs and its lot
   may not write, once the plan is final. Only reported, in both modes.
+* correction_files (CHG-1328): the files the auditor proposed to change, which
+  reuse_assessment opens only when the registry attributes them to that rule.
 * detail: the auditor's own text of a defect. The report is identified by the
   git blob the policy recorded, so the same receipt always gives the same text.
 
@@ -191,11 +193,24 @@ def lot_details(root: Path, reuse, *, area: str, requirement_ids, write_paths) -
     return out
 
 
+def correction_files(root: Path, finding_policy) -> dict[str, list[str]]:
+    """CHG-1328: the files each inherited audit defect's proposed correction
+    changes, by finding. Read by the blob the policy recorded, so a replay gets
+    the same. A report that cannot be read opens nothing (outside_scope says so)."""
+    out = {}
+    for defect in audit_defects(finding_policy):
+        try:
+            out[defect["finding"]] = detail(root, {"finding_policy": finding_policy}, defect)["proposed_files"]
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            continue
+    return out
+
+
 def outside_scope(root: Path, reuse, lots) -> list[dict]:
     """CHG-1241: the inherited defects whose proposed correction needs a file
     that no lot correcting them may write. Each file names the other lots of
-    the plan that write it ([] = none does). The write scope is never widened
-    here. A report that cannot be read gives ``problem`` and no files."""
+    the plan that write it ([] = none does). Nothing is opened here: what
+    the registry allows was opened before, in the receipt (CHG-1328). A report that cannot be read gives ``problem`` and no files."""
     lots = [lot for lot in lots or [] if isinstance(lot, dict)]
     found: dict[tuple[str, str], dict] = {}
     for lot in lots:
