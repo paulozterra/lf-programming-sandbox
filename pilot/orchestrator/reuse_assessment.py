@@ -1013,7 +1013,10 @@ def _correction_files(row: dict, area: str, local: list, findings: list, propose
             or row["evidence"].get("kind") not in _REGISTRY_RULE_EVIDENCE):
         return set()
     named = {path for d in findings for path in proposed.get(d["finding"], [])}
-    return named & {x["path"] for x in local}
+    # Only what the bridge classifies as this area's code: a project test belongs
+    # to the area too, but as a lot path it stops T7 (LOTE_PATH_UNCLASSIFIED).
+    code = _project_patterns()[area]
+    return {x["path"] for x in local if x["path"] in named and x["path"].startswith(code)}
 
 
 def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path | None,

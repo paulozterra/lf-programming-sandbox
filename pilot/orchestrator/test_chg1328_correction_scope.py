@@ -79,6 +79,23 @@ def test_a_file_of_another_area_stays_a_read_only_dependency(repo):
     assert [x["path"] for x in row["reuse_context"]] == [BACKEND]
 
 
+def test_a_project_test_stays_closed_and_is_reported(repo):
+    """A test the registry attributes to the rule is of the area, not code of a lot."""
+    service = BACKEND.replace("XController", "XService")
+    test = "apps/time-service/src/test/java/lf/sandbox/time/x/XCharacterizationTest.java"
+    for rel in (service, test):
+        _write(repo, rel, "class X {}\n")
+    policy = _open(repo, [BACKEND, service, test], file=BACKEND)
+    registry = _registry(repo, [BACKEND, service, test])
+    registry["entries"][0]["area"] = "BACKEND"
+    report = _assess(repo, policy, registry, area="BACKEND")
+    row, = report["obligations"]
+    assert row["write_paths"] == [BACKEND, service] and row["evidence"]["correction_files"] == [service]
+    lot = {"id": "SOL-001", "area": "BACKEND", "requirement_ids": ["REQ-" + RULE], "write_paths": row["write_paths"]}
+    found, = ind.outside_scope(repo, {**report, ind.KEY: {"version": ind.VERSION, "mode": ind.SHADOW}}, [lot])
+    assert found["files"] == [{"path": test, "other_lots": []}]
+
+
 def test_a_receipt_without_the_policy_is_as_before(repo):
     policy = _open(repo, [FRONTEND, LIB])
     registry = _registry(repo, [FRONTEND, LIB])
