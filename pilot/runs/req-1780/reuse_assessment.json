@@ -1,0 +1,1325 @@
+{
+  "correction_scope": {
+    "version": "SBX_CORRECTION_SCOPE_V1"
+  },
+  "finding_policy": {
+    "closed": [
+      "req-1571:F-BE-NUL-QUERY-500",
+      "req-1571:F-FE-DIALOG-SHIFT-TAB-ESCAPES",
+      "req-1571:F-FE-EXPIRED-NO-REFERENCE-CODE",
+      "req-1571:F-FE-FOLLOWUP-TEXT-MISSING-MOBILE",
+      "req-1571:F-FE-GATEWAY-AS-UNEXPECTED",
+      "req-1571:F-FE-HARDCODED-MEASURES",
+      "req-1571:F-FE-REFERENCE-HEADING-NOT-FOCUSED",
+      "req-1571:F-FE-SESSION-CHECK-NO-TIMEOUT",
+      "req-1673:F-FE-ACTION-TEXT-MISSING-MOBILE",
+      "req-1673:F-FE-NETWORK-ERROR-SHOWS-CODE",
+      "req-1673:F-FE-SESSION-401-TRACE-DROPPED",
+      "req-1673:F-FE-STALE-REFERENCE-CODE",
+      "req-1673:F-UXREV-SECTIONS-GENERAL_ERROR"
+    ],
+    "cutoff_commit": "c3cfdf2f1f8bd1615f623db86d7e43121c08d13f",
+    "informed": [
+      {
+        "finding": "req-1571:F-FICHA-FOCUS-DRAWER-AND-SUPPORT",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE"
+      },
+      {
+        "finding": "req-1571:F-FICHA-REFERENCE-THEME",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES"
+      },
+      {
+        "finding": "req-1571:F-LOTS-SCREEN-RULES-IN-BACKEND",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE"
+      },
+      {
+        "finding": "req-1673:F-FICHA-FOCUS-DRAWER-AND-SUPPORT",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE"
+      },
+      {
+        "finding": "req-1673:F-FICHA-REFERENCE-THEME",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES"
+      },
+      {
+        "finding": "req-1673:F-LOTS-SCREEN-RULES-IN-BACKEND",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+      },
+      {
+        "finding": "req-1729:F-FICHA-FOCUS-DRAWER-AND-SUPPORT",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE"
+      },
+      {
+        "finding": "req-1729:F-FICHA-REFERENCE-THEME",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES"
+      },
+      {
+        "finding": "req-1729:F-LOTS-SCREEN-RULES-IN-BACKEND",
+        "kind": "GOVERNANCE_GAP",
+        "rule_code": "SBX-SALY-HOME-R-NAV-BY-PERMISSION"
+      },
+      {
+        "finding": "req-1729:F-UXREV-CAPTURES",
+        "kind": "OBSERVATION",
+        "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS"
+      }
+    ],
+    "open_defects": [
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/saly-inicio/page.tsx",
+        "finding": "req-1673:F-FE-HARDCODED-MEASURES",
+        "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/saly-inicio/page.tsx",
+        "finding": "req-1729:F-FE-HARDCODED-MEASURES",
+        "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS"
+      },
+      {
+        "area": "FRONTEND",
+        "file": "frontend/src/app/saly-inicio/page.tsx",
+        "finding": "req-1729:F-UXREV-SECTIONS-GENERAL_ERROR",
+        "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS"
+      }
+    ],
+    "reports": {
+      "pilot/runs/req-1571/audit/report.json": "155458582408a90be7354bc705ff3ea8fec3ff7e",
+      "pilot/runs/req-1673/audit/report.json": "7efec625db76a15c6dd9709522a95fc0284403d7",
+      "pilot/runs/req-1729/audit/report.json": "2eef6c2737a2503001030c9391bbb3b408f9ec5b",
+      "pilot/ux/reviews/req-1729.json": "8d9b64530e07236caf3cf4173512cef524c572d9"
+    },
+    "version": "T7_OPEN_FINDING_REUSE_V1"
+  },
+  "foreign_service": {
+    "version": "SBX_FOREIGN_SERVICE_V1"
+  },
+  "inherited_defects": {
+    "mode": "SHADOW",
+    "version": "SBX_INHERITED_DEFECTS_V1"
+  },
+  "obligations": [
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-A11Y-INTERACTION",
+        "kind": "registered_rule",
+        "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-A11Y-INTERACTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+        "kind": "registered_rule",
+        "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+        "kind": "registered_rule",
+        "merge_sha": "b3e8879d8ac325c6bd2eb0f59449c8a1cd007d1b"
+      },
+      "path": "apps/time-service/src/main/resources/db/migration/V4__sbx_saly_home.sql",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/resources/db/migration/V4__sbx_saly_home.sql",
+          "sha256": "397d970206d7d8fa716799bcdf9c305c551422016ff8680a53f4c47fd4cbd667"
+        },
+        {
+          "path": "apps/time-service/src/main/resources/db/rollback/U4__sbx_saly_home.sql",
+          "sha256": "50183ae99e2c1d73a72d6e96eeb50c3a2e2e7c65f02bb4623ab43fa857de2ad1"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "397d970206d7d8fa716799bcdf9c305c551422016ff8680a53f4c47fd4cbd667",
+      "write_paths": []
+    },
+    {
+      "decision": "EXTEND",
+      "evidence": {
+        "correction_files": [
+          "frontend/src/lib/sbx-saly-home.ts"
+        ],
+        "decision_before": "REUSE_AS_IS",
+        "findings": [
+          "req-1673:F-FE-HARDCODED-MEASURES",
+          "req-1729:F-FE-HARDCODED-MEASURES",
+          "req-1729:F-UXREV-SECTIONS-GENERAL_ERROR"
+        ],
+        "kind": "open_audit_finding",
+        "previous_reuse_context": [
+          {
+            "path": "frontend/src/app/saly-adelantos/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-colaboradores/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-historial/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-inicio/page.tsx",
+            "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+          },
+          {
+            "path": "frontend/src/app/saly-pagos/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/app/saly-reportes/page.tsx",
+            "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+          },
+          {
+            "path": "frontend/src/lib/sbx-saly-home.ts",
+            "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+          }
+        ],
+        "reused_evidence": {
+          "key": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+          "kind": "registered_rule",
+          "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793"
+        }
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "reuse_context": [],
+      "reused_endpoints": [],
+      "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf",
+      "write_paths": [
+        "frontend/src/app/saly-inicio/page.tsx",
+        "frontend/src/lib/sbx-saly-home.ts"
+      ]
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-HOME-OPERATIONAL",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-HOME-OPERATIONAL",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-INT-HOME-API",
+        "kind": "registered_rule",
+        "merge_sha": "4557c9dccf9c0b9963297aed21cef074baa846b6"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-HOME-API",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-LOGOUT",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-LOGOUT",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-MAKER-CHECKER",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-MAKER-CHECKER",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-PLACEHOLDER-MODULES",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-QUICK-ACCESS",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-QUICK-ACCESS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-RECENT-OPERATIONS",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-RECENT-OPERATIONS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-RESP-VIEWPORTS",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-RESP-VIEWPORTS",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-SECTION-STATES",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SECTION-STATES",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SIDEBAR-COLLAPSE",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-SUPPORT-PENDING",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-SUPPORT-PENDING",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-THEME-RESOLUTION",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-THEME-RESOLUTION",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-CONTEXT-SELECTION",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-CONTEXT-SELECTION-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-DATA-PORTAL-SEED",
+        "kind": "registered_rule",
+        "merge_sha": "bdc93ec0c7df7fa1f1ef64f29936982fc0fc3853"
+      },
+      "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-DATA-PORTAL-SEED-BACKEND",
+      "reuse_context": [
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java",
+          "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a"
+        },
+        {
+          "path": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeService.java",
+          "sha256": "2f65e147fc77eabf1fe035e84f3eb7d8ba1fa747a338ed520c8195d62f913e36"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "aec716a5ebcaf6b451475ea50defba68b5d593bac4146bfe490eefa475d1c36a",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-INT-CONTEXT-API",
+        "kind": "registered_rule",
+        "merge_sha": "5e797cf95af8277de0de4bf85ddf11164392c71b"
+      },
+      "path": "frontend/src/app/saly-adelantos/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-CONTEXT-API-FRONTEND",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-INT-HOME-API",
+        "kind": "registered_rule",
+        "merge_sha": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-HOME-API-FRONTEND",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [],
+      "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf",
+      "write_paths": []
+    },
+    {
+      "decision": "REUSE_AS_IS",
+      "evidence": {
+        "key": "SBX-SALY-HOME-R-INT-SESSION-REQUIRED",
+        "kind": "registered_rule",
+        "merge_sha": "b5bb195b5d1dab5d7866f50f4dc617d4ba3b24f6"
+      },
+      "path": "frontend/src/app/saly-inicio/page.tsx",
+      "requirement_id": "REQ-SBX-SALY-HOME-R-INT-SESSION-REQUIRED-FRONTEND",
+      "reuse_context": [
+        {
+          "path": "frontend/src/app/saly-adelantos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-autorizaciones/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/bajas/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/carga/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-colaboradores/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-historial/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-inicio/page.tsx",
+          "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf"
+        },
+        {
+          "path": "frontend/src/app/saly-pagos/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/app/saly-reportes/page.tsx",
+          "sha256": "37045df53a89fb462f7d4b2ecaf8c54e338cc573fbec5a675f7da8171fb3239f"
+        },
+        {
+          "path": "frontend/src/lib/sbx-saly-home.ts",
+          "sha256": "3cbbe7a2d8b639d0f0fcbcc58d90d3371d6d7fdd46317a6118a72bbd9cbe981d"
+        }
+      ],
+      "reused_endpoints": [
+        "GET /api/saly/context",
+        "GET /api/saly/home"
+      ],
+      "sha256": "9e33d5c8860a0253df8d70152052b471871e02aff7c32d1c996d27603c9e0baf",
+      "write_paths": []
+    }
+  ],
+  "reexamine_rewritten": {
+    "version": "SBX_REEXAMINE_REWRITTEN_V1"
+  },
+  "rule_content": {
+    "version": "SBX_RULE_CONTENT_V1"
+  },
+  "rule_equivalence": {
+    "base_commit": "c3cfdf2f1f8bd1615f623db86d7e43121c08d13f",
+    "version": "SBX_RULE_EQUIVALENCE_V1"
+  },
+  "schema_index": {
+    "base_commit": "c3cfdf2f1f8bd1615f623db86d7e43121c08d13f",
+    "version": "T7_SCHEMA_INDEX_V1"
+  },
+  "schema_version": "T7_REUSE_ASSESSMENT_V1",
+  "technical_profile": {
+    "path": "analysis/profile/sandbox_technical_profile_v1_3.json",
+    "profile": "sandbox_technical_profile_v1_3",
+    "schema_version": "SBX_TECHNICAL_PROFILE_PIN_V1",
+    "sha256": "634c9526d9c87f1420942eef47662021be49a9b6439a999f7552096ef86e66e1",
+    "version": "1.3"
+  }
+}
