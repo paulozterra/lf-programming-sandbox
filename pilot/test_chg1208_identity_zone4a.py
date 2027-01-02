@@ -142,7 +142,10 @@ def test_reuse_assessment_merge_is_the_same_yes_no():
 
 def test_atomize_binds_the_same_project_and_repository():
     source = (ROOT / "pilot/orchestrator/atomize.py").read_text("utf-8")
-    assert '"project_ref": route_identity.PROJECT_REF,' in source
+    # CHG-1144: the name comes from the active project's rules; the sandbox's
+    # rules still carry the same one.
+    assert '"project_ref": rules["profile_resolution"]["project_ref"],' in source
+    assert load("pilot/orchestrator/atomize.py")._rules()["profile_resolution"]["project_ref"] == OLD_PROJECT
     assert '"repo_full_name": REPO,' in source
     # Every atomized_inputs.json sealed on main 2d2ab745 (CHG-0972: request
     # data is read pinned to a commit, never from the live tree).
@@ -168,7 +171,10 @@ def test_package_to_lots_planning_fixture_is_the_same():
 
 def test_context_fit_default_project_is_the_same():
     module = load("pilot/orchestrator/context_fit.py")
-    assert inspect.signature(module.measure).parameters["project"].default == OLD_PROJECT
+    # CHG-1144: no name given means the active project's; the sandbox's is the same.
+    assert inspect.signature(module.measure).parameters["project"].default is None
+    from pilot.config import project_config
+    assert project_config.project_ref() == OLD_PROJECT
 
 
 def test_native_lot_registration_default_project_is_the_same():

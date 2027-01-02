@@ -32,7 +32,7 @@ from __future__ import annotations
 import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
-from pilot.config.project_config import storage_path, storage
+from pilot.config.project_config import project_ref, storage_path, storage
 from pilot.orchestrator.lot_recovery import public_task
 from pilot.orchestrator.examiner_brief import BriefBlocked, require_lot_rules, resolve_fiche_rule
 
@@ -1714,7 +1714,7 @@ def main() -> int:
                    help="optional local round-trip; without it T40 verifies decryption")
     p.add_argument("--derived-from", required=True)
     p.add_argument("--python", default=sys.executable)
-    p.add_argument("--project-ref", default=route_identity.PROJECT_REF)
+    p.add_argument("--project-ref", default=project_ref())
     p.add_argument("--trace", type=Path, required=True,
                    help="T40: JSON {FAIL_CODE: rule:<id>|contract:<path>|request:<slug> ...|env:<why>}; "
                         "CHG-0916: or {trace, derived_from, expects} per case (required for a new exam)")

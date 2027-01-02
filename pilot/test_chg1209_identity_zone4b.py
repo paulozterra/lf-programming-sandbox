@@ -398,6 +398,8 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                 "pilot/sandbox_train.py", "pilot/sandbox_train_merge.py",
                 # CHG-1218 (E1-b): the destinations reader loads it by path.
                 "pilot/config/destinations.py",
+                # CHG-1144: project_ref() reads the sandbox's name from it.
+                "pilot/config/project_config.py",
                 # CHG-1219 (E1-c): the destination gate loads it by path.
                 "pilot/orchestrator/request_destination.py",
                 # CHG-1225 (E2-e): the destination draft reads it through that gate.

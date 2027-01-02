@@ -116,10 +116,11 @@ def exactness(lot: dict, integrated: set[str]) -> str:
 
 
 def measure(tree: Path, run: str, lot: dict, task: str, template: dict, *,
-            integrated: set[str] | frozenset = frozenset(), project: str = route_identity.PROJECT_REF) -> dict:
+            integrated: set[str] | frozenset = frozenset(), project: str | None = None) -> dict:
     """The CP3.4 verdict for one lot on the committed ``tree`` (see module doc)."""
     nlr, rtc = _modules()
-    from pilot.config.project_config import storage_path
+    from pilot.config.project_config import project_ref, storage_path
+    project = project_ref() if project is None else project
     spec = copy.deepcopy(template)
     spec["task_spec"]["base_head_sha"] = _git(tree, "rev-parse", "HEAD")
     folder = storage_path("requests_root", run, root=Path(tree))

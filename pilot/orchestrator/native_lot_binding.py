@@ -20,6 +20,12 @@ SELECTOR_BINDINGS = {
     "PERFIL-PROG-FRONTEND-EXP": ("FRONTEND", "PERFIL-PROG-FRONTEND-EXP", "prog_frontend_exp"),
     "PERFIL-PROG-DATA-EXP": ("DATA", "PERFIL-PROG-DATA-EXP", "prog_data_exp"),
 }
+# CHG-1144 (D6): the selector's stack-neutral Java role, for a product whose
+# framework comes from its own pinned skill (stack_pins), not from the profile.
+# Only the project whose rules assign it may use it; never the sandbox.
+PRODUCT_BINDINGS = {
+    "PERFIL-PROG-BACKEND-EXP": ("BACKEND", "PERFIL-PROG-BACKEND-EXP", "prog_backend_exp"),
+}
 # T54 phase 3b: real product roots per area, resolved on access.
 REAL_ROOTS = _project.AreaTable(_project.area_project_roots)
 FAKE_PREFIXES = ("src/main/java/com/lf/", "web/src/app/")
@@ -75,13 +81,26 @@ class NativeLotBlocked(ValueError):
     """Fail-closed reason visible to the owner."""
 
 
+def _project_rules() -> dict:
+    from pilot.orchestrator import atomize
+    return atomize._rules()
+
+
+def _selector_bindings() -> dict[str, tuple[str, str, str]]:
+    if _project.active_project(root=_project.CONFIG_ROOT) == _project.LEGACY_COMMANDS_PROJECT:
+        return SELECTOR_BINDINGS
+    own = set(_project_rules()["profile_resolution"]["area_to_profile"].values())
+    return {code: value for code, value in {**SELECTOR_BINDINGS, **PRODUCT_BINDINGS}.items()
+            if code in own}
+
+
 def map_profile(profile_code: str, declared_area: str) -> dict[str, str]:
-    binding = SELECTOR_BINDINGS.get(profile_code)
+    binding = _selector_bindings().get(profile_code)
     if binding is None:
         raise NativeLotBlocked("CP34_PROFILE_UNKNOWN")
     area, native_code, pinned_slug = binding
     if declared_area == "CONTRATO":
-        rules = json.loads((Path(__file__).with_name("atomize_rules_v1.json")).read_text())
+        rules = _project_rules()
         t2 = rules.get("contract_lot", {})
         mappings = rules.get("profile_resolution", {}).get("area_to_profile", {})
         if (t2.get("schema_version") != "T2_CONTRACT_LOT_POLICY_V1"
@@ -89,7 +108,7 @@ def map_profile(profile_code: str, declared_area: str) -> dict[str, str]:
                 or mappings.get("CONTRATO") != profile_code):
             raise NativeLotBlocked("CP34_CONTRACT_PROFILE_POLICY_INVALID")
     elif declared_area == "INFRA":
-        rules = json.loads((Path(__file__).with_name("atomize_rules_v1.json")).read_text())
+        rules = _project_rules()
         policy = rules.get("infra_lot", {})
         mappings = rules.get("profile_resolution", {}).get("area_to_profile", {})
         if (area != "BACKEND" or policy.get("schema_version") != "T3_INFRA_POLICY_V1"
