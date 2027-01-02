@@ -964,7 +964,60 @@ def accepted_risk_notes(collected: dict | None, rule_codes) -> list[str]:
             if d["rule_code"] in rules]
 
 
-def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path | None) -> dict:
+# CHG-1328: a correction may need more files than the one the finding points at.
+# The auditor names them (correction.targets); a lot may write one only if the
+# registry already attributes it to the same rule and it is of the row's own
+# area. Anything else stays closed and is only reported (CHG-1241). Recorded in
+# the receipt of a new request with inherited audit defects; a receipt without
+# it is replayed as is.
+CORRECTION_SCOPE_POLICY = {"version": "SBX_CORRECTION_SCOPE_V1"}
+CORRECTION_SCOPE_KEY = "correction_scope"
+CORRECTION_SCOPE_AREAS = frozenset({"BACKEND", "FRONTEND"})  # DATA: CHG-0873 only
+# Row evidence whose own-area context is the registry's files of this very rule
+# (never a declared dependency, another screen's service or a code marker).
+_REGISTRY_RULE_EVIDENCE = frozenset({"registered_rule", "registered_rule_content_changed"})
+
+
+def correction_scope_valid(value) -> bool:
+    return isinstance(value, dict) and value == CORRECTION_SCOPE_POLICY
+
+
+def correction_scope_input(root: Path, finding_policy: dict | None, policy: dict) -> dict:
+    """What assess() needs: the policy and the proposed files, read from the
+    audit reports of ``root`` (a git checkout) that the finding policy pins."""
+    return {"policy": policy, "files": inherited_defects.correction_files(root, finding_policy)}
+
+
+def stored_correction_scope(root: Path, slug: str):
+    """(present, policy) of an existing receipt: older receipts have none."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        data = json.loads(output.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
+    stored = data.get(CORRECTION_SCOPE_KEY) if isinstance(data, dict) else None
+    if stored is None:
+        return True, None
+    if not correction_scope_valid(stored):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:ALCANCE_CORRECCION")
+    return True, dict(stored)
+
+
+def _correction_files(row: dict, area: str, local: list, findings: list, proposed: dict | None) -> set[str]:
+    """CHG-1328: proposed files the registry attributes to this row's rule and area."""
+    if (not proposed or area not in CORRECTION_SCOPE_AREAS
+            or row["evidence"].get("kind") not in _REGISTRY_RULE_EVIDENCE):
+        return set()
+    named = {path for d in findings for path in proposed.get(d["finding"], [])}
+    return named & {x["path"] for x in local}
+
+
+def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path | None,
+                         proposed: dict | None = None) -> dict:
     """B: an open DEFECT in this row's own area reopens it as EXTEND of the
     finding's file. CHG-0873: DATA too, when the finding's file is an
     integrated rollback U<n> (_data_finding_problem); its migration V<n> stays
@@ -985,18 +1038,20 @@ def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path |
     if root is None:
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
     files = sorted({d["file"] for d in local_findings})
-    for rel in files:
-        file = root / rel
-        if file.is_symlink() or not file.is_file():
-            raise ReuseBlocked("HALLAZGO_ARCHIVO_INEXISTENTE:" + rel)
-    writable = sorted(set(row.get("write_paths", [])) | set(files))
-    owner = row["path"] if row.get("path") in writable else files[0]
     context = row.get("reuse_context", [])
     # Like a registered EXTEND, the row keeps no same-area reuse context: a
     # same-area file another row of the lot extends cannot be protected by an
     # EXTEND row (generate_chain). Other-area dependencies stay read-only.
     foreign = [x for x in context if isinstance(x, dict) and x.get("role") == "DEPENDENCIA"]
     local = [x for x in context if x not in foreign]
+    opened = sorted(_correction_files(row, area, local, local_findings, proposed)
+                    - set(files) - set(row.get("write_paths", [])))
+    for rel in files + opened:
+        file = root / rel
+        if file.is_symlink() or not file.is_file():
+            raise ReuseBlocked("HALLAZGO_ARCHIVO_INEXISTENTE:" + rel)
+    writable = sorted(set(row.get("write_paths", [])) | set(files) | set(opened))
+    owner = row["path"] if row.get("path") in writable else files[0]
     if area == "DATA":
         # CHG-0873: the integrated migration of each reopened rollback is
         # read-only context (Flyway validates its checksum; never rewritten).
@@ -1012,6 +1067,8 @@ def _apply_open_findings(row: dict, obligation: dict, policy: dict, root: Path |
                 "reused_evidence": row["evidence"]}
     if local:
         evidence["previous_reuse_context"] = local
+    if opened:
+        evidence["correction_files"] = opened
     row.update(
         decision="EXTEND", path=owner,
         sha256=hashlib.sha256((root / owner).read_bytes()).hexdigest(),
@@ -1476,13 +1533,18 @@ def assess(index_obj: dict, obligations: list[dict], *,
            finding_policy: dict | None = None,
            schema_index: dict | None = None,
            rule_content: dict | None = None,
-           foreign_service: dict | None = None) -> dict:
+           foreign_service: dict | None = None,
+           correction_scope: dict | None = None) -> dict:
     if (index_obj.get("schema_version") != "T7_CODE_INDEX_V1"
             or not isinstance(obligations, list)):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
     if foreign_service is not None and (not _foreign_service_valid(foreign_service.get("policy"))
                                         or registry is None or root is None):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:SERVICIO_POLITICA")
+    if correction_scope is not None and (not correction_scope_valid(correction_scope.get("policy"))
+                                         or not isinstance(correction_scope.get("files"), dict)
+                                         or finding_policy is None or registry is None):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:ALCANCE_CORRECCION")
     if rule_content is not None and (not _rule_content_valid(rule_content.get("policy"))
                                      or not isinstance(rule_content.get("current"), dict)
                                      or set(rule_content["current"]) != {"*", "DATA"}
@@ -1658,7 +1720,10 @@ def assess(index_obj: dict, obligations: list[dict], *,
         return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows, **extra}
     if finding_policy.get("version") != FINDING_POLICY_VERSION:
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_VERSION")
-    rows = [_apply_open_findings(row, obligation, finding_policy, root)
+    if correction_scope is not None:
+        extra[CORRECTION_SCOPE_KEY] = dict(correction_scope["policy"])
+    proposed = correction_scope["files"] if correction_scope is not None else None
+    rows = [_apply_open_findings(row, obligation, finding_policy, root, proposed)
             for row, obligation in zip(rows, obligations, strict=True)]
     rows = _release_finding_files(rows, obligations)
     return {"schema_version": "T7_REUSE_ASSESSMENT_V1", "obligations": rows,
@@ -1694,7 +1759,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      equivalence_sink: list | None = None,
                      foreign_service: dict | None = None,
                      reexamine: dict | None = None,
-                     inherited: dict | None = None) -> dict:
+                     inherited: dict | None = None,
+                     correction_scope: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1719,7 +1785,10 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                     **({"rule_content": content} if content is not None else {}),
                     # CHG-1111: only a new request (or a receipt that recorded it).
                     **({"foreign_service": foreign_service_input(root, package, foreign_service)}
-                       if foreign_service is not None else {}))
+                       if foreign_service is not None else {}),
+                    # CHG-1328: only a new request (or a receipt that recorded it).
+                    **({"correction_scope": correction_scope_input(root, finding_policy, correction_scope)}
+                       if correction_scope is not None else {}))
     output = folder / "reuse_assessment.json"
     if rule_equivalence is not None:
         # CHG-1020: a new receipt proves now (database) that main meets a

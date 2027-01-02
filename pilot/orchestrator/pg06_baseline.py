@@ -1038,12 +1038,21 @@ def reproduce_sources(root,request,seal,source_sha,lots,package,*,source_root=No
                     foreign=foreign_service_input(historical,package,foreign)
                 except ReuseBlocked:
                     fail("REUSE_SOURCE_REPLAY_DRIFT")
+            # CHG-1328: the files a proposed correction opened are read again
+            # from the audit reports the sealed finding policy pins (git blobs).
+            scope=ledger.get("correction_scope") if isinstance(ledger,dict) else None
+            if scope is not None:
+                from pilot.orchestrator.reuse_assessment import correction_scope_input,correction_scope_valid
+                if policy is None or not correction_scope_valid(scope):
+                    fail("REUSE_SOURCE_REPLAY_DRIFT")
+                scope=correction_scope_input(root,policy,scope)
             replay=assess(index(historical),package["requirements"],registry=registry,root=historical,
                           declared_dependencies=original["inventory.json"]["dependencies"],
                           **({"finding_policy":policy} if policy is not None else {}),
                           **({"schema_index":schema} if schema is not None else {}),
                           **({"rule_content":content} if content is not None else {}),
-                          **({"foreign_service":foreign} if foreign is not None else {}))
+                          **({"foreign_service":foreign} if foreign is not None else {}),
+                          **({"correction_scope":scope} if scope is not None else {}))
             # CHG-0954 (D15): a new request's receipt pins the technical
             # profile its analysis checked: it must be that very file at the
             # source commit. A legacy receipt has none and replays as before.

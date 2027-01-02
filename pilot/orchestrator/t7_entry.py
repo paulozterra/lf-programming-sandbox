@@ -30,6 +30,7 @@ from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
     stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
     stored_foreign_service, FOREIGN_SERVICE_POLICY,
     stored_reexamine, REEXAMINE_POLICY, stored_inherited,
+    stored_correction_scope, CORRECTION_SCOPE_POLICY,
     stored_rule_equivalence)
 from pilot.orchestrator.analysis_report import write as write_analysis_report, ReportBlocked
 
@@ -188,6 +189,13 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
         if inherited is not None:
             print(f"T7_INHERITED_DEFECTS:{inherited['mode']}:"
                   + ",".join(d["finding"] for d in inherited_defects.audit_defects(policy)), file=sys.stderr)
+    # CHG-1328 (owner decision 01/01/2027): in a new request with inherited audit
+    # defects, a lot may also write the files the proposed correction names, if
+    # the registry attributes them to the same rule and area. A stored receipt
+    # keeps what it recorded; one without the policy is as before.
+    scope_present, scope = stored_correction_scope(root, slug)
+    if not scope_present and decision_gate and inherited is not None:
+        scope = dict(CORRECTION_SCOPE_POLICY)
     proofs = []
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
@@ -195,6 +203,7 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
                              technical_profile=profile, rule_content=content,
                              rule_equivalence=equivalence, equivalence_sink=proofs,
                              reexamine=reexamine, inherited=inherited,
+                             correction_scope=scope,
                              foreign_service=foreign)
     if decision_gate and equivalence is not None and proofs:
         for line in content_equivalence.enforced_lines(proofs[0]):

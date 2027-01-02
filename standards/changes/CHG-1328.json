@@ -1,0 +1,41 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1328",
+  "title": "El lote que corrige un defecto heredado puede cambiar los archivos que pide la corrección, si el registro ya los atribuye a esa regla",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "req-1673:F-FE-HARDCODED-MEASURES y req-1729:F-FE-HARDCODED-MEASURES: la corrección pide dos archivos y el lote solo podía cambiar uno."
+  },
+  "reason": "**Autorización del owner (01/01/2027, 18:56 de Lima):** prepararlo en borrador. Aprobar este contenido e integrarlo se le preguntan aparte; por eso `approved_by` está vacío.\n\n**Qué pasaba.** T7 abre para el lote solo el archivo donde el auditor señaló el defecto. Si la corrección necesita otro archivo, el lote no puede cambiarlo y el defecto queda a medias. Pasó con las medidas fijas del Home en dos pedidos seguidos. CHG-1241 lo avisa, pero no lo resuelve.\n\n**Qué cambia.** El lote puede escribir también los archivos que nombra la corrección del auditor (`correction.targets`), solo si se cumple todo esto: el registro de lo implementado ya atribuye ese archivo a la misma regla, es de la misma área (BACKEND o FRONTEND), la ruta coincide exacta y es un archivo existente. El recibo anota la política en `correction_scope` y cada archivo abierto en `evidence.correction_files`.\n\n**Esto amplía lo que un lote puede escribir**, algo que CHG-1241 dejó fuera a propósito. El informe del auditor solo no abre nada: hace falta también el registro.\n\n**Qué sigue igual.** Un archivo que el registro no atribuye a esa regla, de otra área, una carpeta, una dependencia declarada, un servicio de otra pantalla y toda el área DATA siguen cerrados y CHG-1241 los avisa. Si el informe no se puede leer, no se abre nada. Un recibo ya guardado, sin la política, se repite igual que antes. PG-06 vuelve a calcular los archivos desde el informe que fija el recibo, y un recibo alterado se rechaza.\n\n**Es general.** No nombra pantallas, reglas ni archivos.\n\n**Límites.** El registro atribuye los archivos por lote: todos los de un lote cuentan para todas sus reglas. La corrección sigue limitando cuáles se abren. Un lote con más archivos puede acercarse al tope de archivos por átomo (6) o al de contexto; esos topes no cambian. Un archivo que el auditor no nombró sigue cerrado.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1328_correction_scope.py`. Ensayo local de T7 sobre `main` 027e2495 con «modifica» e «implementa SBX-SALY-HOME»: 2 lotes, el de corrección puede escribir `page.tsx` y `sbx-saly-home.ts`, cabe en el contexto (158 471 de 200 000, cota inferior) y desaparece el aviso. Sin el cambio, el mismo ensayo solo abre `page.tsx` y avisa.\n\n**Lo que no se probó.** Un pedido real, ni que el programador corrija las medidas con los dos archivos.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/inherited_defects.py",
+      "pilot/orchestrator/inherited_scope_notice.py",
+      "pilot/orchestrator/pg06_baseline.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1328_correction_scope.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1328.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}
