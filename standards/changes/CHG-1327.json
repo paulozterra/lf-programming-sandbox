@@ -1,0 +1,37 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1327",
+  "title": "El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Simulación de un pedido nuevo de SBX-SALY-HOME después de #1729: T7 se detiene con REUTILIZACION_INDETERMINADA."
+  },
+  "reason": "Encargo del coordinador (01/01/2027): prepararlo en local. **Decisión del owner (01/01/2027, 15:27 de Lima):** autorizó aprobar, subir e integrar este arreglo, si la revisión lo da conforme y sus pruebas quedan en verde. Antes se corre el ensayo `registry-diff`, que debe mostrar solo 2 entradas cambiadas, y después entra el PR con el registro rehecho.\n\n**Qué pasaba.** Un pedido que solo cambia la pantalla deja el lote sin contrato en el plan (CHG-1249). `implemented_registry` lo registraba como `NO_DERIVABLE` con `CONTRACT_ENDPOINTS_NOT_DERIVABLE`. Un lote así no puede reemplazar a la entrada que corrigió, así que una misma regla quedaba con dos entradas vigentes y T7 detenía cualquier pedido nuevo de esa pantalla.\n\n**Qué cambia.** Un lote FRONTEND sin contrato en el plan y que no escribe ningún contrato no tiene endpoints que derivar: una pantalla consume la API, no la sirve. Se registra como INFRA y DATA, sin endpoints y `ATTESTED` si lo demás está completo. La entrada lo dice con `contract_link: NONE_IN_PLAN`.\n\n**Qué sigue igual.** BACKEND y CONTRATO sin contrato, un contrato nombrado que no se puede leer, un lote de caracterización y cualquier otro motivo siguen en `NO_DERIVABLE`. Reemplazar una entrada anterior sigue exigiendo lo de CHG-0883: misma regla, misma área, cita del informe T7 y merge anterior.\n\n**Es general.** Vale para cualquier pantalla; no nombra al Home.\n\n**El registro no se edita a mano.** Este PR no lo trae: CP3.6 lo regenera al cambiar este código. Reconstruido en local desde la historia de `main` e9cde740, de 48 entradas cambian 2: req-1729 SOL-001 pasa a `ATTESTED` y req-1673 SOL-002 queda reemplazada en 4 reglas. Hasta que ese registro entre, el pedido nuevo del Home sigue detenido.\n\n**Presupuesto de API.** 0 llamadas nuevas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1327_registry_screen_only_lot.py`. En local, con el registro reconstruido, T7 planifica «modifica» e «implementa SBX-SALY-HOME».\n\n**Lo que no se probó.** La regeneración del registro por CP3.6 ni un pedido real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/implemented_registry.py",
+      "pilot/orchestrator/test_chg1327_registry_screen_only_lot.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1327.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": ""
+  }
+}
