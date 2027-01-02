@@ -888,17 +888,54 @@ def _product_files(product: str | None, clone: Path, commit: str) -> set:
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_CORTE_NO_DISPONIBLE") from exc
 
 
+def _product_valid(value) -> bool:
+    return (isinstance(value, dict) and set(value) == {"destination", "commit"}
+            and isinstance(value["destination"], str)
+            and re.fullmatch(r"[0-9a-f]{40}", str(value["commit"])) is not None)
+
+
 def policy_product(policy) -> dict | None:
     """CHG-1329: the product and commit a stored policy was decided on; None
     for this repository's and for one that no finding of the product touched."""
     value = policy.get("product") if isinstance(policy, dict) else None
     if value is None:
         return None
-    if (not isinstance(value, dict) or set(value) != {"destination", "commit"}
-            or not isinstance(value["destination"], str)
-            or not re.fullmatch(r"[0-9a-f]{40}", str(value["commit"]))):
+    if not _product_valid(value):
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA:POLITICA_HALLAZGOS_DRIFT")
     return value
+
+
+# CHG-1330: the product and commit T7 analysed a request of another repository
+# on. Whoever checks the plan repeats it there, not on today's product.
+PRODUCT_BASE_KEY = "product_base"
+
+
+def product_base(receipt) -> dict | None:
+    """Of a receipt's content; None for a request of this repository."""
+    value = receipt.get(PRODUCT_BASE_KEY) if isinstance(receipt, dict) else None
+    if value is None:
+        return None
+    if not _product_valid(value):
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:PRODUCTO_BASE")
+    pin = policy_product(receipt.get("finding_policy"))
+    if pin is not None and pin != value:
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA:PRODUCTO_BASE")
+    return dict(value)
+
+
+def stored_product_base(root: Path, slug: str):
+    """(present, value) of an existing receipt."""
+    output = storage_path("requests_root", root=root) / slug / "reuse_assessment.json"
+    if output.is_symlink():
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
+    if not output.exists():
+        return False, None
+    try:
+        return True, product_base(json.loads(output.read_text("utf-8")))
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, ReuseBlocked):
+            raise
+        raise ReuseBlocked("REUTILIZACION_INDETERMINADA") from exc
 
 
 def recollect_findings(root: Path, policy: dict, slug: str, *, fetch=None) -> dict:
@@ -1890,7 +1927,8 @@ def write_assessment(root: Path, slug: str, package: dict, *,
                      foreign_service: dict | None = None,
                      reexamine: dict | None = None,
                      inherited: dict | None = None,
-                     correction_scope: dict | None = None) -> dict:
+                     correction_scope: dict | None = None,
+                     product: dict | None = None) -> dict:
     folder = storage_path("requests_root", root=root) / slug
     if folder.is_symlink() or not folder.is_dir():
         raise ReuseBlocked("REUTILIZACION_INDETERMINADA")
@@ -1952,6 +1990,10 @@ def write_assessment(root: Path, slug: str, package: dict, *,
         if not inherited_defects.policy_valid(inherited):
             raise ReuseBlocked("REUTILIZACION_INDETERMINADA:DEFECTOS_HEREDADOS_POLITICA")
         report = {**report, inherited_defects.KEY: dict(inherited)}
+    if product is not None:
+        # CHG-1330: only a request whose product lives in another repository.
+        report = {**report, PRODUCT_BASE_KEY: dict(product)}
+        product_base(report)
     output = folder / "reuse_assessment.json"
     raw = (json.dumps(report, sort_keys=True, ensure_ascii=False, indent=2) + "\n").encode()
     if output.is_symlink() or (output.exists() and output.read_bytes() != raw):
