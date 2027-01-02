@@ -142,4 +142,5 @@ def test_nobody_uses_it_yet():
                            capture_output=True, text=True).stdout.split()
     assert set(found) <= {"pilot/orchestrator/remote_branch.py", ".github/workflows/ci.yml",
                           "pilot/orchestrator/test_chg1143_remote_branch.py",
+                          "pilot/orchestrator/test_chg1332_verified_record.py",
                           "pilot/orchestrator/test_chg1128_composite_source.py"}      # its list of users

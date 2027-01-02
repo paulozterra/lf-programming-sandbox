@@ -697,6 +697,7 @@
 | CHG-1329 | ADDITIVE | Un pedido de Saly que hereda un defecto de una auditoría de Saly busca el archivo en el código de Saly |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1776 |
 | CHG-1330 | ADDITIVE | La comprobación del PR del plan de un pedido de Saly repite el análisis con el código y el registro de Saly |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1777 |
 | CHG-1331 | ADDITIVE | Un lote de Saly puede reutilizar un archivo que otro lote del mismo pedido cambió |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1778 |
+| CHG-1332 | ADDITIVE | Un lote de Saly cuenta como integrado solo con el commit que la ruta verificó |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1779 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |

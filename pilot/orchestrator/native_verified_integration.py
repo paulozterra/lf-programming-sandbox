@@ -485,13 +485,14 @@ def remote_lot(root: Path, task: str) -> dict | None:
 
 
 def publish_remote(root: Path, lot: dict, patch: bytes, allowed: set[str], run_id: int, *,
-                   fetch=None, existing=None, push=None) -> dict:
+                   fetch=None, existing=None, push=None, record=None) -> dict:
     """CHG-1147: the verified patch as the lot's branch in its product
     (remote_branch), never as a PR of the route. The commit is always built
     and checked. Writing there needs E4's permission: the workflow has none,
     so without ``push`` it stops with CP35_REMOTE_BRANCH_NO_PERMISSION and
-    says on stderr which commit it would publish."""
-    from pilot.orchestrator import composite_lot, composite_source, remote_branch
+    says on stderr which commit it would publish. CHG-1332: with ``push``,
+    that commit is first recorded in the route (remote_record)."""
+    from pilot.orchestrator import composite_lot, composite_source, remote_branch, remote_record
     try:
         with tempfile.TemporaryDirectory(prefix="cp35-remote-") as tmp:
             product = (fetch or composite_lot.fetch_on_main)(
@@ -505,9 +506,11 @@ def publish_remote(root: Path, lot: dict, patch: bytes, allowed: set[str], run_i
             print("CP35_REMOTE_BRANCH_BUILT:" + json.dumps(built, sort_keys=True), file=sys.stderr)
             _require_live_task(root, lot["task"])
             outcome = remote_branch.publish(product, built, destination=lot["destination"], root=root,
-                                            existing=existing, push=push)
+                                            existing=existing, push=push,
+                                            record=lambda: (record or remote_record.draft)(
+                                                root, lot, built, run_id))
     except (composite_lot.CompositeLotBlocked, composite_source.CompositeError,
-            remote_branch.RemoteBranchBlocked) as exc:
+            remote_branch.RemoteBranchBlocked, remote_record.RemoteRecordBlocked) as exc:
         block(str(exc))
     return {**built, "product_repo": lot["product_repo"], "outcome": outcome, "run_id": run_id,
             "merge_authorized": False}

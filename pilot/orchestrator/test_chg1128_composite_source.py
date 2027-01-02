@@ -345,6 +345,7 @@ def test_only_the_worker_s_remote_lots_use_it():
                           "pilot/orchestrator/test_chg1329_product_findings.py",
                           "pilot/orchestrator/test_chg1330_product_plan_check.py",      # CHG-1330
                           "pilot/orchestrator/test_chg1331_remote_reuse.py",      # CHG-1331
+                          "pilot/orchestrator/test_chg1332_verified_record.py",      # CHG-1332
                           "pilot/orchestrator/chain_lots.py",
                           "pilot/orchestrator/native_verified_integration.py",
                           "pilot/orchestrator/publish_exam.py",      # CHG-1146

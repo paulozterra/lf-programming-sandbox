@@ -100,7 +100,8 @@ def _lot_commit(product: Path, tree: str, product_sha: str, task: str, patch_sha
 
 def is_lot_commit(product: Path, commit: str, product_sha: str, task: str) -> bool:
     """CHG-1147: `commit` is one `build` makes for `task` over `product_sha`:
-    made again from its tree and the patch it names, it has the same SHA."""
+    made again from its tree and the patch it names, it has the same SHA.
+    It does not say that patch was ever verified: remote_record does."""
     body = _git(product, "REMOTE_BRANCH_GIT_FAILED", "show", "-s", "--format=%B", commit).decode("utf-8", "replace")
     named = re.fullmatch(re.escape(task) + r": lote verificado\n\nLF-Patch-SHA256: ([0-9a-f]{64})\n*", body)
     if named is None:
@@ -111,10 +112,13 @@ def is_lot_commit(product: Path, commit: str, product_sha: str, task: str) -> bo
 
 def publish(product: Path, built: dict, *, destination: str, root: Path = destinations.ROOT,
             existing: Callable[[str, str], str | None] | None = None,
-            push: Callable[[str, Path, str, str], None] | None = None) -> str:
+            push: Callable[[str, Path, str, str], None] | None = None,
+            record: Callable[[], object] | None = None) -> str:
     """"CREATED" or "ALREADY_THERE". `existing(repo, branch)` answers the SHA
     of the branch or None; `push(repo, clone, commit, branch)` creates it and
-    must fail when it exists (`git_push` does)."""
+    must fail when it exists (`git_push` does). CHG-1332: `record()` writes
+    the commit in the route; it runs before the branch exists, and if it
+    fails nothing is created."""
     try:
         item = destinations.load(root=root).get(destination)
     except destinations.DestinationError as exc:
@@ -126,10 +130,12 @@ def publish(product: Path, built: dict, *, destination: str, root: Path = destin
     if not built["branch"].startswith("lf/req-"):
         _deny("REMOTE_BRANCH_TASK_INVALID")
     found = existing(item["repo"], built["branch"])
-    if found == built["commit"]:
-        return "ALREADY_THERE"
-    if found is not None:                   # somebody's work: never over it
+    if found not in (None, built["commit"]):    # somebody's work: never over it
         _deny("REMOTE_BRANCH_CONFLICT")
+    if record is not None:
+        record()
+    if found is not None:
+        return "ALREADY_THERE"
     push(item["repo"], product, built["commit"], built["branch"])
     if existing(item["repo"], built["branch"]) != built["commit"]:
         _deny("REMOTE_BRANCH_NOT_CONFIRMED")

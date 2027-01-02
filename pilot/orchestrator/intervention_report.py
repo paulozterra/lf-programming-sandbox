@@ -521,7 +521,7 @@ def prs_in_scope(p, data, rev, api, start, end):
                     or pr["base"].get("ref") != "main" or type(pr["number"]) is not int):
                 continue
             direct = (branch == "lf/request/" + p or
-                      re.fullmatch(r"lf/(?:chain-complete|chain-blocked|chain-terminal|chain-programmer|chain-destination|evidence)/"
+                      re.fullmatch(r"lf/(?:chain-complete|chain-blocked|chain-terminal|chain-lot|chain-programmer|chain-destination|evidence)/"
                                    + re.escape(p) + r"-[0-9a-f]{12}", branch) is not None)
             generated = branch.startswith("lf/generated-t7/")
             if generated:

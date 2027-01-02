@@ -674,6 +674,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1330_product_plan_check.py -p no:cacheprovider
       - name: "CHG-1331: a product's lot reuses a file an earlier lot of its request changed"
         run: python3 -m pytest -q pilot/orchestrator/test_chg1331_remote_reuse.py -p no:cacheprovider
+      - name: "CHG-1332: a product's lot counts only with the commit CP3.5 recorded in the route"
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1332_verified_record.py -p no:cacheprovider
       - name: CHG-1149 migration cycle of a product's DATA lot (E3)
         run: python3 -m pytest -q pilot/orchestrator/test_chg1149_flyway_goal.py -p no:cacheprovider
       - name: CHG-1248 a product's build runs apart from what the exam's key trusts (real unit, hostile program)

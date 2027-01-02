@@ -408,5 +408,7 @@ def test_consumers_are_the_config_files_and_zones_1_to_4b():
                 # CHG-1220 (E1-d): the duplicate key reads the destination prefix.
                 "pilot/request_duplicate.py",
                 # CHG-1236: T7's early notice reads the repository, bot and label.
-                "pilot/orchestrator/context_fit_notice.py"}
+                "pilot/orchestrator/context_fit_notice.py",
+                # CHG-1332: the record of a verified lot reads its draft's prefix.
+                "pilot/orchestrator/remote_record.py"}
     assert sorted(out) == sorted(p for p in expected if not fnmatch.fnmatch(p, "*test_*.py"))
