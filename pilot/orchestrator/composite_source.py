@@ -71,6 +71,9 @@ TOOLS = (
     "pilot/orchestrator/schema_index.py",
 )
 REQUEST_FILES = ("request.md", "reuse_assessment.json")
+# CHG-1331: which files the request's lots already in the product left there
+# (remote_chain.integrated_files). Read by pilot/worker_v08/reuse_evidence.py.
+INTEGRATIONS = "integrated_lots.json"
 SKELETON = re.compile(r"templates/[a-z][a-z0-9-]*[.]skeleton[.]json\Z")
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
@@ -247,6 +250,7 @@ def compose(product: Path, product_sha: str, output: Path, *, project: str, requ
         route_sha = _git(route, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
     ours = product_entries(product, product_sha)
     layer, generated = layer_entries(route, route_sha, project=project, request=request, task=task)
+    generated.update(_integrations(route, route_sha, product, product_sha, project=project, request=request))
     content = {**_blobs(product, ours), **_blobs(route, layer), **generated}
     modes = {path: mode for path, (mode, _) in {**ours, **layer}.items()}
     output.mkdir(parents=True)
@@ -259,6 +263,23 @@ def compose(product: Path, product_sha: str, output: Path, *, project: str, requ
             "project": project, "request": request, "task": task,
             "product_sha": product_sha, "product_files": len(ours),
             "route_sha": route_sha, "layer": sorted(layer), "layer_generated": sorted(generated)}
+
+
+def _integrations(route: Path, route_sha: str, product: Path, product_sha: str, *, project: str,
+                  request: str) -> dict[str, bytes]:
+    """CHG-1331: a later lot of the request may reuse a file an earlier one
+    changed. The proof is in the two histories, which the workspace does not
+    have: it is read here, at exactly these two commits. {} when no lot of the
+    request is in the product yet: the workspace is the one of before."""
+    from pilot.orchestrator import remote_chain
+    profile = f"{project_config.CONFIG_DIR}/{project}.json"
+    storage = json.loads(_blobs(route, _tree(route, route_sha, profile))[profile].decode("utf-8"))["storage"]
+    try:
+        value = remote_chain.integrated_files(route, route_sha, product, product_sha, request, storage)
+    except ValueError as exc:                # the other modules' codes
+        _deny(str(exc))
+    return {} if value is None else {f"{storage['requests_root']}/{request}/{INTEGRATIONS}": (
+        json.dumps(value, sort_keys=True, indent=2) + "\n").encode("utf-8")}
 
 
 def _write(output: Path, content: dict[str, bytes], modes: dict[str, str],
