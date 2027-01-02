@@ -694,7 +694,7 @@
 | CHG-1325 | ADDITIVE | La etapa UX no detiene un pedido sin pantallas de un producto sin componente web |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1759 |
 | CHG-1327 | ADDITIVE | El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar |  | paulozterra |  |
 | CHG-1328 | ADDITIVE | El lote que corrige un defecto heredado puede cambiar los archivos que pide la corrección, si el registro ya los atribuye a esa regla |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1775 |
-| CHG-1329 | ADDITIVE | Un pedido de Saly que hereda un defecto de una auditoría de Saly busca el archivo en el código de Saly |  |  | https://github.com/paulozterra/lf-programming-sandbox/pull/1776 |
+| CHG-1329 | ADDITIVE | Un pedido de Saly que hereda un defecto de una auditoría de Saly busca el archivo en el código de Saly |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1776 |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
 | CHG-2002 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1531 |
