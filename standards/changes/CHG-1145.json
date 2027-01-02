@@ -1,0 +1,42 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1145",
+  "title": "E3: el registro, el sello y el paquete de un lote de otro repositorio salen del código de su producto",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (31/12/2026): preparar en borrador la conexión de la ruta con el repositorio de Saly. No incluye integrar, encender saly ni escribir en saly-main."
+  },
+  "reason": "Segundo de cinco cambios para conectar la ruta con el producto `saly`. Va encima de CHG-1144. CHG-1142 preparó el espacio compuesto (producto más capa cerrada de la ruta) para el Worker, pero ningún paso lo registraba: CP3.4 leía el código, sellaba y exportaba siempre desde la ruta.\n\n**Qué cambia.** `prepare_native_lot` pregunta primero por el destino del pedido:\n- **Registro:** para un destino remoto encendido, compone el `main` del producto con la ruta y lee de ahí el código, las carpetas y el tamaño del contexto. El análisis y la memoria del pedido se siguen leyendo de la ruta. El registro anota `composite` con el commit del producto.\n- **Sello:** compone otra vez, con el contexto ya guardado y el mismo commit del producto, aunque su `main` haya avanzado. La base y la huella son las del espacio compuesto, las mismas que recompone el Worker.\n- **Paquete del programador:** se exporta desde esa composición; si no da la base sellada, se detiene.\n- **Lotes anteriores:** se comprueban en la historia del producto, no en la de la ruta.\n- **Índice de código:** un producto sin componente de pantalla ya no detiene el índice.\n\n**Regla 8.** Un lote del sandbox no consulta otro repositorio, no cambia de configuración y se registra, sella y exporta como antes; las pruebas de extremo a extremo que ya había pasan sin cambios.\n\n**Sin probar.** Un pedido real de `saly`: el destino sigue apagado y todo se detiene antes de leer el producto. La prueba usa el programa real de registro y la captura real del Worker, con un producto ficticio local, para DATA y BACKEND. Falta que CP3.6 (`chain_lots`) regenere la plantilla con el código del producto y reconozca sus lotes integrados: va en CHG-1147. El reúso de un archivo cambiado por otro lote del mismo pedido se detiene en un producto remoto, porque la evidencia aún se busca en la ruta.\n\n**Orden de entrada.** Después de que cierre el pedido #1729: PG-06 repite el plan al cierre y exige que `reuse_assessment.py` sea el mismo con el que se planificó. También después de CHG-1144 y de CHG-1247, que cambia ese mismo archivo.\n\n**Aprobación del owner.** 01/01/2027, 18:56 (Lima): integrar los once cambios de CHG-1144 a CHG-1325, de uno en uno, con `saly` apagado. Aceptó que ocho no tienen ensayo propio, que CHG-1322 solo se comprueba después de integrarse y que en CHG-1323 no se vio un lote nuevo con el programador real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/orchestrator/composite_lot.py",
+      "pilot/orchestrator/native_lot_registration.py",
+      "pilot/orchestrator/prepare_native_lot.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1145_remote_registration.py",
+      "pilot/worker_v08/register_task_context.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1145.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1738"
+  }
+}

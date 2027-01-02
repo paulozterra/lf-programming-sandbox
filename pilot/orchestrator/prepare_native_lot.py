@@ -14,7 +14,7 @@ import sys
 
 from native_lot_registration import (
     ROOT, WORKER, NativeLotBlocked, ContextBlocked, blocked,
-    choose, register_lot, seal_lot, export_lot, git,
+    choose, lot_source, register_lot, seal_lot, export_lot, git,
 )
 
 
@@ -38,7 +38,8 @@ def _commit_exact(root: Path, paths: list[str], message: str) -> str:
 
 
 def run(root: Path, request: str, lot_id: str, task_name: str, template: dict,
-        holdout: dict, proofs: list[dict], *, source_template: str | None = None) -> dict:
+        holdout: dict, proofs: list[dict], *, source_template: str | None = None,
+        fetch=None) -> dict:
     if root.resolve() != ROOT.resolve():
         blocked("CP35_REPO_ROOT_MISMATCH")
     branch = git(root, "branch", "--show-current")
@@ -48,24 +49,32 @@ def run(root: Path, request: str, lot_id: str, task_name: str, template: dict,
         blocked("CP35_DIRTY_START")
     # The owner governs the branch; a merged main ancestor is necessary.
     git(root, "merge-base", "--is-ancestor", "origin/main", "HEAD")
-    folder, lot, mapped, paths = choose(root, request, lot_id, proofs)
-    # Direct historical callers may omit the source locator; the governed
-    # CP3.6 path always supplies it and receives the new attestation.
-    stamp_kwargs = ({"template_path": source_template}
-                    if source_template is not None else {})
-    registration = register_lot(root, folder, lot, mapped, paths,
-                                task_name, template, holdout, **stamp_kwargs)
-    to_commit = registration["context_paths"] + [registration["native_task"]]
-    first_sha = _commit_exact(root, to_commit, f"[CP3.4] register native context {task_name}")
-    sealed = seal_lot(root, folder, lot, mapped, paths, task_name, template, holdout)
-    second_sha = _commit_exact(root, [sealed["native_task"]],
-                               f"[CP3.4] seal native task base {task_name}")
-    result = export_lot(root, folder, lot, mapped, paths, task_name, template, holdout)
-    if result["base_head_sha"] != first_sha or second_sha == first_sha:
-        blocked("CP35_BASE_COMMIT_DRIFT")
-    return {**result, "registration_commit_sha": first_sha,
-            "seal_commit_sha": second_sha,
-            "result": "CP35_PREPARED_NO_MODEL_NO_PUSH"}
+    # CHG-1145: None for a lot of the sandbox, prepared exactly as before.
+    with lot_source(root, request, task_name, fetch=fetch) as remote:
+        folder, lot, mapped, paths = choose(root, request, lot_id, proofs, *(() if remote is None else (remote,)))
+        # Direct historical callers may omit the source locator; the governed
+        # CP3.6 path always supplies it and receives the new attestation.
+        stamp_kwargs = ({"template_path": source_template}
+                        if source_template is not None else {})
+        reading = {}
+        if remote is not None:
+            stamp_kwargs["remote"] = remote
+            reading["fetch"] = fetch
+        registration = register_lot(root, folder, lot, mapped, paths,
+                                    task_name, template, holdout, **stamp_kwargs)
+        to_commit = registration["context_paths"] + [registration["native_task"]]
+        first_sha = _commit_exact(root, to_commit, f"[CP3.4] register native context {task_name}")
+        sealed = seal_lot(root, folder, lot, mapped, paths, task_name, template, holdout, **reading)
+        second_sha = _commit_exact(root, [sealed["native_task"]],
+                                   f"[CP3.4] seal native task base {task_name}")
+        result = export_lot(root, folder, lot, mapped, paths, task_name, template, holdout, **reading)
+        # A remote lot's base is the commit composed from first_sha (seal_lot).
+        base = first_sha if remote is None else sealed["base_head_sha"]
+        if result["base_head_sha"] != base or second_sha == first_sha:
+            blocked("CP35_BASE_COMMIT_DRIFT")
+        return {**result, "registration_commit_sha": first_sha,
+                "seal_commit_sha": second_sha,
+                "result": "CP35_PREPARED_NO_MODEL_NO_PUSH"}
 
 
 def main() -> int:
