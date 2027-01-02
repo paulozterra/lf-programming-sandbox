@@ -25,7 +25,7 @@ from analysis.host.request_catalog import resolve, CatalogueBlocked
 from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import atomize, plan_lots, generate_chain, intake
 from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
-    stored_finding_policy, collect_findings, finding_areas, finding_policy,
+    stored_finding_policy, policy_product, collect_findings, finding_areas, finding_policy,
     accepted_risk_notes,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
     stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
@@ -50,7 +50,23 @@ class EntryBlocked(ValueError):
     pass
 
 
-def process(root: Path, slug: str, base_sha: str) -> dict:
+def _product_at(chain, policy=None) -> dict:
+    """CHG-1329: where collect_findings looks up the files of a product's
+    findings: its main now, or the commit a stored policy recorded. {} for a
+    request of this repository and for a policy that recorded none."""
+    if chain is None:
+        return {}
+    if policy is None:
+        return {"product_at": (chain.product, chain.tip)}
+    pin = policy_product(policy)
+    if pin is None:
+        return {}
+    from pilot.orchestrator.composite_lot import on_main
+    on_main(chain.product, pin["commit"], chain.tip, "COMPOSITE_PRODUCT_NOT_ON_MAIN")
+    return {"product_at": (chain.product, pin["commit"])}
+
+
+def process(root: Path, slug: str, base_sha: str, *, chain=None) -> dict:
     if not SAFE.fullmatch(slug):
         raise EntryBlocked("PEDIDO_AMBIGUO")
     folder = storage_path("requests_root", root=root) / slug
@@ -71,9 +87,10 @@ def process(root: Path, slug: str, base_sha: str) -> dict:
     present, stored_policy = stored_finding_policy(root, slug)
     collected = None
     if not present:
-        collected = collect_findings(root, base_sha, slug)
+        collected = collect_findings(root, base_sha, slug, **_product_at(chain))
     elif stored_policy is not None:
-        collected = collect_findings(root, stored_policy["cutoff_commit"], slug)
+        collected = collect_findings(root, stored_policy["cutoff_commit"], slug,
+                                     **_product_at(chain, stored_policy))
     else:
         print("T7_FINDING_POLICY:LEGACY_RECEIPT_WITHOUT_POLICY", file=sys.stderr)
     # Owner decision 13/12/2026: pending ficha values stop a NEW request in
@@ -304,7 +321,7 @@ def admit(root: Path, slug: str, base_sha: str, *, fetch=None) -> dict:
             from pilot.orchestrator import selector_db
             with contextlib.redirect_stdout(sys.stderr):
                 selector_db.seed_t1_patterns()
-        return process(tree, slug, base_sha)
+        return process(tree, slug, base_sha, **({} if chain is None else {"chain": chain}))
 
 
 def _inherited_scope(root: Path, slug: str, reuse: dict, lots: dict, chain: dict, base_sha: str) -> None:
