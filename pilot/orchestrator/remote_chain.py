@@ -5,7 +5,9 @@ pending lots are planned on.
 A lot counts as integrated when the product's main has, on its first-parent
 history, a merge commit of exactly the branch CP3.5 builds for it
 (remote_branch): the same commit, over the product commit its registration
-names, inside its write paths and unchanged by the merge. Merging there is
+names, inside its write paths and unchanged by the merge. CHG-1332: that
+commit must be the one CP3.5 recorded in the route (remote_record); one that
+only looks like it stops the chain. Merging there is
 somebody's decision; nothing here merges, pushes or writes in the product,
 and it is read without a token.
 
@@ -27,7 +29,7 @@ import tempfile
 from pathlib import Path
 
 from pilot.config import destinations, project_config
-from pilot.orchestrator import composite_lot as cl, composite_source as cs, remote_branch as rb
+from pilot.orchestrator import composite_lot as cl, composite_source as cs, remote_branch as rb, remote_record as rr
 
 SUFFIX = r"(?:[2-9]|[1-9][0-9]+)?"          # chain_contract.attest_merge: a retry of the same lot
 PULL = re.compile(rb"Merge pull request #([1-9][0-9]{0,8}) from ")
@@ -70,19 +72,23 @@ def _records(control: Path, task: str) -> list[tuple[str, dict]]:
 
 def integration(control: Path, product: Path, tip: str, task: str,
                 write_paths: list[str] | None = None, *,
-                records: list[tuple[str, dict]] | None = None) -> dict | None:
+                records: list[tuple[str, dict]] | None = None,
+                verified: dict[str, object] | None = None) -> dict | None:
     """The receipt of the lot in the product at `tip`, in the shape of
     chain_contract.attest_merge; None while it is not there. `records`: the
-    lot's registrations when they are not those of `control`'s files."""
+    lot's registrations when they are not those of `control`'s files, with
+    `verified`, {task: its remote_record}."""
     found = []
     for name, record in _records(control, task) if records is None else records:
-        base = cl.check_record(record["composite"])["product_sha"]
+        composite = cl.check_record(record["composite"])
+        base = composite["product_sha"]
         allowed = set(write_paths if write_paths is not None else record["task_spec"]["write_path_patterns"])
         for row in _text(product, "rev-list", "--first-parent", "--merges", "--parents",
                          f"{base}..{tip}").splitlines():
             merge, *parents = row.split()
             if len(parents) != 2 or not rb.is_lot_commit(product, parents[1], base, name):
                 continue
+            _verified(control, name, composite, parents[1], verified)
             changed = _changes(product, parents[0], merge)
             if changed != _changes(product, base, parents[1]) or not set(changed) <= allowed:
                 _deny("REMOTE_CHAIN_MERGE_ALTERED")
@@ -96,6 +102,19 @@ def integration(control: Path, product: Path, tip: str, task: str,
     if len(found) > 1:
         _deny("DUPLICATE_LOT_MERGE")
     return found[0] if found else None
+
+
+def _verified(control: Path, name: str, composite: dict, commit: str, given: dict[str, object] | None) -> None:
+    """CHG-1332: `commit` is the one the route recorded for the lot `name`."""
+    request = "req-" + cs.TASK.match(name).group(1)
+    try:
+        value = rr.read(control, request, name) if given is None else given.get(name)
+        if value is None:
+            _deny("REMOTE_CHAIN_LOT_NOT_RECORDED")
+        if rr.check(value, request, name, composite)["commit"] != commit:
+            _deny("REMOTE_CHAIN_LOT_NOT_VERIFIED")
+    except rr.RemoteRecordBlocked as exc:
+        _deny(str(exc))
 
 
 def integrated_in(control: Path, product: Path, tip: str):
@@ -126,11 +145,15 @@ def integrated_files(route: Path, route_sha: str, product: Path, product_sha: st
         names = {found.group(1): path for path in listed if (found := mine.fullmatch(path))}
         stored = read(*names.values()) if names else {}
         records = {name: stored[path] for name, path in sorted(names.items()) if "composite" in stored[path]}
+        notes = {name: rr.relative(storage["requests_root"], request, name) for name in records}
+        noted = read(*notes.values()) if notes else {}
+        verified = {name: noted.get(path) for name, path in notes.items()}
         rows = []
         for lot, paths in sorted(lots.items()):
             own = re.compile(re.escape(bound[lot]) + SUFFIX)
             receipt = integration(route, product, product_sha, bound[lot], paths,
-                                  records=[(n, r) for n, r in records.items() if own.fullmatch(n)])
+                                  records=[(n, r) for n, r in records.items() if own.fullmatch(n)],
+                                  verified=verified)
             if receipt is not None:
                 blobs = cs._blobs(product, {p: e for p, e in cs._tree(product, receipt["merge_sha"]).items()
                                             if p in receipt["expected_files"]})

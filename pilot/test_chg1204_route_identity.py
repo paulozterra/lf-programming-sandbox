@@ -416,8 +416,7 @@ BEFORE = (
 
 
 def test_chg1221_prefix_appended_without_touching_the_others():
-    assert ri.BRANCH_PREFIXES[:-1] == BEFORE
-    assert ri.BRANCH_PREFIXES[-1] == PREFIX
+    assert ri.BRANCH_PREFIXES == (*BEFORE, PREFIX, "lf/chain-lot/")      # CHG-1332: the last one
     assert len(set(ri.BRANCH_PREFIXES)) == len(ri.BRANCH_PREFIXES)
 
 

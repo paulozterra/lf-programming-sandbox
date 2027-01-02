@@ -130,6 +130,9 @@ BRANCH_PREFIXES = (
     # destination (pilot/runs/<request>/destination.json). Nothing writes it
     # until E2-e; a remote destination is off until E3/E4.
     "lf/chain-destination/",
+    # CHG-1332: the owner-merged draft with the commit CP3.5 built for a lot
+    # of another repository (remote_record).
+    "lf/chain-lot/",
 )
 
 # The route's project (pilot/config/projects; holdouts' project_ref).

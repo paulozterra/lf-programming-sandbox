@@ -12,7 +12,7 @@ import subprocess
 import pytest
 
 from pilot.config import project_config as pc
-from pilot.orchestrator import composite_lot as cl, composite_source as cs, generate_chain, remote_branch as rb
+from pilot.orchestrator import composite_lot as cl, composite_source as cs, generate_chain, remote_branch as rb, remote_record as rr
 from pilot.orchestrator import test_chg1145_remote_registration as registered
 from pilot.orchestrator.test_chg1128_composite_source import git
 from pilot.orchestrator.test_chg1145_remote_registration import JAVA, REQUEST, canonical, lot, on, prepare  # noqa: F401
@@ -76,6 +76,17 @@ def two(first_lot_changes_customer, lot):  # noqa: F811
     return lot
 
 
+def record(two, built) -> None:
+    """CP3.5's record of that commit, already on the route's main (CHG-1332)."""
+    path = two.route / rr.relative("pilot/runs", REQUEST, two.task)
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(canonical(rr.value_for(cl.resolve(two.route, two.task), built, 7)))
+    git(two.route, "add", "-A", "-f")
+    git(two.route, "commit", "-q", "-m", "registro del lote verificado")
+    git(two.route, "update-ref", "refs/remotes/origin/main", "HEAD")
+    two.registered = git(two.route, "rev-parse", "HEAD")
+
+
 def merge(two) -> str:
     for rel, body in {CUSTOMER: AFTER, SERVICE: "package pe.saly.core.orders.application;\nclass OrdersService {}\n"}.items():
         (two.product / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -86,6 +97,7 @@ def merge(two) -> str:
     git(two.product, "reset", "-q", "--hard")
     built = rb.build(two.product, two.product_sha, patch, request=REQUEST, task=two.task, allowed={CUSTOMER, SERVICE})
     git(two.product, "branch", built["branch"], built["commit"])
+    record(two, built)
     git(two.product, "merge", "-q", "--no-ff", "-m", "Merge pull request #12 from x", built["branch"])
     return git(two.product, "rev-parse", "HEAD")
 

@@ -609,8 +609,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # con los mismos valores; nada más cambia (test_chg1207_identity_zone3).
     # CHG-1225 (E2-e): el borrador lf/chain-destination/<req>-<sha12> pertenece a su
     # pedido, como chain-programmer; nada más cambia (test_chg1225_destination_draft).
+    # CHG-1332: el borrador lf/chain-lot/<req>-<commit12> pertenece a su pedido, como
+    # chain-destination; nada más cambia (test_chg1332_verified_record).
     "pilot/orchestrator/intervention_report.py":
-        "6c3506dcc531aa085d0e02fc4e331066b5387186163e038ea2af17a44ca41640",
+        "cb55104950439b79d1eba3a34ba592bdb5ed45a380fa66aac6f7462109b25256",
     # CHG-1035 (owner, 18/12/2026: a successor has 1 to 3 attempts): the
     # Worker admits a successor attempt while its effective attempts stay
     # under its row's budget (lot_recovery.require_available; with budget 1,
@@ -637,8 +639,11 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1147 (E3): un lote cuyo producto vive en otro repositorio va a su rama allí
     # (publish_remote), que hoy se detiene sin escribir; la integración de un lote de la
     # ruta no cambia (test_chg1147_remote_chain).
+    # CHG-1332: publish_remote anota en la ruta el commit verificado antes de crear la
+    # rama en el producto; hoy se sigue deteniendo antes, sin permiso. La integración de
+    # un lote de la ruta no cambia (test_chg1332_verified_record).
     "pilot/orchestrator/native_verified_integration.py":
-        "138c22b81e58bb2fcbcf8030fe61090b1d1342d7acad449e347640d670bf7c23",
+        "edefa6d3511fc5f87d568cec70bc1c43eefde891d2130af5fc582f80488cb9e6",
 }
 
 

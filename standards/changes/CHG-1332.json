@@ -1,0 +1,50 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1332",
+  "title": "Un lote de Saly cuenta como integrado solo con el commit que la ruta verificó",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Revisión independiente de CHG-1331 (02/01/2027): un merge en el repositorio de saly con la forma de un lote y una huella inventada se cuenta como lote verificado."
+  },
+  "reason": "**Qué pasaba.** La cadena de un pedido de otro repositorio da un lote por integrado cuando el producto tiene el merge de un commit con la forma del que arma CP3.5. Esa forma no prueba que el parche se haya verificado: quien puede fusionar en el producto puede hacer un commit igual con otro código y una huella `LF-Patch-SHA256` inventada. Viene de CHG-1147. La propuesta de un programador no puede hacerlo.\n\n**Qué cambia, solo para un pedido de otro repositorio:**\n- Antes de crear la rama en el producto, CP3.5 abre en la ruta un borrador `lf/chain-lot/<pedido>-<commit12>` con un solo archivo, `pilot/runs/<pedido>/remote_lots/<tarea>.json`: la corrida, el commit, la huella del parche y el commit del producto. Si no puede, no crea la rama.\n- La cadena exige que el commit fusionado en el producto sea exactamente el anotado. El commit fija el código, la base y la huella, así que comparar el commit compara las tres cosas.\n- Si falta la nota se detiene con `REMOTE_CHAIN_LOT_NOT_RECORDED`; si el commit es otro, con `REMOTE_CHAIN_LOT_NOT_VERIFIED`. No se ignora: el producto ya tendría código que nadie verificó.\n- La composición del espacio de trabajo (CHG-1331) lee la nota en el commit de la ruta que está en el registro, para que repetirla dé lo mismo.\n\n**Quién integra la nota.** El owner la etiqueta y el Train la fusiona, igual que `lf/chain-destination`. La Política C no la conoce y no la etiqueta. Es un toque más por lote de otro repositorio.\n\n**Regla 8.** Un lote del sandbox no pasa por este código. Con `saly` apagado y sin permiso de escritura, CP3.5 se sigue deteniendo con `REMOTE_BRANCH_NO_PERMISSION` antes de anotar nada. No hay lotes de `saly` integrados que pierdan su estado.\n\n**Presupuesto de API.** 0 llamadas para el sandbox y para leer la nota. Por lote de otro repositorio, las de un borrador de CP3.6.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1332_verified_record.py`: el caso que encontró la revisión, nota ausente, de otro lote o mal formada, lectura en el commit de la ruta, orden entre la nota y la rama, y borrador único.\n\n**Límites.**\n- No se probó con un pedido real de `saly` ni abriendo el borrador en GitHub: hoy nada llega a ese paso.\n- La nota la escribe CP3.5 con el parche de la corrida, pero ningún control la vuelve a comparar con esa corrida antes de fusionarla. El owner confía en el borrador del bot, como en los demás.\n- Un merge ajeno con la forma de un lote detiene el pedido y no se puede deshacer en la historia del producto: haría falta un pedido nuevo.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/config/route_identity.py",
+      "pilot/orchestrator/closed_request_drafts.py",
+      "pilot/orchestrator/intervention_report.py",
+      "pilot/orchestrator/native_verified_integration.py",
+      "pilot/orchestrator/remote_branch.py",
+      "pilot/orchestrator/remote_chain.py",
+      "pilot/orchestrator/remote_record.py",
+      "pilot/orchestrator/request_lifecycle.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1143_remote_branch.py",
+      "pilot/orchestrator/test_chg1147_remote_chain.py",
+      "pilot/orchestrator/test_chg1331_remote_reuse.py",
+      "pilot/orchestrator/test_chg1332_verified_record.py",
+      "pilot/test_chg1204_route_identity.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1332.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": ""
+  }
+}

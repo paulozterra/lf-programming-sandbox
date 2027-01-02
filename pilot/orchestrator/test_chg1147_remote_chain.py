@@ -19,7 +19,7 @@ for extra in (ROOT / "vendor/programming-agent/src", ROOT / "pilot/worker_v08", 
 import chain_lots  # noqa: E402
 import native_verified_integration as nvi  # noqa: E402
 from pilot.config import project_config as pc  # noqa: E402
-from pilot.orchestrator import composite_lot as cl, remote_branch as rb, remote_chain as rc  # noqa: E402
+from pilot.orchestrator import composite_lot as cl, remote_branch as rb, remote_chain as rc, remote_record as rr  # noqa: E402
 from pilot.orchestrator.test_chg1128_composite_source import git  # noqa: E402
 from pilot.orchestrator.test_chg1145_remote_registration import DB, REPO, REQUEST, lot, on, prepare  # noqa: E402,F401
 
@@ -45,7 +45,7 @@ def done(lot, monkeypatch):  # noqa: F811
 
 def integrate(done, **over):
     return nvi.publish_remote(done.route, nvi.remote_lot(done.route, done.task), done.patch, set(done.writes), 7,
-                              fetch=lambda *_: done.product, **over)
+                              fetch=lambda *_: done.product, **{"record": lambda *_: None, **over})
 
 
 def branch(done) -> str:
@@ -53,7 +53,16 @@ def branch(done) -> str:
     built = rb.build(done.product, done.product_sha, done.patch, request=REQUEST, task=done.task,
                      allowed=set(done.writes))
     git(done.product, "branch", built["branch"], built["commit"])
+    record(done, built)
     return built["branch"]
+
+
+def record(done, built, **over) -> None:
+    """The record of CP3.5, as the Train leaves it in the route (CHG-1332)."""
+    made = nvi.remote_lot(done.route, done.task)
+    path = done.route / rr.relative("pilot/runs", REQUEST, done.task)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({**rr.value_for(made, built, 7), **over}))
 
 
 def merge(done, *extra) -> str:
