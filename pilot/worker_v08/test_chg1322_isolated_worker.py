@@ -255,7 +255,7 @@ def test_the_workflows_run_a_products_lot_there_and_a_sandbox_lot_as_always():
         return found
     worker = step("worker-native.yml", "native", "Execute original run_verified_worker")
     assert worker["env"]["REMOTE"] == "${{ steps.workspace.outputs.remote }}"
-    remote, own = worker["run"].split("exit 0", 1)
+    remote, own = worker["run"].split("else\n", 1)
     assert "product_isolation.py worker --" in remote and remote.index('"$REMOTE" = "true"') < remote.index("product_iso")
     assert "native_run.py execute" not in remote and "native_run.py execute" in own
     t40 = step("exam-rehearsal.yml", "rehearse_task", "Rehearse this authorized task")
