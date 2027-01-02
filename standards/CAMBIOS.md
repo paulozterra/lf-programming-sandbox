@@ -688,6 +688,7 @@
 | CHG-1300 | EDITORIAL | A1-A9 leen el alcance.json del analista de fichas: solo se programa lo que cambia |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1649 |
 | CHG-1320 | EDITORIAL | Plantilla pendiente de req1729frontend2: comandos de aceptación vigentes, antes de pedir su examen de nuevo |  | paulozterra |  |
 | CHG-1321 | ADDITIVE | La planificación nombra el contrato de API de cada lote que lo necesita, o detiene el pedido antes del examen |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1753 |
+| CHG-1322 | ADDITIVE | E3: con el examen abierto, el código de un producto también corre con la cuenta aislada |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1750 |
 | CHG-1327 | ADDITIVE | El registro de lo implementado da por verificado un lote de pantalla cuyo plan no nombra contrato, y el siguiente pedido de esa pantalla se puede planificar |  | paulozterra |  |
 | CHG-2000 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1527 |
 | CHG-2001 | EDITORIAL | CP3.6: encadenamiento gobernado req-1520 |  | paulozterra | https://github.com/paulozterra/lf-programming-sandbox/pull/1530 |
