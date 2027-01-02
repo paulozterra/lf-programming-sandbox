@@ -666,6 +666,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1146_remote_exam.py -p no:cacheprovider
       - name: CHG-1147 integration and chain of a remote lot (E3)
         run: python3 -m pytest -q pilot/orchestrator/test_chg1147_remote_chain.py -p no:cacheprovider
+      - name: CHG-1148 T7 of a request on its product's code (E3)
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -p no:cacheprovider
       - name: CHG-1143 branch of a verified lot in its product
         run: python3 -m pytest -q pilot/orchestrator/test_chg1143_remote_branch.py
       - name: T54 phase 2 storage equivalence and safety tests
@@ -1663,6 +1665,8 @@ jobs:
           python3 -m pytest -q pilot/orchestrator/test_atomize.py pilot/orchestrator/test_atomize_modules.py pilot/orchestrator/test_contract_t2.py pilot/orchestrator/test_t2_general_guard.py pilot/orchestrator/test_t3_infra.py pilot/orchestrator/test_t4_pipeline.py pilot/orchestrator/test_t5_pipeline.py -p no:cacheprovider
       - name: "CHG-1144: the real selector plans a product's request with its own name and folders"
         run: python3 -m pytest -q pilot/orchestrator/test_chg1144_project_identity.py -p no:cacheprovider -rs
+      - name: "CHG-1148: T7 plans a product's request on its own code with the real selector"
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -k plans_a_product_request -p no:cacheprovider -rs
       - name: A9 regression suites; T2 three-case test supersedes old two-area T1-A check
         env:
           T1A_ARTIFACT_DIR: ${{ runner.temp }}/t1a

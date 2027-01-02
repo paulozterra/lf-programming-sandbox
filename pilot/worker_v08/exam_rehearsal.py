@@ -15,7 +15,7 @@ from __future__ import annotations
 import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
-from pilot.config.project_config import storage_path, storage
+from pilot.config.project_config import project_ref, storage_path, storage
 
 import argparse
 import hashlib
@@ -124,7 +124,7 @@ def pending_exam(data: Path, task: str) -> dict | None:
                 or not SHA64.fullmatch(sha)
                 or request_for_task(task, root=data, registered=False) != request):
             return None
-        project = meta.get("project_ref") if isinstance(meta.get("project_ref"), str) else route_identity.PROJECT_REF
+        project = meta.get("project_ref") if isinstance(meta.get("project_ref"), str) else project_ref()
         return {"request": request, "holdout_ref": ref, "holdout_sha256": sha, "project_ref": project,
                 **({"composite": meta["composite"]} if "composite" in meta else {})}
     except Exception:

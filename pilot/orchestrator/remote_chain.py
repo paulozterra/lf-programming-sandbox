@@ -25,11 +25,12 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from pilot.config import project_config
+from pilot.config import destinations, project_config
 from pilot.orchestrator import composite_lot as cl, composite_source as cs, remote_branch as rb
 
 SUFFIX = r"(?:[2-9]|[1-9][0-9]+)?"          # chain_contract.attest_merge: a retry of the same lot
 PULL = re.compile(rb"Merge pull request #([1-9][0-9]{0,8}) from ")
+EMPTY_REGISTRY = b'{"entries": [], "schema_version": "T7_IMPLEMENTED_REGISTRY_V1"}\n'
 COMPLETE = "REMOTE_CHAIN_COMPLETE"          # every lot is in the product; the closure is not connected
 
 
@@ -172,22 +173,34 @@ def plan_tree(root: Path, chain: Chain | None):
     product's files at `chain.tip` (they never share a path: composite_source
     refuses a product with a folder of the route), under the product's
     configuration; what the planner writes in the route's folders comes back
-    to `root`, and nothing else."""
+    to `root`, and nothing else.
+
+    CHG-1148: it is a Git checkout, because the planner reads history: one
+    local commit on the route's HEAD, so the route's commits (the audits of a
+    base, the request's own files) are read as always and HEAD holds the
+    product. The registry of implemented lots is the destination's own one,
+    empty while nothing of it was closed: what the sandbox implemented says
+    nothing about the product."""
     if chain is None:
         yield root
         return
     root = Path(root)
     with tempfile.TemporaryDirectory(prefix="lf-remote-plan-") as tmp:
         tree = Path(tmp) / "tree"
-        tree.mkdir()
+        _text(root, "clone", "-q", "--shared", "--no-checkout", "--no-tags", str(root.resolve()), str(tree))
         for name in cs.RESERVED:
             if (root / name).is_dir():
-                shutil.copytree(root / name, tree / name, symlinks=True)
+                shutil.copytree(root / name, tree / name, symlinks=True,
+                                ignore=shutil.ignore_patterns("__pycache__"))
         entries = cs.product_entries(chain.product, chain.tip)
         for path, body in cs._blobs(chain.product, entries).items():
             target = tree / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(body)
+        registry = tree / destinations.SANDBOX_REGISTRY
+        own = root / chain.item["registry_path"]
+        registry.write_bytes(own.read_bytes() if own.is_file() and not own.is_symlink() else EMPTY_REGISTRY)
+        _commit(tree)
         before = _files(tree)
         with cl.active(chain.item["project"]):
             yield tree
@@ -195,14 +208,27 @@ def plan_tree(root: Path, chain: Chain | None):
         for path in sorted(set(before) | set(after)):
             if before.get(path) == after.get(path) or "__pycache__" in path:
                 continue
-            if path not in after or path.split("/", 1)[0] not in cs.RESERVED:
+            if (path not in after or path.split("/", 1)[0] not in cs.RESERVED
+                    or path == destinations.SANDBOX_REGISTRY):
                 _deny("REMOTE_CHAIN_PLAN_WROTE_PRODUCT")
             target = root / path
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(tree / path, target)
 
 
+def _commit(tree: Path) -> None:
+    """HEAD and origin/main are the files of `tree` (never pushed)."""
+    _text(tree, "add", "--all", "--force")
+    stamp = _text(tree, "show", "-s", "--format=%cI", "HEAD").strip()
+    who = ("-c", "user.name=lf-route", "-c", "user.email=lf-route@invalid.local", "-c", "commit.gpgsign=false")
+    tree_sha = _text(tree, "write-tree").strip()
+    head = _text(tree, *who, "commit-tree", tree_sha, "-p", "HEAD", "-m", "plan tree " + stamp).strip()
+    _text(tree, "update-ref", "HEAD", head)
+    _text(tree, "update-ref", "refs/remotes/origin/main", head)
+
+
 def _files(tree: Path) -> dict[str, tuple[int, int]]:
     """{path: (mtime, size)} of every file (a planner's write changes it)."""
     return {file.relative_to(tree).as_posix(): (file.stat().st_mtime_ns, file.stat().st_size)
-            for file in tree.rglob("*") if file.is_file() and not file.is_symlink()}
+            for file in tree.rglob("*") if file.is_file() and not file.is_symlink()
+            and file.relative_to(tree).parts[0] != ".git"}

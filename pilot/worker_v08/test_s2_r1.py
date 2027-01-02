@@ -572,7 +572,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1213 (E0, PR 6b, aprobado por el owner el 24/12/2026): el repo, el bot, el
     # asunto del merge y los checks requeridos se leen de pilot/config/route_identity.py,
     # con los mismos valores; nada más cambia (test_chg1213_identity_zone6b).
-    "pilot/auto_integrate.py": "655db79d72648190fc76383d86a470fa1337571413abff122f7210920fc422f4",
+    # CHG-1148 (E3): el análisis de un pedido de otro producto se recalcula con la
+    # configuración de ese producto; el de un pedido del sandbox no cambia
+    # (test_chg1148_remote_t7).
+    "pilot/auto_integrate.py": "b7965024a4c2127f4e16a8d6d2f99553420b171793c3db5c4c611bd29886e1bf",
     # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
     # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
     # (test_chg1209_identity_zone4b).

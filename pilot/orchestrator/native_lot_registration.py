@@ -13,7 +13,7 @@ from __future__ import annotations
 import sys as _project_sys
 from pathlib import Path as _project_Path
 _project_sys.path.insert(0, str(_project_Path(__file__).resolve().parents[2]))
-from pilot.config.project_config import is_other_project, storage_path, storage
+from pilot.config.project_config import is_other_project, project_ref, storage_path, storage
 
 import argparse
 import contextlib
@@ -548,7 +548,7 @@ def register_lot(root: Path, folder: Path, lot: dict, mapped: dict,
         template["task_spec"]["base_head_sha"] = remote["base"]
     output, artifacts, _statuses = lot_context_registration(
         reading, folder, lot, paths, task_name, template,
-        holdout.get("project_ref", route_identity.PROJECT_REF), **extra)
+        holdout.get("project_ref", project_ref()), **extra)
     enriched = output["task_spec"]
     validate_template_worker({"task_spec": enriched}, lot["area"])
     native_registration_bytes(enriched, sha, ref, task_name)

@@ -175,8 +175,8 @@ def test_feedback_scope_counts_only_the_bot(monkeypatch):
 
 def test_exam_rehearsal_default_project_is_the_same():
     source = (ROOT / "pilot/worker_v08/exam_rehearsal.py").read_text("utf-8")
-    assert source.count('isinstance(meta.get("project_ref"), str) else route_identity.PROJECT_REF') == 1
-    assert load("pilot/worker_v08/exam_rehearsal.py").route_identity.PROJECT_REF == OLD_PROJECT
+    assert source.count('isinstance(meta.get("project_ref"), str) else project_ref()') == 1   # CHG-1148
+    assert load("pilot/worker_v08/exam_rehearsal.py").project_ref() == OLD_PROJECT
 
 
 def test_infra_retry_default_repository_is_the_same(monkeypatch):
