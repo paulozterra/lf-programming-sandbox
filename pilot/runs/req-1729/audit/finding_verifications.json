@@ -1,0 +1,57 @@
+{
+  "schema_version": "LF_AUDIT_FINDING_VERIFICATIONS_V1",
+  "request": "req-1729",
+  "verifications": [
+    {
+      "finding": "req-1673:F-FE-ACTION-TEXT-MISSING-MOBILE",
+      "rule_code": "SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-ATTENTION-SECTION",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1673:F-FE-HARDCODED-MEASURES",
+      "rule_code": "SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "verdict": "SIGUE_ABIERTO",
+      "task": "RULE:SBX-SALY-HOME-R-DESIGN-TOKENS",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-ST-RUN"
+      ]
+    },
+    {
+      "finding": "req-1673:F-FE-NETWORK-ERROR-SHOWS-CODE",
+      "rule_code": "SBX-SALY-HOME-R-INT-HOME-API",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-INT-HOME-API",
+      "evidence_refs": [
+        "EV-LIB",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1673:F-FE-SESSION-401-TRACE-DROPPED",
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-LIB",
+        "EV-FE-RUN"
+      ]
+    },
+    {
+      "finding": "req-1673:F-FE-STALE-REFERENCE-CODE",
+      "rule_code": "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "verdict": "CORREGIDO",
+      "task": "RULE:SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+      "evidence_refs": [
+        "EV-PAGE",
+        "EV-FE-RUN"
+      ]
+    }
+  ]
+}
