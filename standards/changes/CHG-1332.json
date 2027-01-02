@@ -2,7 +2,7 @@
   "schema_version": "LF_STANDARD_CHANGE_V1",
   "change_id": "CHG-1332",
   "title": "Un lote de Saly cuenta como integrado solo con el commit que la ruta verificó",
-  "change_class": "EDITORIAL",
+  "change_class": "ADDITIVE",
   "trigger": {
     "kind": "FINDING",
     "reference": "Revisión independiente de CHG-1331 (02/01/2027): un merge en el repositorio de saly con la forma de un lote y una huella inventada se cuenta como lote verificado."
@@ -28,6 +28,7 @@
       "pilot/orchestrator/test_chg1331_remote_reuse.py",
       "pilot/orchestrator/test_chg1332_verified_record.py",
       "pilot/test_chg1204_route_identity.py",
+      "pilot/test_chg1209_identity_zone4b.py",
       "pilot/worker_v08/test_s2_r1.py",
       "standards/CAMBIOS.md",
       "standards/changes/CHG-1332.json"
