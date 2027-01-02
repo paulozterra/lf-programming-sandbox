@@ -208,6 +208,20 @@ NON_IMPLEMENTING_AREAS = frozenset({"INFRA", "CONTRATO"})
 NO_API_AREAS = frozenset({"INFRA", "DATA"})
 
 
+def _unlinked_screen(lot: dict, endpoints: list[str] | None) -> bool:
+    """CHG-1327: a FRONTEND lot its plan links to no contract (a request that
+    changes only the screen, CHG-1249). A screen consumes the API and never
+    attests an endpoint (declared_dependencies), so there is none to derive:
+    not applicable, as in INFRA and DATA. A contract that is named but cannot
+    be read stays "not derivable", and so does every BACKEND lot: it serves
+    the API."""
+    return (endpoints is None and lot.get("area") == "FRONTEND"
+            and lot.get("lot_kind") != "CHARACTERIZATION"
+            and lot.get("contract_context_ref") is None
+            and not any(isinstance(p, str) and p.endswith((".openapi.yaml", ".openapi.yml", ".openapi.json"))
+                        for p in lot.get("write_paths") or []))
+
+
 def record_merge(root: Path, merge_sha: str, pr: dict, *,
                  current_sha: str) -> dict:
     branch = pr.get("head", {}).get("ref", "")
@@ -267,6 +281,7 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
         # INFRA and DATA expose no API by nature: endpoints are not applicable,
         # not "not derivable".
         endpoints = [] if area in NO_API_AREAS else _contract_endpoints(root, merge_sha, lot)
+        unlinked = _unlinked_screen(lot, endpoints)
         files = []
         for path in sorted(paths):
             raw = git_file(root, merge_sha, path)
@@ -280,7 +295,7 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
             reasons.append("REQUIREMENT_IDS_MISSING")
         if rule_codes is None:
             reasons.append("RULE_BINDING_MISSING")
-        if endpoints is None:
+        if endpoints is None and not unlinked:
             reasons.append("CONTRACT_ENDPOINTS_NOT_DERIVABLE")
         if len(files) != len(paths):
             reasons.append("INTEGRATED_FILES_MISSING")
@@ -298,6 +313,7 @@ def record_merge(root: Path, merge_sha: str, pr: dict, *,
             **({"visual_fingerprints": visual} if (visual := _visual_fingerprints(
                 root, merge_sha, reg, lot)) else {}),
             "endpoints": endpoints or [], "files": files,
+            **({"contract_link": "NONE_IN_PLAN"} if unlinked else {}),   # CHG-1327
             "merge_sha": merge_sha,
             "status": "NO_DERIVABLE" if reasons else "ATTESTED",
             "reasons": reasons,

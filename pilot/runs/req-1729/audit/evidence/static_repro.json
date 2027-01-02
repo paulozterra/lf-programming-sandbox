@@ -1,0 +1,309 @@
+{
+  "base_commit": "aeee1c9ae9f96e3e94f4c884cbb4e12dca491793",
+  "results": [
+    {
+      "name": "screen_rules",
+      "as_expected": false,
+      "observed": {
+        "SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE": {
+          "areas_with_exam": [
+            "FRONTEND"
+          ],
+          "rule_given_to_frontend_worker": true,
+          "reuse_decision": [
+            {
+              "requirement": "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE",
+              "decision": "REUSE_AS_IS",
+              "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java"
+            },
+            {
+              "requirement": "REQ-SBX-SALY-HOME-R-ERROR-SAFE-MESSAGE-FRONTEND",
+              "decision": "EXTEND",
+              "file": "frontend/src/app/saly-inicio/page.tsx"
+            }
+          ]
+        },
+        "SBX-SALY-HOME-R-NAV-BY-PERMISSION": {
+          "areas_with_exam": [],
+          "rule_given_to_frontend_worker": false,
+          "reuse_decision": [
+            {
+              "requirement": "REQ-SBX-SALY-HOME-R-NAV-BY-PERMISSION",
+              "decision": "REUSE_AS_IS",
+              "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java"
+            }
+          ]
+        },
+        "SBX-SALY-HOME-R-SECTION-STATES": {
+          "areas_with_exam": [],
+          "rule_given_to_frontend_worker": false,
+          "reuse_decision": [
+            {
+              "requirement": "REQ-SBX-SALY-HOME-R-SECTION-STATES",
+              "decision": "REUSE_AS_IS",
+              "file": "apps/time-service/src/main/java/lf/sandbox/time/sbxsalyhome/SbxSalyHomeController.java"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "control_rules",
+      "as_expected": true,
+      "observed": {
+        "SBX-SALY-HOME-R-ATTENTION-SECTION": {
+          "areas_with_exam": [
+            "FRONTEND"
+          ],
+          "rule_given_to_frontend_worker": true,
+          "reuse_decision": [
+            {
+              "requirement": "REQ-SBX-SALY-HOME-R-ATTENTION-SECTION",
+              "decision": "EXTEND",
+              "file": "frontend/src/app/saly-inicio/page.tsx"
+            }
+          ]
+        },
+        "SBX-SALY-HOME-R-RECENT-OPERATIONS": {
+          "areas_with_exam": [
+            "FRONTEND"
+          ],
+          "rule_given_to_frontend_worker": true,
+          "reuse_decision": [
+            {
+              "requirement": "REQ-SBX-SALY-HOME-R-RECENT-OPERATIONS",
+              "decision": "REUSE_AS_IS",
+              "file": "frontend/src/app/saly-adelantos/page.tsx"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "literal_measures_page",
+      "as_expected": true,
+      "observed": {
+        "count": 0,
+        "lines": 0,
+        "literals": []
+      }
+    },
+    {
+      "name": "literal_measures_control_lib",
+      "as_expected": true,
+      "observed": {
+        "count": 0,
+        "lines": 0,
+        "literals": []
+      }
+    },
+    {
+      "name": "remaining_colour_literals_css",
+      "as_expected": false,
+      "observed": {
+        "count": 3,
+        "lines": 3,
+        "literals": [
+          [
+            357,
+            "outline-color: #FFFFFF"
+          ],
+          [
+            408,
+            "color: #FFFFFF"
+          ],
+          [
+            412,
+            "color: #FFFFFF"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "remaining_measure_literals_css",
+      "as_expected": false,
+      "observed": {
+        "count": 44,
+        "lines": 39,
+        "literals": [
+          [
+            354,
+            "outline: 2px solid var(--sh-link)"
+          ],
+          [
+            354,
+            "outline-offset: 2px"
+          ],
+          [
+            359,
+            "max-width: 460px"
+          ],
+          [
+            359,
+            "margin: 10vh auto 0"
+          ],
+          [
+            360,
+            "margin: 0 0 8px"
+          ],
+          [
+            361,
+            "margin: 0 0 16px"
+          ],
+          [
+            362,
+            "padding: 0 16px"
+          ],
+          [
+            367,
+            "padding: 0 10px"
+          ],
+          [
+            370,
+            "padding-left: 8px"
+          ],
+          [
+            370,
+            "letter-spacing: 0.1em"
+          ],
+          [
+            371,
+            "padding: 0 10px 8px"
+          ],
+          [
+            372,
+            "letter-spacing: 0.14em"
+          ],
+          [
+            374,
+            "padding: 0 12px"
+          ],
+          [
+            379,
+            "margin: 8px 0"
+          ],
+          [
+            382,
+            "padding: 0 12px 12px"
+          ],
+          [
+            386,
+            "padding: 0 22px"
+          ],
+          [
+            390,
+            "letter-spacing: 0.08em"
+          ],
+          [
+            391,
+            "max-width: 260px"
+          ],
+          [
+            391,
+            "padding: 0 2px"
+          ],
+          [
+            393,
+            "padding: 0 6px"
+          ],
+          [
+            394,
+            "padding: 0 4px"
+          ],
+          [
+            399,
+            "padding: 0 6px"
+          ],
+          [
+            400,
+            "padding: 0 12px 7px"
+          ],
+          [
+            401,
+            "padding: 0 12px"
+          ],
+          [
+            406,
+            "padding: 0 12px"
+          ],
+          [
+            409,
+            "padding: 0 12px"
+          ],
+          [
+            410,
+            "padding: 0 12px 10px"
+          ],
+          [
+            413,
+            "padding: TOKEN TOKENpx 24px"
+          ],
+          [
+            414,
+            "padding: TOKEN TOKENpx 24px"
+          ],
+          [
+            415,
+            "padding-bottom: 76px"
+          ],
+          [
+            419,
+            "margin: -8px 0 0"
+          ],
+          [
+            427,
+            "padding: 0 3px"
+          ],
+          [
+            436,
+            "padding: 0 14px"
+          ],
+          [
+            443,
+            "padding: 0 12px"
+          ],
+          [
+            447,
+            "padding: 0 10px"
+          ],
+          [
+            456,
+            "padding: 0 12px"
+          ],
+          [
+            458,
+            "padding: 0 8px"
+          ],
+          [
+            466,
+            "padding: 0 12px"
+          ],
+          [
+            468,
+            "padding: 0 8px"
+          ],
+          [
+            481,
+            "margin-top: 8px"
+          ],
+          [
+            481,
+            "padding: 0 16px"
+          ],
+          [
+            492,
+            "padding: 0 8px"
+          ],
+          [
+            494,
+            "padding: 0 12px"
+          ],
+          [
+            497,
+            "margin-top: 4px"
+          ]
+        ]
+      }
+    }
+  ]
+}
