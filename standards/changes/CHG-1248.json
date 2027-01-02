@@ -1,0 +1,46 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1248",
+  "title": "E3: el código de un producto corre aparte antes de abrir su examen, y la clave no llega al paso que lo ejecuta",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "OWNER",
+    "reference": "Pedido del owner (31/12/2026): preparar en borrador la protección de la clave de los exámenes, necesaria antes de encender saly. No incluye integrar, un ensayo real de este cambio ni escribir en saly-main."
+  },
+  "reason": "Un lote de un producto de otro repositorio necesita el build de ese producto antes de abrir su examen. Ese build es código ajeno y corría con la cuenta del runner, que usa sudo sin contraseña: podía cambiar `control/`, Python o el programa `age`, y el paso siguiente usa los tres con la clave que abre todos los exámenes. Va encima de CHG-1149.\n\n**Había tres lugares, no uno:**\n1. La preparación de la caché de Maven, en el Worker y en el T40.\n2. La revisión previa de formato del Worker, que también corre el build del producto.\n3. El paso del T40 que corre la referencia: tenía la clave en su entorno, y quitar una variable no la borra de lo que otro proceso de la misma cuenta puede leer.\n\n**Qué cambia, solo para un lote remoto:**\n- 1 y 2 corren con otra cuenta dentro de una unidad de systemd (`product_isolation.py`), sobre copias: disco en solo lectura salvo su carpeta, `/home` oculto, sin sudo, sin Docker y sin ver procesos ajenos. Si hay una credencial en el entorno, no arranca. Al terminar mueren los procesos que dejó.\n- Vuelve solo lo necesario, leído como datos: el repositorio de Maven o los dos archivos públicos del formato. Solo archivos normales, con límites, y nunca encima de uno que ya existe.\n- 3 se divide: un paso abre el examen con la clave y no ejecuta código del producto; el siguiente corre la referencia sin la clave, y se detiene si la recibe.\n- Sin sudo o systemd se detiene con un código. Nunca vuelve a correr como antes.\n\n**Por qué no en otra máquina.** Era lo previsto. Pero el reintento por fallas de infraestructura exige que `worker-native.yml` tenga un solo job, y otro job demoraría todos los lotes, también los del sandbox. La separación por cuenta protege lo mismo en este punto.\n\n**Límite que queda, y que bloquea encender `saly`.** Ya abierto el examen, la referencia y la propuesta corren con la cuenta del runner, que tiene sudo. Un código hostil podría leer el examen de ese lote y buscar la clave en la memoria del agente del runner. Este cambio no lo cierra. Lo cerraría que la clave no esté en el job que ejecuta código del producto, o una clave por examen.\n\n**Regla 8.** Un lote del sandbox conserva sus comandos, su entorno y su paso único con la clave; el paso nuevo del T40 se omite. Nada se retira.\n\n**Pruebas.** El CI corre un programa hostil en la unidad real: intenta escribir en `control/`, en Python y en las carpetas del sistema, leer el entorno del runner, usar sudo y Docker, y dejar un proceso vivo. También comprueba que Java y Maven arrancan ahí.\n\n**Sin probar.** Un lote real de `saly` en el Worker o en el T40, y el build completo de `saly-main` dentro de la unidad: `saly` sigue apagado.\n\n**Orden de entrada.** Después de CHG-1149, con las mismas condiciones, y con un ensayo real antes de encender `saly`.\n\n**Aprobación del owner.** 01/01/2027, 18:56 (Lima): integrar los once cambios de CHG-1144 a CHG-1325, de uno en uno, con `saly` apagado. Aceptó que ocho no tienen ensayo propio, que CHG-1322 solo se comprueba después de integrarse y que en CHG-1323 no se vio un lote nuevo con el programador real.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/exam-rehearsal.yml",
+      ".github/workflows/worker-native.yml",
+      "pilot/orchestrator/composite_lot.py",
+      "pilot/orchestrator/t40_infra_rerun.py",
+      "pilot/orchestrator/test_chg0928_exam_replacement.py",
+      "pilot/orchestrator/test_chg1142_composite_lot.py",
+      "pilot/orchestrator/test_chg1146_remote_exam.py",
+      "pilot/worker_v08/exam_rehearsal.py",
+      "pilot/worker_v08/product_isolation.py",
+      "pilot/worker_v08/test_chg1248_product_isolation.py",
+      "pilot/worker_v08/test_t40_exam_controls.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1248.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1748"
+  }
+}

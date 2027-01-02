@@ -285,7 +285,28 @@ def cache(control: Path, task: str, source: Path) -> list[dict]:
     """CHG-1120's preparation, for the Worker: the profile's goals fill the
     account's Maven cache from a copy, before any charged attempt."""
     lot = resolve(control, task)
-    return [] if lot is None else fill_cache(lot["project"], task, source)
+    return [] if lot is None else isolated_cache(control, lot["project"], task, source)
+
+
+def isolated_cache(control: Path, project: str, task: str, source: Path) -> list[dict]:
+    """CHG-1248: fill_cache() run apart (product_isolation), because the goals
+    are the product's code and the exam's key comes later in this same job.
+    Only the Maven repository it filled comes back to the account's."""
+    from pilot.worker_v08 import product_isolation as iso
+    try:
+        iso.begin()
+        folder = iso.stage("cache", {"control": control, "source": source})
+        env = {k: os.environ[k] for k in ("DB_URL", "DB_USERNAME", "DB_PASSWORD") if os.environ.get(k)}
+        code = iso.run("cache", [
+            sys.executable, str(folder / "control/pilot/orchestrator/composite_lot.py"), "fill", "--project", project,
+            "--task", task, "--source", str(folder / "source")],
+            {**env, project_config.ACTIVE_PROJECT_ENV: project}, 660)
+        if code:
+            _deny("CACHE_PREPARE_FAILED")          # its own lines are already in the log
+        files = iso.bring(iso.HOME / ".m2/repository", Path.home() / ".m2/repository")
+    except iso.IsolationBlocked as exc:
+        _deny(str(exc))
+    return [{"cache_files": files}]
 
 
 def fill_cache(project: str, task: str, source: Path) -> list[dict]:
@@ -311,10 +332,11 @@ def fill_cache(project: str, task: str, source: Path) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="composite_lot.py")
-    parser.add_argument("phase", choices=("prepare", "cache", "exam"))
+    parser.add_argument("phase", choices=("prepare", "cache", "fill", "exam"))
     parser.add_argument("--control", type=Path,
                         default=Path(__file__).resolve().parents[2])
     parser.add_argument("--request")
+    parser.add_argument("--project")
     parser.add_argument("--task", required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--source", type=Path)
@@ -322,6 +344,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--github-env", type=Path)
     args = parser.parse_args(argv)
     try:
+        if args.phase == "fill":        # inside product_isolation, on its copies
+            if args.source is None or args.project is None:
+                _deny("COMPOSITE_ARGUMENTS_INVALID")
+            for row in fill_cache(args.project, args.task, args.source):
+                print(json.dumps(row, sort_keys=True))
+            return 0
         if args.phase == "cache":
             if args.source is None:
                 _deny("COMPOSITE_ARGUMENTS_INVALID")

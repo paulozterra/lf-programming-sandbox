@@ -277,7 +277,9 @@ def test_rehearsal_matrix_preserves_train_check_and_separates_credentials():
     aggregate = jobs["rehearse"]["steps"][0]["run"]
     assert 'test "$TASK_RESULT" = success' in aggregate
     assert 'test "$TASK_RESULT" = skipped' in aggregate and "'[]'" in aggregate
-    gate, execution = matrix["steps"][-2:]
+    gate, opened, execution = matrix["steps"][-3:]      # CHG-1248: opened, only for a product's lot
+    assert "--open-only" in opened["run"] and "GH_TOKEN" not in opened["env"]
+    assert "unset GH_TOKEN GITHUB_TOKEN ACTIONS_RUNTIME_TOKEN" in opened["run"]
     assert "--lifecycle-only --task" in gate["run"]
     assert "--gate-receipt" in gate["run"] and "--gate-receipt" in execution["run"]
     assert "GH_TOKEN" in gate["env"] and "PILOT_HOLDOUT_AGE_KEY" not in gate["env"]
