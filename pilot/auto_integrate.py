@@ -694,29 +694,41 @@ def verify_generated_content(api, pr, paths, kind):
             # recomputed there and must give the same policy and A9 package.
             collected = None
             candidate_reuse = f"pilot/runs/{slug}/reuse_assessment.json"
-            if candidate_reuse in paths:
-                policy = json.loads(_content(api, candidate_reuse, head)).get("finding_policy")
+            candidate = json.loads(_content(api, candidate_reuse, head)) if candidate_reuse in paths else {}
+            # CHG-1330: a request of another product was analysed on that
+            # product's code and registry (t7_entry.admit), at the commit its
+            # receipt records, which must be on the product's main. The
+            # analysis is repeated there. The sandbox's, as always (no network).
+            from pilot.orchestrator.remote_chain import open_chain, product_tree
+            from pilot.orchestrator.reuse_assessment import (
+                finding_areas, finding_policy, product_base, recollect_findings)
+            base = product_base(candidate)
+            with open_chain(root, slug, at=base) as chain:
+                if (chain is None) != (base is None):
+                    block("GENERATED_CONTENT_DRIFT")
+                policy = candidate.get("finding_policy")
                 if policy is not None:
-                    from pilot.orchestrator.reuse_assessment import recollect_findings
                     cutoff = policy.get("cutoff_commit") if isinstance(policy, dict) else None
                     if (not isinstance(cutoff, str) or not re.fullmatch(r"[0-9a-f]{40}", cutoff)
                             or subprocess.run(["git", "merge-base", "--is-ancestor", cutoff, main],
                                               cwd=root, capture_output=True).returncode != 0):
                         block("GENERATED_CONTENT_DRIFT")
-                    collected = recollect_findings(root, policy, slug)
-            from pilot.orchestrator.reuse_assessment import finding_areas, finding_policy
-            with tempfile.TemporaryDirectory(prefix="t7-content-check-") as temp:
-                staging = Path(temp) / storage()["requests_root"] / slug
-                staging.mkdir(parents=True)
-                (staging / "request.md").write_bytes(original.stdout)
-                # CHG-1148: a request of another product was analysed under its
-                # configuration (t7_entry.admit); the sandbox's, as always.
-                from pilot.orchestrator import composite_lot
-                remote = composite_lot.remote_destination(root, slug)
-                with composite_lot.active(None if remote is None else remote[1]["project"]):
-                    run_f4(Path(temp), slug=slug, fixtures=fixture,
+                    collected = recollect_findings(
+                        root, policy, slug, **({} if chain is None else {"fetch": lambda *_: chain.product}))
+                with (tempfile.TemporaryDirectory(prefix="t7-content-check-") if chain is None
+                      else product_tree(root, chain)) as temp:
+                    staging = Path(temp) / storage()["requests_root"] / slug
+                    if chain is None:
+                        analysed = fixture
+                        staging.mkdir(parents=True)
+                    else:
+                        _, analysed = resolve(Path(temp), original.stdout)
+                        for name in ("analysis.json", "state.json"):
+                            (staging / name).unlink(missing_ok=True)
+                    (staging / "request.md").write_bytes(original.stdout)
+                    run_f4(Path(temp), slug=slug, fixtures=analysed,
                            finding_areas=finding_areas(collected))
-                expected = (staging / "analysis.json").read_bytes()
+                    expected = (staging / "analysis.json").read_bytes()
             if _content(api, path, head) != expected:
                 block("GENERATED_CONTENT_DRIFT")
             # CHG-0915: the gap list is a pure projection of the A9 package
@@ -755,7 +767,7 @@ def verify_generated_content(api, pr, paths, kind):
                 block("GENERATED_CONTENT_DRIFT")
     except PolicyBlocked:
         raise
-    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError):
         block("GENERATED_CONTENT_DRIFT")
 
 

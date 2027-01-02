@@ -25,7 +25,7 @@ from analysis.host.request_catalog import resolve, CatalogueBlocked
 from analysis.host.run_a1_a9_fixture import run_f4
 from pilot.orchestrator import atomize, plan_lots, generate_chain, intake
 from pilot.orchestrator.reuse_assessment import (write_assessment, ReuseBlocked,
-    stored_finding_policy, policy_product, collect_findings, finding_areas, finding_policy,
+    stored_finding_policy, policy_product, stored_product_base, collect_findings, finding_areas, finding_policy,
     accepted_risk_notes,
     stored_schema_index, pending_data_registry, SCHEMA_INDEX_VERSION,
     stored_technical_profile, stored_rule_content, RULE_CONTENT_POLICY,
@@ -214,6 +214,10 @@ def process(root: Path, slug: str, base_sha: str, *, chain=None) -> dict:
     scope_present, scope = stored_correction_scope(root, slug)
     if not scope_present and decision_gate and inherited is not None:
         scope = dict(CORRECTION_SCOPE_POLICY)
+    # CHG-1330: the product's commit this plan stands on. {} for the sandbox.
+    product_present, product = stored_product_base(root, slug)
+    if not product_present and chain is not None:
+        product = {"destination": chain.name, "commit": chain.tip}
     proofs = []
     reuse = write_assessment(root, slug, package,
                              declared_dependencies=dependencies,
@@ -222,6 +226,7 @@ def process(root: Path, slug: str, base_sha: str, *, chain=None) -> dict:
                              rule_equivalence=equivalence, equivalence_sink=proofs,
                              reexamine=reexamine, inherited=inherited,
                              correction_scope=scope,
+                             **({"product": product} if product is not None else {}),
                              foreign_service=foreign)
     if decision_gate and equivalence is not None and proofs:
         for line in content_equivalence.enforced_lines(proofs[0]):
@@ -316,7 +321,9 @@ def admit(root: Path, slug: str, base_sha: str, *, fetch=None) -> dict:
     main (remote_chain.plan_tree), under its configuration and with its name in
     the local selector; only what T7 writes for the request comes back."""
     from pilot.orchestrator.remote_chain import open_chain, plan_tree
-    with open_chain(root, slug, fetch=fetch) as chain, plan_tree(root, chain) as tree:
+    # CHG-1330: a stored receipt is replayed on the product's commit it records.
+    _, base = stored_product_base(root, slug)
+    with open_chain(root, slug, fetch=fetch, at=base) as chain, plan_tree(root, chain) as tree:
         if chain is not None:
             from pilot.orchestrator import selector_db
             with contextlib.redirect_stdout(sys.stderr):

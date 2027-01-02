@@ -1,0 +1,43 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1330",
+  "title": "La comprobación del PR del plan de un pedido de Saly repite el análisis con el código y el registro de Saly",
+  "change_class": "ADDITIVE",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "Revisión de #1776 (02/01/2027): auto_integrate rechaza con GENERATED_CONTENT_DRIFT el plan de un pedido de saly para una pantalla que el sandbox ya tiene."
+  },
+  "reason": "**Qué pasaba.** T7 analiza un pedido de otro repositorio con el código y el registro de ese producto. La comprobación automática del PR del plan (`auto_integrate`) repetía el análisis con los del sandbox. Para una pantalla que el sandbox ya tiene, T7 concluía que era nueva y la comprobación que ya existía, y rechazaba el plan con `GENERATED_CONTENT_DRIFT`. Frenaría el primer pedido de `saly`. No afecta al sandbox.\n\n**Qué cambia, solo para un pedido de otro repositorio:**\n- **Recibo:** T7 anota siempre el producto y el commit con los que planificó (`product_base`). Si además hay una política de hallazgos con producto (CHG-1329), tienen que coincidir.\n- **Comprobación del PR del plan:** abre el producto en ese commit, que tiene que estar en su `main`, arma el mismo árbol que usó T7 y repite ahí el análisis. Si el recibo no lo anota, o nombra otro producto, el plan se rechaza.\n- **Árbol del producto:** su commit depende solo del commit de la ruta, del commit del producto y de su registro. Antes cambiaba con la hora, y el análisis cita ese commit.\n- **Repositorio citado:** para una pantalla que el producto ya tiene, el análisis nombra el repositorio del producto. Antes nombraba la carpeta local donde corría T7, y desde otra carpeta un plan correcto se rechazaba.\n- **Repetir T7:** con un recibo guardado, T7 abre el producto en el commit anotado y no en el actual.\n\n**Regla 8.** La comprobación de un pedido del sandbox sigue el mismo camino de antes y no consulta otro repositorio. Ningún control se retira. Un pedido de otro repositorio planificado antes de este cambio no tendría el campo nuevo y se rechazaría; no existe ninguno, porque `saly` sigue apagado.\n\n**Huella fijada.** `test_s2_r1.py` fija el sha256 de `auto_integrate.py`. Este cambio lo actualiza, como CHG-1148 y CHG-1329.\n\n**Presupuesto de API.** 0 llamadas. La comprobación clona el producto, sin token, solo para un pedido de otro repositorio.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1330_product_plan_check.py`, con un producto de prueba: T7 completo con el selector real y la comprobación de su PR para el login y el Home de Saly, una pantalla que Saly ya tiene (con un registro sintético, sin reglas reutilizadas), un plan que hereda un defecto, el producto ya en otro commit y recibos alterados, que se rechazan. Aparte, en local, un pedido del Home en el sandbox da el mismo plan que en `main`, salvo huellas y commits, y la comprobación lo acepta.\n\n**Límites.**\n- Para una pantalla nueva, un recibo que anote un commit anterior del `main` del producto se acepta si el resto del plan coincide.\n- Repetir T7 da el mismo análisis si la ruta sigue en el mismo commit; si avanzó, una pantalla existente cita otro commit, como hoy en el sandbox.\n- No se probó con un pedido real de `saly`, ni clonando su repositorio real desde Actions.\n- Las pruebas del login y del Home planifican solo el backend: `saly` no tiene componente web configurado.\n- PG-06 y el cierre de un pedido remoto siguen usando el registro del sandbox; ese tramo no está conectado (`REMOTE_CHAIN_COMPLETE`).\n\n**Límite añadido al aprobar.** Para una pantalla que `saly` ya tiene, el análisis cita el commit del árbol temporal, que no existe en el repositorio de `saly`; el real está en `product_base`.\n\n**Aprobación del owner.** 02/01/2027, 12:01 (Lima): integrar CHG-1329, CHG-1330, CHG-1331 y CHG-1332, de uno en uno, con `saly` apagado. Aceptó que no se probaron con un pedido real de `saly`; que con CHG-1332 cada lote de `saly` suma un borrador que etiqueta el owner; que un merge ajeno con forma de lote detiene el pedido y pide uno nuevo, y que parte de las pruebas corre recién al anotar la aprobación.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      ".github/workflows/ci.yml",
+      "pilot/auto_integrate.py",
+      "pilot/orchestrator/remote_chain.py",
+      "pilot/orchestrator/reuse_assessment.py",
+      "pilot/orchestrator/t7_entry.py",
+      "pilot/orchestrator/test_chg1128_composite_source.py",
+      "pilot/orchestrator/test_chg1148_remote_t7.py",
+      "pilot/orchestrator/test_chg1330_product_plan_check.py",
+      "pilot/worker_v08/test_s2_r1.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1330.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "owner",
+  "approved_by": "paulozterra",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1777"
+  }
+}

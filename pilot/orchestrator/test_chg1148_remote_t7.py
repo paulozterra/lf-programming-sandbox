@@ -267,13 +267,18 @@ def test_the_admission_check_analyses_under_the_product_s_configuration(remote, 
         raise ValueError("enough")
     monkeypatch.setattr(host, "run_f4", f4)
     monkeypatch.setattr(auto_integrate, "__file__", str(remote.route / "pilot/auto_integrate.py"))
-    monkeypatch.setattr(auto_integrate, "_content", lambda *a: b"{}")
+    # CHG-1330: at the product's commit its receipt records.
+    receipt = {"product_base": {"destination": "saly", "commit": git(remote.product, "rev-parse", "HEAD")}}
+    monkeypatch.setattr(auto_integrate, "_content", lambda *a: json.dumps(receipt).encode())
+    monkeypatch.setattr(composite_lot, "fetch_main", remote.fetch)
     pr = {"head": {"sha": "c" * 40, "ref": "lf/generated-t7/" + remote.head[:12]}}
     for slug, expected in ((REQUEST, "saly"), (None, "sandbox")):
         if slug is None:
             git(remote.route, "rm", "-q", f"pilot/runs/{REQUEST}/destination.json")
+            receipt.clear()
         with pytest.raises(auto_integrate.PolicyBlocked):
-            auto_integrate.verify_generated_content(None, pr, [f"pilot/runs/{REQUEST}/analysis.json"], "generated-t7")
+            auto_integrate.verify_generated_content(None, pr, [
+                f"pilot/runs/{REQUEST}/{name}.json" for name in ("analysis", "reuse_assessment")], "generated-t7")
         assert seen.pop() == expected and not seen
 
 

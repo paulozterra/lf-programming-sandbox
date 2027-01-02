@@ -155,15 +155,24 @@ def product_heads(repo: str, prefix: str) -> list[str]:
 
 
 @contextlib.contextmanager
-def open_chain(control: Path, request: str, *, fetch=None):
-    """The request's Chain; None for one of the sandbox (no network)."""
+def open_chain(control: Path, request: str, *, fetch=None, at: dict | None = None):
+    """The request's Chain; None for one of the sandbox (no network).
+
+    CHG-1330: `at` is the product and commit a receipt recorded (``product_base``):
+    the chain then stands on that commit, which must be on the product's main."""
     found = cl.remote_destination(control, request)
     if found is None:
         yield None
         return
     with tempfile.TemporaryDirectory(prefix="lf-remote-chain-") as tmp:
         product = (fetch or cl.fetch_main)(found[1]["repo"], Path(tmp) / "product.git")
-        yield Chain(Path(control), request, *found, product)
+        chain = Chain(Path(control), request, *found, product)
+        if at is not None:
+            if at["destination"] != chain.name:
+                _deny("REMOTE_CHAIN_PRODUCT_MISMATCH")
+            cl.on_main(product, at["commit"], chain.tip, "COMPOSITE_PRODUCT_NOT_ON_MAIN")
+            chain.tip = at["commit"]
+        yield chain
 
 
 @contextlib.contextmanager
@@ -185,6 +194,26 @@ def plan_tree(root: Path, chain: Chain | None):
         yield root
         return
     root = Path(root)
+    with product_tree(root, chain) as tree:
+        before = _files(tree)
+        yield tree
+        after = _files(tree)
+        for path in sorted(set(before) | set(after)):
+            if before.get(path) == after.get(path) or "__pycache__" in path:
+                continue
+            if (path not in after or path.split("/", 1)[0] not in cs.RESERVED
+                    or path == destinations.SANDBOX_REGISTRY):
+                _deny("REMOTE_CHAIN_PLAN_WROTE_PRODUCT")
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tree / path, target)
+
+
+@contextlib.contextmanager
+def product_tree(root: Path, chain: Chain):
+    """The tree of ``plan_tree``, under the product's configuration. Nothing
+    comes back to `root` (CHG-1330: the check of a plan only reads it)."""
+    root = Path(root)
     with tempfile.TemporaryDirectory(prefix="lf-remote-plan-") as tmp:
         tree = Path(tmp) / "tree"
         _text(root, "clone", "-q", "--shared", "--no-checkout", "--no-tags", str(root.resolve()), str(tree))
@@ -200,29 +229,33 @@ def plan_tree(root: Path, chain: Chain | None):
         registry = tree / destinations.SANDBOX_REGISTRY
         own = root / chain.item["registry_path"]
         registry.write_bytes(own.read_bytes() if own.is_file() and not own.is_symlink() else EMPTY_REGISTRY)
-        _commit(tree)
-        before = _files(tree)
+        _commit(tree, [*entries, destinations.SANDBOX_REGISTRY])
+        # The analysis cites the repository whose code it read: the product,
+        # not the folder this tree was cloned from.
+        _text(tree, "remote", "set-url", "origin", cs.product_url(chain.item["repo"]))
         with cl.active(chain.item["project"]):
             yield tree
-        after = _files(tree)
-        for path in sorted(set(before) | set(after)):
-            if before.get(path) == after.get(path) or "__pycache__" in path:
-                continue
-            if (path not in after or path.split("/", 1)[0] not in cs.RESERVED
-                    or path == destinations.SANDBOX_REGISTRY):
-                _deny("REMOTE_CHAIN_PLAN_WROTE_PRODUCT")
-            target = root / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(tree / path, target)
 
 
-def _commit(tree: Path) -> None:
-    """HEAD and origin/main are the files of `tree` (never pushed)."""
-    _text(tree, "add", "--all", "--force")
+def _commit(tree: Path, paths: list[str]) -> None:
+    """HEAD and origin/main (never pushed): the route's folders as its own HEAD
+    has them, and `paths` of `tree`. CHG-1330: the analysis cites this commit,
+    so it depends only on the route's commit, the product's and the registry:
+    whoever repeats it gets the same SHA. What the route has not committed
+    stays as a change of the working tree, as for a request of the sandbox."""
+    _text(tree, "read-tree", "HEAD")
+    listed = _text(tree, "ls-files", "-z").split("\0")[:-1]
+    drop = [path for path in listed if path.split("/", 1)[0] not in cs.RESERVED]
+    for names, args in ((drop, ("rm", "-q", "--cached")), (paths, ("add", "--force"))):
+        if names:
+            cs._git(tree, "--literal-pathspecs", *args, "--pathspec-from-file=-", "--pathspec-file-nul",
+                    data="\0".join(names).encode("utf-8"))
     stamp = _text(tree, "show", "-s", "--format=%cI", "HEAD").strip()
     who = ("-c", "user.name=lf-route", "-c", "user.email=lf-route@invalid.local", "-c", "commit.gpgsign=false")
     tree_sha = _text(tree, "write-tree").strip()
-    head = _text(tree, *who, "commit-tree", tree_sha, "-p", "HEAD", "-m", "plan tree " + stamp).strip()
+    dates = {"GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}
+    head = cs._git(tree, *who, "commit-tree", tree_sha, "-p", "HEAD", "-m", "plan tree " + stamp,
+                   extra=dates).decode("utf-8").strip()
     _text(tree, "update-ref", "HEAD", head)
     _text(tree, "update-ref", "refs/remotes/origin/main", head)
 

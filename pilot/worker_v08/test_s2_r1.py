@@ -578,7 +578,10 @@ PINNED = {   # byte-identical to base c91e2305 (S2 never edits these consumers)
     # CHG-1329: la política de hallazgos de un pedido de otro producto se recalcula en
     # el commit del producto que anotó su recibo; la de un pedido del sandbox no cambia
     # (test_chg1329_product_findings).
-    "pilot/auto_integrate.py": "7f3b4444b3d8d1ea2b23403181d60ea3100b9bf346f35182c835b7bc14ebe2e0",
+    # CHG-1330: el análisis de un pedido de otro producto se repite en el árbol de ese
+    # producto, en el commit que anotó su recibo; el de un pedido del sandbox no cambia
+    # (test_chg1330_product_plan_check).
+    "pilot/auto_integrate.py": "7f98aa0649dcf98b41e209c1f000234a44108ce01182b9963675d43915083df9",
     # CHG-1209 (E0, PR 5b, aprobado por el owner el 24/12/2026): el repo y el bot se
     # leen de pilot/config/route_identity.py, con los mismos valores; nada más cambia
     # (test_chg1209_identity_zone4b).

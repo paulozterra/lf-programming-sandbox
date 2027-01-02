@@ -670,6 +670,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -p no:cacheprovider
       - name: "CHG-1329: a product's inherited finding is looked up in the product's code"
         run: python3 -m pytest -q pilot/orchestrator/test_chg1329_product_findings.py -p no:cacheprovider
+      - name: "CHG-1330: the check of a plan's PR repeats T7 on the same product code"
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1330_product_plan_check.py -p no:cacheprovider
       - name: CHG-1149 migration cycle of a product's DATA lot (E3)
         run: python3 -m pytest -q pilot/orchestrator/test_chg1149_flyway_goal.py -p no:cacheprovider
       - name: CHG-1248 a product's build runs apart from what the exam's key trusts (real unit, hostile program)
@@ -1687,6 +1689,8 @@ jobs:
         run: python3 -m pytest -q pilot/orchestrator/test_chg1148_remote_t7.py -k plans_a_product_request -p no:cacheprovider -rs
       - name: "CHG-1329: T7 plans a product's request with an inherited defect, with the real selector"
         run: python3 -m pytest -q pilot/orchestrator/test_chg1329_product_findings.py -k inherits_a_defect -p no:cacheprovider -rs
+      - name: "CHG-1330: the plan T7 writes for a product passes the check of its PR, with the real selector"
+        run: python3 -m pytest -q pilot/orchestrator/test_chg1330_product_plan_check.py -k is_accepted -p no:cacheprovider -rs
       - name: A9 regression suites; T2 three-case test supersedes old two-area T1-A check
         env:
           T1A_ARTIFACT_DIR: ${{ runner.temp }}/t1a
