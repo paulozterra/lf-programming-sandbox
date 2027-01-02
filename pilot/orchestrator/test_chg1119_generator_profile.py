@@ -44,8 +44,8 @@ TOOL = ROOT / "pilot/orchestrator/component_service.py"
 
 
 # ---------------------------------------------------------------- rule 8
-def _regenerate(code: Path) -> tuple[dict, str]:
-    done = subprocess.run([sys.executable, str(HELPER), str(code), str(ROOT)], cwd=ROOT,
+def _regenerate(code: Path, *options: str) -> tuple[dict, str]:
+    done = subprocess.run([sys.executable, str(HELPER), str(code), str(ROOT), *options], cwd=ROOT,
                           capture_output=True, text=True, timeout=600, check=True)
     head, body = done.stdout.split("\n", 1)
     return json.loads(head), body
@@ -80,6 +80,25 @@ def test_every_stored_request_regenerates_the_same_bytes(tmp_path):
             "backend-stop-openapi", "frontend-install", "data-rollback-visible",
             "data-flyway-restart-visible", "infra-build", "contract-source-coverage"} <= names
     assert any("templates" in v for k, v in entries.items() if "/" not in k)
+    # CHG-1333: with the plans exactly as stored, today's generator writes the
+    # same; only the plan's digest follows the mark.
+    stored = json.loads(_regenerate(ROOT, "--recorded")[1])
+    for value in (*entries.values(), *stored.values()):
+        if isinstance(value, dict) and "plan" in value:
+            value["plan"].pop("lots_sha256")
+    assert stored == entries
+
+
+def test_only_the_later_contract_mark_is_replaced():
+    """CHG-1333: nothing else of a plan is touched, so any other difference
+    between the two generators still fails the comparison."""
+    from generator_regeneration import LATER_CONTRACT_MARKS, comparable
+    assert LATER_CONTRACT_MARKS == {generate_chain.OWN_CONTRACT: "contract_validate"}
+    plan = {"lots": [{"id": "SOL-1", "contract_reuse": {"path": "a", "validated_with": mark}}
+                     for mark in (generate_chain.OWN_CONTRACT, "contract_validate", "another")] + [{"id": "SOL-2"}]}
+    want = json.loads(json.dumps(plan))
+    want["lots"][0]["contract_reuse"]["validated_with"] = "contract_validate"
+    assert comparable(plan) == want
 
 
 def test_the_generator_has_no_command_literal_left():

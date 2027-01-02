@@ -1,0 +1,36 @@
+{
+  "schema_version": "LF_STANDARD_CHANGE_V1",
+  "change_id": "CHG-1333",
+  "title": "La prueba que compara el generador de lotes con su versión anterior admite un plan que reutiliza un contrato ya aprobado",
+  "change_class": "EDITORIAL",
+  "trigger": {
+    "kind": "FINDING",
+    "reference": "req-1780: el CI de su análisis falló dos veces en test_every_stored_request_regenerates_the_same_bytes (corridas 53335608396 y 53337537568)."
+  },
+  "reason": "**Qué pasaba.** Una prueba del CI vuelve a generar los lotes de todos los pedidos guardados con el generador de `main` y con una versión fijada del 28/12/2026 (`a78a3086`), y exige el mismo resultado. El 31/12/2026, CHG-1321 agregó una forma nueva de decir en el plan que se reutiliza un contrato (`validated_with: own_module_contract`). La versión fijada es anterior y la rechaza. El primer pedido que la usa, req-1780, hace fallar la prueba y su análisis no puede entrar. Le pasaría a cualquier otro pedido igual. El plan no tiene ningún error.\n\n**Qué cambia.** Solo la prueba y su programa auxiliar. Antes de comparar, y solo en memoria, los dos generadores reciben esa marca cambiada por la que conoce la versión fijada (`contract_validate`). El generador solo comprueba la marca; no escribe nada con ella.\n\n**Por qué no se excluye el pedido.** Sigue dentro de la comparación, con todos sus lotes. La prueba comprueba además que el generador de `main` escribe lo mismo con el plan tal como está guardado; solo cambia el resumen del plan, que incluye la marca.\n\n**Qué sigue igual.** Ningún archivo de la ruta que se ejecuta cambia: ni el generador, ni T7, ni el plan. Cualquier otra diferencia entre los dos generadores sigue haciendo fallar la prueba. Una marca desconocida no se cambia.\n\n**Es general.** No nombra pedidos ni pantallas.\n\n**Presupuesto de API.** 0 llamadas.\n\n**Pruebas (sin red, sin token).** `pilot/orchestrator/test_chg1119_generator_profile.py`, con el análisis real de req-1780 (`6d66740e`) dentro: pasan las 19. Falla, como debe, si se altera una plantilla guardada de req-1095 y también si se altera una de req-1780.\n\n**Lo que no se probó.** El CI completo de un análisis nuevo de ese pedido: solo se verá cuando la ruta lo vuelva a generar.",
+  "artifacts": [],
+  "affected": {
+    "rule_ids": [],
+    "term_ids": [],
+    "paths": [
+      "pilot/orchestrator/generator_regeneration.py",
+      "pilot/orchestrator/test_chg1119_generator_profile.py",
+      "standards/CAMBIOS.md",
+      "standards/changes/CHG-1333.json"
+    ]
+  },
+  "existing_code_impact": {
+    "mode": "NEW_OR_MODIFIED_ONLY",
+    "baseline_ref": "standards/baseline/",
+    "expected_direction": "NON_INCREASING"
+  },
+  "security_pin_invalidation": {
+    "invalidates": false,
+    "affected_artifacts": []
+  },
+  "requested_by": "agent:claude",
+  "approved_by": "",
+  "evidence": {
+    "pr_url": "https://github.com/paulozterra/lf-programming-sandbox/pull/1783"
+  }
+}

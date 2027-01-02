@@ -7,6 +7,12 @@ acceptance() of every stored lot with and without a contract.
 Used by test_chg1119_generator_profile to prove that main's generator and this
 branch's give the same bytes for every stored request (rule 8). Reads only the
 data checkout; never writes (generate(..., persist=False)).
+
+CHG-1333: a plan may say that it reuses a contract with a mark added after the
+pinned generator (CHG-1321). The generator only checks that mark; it writes
+nothing with it. So both generators get the plan with the mark the pinned one
+knows, in memory, and the request stays in the comparison. ``--recorded`` gives
+them the plan as it is stored.
 """
 from __future__ import annotations
 
@@ -23,7 +29,20 @@ import generate_chain  # noqa: E402
 from pilot.config.project_config import storage_path  # noqa: E402
 
 
+LATER_CONTRACT_MARKS = {"own_module_contract": "contract_validate"}
+
+
+def comparable(lots):
+    """The plan with only the later contract marks replaced."""
+    for lot in lots.get("lots", []) if isinstance(lots, dict) else []:
+        reuse = lot.get("contract_reuse") if isinstance(lot, dict) else None
+        if isinstance(reuse, dict) and isinstance(reuse.get("validated_with"), str):
+            reuse["validated_with"] = LATER_CONTRACT_MARKS.get(reuse["validated_with"], reuse["validated_with"])
+    return lots
+
+
 def main() -> int:
+    recorded = "--recorded" in sys.argv[3:]
     out = {}
     for folder in sorted(storage_path("requests_root", root=DATA).glob("req-*/")):
         lots_file = folder / "lots.json"
@@ -32,6 +51,7 @@ def main() -> int:
         request = folder.name
         try:
             lots = json.loads(lots_file.read_text("utf-8"))
+            lots = lots if recorded else comparable(lots)
             drift = {p for lot in lots.get("lots", []) for p in lot.get("write_paths", []) if "*" not in p}
             result = generate_chain.generate(str(DATA), request, lots, persist=False,
                                              allow_source_drift=drift)
